@@ -411,6 +411,22 @@ describe("viewer stylesheet ownership", () => {
 		}
 	});
 
+	it("extends the sticky top bar surface behind the phone status bar without taking taps", () => {
+		const extension = viewerCss.match(
+			/\n\.praxity-top-bar-fallback > \.praxity-top-bar::before\s*\{([^}]*)\}/s,
+		)?.[1];
+		expect(extension).toBeDefined();
+		expect(extension).toContain('content: "";');
+		expect(extension).toContain("position: absolute;");
+		expect(extension).toContain("bottom: 100%;");
+		expect(extension).toContain("background: inherit;");
+		expect(extension).toContain("pointer-events: none;");
+		expect(viewerCss).toMatch(/\n\.praxity-top-bar-fallback\s*\{[^}]*position:\s*sticky;/s);
+		expect(viewerCss).toMatch(
+			/@container course-shell \(width < 240px\)\s*\{\s*\.praxity-top-bar-fallback\s*\{\s*position:\s*static;\s*\}\s*\.praxity-top-bar-fallback > \.praxity-top-bar::before\s*\{\s*content:\s*none;/s,
+		);
+	});
+
 	it("keeps native navigation stable before hydration and mirrors its directional chrome", () => {
 		expect(viewerCss).toMatch(
 			/\.praxity-native-page-nav,\s*\.praxity-native-page-nav\[data-hydrated\]\s*\{[^}]*display:\s*block;[^}]*width:\s*100%;[^}]*padding:\s*0;/s,
