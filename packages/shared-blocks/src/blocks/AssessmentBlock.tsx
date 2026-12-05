@@ -29,6 +29,13 @@ import {
 } from "@praxity/content-model";
 import { IconCheck, IconQuestionMark, IconX } from "@tabler/icons-react";
 import {
+	assessmentAttemptAnswer,
+	assessmentAttemptCompleted,
+	createAssessmentAttemptState,
+	reduceAssessmentAttempt,
+	serializeAssessmentAttempt,
+} from "../assessment-attempt-state";
+import {
 	blocksToText,
 	optionFeedbackHtml,
 	optionLabelHtml,
@@ -48,6 +55,7 @@ import {
 	useEffect,
 	useLayoutEffect,
 	useMemo,
+	useReducer,
 	useRef,
 	useState,
 } from "react";
@@ -71,7 +79,7 @@ import { useLocale } from "../i18n/locale-context";
 import { getChoiceRecoveryStrings, interpolate } from "../i18n/strings";
 import { useStrings } from "../i18n/use-strings";
 import { inlineMarkdown } from "../inline-markdown";
-import { isJournal, journalSavedDate, readJournalSavedAt } from "../journal";
+import { isJournal, journalSavedDate } from "../journal";
 import {
 	readLearnerBlockSaveResult,
 	readLearnerBlockState,
@@ -1899,8 +1907,6 @@ export function PreviewAssessmentBlock({
 				: restoreAssessmentState(blockId, assessmentType, response),
 		[assessmentType, blockId, response, choiceRestore],
 	);
-	const [newChoiceAttempt, setNewChoiceAttempt] = useState(false);
-	const choiceReviewPending = choiceRestore?.status === "review" && !newChoiceAttempt;
 	const restoredCorrect = choiceRestore
 		? (choiceRestore.current?.correct ?? false)
 		: Boolean(restoredCandidate?.checked) &&
@@ -1931,57 +1937,41 @@ export function PreviewAssessmentBlock({
 					.filter((item): item is SequenceResponse["items"][number] => item !== undefined)
 			: sequenceItems;
 
-	const [selectedOption, setSelectedOption] = useState(
-		assessmentType === "choice" &&
-			(response as ChoiceResponse | undefined)?.selectionMode !== "multiple"
-			? (restoredIds[0] ?? "")
-			: "",
+	const [attemptState, dispatchAttempt] = useReducer(
+		reduceAssessmentAttempt,
+		{
+			assessmentType,
+			multiple: (response as ChoiceResponse | undefined)?.selectionMode === "multiple",
+			journal,
+			restored,
+			restoredIds,
+			restoredRecord,
+			restoredSequence,
+			restoredCorrect,
+		},
+		createAssessmentAttemptState,
 	);
-	const [choiceSelectedIds, setChoiceSelectedIds] = useState<Set<string>>(
-		new Set(
-			assessmentType === "choice" &&
-				(response as ChoiceResponse | undefined)?.selectionMode === "multiple"
-				? restoredIds
-				: [],
-		),
-	);
-	const [hotspotSelectedIds, setHotspotSelectedIds] = useState<Set<string>>(
-		new Set(assessmentType === "hotspot" ? restoredIds : []),
-	);
+	const {
+		selectedOption,
+		choiceSelectedIds,
+		hotspotSelectedIds,
+		matchingSelections,
+		categorizeAssignments,
+		sequenceOrder,
+		textResponseValue,
+		fillBlankValues,
+		matrixSelections,
+		hasInteracted,
+		isChecked,
+		journalSavedAt,
+		isCorrectAnswer,
+		attemptCount,
+		reviewedChoiceIds,
+		newChoiceAttempt,
+	} = attemptState;
 	const hotspotResetRef = useRef<(() => void) | null>(null);
-	const [matchingSelections, setMatchingSelections] = useState<Record<string, string | null>>(
-		assessmentType === "matching" ? (restoredRecord as Record<string, string>) : {},
-	);
-	const [categorizeAssignments, setCategorizeAssignments] = useState<Record<string, string | null>>(
-		assessmentType === "categorize" ? (restoredRecord as Record<string, string>) : {},
-	);
-	const [sequenceOrder, setSequenceOrder] = useState<SequenceResponse["items"]>(restoredSequence);
-	const [textResponseValue, setTextResponseValue] = useState(
-		assessmentType === "textResponse" && typeof restoredAnswer === "string" ? restoredAnswer : "",
-	);
-	const [fillBlankValues, setFillBlankValues] = useState<Record<string, string>>(
-		assessmentType === "fillBlank" ? (restoredRecord as Record<string, string>) : {},
-	);
-	const [matrixSelections, setMatrixSelections] = useState<Record<string, number[]>>(
-		assessmentType === "matrix" || assessmentType === "likert"
-			? (restoredRecord as Record<string, number[]>)
-			: {},
-	);
-	const [hasInteracted, setHasInteracted] = useState(restored?.interacted ?? false);
-	const [isChecked, setIsChecked] = useState(restored?.checked ?? false);
-	const [journalSavedAt, setJournalSavedAt] = useState(() =>
-		journal && restored?.checked ? readJournalSavedAt(restored.savedAt) : null,
-	);
-	const [isCorrectAnswer, setIsCorrectAnswer] = useState(restoredCorrect);
+	const choiceReviewPending = choiceRestore?.status === "review" && !newChoiceAttempt;
 	const unknownAnswer = dontKnow && selectedOption === DONT_KNOW;
-	const [attemptCount, setAttemptCount] = useState(restored?.attemptCount ?? 0);
-	const [reviewedChoiceIds, setReviewedChoiceIds] = useState<Set<string>>(
-		() =>
-			new Set(
-				restored?.reviewedChoiceIds ??
-					(assessmentType === "choice" && restored?.checked ? (restored.answer as string[]) : []),
-			),
-	);
 	const reviewedUnknown = dontKnow && reviewedChoiceIds.has(DONT_KNOW);
 	const buttonLabel =
 		data.buttonLabel?.trim() ||
@@ -2074,22 +2064,11 @@ export function PreviewAssessmentBlock({
 	function handleOptionSelect(optionId: string) {
 		const current = selfCheckEpochTicket();
 		writeCurrent.current = current;
-		const choiceResp = response as ChoiceResponse;
-		const isMulti = choiceResp?.selectionMode === "multiple";
-		if (isMulti) {
-			setChoiceSelectedIds((prev) => {
-				const next = new Set(prev);
-				if (next.has(optionId)) {
-					next.delete(optionId);
-				} else {
-					next.add(optionId);
-				}
-				return next;
-			});
-		} else {
-			setSelectedOption(optionId);
-		}
-		setHasInteracted(true);
+		dispatchAttempt({
+			type: "option-selected",
+			optionId,
+			multiple: (response as ChoiceResponse)?.selectionMode === "multiple",
+		});
 		dispatchSelfCheckEvent(
 			new CustomEvent("praxity:block-interaction", {
 				detail: { blockId, blockType: "assessment" },
@@ -2102,7 +2081,7 @@ export function PreviewAssessmentBlock({
 	function handleNonChoiceInteraction() {
 		const current = selfCheckEpochTicket();
 		writeCurrent.current = current;
-		if (!hasInteracted) setHasInteracted(true);
+		if (!hasInteracted) dispatchAttempt({ type: "interacted" });
 	}
 
 	function choiceReport() {
@@ -2145,55 +2124,18 @@ export function PreviewAssessmentBlock({
 		}
 	}
 
-	const completed = isChecked && (!canAutoScore || isCorrectAnswer || attemptCount >= maxAttempts);
-	const savedAnswer: LearnerStateValue = (() => {
-		switch (assessmentType) {
-			case "choice":
-				return (response as ChoiceResponse | undefined)?.selectionMode === "multiple"
-					? [...choiceSelectedIds].sort()
-					: selectedOption
-						? [selectedOption]
-						: [];
-			case "hotspot":
-				return [...hotspotSelectedIds].sort();
-			case "matching":
-				return Object.fromEntries(
-					Object.entries(matchingSelections).filter(
-						(entry): entry is [string, string] => typeof entry[1] === "string",
-					),
-				);
-			case "sequence":
-				return sequenceOrder.map(({ id }) => id);
-			case "categorize":
-				return Object.fromEntries(
-					Object.entries(categorizeAssignments).filter(
-						(entry): entry is [string, string] => typeof entry[1] === "string",
-					),
-				);
-			case "fillBlank":
-				return fillBlankValues;
-			case "textResponse":
-				return textResponseValue;
-			case "matrix":
-			case "likert":
-				return matrixSelections;
-			default:
-				return null;
-		}
-	})();
-
-	const serializedBlockState = JSON.stringify({
-		version: 1,
-		kind: "assessment",
+	const completed = assessmentAttemptCompleted(attemptState, canAutoScore, maxAttempts);
+	const savedAnswer = assessmentAttemptAnswer(
+		attemptState,
 		assessmentType,
-		attemptCount,
-		checked: isChecked,
-		correct: isCorrectAnswer,
-		completed,
-		interacted: hasInteracted,
-		answer: savedAnswer,
-		...(journal && journalSavedAt ? { savedAt: journalSavedAt } : {}),
-		...(assessmentType === "choice" ? { reviewedChoiceIds: [...reviewedChoiceIds] } : {}),
+		(response as ChoiceResponse | undefined)?.selectionMode === "multiple",
+	);
+	const serializedBlockState = serializeAssessmentAttempt(attemptState, {
+		assessmentType,
+		multiple: (response as ChoiceResponse | undefined)?.selectionMode === "multiple",
+		journal,
+		canAutoScore,
+		maxAttempts,
 	});
 	const lastPersistedState = useRef({ blockId, serialized: serializedBlockState });
 	const readSaveResult = () => readLearnerBlockSaveResult(blockId);
@@ -2255,8 +2197,11 @@ export function PreviewAssessmentBlock({
 		}
 
 		const nextAttempt = attemptCount + 1;
-		if (journal) setJournalSavedAt(new Date().toISOString());
-		if (assessmentType === "choice") setReviewedChoiceIds(new Set(savedAnswer as string[]));
+		dispatchAttempt({
+			type: "submission-prepared",
+			savedAt: journal ? new Date().toISOString() : undefined,
+			reviewedChoiceIds: assessmentType === "choice" ? (savedAnswer as string[]) : undefined,
+		});
 		for (let element = cardRef.current?.parentElement; element; element = element.parentElement) {
 			if (element.scrollHeight <= element.clientHeight && element !== document.scrollingElement)
 				continue;
@@ -2268,12 +2213,12 @@ export function PreviewAssessmentBlock({
 			});
 			element.style.overflowAnchor = "none";
 		}
-		setAttemptCount(nextAttempt);
+		dispatchAttempt({ type: "attempt-counted", attemptCount: nextAttempt });
 		focusFeedbackAfterSubmit.current =
 			cardRef.current
 				?.querySelector("[data-assessment-submit]")
 				?.getAttribute("data-assessment-group-focus") !== "true";
-		setIsChecked(true);
+		dispatchAttempt({ type: "submitted" });
 
 		const card = cardRef.current;
 		if (!card) return;
@@ -2286,10 +2231,10 @@ export function PreviewAssessmentBlock({
 		].map((name) => [name, card.getAttribute(name)] as const);
 		const refuseSubmission = () => {
 			setSaveResult(readLearnerBlockSaveResult(blockId));
-			setAttemptCount(attemptCount);
-			setIsChecked(false);
-			setIsCorrectAnswer(isCorrectAnswer);
-			setReviewedChoiceIds(reviewedChoiceIds);
+			dispatchAttempt({
+				type: "submission-refused",
+				previous: { attemptCount, isCorrectAnswer, reviewedChoiceIds },
+			});
 			focusFeedbackAfterSubmit.current = false;
 			lastPersistedState.current.serialized = serializedBlockState;
 			for (const [name, value] of priorAttributes) {
@@ -2349,7 +2294,7 @@ export function PreviewAssessmentBlock({
 					);
 			}
 
-			setIsCorrectAnswer(isCorrect);
+			dispatchAttempt({ type: "scored", correct: isCorrect });
 			submittedCorrect = isCorrect;
 			card.setAttribute(
 				"data-result",
@@ -2499,7 +2444,7 @@ export function PreviewAssessmentBlock({
 						selections={matchingSelections}
 						onSelectionsChange={(value) => {
 							handleNonChoiceInteraction();
-							setMatchingSelections(value);
+							dispatchAttempt({ type: "matching-edited", value });
 						}}
 						checked={isChecked}
 					/>
@@ -2511,7 +2456,7 @@ export function PreviewAssessmentBlock({
 						items={sequenceOrder}
 						onItemsChange={(value) => {
 							handleNonChoiceInteraction();
-							setSequenceOrder(value);
+							dispatchAttempt({ type: "sequence-edited", value });
 						}}
 						stemText={stemPlainText}
 						describedBy={describedBy}
@@ -2525,12 +2470,7 @@ export function PreviewAssessmentBlock({
 						value={textResponseValue}
 						onValueChange={(value) => {
 							handleNonChoiceInteraction();
-							setTextResponseValue(value);
-							if (journal && isChecked) {
-								setJournalSavedAt(null);
-								setIsChecked(false);
-								setAttemptCount(0);
-							}
+							dispatchAttempt({ type: "text-edited", value, journal, reopen: isChecked });
 						}}
 						stemText={stemPlainText}
 						describedBy={describedBy}
@@ -2546,7 +2486,7 @@ export function PreviewAssessmentBlock({
 						values={fillBlankValues}
 						onValuesChange={(value) => {
 							handleNonChoiceInteraction();
-							setFillBlankValues(value);
+							dispatchAttempt({ type: "fill-blank-edited", value });
 						}}
 						stemText={stemPlainText}
 						describedBy={describedBy}
@@ -2566,7 +2506,7 @@ export function PreviewAssessmentBlock({
 						assignments={categorizeAssignments}
 						onAssignmentsChange={(value) => {
 							handleNonChoiceInteraction();
-							setCategorizeAssignments(value);
+							dispatchAttempt({ type: "categorize-edited", value });
 						}}
 						transformImageUrl={transformImageUrl}
 						disabled={isChecked}
@@ -2580,7 +2520,7 @@ export function PreviewAssessmentBlock({
 						selectedIds={hotspotSelectedIds}
 						onSelectionChange={(value) => {
 							handleNonChoiceInteraction();
-							setHotspotSelectedIds(value);
+							dispatchAttempt({ type: "hotspot-edited", value });
 						}}
 						onReset={(fn) => {
 							hotspotResetRef.current = fn;
@@ -2600,7 +2540,7 @@ export function PreviewAssessmentBlock({
 						selections={matrixSelections}
 						onSelectionsChange={(value) => {
 							handleNonChoiceInteraction();
-							setMatrixSelections(value);
+							dispatchAttempt({ type: "matrix-edited", value });
 						}}
 						disabled={isChecked}
 					/>
@@ -2958,7 +2898,7 @@ export function PreviewAssessmentBlock({
 							aria-describedby={`${blockId}-choice-history-notice`}
 							onClick={() => {
 								writeCurrent.current = selfCheckEpochTicket();
-								setNewChoiceAttempt(true);
+								dispatchAttempt({ type: "start-new-choice-attempt" });
 								setRetryFocusPending(true);
 							}}
 						>
@@ -3047,18 +2987,15 @@ export function PreviewAssessmentBlock({
 											const current = selfCheckEpochTicket();
 											writeCurrent.current = current;
 											setRetryFocusPending(true);
-											setIsChecked(false);
-											setSelectedOption("");
-											setChoiceSelectedIds(new Set());
-											setHotspotSelectedIds(new Set());
+											dispatchAttempt({ type: "retry" });
 											hotspotResetRef.current?.();
-											setMatchingSelections({});
-											setCategorizeAssignments({});
-											if (response && assessmentType === "sequence")
-												setSequenceOrder(
-													shuffleArray([...((response as SequenceResponse).items ?? [])]),
-												);
-											setHasInteracted(false);
+											dispatchAttempt({
+												type: "retry-answers-reset",
+												sequenceOrder:
+													response && assessmentType === "sequence"
+														? shuffleArray([...((response as SequenceResponse).items ?? [])])
+														: undefined,
+											});
 										}}
 										variant="outline"
 										size="md"
