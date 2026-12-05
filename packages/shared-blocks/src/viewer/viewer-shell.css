@@ -1761,6 +1761,16 @@ body.praxity-layout-none .praxity-navigation-proxy {
 	z-index: 220;
 }
 
+.praxity-top-bar-fallback > .praxity-top-bar::before {
+	content: "";
+	position: absolute;
+	inset-inline: 0;
+	bottom: 100%;
+	height: 100vh;
+	background: inherit;
+	pointer-events: none;
+}
+
 .praxity-top-bar {
 	position: static;
 	z-index: 220;
@@ -2958,6 +2968,9 @@ html.praxity-shell-ready [data-a11y-toolbar] {
 @container course-shell (width < 240px) {
 	.praxity-top-bar-fallback {
 		position: static;
+	}
+	.praxity-top-bar-fallback > .praxity-top-bar::before {
+		content: none;
 	}
 	.praxity-page-nav-fallback:not(.praxity-pages-pagination) > .praxity-nav-progress,
 	.praxity-native-page-nav .praxity-native-page-position {
