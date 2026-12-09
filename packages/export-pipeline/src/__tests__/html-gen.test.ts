@@ -912,6 +912,44 @@ describe("generateHtmlPage", () => {
 		expect(parseShellConfigFromHtml(html)).toMatchObject({ enableJsNav: true });
 	});
 
+	it("renders no progress bar on a steps page, embed mode included, unless the author chose dots", () => {
+		for (const [navigationStyle, navProgressStyle, progressBars] of [
+			["steps", "bar", []],
+			["steps", "none", []],
+			["steps", "dots", ["main", "embed"]],
+			["sidebar", "bar", ["embed", "main", "main"]],
+		] as const) {
+			const config = makeConfig({
+				totalPages: 3,
+				navigationStyle,
+				navToggles: { navScrollProgress: true, navProgressStyle },
+				pages: [
+					{ id: "page-1", title: "One", blocks: [] },
+					{ id: "page-2", title: "Two", blocks: [] },
+					{ id: "page-3", title: "Three", blocks: [] },
+				],
+			});
+			const document = new JSDOM(
+				generateHtmlPage({
+					config,
+					page: config.pages[1],
+					index: 1,
+					currentSlug: "page-2",
+					slugList: makeSlugList(config),
+					slugMap: makeSlugMap(config),
+					islandAssets: testIslandAssets,
+				}),
+			).window.document;
+			expect(
+				[...document.querySelectorAll('[role="progressbar"]')].map((bar) =>
+					bar.closest("#praxity-embed-nav") ? "embed" : "main",
+				),
+				`${navigationStyle} ${navProgressStyle}`,
+			).toEqual(progressBars);
+			expect(document.querySelector("#praxity-page-nav[data-island='nav']")).not.toBeNull();
+		}
+	});
+
 	it("makes the steps bar's page counter the only outline button", () => {
 		const titles = ["One", "Two", "Three", "Four", "Five", "Six"];
 		const render = (overrides: Partial<CourseConfig>) => {

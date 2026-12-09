@@ -356,6 +356,46 @@ describe("viewer stylesheet ownership", () => {
 		expect(viewerCss).toContain(".praxity-toc-bar:focus-visible");
 	});
 
+	it("keeps the steps scroll line, fade and focus clearance in the shared viewer stylesheet", () => {
+		const bar = "html.praxity-js .praxity-layout-steps #praxity-page-nav";
+		for (const selector of ["#praxity-page-nav::before", "#praxity-page-nav::after"])
+			expect(globalCss).not.toContain(selector);
+		expect(globalCss).not.toContain("--praxity-page-nav-clearance");
+		const text = squash(viewerCss);
+		const rule = (selectors: string) => {
+			const opening = `${squash(selectors)}{`;
+			const start = text.indexOf(opening);
+			expect(start, selectors).toBeGreaterThan(-1);
+			return text.slice(start + opening.length, text.indexOf("}", start));
+		};
+		expect(text).toContain(
+			squash(
+				":where(html.praxity-js .praxity-layout-steps #main-content *) { scroll-margin-block-end: calc(var(--praxity-page-nav-clearance, 0px)",
+			),
+		);
+		const parts = rule(`${bar}::before, ${bar}::after`);
+		expect(parts).toContain('content:""');
+		expect(parts).toContain("pointer-events:none");
+		const line = rule(`${bar}::before`);
+		expect(line).toContain("background-image:linear-gradient(var(--praxity-color-accent)");
+		expect(line).toContain("var(--read,0)");
+		expect(line).not.toContain("color-mix");
+		expect(line).not.toMatch(/background:/);
+		expect(text).toContain(
+			squash(
+				`@supports (color: color-mix(in oklab, black, white)) { ${bar}::before { background-color: color-mix(`,
+			),
+		);
+		expect(rule(`${bar}[data-more]::after`)).toContain("opacity:1");
+		expect(mediaBlock(viewerCss, "(prefers-reduced-motion: reduce)")).toContain(
+			squash(`${bar}::after{transition:none`),
+		);
+		for (const prelude of ["(max-height: 30rem)", "(forced-colors: active)"])
+			expect(mediaBlock(viewerCss, prelude), prelude).toContain(
+				squash(`${bar}::before, ${bar}::after { display: none`),
+			);
+	});
+
 	it("keeps scroll progress and narrative chrome in the shared viewer stylesheet", () => {
 		for (const selector of [
 			".praxity-scroll-progress",

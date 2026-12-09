@@ -18,8 +18,15 @@ function updatePageScrollPadding(doc: Document): void {
 			scroller.style.setProperty(property, `${height}px`);
 			continue;
 		}
-		const clearance = `calc(${height}px + var(--praxity-scroll-overlay-end, 0px))`;
 		const marginOnContent = doc.body?.classList.contains("praxity-layout-steps") === true;
+		const decoration =
+			bar && height && marginOnContent
+				? (["::before", "::after"] as const).reduce((sum, part) => {
+						const style = getComputedStyle(bar, part);
+						return style.display === "none" ? sum : sum + (Number.parseFloat(style.height) || 0);
+					}, 0)
+				: 0;
+		const clearance = `calc(${height + decoration}px + var(--praxity-scroll-overlay-end, 0px))`;
 		scroller.style.setProperty(property, marginOnContent ? "0px" : clearance);
 		scroller.style.setProperty("--praxity-page-nav-clearance", marginOnContent ? clearance : "0px");
 	}

@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expectForcedEmulationInert, forcedPalette } from "../focus-assertions";
 import { STEPS_LESSONS } from "./fixtures/steps-layout-fixture";
 import { readTestEnv, waitForHydration } from "./helpers";
 
@@ -24,13 +25,23 @@ async function expectClearOfBars(page: Page, name: string) {
 		const style = getComputedStyle(node);
 		const ring = Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset);
 		const bar = document.querySelector<HTMLElement>("#praxity-page-nav");
+		const overlay = (part: "::before" | "::after") => {
+			const style = bar ? getComputedStyle(bar, part) : null;
+			return style && style.display !== "none" && Number(style.opacity) > 0
+				? Number.parseFloat(style.height)
+				: 0;
+		};
 		const top = document.querySelector<HTMLElement>(".praxity-top-bar-fallback");
 		const topEdge =
 			top && ["sticky", "fixed"].includes(getComputedStyle(top).position)
 				? top.getBoundingClientRect().bottom
 				: 0;
 		return {
-			aboveBar: (bar?.getBoundingClientRect().top ?? innerHeight) - (rect.bottom + ring),
+			aboveBar:
+				(bar?.getBoundingClientRect().top ?? innerHeight) -
+				(bar?.hasAttribute("data-more") ? overlay("::after") : 0) -
+				overlay("::before") -
+				(rect.bottom + ring),
 			belowTop: rect.top - ring - topEdge,
 		};
 	});
@@ -193,8 +204,171 @@ test("the bar stops sticking when the window is short", async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 400 });
 	await open(page, "long-page");
 	await expect(page.locator("#praxity-page-nav")).toHaveCSS("position", "static");
+	expect(await barPart(page, "::before", "display")).toBe("none");
+	expect(await barPart(page, "::after", "display")).toBe("none");
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await expect(page.locator("#praxity-page-nav")).toHaveCSS("position", "sticky");
+	expect(await barPart(page, "::before", "display")).toBe("block");
+});
+
+function barPart(page: Page, part: "::before" | "::after", property: string) {
+	return page
+		.locator("#praxity-page-nav")
+		.evaluate((bar, [part, property]) => getComputedStyle(bar, part).getPropertyValue(property), [
+			part,
+			property,
+		] as const);
+}
+
+async function linePixels(page: Page) {
+	const points = await page.locator("#praxity-page-nav").evaluate((bar) => {
+		const rect = bar.getBoundingClientRect();
+		const probe = document.createElement("span");
+		probe.style.color = "var(--praxity-color-accent)";
+		document.body.append(probe);
+		const accent = getComputedStyle(probe).color;
+		probe.remove();
+		return {
+			accent,
+			y: rect.top - 1.5,
+			xs: [rect.left + rect.width * 0.15, rect.left + rect.width * 0.85],
+		};
+	});
+	const screenshot = await page.screenshot({ scale: "css" });
+	return page.evaluate(
+		async ({ png, accent, y, xs }) => {
+			const bytes = Uint8Array.from(atob(png), (character) => character.charCodeAt(0));
+			const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+			const canvas = document.createElement("canvas");
+			canvas.width = bitmap.width;
+			canvas.height = bitmap.height;
+			const context = canvas.getContext("2d");
+			if (!context) throw new Error("Canvas 2D context unavailable");
+			context.drawImage(bitmap, 0, 0);
+			bitmap.close();
+			const hex = (data: Uint8ClampedArray) =>
+				`#${Array.from(data.slice(0, 3))
+					.map((channel) => channel.toString(16).padStart(2, "0"))
+					.join("")}`;
+			const [start, end] = xs.map((x) =>
+				hex(context.getImageData(Math.floor(x), Math.floor(y), 1, 1).data),
+			);
+			context.fillStyle = accent;
+			context.fillRect(0, 0, 1, 1);
+			return { start, end, accent: hex(context.getImageData(0, 0, 1, 1).data) };
+		},
+		{ png: screenshot.toString("base64"), ...points },
+	);
+}
+
+async function scrollTo(page: Page, at: "middle" | "end") {
+	await page.evaluate((at) => {
+		const room = document.documentElement.scrollHeight - innerHeight;
+		window.scrollTo(0, at === "end" ? room : Math.round(room / 2));
+	}, at);
+}
+
+test.describe("scroll line and fade on the bar at 1280x800", () => {
+	test.beforeEach(async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 });
+	});
+
+	test("the line follows the scroll and the fade shows only while more is below", async ({
+		page,
+	}) => {
+		await open(page, "long-page");
+		const bar = page.locator("#praxity-page-nav");
+		const read = () => bar.evaluate((node) => Number(node.style.getPropertyValue("--read")));
+		await expect(page.getByRole("progressbar")).toHaveCount(0);
+		expect(await bar.ariaSnapshot()).not.toContain("progressbar");
+		expect(await barPart(page, "::before", "content")).toBe('""');
+		expect(await barPart(page, "::before", "height")).toBe("3px");
+		await expect(bar).toHaveAttribute("data-more", "");
+		await expect.poll(() => barPart(page, "::after", "opacity")).toBe("1");
+		expect(await read()).toBe(0);
+
+		await scrollTo(page, "middle");
+		await expect.poll(read).toBeGreaterThan(0.4);
+		expect(await read()).toBeLessThan(0.6);
+		await expect(bar).toHaveAttribute("data-more", "");
+		expect(await barPart(page, "::after", "opacity")).toBe("1");
+		const painted = await linePixels(page);
+		expect(painted.start, JSON.stringify(painted)).toBe(painted.accent);
+		expect(painted.end, JSON.stringify(painted)).not.toBe(painted.accent);
+
+		await scrollTo(page, "end");
+		await expect(bar).not.toHaveAttribute("data-more");
+		await expect.poll(read).toBe(1);
+		await expect.poll(() => barPart(page, "::after", "opacity")).toBe("0");
+		await expect(page.getByRole("progressbar")).toHaveCount(0);
+	});
+
+	test("the fade appears without a transition when motion is reduced", async ({ page }) => {
+		await open(page, "long-page");
+		expect(await barPart(page, "::after", "transition-duration")).not.toBe("0s");
+		await page.evaluate(() =>
+			document.documentElement.setAttribute("data-praxity-reduced-motion", "true"),
+		);
+		expect(await barPart(page, "::after", "transition-duration")).toBe("0s");
+		await page.evaluate(() =>
+			document.documentElement.removeAttribute("data-praxity-reduced-motion"),
+		);
+		await page.emulateMedia({ reducedMotion: "reduce" });
+		expect(await barPart(page, "::after", "transition-duration")).toBe("0s");
+		await scrollTo(page, "middle");
+		await expect
+			.poll(() =>
+				page
+					.locator("#praxity-page-nav")
+					.evaluate((node) => Number(node.style.getPropertyValue("--read"))),
+			)
+			.toBeGreaterThan(0.4);
+		await scrollTo(page, "end");
+		await expect(page.locator("#praxity-page-nav")).not.toHaveAttribute("data-more");
+		expect(await barPart(page, "::after", "opacity")).toBe("0");
+	});
+
+	test("Tab to a link sitting just under the fade scrolls it clear", async ({
+		page,
+		browserName,
+	}) => {
+		await open(page, "long-page");
+		await page
+			.locator("#main-content h1")
+			.first()
+			.evaluate((node) => {
+				node.setAttribute("tabindex", "-1");
+				(node as HTMLElement).focus({ preventScroll: true });
+			});
+		await page.getByRole("link", { name: "Read the agenda" }).evaluate((link) => {
+			const bar = document.querySelector("#praxity-page-nav");
+			if (!bar) throw new Error("Missing Back/Next bar");
+			window.scrollBy(
+				0,
+				link.getBoundingClientRect().bottom - bar.getBoundingClientRect().top + 12,
+			);
+		});
+		await expect(page.locator("#praxity-page-nav")).toHaveAttribute("data-more", "");
+		await expect.poll(() => barPart(page, "::after", "opacity")).toBe("1");
+		const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+		await tabTo(page, tab, "Read the agenda");
+	});
+
+	test("forced colours hide the line and the fade", async ({ page }) => {
+		await page.emulateMedia({ forcedColors: "active" });
+		await open(page, "long-page");
+		const bar = page.locator("#praxity-page-nav");
+		await expect(bar).toHaveAttribute("data-more", "");
+		if (!(await forcedPalette(page))) {
+			await expectForcedEmulationInert(page, [
+				{ locator: bar, pseudo: "::before" },
+				{ locator: bar, pseudo: "::after" },
+			]);
+		} else {
+			expect(await barPart(page, "::after", "display")).toBe("none");
+			expect(await barPart(page, "::before", "display")).toBe("none");
+		}
+	});
 });
 
 test("the bar is not sticky without JavaScript", async ({ browser }) => {

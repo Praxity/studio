@@ -178,6 +178,7 @@ Renderers share identity, spacing, contrast and text conventions across preview 
   independently verified.
 
 - `updatePageScrollPadding`: In the `steps` layout the Previous/Next bar's measured height, plus
+  the heights of the scroll line and fade the bar draws above itself when they are shown, plus
   `--praxity-scroll-overlay-end` (the review toolbar in review output), goes to
   `--praxity-page-nav-clearance`. That variable is the `scroll-margin-block-end` of content inside
   `#main-content`, and the page's `scroll-padding-block-end` is 0. With scroll padding, Chromium
@@ -197,7 +198,9 @@ Renderers share identity, spacing, contrast and text conventions across preview 
     Tab journeys (a link partway through long prose, the last link in an opened accordion): the
     focused control ends above the bar.
   - `sidebar-feedback-visibility.spec.ts`, "T38 review steps bar": feedback, Retry and Continue
-    stay clear of the bar after Check.
+    stay clear of the bar, and of the line and fade above it, after Check.
+  - `steps-layout.spec.ts`, "Tab to a link sitting just under the fade scrolls it clear": the
+    focused link and its focus ring end above the fade.
 
 ## Sources
 

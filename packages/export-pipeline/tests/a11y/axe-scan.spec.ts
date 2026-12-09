@@ -28,6 +28,25 @@ test.describe("WCAG 2.2 AA axe scans", () => {
 		}
 	});
 
+	test("steps layout pages with the scroll line and fade", async ({ page }) => {
+		for (const [width, height] of [
+			[1280, 800],
+			[390, 844],
+		] as const) {
+			await page.setViewportSize({ width, height });
+			for (const slug of ["short-page", "long-page"]) {
+				await page.goto(`${env.url}/steps-layout/${slug}.html`);
+				await waitForHydration(page);
+				await assertAxeScenario(page, `steps-layout/${slug}.html::${width}x${height}`);
+			}
+			await page.evaluate(() =>
+				window.scrollTo(0, (document.documentElement.scrollHeight - innerHeight) / 2),
+			);
+			await expect(page.locator("#praxity-page-nav")).toHaveAttribute("data-more", "");
+			await assertAxeScenario(page, `steps-layout/long-page.html::${width}x${height}::mid-scroll`);
+		}
+	});
+
 	test("multi-state scans for interactive content", async ({ page }) => {
 		const pages = await getCoursePages(page, env.url);
 

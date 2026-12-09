@@ -405,10 +405,6 @@ html.praxity-js body.praxity-layout-steps #praxity-page-nav {
 	padding-bottom: 0;
 }
 
-:where(html.praxity-js body.praxity-layout-steps #main-content *) {
-	scroll-margin-block-end: var(--praxity-page-nav-clearance, 0px);
-}
-
 @media (max-height: 30rem) {
 	html.praxity-js body.praxity-layout-steps #praxity-page-nav {
 		position: static;

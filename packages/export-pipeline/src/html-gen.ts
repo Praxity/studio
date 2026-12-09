@@ -1390,8 +1390,8 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	const deckPresentation = plannedRuntime.presentation === "module-deck";
 	const suppressNav = deckPresentation || navArchetypeSuppressesNav(effectiveLayoutArchetype);
 	const slidesLayout = effectiveLayoutArchetype === "slides";
-	const persistentOutlineLayout =
-		effectiveLayoutArchetype === "sidebar" || effectiveLayoutArchetype === "steps";
+	const stepsLayout = effectiveLayoutArchetype === "steps";
+	const persistentOutlineLayout = effectiveLayoutArchetype === "sidebar" || stepsLayout;
 	const pageFocusDefault = getPageFocusDefault(page.data) === true;
 
 	const runtimeBlocks = flattenLogicBlocks(page.blocks);
@@ -2396,7 +2396,8 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 					? ""
 					: `<button type="button" class="praxity-native-embed-nav-button" aria-label="${escapeHtml(localeStrings.previousPage)}" disabled><span aria-hidden="true">&#8249;</span></button>`,
 		);
-		lines.push(nativeProgressMarkup("bar", progressCurrent, progressTotal, embedProgressLabel));
+		if (!stepsLayout || pageNavToggles.navProgressStyle === "dots")
+			lines.push(nativeProgressMarkup("bar", progressCurrent, progressTotal, embedProgressLabel));
 		lines.push(
 			`<span class="praxity-page-count-text">${moduleNavigation ? escapeHtml(localPosition) : `${currentPage} / ${totalPages}`}</span>`,
 		);
@@ -2410,12 +2411,17 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		lines.push("</div></nav>");
 	}
 	lines.push("</div>");
-	if (pagesPresentation && pageRole === "content" && pageNavToggles.navProgressStyle !== "none") {
+	if (
+		pagesPresentation &&
+		!stepsLayout &&
+		pageRole === "content" &&
+		pageNavToggles.navProgressStyle !== "none"
+	) {
 		lines.push(
 			`<section aria-label="${escapeHtml(localeStrings.courseProgress)}"><div class="praxity-pages-progress" role="progressbar" aria-label="${escapeHtml(localeStrings.courseProgress)}" aria-valuemin="0" aria-valuemax="${progressTotal}" aria-valuenow="${progressCurrent}"><div style="width:${Math.min(100, (progressCurrent / Math.max(1, progressTotal)) * 100)}%"></div></div></section>`,
 		);
 	}
-	if (nativeNav && pageNavToggles.navScrollProgress === true) {
+	if (nativeNav && !stepsLayout && pageNavToggles.navScrollProgress === true) {
 		lines.push(
 			`<div class="praxity-scroll-progress" data-native-scroll-progress role="progressbar" aria-label="${escapeHtml(localeStrings.pageScrollProgress)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="praxity-scroll-progress-fill" data-native-scroll-progress-fill></div></div>`,
 		);
