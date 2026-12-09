@@ -555,6 +555,11 @@ for (const locale of ["en", "fr"] as const) {
 				] as const) {
 					await page.setViewportSize({ width, height });
 					await page.goto(url);
+					await page.evaluate(() => {
+						localStorage.clear();
+						sessionStorage.clear();
+					});
+					await page.reload();
 					await expect(toolbar).toBeVisible();
 					await expect(bar).toHaveCSS("position", "sticky");
 					await expect(card).toHaveAttribute("data-hydrated", "");
