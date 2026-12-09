@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import reviewEn from "@praxity/editor-core/messages/en" with { type: "json" };
 import reviewFr from "@praxity/editor-core/messages/fr" with { type: "json" };
-import { DEPLOYED_ANSWER_KEY_SELECTOR } from "@praxity/export-pipeline";
 import { REVIEW_LIMITS, REVIEW_TEXT_RULES } from "@praxity/review-share/review";
 import type { CanvasPageScope } from "../../shared/editor-session";
 
@@ -17,7 +16,10 @@ export async function addStudioReviewBootstrap(
 	html: string,
 	review: StudioReviewBootstrap,
 ): Promise<string> {
-	const { JSDOM } = await import("jsdom");
+	const [{ JSDOM }, { DEPLOYED_ANSWER_KEY_SELECTOR }] = await Promise.all([
+		import("jsdom"),
+		import("@praxity/export-pipeline"),
+	]);
 	const dom = new JSDOM(html, { runScripts: "outside-only", includeNodeLocations: true });
 	try {
 		const doc = dom.window.document;
