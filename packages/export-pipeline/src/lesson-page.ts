@@ -53,6 +53,18 @@ function showScriptOnlyContent(html: string, locale: string): string {
 					.map((text) => `<li>${text}</li>`)
 					.join("")}</ul></div>${grid}`,
 		)
+		.replace(/<ol class="praxity-order-baseline">([\s\S]*?)<\/ol>/g, (_, items: string) => {
+			const labels = [
+				...items.matchAll(
+					/<span class="praxity-order-label">([\s\S]*?)<\/span><div class="praxity-order-controls">/g,
+				),
+			].map((match) => match[1]);
+			const text = (label: string) => label.replace(/<[^>]*>/g, "");
+			return `<ul class="praxity-lesson-order">${labels
+				.sort((a, b) => collator.compare(text(a), text(b)))
+				.map((label) => `<li>${label}</li>`)
+				.join("")}</ul>`;
+		})
 		.replace(
 			/<select[^>]*\bclass="praxity-fill-blank-input"[^>]*>[\s\S]*?<\/select>/g,
 			(select) =>

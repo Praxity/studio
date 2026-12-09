@@ -63,7 +63,7 @@ function widgetsCourse(): CourseConfig {
 	const pages = lesson(
 		"lesson-1",
 		"Gear",
-		"# Pick gear\n\n::: tabs\n:: Shoes\nFirst panel words.\n:: Socks\nSecond panel words.\n:::\n\n::: match Match each risk to its gear\n- Fall risk -> Guardrail\n- Chemical splash -> Face shield\n:::\n\n::: fill-blank Check the exit {style=dropdown}\nBefore work begins, check that the exit is {*clear|blocked}.\n:::\n",
+		"# Pick gear\n\n::: tabs\n:: Shoes\nFirst panel words.\n:: Socks\nSecond panel words.\n:::\n\n::: match Match each risk to its gear\n- Fall risk -> Guardrail\n- Chemical splash -> Face shield\n:::\n\n::: fill-blank Check the exit {style=dropdown}\nBefore work begins, check that the exit is {*clear|blocked}.\n:::\n\n::: order Put the run in order\n1. Warm up\n2. Run\n3. Cool down\n:::\n",
 	);
 	const labeledGraphic = (id: string, reveal: string) => ({
 		id,
@@ -173,6 +173,14 @@ it("shows every tab panel, pin and choice as text without script", async () => {
 	expect(
 		document.querySelector(".praxity-lesson-choices")?.closest(".praxity-block-assessment"),
 	).not.toBeNull();
+});
+
+it("lists ordering items sorted, not in their correct order", async () => {
+	const { document } = await lessonDocument(widgetsCourse(), "lesson_pick-gear.html");
+	expect(
+		[...document.querySelectorAll(".praxity-lesson-order li")].map((item) => item.textContent),
+	).toEqual(["Cool down", "Run", "Warm up"]);
+	expect(document.querySelector(".praxity-order-baseline")).toBeNull();
 });
 
 it.each([
