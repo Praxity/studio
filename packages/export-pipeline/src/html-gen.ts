@@ -1882,6 +1882,14 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		? pageNavToggles.navOutline !== false || pageNavToggles.navHamburgerMenu === true
 		: !nativeSlides;
 	const prevNextEnabled = nativeNav ? pageNavToggles.navPrevNext !== false : !nativeSlides;
+	const regularPageNav = hasAdjacentPage && !suppressNav && prevNextEnabled;
+	const stepsOutlineToggle =
+		effectiveLayoutArchetype === "steps" &&
+		nativeNav &&
+		outlineEnabled &&
+		!hamburgerOnlyDrawer &&
+		regularPageNav &&
+		pageRole === "content";
 	const requestedReadingToolsPlacement = opts.deckPages
 		? "none"
 		: pageNavToggles.navReadingSupportPlacement === "none"
@@ -2072,9 +2080,11 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		lines.push('<div class="praxity-top-bar-fallback" data-island="nav">');
 		lines.push('<header class="praxity-top-bar">');
 		if (outlineEnabled) {
-			lines.push(
-				`<button type="button" class="praxity-menu-toggle praxity-native-menu-toggle" data-nav-menu-toggle data-praxity-js-control aria-expanded="false" aria-controls="course-nav-sidebar" aria-label="${escapeHtml(localeStrings.openCourseMenu)}"><span aria-hidden="true">☰</span></button>`,
-			);
+			if (!stepsOutlineToggle) {
+				lines.push(
+					`<button type="button" class="praxity-menu-toggle praxity-native-menu-toggle" data-nav-menu-toggle data-praxity-js-control aria-expanded="false" aria-controls="course-nav-sidebar" aria-label="${escapeHtml(localeStrings.openCourseMenu)}"><span aria-hidden="true">☰</span></button>`,
+				);
+			}
 			if (persistentOutlineLayout && !hamburgerOnlyDrawer) {
 				lines.push(
 					`<button type="button" class="praxity-sidebar-expand" data-sidebar-expand data-praxity-js-control aria-expanded="true" aria-controls="course-nav-sidebar" aria-label="${escapeHtml(localeStrings.expandSidebar)}" title="${escapeHtml(localeStrings.expandSidebar)} ( [ )">${nativeSidebarChevron("right")}</button>`,
@@ -2112,7 +2122,7 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		lines.push("</header>");
 		lines.push("</div>");
 	}
-	if (nativeNav && outlineEnabled && !hasSeparateTopBar) {
+	if (nativeNav && outlineEnabled && !hasSeparateTopBar && !stepsOutlineToggle) {
 		if (nativeSlides) {
 			lines.push(
 				`<button type="button" class="praxity-hamburger praxity-native-menu-toggle" data-island="nav" data-nav-menu-toggle data-praxity-js-control aria-expanded="false" aria-controls="course-nav-sidebar" aria-label="${escapeHtml(localeStrings.courseOutline)}"><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg></button>`,
@@ -2168,7 +2178,6 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		);
 	}
 
-	const regularPageNav = hasAdjacentPage && !suppressNav && prevNextEnabled;
 	const pageNavRendered = regularPageNav || bottomArrowNav;
 	const needsNavigationProxy =
 		nativeNav &&
@@ -2241,6 +2250,15 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 			`<nav id="${nativePageNav ? "praxity-page-nav" : "praxity-page-nav-fallback"}" class="praxity-page-nav-fallback${nativePageNav ? " praxity-page-nav praxity-native-page-nav" : ""}${pagesPresentation ? " praxity-pages-pagination" : ""}"${nativePageNav ? ' data-island="nav"' : ""} aria-label="${escapeHtml(localeStrings.pageNavigation)}" tabindex="-1">`,
 		);
 		if (nativePageNav) lines.push('<div class="praxity-native-page-nav-inner">');
+		if (stepsOutlineToggle) {
+			const stepsPosition = interpolate(localeStrings.stepsPosition, {
+				current: progressCurrent,
+				total: progressTotal,
+			});
+			lines.push(
+				`<button type="button" class="praxity-native-menu-toggle praxity-steps-outline-toggle" data-nav-menu-toggle data-praxity-js-control aria-expanded="false" aria-controls="course-nav-sidebar" aria-label="${escapeHtml(interpolate(localeStrings.stepsOutlineToggle, { position: stepsPosition }))}">${escapeHtml(stepsPosition)}</button>`,
+			);
+		}
 		if (pagesPresentation) {
 			lines.push(`<p class="praxity-pages-position">${escapeHtml(localPosition)}</p>`);
 		}

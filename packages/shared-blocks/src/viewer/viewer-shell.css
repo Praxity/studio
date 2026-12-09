@@ -1140,6 +1140,19 @@ body.praxity-layout-steps .praxity-top-bar .praxity-sidebar-expand {
 	display: none;
 }
 
+.praxity-native-page-nav .praxity-steps-outline-toggle {
+	grid-column: 1 / -1;
+	justify-self: start;
+	width: auto;
+	min-width: 44px;
+	padding-inline: var(--space-3);
+	border-color: var(--praxity-color-border);
+	border-radius: var(--radius-control);
+	background: transparent;
+	color: var(--praxity-color-text);
+	white-space: nowrap;
+}
+
 @media not all and (min-width: 1024px) {
 	@media (min-width: 768px) {
 		html.praxity-js
@@ -2413,6 +2426,12 @@ textarea:focus-visible,
 
 .praxity-pages-pagination .praxity-pages-position {
 	grid-column: 1 / -1;
+}
+
+@media not all and (min-width: 1024px) {
+	html.praxity-js .praxity-steps-outline-toggle + .praxity-pages-position {
+		display: none;
+	}
 }
 
 .praxity-pages-pagination :is(a, button):is(.praxity-nav-prev, .praxity-nav-next) {
