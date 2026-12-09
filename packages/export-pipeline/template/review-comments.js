@@ -1508,7 +1508,7 @@
 						: null;
 				style.setProperty(
 					"--prx-review-toolbar-space",
-					`${header.getBoundingClientRect().height + 32}px`,
+					`${Math.max(header.getBoundingClientRect().height + 32, collapsed ? sidebar.getBoundingClientRect().height : 0)}px`,
 				);
 				style.setProperty("--prx-review-page-nav-height", `${bar ? bar.height : 0}px`);
 				style.setProperty("--prx-review-page-nav-start", `${bar ? bar.left : 0}px`);

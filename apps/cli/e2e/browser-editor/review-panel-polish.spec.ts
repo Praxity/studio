@@ -448,12 +448,14 @@ for (const locale of ["en", "fr"] as const) {
 							[1280, 800],
 							[390, 844],
 							[320, 640],
+							...(archetype === "steps" ? ([[320, 400]] as const) : []),
 						] as const) {
 							await page.setViewportSize({ width, height });
 							await page.goto(learnerUrl);
 							await expect(page.locator(".prx-review-sidebar")).toHaveCount(0);
 							await expect(bar).toBeVisible();
 							const learnerBar = await bar.boundingBox();
+							const learnerPosition = await bar.evaluate((node) => getComputedStyle(node).position);
 							await page.goto(url);
 							await expect(toolbar).toBeVisible();
 							await expect
@@ -467,10 +469,34 @@ for (const locale of ["en", "fr"] as const) {
 									),
 								)
 								.toBeGreaterThan(0);
+							await expect(bar).toHaveCSS("position", learnerPosition);
 							await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 							const barBox = await bar.boundingBox();
 							const toolbarBox = await toolbar.boundingBox();
 							if (!learnerBar || !barBox || !toolbarBox) throw new Error("Missing review geometry");
+							if (learnerPosition === "static") {
+								const controls = await bar.locator("a:visible, button:visible").all();
+								expect(controls.length).toBeGreaterThan(0);
+								for (const control of controls) {
+									const box = await control.boundingBox();
+									if (!box) throw new Error("Missing bar control geometry");
+									expect(
+										box.y + box.height <= toolbarBox.y || toolbarBox.y + toolbarBox.height <= box.y,
+									).toBe(true);
+									expect(
+										await control.evaluate((node) => {
+											const rect = node.getBoundingClientRect();
+											return node.contains(
+												document.elementFromPoint(
+													rect.left + rect.width / 2,
+													rect.top + rect.height / 2,
+												),
+											);
+										}),
+									).toBe(true);
+								}
+								continue;
+							}
 							for (const key of ["x", "y", "width", "height"] as const)
 								expect(barBox[key]).toBeCloseTo(learnerBar[key], 0);
 							expect(barBox.y + barBox.height).toBeCloseTo(height, 0);
@@ -497,5 +523,56 @@ for (const locale of ["en", "fr"] as const) {
 						await learnerServer.close();
 					}
 				});
+
+		if (locale === "en")
+			test("steps review mode keeps focus and Check feedback clear of the bar and toolbar", async ({
+				page,
+			}) => {
+				await server.close();
+				await writeFile(
+					join(projectDir, "course.yaml"),
+					courseManifest.replace("navArchetype: sidebar", "navArchetype: steps"),
+				);
+				await startServer();
+				const bar = page.locator("#praxity-page-nav");
+				const toolbar = page.locator(".prx-review-sidebar--local.prx-review-sidebar--collapsed");
+				const card = page.locator('[data-island="assessment"]');
+				const submit = card.locator("[data-assessment-submit]");
+				const clearOfOverlays = (locator: typeof submit) =>
+					locator.evaluate((node) => {
+						const rect = node.getBoundingClientRect();
+						const overlayTop = Math.min(
+							...["#praxity-page-nav", ".prx-review-sidebar--collapsed"].map(
+								(selector) =>
+									document.querySelector(selector)?.getBoundingClientRect().top ?? innerHeight,
+							),
+						);
+						return rect.bottom > 0 && rect.top < overlayTop;
+					});
+				for (const [width, height] of [
+					[390, 844],
+					[320, 640],
+				] as const) {
+					await page.setViewportSize({ width, height });
+					await page.goto(url);
+					await expect(toolbar).toBeVisible();
+					await expect(bar).toHaveCSS("position", "sticky");
+					await expect(card).toHaveAttribute("data-hydrated", "");
+					await card.getByRole("radio").nth(1).check();
+					await page.evaluate(() => window.scrollTo(0, 0));
+					for (
+						let step = 0;
+						step < 40 && !(await submit.evaluate((node) => document.activeElement === node));
+						++step
+					)
+						await page.keyboard.press("Tab");
+					await expect(submit).toBeFocused();
+					await expect.poll(() => clearOfOverlays(submit)).toBe(true);
+					await submit.press("Enter");
+					const retry = card.locator("[data-assessment-retry]");
+					await expect(retry).toBeVisible();
+					await expect.poll(() => clearOfOverlays(retry)).toBe(true);
+				}
+			});
 	});
 }
