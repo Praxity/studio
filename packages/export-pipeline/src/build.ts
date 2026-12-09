@@ -1489,18 +1489,19 @@ async function createCoursePreviewDeployment(
 	let filled = 0;
 	for (const file of artifact.manifest.files) {
 		if (file.path.endsWith(".html")) {
-			const content = await readFile(path.join(rootPath, file.path));
+			const source = (await readFile(path.join(rootPath, file.path))).toString("utf8");
+			const html = deployAnswerKeys(source, false);
 			const deployed = withDeploymentHead(
 				file.path,
-				deployAnswerKeys(content.toString("utf8"), false),
+				html,
 				deploymentHead,
 				artifact.course.courseHomeUrl === undefined ? undefined : null,
 			);
-			if (deployed !== null) {
-				const bytes = Buffer.from(deployed, "utf8");
+			if (deployed !== null) filled += 1;
+			if (deployed !== null || html !== source) {
+				const bytes = Buffer.from(deployed ?? html, "utf8");
 				overlayFiles.set(file.path, bytes);
 				manifestFiles.push(createCourseArtifactFile(file.path, bytes));
-				filled += 1;
 				continue;
 			}
 		}

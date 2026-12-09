@@ -440,6 +440,45 @@ describe("P2 page compiler", () => {
 		},
 	);
 
+	it("drops answer keys when a context refresh turns review mode off", async () => {
+		const input = (reviewMode: boolean): Parameters<typeof createCourseContext>[0] => ({
+			id: "review",
+			title: "Review",
+			sourceLocale: "en",
+			reviewMode,
+			htmlOutput: { islandAssets: compilerIslandAssets },
+			content: [
+				{
+					id: "page",
+					title: "Page",
+					blocks: [
+						{
+							id: "q",
+							type: "assessment",
+							data: {
+								assessmentType: "choice",
+								response: {
+									type: "choice",
+									selectionMode: "single",
+									options: [
+										{ id: "yes", label: "Yes", isCorrect: true },
+										{ id: "no", label: "No" },
+									],
+								},
+							},
+						},
+					],
+				},
+			],
+		});
+		const context = await createCourseContext(input(true));
+		expect(compilePage(context, "page").html).toContain("data-praxity-answer-key");
+		const next = await refreshCourseContext(context, input(false), { manifest: true });
+		const fresh = await createCourseContext(input(false));
+		expect(compilePage(next, "page").html).not.toContain("data-praxity-answer-key");
+		expect(compilePage(next, "page").html).toBe(compilePage(fresh, "page").html);
+	});
+
 	it("keeps fragments on a theme refresh and invalidates them for frame settings", async () => {
 		const { context, input } = await fixture("leadership");
 		const page = context.pages[0];

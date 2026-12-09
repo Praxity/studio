@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
@@ -14,7 +14,13 @@ import {
 	REVIEW_TEXT_RULES,
 	type ReviewPrincipal,
 } from "../../review-share/src/review";
-import { buildScormPackage, type DesktopExportInput } from "../src/build";
+import {
+	buildScormPackage,
+	compileCourse,
+	type DesktopExportInput,
+	deployCourse,
+} from "../src/build";
+import { renderAnswerKey } from "../src/patterns/choice/answer-key";
 import { readPackageNotice } from "../src/third-party-notices";
 import { reviewPageLayout } from "./fixtures/review-page-layout";
 import { fixtureCourseRuntimeLicense, fixtureRuntimeNotices } from "./fixtures/runtime-notices.ts";
@@ -100,16 +106,44 @@ const answerKeyBlocks = [
 			{ id: "red", label: "Red", isCorrect: true },
 			{ id: "blue", label: "Blue", isCorrect: true },
 			{ id: "green", label: "Green" },
+			{ id: "unlabelled", label: "" },
 		],
 		{
 			correct: "<p>Red and blue are both primary colours.</p>",
 			incorrect: "<p>Green mixes blue and yellow.</p>",
 		},
 	),
+	choiceQuestion(
+		"q-mixed",
+		"Is the Seine in Paris?",
+		"single",
+		[
+			{ id: "yes", label: "Yes", isCorrect: true, feedback: "The Seine runs through the city." },
+			{ id: "no", label: "No", feedback: "Not quite." },
+		],
+		{ correct: "<p>Well done.</p>", incorrect: "<p>Not quite.</p>" },
+	),
 	choiceQuestion("q-open", "Which colour do you like best?", "single", [
 		{ id: "warm", label: "Orange" },
 		{ id: "cool", label: "Teal" },
 	]),
+	{
+		id: "more",
+		type: "columns",
+		data: {
+			items: [
+				{
+					id: "more-column",
+					children: [
+						choiceQuestion("q-nested", "Which river runs through Paris?", "single", [
+							{ id: "seine", label: "Seine", isCorrect: true },
+							{ id: "loire", label: "Loire" },
+						]),
+					],
+				},
+			],
+		},
+	} as DesktopExportInput["blocks"][number],
 ];
 
 function contentPage(zip: AdmZip): string {
@@ -330,7 +364,7 @@ describe("review HTML builds", () => {
 	async function answerKeyBuilds(locale: "en" | "fr") {
 		const deploy = async (
 			reviewMode: boolean,
-			format: "html" | "scorm12" | "xapi",
+			format: "html" | "scorm12" | "scorm2004" | "xapi",
 		): Promise<AdmZip> =>
 			new AdmZip(
 				(
@@ -364,6 +398,7 @@ describe("review HTML builds", () => {
 			learner: {
 				plain: await deploy(false, "html"),
 				scormFromReviewInput: await deploy(true, "scorm12"),
+				scorm2004FromReviewInput: await deploy(true, "scorm2004"),
 				xapi: await deploy(false, "xapi"),
 			},
 		};
@@ -398,14 +433,24 @@ describe("review HTML builds", () => {
 				{
 					after: "q-single",
 					hidden: true,
-					text: "Answer key Paris Best answer Paris is the capital. Lyon Not the best answer Lyon is the third largest city.",
+					text: "Answer key Paris: Best answer Paris is the capital. Lyon: Not the best answer Lyon is the third largest city.",
 				},
 				{
 					after: "q-multiple",
 					hidden: true,
-					text: "Answer key Red Best answer Blue Best answer Green Not the best answer Best answer Red and blue are both primary colours. Not the best answer Green mixes blue and yellow.",
+					text: "Answer key Red: Best answer Blue: Best answer Green: Not the best answer Option 4: Not the best answer Best answer: Red and blue are both primary colours. Not the best answer: Green mixes blue and yellow.",
+				},
+				{
+					after: "q-mixed",
+					hidden: true,
+					text: "Answer key Yes: Best answer The Seine runs through the city. No: Not the best answer Not quite. Best answer: Well done.",
 				},
 				{ after: "q-open", hidden: true, text: "Answer key This question has no answer key." },
+				{
+					after: "q-nested",
+					hidden: true,
+					text: "Answer key Seine: Best answer Loire: Not the best answer",
+				},
 			],
 		},
 		{
@@ -414,14 +459,24 @@ describe("review HTML builds", () => {
 				{
 					after: "q-single",
 					hidden: true,
-					text: "Corrigé Paris Meilleure réponse Paris is the capital. Lyon Pas la meilleure réponse Lyon is the third largest city.",
+					text: "Corrigé Paris : Meilleure réponse Paris is the capital. Lyon : Pas la meilleure réponse Lyon is the third largest city.",
 				},
 				{
 					after: "q-multiple",
 					hidden: true,
-					text: "Corrigé Red Meilleure réponse Blue Meilleure réponse Green Pas la meilleure réponse Meilleure réponse Red and blue are both primary colours. Pas la meilleure réponse Green mixes blue and yellow.",
+					text: "Corrigé Red : Meilleure réponse Blue : Meilleure réponse Green : Pas la meilleure réponse Option 4 : Pas la meilleure réponse Meilleure réponse : Red and blue are both primary colours. Pas la meilleure réponse : Green mixes blue and yellow.",
+				},
+				{
+					after: "q-mixed",
+					hidden: true,
+					text: "Corrigé Yes : Meilleure réponse The Seine runs through the city. No : Pas la meilleure réponse Not quite. Meilleure réponse : Well done.",
 				},
 				{ after: "q-open", hidden: true, text: "Corrigé Cette question n’a pas de corrigé." },
+				{
+					after: "q-nested",
+					hidden: true,
+					text: "Corrigé Seine : Meilleure réponse Loire : Pas la meilleure réponse",
+				},
 			],
 		},
 	])(
@@ -430,7 +485,15 @@ describe("review HTML builds", () => {
 			const { review, learner } = await answerKeyBuilds(locale);
 
 			expect(answerKeyRows(review)).toEqual(rows);
+			const learnerLabel = new JSDOM(contentPage(review)).window.document.getElementById(
+				"q-multiple-option-unlabelled-label",
+			)?.textContent;
+			expect(learnerLabel).toBe("Option 4");
+			expect(rows[1]?.text).toContain(`${learnerLabel}${locale === "fr" ? " :" : ":"} `);
 			expect(contentPage(review)).toContain('data-review-answers="true"');
+			expect(contentPage(review)).toContain(
+				`Paris</span>${locale === "fr" ? "\u00a0: " : ": "}<strong class="prx-answer-key-verdict">`,
+			);
 			expect(contentPage(review)).not.toContain("praxity-answer-key-->");
 			for (const zip of Object.values(learner)) {
 				const text = zip
@@ -460,11 +523,56 @@ describe("review HTML builds", () => {
 		const keys = [...window.document.querySelectorAll<HTMLElement>("[data-praxity-answer-key]")];
 		const shown = () => keys.map((key) => window.getComputedStyle(key).display !== "none");
 
-		expect(shown()).toEqual([false, false, false]);
+		expect(shown()).toEqual([false, false, false, false, false]);
 		window.document.documentElement.classList.add("prx-review-answers");
-		expect(shown()).toEqual([true, true, true]);
+		expect(shown()).toEqual([true, true, true, true, true]);
 		keys[1]?.previousElementSibling?.setAttribute("hidden", "");
-		expect(shown()).toEqual([true, false, true]);
+		expect(shown()).toEqual([true, false, true, true, true]);
+		const unselected = keys[2]?.previousElementSibling as HTMLElement | null | undefined;
+		unselected?.setAttribute("data-group-oneof-unselected", "");
+		unselected?.style.setProperty("display", "none");
+		expect(shown()).toEqual([true, false, false, true, true]);
+	});
+
+	it("names the key in French for any French locale tag", () => {
+		const [question] = answerKeyBlocks;
+		if (!question) throw new Error("Expected a question");
+		expect(renderAnswerKey(question, "FR-CA", (index) => `Option ${index + 1}`)).toContain(
+			"Meilleure réponse",
+		);
+	});
+
+	it("serves a stripped preview file even when the file has no deployment head slot", async () => {
+		const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), "review-answer-preview-"));
+		try {
+			const artifact = await compileCourse(
+				{ ...desktopInput(true), blocks: answerKeyBlocks },
+				{ mode: "desktop", prebuiltAssetsDir, projectDir: "/tmp/project", temporaryRoot },
+			);
+			try {
+				const [exportDir] = await readdir(temporaryRoot);
+				const indexPath = path.join(temporaryRoot, exportDir ?? "", "dist", "index.html");
+				const index = await readFile(indexPath, "utf-8");
+				expect(index).not.toContain("<!--praxity-deployment-head-->");
+				const key = "<!--praxity-answer-key--><p>Paris: Best answer</p><!--/praxity-answer-key-->";
+				expect(index.length).toBeGreaterThan(key.length);
+				await writeFile(indexPath, key.padEnd(index.length, " "), "utf-8");
+				for (const format of ["standalone", "electron-preview"] as const) {
+					const preview = await deployCourse(artifact, { format });
+					try {
+						const chunks: Buffer[] = [];
+						for await (const chunk of await preview.openFile("index.html")) chunks.push(chunk);
+						expect(Buffer.concat(chunks).toString("utf-8")).not.toContain("Best answer");
+					} finally {
+						await preview.dispose();
+					}
+				}
+			} finally {
+				await artifact.dispose();
+			}
+		} finally {
+			await rm(temporaryRoot, { recursive: true, force: true });
+		}
 	});
 
 	it("leaves the review page marker off pages without a choice question", async () => {

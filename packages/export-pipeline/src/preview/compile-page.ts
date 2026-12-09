@@ -92,6 +92,7 @@ export function compilePage(context: CourseContext, pageId: string): CompiledPag
 		manifest: digest({
 			locale: page.locale ?? prepared.config.sourceLocale,
 			moduleDeck: !!prepared.config.moduleDeck,
+			reviewMode: !!prepared.config.reviewMode,
 			navigation: prepared.config.navigationStyle,
 			navToggles: prepared.config.navToggles,
 			islands: runtime.islands,

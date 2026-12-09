@@ -1061,6 +1061,8 @@ html[data-praxity-mode="dark"] {
 	}
 }
 
-html.prx-review-answers .praxity-block:not([hidden]) + .prx-answer-key {
+html.prx-review-answers
+	.praxity-block:not([hidden], [data-group-oneof-unselected])
+	+ .prx-answer-key {
 	display: block;
 }
