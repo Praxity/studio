@@ -1370,6 +1370,10 @@ html[data-praxity-text-size] .praxity-page-nav .mantine-Button-root {
 	padding-block-start: var(--space-8);
 }
 
+.praxity-lesson-document {
+	min-inline-size: 0;
+}
+
 .praxity-glossary-page dl {
 	display: grid;
 	gap: var(--praxity-spacing-lg, var(--space-6));

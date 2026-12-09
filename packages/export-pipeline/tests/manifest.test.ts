@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { generateHtmlPages } from "../src/html-pages";
 import { enumerateFiles, generateManifest } from "../src/scorm/manifest";
 
 describe("generateManifest — SCORM 1.2", () => {
@@ -340,6 +341,42 @@ describe("course pass mark in the manifest", () => {
 		for (const format of ["scorm12", "scorm2004"] as const) {
 			const xml = generateManifest(format, "c", "Course", files);
 			expect(xml).not.toMatch(/masteryscore|imsss:sequencing/);
+		}
+	});
+});
+
+describe("whole-lesson documents in the manifest", () => {
+	it("lists a steps lesson's document as a file of the single course SCO", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "praxity-manifest-lesson-"));
+		try {
+			await generateHtmlPages(
+				{
+					id: "c",
+					title: "Course",
+					sourceLocale: "en",
+					navigationStyle: "steps",
+					totalPages: 1,
+					pages: [
+						{
+							id: "p1",
+							title: "Warm up",
+							lessonId: "l1",
+							lessonTitle: "Running",
+							blocks: [{ id: "t1", type: "text", data: { content: "<p>Stretch.</p>" } }],
+						},
+					],
+				},
+				dir,
+				{ loaderFilename: "island-loader.js", islandFilenames: { nav: "island-nav.js" } },
+			);
+			for (const format of ["scorm12", "scorm2004"] as const) {
+				const xml = generateManifest(format, "c", "Course", await enumerateFiles(dir));
+				expect(xml).toContain('<file href="lesson_warm-up.html"/>');
+				expect(xml.match(/<resource /g)).toHaveLength(1);
+				expect(xml).toMatch(/<resource [^>]*href="index\.html"/);
+			}
+		} finally {
+			await rm(dir, { recursive: true, force: true });
 		}
 	});
 });

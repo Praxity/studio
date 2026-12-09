@@ -103,6 +103,7 @@ import {
 import { enforceColorShadeTextContrast, enforceTextColorContrast } from "./export-contrast.ts";
 import { generateColorShades } from "./generate-color-shades.ts";
 import { generateGlossaryPageHtml } from "./glossary-page.ts";
+import { generateLessonPageHtml, lessonDocuments } from "./lesson-page.ts";
 import { sanitizeBlockForJson } from "./published-markup.ts";
 import {
 	type RenderBlockHtmlStrings,
@@ -687,6 +688,7 @@ export interface PageGenOptions {
 	runtimePlan?: PageRuntimePlan;
 	overrideBodyHtml?: string;
 	pageContentHtml?: string;
+	readingOnly?: boolean;
 }
 
 export function availableIslandNames(
@@ -1377,8 +1379,10 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	const courseId = config.id;
 	const colorShades = resolveColorShades(config);
 	const sectionRhythm = "uniform";
-	const pageRole =
-		overrideBodyHtml !== undefined && currentSlug === "glossary"
+	const readingOnly = opts.readingOnly === true;
+	const pageRole = readingOnly
+		? "lesson"
+		: overrideBodyHtml !== undefined && currentSlug === "glossary"
 			? "glossary"
 			: overrideBodyHtml !== undefined && currentSlug === "resources"
 				? "resources"
@@ -1769,9 +1773,10 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	lines.push(
 		`<meta name="description" content="${escapeHtml(config.description?.trim() || `${decodedPageTitle} — ${config.title}`)}" />`,
 	);
-	lines.push(
-		`<script id="${HOST_CONFIG_ID}" type="application/json">${escapeJsonForScript(hostConfigJson)}</script>`,
-	);
+	if (!readingOnly)
+		lines.push(
+			`<script id="${HOST_CONFIG_ID}" type="application/json">${escapeJsonForScript(hostConfigJson)}</script>`,
+		);
 
 	for (const fontFile of config.fontPreloads ?? []) {
 		lines.push(
@@ -1785,7 +1790,8 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 			);
 		}
 	}
-	lines.push(`<link rel="preload" href="${escapeHtml(shellFilename)}" as="script" />`);
+	if (!readingOnly)
+		lines.push(`<link rel="preload" href="${escapeHtml(shellFilename)}" as="script" />`);
 
 	if (islandsNeeded.has("retrievalSheet")) {
 		if (!opts.retrievalSheetStylesheetFilename)
@@ -1834,9 +1840,10 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 			`<script id="praxity-config" type="application/json">${escapeJsonForScript(configJson)}</script>`,
 		);
 	}
-	lines.push(
-		`<script id="${SHELL_CONFIG_ID}" type="application/json">${escapeJsonForScript(shellConfigJson)}</script>`,
-	);
+	if (!readingOnly)
+		lines.push(
+			`<script id="${SHELL_CONFIG_ID}" type="application/json">${escapeJsonForScript(shellConfigJson)}</script>`,
+		);
 	if (
 		(islandsNeeded.has("selfCheck") ||
 			islandsNeeded.has("rating") ||
@@ -1862,8 +1869,10 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		)
 	)
 		lines.push(`<script defer src="${escapeHtml(opts.islandAssets.privateChoice)}"></script>`);
-	lines.push(`<script src="${escapeHtml(shellFilename)}"></script>`);
-	lines.push(DEPLOYMENT_HEAD_MARKER);
+	if (!readingOnly) {
+		lines.push(`<script src="${escapeHtml(shellFilename)}"></script>`);
+		lines.push(DEPLOYMENT_HEAD_MARKER);
+	}
 
 	lines.push("</head>");
 	lines.push(
@@ -2666,6 +2675,45 @@ export function renderHtmlDocument(
 			highlightStylesheetFilename,
 			usedStylesheets,
 			runtimePlan: pageRuntimePlans.get(page.id),
+		});
+	}
+	const lesson = lessonDocuments(config, (pageId) => slugMap.get(pageId)).find(
+		(entry) => entry.slug === slug,
+	);
+	if (lesson) {
+		const pages = config.pages.filter((page) => lesson.pageIds.includes(page.id));
+		const first = pages[0];
+		const lessonPage: PraxityPage = {
+			id: slug,
+			title: interpolate(getStrings(first.locale ?? config.sourceLocale).wholeLessonHeading, {
+				lesson: first.lessonTitle || first.title,
+			}),
+			locale: first.locale,
+			data: { nav: "none", navKeyboardArrows: false },
+			blocks: [],
+		};
+		return generateHtmlPage({
+			choiceFacts,
+			config,
+			page: lessonPage,
+			index: config.pages.length,
+			currentSlug: slug,
+			slugList,
+			slugMap,
+			islandAssets,
+			basePath,
+			stylesheetFilename,
+			liteStylesheetFilename,
+			usedStylesheets,
+			runtimePlan: planPageRuntime(config, lessonPage, availableIslands),
+			overrideBodyHtml: generateLessonPageHtml(
+				pages.map((page) =>
+					renderPageFragments(config, page, new Set())
+						.map((fragment) => fragment.html)
+						.join("\n"),
+				),
+			),
+			readingOnly: true,
 		});
 	}
 	if (

@@ -304,6 +304,7 @@ export interface LearnerStrings {
 	expandSidebar: string;
 
 	resourcesHeading: string;
+	wholeLessonHeading: string;
 	resourceDocumentsHeading: string;
 	resourceExternalLinksHeading: string;
 	resourceLessonPdfsHeading: string;
@@ -627,6 +628,7 @@ const en: LearnerStrings = {
 	expandSidebar: "Expand sidebar",
 
 	resourcesHeading: "Resources",
+	wholeLessonHeading: "{lesson}: whole lesson",
 	resourceDocumentsHeading: "Documents",
 	resourceExternalLinksHeading: "External Links",
 	resourceLessonPdfsHeading: "Lesson PDFs",
@@ -948,6 +950,7 @@ const fr: LearnerStrings = {
 	expandSidebar: "Développer le panneau latéral",
 
 	resourcesHeading: "Ressources",
+	wholeLessonHeading: "{lesson} : leçon complète",
 	resourceDocumentsHeading: "Documents",
 	resourceExternalLinksHeading: "Liens externes",
 	resourceLessonPdfsHeading: "PDF des leçons",

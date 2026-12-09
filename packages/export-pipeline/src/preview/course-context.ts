@@ -33,6 +33,7 @@ import {
 	publishedReadingTimes,
 	type UnresolvedNode,
 } from "../html-gen.ts";
+import { lessonDocuments } from "../lesson-page.ts";
 import {
 	admitSelfCheckRuntime,
 	captureSelfCheckRuntime,
@@ -130,7 +131,7 @@ export interface PageEntry extends PraxityPage {
 export interface DocumentEntry {
 	readonly slug: string;
 	readonly pageIds: readonly string[];
-	readonly kind: "page" | "module" | "glossary" | "resources";
+	readonly kind: "page" | "module" | "lesson" | "glossary" | "resources";
 }
 
 export interface CourseContext extends Awaited<ReturnType<typeof prepareCourse>> {
@@ -585,6 +586,11 @@ async function makeContext(
 			pageIds: [...(previous?.pageIds ?? []), page.id],
 		});
 	}
+	for (const lesson of lessonDocuments(
+		{ ...normalized, pages },
+		(pageId) => pages.find((page) => page.id === pageId)?.documentSlug,
+	))
+		documents.set(lesson.slug, { slug: lesson.slug, kind: "lesson", pageIds: [] });
 	if (glossaryEnabled)
 		documents.set("glossary", { slug: "glossary", kind: "glossary", pageIds: [] });
 	if (normalized.resourcesTabEnabled !== false && normalized.resourceEntries?.length)

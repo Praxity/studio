@@ -3007,6 +3007,40 @@ describe("generateHtmlPages", () => {
 		await fs.remove(tmpDir);
 	});
 
+	it.each([
+		["steps", undefined, ["lesson_plan-step-1.html", "lesson_run-step-1.html"]],
+		["sidebar", undefined, []],
+		["steps", {}, []],
+	] as const)(
+		"a %s course with deck %o writes whole-lesson documents %o",
+		async (navigationStyle, moduleDeck, expected) => {
+			const config = makeConfig({
+				navigationStyle,
+				moduleDeck,
+				totalPages: 4,
+				pages: ["Plan", "Run"].flatMap((lessonTitle, lesson) =>
+					[1, 2].map((step) => ({
+						id: `page-${lesson}-${step}`,
+						title: `${lessonTitle} step ${step}`,
+						lessonId: `lesson-${lesson}`,
+						lessonTitle,
+						isFirstPageOfLesson: step === 1,
+						blocks: [
+							{ id: `text-${lesson}-${step}`, type: "text", data: { content: "<p>Body</p>" } },
+						],
+					})),
+				),
+			});
+			await generateHtmlPages(config, tmpDir, {
+				...testIslandAssets,
+				islandFilenames: { ...testIslandAssets.islandFilenames, deck: "island-deck.js" },
+			});
+			expect((await fs.readdir(tmpDir)).filter((file) => file.includes("_")).sort()).toEqual(
+				expected,
+			);
+		},
+	);
+
 	it("keeps duplicate-titled lessons in distinct files and navigation links", async () => {
 		const config = makeConfig({
 			totalPages: 2,

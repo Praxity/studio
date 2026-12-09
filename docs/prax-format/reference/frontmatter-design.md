@@ -241,7 +241,10 @@ choice. Narrower windows open the outline as a panel from the menu button. Set `
 `navArchetypeBase` or `navLayout` would switch that lesson to or from `steps`, preview and
 export ignore those lesson keys and report `ignored-lesson-layout-setting` with the lesson
 file. `praxity inspect` and `praxity export` report the warning, and `praxity studio` prints it
-in its terminal when Read opens. Guided slides (`moduleDeck: true`) ignores `navArchetype`.
+in its terminal when Read opens. Export also writes one whole-lesson document per lesson,
+`lesson_<first page>.html`, with every page of the lesson in order for find and print. It
+shows questions and their choices but can't answer them, runs no scripts and reports nothing
+to the LMS. Guided slides (`moduleDeck: true`) ignores `navArchetype`.
 
 The `slides` preset keeps previous/next controls beside its progress dots and leaves
 `navEdgeArrows` off by default. Set `navEdgeArrows: true` to opt into the additional decorative
