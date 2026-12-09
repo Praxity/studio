@@ -951,8 +951,16 @@ for (const locale of ["en", "fr"] as const) {
 				const toEnd = () =>
 					page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 				const toTop = () => page.evaluate(() => window.scrollTo(0, 0));
+				const tools = page.locator(".prx-review-tools");
 				await toEnd();
-				await page.locator(".prx-review-tools").click();
+				await tools.click();
+				await toggle.focus();
+				await toTop();
+				await page.keyboard.press("Escape");
+				await expect(tools).toHaveAttribute("aria-expanded", "false");
+				expect(await focusInView(page, "prx-review-tools")).toBe(true);
+				await toEnd();
+				await tools.click();
 				await toggle.focus();
 				await page.keyboard.press("Enter");
 				await expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -1060,6 +1068,11 @@ for (const locale of ["en", "fr"] as const) {
 						await expect(tools.locator(".prx-review-count")).toHaveText("2");
 						await expect(tools).toHaveAttribute("aria-expanded", "false");
 						for (const control of stack) await expect(control).toBeHidden();
+						await tools.focus();
+						await page.keyboard.press("Tab");
+						expect(await page.evaluate(() => document.activeElement?.className ?? "")).not.toMatch(
+							/prx-review-(toggle|choose|pin)/,
+						);
 						await settle(page);
 						await clearOfBar();
 						await tools.click();
@@ -1100,11 +1113,21 @@ for (const locale of ["en", "fr"] as const) {
 						await expect(stack[1]).toBeHidden();
 						await settle(page);
 						await clearOfBar();
+						await page.keyboard.press("Tab");
+						await expect(pinButton).toBeFocused();
 						await page.keyboard.press("Escape");
 						await expect(pinButton).toHaveAttribute("aria-pressed", "false");
 						await expect(pinButton).toBeHidden();
 						await expect(tools).toBeFocused();
 					}
+					await page.setViewportSize({ width: 1023, height: 800 });
+					await openFresh(page, reviewUrl);
+					await expect(page.locator(".prx-review-tools:visible")).toHaveCount(1);
+					await page.setViewportSize({ width: 1024, height: 800 });
+					await openFresh(page, reviewUrl);
+					await expect(page.locator(".prx-review-tools:visible")).toHaveCount(0);
+					for (const control of stack) await expect(control).toBeVisible();
+					await expectOneRow(page, ".prx-review-header button");
 					await page.setViewportSize({ width: 1280, height: 800 });
 					await openFresh(page, reviewUrl);
 					await expect(page.locator(".prx-review-tools:visible")).toHaveCount(0);
@@ -1115,5 +1138,68 @@ for (const locale of ["en", "fr"] as const) {
 					expect(toolbar.bottom).toBeLessThanOrEqual(bar.top + 0.5);
 					expect(toolbar.left).toBeCloseTo(bar.left + 16, 0);
 				});
+
+		if (locale === "en")
+			test("steps in flow: Review tools keeps its place, takes focus on activation and folds where it was", async ({
+				page,
+			}) => {
+				await useLayout("steps");
+				await page.setViewportSize({ width: 640, height: 400 });
+				await page.goto(await middlePage(page, url));
+				const tools = page.locator(".prx-review-tools");
+				const pinButton = page.locator(".prx-review-pin");
+				await expect(page.locator(".prx-review-sidebar--collapsed")).toHaveAttribute(
+					"data-dock",
+					"flow",
+				);
+				await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+				const before = await tools.boundingBox();
+				if (!before) throw new Error("Missing Review tools geometry");
+				const centre = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
+				await page.mouse.click(centre.x, centre.y);
+				await expect(tools).toHaveAttribute("aria-expanded", "true");
+				const after = await tools.boundingBox();
+				for (const key of ["x", "y", "width", "height"] as const)
+					expect(after?.[key]).toBeCloseTo(before[key], 0);
+				expect(await focusInView(page, "prx-review-tools")).toBe(true);
+				await page.mouse.click(centre.x, centre.y);
+				await expect(tools).toHaveAttribute("aria-expanded", "false");
+				await expect(pinButton).toHaveAttribute("aria-pressed", "false");
+				await tools.click();
+				await tools.focus();
+				await page.keyboard.press("Tab");
+				await page.keyboard.press("Tab");
+				await expect(page.locator(".prx-review-choose")).toBeFocused();
+				await page.evaluate(() =>
+					(document.querySelector(".prx-review-tools") as HTMLButtonElement).click(),
+				);
+				await expect(tools).toHaveAttribute("aria-expanded", "false");
+				await expect(tools).toBeFocused();
+			});
+
+		if (locale === "en")
+			test("review focus moves to a visible control when the window crosses 1024px", async ({
+				page,
+			}) => {
+				await useLayout("steps");
+				await page.setViewportSize({ width: 1000, height: 800 });
+				await openFresh(page, await middlePage(page, url));
+				const tools = page.locator(".prx-review-tools");
+				await tools.focus();
+				await page.setViewportSize({ width: 1100, height: 800 });
+				await expect
+					.poll(() =>
+						page.evaluate(() => {
+							const focused = document.activeElement;
+							return Boolean(
+								focused?.closest(".prx-review-header") && focused.getClientRects().length,
+							);
+						}),
+					)
+					.toBe(true);
+				await page.locator(".prx-review-toggle").focus();
+				await page.setViewportSize({ width: 1000, height: 800 });
+				await expect(tools).toBeFocused();
+			});
 	});
 }

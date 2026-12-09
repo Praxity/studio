@@ -988,6 +988,20 @@ html[data-praxity-mode="dark"] {
 		flex-wrap: nowrap;
 	}
 
+	body:is(.praxity-layout-bottombar, .praxity-layout-steps)
+		> .prx-review-sidebar--collapsed[data-dock="flow"]
+		:is(.prx-review-header, .prx-review-header-actions) {
+		flex-direction: column;
+	}
+
+	@media (max-height: 20rem) {
+		body:not(.praxity-layout-bottombar, .praxity-layout-steps)
+			> .prx-review-sidebar--local.prx-review-sidebar--collapsed
+			:is(.prx-review-header, .prx-review-header-actions) {
+			flex-direction: column;
+		}
+	}
+
 	.prx-review-sidebar--collapsed .prx-review-tools[aria-expanded="false"] ~ .prx-review-toggle,
 	.prx-review-sidebar--collapsed
 		.prx-review-tools[aria-expanded="false"]

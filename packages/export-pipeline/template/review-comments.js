@@ -1109,13 +1109,18 @@
 		} else {
 			header.append(title, toggle);
 		}
-		var tools = isDeck ? null : element("button", "prx-review-tools prx-review-action");
+		var tools = isDeck || !anchors ? null : element("button", "prx-review-tools prx-review-action");
 		if (tools) {
 			tools.type = "button";
 			tools.setAttribute("aria-expanded", "false");
 			header.prepend(tools);
+			var foldTools = (expanded) => {
+				tools.focus({ preventScroll: true });
+				tools.setAttribute("aria-expanded", String(expanded));
+				revealFocus();
+			};
 			tools.addEventListener("click", () =>
-				tools.setAttribute("aria-expanded", String(tools.getAttribute("aria-expanded") !== "true")),
+				foldTools(tools.getAttribute("aria-expanded") !== "true"),
 			);
 			header.addEventListener("keydown", (event) => {
 				if (
@@ -1126,8 +1131,25 @@
 				)
 					return;
 				event.preventDefault();
-				tools.setAttribute("aria-expanded", "false");
-				tools.focus({ preventScroll: true });
+				foldTools(false);
+			});
+			var heldFocus = null;
+			header.addEventListener("focusin", (event) => {
+				heldFocus = event.target;
+			});
+			header.addEventListener("focusout", (event) => {
+				if (!hidden(event.target)) heldFocus = null;
+			});
+			var wide = window.matchMedia?.("(min-width: 1024px)");
+			wide?.addEventListener("change", () => {
+				var target = wide.matches ? toggle : tools;
+				if (
+					heldFocus &&
+					hidden(heldFocus) &&
+					[heldFocus, document.body].includes(document.activeElement) &&
+					!hidden(target)
+				)
+					target.focus({ preventScroll: true });
 			});
 		}
 		var headerActions = anchors ? element("div", "prx-review-header-actions") : header;
@@ -1701,7 +1723,7 @@
 				}
 				if (restoreFocus) toggle.focus();
 			} else if (collapsed) {
-				if (restoreFocus && hidden(toggle)) tools.setAttribute("aria-expanded", "true");
+				if (tools && restoreFocus && hidden(toggle)) tools.setAttribute("aria-expanded", "true");
 				toggle.append(document.createTextNode(`${strings.comments} `));
 				if (comments.length) {
 					var badge = element("span", "prx-review-count", String(comments.length));
