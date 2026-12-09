@@ -3,14 +3,17 @@ import { DEFAULT_DESIGN_VARIANTS } from "../../../../editor-core/src/lib/themes/
 import { THEME_PRESET_DEFAULTS } from "../../../../editor-core/src/lib/themes/theme-preset-defaults";
 import type { DesktopExportInput } from "../../../src/build";
 
-const longText = Array.from(
-	{ length: 30 },
-	(_, index) =>
-		`Step ${index + 1}: check the room booking, confirm the agenda and send the documents the group needs before the meeting starts.`,
-).join("\n\n");
+const paragraphs = (from: number, count: number) =>
+	Array.from(
+		{ length: count },
+		(_, index) =>
+			`Step ${from + index}: check the room booking, confirm the agenda and send the documents the group needs before the meeting starts.`,
+	).join("\n\n");
+const longText = paragraphs(1, 30);
+const longPage = `${paragraphs(1, 15)}\n\n[Read the agenda](https://example.org/agenda)\n\n${paragraphs(16, 15)}\n\n::: accordion\n:: Before the meeting\nBook the room early.\n\n[Book the room](https://example.org/room)\n:::\n\n[Read the meeting checklist](https://example.org/meeting-checklist)`;
 
 export function stepsLayoutFixture(): { route: string; course: DesktopExportInput } {
-	const body = `# Welcome\n\nThis course walks through preparing a meeting.\n\n# Short page\n\nOne short paragraph.\n\n# Long page\n\n${longText}\n\n[Read the meeting checklist](https://example.org/meeting-checklist)\n\n# Last page\n\n${longText}\n`;
+	const body = `# Welcome\n\nThis course walks through preparing a meeting.\n\n# Short page\n\nOne short paragraph.\n\n# Long page\n\n${longPage}\n\n# Last page\n\n${longText}\n`;
 	const parsed = readLesson(
 		serializeFrontmatter(
 			{

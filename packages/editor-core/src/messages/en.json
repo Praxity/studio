@@ -1637,6 +1637,10 @@
 				"title": "Ignored corner radius setting",
 				"description": "{path} is ignored. Courses use look v2 corner radii."
 			},
+			"ignored-lesson-layout-setting": {
+				"title": "Ignored lesson layout",
+				"description": "{path} in this lesson is ignored. The steps layout applies to a whole course: set design.navArchetype in course.yaml."
+			},
 			"ignored-font-setting": {
 				"title": "Ignored font setting",
 				"description": "{path} is ignored. Courses use the {pairing, select, book {Book} clear {Clear} other {Sans}} pairing; set typography.pairing to sans, book or clear."

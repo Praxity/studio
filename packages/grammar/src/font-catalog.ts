@@ -170,6 +170,10 @@ export type DesignSettingWarning =
 	| {
 			code: "ignored-radius-setting";
 			path: "design.borderRadius";
+	  }
+	| {
+			code: "ignored-lesson-layout-setting";
+			path: "design.navArchetype";
 	  };
 
 export function getDesignSettingWarnings(

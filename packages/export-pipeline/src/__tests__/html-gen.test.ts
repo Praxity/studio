@@ -887,6 +887,31 @@ describe("generateHtmlPage", () => {
 		expect(barMarkup).toContain('class="praxity-pages-position"');
 	});
 
+	it("keeps the steps Back/Next bar on the navigation island without the header or reading preferences", () => {
+		const config = makeConfig({
+			totalPages: 3,
+			navigationStyle: "steps",
+			navToggles: { navTopBar: false, showA11yPill: false },
+			pages: [
+				{ id: "page-1", title: "One", blocks: [] },
+				{ id: "page-2", title: "Two", blocks: [] },
+				{ id: "page-3", title: "Three", blocks: [] },
+			],
+		});
+		const html = generateHtmlPage({
+			config,
+			page: config.pages[1],
+			index: 1,
+			currentSlug: "page-2",
+			slugList: makeSlugList(config),
+			slugMap: makeSlugMap(config),
+			islandAssets: { loaderFilename: "loader.js", islandFilenames: { nav: "nav.js" } },
+		});
+
+		expect(html).toMatch(/<nav id="praxity-page-nav" [^>]*data-island="nav"/);
+		expect(parseShellConfigFromHtml(html)).toMatchObject({ enableJsNav: true });
+	});
+
 	it("renders a hamburger-only sidebar as a native drawer", () => {
 		const config = makeConfig({
 			totalPages: 2,

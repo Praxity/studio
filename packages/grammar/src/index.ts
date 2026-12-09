@@ -72,6 +72,7 @@ export {
 } from "./manifest.ts";
 export {
 	isNavArchetype,
+	lessonNavArchetypeIgnored,
 	NAV_ARCHETYPES,
 	navArchetypeToLayoutClass,
 	toNavArchetype,

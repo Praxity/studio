@@ -32,6 +32,20 @@ export function navArchetypeToLayoutClass(value: unknown): string {
 	return LAYOUT_CLASS_BY_ARCHETYPE[toNavArchetype(value)];
 }
 
+function designNavArchetype(design: Record<string, unknown> | undefined): NavArchetype | undefined {
+	const value = design?.navArchetype === "custom" ? design.navArchetypeBase : design?.navArchetype;
+	return isNavArchetype(value) && value !== "custom" ? value : undefined;
+}
+
+export function lessonNavArchetypeIgnored(
+	courseDesign: Record<string, unknown> | undefined,
+	lessonDesign: Record<string, unknown>,
+): boolean {
+	const lesson = designNavArchetype(lessonDesign);
+	const course = designNavArchetype(courseDesign) ?? "sidebar";
+	return lesson !== undefined && lesson !== course && (lesson === "steps" || course === "steps");
+}
+
 export function navArchetypeSuppressesNav(value: unknown): boolean {
 	return toNavArchetype(value) === "none";
 }

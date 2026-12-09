@@ -1637,6 +1637,10 @@
 				"title": "Réglage de rayon de coin ignoré",
 				"description": "{path} est ignoré. Les cours utilisent les rayons de coin du look v2."
 			},
+			"ignored-lesson-layout-setting": {
+				"title": "Mise en page de leçon ignorée",
+				"description": "{path} est ignoré dans cette leçon. La mise en page par étapes s’applique à tout le cours : définissez design.navArchetype dans course.yaml."
+			},
 			"ignored-font-setting": {
 				"title": "Réglage de police ignoré",
 				"description": "{path} est ignoré. Les cours utilisent la combinaison {pairing, select, book {Livre} clear {Claire} other {Sans}} ; choisissez sans, book ou clear avec typography.pairing."

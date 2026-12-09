@@ -62,6 +62,7 @@ export function sidebarFeedbackFixture(
 
 export const feedbackLayouts = [
 	"bottomBar",
+	"steps",
 	"deck",
 	"long",
 	"options",
@@ -82,6 +83,14 @@ export function feedbackLayoutFixture(
 	const question = page.blocks.find((block) => block.id === "choice");
 	if (!question) throw new Error("Missing choice fixture");
 	if (layout === "bottomBar") course.navigationStyle = "bottomBar";
+	if (layout === "steps") {
+		course.navigationStyle = "steps";
+		course.content.push({
+			id: "after-practice",
+			title: "After practice",
+			blocks: [{ id: "after-copy", type: "text", data: { content: "Next page." } }],
+		});
+	}
 	if (layout === "deck") {
 		course.navigationStyle = "slides";
 		course.moduleDeck = {};

@@ -1184,6 +1184,52 @@ Nested body.
 		).toBe(item.segment.revision);
 	});
 
+	it.each([
+		["", "  navArchetype: steps\n", "sidebar", "lesson-2.prax"],
+		["design:\n  navArchetype: steps\n", "", "steps", "lesson-1.prax"],
+	] as const)(
+		"keeps the steps layout course-wide in lesson and course input (%#)",
+		async (courseDesign, lessonTwoDesign, expected, warnedFile) => {
+			await writeFile(
+				path.join(projectDir, "course.yaml"),
+				`title: Course\n${courseDesign}lessons: [lesson-1.prax, lesson-2.prax]\n`,
+			);
+			await writeFile(
+				path.join(projectDir, "lesson-1.prax"),
+				`---\ntitle: One\n${courseDesign ? "design:\n  navArchetype: sidebar\n" : ""}---\n\n# First\n\nOne.\n`,
+			);
+			await writeFile(
+				path.join(projectDir, "lesson-2.prax"),
+				`---\ntitle: Two\n${lessonTwoDesign ? `design:\n${lessonTwoDesign}` : ""}---\n\n# Second\n\nTwo.\n`,
+			);
+			await persistFixtureIdentity(projectDir);
+			const common = {
+				projectDir,
+				viewerVersionPath,
+				mode: "export",
+				completionThreshold: 0.8,
+				manifestPolicy: "read-only",
+				inheritWorkspaceSettings: false,
+			} as const;
+			const course = await buildCourseExportInput({ ...common, scope: "course" });
+			const lesson = await buildCourseExportInput({
+				...common,
+				scope: "lesson",
+				lessonFilename: warnedFile,
+			});
+			for (const input of [course, lesson]) {
+				expect(input.frontmatter.design?.navArchetype ?? "sidebar").toBe(expected);
+				expect(input.designWarnings).toEqual([
+					expect.objectContaining({
+						code: "ignored-lesson-layout-setting",
+						path: "design.navArchetype",
+						file: warnedFile,
+					}),
+				]);
+			}
+		},
+	);
+
 	it("materializes narration.yaml for offline export", async () => {
 		await writeFile(
 			path.join(projectDir, "course.yaml"),

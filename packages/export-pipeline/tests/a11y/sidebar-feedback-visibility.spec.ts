@@ -319,7 +319,8 @@ async function prepareCheck(
 	if (layout === "deck")
 		await expect(page.locator('.praxity-deck[data-ready="true"]')).toBeVisible();
 	else await expect(page.locator('[data-island="nav"][data-hydrated]')).not.toHaveCount(0);
-	if (layout === "bottomBar") await expect(page.locator("#praxity-page-nav")).toBeVisible();
+	if (layout === "bottomBar" || layout === "steps")
+		await expect(page.locator("#praxity-page-nav")).toBeVisible();
 	const card = page.locator('[data-island="assessment"][data-block-id="choice"]');
 	await card.scrollIntoViewIfNeeded();
 	await expect(card).toHaveAttribute("data-hydrated", "");
@@ -362,6 +363,12 @@ for (const [width, height] of [
 	for (const correct of [false, true]) {
 		test(`T38 review bottom bar ${width} ${correct}`, async ({ page }) => {
 			const { submit, action } = await prepareCheck(page, "bottomBar", width, height, correct);
+			await submit.press("Enter");
+			await expectActionPainted(action);
+		});
+
+		test(`T38 review steps bar ${width} ${correct}`, async ({ page }) => {
+			const { submit, action } = await prepareCheck(page, "steps", width, height, correct);
 			await submit.press("Enter");
 			await expectActionPainted(action);
 		});

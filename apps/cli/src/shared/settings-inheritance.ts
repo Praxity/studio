@@ -3,6 +3,7 @@ import fr from "@praxity/editor-core/messages/fr" with { type: "json" };
 import {
 	type DesignSettingWarning,
 	getDesignSettingWarnings,
+	lessonNavArchetypeIgnored,
 	mergeTypography,
 	normalizeDeckDesign,
 	normalizeTypography,
@@ -49,12 +50,19 @@ export function resolveDesignSettings(
 				: "default";
 	const theme = course.theme ?? workspace?.defaultTheme;
 
-	const lessonDesign =
+	const authoredLessonDesign =
 		lessonFrontmatter.design &&
 		typeof lessonFrontmatter.design === "object" &&
 		!Array.isArray(lessonFrontmatter.design)
 			? (lessonFrontmatter.design as Record<string, unknown>)
 			: {};
+	const ignoredLayout = lessonNavArchetypeIgnored(course.design, authoredLessonDesign);
+	const {
+		navArchetype: _archetype,
+		navArchetypeBase: _base,
+		...lessonLayoutless
+	} = authoredLessonDesign;
+	const lessonDesign = ignoredLayout ? lessonLayoutless : authoredLessonDesign;
 
 	const design = { ...course.design, ...lessonDesign };
 	if (course.design?.deck !== undefined || lessonDesign.deck !== undefined) {
@@ -78,7 +86,17 @@ export function resolveDesignSettings(
 			["lesson", lessonDesign],
 		] as const
 	).flatMap(([source, design]) =>
-		getDesignSettingWarnings(design, normalized).map((warning) => ({
+		[
+			...getDesignSettingWarnings(design, normalized),
+			...(source === "lesson" && ignoredLayout
+				? [
+						{
+							code: "ignored-lesson-layout-setting",
+							path: "design.navArchetype",
+						} satisfies DesignSettingWarning,
+					]
+				: []),
+		].map((warning) => ({
 			...warning,
 			source,
 			message: t(`rules.${warning.code}.description`, {

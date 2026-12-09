@@ -435,5 +435,32 @@ for (const locale of ["en", "fr"] as const) {
 				if (shots)
 					await page.screenshot({ path: join(shots, "3-collapsed-bottombar-1280-light-en.png") });
 			});
+
+		if (locale === "en")
+			test("steps collapsed toolbar leaves Previous and Next clear", async ({ page }) => {
+				await server.close();
+				await writeFile(
+					join(projectDir, "course.yaml"),
+					courseManifest.replace("navArchetype: sidebar", "navArchetype: steps"),
+				);
+				await startServer();
+				for (const [width, height] of [
+					[1280, 800],
+					[390, 844],
+				] as const) {
+					await page.setViewportSize({ width, height });
+					await page.goto(url);
+					await expect(page.locator("body")).toHaveClass(/praxity-layout-steps/);
+					const toolbar = page.locator(".prx-review-sidebar--local.prx-review-sidebar--collapsed");
+					const bar = page.locator("#praxity-page-nav");
+					await expect(toolbar).toBeVisible();
+					await expect(bar.locator("a.praxity-nav-next")).toBeVisible();
+					const barBox = await bar.boundingBox();
+					const toolbarBox = await toolbar.boundingBox();
+					if (!barBox || !toolbarBox) throw new Error("Missing review geometry");
+					expect(barBox.y + barBox.height).toBeLessThanOrEqual(toolbarBox.y + 1);
+					expect(toolbarBox.y + toolbarBox.height).toBeCloseTo(height, 0);
+				}
+			});
 	});
 }

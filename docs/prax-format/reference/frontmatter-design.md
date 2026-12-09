@@ -229,11 +229,12 @@ the simplified panel's defaults and setting mappings.
 - `navBreadcrumbs`, `navCourseTitle`, `navLessonTitles`, `navLessonTitleAsHeading` (boolean)
 - `navReadingTime`, `navSwipeGestures`, `navKeyboardArrows` (boolean)
 
-The `steps` archetype shows one page per step: it uses the `sidebar` outline and settings,
-and keeps Back and Next in a bar fixed at the bottom of the window. The bar stays in the
-page flow when the window is under 30rem tall or JavaScript is off. Set `steps` for the
-course or a lesson; a page's `nav:` can't select `steps` or `custom`. Guided slides
-(`moduleDeck: true`) ignores `navArchetype`.
+The `steps` archetype shows each page on its own, with the `sidebar` outline and settings,
+and keeps Previous and Next in a bar fixed at the bottom of the window. The bar stays in the
+page flow when the window is 30rem (about 480 pixels) tall or shorter, or when JavaScript is
+off. Set `steps` in `course.yaml`: it applies to the whole course. A lesson's frontmatter
+can't switch the course to or from `steps`; export ignores that lesson setting and reports
+`ignored-lesson-layout-setting`. Guided slides (`moduleDeck: true`) ignores `navArchetype`.
 
 The `slides` preset keeps previous/next controls beside its progress dots and leaves
 `navEdgeArrows` off by default. Set `navEdgeArrows: true` to opt into the additional decorative

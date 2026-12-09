@@ -15,6 +15,39 @@ async function barTop(page: Page): Promise<number> {
 		.evaluate((element) => element.getBoundingClientRect().top);
 }
 
+async function expectClearOfBars(page: Page, name: string) {
+	const control = page.getByRole("link", { name });
+	await expect(control).toBeFocused();
+	const clearance = await control.evaluate((node) => {
+		const rect = node.getBoundingClientRect();
+		const style = getComputedStyle(node);
+		const ring = Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset);
+		const bar = document.querySelector<HTMLElement>("#praxity-page-nav");
+		const top = document.querySelector<HTMLElement>(".praxity-top-bar-fallback");
+		const topEdge =
+			top && ["sticky", "fixed"].includes(getComputedStyle(top).position)
+				? top.getBoundingClientRect().bottom
+				: 0;
+		return {
+			aboveBar: (bar?.getBoundingClientRect().top ?? innerHeight) - (rect.bottom + ring),
+			belowTop: rect.top - ring - topEdge,
+		};
+	});
+	expect(clearance.aboveBar).toBeGreaterThanOrEqual(-1);
+	expect(clearance.belowTop).toBeGreaterThanOrEqual(-1);
+}
+
+async function tabTo(page: Page, tab: string, name: string) {
+	const control = page.getByRole("link", { name });
+	for (
+		let step = 0;
+		step < 10 && !(await control.evaluate((node) => document.activeElement === node));
+		++step
+	)
+		await page.keyboard.press(tab);
+	await expectClearOfBars(page, name);
+}
+
 async function titleTop(page: Page): Promise<number> {
 	return page
 		.locator("#main-content h1")
@@ -58,7 +91,7 @@ for (const [width, height] of [
 			await open(page, "long-page");
 			await page.evaluate(() => window.scrollTo(0, 600));
 			await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(600);
-			const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+			const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
 			await page
 				.locator("#praxity-page-nav")
 				.evaluate((element) => (element as HTMLElement).focus({ preventScroll: true }));
@@ -80,17 +113,60 @@ for (const [width, height] of [
 			expect(control.y + control.height).toBeLessThanOrEqual(bar.y);
 		});
 
-		test("scrolling to the end of a page records no visit", async ({ page }) => {
+		test("Tab to a link partway through long prose keeps it clear of the bar", async ({
+			page,
+			browserName,
+		}) => {
 			await open(page, "long-page");
-			const visited = () =>
-				page.evaluate(
-					() =>
-						(
-							window as unknown as { __praxityRuntime?: { getVisitedPages?: () => string[] } }
-						).__praxityRuntime?.getVisitedPages?.() ?? null,
-				);
-			const before = await visited();
-			expect(before).not.toBeNull();
+			await page
+				.locator("#main-content h1")
+				.first()
+				.evaluate((node) => {
+					node.setAttribute("tabindex", "-1");
+					(node as HTMLElement).focus({ preventScroll: true });
+				});
+			const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+			await tabTo(page, tab, "Read the agenda");
+		});
+
+		test("Tab to the last control in an opened accordion keeps it clear of the bar", async ({
+			page,
+			browserName,
+		}) => {
+			await open(page, "long-page");
+			const accordion = page.locator('[data-block-type="accordion"]');
+			await accordion.scrollIntoViewIfNeeded();
+			await expect(accordion).toHaveAttribute("data-hydrated", "");
+			const trigger = page.getByRole("button", { name: "Before the meeting" });
+			if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+			await expect(trigger).toHaveAttribute("aria-expanded", "true");
+			await page.evaluate(() => window.scrollTo(0, 0));
+			await trigger.evaluate((node) => (node as HTMLElement).focus({ preventScroll: true }));
+			const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+			await tabTo(page, tab, "Book the room");
+		});
+
+		test("scrolling to the end of a page records no visit or completion", async ({ page }) => {
+			await open(page, "long-page");
+			const state = () =>
+				page.evaluate(() => {
+					const runtime = (
+						window as unknown as {
+							__praxityRuntime?: {
+								getVisitedPages?: () => string[];
+								getCompletion?: () => string;
+							};
+						}
+					).__praxityRuntime;
+					return {
+						visited: runtime?.getVisitedPages?.() ?? null,
+						completion: runtime?.getCompletion?.() ?? null,
+					};
+				});
+			const before = await state();
+			expect(before.visited).not.toBeNull();
+			expect(before.completion).not.toBe("completed");
+			expect(before.completion).not.toBeNull();
 			await page.mouse.wheel(0, 600);
 			await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 			await expect
@@ -103,7 +179,7 @@ for (const [width, height] of [
 				)
 				.toBe(true);
 			await page.waitForTimeout(500);
-			expect(await visited()).toEqual(before);
+			expect(await state()).toEqual(before);
 		});
 	});
 }

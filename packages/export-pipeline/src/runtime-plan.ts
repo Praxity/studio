@@ -307,6 +307,7 @@ function navigationNeedsIsland(
 		nav.navScrollProgress === true;
 	if (needsGestureOrScrollEnhancer) return true;
 	if (navArchetypeSuppressesNav(archetype)) return false;
+	if (archetype === "steps" && nav.navPrevNext === true) return true;
 	return (
 		nav.navTopBar === true ||
 		nav.navHamburgerMenu === true ||
