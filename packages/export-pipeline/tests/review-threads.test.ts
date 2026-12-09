@@ -609,6 +609,7 @@ it.each(["en", "fr"].flatMap((locale) => [false, true].map((deck) => ({ locale, 
 		const toggle = controls[0];
 		const header = doc.querySelector(".prx-review-header")!;
 		expect([...header.querySelectorAll("button")].map((node) => node.className)).toEqual([
+			...(deck ? [] : ["prx-review-tools prx-review-action"]),
 			"prx-review-toggle" + (deck ? " prx-review-toggle--deck" : ""),
 			"prx-review-choose prx-review-action",
 			"prx-review-pin prx-review-action",

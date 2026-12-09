@@ -338,6 +338,7 @@ test("touch pinning captures a link without navigating", async ({ browser }) => 
 	const page = await context.newPage();
 	try {
 		await page.goto(fixture.url);
+		await page.tap(".prx-review-tools");
 		await page.tap(".prx-review-pin");
 		await page.tap(".pin-target");
 		await expect(page.locator(".prx-review-composer")).toBeVisible();
@@ -484,6 +485,8 @@ test("C8 visual states in English and French, light and dark, desktop and phone"
 						await page.emulateMedia({ forcedColors: "none" });
 					}
 					await page.keyboard.press("Escape");
+					if (await page.locator('.prx-review-tools[aria-expanded="false"]').isVisible())
+						await page.locator(".prx-review-tools").click();
 					await page.locator(".prx-review-choose").click();
 					await page.screenshot({ path: join(shots, `c8-picker-${width}-${theme}-${locale}.png`) });
 					await page.keyboard.press("Escape");

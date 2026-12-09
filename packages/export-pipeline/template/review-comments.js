@@ -262,6 +262,8 @@
 					targetNotFound: "Cible introuvable",
 					anotherPage: "Sur une autre page",
 					closeComments: "Fermer les commentaires",
+					reviewTools: "Outils de révision",
+					openComments: "commentaires ouverts\u202f: {count}",
 					pendingAction: "Réessayez l’action précédente avant d’en commencer une autre.",
 					stale: "Commentaires hors ligne ou périmés. Nouvelle tentative automatique.",
 					leaveReply: "Vous avez des modifications de révision non envoyées. Quitter quand même ?",
@@ -291,6 +293,8 @@
 					targetNotFound: "Target not found",
 					anotherPage: "On another page",
 					closeComments: "Close comments",
+					reviewTools: "Review tools",
+					openComments: "open comments: {count}",
 					pendingAction: "Retry the earlier action before starting another.",
 					stale: "Comments are offline or out of date. Retrying automatically.",
 					leaveReply: "You have unsent review changes. Leave anyway?",
@@ -501,6 +505,7 @@
 		close: "M18 6l-12 12M6 6l12 12",
 		show: "M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M21 21l-6 -6",
 		pin: "M9 4v6l-2 4v2h10v-2l-2 -4v-6M12 16l0 5M8 4l8 0",
+		dots: "M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
 		trash:
 			"M4 7l16 0M10 11l0 6M14 11l0 6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3",
 	};
@@ -1104,6 +1109,27 @@
 		} else {
 			header.append(title, toggle);
 		}
+		var tools = isDeck ? null : element("button", "prx-review-tools prx-review-action");
+		if (tools) {
+			tools.type = "button";
+			tools.setAttribute("aria-expanded", "false");
+			header.prepend(tools);
+			tools.addEventListener("click", () =>
+				tools.setAttribute("aria-expanded", String(tools.getAttribute("aria-expanded") !== "true")),
+			);
+			header.addEventListener("keydown", (event) => {
+				if (
+					event.key !== "Escape" ||
+					!collapsed ||
+					tools.getAttribute("aria-expanded") !== "true" ||
+					hidden(tools)
+				)
+					return;
+				event.preventDefault();
+				tools.setAttribute("aria-expanded", "false");
+				tools.focus({ preventScroll: true });
+			});
+		}
 		var headerActions = anchors ? element("div", "prx-review-header-actions") : header;
 		if (anchors) header.append(headerActions);
 		var deckIcon;
@@ -1675,6 +1701,7 @@
 				}
 				if (restoreFocus) toggle.focus();
 			} else if (collapsed) {
+				if (restoreFocus && hidden(toggle)) tools.setAttribute("aria-expanded", "true");
 				toggle.append(document.createTextNode(`${strings.comments} `));
 				if (comments.length) {
 					var badge = element("span", "prx-review-count", String(comments.length));
@@ -1684,6 +1711,20 @@
 			} else {
 				labelAction(toggle, "close", strings.closeComments);
 				if (toggle.previousSibling !== title) title.after(toggle);
+			}
+			if (tools) {
+				var open = comments.filter((thread) => thread.status !== "resolved").length;
+				labelAction(tools, "dots", strings.reviewTools);
+				tools.removeAttribute("aria-label");
+				if (open) {
+					var toolsBadge = element("span", "prx-review-count", String(open));
+					toolsBadge.setAttribute("aria-hidden", "true");
+					tools.append(toolsBadge);
+					tools.setAttribute(
+						"aria-label",
+						`${strings.reviewTools}, ${formatted(strings.openComments, { count: open })}`,
+					);
+				}
 			}
 			if (reviewTools) reviewTools.placeActions();
 			var draftCount = reviewTools?.draftCount() || 0;
@@ -2240,7 +2281,7 @@
 			}
 			function restoreFocus(opener) {
 				if (opener === selectionButton) {
-					[selectionButton, choose, pin, toggle, document.querySelector("#deck-more-toggle")]
+					[selectionButton, choose, pin, toggle, tools, document.querySelector("#deck-more-toggle")]
 						.find((control) => control?.isConnected && !hidden(control))
 						?.focus({ preventScroll: true });
 					revealFocus();
@@ -2254,7 +2295,9 @@
 					moreToggle.getAttribute("aria-expanded") !== "true"
 				)
 					moreToggle.click();
-				(opener?.isConnected && !hidden(opener) ? opener : choose).focus({ preventScroll: true });
+				[opener, choose, tools]
+					.find((control) => control?.isConnected && !hidden(control))
+					?.focus({ preventScroll: true });
 				revealFocus();
 			}
 			var storageFailed = false;

@@ -960,3 +960,42 @@ html[data-praxity-mode="dark"] {
 	margin: 0;
 	padding: 0;
 }
+
+.prx-review-tools {
+	display: none;
+	align-items: center;
+}
+
+.prx-review-tools .prx-review-count {
+	margin-inline-start: 8px;
+}
+
+@media not all and (min-width: 1024px) {
+	.prx-review-sidebar--collapsed .prx-review-tools {
+		display: inline-flex;
+		box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
+	}
+
+	.prx-review-sidebar--collapsed .prx-review-header {
+		flex-direction: column-reverse;
+		flex-wrap: nowrap;
+		align-items: stretch;
+		gap: 8px;
+	}
+
+	.prx-review-sidebar--collapsed .prx-review-header-actions {
+		flex-direction: column-reverse;
+		flex-wrap: nowrap;
+	}
+
+	.prx-review-sidebar--collapsed .prx-review-tools[aria-expanded="false"] ~ .prx-review-toggle,
+	.prx-review-sidebar--collapsed
+		.prx-review-tools[aria-expanded="false"]
+		~ .prx-review-header-actions:not(:has(> .prx-review-pin[aria-pressed="true"])),
+	.prx-review-sidebar--collapsed
+		.prx-review-tools[aria-expanded="false"]
+		~ .prx-review-header-actions
+		> :not(.prx-review-pin[aria-pressed="true"]) {
+		display: none;
+	}
+}

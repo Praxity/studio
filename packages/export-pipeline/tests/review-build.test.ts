@@ -680,6 +680,17 @@ describe("review HTML builds", () => {
 		expect(dom.window.document.querySelector(".prx-review-footer")?.textContent).toBe(
 			"Copie de révision — expire le 5 août 2026",
 		);
+		const tools = dom.window.document.querySelector<HTMLButtonElement>(".prx-review-tools");
+		expect(tools?.textContent).toBe("Outils de révision1");
+		expect(tools?.getAttribute("aria-label")).toBe("Outils de révision, commentaires ouverts : 1");
+		expect(tools?.getAttribute("aria-expanded")).toBe("false");
+		tools?.click();
+		expect(tools?.getAttribute("aria-expanded")).toBe("true");
+		const stack = Array.from(
+			dom.window.document.querySelectorAll(".prx-review-tools ~ button"),
+			(control) => control.getAttribute("aria-label"),
+		);
+		expect(stack).toEqual(["Développer les commentaires"]);
 		dom.window.close();
 	});
 });
