@@ -2,6 +2,7 @@ import { interpolate } from "@praxity/shared-blocks/i18n/interpolate";
 import { learnerRuntime, learnerTracker } from "@praxity/shared-blocks/learner-block-state";
 import {
 	createSelfCheckIntersectionObserver,
+	createSelfCheckResizeObserver,
 	dispatchSelfCheckEvent,
 	observeSelfCheckLifetime,
 	requestSelfCheckFrame,
@@ -251,6 +252,13 @@ function initializeScrollProgress(): void {
 	};
 	window.addEventListener("pagehide", cancelProgress);
 	document.addEventListener("praxity:self-check-owner", cancelProgress);
+	const content = bar && document.getElementById("main-content");
+	if (content && typeof ResizeObserver !== "undefined")
+		observeSelfCheckLifetime((current) => {
+			const observer = createSelfCheckResizeObserver(current, update);
+			observer.observe(content);
+			return () => observer.disconnect();
+		});
 	update();
 }
 

@@ -1390,8 +1390,8 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	const deckPresentation = plannedRuntime.presentation === "module-deck";
 	const suppressNav = deckPresentation || navArchetypeSuppressesNav(effectiveLayoutArchetype);
 	const slidesLayout = effectiveLayoutArchetype === "slides";
-	const persistentOutlineLayout =
-		effectiveLayoutArchetype === "sidebar" || effectiveLayoutArchetype === "steps";
+	const stepsLayout = effectiveLayoutArchetype === "steps";
+	const persistentOutlineLayout = effectiveLayoutArchetype === "sidebar" || stepsLayout;
 	const pageFocusDefault = getPageFocusDefault(page.data) === true;
 
 	const runtimeBlocks = flattenLogicBlocks(page.blocks);
@@ -2396,7 +2396,8 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 					? ""
 					: `<button type="button" class="praxity-native-embed-nav-button" aria-label="${escapeHtml(localeStrings.previousPage)}" disabled><span aria-hidden="true">&#8249;</span></button>`,
 		);
-		lines.push(nativeProgressMarkup("bar", progressCurrent, progressTotal, embedProgressLabel));
+		if (!stepsLayout || pageNavToggles.navProgressStyle === "dots")
+			lines.push(nativeProgressMarkup("bar", progressCurrent, progressTotal, embedProgressLabel));
 		lines.push(
 			`<span class="praxity-page-count-text">${moduleNavigation ? escapeHtml(localPosition) : `${currentPage} / ${totalPages}`}</span>`,
 		);
@@ -2410,7 +2411,6 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		lines.push("</div></nav>");
 	}
 	lines.push("</div>");
-	const stepsLayout = effectiveLayoutArchetype === "steps";
 	if (
 		pagesPresentation &&
 		!stepsLayout &&

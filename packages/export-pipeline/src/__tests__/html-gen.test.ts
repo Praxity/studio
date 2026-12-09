@@ -912,15 +912,17 @@ describe("generateHtmlPage", () => {
 		expect(parseShellConfigFromHtml(html)).toMatchObject({ enableJsNav: true });
 	});
 
-	it("renders no progress bar on a steps page, leaving scroll position to the bar's line", () => {
-		for (const [navigationStyle, progressBars] of [
-			["steps", 0],
-			["sidebar", 2],
+	it("renders no progress bar on a steps page, embed mode included, unless the author chose dots", () => {
+		for (const [navigationStyle, navProgressStyle, progressBars] of [
+			["steps", "bar", []],
+			["steps", "none", []],
+			["steps", "dots", ["main", "embed"]],
+			["sidebar", "bar", ["embed", "main", "main"]],
 		] as const) {
 			const config = makeConfig({
 				totalPages: 3,
 				navigationStyle,
-				navToggles: { navScrollProgress: true },
+				navToggles: { navScrollProgress: true, navProgressStyle },
 				pages: [
 					{ id: "page-1", title: "One", blocks: [] },
 					{ id: "page-2", title: "Two", blocks: [] },
@@ -939,9 +941,11 @@ describe("generateHtmlPage", () => {
 				}),
 			).window.document;
 			expect(
-				document.querySelectorAll('[role="progressbar"]:not(#praxity-embed-nav *)'),
-				navigationStyle,
-			).toHaveLength(progressBars);
+				[...document.querySelectorAll('[role="progressbar"]')].map((bar) =>
+					bar.closest("#praxity-embed-nav") ? "embed" : "main",
+				),
+				`${navigationStyle} ${navProgressStyle}`,
+			).toEqual(progressBars);
 			expect(document.querySelector("#praxity-page-nav[data-island='nav']")).not.toBeNull();
 		}
 	});

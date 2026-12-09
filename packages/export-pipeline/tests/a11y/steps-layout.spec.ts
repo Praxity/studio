@@ -220,6 +220,47 @@ function barPart(page: Page, part: "::before" | "::after", property: string) {
 		] as const);
 }
 
+async function linePixels(page: Page) {
+	const points = await page.locator("#praxity-page-nav").evaluate((bar) => {
+		const rect = bar.getBoundingClientRect();
+		const probe = document.createElement("span");
+		probe.style.color = "var(--praxity-color-accent)";
+		document.body.append(probe);
+		const accent = getComputedStyle(probe).color;
+		probe.remove();
+		return {
+			accent,
+			y: rect.top - 1.5,
+			xs: [rect.left + rect.width * 0.15, rect.left + rect.width * 0.85],
+		};
+	});
+	const screenshot = await page.screenshot({ scale: "css" });
+	return page.evaluate(
+		async ({ png, accent, y, xs }) => {
+			const bytes = Uint8Array.from(atob(png), (character) => character.charCodeAt(0));
+			const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+			const canvas = document.createElement("canvas");
+			canvas.width = bitmap.width;
+			canvas.height = bitmap.height;
+			const context = canvas.getContext("2d");
+			if (!context) throw new Error("Canvas 2D context unavailable");
+			context.drawImage(bitmap, 0, 0);
+			bitmap.close();
+			const hex = (data: Uint8ClampedArray) =>
+				`#${Array.from(data.slice(0, 3))
+					.map((channel) => channel.toString(16).padStart(2, "0"))
+					.join("")}`;
+			const [start, end] = xs.map((x) =>
+				hex(context.getImageData(Math.floor(x), Math.floor(y), 1, 1).data),
+			);
+			context.fillStyle = accent;
+			context.fillRect(0, 0, 1, 1);
+			return { start, end, accent: hex(context.getImageData(0, 0, 1, 1).data) };
+		},
+		{ png: screenshot.toString("base64"), ...points },
+	);
+}
+
 async function scrollTo(page: Page, at: "middle" | "end") {
 	await page.evaluate((at) => {
 		const room = document.documentElement.scrollHeight - innerHeight;
@@ -251,6 +292,9 @@ test.describe("scroll line and fade on the bar at 1280x800", () => {
 		expect(await read()).toBeLessThan(0.6);
 		await expect(bar).toHaveAttribute("data-more", "");
 		expect(await barPart(page, "::after", "opacity")).toBe("1");
+		const painted = await linePixels(page);
+		expect(painted.start, JSON.stringify(painted)).toBe(painted.accent);
+		expect(painted.end, JSON.stringify(painted)).not.toBe(painted.accent);
 
 		await scrollTo(page, "end");
 		await expect(bar).not.toHaveAttribute("data-more");
@@ -310,16 +354,19 @@ test.describe("scroll line and fade on the bar at 1280x800", () => {
 		await tabTo(page, tab, "Read the agenda");
 	});
 
-	test("forced colours hide the fade and keep the line", async ({ page }) => {
+	test("forced colours hide the line and the fade", async ({ page }) => {
 		await page.emulateMedia({ forcedColors: "active" });
 		await open(page, "long-page");
 		const bar = page.locator("#praxity-page-nav");
 		await expect(bar).toHaveAttribute("data-more", "");
 		if (!(await forcedPalette(page))) {
-			await expectForcedEmulationInert(page, [{ locator: bar, pseudo: "::after" }]);
+			await expectForcedEmulationInert(page, [
+				{ locator: bar, pseudo: "::before" },
+				{ locator: bar, pseudo: "::after" },
+			]);
 		} else {
 			expect(await barPart(page, "::after", "display")).toBe("none");
-			expect(await barPart(page, "::before", "display")).toBe("block");
+			expect(await barPart(page, "::before", "display")).toBe("none");
 		}
 	});
 });
