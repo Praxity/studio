@@ -399,12 +399,83 @@ html.praxity-js .praxity-layout-steps #praxity-page-nav {
 }
 
 :where(html.praxity-js .praxity-layout-steps #main-content *) {
-	scroll-margin-block-end: var(--praxity-page-nav-clearance, 0px);
+	scroll-margin-block-end: calc(
+		var(--praxity-page-nav-clearance, 0px) +
+		var(--focus-width) +
+		var(--focus-offset)
+	);
+}
+
+html.praxity-js .praxity-layout-steps #praxity-page-nav::before,
+html.praxity-js .praxity-layout-steps #praxity-page-nav::after {
+	content: "";
+	position: absolute;
+	inset-inline: 0;
+	pointer-events: none;
+}
+
+html.praxity-js .praxity-layout-steps #praxity-page-nav::before {
+	bottom: 100%;
+	height: 3px;
+	background-color: var(--praxity-color-border);
+	background-image: linear-gradient(var(--praxity-color-accent), var(--praxity-color-accent));
+	background-repeat: no-repeat;
+	background-size: calc(var(--read, 0) * 100%) 100%;
+}
+
+@supports (color: color-mix(in oklab, black, white)) {
+	html.praxity-js .praxity-layout-steps #praxity-page-nav::before {
+		background-color: color-mix(
+			in oklab,
+			var(--praxity-color-border) 72%,
+			var(--praxity-color-background)
+		);
+	}
+}
+
+html.praxity-js[dir="rtl"] .praxity-layout-steps #praxity-page-nav::before {
+	background-position: 100% 0;
+}
+
+html.praxity-js .praxity-layout-steps #praxity-page-nav::after {
+	bottom: calc(100% + 3px);
+	height: 2rem;
+	background: linear-gradient(transparent, var(--praxity-color-background));
+	opacity: 0;
+	transition: opacity var(--duration-state) var(--ease-out);
+}
+
+html.praxity-js .praxity-layout-steps #praxity-page-nav[data-more]::after {
+	opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html.praxity-js .praxity-layout-steps #praxity-page-nav::after {
+		transition: none;
+	}
+}
+
+html.praxity-js[data-praxity-reduced-motion] .praxity-layout-steps #praxity-page-nav::after {
+	transition: none;
 }
 
 @media (max-height: 30rem) {
 	html.praxity-js .praxity-layout-steps #praxity-page-nav {
 		position: static;
+	}
+
+	html.praxity-js .praxity-layout-steps #praxity-page-nav::before,
+	html.praxity-js .praxity-layout-steps #praxity-page-nav::after {
+		display: none;
+	}
+}
+
+@supports (forced-color-adjust: auto) {
+	@media (forced-colors: active) {
+		html.praxity-js .praxity-layout-steps #praxity-page-nav::before,
+		html.praxity-js .praxity-layout-steps #praxity-page-nav::after {
+			display: none;
+		}
 	}
 }
 

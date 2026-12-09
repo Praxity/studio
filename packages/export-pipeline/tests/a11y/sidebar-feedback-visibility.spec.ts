@@ -144,7 +144,22 @@ async function expectUnobscured(locator: Locator, ring = false) {
 						if (!bar || !["sticky", "fixed"].includes(getComputedStyle(bar).position)) continue;
 						if (bar.getBoundingClientRect().height === 0) continue;
 						if (edge === "top") top = Math.max(top, bar.getBoundingClientRect().bottom);
-						else bottom = Math.min(bottom, bar.getBoundingClientRect().top);
+						else {
+							const drawn = (part: "::before" | "::after") => {
+								const style = getComputedStyle(bar, part);
+								return style.content === "none" ||
+									style.display === "none" ||
+									Number(style.opacity) === 0
+									? 0
+									: Number.parseFloat(style.height) || 0;
+							};
+							bottom = Math.min(
+								bottom,
+								bar.getBoundingClientRect().top -
+									drawn("::before") -
+									(bar.hasAttribute("data-more") ? drawn("::after") : 0),
+							);
+						}
 					}
 				}
 				return (

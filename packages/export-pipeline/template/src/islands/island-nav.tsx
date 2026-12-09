@@ -2,6 +2,7 @@ import { interpolate } from "@praxity/shared-blocks/i18n/interpolate";
 import { learnerRuntime, learnerTracker } from "@praxity/shared-blocks/learner-block-state";
 import {
 	createSelfCheckIntersectionObserver,
+	createSelfCheckResizeObserver,
 	dispatchSelfCheckEvent,
 	observeSelfCheckLifetime,
 	requestSelfCheckFrame,
@@ -224,7 +225,10 @@ function initializeSwipe(): void {
 function initializeScrollProgress(): void {
 	const progress = document.querySelector<HTMLElement>("[data-native-scroll-progress]");
 	const fill = progress?.querySelector<HTMLElement>("[data-native-scroll-progress-fill]");
-	if (!progress || !fill) return;
+	const bar = document.body.classList.contains("praxity-layout-steps")
+		? document.getElementById("praxity-page-nav")
+		: null;
+	if (!fill && !bar) return;
 	let frame = 0;
 	const update = () => {
 		if (frame) return;
@@ -233,8 +237,12 @@ function initializeScrollProgress(): void {
 			const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
 			const value =
 				maxScroll > 0 ? Math.min(100, Math.max(0, (window.scrollY / maxScroll) * 100)) : 100;
-			fill.style.transform = `scaleX(${value / 100})`;
-			progress.setAttribute("aria-valuenow", String(Math.round(value)));
+			if (fill) {
+				fill.style.transform = `scaleX(${value / 100})`;
+				progress?.setAttribute("aria-valuenow", String(Math.round(value)));
+			}
+			bar?.style.setProperty("--read", String(value / 100));
+			bar?.toggleAttribute("data-more", window.scrollY < maxScroll - 4);
 		});
 	};
 	window.addEventListener("scroll", update, { passive: true });
@@ -244,6 +252,13 @@ function initializeScrollProgress(): void {
 	};
 	window.addEventListener("pagehide", cancelProgress);
 	document.addEventListener("praxity:self-check-owner", cancelProgress);
+	const content = bar && document.getElementById("main-content");
+	if (content && typeof ResizeObserver !== "undefined")
+		observeSelfCheckLifetime((current) => {
+			const observer = createSelfCheckResizeObserver(current, update);
+			observer.observe(content);
+			return () => observer.disconnect();
+		});
 	update();
 }
 

@@ -733,6 +733,125 @@ describe("native navigation island", () => {
 		expect(progress?.getAttribute("aria-valuenow")).toBe("100");
 	});
 
+	it.each([
+		["praxity-layout-sidebar praxity-layout-steps", true],
+		["praxity-layout-sidebar", false],
+	] as const)("drives the bar's scroll line and fade on %s", async (layout, drawn) => {
+		document.body.className = layout;
+		Object.defineProperty(window, "requestAnimationFrame", {
+			configurable: true,
+			value: (callback: FrameRequestCallback) => {
+				callback(0);
+				return 0;
+			},
+		});
+		Object.defineProperties(document.documentElement, {
+			scrollHeight: { configurable: true, value: 1200 },
+		});
+		Object.defineProperties(window, {
+			innerHeight: { configurable: true, value: 200 },
+			scrollY: { configurable: true, value: 500 },
+		});
+		document.body.insertAdjacentHTML(
+			"beforeend",
+			'<nav id="praxity-page-nav" data-island="nav"><a data-page-direction="next" href="three.html">Next</a></nav>',
+		);
+
+		await import("../../template/src/islands/island-nav");
+
+		const bar = document.getElementById("praxity-page-nav");
+		const read = () => bar?.style.getPropertyValue("--read");
+		const scrollTo = (scrollY: number, scrollHeight = 1200) => {
+			Object.defineProperty(document.documentElement, "scrollHeight", {
+				configurable: true,
+				value: scrollHeight,
+			});
+			Object.defineProperty(window, "scrollY", { configurable: true, value: scrollY });
+			window.dispatchEvent(new Event("scroll"));
+		};
+		expect(document.querySelector('[role="progressbar"]')).toBeNull();
+		if (!drawn) {
+			expect(read()).toBe("");
+			expect(bar?.hasAttribute("data-more")).toBe(false);
+			return;
+		}
+		expect(read()).toBe("0.5");
+		expect(bar?.hasAttribute("data-more")).toBe(true);
+		expect(bar?.getAttribute("aria-hidden")).toBeNull();
+
+		scrollTo(1000);
+		expect(read()).toBe("1");
+		expect(bar?.hasAttribute("data-more")).toBe(false);
+
+		scrollTo(0);
+		expect(read()).toBe("0");
+		expect(bar?.hasAttribute("data-more")).toBe(true);
+
+		scrollTo(0, 100);
+		expect(read()).toBe("1");
+		expect(bar?.hasAttribute("data-more")).toBe(false);
+	});
+
+	it("updates the steps bar's line and fade when the content grows without a scroll", async () => {
+		document.body.className = "praxity-layout-sidebar praxity-layout-steps";
+		Object.defineProperty(window, "requestAnimationFrame", {
+			configurable: true,
+			value: (callback: FrameRequestCallback) => {
+				callback(0);
+				return 0;
+			},
+		});
+		const resized: [ResizeObserverCallback, Element[]][] = [];
+		vi.stubGlobal(
+			"ResizeObserver",
+			class {
+				readonly watched: Element[] = [];
+				constructor(callback: ResizeObserverCallback) {
+					resized.push([callback, this.watched]);
+				}
+				observe(target: Element): void {
+					this.watched.push(target);
+				}
+				unobserve(): void {}
+				disconnect(): void {}
+			},
+		);
+		Object.defineProperty(document.documentElement, "scrollHeight", {
+			configurable: true,
+			value: 600,
+		});
+		Object.defineProperties(window, {
+			innerHeight: { configurable: true, value: 600 },
+			scrollY: { configurable: true, value: 0 },
+		});
+		document.body.insertAdjacentHTML(
+			"beforeend",
+			'<nav id="praxity-page-nav" data-island="nav"><a data-page-direction="next" href="three.html">Next</a></nav>',
+		);
+
+		try {
+			await import("../../template/src/islands/island-nav");
+
+			const bar = document.getElementById("praxity-page-nav");
+			expect(bar?.style.getPropertyValue("--read")).toBe("1");
+			expect(bar?.hasAttribute("data-more")).toBe(false);
+
+			Object.defineProperty(document.documentElement, "scrollHeight", {
+				configurable: true,
+				value: 1400,
+			});
+			const content = document.getElementById("main-content");
+			const observers = resized.filter(([, watched]) => content && watched.includes(content));
+			expect(observers.length).toBeGreaterThan(0);
+			for (const [callback] of observers) callback([], {} as ResizeObserver);
+
+			expect(bar?.style.getPropertyValue("--read")).toBe("0");
+			expect(bar?.hasAttribute("data-more")).toBe(true);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it("keeps the floating TOC active, focusable, and visible as targets change", async () => {
 		const callbacks: IntersectionObserverCallback[] = [];
 		class MockIntersectionObserver {
