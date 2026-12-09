@@ -335,6 +335,7 @@ export interface RenderBlockHtmlOptions {
 	siblingBlocks?: readonly PraxityBlock[];
 	blockIndex?: number;
 	strings?: Partial<RenderBlockHtmlStrings>;
+	answerKeys?: boolean;
 }
 
 function optionFallbackLabel(strings: RenderBlockHtmlStrings, index: number): string {
@@ -2153,7 +2154,7 @@ export function renderBlockHtml(block: PraxityBlock, options: RenderBlockHtmlOpt
 	}
 
 	const answerKey =
-		safeBlock.type === "assessment"
+		options.answerKeys && safeBlock.type === "assessment"
 			? renderAnswerKey(safeBlock, sourceLocale, (index) => optionFallbackLabel(strings, index))
 			: "";
 	return `<div ${attrs.join(" ")}>${semantic}</div>${answerKey}`;

@@ -1049,6 +1049,7 @@ async function compileCourseArtifact(
 
 		const htmlConfig: Parameters<typeof generateHtmlPages>[0] = {
 			courseHomeUrl: normalizedCourse.courseHomeUrl,
+			reviewMode: normalizedCourse.reviewMode,
 			id: normalizedCourse.id,
 			moduleDeck: normalizedCourse.moduleDeck,
 			deckDesign: normalizedCourse.deckDesign,
