@@ -37,6 +37,7 @@ export type NavArchetype =
 	| "minimal"
 	| "embedded"
 	| "none"
+	| "steps"
 	| "custom";
 
 export interface ImageEffectsMap {

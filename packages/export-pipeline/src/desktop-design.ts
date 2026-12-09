@@ -6,7 +6,7 @@ import {
 	normalizeTypography,
 	resolveDeckDesign,
 } from "@praxity/grammar";
-import { toNavArchetype } from "@praxity/grammar/src/nav-archetype-layout.ts";
+import { resolveDesignNavArchetype } from "@praxity/grammar/src/nav-archetype-layout.ts";
 import { getNavPreset } from "@praxity/grammar/src/nav-archetype-presets.ts";
 import { colorToHex } from "@praxity/shared-blocks/color-math";
 import { resolveDesignTokens } from "@praxity/shared-blocks/themes/resolve-design-tokens";
@@ -45,12 +45,6 @@ const DEFAULT_EXPORT_DESIGN = {
 	imageHoverEffect: "none",
 	imageEffectsAuto: false,
 } as const;
-
-const LEGACY_NAV_LAYOUT_MAP: Record<string, "sidebar" | "bottomBar" | "none"> = {
-	sidebar: "sidebar",
-	bottomBar: "bottomBar",
-	none: "none",
-};
 
 type DesktopDesignExtraction = Pick<
 	CourseExportInput,
@@ -109,31 +103,13 @@ function cssVarsToCamelCase(cssVars: Record<string, string>): Record<string, str
 	return result;
 }
 
-function resolveNavigationStyle(
-	design: Record<string, unknown>,
-): CourseExportInput["navigationStyle"] {
-	const rawNavArchetype = asString(design.navArchetype);
-	const rawNavArchetypeBase = asString(design.navArchetypeBase);
-	const rawLegacyLayout = asString(design.navLayout);
-	const raw =
-		(rawNavArchetype === "custom" ? rawNavArchetypeBase : rawNavArchetype) ??
-		(rawLegacyLayout ? (LEGACY_NAV_LAYOUT_MAP[rawLegacyLayout] ?? "sidebar") : undefined);
-	return toNavArchetype(raw);
-}
-
 function resolveDesignObject(frontmatter: GrammarFrontmatter): Record<string, unknown> {
 	if (!isRecord(frontmatter.design)) {
 		return { ...DEFAULT_EXPORT_DESIGN };
 	}
 
 	const design = frontmatter.design as Record<string, unknown>;
-	const rawArchetype = asString(design.navArchetype);
-	const archetype = toNavArchetype(
-		(rawArchetype === "custom" ? asString(design.navArchetypeBase) : rawArchetype) ??
-			(asString(design.navLayout)
-				? (LEGACY_NAV_LAYOUT_MAP[asString(design.navLayout) ?? ""] ?? "sidebar")
-				: undefined),
-	);
+	const archetype = resolveDesignNavArchetype(design);
 	const merged: Record<string, unknown> = {
 		...DEFAULT_EXPORT_DESIGN,
 		...getNavPreset(archetype),
@@ -258,7 +234,7 @@ export function extractDesktopDesignFromFrontmatter(
 		typography,
 		navToggles: useNavigationToggles ? navToggles : undefined,
 		glossaryTabEnabled: asBoolean(design.glossaryPage, DEFAULT_EXPORT_DESIGN.glossaryPage),
-		navigationStyle: resolveNavigationStyle(design),
+		navigationStyle: resolveDesignNavArchetype(design),
 		defaultImageTreatment: "none",
 		imageEffects: undefined,
 		imageEffectsAuto: false,

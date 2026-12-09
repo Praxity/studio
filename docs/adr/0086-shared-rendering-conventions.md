@@ -177,6 +177,28 @@ Renderers share identity, spacing, contrast and text conventions across preview 
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
 
+- `updatePageScrollPadding`: In the `steps` layout the Previous/Next bar's measured height, plus
+  `--praxity-scroll-overlay-end` (the review toolbar in review output), goes to
+  `--praxity-page-nav-clearance`. That variable is the `scroll-margin-block-end` of content inside
+  `#main-content`, and the page's `scroll-padding-block-end` is 0. With scroll padding, Chromium
+  scrolled the page when Tab moved focus onto the sticky bar's own Previous and Next links.
+  `bottomBar` has the same sticky bar but keeps scroll padding: this was measured for `steps` only.
+
+  The content margin rule has zero specificity, so any component rule that sets
+  `scroll-margin-block` or `scroll-margin-block-end` replaces it. Such a rule must add
+  `var(--praxity-page-nav-clearance, 0px)`, as the assessment feedback, Retry and Continue rule in
+  `packages/shared-blocks/src/blocks/shared-blocks.css` does.
+
+  Evidence, in `packages/export-pipeline/tests/a11y/`:
+  - `steps-layout.spec.ts`, "tabbing to Back and Next does not scroll the page": with scroll
+    padding, Chromium moved `scrollY` from 600 to 1013 at 1280x800 and to 992 at 390x844; with the
+    content margin it stays at 600.
+  - `steps-layout.spec.ts`, "the last control in the page is not covered by the bar" and the two
+    Tab journeys (a link partway through long prose, the last link in an opened accordion): the
+    focused control ends above the bar.
+  - `sidebar-feedback-visibility.spec.ts`, "T38 review steps bar": feedback, Retry and Continue
+    stay clear of the bar after Check.
+
 ## Sources
 
 The comments and corresponding implementations in the files named above at commit

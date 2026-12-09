@@ -131,6 +131,7 @@ export class StudioExportService {
 				...("pdf" in result || result.diagnostics?.length
 					? { diagnostics: result.diagnostics }
 					: {}),
+				...(result.designWarnings?.length ? { designWarnings: result.designWarnings } : {}),
 				...(result.criticalAccessibilityIssues.length
 					? {
 							accessibilityOverride: {

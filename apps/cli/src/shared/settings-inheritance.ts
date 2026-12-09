@@ -3,6 +3,7 @@ import fr from "@praxity/editor-core/messages/fr" with { type: "json" };
 import {
 	type DesignSettingWarning,
 	getDesignSettingWarnings,
+	ignoredLessonLayoutKeys,
 	mergeTypography,
 	normalizeDeckDesign,
 	normalizeTypography,
@@ -49,12 +50,19 @@ export function resolveDesignSettings(
 				: "default";
 	const theme = course.theme ?? workspace?.defaultTheme;
 
-	const lessonDesign =
+	const authoredLessonDesign =
 		lessonFrontmatter.design &&
 		typeof lessonFrontmatter.design === "object" &&
 		!Array.isArray(lessonFrontmatter.design)
 			? (lessonFrontmatter.design as Record<string, unknown>)
 			: {};
+	const ignoredLayout =
+		course.moduleDeck === true ? [] : ignoredLessonLayoutKeys(course.design, authoredLessonDesign);
+	const lessonDesign = Object.fromEntries(
+		Object.entries(authoredLessonDesign).filter(
+			([key]) => !(ignoredLayout as string[]).includes(key),
+		),
+	);
 
 	const design = { ...course.design, ...lessonDesign };
 	if (course.design?.deck !== undefined || lessonDesign.deck !== undefined) {
@@ -78,7 +86,17 @@ export function resolveDesignSettings(
 			["lesson", lessonDesign],
 		] as const
 	).flatMap(([source, design]) =>
-		getDesignSettingWarnings(design, normalized).map((warning) => ({
+		[
+			...getDesignSettingWarnings(design, normalized),
+			...(source === "lesson" && ignoredLayout.length > 0
+				? [
+						{
+							code: "ignored-lesson-layout-setting",
+							path: `design.${ignoredLayout.length === 1 ? ignoredLayout[0] : "navArchetype"}`,
+						} satisfies DesignSettingWarning,
+					]
+				: []),
+		].map((warning) => ({
 			...warning,
 			source,
 			message: t(`rules.${warning.code}.description`, {

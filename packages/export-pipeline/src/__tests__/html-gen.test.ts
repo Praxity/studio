@@ -852,6 +852,66 @@ describe("generateHtmlPage", () => {
 		expect(html.indexOf("praxity-sidebar-Test Course")).toBeLessThan(html.indexOf("<body"));
 	});
 
+	it("renders a steps course with the persistent outline and the Back/Next bar", () => {
+		const config = makeConfig({
+			totalPages: 3,
+			navigationStyle: "steps",
+			pages: [
+				{ id: "page-1", title: "One", blocks: [] },
+				{ id: "page-2", title: "Two", blocks: [] },
+				{ id: "page-3", title: "Three", blocks: [] },
+			],
+		});
+		const html = generateHtmlPage({
+			config,
+			page: config.pages[1],
+			index: 1,
+			currentSlug: "page-2",
+			slugList: makeSlugList(config),
+			slugMap: makeSlugMap(config),
+			islandAssets: { loaderFilename: "loader.js", islandFilenames: { nav: "nav.js" } },
+		});
+
+		expect(html).toContain('<body class="praxity-layout-sidebar praxity-layout-steps">');
+		expect(html).toContain('id="course-nav-sidebar"');
+		expect(html).toContain("data-sidebar-collapse");
+		expect(html).toContain("data-sidebar-expand");
+		expect(parseShellConfigFromHtml(html)).toMatchObject({
+			sidebarPreferenceKey: "praxity-sidebar-Test Course",
+		});
+		const bar = html.slice(html.indexOf('<nav id="praxity-page-nav"'));
+		const barMarkup = bar.slice(0, bar.indexOf("</nav>"));
+		expect(barMarkup).toContain('data-island="nav"');
+		expect(barMarkup).toContain('<a class="praxity-nav-prev" href="page-1.html"');
+		expect(barMarkup).toContain('<a class="praxity-nav-next" href="page-3.html"');
+		expect(barMarkup).toContain('class="praxity-pages-position"');
+	});
+
+	it("keeps the steps Back/Next bar on the navigation island without the header or reading preferences", () => {
+		const config = makeConfig({
+			totalPages: 3,
+			navigationStyle: "steps",
+			navToggles: { navTopBar: false, showA11yPill: false },
+			pages: [
+				{ id: "page-1", title: "One", blocks: [] },
+				{ id: "page-2", title: "Two", blocks: [] },
+				{ id: "page-3", title: "Three", blocks: [] },
+			],
+		});
+		const html = generateHtmlPage({
+			config,
+			page: config.pages[1],
+			index: 1,
+			currentSlug: "page-2",
+			slugList: makeSlugList(config),
+			slugMap: makeSlugMap(config),
+			islandAssets: { loaderFilename: "loader.js", islandFilenames: { nav: "nav.js" } },
+		});
+
+		expect(html).toMatch(/<nav id="praxity-page-nav" [^>]*data-island="nav"/);
+		expect(parseShellConfigFromHtml(html)).toMatchObject({ enableJsNav: true });
+	});
+
 	it("renders a hamburger-only sidebar as a native drawer", () => {
 		const config = makeConfig({
 			totalPages: 2,

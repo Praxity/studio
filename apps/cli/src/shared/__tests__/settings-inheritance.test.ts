@@ -138,3 +138,20 @@ describe("resolveNarrationLocale", () => {
 		expect(resolveNarrationLocale(lesson, course)).toBe(expected);
 	});
 });
+
+describe("course-wide steps layout", () => {
+	it("keeps a lesson's modified steps layout in a steps course without a warning", () => {
+		const lessonDesign = {
+			navArchetype: "custom",
+			navArchetypeBase: "steps",
+			navReadingTime: true,
+		};
+		const result = resolveDesignSettings(
+			null,
+			{ title: "Steps", lessons: [], design: { navArchetype: "steps" } },
+			{ design: lessonDesign },
+		);
+		expect(result.design).toMatchObject(lessonDesign);
+		expect(result.designWarnings).toEqual([]);
+	});
+});

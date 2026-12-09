@@ -71,6 +71,7 @@ const help = (args: string[]) => {
 
 interface CliRuntime {
 	writeIdentityNotice?: (text: string) => Promise<void>;
+	writeNotice?: (text: string) => void;
 	openReviewStore?: typeof openReviewStore;
 	typstExecutablePath?: string;
 	pdfAssetsDir?: string;
@@ -690,6 +691,7 @@ export async function runPraxityCli(args: string[], runtime: CliRuntime): Promis
 				exportAssetsDir: runtime.exportAssetsDir,
 				typstExecutablePath: runtime.typstExecutablePath,
 				review,
+				writeNotice: runtime.writeNotice,
 			});
 			let draftCount = 0;
 			let draftsUnavailable = false;

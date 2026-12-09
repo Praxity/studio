@@ -3921,6 +3921,11 @@ html.praxity-assessment-group-ready [data-group-oneof-unselected] {
 [data-assessment-retry],
 [data-assessment-continue] {
 	scroll-margin-block: calc(var(--focus-control-width) + var(--focus-offset));
+	scroll-margin-block-end: calc(
+		var(--praxity-page-nav-clearance, 0px) +
+		var(--focus-control-width) +
+		var(--focus-offset)
+	);
 }
 
 [data-assessment-group]

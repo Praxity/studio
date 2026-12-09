@@ -105,6 +105,7 @@ export const NAV_TOGGLES: Record<FixtureNavArchetype, Record<string, unknown>> =
 	minimal: { navOutline: false, navPrevNext: false, navSwipeGestures: true },
 	embedded: { navOutline: false, navPrevNext: true },
 	none: { navOutline: false, navPrevNext: false, navEdgeArrows: false },
+	steps: { navOutline: true, navPrevNext: true },
 };
 
 export const NAV_CONFIGS: NavConfigOverride[] = NAV_ARCHETYPES.filter(

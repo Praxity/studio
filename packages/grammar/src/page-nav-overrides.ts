@@ -1,4 +1,4 @@
-import { isNavArchetype } from "./nav-archetype-layout.ts";
+import { PAGE_NAV_ARCHETYPES } from "./nav-archetype-layout.ts";
 import {
 	BOOLEAN_NAV_KEYS,
 	getNavPreset,
@@ -12,7 +12,7 @@ export function getPageNavArchetype(
 	pageData: Record<string, unknown> | undefined,
 ): NavArchetype | undefined {
 	const value = pageData?.nav;
-	return isNavArchetype(value) && value !== "custom" ? value : undefined;
+	return PAGE_NAV_ARCHETYPES.find((archetype) => archetype === value);
 }
 
 export function mergePageNavToggles<T extends Partial<NavToggleValues>>(

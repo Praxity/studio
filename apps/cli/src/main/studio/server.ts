@@ -56,6 +56,7 @@ export interface StudioServerOptions {
 	exportAssetsDir?: string;
 	typstExecutablePath?: string;
 	review?: Parameters<typeof startStudioReadOnlyServer>[0]["review"];
+	writeNotice?: (text: string) => void;
 }
 
 export interface StudioServer {
@@ -409,9 +410,12 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
 						const built = (await session.invoke("canvasPreviewBuild", {})) as {
 							entryUrl: string;
 							pages: Array<{ slug: string }>;
+							designWarnings?: Array<{ file: string; message: string }>;
 						};
 						if (signal.aborted || closing)
 							reject(503, "session_closed", t("serverRefusals.cancelled"));
+						for (const warning of built.designWarnings ?? [])
+							options.writeNotice?.(`${warning.file}: ${warning.message}\n`);
 						const page = built.pages[0];
 						if (!page) reject(404, "not_found", t("serverRefusals.noPage"));
 						const entry = new URL(`${encodeURIComponent(page.slug)}.html`, built.entryUrl);

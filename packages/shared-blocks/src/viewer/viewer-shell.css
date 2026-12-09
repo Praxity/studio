@@ -375,13 +375,37 @@ h2.praxity-page-title {
 	min-height: 0;
 }
 
-.praxity-layout-bottombar #praxity-page-nav {
+@media (max-width: 767px) {
+	.praxity-layout-steps .praxity-layout-wrapper {
+		display: flex;
+		flex-direction: column;
+		min-height: 100dvh;
+	}
+
+	.praxity-layout-steps #main-content {
+		flex: 1 0 auto;
+		min-height: 0;
+	}
+}
+
+.praxity-layout-bottombar #praxity-page-nav,
+html.praxity-js .praxity-layout-steps #praxity-page-nav {
 	position: sticky;
 	bottom: 0;
 	z-index: 100;
 	background: var(--praxity-color-navigation-surface, var(--praxity-color-background));
 	border-top: 0;
 	padding-bottom: 0;
+}
+
+:where(html.praxity-js .praxity-layout-steps #main-content *) {
+	scroll-margin-block-end: var(--praxity-page-nav-clearance, 0px);
+}
+
+@media (max-height: 30rem) {
+	html.praxity-js .praxity-layout-steps #praxity-page-nav {
+		position: static;
+	}
 }
 
 .praxity-layout-none #praxity-page-nav {

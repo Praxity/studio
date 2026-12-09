@@ -71,9 +71,12 @@ export {
 	isOptionImplemented,
 } from "./manifest.ts";
 export {
+	ignoredLessonLayoutKeys,
 	isNavArchetype,
+	type LayoutSelectorKey,
 	NAV_ARCHETYPES,
 	navArchetypeToLayoutClass,
+	resolveDesignNavArchetype,
 	toNavArchetype,
 } from "./nav-archetype-layout.ts";
 export type { NavToggleValues } from "./nav-archetype-presets.ts";
