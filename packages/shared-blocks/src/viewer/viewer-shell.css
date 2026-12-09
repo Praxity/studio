@@ -1287,20 +1287,22 @@ body.praxity-layout-steps .praxity-top-bar .praxity-sidebar-expand {
 	}
 }
 
-@media (min-width: 64rem) and (forced-colors: active) {
-	body.praxity-layout-steps.praxity-sidebar-collapsed .praxity-native-outline ol a::before {
-		forced-color-adjust: none;
-		background: Canvas;
-		color: CanvasText;
-		box-shadow: inset 0 0 0 1px CanvasText;
-	}
+@supports (forced-color-adjust: auto) {
+	@media (min-width: 64rem) and (forced-colors: active) {
+		body.praxity-layout-steps.praxity-sidebar-collapsed .praxity-native-outline ol a::before {
+			border: 1px solid CanvasText;
+			background: Canvas;
+			color: CanvasText;
+		}
 
-	body.praxity-layout-steps.praxity-sidebar-collapsed
-		.praxity-native-outline
-		ol
-		a[aria-current="page"]::before {
-		background: Highlight;
-		color: HighlightText;
+		body.praxity-layout-steps.praxity-sidebar-collapsed
+			.praxity-native-outline
+			ol
+			a[aria-current="page"]::before {
+			border-color: HighlightText;
+			background: Highlight;
+			color: HighlightText;
+		}
 	}
 }
 
