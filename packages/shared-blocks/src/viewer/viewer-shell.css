@@ -375,7 +375,7 @@ h2.praxity-page-title {
 	min-height: 0;
 }
 
-@media not all and (min-width: 64rem) {
+@media not all and (min-width: 1024px) {
 	.praxity-layout-steps .praxity-layout-wrapper {
 		display: flex;
 		flex-direction: column;
@@ -932,7 +932,7 @@ body.praxity-nav-open .praxity-native-nav-backdrop {
 	white-space: nowrap;
 }
 
-@media (max-width: 767px) {
+@media not all and (min-width: 768px) {
 	.praxity-top-bar-fallback {
 		display: none;
 	}
@@ -1140,7 +1140,7 @@ body.praxity-layout-steps .praxity-top-bar .praxity-sidebar-expand {
 	display: none;
 }
 
-@media not all and (min-width: 64rem) {
+@media not all and (min-width: 1024px) {
 	@media (min-width: 768px) {
 		html.praxity-js
 			body.praxity-layout-steps
@@ -1158,7 +1158,7 @@ body.praxity-layout-steps .praxity-top-bar .praxity-sidebar-expand {
 	}
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 1024px) {
 	body.praxity-layout-steps:not(.praxity-sidebar-collapsed):has(
 			.praxity-native-outline:not([data-nav-drawer])
 		)
@@ -1300,7 +1300,7 @@ body.praxity-layout-steps .praxity-top-bar .praxity-sidebar-expand {
 }
 
 @supports (forced-color-adjust: auto) {
-	@media (min-width: 64rem) and (forced-colors: active) {
+	@media (min-width: 1024px) and (forced-colors: active) {
 		body.praxity-layout-steps.praxity-sidebar-collapsed .praxity-native-outline ol a::before {
 			border: 1px solid CanvasText;
 			background: Canvas;

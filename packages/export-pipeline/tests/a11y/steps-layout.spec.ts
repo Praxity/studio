@@ -389,13 +389,18 @@ test.describe("folded steps outline in a two-lesson course", () => {
 	});
 });
 
-test("with the top bar off, the menu button opens the outline between 768 and 1024 pixels", async ({
-	page,
-}) => {
-	await page.setViewportSize({ width: 900, height: 800 });
-	await openLessonPage(page, "steps-lessons-no-top-bar", 0);
-	const toggle = page.locator("[data-nav-menu-toggle]");
-	await expect(toggle).toBeVisible();
-	await toggle.click();
-	await expect(page.locator('#course-nav-sidebar a[aria-current="page"]')).toBeFocused();
-});
+for (const width of [767, 768, 1023]) {
+	test(`with the top bar off, the menu button opens the outline at ${width} pixels`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 800 });
+		await openLessonPage(page, "steps-lessons-no-top-bar", 0);
+		const toggle = page.locator("[data-nav-menu-toggle]");
+		await expect(toggle).toBeVisible();
+		await toggle.click();
+		await expect(page.locator('#course-nav-sidebar a[aria-current="page"]')).toBeFocused();
+		await page.keyboard.press("Escape");
+		await expect(toggle).toBeFocused();
+		await expect(page.locator("#course-nav-sidebar")).toHaveAttribute("inert");
+	});
+}

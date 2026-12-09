@@ -152,7 +152,7 @@ a:visited {
 	}
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 1024px) {
 	body.praxity-layout-steps {
 		--praxity-container-width: calc(100vw - 260px);
 	}
@@ -382,7 +382,7 @@ body.praxity-layout-bottombar #main-content {
 	min-height: 0;
 }
 
-@media not all and (min-width: 64rem) {
+@media not all and (min-width: 1024px) {
 	body.praxity-layout-steps .praxity-layout-wrapper {
 		display: flex;
 		flex-direction: column;

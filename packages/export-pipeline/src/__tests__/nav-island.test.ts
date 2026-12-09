@@ -471,12 +471,22 @@ describe("native navigation island", () => {
 		expect(fold?.getAttribute("aria-expanded")).toBe("true");
 	});
 
-	it("uses the steps outline as a drawer below 64rem", async () => {
+	it("asks for the 1024px steps breakpoint in Level 3 syntax", async () => {
+		document.body.className = "praxity-layout-sidebar praxity-layout-steps";
+		const matcher = viewportWidth(1280);
+		Object.defineProperty(window, "matchMedia", { configurable: true, value: matcher });
+		await import("../../template/src/islands/island-nav");
+
+		expect(matcher).toHaveBeenCalledWith("(min-width: 1024px)");
+		expect(matcher).not.toHaveBeenCalledWith(expect.stringMatching(/[<>]|rem/));
+	});
+
+	it("uses the steps outline as a drawer at 1023px", async () => {
 		document.body.className = "praxity-layout-sidebar praxity-layout-steps";
 		localStorage.setItem("praxity-sidebar-Course", "collapsed");
 		Object.defineProperty(window, "matchMedia", {
 			configurable: true,
-			value: viewportWidth(900),
+			value: viewportWidth(1023),
 		});
 		await import("../../template/src/islands/island-nav");
 		const sidebar = document.getElementById("course-nav-sidebar");
@@ -487,6 +497,19 @@ describe("native navigation island", () => {
 		toggle?.click();
 		expect(document.body.classList.contains("praxity-nav-open")).toBe(true);
 		expect(sidebar?.hasAttribute("inert")).toBe(false);
+	});
+
+	it("keeps the steps outline beside the page at 1024px", async () => {
+		document.body.className = "praxity-layout-sidebar praxity-layout-steps";
+		localStorage.setItem("praxity-sidebar-Course", "collapsed");
+		Object.defineProperty(window, "matchMedia", {
+			configurable: true,
+			value: viewportWidth(1024),
+		});
+		await import("../../template/src/islands/island-nav");
+
+		expect(document.body.classList.contains("praxity-sidebar-collapsed")).toBe(true);
+		expect(document.getElementById("course-nav-sidebar")?.hasAttribute("inert")).toBe(false);
 	});
 
 	it("uses the outline as a modal drawer for desktop bottom-bar navigation", async () => {
