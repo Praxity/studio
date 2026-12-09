@@ -1066,3 +1066,87 @@ html.prx-review-answers
 	+ .prx-answer-key {
 	display: block;
 }
+
+.prx-review-authoring {
+	--prx-review-authoring-end: 16px;
+	position: fixed;
+	inset-block-start: calc(var(--prx-review-top-bar-height, 0px) + 16px);
+	inset-inline-end: var(--prx-review-authoring-end);
+	z-index: 10000;
+}
+
+body.praxity-nav-open > .prx-review-authoring {
+	display: none;
+}
+
+.prx-review-authoring-button {
+	box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
+}
+
+.prx-review-authoring-menu {
+	position: absolute;
+	inset-block-start: calc(100% + 8px);
+	inset-inline-end: 0;
+	box-sizing: border-box;
+	width: max-content;
+	min-width: min(12rem, calc(100vw - 32px));
+	max-width: calc(100vw - 32px);
+	padding: 8px;
+	color: var(--praxity-color-text, #212529);
+	background: var(--praxity-color-background, #fff);
+	border: 2px solid var(--praxity-color-border, #8c959f);
+	border-radius: 8px;
+	box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
+}
+
+.prx-review-authoring-menu[hidden] {
+	display: none;
+}
+
+.prx-review-authoring-menu > .prx-review-action {
+	width: 100%;
+	text-align: start;
+}
+
+@media (min-width: 1024px) {
+	html:not([dir="rtl"])
+		> body:has(> .prx-review-sidebar:not(.prx-review-sidebar--collapsed, [hidden]))
+		> .prx-review-authoring,
+	html[dir="rtl"]
+		> body:is(.praxity-layout-bottombar, .praxity-layout-steps):has(
+			> .prx-review-sidebar--local[data-dock="bar"]:not(.prx-review-sidebar--collapsed)
+		)
+		> .prx-review-authoring {
+		--prx-review-authoring-end: calc(var(--prx-review-panel-width) + 16px);
+	}
+
+	html:not([dir="rtl"])
+		> body:is(.praxity-layout-bottombar, .praxity-layout-steps):has(
+			> .prx-review-sidebar--local[data-dock="flow"]
+		)
+		> .prx-review-authoring {
+		--prx-review-authoring-end: 16px;
+	}
+
+	.prx-review-header-actions > .prx-review-show-answers {
+		display: none;
+	}
+}
+
+@media not all and (min-width: 1024px) {
+	body:has(> .prx-review-sidebar--local) > .prx-review-authoring,
+	body:has(> .prx-review-sidebar:not(.prx-review-sidebar--collapsed, [hidden]))
+		> .prx-review-authoring {
+		display: none;
+	}
+}
+
+@supports (forced-color-adjust: auto) {
+	@media (forced-colors: active) {
+		.prx-review-authoring-menu {
+			color: CanvasText;
+			background: Canvas;
+			border-color: CanvasText;
+		}
+	}
+}
