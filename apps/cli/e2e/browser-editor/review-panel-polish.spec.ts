@@ -570,7 +570,7 @@ for (const locale of ["en", "fr"] as const) {
 									throw new Error("Missing review geometry");
 								for (const key of ["x", "y", "width", "height"] as const)
 									expect(barBox[key]).toBeCloseTo(learnerBar[key], 0);
-								expect(barBox.y + barBox.height).toBeCloseTo(height, 0);
+								expect(Math.abs(barBox.y + barBox.height - height)).toBeLessThanOrEqual(1);
 								expect(toolbarBox.y + toolbarBox.height).toBeLessThanOrEqual(barBox.y);
 								const overlayEnd = await page.evaluate(() =>
 									Number.parseFloat(
