@@ -1350,7 +1350,6 @@
 				collapsed = false;
 				updateToggle();
 				losingFocus.entry.item.focus({ preventScroll: true });
-				revealFocus();
 			}
 			placements.forEach(({ entry, spot, hidden, x, y, block }) => {
 				if (entry.state !== spot.state) {
