@@ -1070,8 +1070,8 @@ html.prx-review-answers
 .prx-review-authoring {
 	--prx-review-authoring-end: 16px;
 	position: fixed;
-	top: 16px;
-	right: var(--prx-review-authoring-end);
+	inset-block-start: calc(var(--prx-review-top-bar-height, 0px) + 16px);
+	inset-inline-end: var(--prx-review-authoring-end);
 	z-index: 10000;
 }
 
@@ -1080,11 +1080,13 @@ html.prx-review-answers
 }
 
 .prx-review-authoring-menu {
-	position: fixed;
-	inset: auto;
-	right: var(--prx-review-authoring-end);
-	min-width: 12rem;
-	margin: 0;
+	position: absolute;
+	inset-block-start: calc(100% + 8px);
+	inset-inline-end: 0;
+	box-sizing: border-box;
+	width: max-content;
+	min-width: min(12rem, calc(100vw - 32px));
+	max-width: calc(100vw - 32px);
 	padding: 8px;
 	color: var(--praxity-color-text, #212529);
 	background: var(--praxity-color-background, #fff);
@@ -1093,24 +1095,30 @@ html.prx-review-answers
 	box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
 }
 
+.prx-review-authoring-menu[hidden] {
+	display: none;
+}
+
 .prx-review-authoring-menu > .prx-review-action {
 	width: 100%;
 	text-align: start;
 }
 
 @media (min-width: 1024px) {
-	body:has(> .prx-review-sidebar:not(.prx-review-sidebar--collapsed, [hidden]))
+	html:not([dir="rtl"])
+		> body:has(> .prx-review-sidebar:not(.prx-review-sidebar--collapsed, [hidden]))
+		> .prx-review-authoring,
+	html[dir="rtl"]
+		> body:is(.praxity-layout-bottombar, .praxity-layout-steps):has(
+			> .prx-review-sidebar--local[data-dock="bar"]:not(.prx-review-sidebar--collapsed)
+		)
 		> .prx-review-authoring {
 		--prx-review-authoring-end: calc(var(--prx-review-panel-width) + 16px);
 	}
 
-	body:is(.praxity-layout-bottombar, .praxity-layout-steps):has(
-			> .prx-review-sidebar--local[data-dock="flow"]
-		)
-		> .prx-review-authoring,
-	html[dir="rtl"]
+	html:not([dir="rtl"])
 		> body:is(.praxity-layout-bottombar, .praxity-layout-steps):has(
-			> .prx-review-sidebar--local[data-dock="bar"]
+			> .prx-review-sidebar--local[data-dock="flow"]
 		)
 		> .prx-review-authoring {
 		--prx-review-authoring-end: 16px;
@@ -1122,11 +1130,6 @@ html.prx-review-answers
 }
 
 @media not all and (min-width: 1024px) {
-	.prx-review-authoring {
-		top: auto;
-		bottom: calc(16px + 2.75rem + 8px);
-	}
-
 	body:has(> .prx-review-sidebar--local) > .prx-review-authoring,
 	body:has(> .prx-review-sidebar:not(.prx-review-sidebar--collapsed, [hidden]))
 		> .prx-review-authoring {

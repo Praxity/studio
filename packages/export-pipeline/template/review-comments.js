@@ -630,6 +630,20 @@
 		}
 		return false;
 	}
+	function stuckBox(selector) {
+		var node = document.querySelector(selector);
+		if (!node || !["fixed", "sticky"].includes(getComputedStyle(node).position)) return null;
+		var box = node.getBoundingClientRect();
+		return box.height > 0 ? box : null;
+	}
+	function measureTopBar() {
+		var box = stuckBox(".praxity-top-bar-fallback");
+		document.documentElement.style.setProperty(
+			"--prx-review-top-bar-height",
+			`${box ? box.height : 0}px`,
+		);
+		return box;
+	}
 
 	function bounded(text, max) {
 		var end = Math.min(text.length, max);
@@ -1563,15 +1577,14 @@
 				var style = document.documentElement.style;
 				var bar = stuckBox("#praxity-page-nav");
 				var sheet = window.matchMedia?.("(max-width: 720px)").matches === true;
-				var topBar = sheet ? stuckBox(".praxity-top-bar-fallback") : null;
-				var topHeight = topBar ? topBar.height : 0;
+				var topBar = measureTopBar();
+				var topHeight = sheet && topBar ? topBar.height : 0;
 				style.setProperty(
 					"--prx-review-toolbar-space",
 					`${Math.max(header.getBoundingClientRect().height + 32, collapsed ? sidebar.getBoundingClientRect().height : 0)}px`,
 				);
 				style.setProperty("--prx-review-page-nav-height", `${bar ? bar.height : 0}px`);
 				style.setProperty("--prx-review-page-nav-start", `${bar ? bar.left : 0}px`);
-				style.setProperty("--prx-review-top-bar-height", `${topHeight}px`);
 				var minimumPanel =
 					(sheet ? 18 : 15) *
 					Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
@@ -1579,12 +1592,6 @@
 					bar && document.documentElement.clientHeight - bar.height - topHeight >= minimumPanel
 						? "bar"
 						: "flow";
-			}
-			function stuckBox(selector) {
-				var node = document.querySelector(selector);
-				if (!node || !["fixed", "sticky"].includes(getComputedStyle(node).position)) return null;
-				var box = node.getBoundingClientRect();
-				return box.height > 0 ? box : null;
 			}
 			function viewportResize() {
 				reserveToolbarSpace();
@@ -2281,8 +2288,8 @@
 		}
 
 		var reviewTools = anchors ? mountReviewTools() : null;
-		if (!isDeck && script.getAttribute("data-review-answers") === "true") mountAuthoring();
-		function mountAuthoring() {
+		if (script.getAttribute("data-review-answers") === "true") mountAnswers();
+		function mountAnswers() {
 			var answersKey = "praxity-review-answers";
 			var answerToggles = [];
 			function answersToggle() {
@@ -2299,70 +2306,104 @@
 				answerToggles.push(control);
 				return control;
 			}
-			function showAnswers(on) {
+			function renderAnswers(on) {
 				document.documentElement.classList.toggle("prx-review-answers", on);
 				answerToggles.forEach((control) => control.setAttribute("aria-pressed", String(on)));
+			}
+			function showAnswers(on) {
+				renderAnswers(on);
 				try {
 					if (on) sessionStorage.setItem(answersKey, "true");
 					else sessionStorage.removeItem(answersKey);
 				} catch {}
 			}
+			function restoreAnswers() {
+				try {
+					renderAnswers(sessionStorage.getItem(answersKey) === "true");
+				} catch {}
+			}
 			function items() {
 				return [answersToggle()];
 			}
-			var authoring = element("div", "prx-review-authoring");
-			authoring.setAttribute("data-review-ui", "");
-			var authoringButton = element(
-				"button",
-				"prx-review-authoring-button prx-review-action",
-				strings.authoring,
-			);
-			authoringButton.type = "button";
-			authoringButton.setAttribute("aria-expanded", "false");
-			var menu = element("div", "prx-review-authoring-menu");
-			menu.id = "prx-review-authoring-menu";
-			menu.setAttribute("popover", "auto");
-			authoringButton.setAttribute("popovertarget", menu.id);
-			authoringButton.setAttribute("aria-controls", menu.id);
-			menu.append(...items());
-			authoring.append(authoringButton, menu);
-			["keydown", "keyup", "keypress"].forEach((name) =>
-				authoring.addEventListener(name, (event) => event.stopPropagation()),
-			);
-			document.body.append(authoring);
-			if (tools) headerActions.append(...items());
-			var stored = false;
-			try {
-				stored = sessionStorage.getItem(answersKey) === "true";
-			} catch {}
-			showAnswers(stored);
-			menu.addEventListener("beforetoggle", (event) => {
-				if (event.newState !== "open") return;
-				var box = authoringButton.getBoundingClientRect();
-				var height = document.documentElement.clientHeight;
-				var below = box.top < height / 2;
-				menu.style.top = below ? `${box.bottom + 8}px` : "auto";
-				menu.style.bottom = below ? "auto" : `${height - box.top + 8}px`;
+			if (isDeck) deckUtilities.append(...items());
+			else mountAuthoring();
+			renderAnswers(false);
+			restoreAnswers();
+			window.addEventListener("pageshow", (event) => {
+				if (event.persisted) restoreAnswers();
 			});
-			menu.addEventListener("toggle", (event) => {
-				var open = event.newState === "open";
-				authoringButton.setAttribute("aria-expanded", String(open));
-				if (open) {
-					menu.querySelector("button")?.focus({ preventScroll: true });
-					return;
+
+			function mountAuthoring() {
+				var authoring = element("div", "prx-review-authoring");
+				authoring.setAttribute("data-review-ui", "");
+				var authoringButton = element(
+					"button",
+					"prx-review-authoring-button prx-review-action",
+					strings.authoring,
+				);
+				authoringButton.type = "button";
+				authoringButton.setAttribute("aria-expanded", "false");
+				var menu = element("div", "prx-review-authoring-menu");
+				menu.id = "prx-review-authoring-menu";
+				menu.hidden = true;
+				authoringButton.setAttribute("aria-controls", menu.id);
+				menu.append(...items());
+				authoring.append(authoringButton, menu);
+				["keydown", "keyup", "keypress"].forEach((name) =>
+					authoring.addEventListener(name, (event) => event.stopPropagation()),
+				);
+				document.body.append(authoring);
+				var stackItems = tools ? items() : [];
+				headerActions.append(...stackItems);
+				measureTopBar();
+				window.addEventListener("resize", measureTopBar);
+				function setMenuOpen(open, returnFocus) {
+					menu.hidden = !open;
+					authoringButton.setAttribute("aria-expanded", String(open));
+					if (open) menu.querySelector("button")?.focus({ preventScroll: true });
+					else if (returnFocus && !hidden(authoringButton))
+						authoringButton.focus({ preventScroll: true });
 				}
-				if (
-					(menu.contains(document.activeElement) || document.activeElement === document.body) &&
-					!hidden(authoringButton)
-				)
-					authoringButton.focus({ preventScroll: true });
-			});
-			if (tools)
-				wide?.addEventListener("change", () => {
-					if (wide.matches || !authoring.contains(document.activeElement)) return;
-					tools.focus({ preventScroll: true });
-					menu.hidePopover();
+				authoringButton.addEventListener("click", () => setMenuOpen(menu.hidden, true));
+				authoring.addEventListener("keydown", (event) => {
+					if (event.key !== "Escape" || menu.hidden) return;
+					event.preventDefault();
+					setMenuOpen(false, true);
 				});
+				document.addEventListener(
+					"pointerdown",
+					(event) => {
+						if (menu.hidden || authoring.contains(event.target)) return;
+						var fromMenu = menu.contains(document.activeElement);
+						setMenuOpen(false, false);
+						if (!fromMenu) return;
+						setTimeout(() => {
+							var focused = document.activeElement;
+							if (!focused || focused === document.body || menu.contains(focused))
+								setMenuOpen(false, true);
+						});
+					},
+					true,
+				);
+				if (!tools) return;
+				var authoringFocus = null;
+				authoring.addEventListener("focusin", (event) => {
+					authoringFocus = event.target;
+				});
+				authoring.addEventListener("focusout", (event) => {
+					if (!hidden(event.target)) authoringFocus = null;
+				});
+				wide?.addEventListener("change", () => {
+					if (wide.matches) return;
+					var focused =
+						authoringFocus && [authoringFocus, document.body].includes(document.activeElement);
+					setMenuOpen(false, false);
+					if (focused)
+						[tools, ...stackItems, toggle]
+							.find((control) => !hidden(control))
+							?.focus({ preventScroll: true });
+				});
+			}
 		}
 		function mountReviewTools() {
 			function button(className, text, action) {
