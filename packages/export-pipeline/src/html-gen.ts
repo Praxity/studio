@@ -1619,6 +1619,7 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 			assessmentSessionEndedNotice: undefined,
 			stepsPosition: undefined,
 			stepsOutlineToggle: undefined,
+			wholeLessonHeading: undefined,
 			courseScoreWithPassMark:
 				config.passingScore === undefined ? undefined : localeStrings.courseScoreWithPassMark,
 		},
