@@ -1265,8 +1265,9 @@
 				if (anchors && !isDeck) {
 					layoutObserver.observe(header);
 					layoutObserver.observe(sidebar);
-					var pageNav = document.getElementById("praxity-page-nav");
-					if (pageNav) layoutObserver.observe(pageNav);
+					document
+						.querySelectorAll("#praxity-page-nav, .praxity-top-bar-fallback")
+						.forEach((node) => layoutObserver.observe(node));
 				}
 				layoutRoot = root;
 				layoutInlineSize = undefined;
@@ -1508,23 +1509,28 @@
 			function reserveToolbarSpace() {
 				if (!anchors || isDeck) return;
 				var style = document.documentElement.style;
-				var pageNav = document.getElementById("praxity-page-nav");
-				var bar =
-					pageNav && ["fixed", "sticky"].includes(getComputedStyle(pageNav).position)
-						? pageNav.getBoundingClientRect()
-						: null;
+				var bar = stuckBox("#praxity-page-nav");
+				var topBar = stuckBox(".praxity-top-bar-fallback");
+				var topHeight = topBar ? topBar.height : 0;
 				style.setProperty(
 					"--prx-review-toolbar-space",
 					`${Math.max(header.getBoundingClientRect().height + 32, collapsed ? sidebar.getBoundingClientRect().height : 0)}px`,
 				);
 				style.setProperty("--prx-review-page-nav-height", `${bar ? bar.height : 0}px`);
 				style.setProperty("--prx-review-page-nav-start", `${bar ? bar.left : 0}px`);
+				style.setProperty("--prx-review-top-bar-height", `${topHeight}px`);
 				var minimumPanel =
 					15 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
 				sidebar.dataset.dock =
-					bar && document.documentElement.clientHeight - bar.height >= minimumPanel
+					bar && document.documentElement.clientHeight - bar.height - topHeight >= minimumPanel
 						? "bar"
 						: "flow";
+			}
+			function stuckBox(selector) {
+				var node = document.querySelector(selector);
+				return node && ["fixed", "sticky"].includes(getComputedStyle(node).position)
+					? node.getBoundingClientRect()
+					: null;
 			}
 			function viewportResize() {
 				reserveToolbarSpace();

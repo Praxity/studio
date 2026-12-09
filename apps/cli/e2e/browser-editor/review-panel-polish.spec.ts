@@ -191,7 +191,12 @@ for (const locale of ["en", "fr"] as const) {
 			expect(tops.length).toBeGreaterThan(1);
 			expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
 		}
-		const longPage = `\n# Plan the beds\n\n${Array.from(
+		const sequence = `::: sequence {style=timeline orientation=horizontal width=breakout scrollable=true}\n${Array.from(
+			{ length: 8 },
+			(_, index) =>
+				`:: Week ${index + 1}\nTurn the compost in bed ${index + 1} and note its temperature.\n`,
+		).join("\n")}:::`;
+		const longPage = `\n# Plan the beds\n\n${sequence}\n\n${Array.from(
 			{ length: 30 },
 			(_, index) =>
 				`Bed ${index + 1} gets compost in autumn and a label showing what grows there next spring.`,
@@ -598,92 +603,144 @@ for (const locale of ["en", "fr"] as const) {
 					}
 				});
 
+		async function startLearner() {
+			const learner = await runPraxityCli(["studio", projectDir, "--no-open"], {
+				appVersion: "test",
+				exportAssetsDir: assetsDir,
+			});
+			expect(learner.exitCode, learner.stderr).toBe(0);
+			if (!learner.studioServer) throw new Error(learner.stderr);
+			return learner.studioServer;
+		}
+		const settle = (page: Page) =>
+			page.evaluate(
+				() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+			);
+		const rectOf = (page: Page, selector: string) =>
+			page
+				.locator(selector)
+				.first()
+				.evaluate((node) => {
+					const rect = node.getBoundingClientRect();
+					return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+				});
+		const toMiddle = (page: Page) =>
+			page.evaluate(() => {
+				const root = document.documentElement;
+				window.scrollTo(0, Math.round((root.scrollHeight - root.clientHeight) / 2));
+			});
+		const centreHits = (page: Page, selector: string) =>
+			page
+				.locator(selector)
+				.first()
+				.evaluate((node) => {
+					const rect = node.getBoundingClientRect();
+					return node.contains(
+						document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2),
+					);
+				});
+		const barsHeight = (page: Page) =>
+			page.evaluate(() =>
+				["#praxity-page-nav", ".praxity-top-bar-fallback"].reduce(
+					(sum, selector) =>
+						sum + (document.querySelector(selector)?.getBoundingClientRect().height ?? 0),
+					0,
+				),
+			);
+		const linkSelectors = ["previous", "next"].map(
+			(direction) => `#praxity-page-nav a[data-page-direction="${direction}"]`,
+		);
+		const panelSelector = ".prx-review-sidebar--local";
+
 		if (locale === "en")
 			for (const archetype of ["bottomBar", "steps"] as const)
-				test(`${archetype} open Comments panel leaves Back and Next where learners see them`, async ({
+				test(`${archetype} open Comments panel leaves Back, Next, the top bar and the reading column clear`, async ({
 					page,
 				}) => {
 					await useLayout(archetype);
-					const learner = await runPraxityCli(["studio", projectDir, "--no-open"], {
-						appVersion: "test",
-						exportAssetsDir: assetsDir,
-					});
-					expect(learner.exitCode, learner.stderr).toBe(0);
-					if (!learner.studioServer) throw new Error(learner.stderr);
-					const learnerServer = learner.studioServer;
+					const learnerServer = await startLearner();
 					try {
 						const learnerUrl = await middlePage(page, (await fetch(learnerServer.readyUrl)).url);
 						const reviewUrl = await middlePage(page, url);
-						const bar = page.locator("#praxity-page-nav");
-						const panel = page.locator(".prx-review-sidebar--local");
-						const links = ["previous", "next"].map((direction) =>
-							page.locator(`#praxity-page-nav a[data-page-direction="${direction}"]`),
-						);
-						const toMiddle = () =>
-							page.evaluate(() => {
-								const root = document.documentElement;
-								window.scrollTo(0, Math.round((root.scrollHeight - root.clientHeight) / 2));
-							});
-						const centreHits = (link: (typeof links)[number]) =>
-							link.evaluate((node) => {
-								const rect = node.getBoundingClientRect();
-								return node.contains(
-									document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2),
-								);
-							});
+						const panel = page.locator(panelSelector);
 						for (const [width, height] of [
 							[1280, 800],
+							[1024, 800],
+							[800, 800],
 							[390, 844],
 							[640, 400],
 						] as const) {
 							await page.setViewportSize({ width, height });
 							await openFresh(page, learnerUrl);
 							await expect(page.locator(".prx-review-sidebar")).toHaveCount(0);
-							await toMiddle();
-							const learnerBar = await bar.boundingBox();
-							const learnerLinks = await Promise.all(links.map((link) => link.boundingBox()));
-							await openFresh(page, reviewUrl);
-							const toggle = page.getByRole("button", { name: copy.expand, exact: true });
-							await toggle.click();
-							await expect(panel).not.toHaveClass(/prx-review-sidebar--collapsed/);
-							await page.evaluate(
-								() =>
-									new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+							await toMiddle(page);
+							const learnerBar = await rectOf(page, "#praxity-page-nav");
+							const learnerLinks = await Promise.all(
+								linkSelectors.map((selector) => rectOf(page, selector)),
 							);
+							await openFresh(page, reviewUrl);
+							await expect(panel).toHaveClass(/prx-review-sidebar--collapsed/);
+							await settle(page);
+							const collapsedPosition = await panel.evaluate(
+								(node) => getComputedStyle(node).position,
+							);
+							await page.getByRole("button", { name: copy.expand, exact: true }).click();
+							await expect(panel).not.toHaveClass(/prx-review-sidebar--collapsed/);
+							await settle(page);
 							if (height === 400) {
+								expect(collapsedPosition).toBe("static");
+								await expect(panel).toHaveCSS("position", "static");
 								for (const position of ["middle", "end"] as const) {
-									if (position === "middle") await toMiddle();
+									if (position === "middle") await toMiddle(page);
 									else
 										await page.evaluate(() =>
 											window.scrollTo(0, document.documentElement.scrollHeight),
 										);
-									await bar.evaluate((node) => node.scrollIntoView({ block: "nearest" }));
-									for (const link of links) expect(await centreHits(link)).toBe(true);
-									if (
-										(await panel.evaluate((node) => getComputedStyle(node).position)) !== "fixed"
-									) {
-										const barBox = await bar.boundingBox();
-										const panelBox = await panel.boundingBox();
-										if (!barBox || !panelBox) throw new Error("Missing review geometry");
-										expect(panelBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height - 1);
-									}
+									const topBar = await rectOf(page, ".praxity-top-bar-fallback");
+									const inFlowPanel = await rectOf(page, panelSelector);
+									expect(
+										inFlowPanel.top >= topBar.bottom - 1 || inFlowPanel.bottom <= topBar.top + 1,
+									).toBe(true);
+									if (topBar.bottom > 0)
+										expect(await centreHits(page, ".praxity-top-bar-fallback")).toBe(true);
+									await page
+										.locator("#praxity-page-nav")
+										.evaluate((node) => node.scrollIntoView({ block: "nearest" }));
+									for (const selector of linkSelectors)
+										expect(await centreHits(page, selector)).toBe(true);
+									const barBox = await rectOf(page, "#praxity-page-nav");
+									const panelBox = await rectOf(page, panelSelector);
+									expect(panelBox.top).toBeGreaterThanOrEqual(barBox.bottom - 1);
 								}
 								continue;
 							}
-							await toMiddle();
-							const barBox = await bar.boundingBox();
-							const panelBox = await panel.boundingBox();
-							if (!learnerBar || !barBox || !panelBox) throw new Error("Missing review geometry");
-							for (const key of ["x", "y", "width", "height"] as const)
+							await toMiddle(page);
+							const barBox = await rectOf(page, "#praxity-page-nav");
+							const panelBox = await rectOf(page, panelSelector);
+							for (const key of ["left", "right", "top", "bottom"] as const)
 								expect(barBox[key]).toBeCloseTo(learnerBar[key], 0);
-							expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(barBox.y + 1);
-							for (const [index, link] of links.entries()) {
-								const box = await link.boundingBox();
-								const learnerBox = learnerLinks[index];
-								if (!box || !learnerBox) throw new Error("Missing link geometry");
-								for (const key of ["x", "y", "width", "height"] as const)
-									expect(box[key]).toBeCloseTo(learnerBox[key], 0);
-								expect(await centreHits(link)).toBe(true);
+							expect(panelBox.bottom).toBeLessThanOrEqual(barBox.top + 1);
+							for (const [index, selector] of linkSelectors.entries()) {
+								const box = await rectOf(page, selector);
+								for (const key of ["left", "right", "top", "bottom"] as const)
+									expect(box[key]).toBeCloseTo(learnerLinks[index][key], 0);
+								expect(await centreHits(page, selector)).toBe(true);
+							}
+							if (width <= 720) {
+								const topBar = await rectOf(page, ".praxity-top-bar-fallback");
+								expect(panelBox.top).toBeGreaterThanOrEqual(topBar.bottom - 1);
+							}
+							if (width >= 1024) {
+								const endButton = page.locator(".praxity-sequence-scroll-button--end");
+								await expect(endButton).toBeVisible();
+								for (const selector of [
+									"#main-content",
+									'[data-block-type="sequence"]',
+									".praxity-sequence-scroll-button--end",
+								])
+									expect((await rectOf(page, selector)).right).toBeLessThanOrEqual(
+										panelBox.left + 1,
+									);
 							}
 						}
 					} finally {
@@ -692,32 +749,120 @@ for (const locale of ["en", "fr"] as const) {
 				});
 
 		if (locale === "en")
+			test("bottomBar docks review controls only with 15rem between the top bar and the bar", async ({
+				page,
+			}) => {
+				await useLayout("bottomBar");
+				await page.setViewportSize({ width: 640, height: 800 });
+				const reviewUrl = await middlePage(page, url);
+				await openFresh(page, reviewUrl);
+				const bars = await barsHeight(page);
+				const panel = page.locator(panelSelector);
+				for (const [room, docked] of [
+					[238, false],
+					[242, true],
+				] as const) {
+					await page.setViewportSize({ width: 640, height: Math.ceil(bars + room) });
+					await openFresh(page, reviewUrl);
+					await expect(panel).toHaveClass(/prx-review-sidebar--collapsed/);
+					await expect(panel).toHaveCSS("position", docked ? "fixed" : "static");
+					await toMiddle(page);
+					if (docked)
+						expect((await rectOf(page, panelSelector)).bottom).toBeLessThanOrEqual(
+							(await rectOf(page, "#praxity-page-nav")).top + 1,
+						);
+					await page.getByRole("button", { name: copy.expand, exact: true }).click();
+					await expect(panel).not.toHaveClass(/prx-review-sidebar--collapsed/);
+					await expect(panel).toHaveCSS("position", docked ? "fixed" : "static");
+					if (!docked) continue;
+					const panelBox = await rectOf(page, panelSelector);
+					expect(panelBox.top).toBeGreaterThanOrEqual(
+						(await rectOf(page, ".praxity-top-bar-fallback")).bottom - 1,
+					);
+					expect(panelBox.bottom).toBeLessThanOrEqual(
+						(await rectOf(page, "#praxity-page-nav")).top + 1,
+					);
+				}
+			});
+
+		if (locale === "en")
+			test("steps right-to-left: the open panel keeps clear of the reading column and the outline", async ({
+				page,
+			}) => {
+				await useLayout("steps");
+				const learnerServer = await startLearner();
+				try {
+					await page.setViewportSize({ width: 1280, height: 800 });
+					const learnerUrl = await middlePage(page, (await fetch(learnerServer.readyUrl)).url);
+					const reviewUrl = await middlePage(page, url);
+					const toRtl = async () => {
+						await page.evaluate(() => {
+							document.documentElement.dir = "rtl";
+						});
+						await settle(page);
+					};
+					await openFresh(page, learnerUrl);
+					await toRtl();
+					await toMiddle(page);
+					const learnerBar = await rectOf(page, "#praxity-page-nav");
+					await openFresh(page, reviewUrl);
+					await toRtl();
+					await page.getByRole("button", { name: copy.expand, exact: true }).click();
+					await expect(page.locator(panelSelector)).not.toHaveClass(
+						/prx-review-sidebar--collapsed/,
+					);
+					await settle(page);
+					await toMiddle(page);
+					const barBox = await rectOf(page, "#praxity-page-nav");
+					for (const key of ["left", "right", "top", "bottom"] as const)
+						expect(barBox[key]).toBeCloseTo(learnerBar[key], 0);
+					const panelBox = await rectOf(page, panelSelector);
+					expect(panelBox.bottom).toBeLessThanOrEqual(barBox.top + 1);
+					for (const selector of [
+						"#main-content",
+						'[data-block-type="sequence"]',
+						".praxity-outline-fallback",
+					]) {
+						const box = await rectOf(page, selector);
+						expect(
+							box.right <= panelBox.left + 1 || box.left >= panelBox.right - 1,
+							`${selector} overlaps the panel`,
+						).toBe(true);
+					}
+				} finally {
+					await learnerServer.close();
+				}
+			});
+
+		if (locale === "en")
 			test("bottomBar short window: the capped sheet scrolls its last thread into view above the bar", async ({
 				page,
 			}) => {
 				await useLayout("bottomBar");
-				await page.setViewportSize({ width: 640, height: 400 });
-				await openFresh(page, await middlePage(page, url));
-				const panel = page.locator(".prx-review-sidebar--local");
+				await page.setViewportSize({ width: 640, height: 800 });
+				const reviewUrl = await middlePage(page, url);
+				await openFresh(page, reviewUrl);
+				await page.setViewportSize({
+					width: 640,
+					height: Math.ceil((await barsHeight(page)) + 250),
+				});
+				await openFresh(page, reviewUrl);
+				const panel = page.locator(panelSelector);
 				const content = panel.locator(".prx-review-content");
 				await page.getByRole("button", { name: copy.expand, exact: true }).click();
 				await page.locator('.prx-review-filters input[value="all"]').check();
 				await expect(page.locator(".prx-review-comment")).toHaveCount(3);
 				await expect(panel).toHaveCSS("position", "fixed");
-				const geometry = await panel.evaluate((node) => {
-					const scroller = node.querySelector(".prx-review-content");
-					const bar = document.getElementById("praxity-page-nav");
-					if (!scroller || !bar) throw new Error("Missing panel or bar");
-					return {
-						panelTop: node.getBoundingClientRect().top,
-						panelBottom: node.getBoundingClientRect().bottom,
-						barTop: bar.getBoundingClientRect().top,
-						overflow: scroller.scrollHeight > scroller.clientHeight,
-					};
-				});
-				expect(geometry.panelBottom).toBeLessThanOrEqual(geometry.barTop + 1);
-				expect(geometry.panelTop).toBeGreaterThanOrEqual(0);
-				expect(geometry.overflow).toBe(true);
+				const panelBox = await rectOf(page, panelSelector);
+				expect(panelBox.bottom).toBeLessThanOrEqual(
+					(await rectOf(page, "#praxity-page-nav")).top + 1,
+				);
+				expect(panelBox.top).toBeGreaterThanOrEqual(
+					(await rectOf(page, ".praxity-top-bar-fallback")).bottom - 1,
+				);
+				expect(
+					await content.evaluate((scroller) => scroller.scrollHeight > scroller.clientHeight),
+				).toBe(true);
 				await page.getByRole("button", { name: copy.close, exact: true }).focus();
 				const inLastThread = () =>
 					page.evaluate(() => {
