@@ -1357,13 +1357,18 @@ describe("marker placement and learner controls", () => {
 		clock.flush();
 		const marker = doc.querySelector(".prx-review-marker") as HTMLElement;
 		marker.focus();
+		const item = doc.querySelector(".prx-review-comment") as HTMLElement;
+		item.getBoundingClientRect = () => box(80, 2000);
+		const scrolls = vi.fn();
+		dom.window.HTMLElement.prototype.scrollIntoView = scrolls;
 		const nav = doc.createElement("nav");
 		doc.body.append(nav);
 		doc.elementFromPoint = () => nav;
 		dom.window.dispatchEvent(new dom.window.Event("scroll"));
 		clock.flush();
 		expect(marker.hidden).toBe(true);
-		expect(doc.activeElement).toBe(doc.querySelector(".prx-review-comment"));
+		expect(doc.activeElement).toBe(item);
+		expect(scrolls).not.toHaveBeenCalled();
 		expect((doc.querySelector(".prx-review-sidebar") as HTMLElement).hidden).toBe(false);
 		expect(
 			doc.querySelector(".prx-review-sidebar")?.classList.contains("prx-review-sidebar--collapsed"),

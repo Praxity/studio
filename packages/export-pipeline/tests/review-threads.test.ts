@@ -1077,7 +1077,12 @@ it("consumes only review-thread and leaves unchanged refreshes and unchanged hea
 	});
 	expect(dom.window.location.search).toBe("?keep=yes");
 	expect(dom.window.location.hash).toBe("#existing");
-	expect(doc.activeElement).toBe(doc.querySelector('[data-node-id="node"]'));
+	const focused = doc.querySelector('[data-node-id="node"]') as HTMLElement;
+	expect(doc.activeElement).toBe(focused);
+	focused.getBoundingClientRect = () =>
+		({ left: 0, top: 2000, right: 100, bottom: 2030, width: 100, height: 30 }) as DOMRect;
+	const scrolls = vi.fn();
+	dom.window.HTMLElement.prototype.scrollIntoView = scrolls;
 	const writes: MutationRecord[] = [];
 	const quote = doc.querySelector(".prx-review-quote")!;
 	const selection = dom.window.getSelection()!;
@@ -1107,6 +1112,7 @@ it("consumes only review-thread and leaves unchanged refreshes and unchanged hea
 	expect(writes).toHaveLength(0);
 	expect(selection.anchorNode).toBe(selectedNode);
 	expect(selection.toString()).toBe("Passage");
+	expect(scrolls).not.toHaveBeenCalled();
 	observer.disconnect();
 });
 

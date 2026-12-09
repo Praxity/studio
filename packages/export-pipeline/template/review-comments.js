@@ -589,6 +589,13 @@
 		);
 	}
 
+	function revealFocus() {
+		var focused = document.activeElement;
+		if (!focused || focused === document.body) return;
+		var box = focused.getBoundingClientRect();
+		if (box.bottom <= 0 || box.top >= innerHeight || box.right <= 0 || box.left >= innerWidth)
+			focused.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+	}
 	function hidden(element) {
 		for (var el = element; el; el = el.parentElement) {
 			var style = getComputedStyle(el);
@@ -1258,6 +1265,8 @@
 				if (anchors && !isDeck) {
 					layoutObserver.observe(header);
 					layoutObserver.observe(sidebar);
+					var pageNav = document.getElementById("praxity-page-nav");
+					if (pageNav) layoutObserver.observe(pageNav);
 				}
 				layoutRoot = root;
 				layoutInlineSize = undefined;
@@ -1480,12 +1489,7 @@
 		if (overlay) {
 			if (typeof ResizeObserver === "function")
 				layoutObserver = new ResizeObserver((entries = []) => {
-					if (anchors && !isDeck) {
-						document.documentElement.style.setProperty(
-							"--prx-review-toolbar-space",
-							`${Math.max(header.getBoundingClientRect().height + 32, collapsed ? sidebar.getBoundingClientRect().height : 0)}px`,
-						);
-					}
+					reserveToolbarSpace();
 					var entry = entries.find((entry) => entry.target === layoutRoot);
 					if (entry) {
 						var inlineSize = entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
@@ -1501,7 +1505,23 @@
 				resolutionVersion++;
 				scheduleMarkers();
 			}
+			function reserveToolbarSpace() {
+				if (!anchors || isDeck) return;
+				var style = document.documentElement.style;
+				var pageNav = document.getElementById("praxity-page-nav");
+				var bar =
+					pageNav && ["fixed", "sticky"].includes(getComputedStyle(pageNav).position)
+						? pageNav.getBoundingClientRect()
+						: null;
+				style.setProperty(
+					"--prx-review-toolbar-space",
+					`${Math.max(header.getBoundingClientRect().height + 32, collapsed ? sidebar.getBoundingClientRect().height : 0)}px`,
+				);
+				style.setProperty("--prx-review-page-nav-height", `${bar ? bar.height : 0}px`);
+				style.setProperty("--prx-review-page-nav-start", `${bar ? bar.left : 0}px`);
+			}
 			function viewportResize() {
+				reserveToolbarSpace();
 				if (innerWidth !== viewportWidth) {
 					viewportWidth = innerWidth;
 					invalidateMarkers();
@@ -2209,6 +2229,7 @@
 					[selectionButton, choose, pin, toggle, document.querySelector("#deck-more-toggle")]
 						.find((control) => control?.isConnected && !hidden(control))
 						?.focus({ preventScroll: true });
+					revealFocus();
 					return;
 				}
 				var more = opener?.closest("#deck-more");
@@ -2220,6 +2241,7 @@
 				)
 					moreToggle.click();
 				(opener?.isConnected && !hidden(opener) ? opener : choose).focus({ preventScroll: true });
+				revealFocus();
 			}
 			var storageFailed = false;
 			var current = null;
@@ -3581,6 +3603,7 @@
 		toggle.addEventListener("click", () => {
 			collapsed = !collapsed;
 			updateToggle();
+			revealFocus();
 		});
 
 		form.addEventListener("submit", (event) => {

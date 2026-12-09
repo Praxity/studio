@@ -181,13 +181,9 @@ for (const layout of ["sidebar", "bottomBar"]) {
 									if (!wrapper) throw new Error("Missing course wrapper");
 									const bandBox = band.getBoundingClientRect();
 									const navBox = nav.getBoundingClientRect();
-									const style = getComputedStyle(band);
-									const width = document.documentElement.clientWidth;
-									const covered = [1, width / 2, width - 1].every((x) =>
-										[bandBox.top - 0.5, bandBox.top + 0.5, innerHeight - 1].every((y) => {
-											const hit = document.elementFromPoint(x, y);
-											return band.contains(hit) || nav.contains(hit);
-										}),
+									const mainMargin = Number.parseFloat(
+										getComputedStyle(wrapper.querySelector("#main-content") ?? wrapper)
+											.marginBlockEnd,
 									);
 									const endPadding = Number.parseFloat(
 										getComputedStyle(document.documentElement).scrollPaddingBlockEnd,
@@ -196,23 +192,18 @@ for (const layout of ["sidebar", "bottomBar"]) {
 										getComputedStyle(wrapper).paddingBlockEnd,
 									);
 									return {
-										flush: Math.abs(navBox.bottom - bandBox.top) < 0.5,
-										fullWidth: bandBox.left === 0 && bandBox.right >= width,
-										opaque:
-											style.backgroundColor === getComputedStyle(document.body).backgroundColor,
-										border: style.borderTopWidth === "1px" && style.borderTopStyle === "solid",
-										covered,
-										scrollClearance: Math.abs(endPadding - navBox.height - bandBox.height) < 0.5,
-										contentClearance: Math.abs(coursePadding - bandBox.height) < 0.5,
+										barAtBottom: Math.abs(navBox.bottom - innerHeight) < 0.5,
+										aboveBar: bandBox.bottom <= navBox.top,
+										atBarStart: Math.abs(bandBox.left - navBox.left - 16) < 0.5,
+										scrollClearance: innerHeight - endPadding <= bandBox.top,
+										contentClearance: coursePadding === 0 && mainMargin >= navBox.top - bandBox.top,
 									};
 								}),
 							)
 							.toEqual({
-								flush: true,
-								fullWidth: true,
-								opaque: true,
-								border: true,
-								covered: true,
+								barAtBottom: true,
+								aboveBar: true,
+								atBarStart: true,
 								scrollClearance: true,
 								contentClearance: true,
 							});
@@ -243,7 +234,9 @@ for (const layout of ["sidebar", "bottomBar"]) {
 				const toolbarBox = await page.locator(".prx-review-header").boundingBox();
 				if (!nextBox || !toolbarBox) throw new Error("Missing navigation or toolbar bounds");
 				expect(nextBox.y).toBeGreaterThanOrEqual(0);
-				expect(nextBox.y + nextBox.height).toBeLessThanOrEqual(toolbarBox.y);
+				if (layout === "bottomBar" && viewport.height > 320)
+					expect(toolbarBox.y + toolbarBox.height).toBeLessThanOrEqual(nextBox.y);
+				else expect(nextBox.y + nextBox.height).toBeLessThanOrEqual(toolbarBox.y);
 				await next.click();
 				await expect(page.getByText("Second body.", { exact: true })).toBeVisible();
 			});
