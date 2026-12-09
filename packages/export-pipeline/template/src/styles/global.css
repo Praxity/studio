@@ -382,7 +382,7 @@ body.praxity-layout-bottombar #main-content {
 	min-height: 0;
 }
 
-@media (max-width: 63.99rem) {
+@media (width < 64rem) {
 	body.praxity-layout-steps .praxity-layout-wrapper {
 		display: flex;
 		flex-direction: column;

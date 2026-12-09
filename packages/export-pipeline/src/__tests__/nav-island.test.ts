@@ -390,12 +390,51 @@ describe("native navigation island", () => {
 		expect(document.activeElement).toBe(toggle);
 	});
 
+	it("keeps the steps fold working when storage refuses reads and writes", async () => {
+		document.body.className = "praxity-layout-sidebar praxity-layout-steps";
+		Object.defineProperty(window, "matchMedia", {
+			configurable: true,
+			value: vi.fn((query: string) => ({
+				matches: query === "(width >= 64rem)",
+				media: query,
+				addEventListener: vi.fn(),
+				removeEventListener: vi.fn(),
+			})),
+		});
+		const denied = () => {
+			throw new DOMException("The operation is insecure.", "SecurityError");
+		};
+		const read = vi.spyOn(Storage.prototype, "getItem").mockImplementation(denied);
+		const write = vi.spyOn(Storage.prototype, "setItem").mockImplementation(denied);
+		try {
+			await import("../../template/src/islands/island-nav");
+			const sidebar = document.getElementById("course-nav-sidebar");
+			const fold = document.querySelector<HTMLButtonElement>("[data-sidebar-collapse]");
+			expect(document.body.classList.contains("praxity-sidebar-collapsed")).toBe(false);
+			expect(fold?.getAttribute("aria-expanded")).toBe("true");
+
+			fold?.click();
+			expect(write).toHaveBeenCalled();
+			expect(document.body.classList.contains("praxity-sidebar-collapsed")).toBe(true);
+			expect(fold?.getAttribute("aria-expanded")).toBe("false");
+			expect(sidebar?.hasAttribute("inert")).toBe(false);
+
+			fold?.click();
+			expect(document.body.classList.contains("praxity-sidebar-collapsed")).toBe(false);
+			expect(fold?.getAttribute("aria-expanded")).toBe("true");
+			expect(read).toHaveBeenCalled();
+		} finally {
+			read.mockRestore();
+			write.mockRestore();
+		}
+	});
+
 	it("folds the steps outline to an operable strip with one fold button", async () => {
 		document.body.className = "praxity-layout-sidebar praxity-layout-steps";
 		Object.defineProperty(window, "matchMedia", {
 			configurable: true,
 			value: vi.fn((query: string) => ({
-				matches: query === "(min-width: 64rem)",
+				matches: query === "(width >= 64rem)",
 				media: query,
 				addEventListener: vi.fn(),
 				removeEventListener: vi.fn(),

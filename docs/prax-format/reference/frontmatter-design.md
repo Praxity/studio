@@ -232,10 +232,11 @@ the simplified panel's defaults and setting mappings.
 The `steps` archetype shows each page on its own, with the `sidebar` outline and settings,
 and keeps Previous and Next in a bar fixed at the bottom of the window. The bar stays in the
 page flow when the window is 30rem (about 480 pixels) tall or shorter, or when JavaScript is
-off. From 64rem (1024 pixels) wide, the outline sits beside the page, and its fold button
-narrows it to a strip of numbered page links: the current page filled, visited pages ticked.
-The same button opens it again, and the browser remembers the choice. Narrower windows open the
-outline as a panel. Set `steps` in `course.yaml`: it applies to the whole course. When a lesson's
+off. From 64rem wide (1024 pixels at the browser's default text size), the outline sits beside
+the page. With the top bar on, the outline's fold button narrows it to a strip of the current
+lesson's pages, numbered from 1: the current page's number sits in a filled square, and visited
+pages show a tick. The same button opens it again, and the browser remembers the choice.
+Narrower windows open the outline as a panel from the menu button. Set `steps` in `course.yaml`: it applies to the whole course. When a lesson's
 `navArchetype`, `navArchetypeBase` or `navLayout` would switch that lesson to or from `steps`,
 preview and export ignore those lesson keys and report `ignored-lesson-layout-setting` with the
 lesson file. `praxity inspect` and `praxity export` report the warning, and `praxity studio`

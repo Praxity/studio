@@ -557,6 +557,22 @@ describe("viewer stylesheet ownership", () => {
 		}
 	});
 
+	it("splits the steps outline at 64rem with no viewport width left uncovered", () => {
+		for (const css of [globalCss, viewerCss]) expect(css).not.toMatch(/63\.9\d*rem/);
+		expect(mediaContents(viewerCss, "(width < 64rem)")).toContain(
+			".praxity-layout-steps .praxity-layout-wrapper",
+		);
+		expect(mediaContents(globalCss, "(width < 64rem)")).toContain(
+			"body.praxity-layout-steps .praxity-layout-wrapper",
+		);
+		const drawer = mediaContents(viewerCss, "(min-width: 768px) and (width < 64rem)");
+		expect(drawer).toContain(".praxity-native-menu-toggle");
+		expect(drawer).toContain(".praxity-mobile-top-bar");
+		expect(mediaContents(viewerCss, "(min-width: 64rem)")).toContain(
+			"body.praxity-layout-steps .praxity-outline-fallback:not([data-nav-drawer])",
+		);
+	});
+
 	it("uses platform contrast modes without retaining a bespoke theme", () => {
 		for (const css of [globalCss, viewerCss, blocksCss]) {
 			expect(css).not.toContain("data-praxity-high-contrast");

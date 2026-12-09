@@ -1031,6 +1031,45 @@ describe("generateHtmlPage", () => {
 		}
 	});
 
+	it("lists only the current lesson's pages under its row in a two-lesson steps course", () => {
+		const config = makeConfig({
+			navigationStyle: "steps",
+			totalPages: 4,
+			pages: ["Planning", "Running"].flatMap((lessonTitle, lesson) =>
+				[1, 2].map((step) => ({
+					id: `page-${lesson}-${step}`,
+					title: `${lessonTitle} step ${step}`,
+					lessonId: `lesson-${lesson}`,
+					lessonTitle,
+					isFirstPageOfLesson: step === 1,
+					blocks: [],
+				})),
+			),
+		});
+		const html = generateHtmlPage({
+			config,
+			page: config.pages[3],
+			index: 3,
+			currentSlug: makeSlugList(config)[3]?.slug ?? "",
+			slugList: makeSlugList(config),
+			slugMap: makeSlugMap(config),
+			islandAssets: testIslandAssets,
+		});
+		const document = new JSDOM(html, { url: "https://course.example/" }).window.document;
+		const rows = [...document.querySelectorAll("#course-nav-sidebar .praxity-native-module")];
+		expect(
+			rows.map((row) => row.querySelector(":scope > a")?.getAttribute("aria-current")),
+		).toEqual([null, "true"]);
+		expect(rows[0]?.querySelector("ol")).toBeNull();
+		const steps = [...(rows[1]?.querySelectorAll(":scope > ol > li > a") ?? [])];
+		expect(steps.map((step) => step.querySelector(".praxity-outline-label")?.textContent)).toEqual([
+			"Running step 1",
+			"Running step 2",
+		]);
+		expect(steps.map((step) => step.getAttribute("aria-current"))).toEqual([null, "page"]);
+		expect(document.querySelector(".praxity-pages-position")?.textContent).toBe("Page 2 of 2");
+	});
+
 	it("names the authored lesson in the Pages header and keeps position only at pagination", () => {
 		const config = makeConfig({
 			navigationStyle: "sidebar",

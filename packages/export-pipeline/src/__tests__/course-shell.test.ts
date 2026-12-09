@@ -201,6 +201,21 @@ it("folds a steps outline before the navigation island runs", () => {
 	expect(document.getElementById("course-nav-sidebar")?.hasAttribute("data-hydrated")).toBe(false);
 });
 
+it("runs the shell when storage refuses to read the outline preference", () => {
+	vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+		throw new DOMException("The operation is insecure.", "SecurityError");
+	});
+	document.head.innerHTML =
+		'<script id="praxity-shell-config" type="application/json">{"version":1,"kind":"page","enableJsNav":true,"sidebarPreferenceKey":"praxity-sidebar-Steps Course"}</script>';
+	document.body.className = "praxity-layout-sidebar praxity-layout-steps";
+	document.body.innerHTML = "<main data-praxity-root></main>";
+
+	expect(() => initializeCourseShell()).not.toThrow();
+
+	expect(document.body.classList.contains("praxity-sidebar-collapsed")).toBe(false);
+	expect(document.documentElement.classList.contains("praxity-js")).toBe(true);
+});
+
 it("honors an explicit guide-off choice over the page default before and after toolbar setup", () => {
 	localStorage.setItem("praxity-a11y", JSON.stringify({ focusChoice: false }));
 	document.head.innerHTML =
