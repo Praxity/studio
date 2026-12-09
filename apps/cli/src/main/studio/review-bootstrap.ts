@@ -16,7 +16,10 @@ export async function addStudioReviewBootstrap(
 	html: string,
 	review: StudioReviewBootstrap,
 ): Promise<string> {
-	const { JSDOM } = await import("jsdom");
+	const [{ JSDOM }, { DEPLOYED_ANSWER_KEY_SELECTOR }] = await Promise.all([
+		import("jsdom"),
+		import("@praxity/export-pipeline"),
+	]);
 	const dom = new JSDOM(html, { runScripts: "outside-only", includeNodeLocations: true });
 	try {
 		const doc = dom.window.document;
@@ -63,7 +66,7 @@ export async function addStudioReviewBootstrap(
 		const configOffset = head?.startTag?.endOffset ?? bodyStart?.startTag?.endOffset;
 		if (configOffset === undefined)
 			throw new Error("Captured document has no review insertion boundary");
-		const assets = `<script type="application/json" id="praxity-review-config">${config}</script><link rel="stylesheet" href="/_praxity/review/review-comments.css"><script defer src="/_praxity/review/review-comments.js" data-praxity-review-comments="true"></script>`;
+		const assets = `<script type="application/json" id="praxity-review-config">${config}</script><link rel="stylesheet" href="/_praxity/review/review-comments.css"><script defer src="/_praxity/review/review-comments.js" data-praxity-review-comments="true"${doc.querySelector(DEPLOYED_ANSWER_KEY_SELECTOR) ? ' data-review-answers="true"' : ""}></script>`;
 		return html.slice(0, configOffset) + assets + html.slice(configOffset);
 	} finally {
 		dom.window.close();

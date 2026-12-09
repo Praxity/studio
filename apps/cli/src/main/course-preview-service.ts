@@ -62,6 +62,7 @@ export class CoursePreviewService {
 			inheritWorkspaceSettings?: boolean;
 			manifestPolicy?: "read-only";
 			temporaryRoot?: string;
+			reviewAnswers?: boolean;
 		},
 	) {}
 
@@ -154,14 +155,18 @@ export class CoursePreviewService {
 			},
 			"read",
 		);
-		const artifact = await compileCourse(input, {
+		const reviewMode = canvasStart !== undefined && this.options.reviewAnswers === true;
+		const artifact = await compileCourse(reviewMode ? { ...input, reviewMode } : input, {
 			mode: "desktop",
 			prebuiltAssetsDir: exportAssetsDir,
 			projectDir,
 			temporaryRoot: this.options.temporaryRoot,
 		});
 		try {
-			const deployment = await deployCourse(artifact, { format });
+			const deployment = await deployCourse(
+				artifact,
+				reviewMode ? { format: "standalone", reviewMode } : { format },
+			);
 			const hosted = await this.options.hostCourseArtifact({
 				...deployment,
 				editorSeq,

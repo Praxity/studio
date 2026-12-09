@@ -220,6 +220,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
 					inheritWorkspaceSettings: false,
 					manifestPolicy: "read-only",
 					temporaryRoot: temporary?.directory,
+					reviewAnswers: options.review !== undefined,
 					stateStore: new CoursePreviewStateStore({
 						get: (key) => values.get(key),
 						set: (key, value) => {

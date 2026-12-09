@@ -703,6 +703,48 @@ describe("review HTML builds", () => {
 		}
 	});
 
+	it("keeps answer keys only in a Studio review preview, never in the learner preview formats", async () => {
+		const artifact = await compileCourse(
+			{ ...desktopInput(true), blocks: answerKeyBlocks },
+			{ mode: "desktop", prebuiltAssetsDir, projectDir: "/tmp/project" },
+		);
+		try {
+			const served = async (target: object) => {
+				const preview = await deployCourse(artifact, target as { format: "standalone" });
+				try {
+					const pages = await Promise.all(
+						preview.manifest.pages.map(async (page) => {
+							const chunks: Buffer[] = [];
+							for await (const chunk of await preview.openFile(`${page.slug}.html`))
+								chunks.push(chunk);
+							return Buffer.concat(chunks).toString("utf-8");
+						}),
+					);
+					return { html: pages.join("\n"), revision: preview.manifest.revision };
+				} finally {
+					await preview.dispose();
+				}
+			};
+			const review = await served({ format: "standalone", reviewMode: true });
+			expect(review.html).toContain("data-praxity-answer-key");
+			expect(review.html).toContain("Best answer");
+			expect(review.html).not.toContain("<!--praxity-answer-key-->");
+			for (const target of [
+				{ format: "standalone" },
+				{ format: "standalone", reviewMode: false },
+				{ format: "electron-preview", reviewMode: true },
+			]) {
+				const learner = await served(target);
+				expect(learner.html).not.toContain("data-praxity-answer-key");
+				expect(learner.html).not.toContain("praxity-answer-key");
+				expect(learner.html).not.toContain("Best answer");
+				expect(learner.revision).not.toBe(review.revision);
+			}
+		} finally {
+			await artifact.dispose();
+		}
+	});
+
 	it("leaves the review page marker off pages without a choice question", async () => {
 		const review = new AdmZip(
 			(
@@ -1470,6 +1512,76 @@ describe("review HTML builds", () => {
 		);
 		expect(menu.hidden).toBe(true);
 		expect(doc.activeElement).toBe(comments);
+		dom.window.dispatchEvent(new dom.window.Event("pagehide"));
+		dom.window.close();
+	});
+
+	it("keeps the Authoring menu open for a press inside it, so Show answers still activates", async () => {
+		const dom = await localReviewPage("en", { answers: true });
+		const doc = dom.window.document;
+		const { button, menu, menuItem } = authoringControls(doc);
+
+		button.click();
+		menuItem.dispatchEvent(new dom.window.Event("pointerdown", { bubbles: true }));
+		expect(menu.hidden).toBe(false);
+		menuItem.click();
+		expect(doc.documentElement.classList.contains("prx-review-answers")).toBe(true);
+		expect(menuItem.getAttribute("aria-pressed")).toBe("true");
+		expect(menu.hidden).toBe(false);
+		dom.window.dispatchEvent(new dom.window.Event("pagehide"));
+		dom.window.close();
+	});
+
+	it("closes the Authoring menu on Escape after focus fell out of it, returning focus only from the page body", async () => {
+		const dom = await localReviewPage("en", { answers: true });
+		const doc = dom.window.document;
+		const { button, menu, menuItem } = authoringControls(doc);
+		const comments = doc.querySelector<HTMLButtonElement>(".prx-review-toggle");
+		if (!comments) throw new Error("Missing Comments button");
+		const pressEscape = (target: Element) =>
+			target.dispatchEvent(
+				new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+			);
+
+		button.click();
+		menu.dispatchEvent(new dom.window.Event("pointerdown", { bubbles: true }));
+		menuItem.blur();
+		expect(doc.activeElement).toBe(doc.body);
+		expect(menu.hidden).toBe(false);
+		pressEscape(doc.body);
+		expect(menu.hidden).toBe(true);
+		expect(button.getAttribute("aria-expanded")).toBe("false");
+		expect(doc.activeElement).toBe(button);
+
+		button.click();
+		menuItem.blur();
+		comments.focus();
+		expect(menu.hidden).toBe(false);
+		pressEscape(comments);
+		expect(menu.hidden).toBe(true);
+		expect(button.getAttribute("aria-expanded")).toBe("false");
+		expect(doc.activeElement).toBe(comments);
+		dom.window.dispatchEvent(new dom.window.Event("pagehide"));
+		dom.window.close();
+	});
+
+	it("reuses the local page's layout observer for Authoring instead of replacing it", async () => {
+		let created = 0;
+		const dom = await localReviewPage("en", {
+			answers: true,
+			before: (page) => {
+				page.window.ResizeObserver = class {
+					constructor() {
+						created += 1;
+					}
+					observe() {}
+					unobserve() {}
+					disconnect() {}
+				} as unknown as typeof ResizeObserver;
+			},
+		});
+		expect(dom.window.document.querySelector(".prx-review-authoring-button")).not.toBeNull();
+		expect(created).toBe(1);
 		dom.window.dispatchEvent(new dom.window.Event("pagehide"));
 		dom.window.close();
 	});

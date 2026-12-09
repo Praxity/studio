@@ -94,6 +94,8 @@ export function renderAnswerKey(
 	return `${OPEN}<div class="prx-answer-key" ${MARKER} hidden><p class="prx-answer-key-title">${escapeHtml(t.title)}</p> ${body}</div>${CLOSE}`;
 }
 
+export const DEPLOYED_ANSWER_KEY_SELECTOR = `[${MARKER}]`;
+
 export function hasAnswerKeys(html: string): boolean {
 	return html.includes(OPEN);
 }

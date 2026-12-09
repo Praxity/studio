@@ -997,3 +997,30 @@ it("inserts review assets immediately after an explicit body with an implied hea
 	const html = await addStudioReviewBootstrap(source, { reviewId, capability, page: undefined });
 	expect(html).toContain('<body><script type="application/json" id="praxity-review-config">');
 });
+
+it("marks the review script for Show answers only on pages that carry an answer key", async () => {
+	const key =
+		'<div class="prx-answer-key" data-praxity-answer-key hidden><p>Paris: Best answer</p></div>';
+	const page = (body: string) =>
+		`<!doctype html><html lang="en"><head><title>Course</title></head><body>${body}</body></html>`;
+	const script = (html: string) => {
+		const dom = new JSDOM(html);
+		try {
+			return dom.window.document.querySelector("script[data-praxity-review-comments]");
+		} finally {
+			dom.window.close();
+		}
+	};
+	const keyed = await addStudioReviewBootstrap(page(`<p>Which city?</p>${key}`), {
+		reviewId,
+		capability,
+		page: undefined,
+	});
+	expect(script(keyed)?.getAttribute("data-review-answers")).toBe("true");
+	const plain = await addStudioReviewBootstrap(page("<p>Best answer: Paris</p>"), {
+		reviewId,
+		capability,
+		page: undefined,
+	});
+	expect(script(plain)?.hasAttribute("data-review-answers")).toBe(false);
+});

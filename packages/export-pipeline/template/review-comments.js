@@ -2377,6 +2377,15 @@
 					setMenuOpen(false, true);
 				});
 				document.addEventListener(
+					"keydown",
+					(event) => {
+						if (event.key !== "Escape" || menu.hidden || authoring.contains(event.target)) return;
+						var focused = document.activeElement;
+						setMenuOpen(false, !focused || focused === document.body);
+					},
+					true,
+				);
+				document.addEventListener(
 					"pointerdown",
 					(event) => {
 						if (menu.hidden || authoring.contains(event.target)) return;
