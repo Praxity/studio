@@ -589,6 +589,13 @@
 		);
 	}
 
+	function revealFocus() {
+		var focused = document.activeElement;
+		if (!focused || focused === document.body) return;
+		var box = focused.getBoundingClientRect();
+		if (box.bottom <= 0 || box.top >= innerHeight || box.right <= 0 || box.left >= innerWidth)
+			focused.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+	}
 	function hidden(element) {
 		for (var el = element; el; el = el.parentElement) {
 			var style = getComputedStyle(el);
@@ -1343,6 +1350,7 @@
 				collapsed = false;
 				updateToggle();
 				losingFocus.entry.item.focus({ preventScroll: true });
+				revealFocus();
 			}
 			placements.forEach(({ entry, spot, hidden, x, y, block }) => {
 				if (entry.state !== spot.state) {
@@ -2222,6 +2230,7 @@
 					[selectionButton, choose, pin, toggle, document.querySelector("#deck-more-toggle")]
 						.find((control) => control?.isConnected && !hidden(control))
 						?.focus({ preventScroll: true });
+					revealFocus();
 					return;
 				}
 				var more = opener?.closest("#deck-more");
@@ -2233,6 +2242,7 @@
 				)
 					moreToggle.click();
 				(opener?.isConnected && !hidden(opener) ? opener : choose).focus({ preventScroll: true });
+				revealFocus();
 			}
 			var storageFailed = false;
 			var current = null;
@@ -3594,6 +3604,7 @@
 		toggle.addEventListener("click", () => {
 			collapsed = !collapsed;
 			updateToggle();
+			revealFocus();
 		});
 
 		form.addEventListener("submit", (event) => {

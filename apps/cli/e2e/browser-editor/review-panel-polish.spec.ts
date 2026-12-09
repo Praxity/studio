@@ -191,6 +191,81 @@ for (const locale of ["en", "fr"] as const) {
 			expect(tops.length).toBeGreaterThan(1);
 			expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
 		}
+		const longPage = `\n# Plan the beds\n\n${Array.from(
+			{ length: 30 },
+			(_, index) =>
+				`Bed ${index + 1} gets compost in autumn and a label showing what grows there next spring.`,
+		).join("\n\n")}\n`;
+		async function useLayout(archetype: "bottomBar" | "steps") {
+			await server.close();
+			await writeFile(
+				join(projectDir, "course.yaml"),
+				courseManifest.replace("navArchetype: sidebar", `navArchetype: ${archetype}`),
+			);
+			await writeFile(
+				join(projectDir, "beds.prax"),
+				source
+					.replace("title: Growing together", `title: Growing together\nlang: ${locale}`)
+					.replace("\n# Water on a schedule", `${longPage}\n# Water on a schedule`),
+			);
+			await startServer();
+		}
+		async function openFresh(page: Page, target: string) {
+			await page.goto(target);
+			await page.evaluate(() => {
+				localStorage.clear();
+				sessionStorage.clear();
+			});
+			await page.reload();
+		}
+		async function middlePage(page: Page, base: string) {
+			await openFresh(page, base);
+			const href = await page
+				.locator('#praxity-page-nav a[data-page-direction="next"]')
+				.getAttribute("href");
+			if (!href) throw new Error("Missing link to the middle page");
+			return new URL(href, base).href;
+		}
+		async function expectLinksClear(page: Page) {
+			const toolbarBox = await page
+				.locator(".prx-review-sidebar--local.prx-review-sidebar--collapsed")
+				.boundingBox();
+			if (!toolbarBox) throw new Error("Missing toolbar geometry");
+			for (const direction of ["previous", "next"]) {
+				const link = page.locator(`#praxity-page-nav a[data-page-direction="${direction}"]`);
+				await expect(link).toBeVisible();
+				const box = await link.boundingBox();
+				if (!box) throw new Error(`Missing ${direction} link geometry`);
+				expect(
+					box.x + box.width <= toolbarBox.x ||
+						toolbarBox.x + toolbarBox.width <= box.x ||
+						box.y + box.height <= toolbarBox.y ||
+						toolbarBox.y + toolbarBox.height <= box.y,
+				).toBe(true);
+				expect(
+					await link.evaluate((node) => {
+						const rect = node.getBoundingClientRect();
+						return node.contains(
+							document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2),
+						);
+					}),
+				).toBe(true);
+			}
+		}
+		async function focusInView(page: Page, className: string) {
+			return page.evaluate((className) => {
+				const focused = document.activeElement;
+				const rect = focused?.getBoundingClientRect();
+				return Boolean(
+					focused?.classList.contains(className) &&
+						rect &&
+						rect.bottom > 0 &&
+						rect.top < innerHeight &&
+						rect.right > 0 &&
+						rect.left < innerWidth,
+				);
+			}, className);
+		}
 		async function openPanel(page: Page) {
 			await page.goto(url);
 			await page.getByRole("button", { name: copy.expand, exact: true }).click();
@@ -425,12 +500,7 @@ for (const locale of ["en", "fr"] as const) {
 				test(`${archetype} collapsed toolbar sits above a bar that stays where learners see it`, async ({
 					page,
 				}) => {
-					await server.close();
-					await writeFile(
-						join(projectDir, "course.yaml"),
-						courseManifest.replace("navArchetype: sidebar", `navArchetype: ${archetype}`),
-					);
-					await startServer();
+					await useLayout(archetype);
 					const learner = await runPraxityCli(["studio", projectDir, "--no-open"], {
 						appVersion: "test",
 						exportAssetsDir: assetsDir,
@@ -439,24 +509,42 @@ for (const locale of ["en", "fr"] as const) {
 					if (!learner.studioServer) throw new Error(learner.stderr);
 					const learnerServer = learner.studioServer;
 					try {
-						const learnerUrl = (await fetch(learnerServer.readyUrl)).url;
+						const learnerUrl = await middlePage(page, (await fetch(learnerServer.readyUrl)).url);
+						const reviewUrl = await middlePage(page, url);
 						const bar = page.locator("#praxity-page-nav");
 						const toolbar = page.locator(
 							".prx-review-sidebar--local.prx-review-sidebar--collapsed",
 						);
+						const scrollTo = (fraction: number) =>
+							page.evaluate((fraction) => {
+								const root = document.documentElement;
+								window.scrollTo(0, (root.scrollHeight - root.clientHeight) * fraction);
+							}, fraction);
 						for (const [width, height] of [
 							[1280, 800],
 							[390, 844],
 							[320, 640],
-							...(archetype === "steps" ? ([[320, 400]] as const) : []),
+							[640, 400],
+							[320, 320],
+							...(archetype === "steps"
+								? ([
+										[320, 400],
+										[390, 480],
+										[390, 481],
+									] as const)
+								: []),
 						] as const) {
 							await page.setViewportSize({ width, height });
-							await page.goto(learnerUrl);
+							await openFresh(page, learnerUrl);
 							await expect(page.locator(".prx-review-sidebar")).toHaveCount(0);
 							await expect(bar).toBeVisible();
-							const learnerBar = await bar.boundingBox();
 							const learnerPosition = await bar.evaluate((node) => getComputedStyle(node).position);
-							await page.goto(url);
+							const learnerBars = [];
+							for (const fraction of [0.5, 1]) {
+								await scrollTo(fraction);
+								learnerBars.push(await bar.boundingBox());
+							}
+							await openFresh(page, reviewUrl);
 							await expect(toolbar).toBeVisible();
 							await expect
 								.poll(() =>
@@ -469,48 +557,35 @@ for (const locale of ["en", "fr"] as const) {
 									),
 								)
 								.toBeGreaterThan(0);
-							await expect(bar).toHaveCSS("position", learnerPosition);
-							await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-							const barBox = await bar.boundingBox();
-							const toolbarBox = await toolbar.boundingBox();
-							if (!learnerBar || !barBox || !toolbarBox) throw new Error("Missing review geometry");
-							if (learnerPosition === "static") {
-								const controls = await bar.locator("a:visible, button:visible").all();
-								expect(controls.length).toBeGreaterThan(0);
-								for (const control of controls) {
-									const box = await control.boundingBox();
-									if (!box) throw new Error("Missing bar control geometry");
-									expect(
-										box.y + box.height <= toolbarBox.y || toolbarBox.y + toolbarBox.height <= box.y,
-									).toBe(true);
-									expect(
-										await control.evaluate((node) => {
-											const rect = node.getBoundingClientRect();
-											return node.contains(
-												document.elementFromPoint(
-													rect.left + rect.width / 2,
-													rect.top + rect.height / 2,
-												),
-											);
-										}),
-									).toBe(true);
-								}
-								continue;
-							}
-							for (const key of ["x", "y", "width", "height"] as const)
-								expect(barBox[key]).toBeCloseTo(learnerBar[key], 0);
-							expect(barBox.y + barBox.height).toBeCloseTo(height, 0);
-							expect(toolbarBox.y + toolbarBox.height).toBeLessThanOrEqual(barBox.y);
-							const overlayEnd = await page.evaluate(() =>
-								Number.parseFloat(
-									getComputedStyle(document.documentElement).getPropertyValue(
-										"--praxity-scroll-overlay-end",
-									),
-								),
+							await expect(bar).toHaveCSS(
+								"position",
+								archetype === "bottomBar" && height <= 320 ? "relative" : learnerPosition,
 							);
-							expect(barBox.height + overlayEnd).toBeGreaterThanOrEqual(height - toolbarBox.y);
-							expect(toolbarBox.x).toBeCloseTo(barBox.x + 16, 0);
-							expect(toolbarBox.x + toolbarBox.width).toBeLessThanOrEqual(width);
+							const sticky = learnerPosition === "sticky" && height > 320;
+							for (const [index, fraction] of (sticky ? [0.5, 1] : [1]).entries()) {
+								await scrollTo(fraction);
+								await expectLinksClear(page);
+								if (!sticky) continue;
+								const learnerBar = learnerBars[index];
+								const barBox = await bar.boundingBox();
+								const toolbarBox = await toolbar.boundingBox();
+								if (!learnerBar || !barBox || !toolbarBox)
+									throw new Error("Missing review geometry");
+								for (const key of ["x", "y", "width", "height"] as const)
+									expect(barBox[key]).toBeCloseTo(learnerBar[key], 0);
+								expect(barBox.y + barBox.height).toBeCloseTo(height, 0);
+								expect(toolbarBox.y + toolbarBox.height).toBeLessThanOrEqual(barBox.y);
+								const overlayEnd = await page.evaluate(() =>
+									Number.parseFloat(
+										getComputedStyle(document.documentElement).getPropertyValue(
+											"--praxity-scroll-overlay-end",
+										),
+									),
+								);
+								expect(barBox.height + overlayEnd).toBeGreaterThanOrEqual(height - toolbarBox.y);
+								expect(toolbarBox.x).toBeCloseTo(barBox.x + 16, 0);
+								expect(toolbarBox.x + toolbarBox.width).toBeLessThanOrEqual(width);
+							}
 							if (width === 1280)
 								await expectOneRow(page, ".prx-review-header button, .prx-review-header a");
 						}
@@ -525,15 +600,44 @@ for (const locale of ["en", "fr"] as const) {
 				});
 
 		if (locale === "en")
+			test("steps short window keeps the focused review control in view after closing Comments or cancelling the pin", async ({
+				page,
+			}) => {
+				await useLayout("steps");
+				await page.setViewportSize({ width: 640, height: 400 });
+				await page.goto(await middlePage(page, url));
+				const toggle = page.locator(".prx-review-toggle");
+				const pinButton = page.locator(".prx-review-pin");
+				await expect(page.locator(".prx-review-sidebar--collapsed")).toHaveCSS(
+					"position",
+					"static",
+				);
+				const toEnd = () =>
+					page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+				const toTop = () => page.evaluate(() => window.scrollTo(0, 0));
+				await toEnd();
+				await toggle.focus();
+				await page.keyboard.press("Enter");
+				await expect(toggle).toHaveAttribute("aria-expanded", "true");
+				await toTop();
+				await page.keyboard.press("Enter");
+				expect(await focusInView(page, "prx-review-toggle")).toBe(true);
+				await expect(toggle).toHaveAttribute("aria-expanded", "false");
+				await toEnd();
+				await pinButton.focus();
+				await page.keyboard.press("Enter");
+				await expect(pinButton).toHaveAttribute("aria-pressed", "true");
+				await toTop();
+				await page.keyboard.press("Escape");
+				expect(await focusInView(page, "prx-review-pin")).toBe(true);
+				await expect(pinButton).toHaveAttribute("aria-pressed", "false");
+			});
+
+		if (locale === "en")
 			test("steps review mode keeps focus and Check feedback clear of the bar and toolbar", async ({
 				page,
 			}) => {
-				await server.close();
-				await writeFile(
-					join(projectDir, "course.yaml"),
-					courseManifest.replace("navArchetype: sidebar", "navArchetype: steps"),
-				);
-				await startServer();
+				await useLayout("steps");
 				const bar = page.locator("#praxity-page-nav");
 				const toolbar = page.locator(".prx-review-sidebar--local.prx-review-sidebar--collapsed");
 				const card = page.locator('[data-island="assessment"]');
@@ -575,7 +679,7 @@ for (const locale of ["en", "fr"] as const) {
 					await expect.poll(() => clearOfOverlays(submit)).toBe(true);
 					await submit.press("Enter");
 					const retry = card.locator("[data-assessment-retry]");
-					await expect(retry).toBeVisible();
+					await expect(retry).toBeFocused();
 					await expect.poll(() => clearOfOverlays(retry)).toBe(true);
 				}
 			});
