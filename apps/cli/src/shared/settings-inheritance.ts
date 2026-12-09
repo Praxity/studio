@@ -3,7 +3,7 @@ import fr from "@praxity/editor-core/messages/fr" with { type: "json" };
 import {
 	type DesignSettingWarning,
 	getDesignSettingWarnings,
-	lessonNavArchetypeIgnored,
+	ignoredLessonLayoutKeys,
 	mergeTypography,
 	normalizeDeckDesign,
 	normalizeTypography,
@@ -56,13 +56,13 @@ export function resolveDesignSettings(
 		!Array.isArray(lessonFrontmatter.design)
 			? (lessonFrontmatter.design as Record<string, unknown>)
 			: {};
-	const ignoredLayout = lessonNavArchetypeIgnored(course.design, authoredLessonDesign);
-	const {
-		navArchetype: _archetype,
-		navArchetypeBase: _base,
-		...lessonLayoutless
-	} = authoredLessonDesign;
-	const lessonDesign = ignoredLayout ? lessonLayoutless : authoredLessonDesign;
+	const ignoredLayout =
+		course.moduleDeck === true ? [] : ignoredLessonLayoutKeys(course.design, authoredLessonDesign);
+	const lessonDesign = Object.fromEntries(
+		Object.entries(authoredLessonDesign).filter(
+			([key]) => !(ignoredLayout as string[]).includes(key),
+		),
+	);
 
 	const design = { ...course.design, ...lessonDesign };
 	if (course.design?.deck !== undefined || lessonDesign.deck !== undefined) {
@@ -88,11 +88,11 @@ export function resolveDesignSettings(
 	).flatMap(([source, design]) =>
 		[
 			...getDesignSettingWarnings(design, normalized),
-			...(source === "lesson" && ignoredLayout
+			...(source === "lesson" && ignoredLayout.length > 0
 				? [
 						{
 							code: "ignored-lesson-layout-setting",
-							path: "design.navArchetype",
+							path: `design.${ignoredLayout.length === 1 ? ignoredLayout[0] : "navArchetype"}`,
 						} satisfies DesignSettingWarning,
 					]
 				: []),

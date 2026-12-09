@@ -183,6 +183,7 @@ export class CoursePreviewService {
 			});
 			const descriptor = {
 				warnings: input.warnings,
+				designWarnings: input.designWarnings,
 				leaseId,
 				entryUrl: hosted.entryUrl,
 				courseId: artifact.manifest.courseId,

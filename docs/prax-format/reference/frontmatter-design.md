@@ -232,9 +232,11 @@ the simplified panel's defaults and setting mappings.
 The `steps` archetype shows each page on its own, with the `sidebar` outline and settings,
 and keeps Previous and Next in a bar fixed at the bottom of the window. The bar stays in the
 page flow when the window is 30rem (about 480 pixels) tall or shorter, or when JavaScript is
-off. Set `steps` in `course.yaml`: it applies to the whole course. A lesson's frontmatter
-can't switch the course to or from `steps`; export ignores that lesson setting and reports
-`ignored-lesson-layout-setting`. Guided slides (`moduleDeck: true`) ignores `navArchetype`.
+off. Set `steps` in `course.yaml`: it applies to the whole course. When a lesson's
+`navArchetype`, `navArchetypeBase` or `navLayout` would switch that lesson to or from `steps`,
+preview and export ignore those lesson keys and report `ignored-lesson-layout-setting` with the
+lesson file. `praxity inspect`, `praxity export`, Studio export and the `praxity studio` terminal
+show the warning. Guided slides (`moduleDeck: true`) ignores `navArchetype`.
 
 The `slides` preset keeps previous/next controls beside its progress dots and leaves
 `navEdgeArrows` off by default. Set `navEdgeArrows: true` to opt into the additional decorative

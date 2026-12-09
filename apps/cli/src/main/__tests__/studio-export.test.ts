@@ -595,3 +595,61 @@ describe("highlight RPC publication", () => {
 		},
 	);
 });
+
+describe("ignored lesson layout warning", () => {
+	const notice =
+		"lesson.prax: design.navArchetype in this lesson is ignored. The steps layout applies to a whole course: set design.navArchetype in course.yaml.";
+	async function stepsLesson() {
+		const files = await fixture();
+		await writeFile(
+			join(files.projectDir, "course.yaml"),
+			"title: Course\nlocale: en\nlessons: [lesson.prax]\n",
+		);
+		await writeFile(
+			join(files.projectDir, "lesson.prax"),
+			"---\ntitle: Course\ndesign:\n  navArchetype: steps\n---\n\n# Course\n\nExport body.\n",
+		);
+		await persistFixtureIdentity(files.projectDir);
+		return files;
+	}
+
+	it("prints the warning with its file on the studio terminal when Read opens", async () => {
+		const { projectDir } = await stepsLesson();
+		const notices: string[] = [];
+		const result = await runPraxityCli(["studio", projectDir, "--no-open"], {
+			appVersion: "0.3.0",
+			exportAssetsDir: join(resourcesDir, "export-assets"),
+			writeNotice: (text) => notices.push(text),
+		});
+		if (result.studioServer) servers.push(result.studioServer);
+		if (!result.studioServer) throw new Error(result.stderr);
+		const read = await fetch(result.studioServer.readyUrl);
+		expect(read.status).toBe(200);
+		expect(await read.text()).toContain("Export body.");
+		expect(notices).toContain(`${notice}\n`);
+	});
+
+	it("returns the warning from Studio export and the CLI export", async () => {
+		const files = await stepsLesson();
+		const { rpc } = await serverFixture(
+			await readFile(join(files.projectDir, "lesson.prax"), "utf8"),
+			"en",
+		);
+		const response = await rpc("exportScorm", { format: "html", scope: "course" });
+		expect(response.status, JSON.stringify(response)).toBe(200);
+		expect(response.result.designWarnings).toEqual([
+			expect.objectContaining({
+				code: "ignored-lesson-layout-setting",
+				path: "design.navArchetype",
+				file: "lesson.prax",
+			}),
+		]);
+		const output = join(files.root, "course.zip");
+		const cli = await runPraxityCli(
+			["export", files.projectDir, "--format", "html", "--output", output],
+			{ appVersion: "0.3.0", exportAssetsDir: join(resourcesDir, "export-assets") },
+		);
+		expect(cli.exitCode, cli.stderr).toBe(0);
+		expect(cli.stderr).toContain(notice);
+	});
+});

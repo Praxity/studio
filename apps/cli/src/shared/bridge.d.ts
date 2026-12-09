@@ -8,6 +8,7 @@ import type {
 	ProjectNarrationWarning,
 } from "./narration-sidecar";
 import type { ProjectWriteResult } from "./project-write-errors";
+import type { DesignWarning } from "./settings-inheritance";
 import type {
 	AppSettings,
 	CourseData,
@@ -28,6 +29,7 @@ export interface PreviewRefreshData {
 
 export interface CoursePreviewArtifactDescriptor {
 	warnings?: ProjectNarrationWarning[];
+	designWarnings?: DesignWarning[];
 	leaseId: string;
 	entryUrl: string;
 	courseId: string;
@@ -231,6 +233,7 @@ export interface PraxityBridge {
 	exportScorm(options: ExportRequest): Promise<{
 		outputPath: string;
 		diagnostics?: ExportDiagnostic[];
+		designWarnings?: DesignWarning[];
 		accessibilityOverride?: {
 			exportedAt: string;
 			criticalIssueCount: number;

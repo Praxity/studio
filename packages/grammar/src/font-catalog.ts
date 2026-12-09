@@ -173,7 +173,7 @@ export type DesignSettingWarning =
 	  }
 	| {
 			code: "ignored-lesson-layout-setting";
-			path: "design.navArchetype";
+			path: "design.navArchetype" | "design.navArchetypeBase" | "design.navLayout";
 	  };
 
 export function getDesignSettingWarnings(

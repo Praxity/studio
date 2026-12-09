@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { serializeIdentity } from "@praxity/content-identity";
 import { createCourseContext } from "@praxity/export-pipeline";
+import { resolveDesignNavArchetype } from "@praxity/grammar";
 import * as lessonLex from "@praxity/grammar/src/v4/lex/index.ts";
 import { contrastRatio } from "@praxity/shared-blocks/color-math";
 import type { NarrationSegmentV2, NarrationSidecarV2 } from "@praxity/shared-blocks/narration";
@@ -1184,51 +1185,236 @@ Nested body.
 		).toBe(item.segment.revision);
 	});
 
-	it.each([
-		["", "  navArchetype: steps\n", "sidebar", "lesson-2.prax"],
-		["design:\n  navArchetype: steps\n", "", "steps", "lesson-1.prax"],
-	] as const)(
-		"keeps the steps layout course-wide in lesson and course input (%#)",
-		async (courseDesign, lessonTwoDesign, expected, warnedFile) => {
+	describe("course-wide steps layout", () => {
+		type Warned = readonly (readonly [file: string, key: string])[];
+		const cases: ReadonlyArray<
+			readonly [
+				name: string,
+				course: string,
+				lessonOne: string,
+				lessonTwo: string,
+				effective: readonly [string, string],
+				warned: Warned,
+			]
+		> = [
+			[
+				"lesson navArchetype steps opt-in in a later lesson",
+				"",
+				"",
+				"navArchetype: steps",
+				["sidebar", "sidebar"],
+				[["lesson-2.prax", "design.navArchetype"]],
+			],
+			[
+				"lesson navArchetype opt-out of a steps course in the first lesson",
+				"navArchetype: steps",
+				"navArchetype: sidebar",
+				"",
+				["steps", "steps"],
+				[["lesson-1.prax", "design.navArchetype"]],
+			],
+			[
+				"base-only opt-in in the first lesson",
+				"navArchetype: custom\n  navArchetypeBase: sidebar",
+				"navArchetypeBase: steps",
+				"",
+				["sidebar", "sidebar"],
+				[["lesson-1.prax", "design.navArchetypeBase"]],
+			],
+			[
+				"base-only opt-in in a later lesson",
+				"navArchetype: custom\n  navArchetypeBase: sidebar",
+				"",
+				"navArchetypeBase: steps",
+				["sidebar", "sidebar"],
+				[["lesson-2.prax", "design.navArchetypeBase"]],
+			],
+			[
+				"base-less custom opt-out in the first lesson",
+				"navArchetype: steps",
+				"navArchetype: custom",
+				"",
+				["steps", "steps"],
+				[["lesson-1.prax", "design.navArchetype"]],
+			],
+			[
+				"base-less custom opt-out in a later lesson",
+				"navArchetype: steps",
+				"",
+				"navArchetype: custom",
+				["steps", "steps"],
+				[["lesson-2.prax", "design.navArchetype"]],
+			],
+			[
+				"custom wakes an inherited dormant steps base",
+				"navArchetype: sidebar\n  navArchetypeBase: steps",
+				"",
+				"navArchetype: custom",
+				["sidebar", "sidebar"],
+				[["lesson-2.prax", "design.navArchetype"]],
+			],
+			[
+				"a cleared base falls back to the legacy layout",
+				"navArchetype: custom\n  navArchetypeBase: steps\n  navLayout: bottomBar",
+				"",
+				'navArchetypeBase: ""',
+				["steps", "steps"],
+				[["lesson-2.prax", "design.navArchetypeBase"]],
+			],
+			[
+				"an invalid selector resolves to sidebar",
+				"navArchetype: steps",
+				"navArchetype: zigzag",
+				"",
+				["steps", "steps"],
+				[["lesson-1.prax", "design.navArchetype"]],
+			],
+			[
+				"a lesson that sets two selectors is named by navArchetype",
+				"navArchetype: steps",
+				"",
+				"navArchetype: custom\n  navArchetypeBase: topBar",
+				["steps", "steps"],
+				[["lesson-2.prax", "design.navArchetype"]],
+			],
+			[
+				"a lesson saved as custom with a steps base in a sidebar course",
+				"navArchetype: sidebar",
+				"",
+				"navArchetype: custom\n  navArchetypeBase: steps",
+				["sidebar", "sidebar"],
+				[["lesson-2.prax", "design.navArchetype"]],
+			],
+			[
+				"a sidebar lesson in a course saved as custom with a steps base",
+				"navArchetype: custom\n  navArchetypeBase: steps",
+				"navArchetype: sidebar",
+				"",
+				["steps", "steps"],
+				[["lesson-1.prax", "design.navArchetype"]],
+			],
+			[
+				"control: course custom with a steps base",
+				"navArchetype: custom\n  navArchetypeBase: steps",
+				"",
+				"",
+				["steps", "steps"],
+				[],
+			],
+			[
+				"control: equal-layout lesson custom keeps its toggles",
+				"navArchetype: steps",
+				"",
+				"navArchetype: custom\n  navArchetypeBase: steps\n  navProgressStyle: dots",
+				["steps", "steps"],
+				[],
+			],
+			[
+				"control: ordinary non-steps inheritance",
+				"navArchetype: sidebar",
+				"",
+				"navArchetype: bottomBar",
+				["sidebar", "bottomBar"],
+				[],
+			],
+		];
+
+		it.each(cases)(
+			"%s keeps one layout across preview and export",
+			async (name, courseDesign, lessonOne, lessonTwo, effective, warned) => {
+				const design = (body: string) => (body ? `design:\n  ${body}\n` : "");
+				await writeFile(
+					path.join(projectDir, "course.yaml"),
+					`title: Course\n${design(courseDesign)}lessons: [lesson-1.prax, lesson-2.prax]\n`,
+				);
+				await writeFile(
+					path.join(projectDir, "lesson-1.prax"),
+					`---\ntitle: One\n${design(lessonOne)}---\n\n# First\n\nOne.\n`,
+				);
+				await writeFile(
+					path.join(projectDir, "lesson-2.prax"),
+					`---\ntitle: Two\n${design(lessonTwo)}---\n\n# Second\n\nTwo.\n`,
+				);
+				await persistFixtureIdentity(projectDir);
+				const layoutWarnings = (input: { designWarnings?: unknown[] }) =>
+					(input.designWarnings ?? [])
+						.filter(
+							(warning) => (warning as { code: string }).code === "ignored-lesson-layout-setting",
+						)
+						.map((warning) => {
+							const { file, path } = warning as { file: string; path: string };
+							return [file, path];
+						});
+				for (const mode of ["preview", "export"] as const) {
+					const common = {
+						projectDir,
+						viewerVersionPath,
+						mode,
+						completionThreshold: 0.8,
+						manifestPolicy: "read-only",
+						inheritWorkspaceSettings: false,
+					} as const;
+					const course = await buildCourseExportInput({ ...common, scope: "course" });
+					expect(resolveDesignNavArchetype(course.frontmatter.design)).toBe(effective[0]);
+					expect(layoutWarnings(course)).toEqual(warned);
+					for (const [index, file] of ["lesson-1.prax", "lesson-2.prax"].entries()) {
+						const lesson = await buildCourseExportInput({
+							...common,
+							scope: "lesson",
+							lessonFilename: file,
+						});
+						expect(resolveDesignNavArchetype(lesson.frontmatter.design)).toBe(effective[index]);
+						expect(layoutWarnings(lesson)).toEqual(
+							warned.filter(([warnedFile]) => warnedFile === file),
+						);
+					}
+				}
+				if (name.includes("toggles")) {
+					const lesson = await buildCourseExportInput({
+						projectDir,
+						viewerVersionPath,
+						mode: "export",
+						completionThreshold: 0.8,
+						manifestPolicy: "read-only",
+						inheritWorkspaceSettings: false,
+						scope: "lesson",
+						lessonFilename: "lesson-2.prax",
+					});
+					expect(lesson.frontmatter.design?.navProgressStyle).toBe("dots");
+				}
+			},
+		);
+
+		it("leaves Guided slides lessons their own layout settings", async () => {
 			await writeFile(
 				path.join(projectDir, "course.yaml"),
-				`title: Course\n${courseDesign}lessons: [lesson-1.prax, lesson-2.prax]\n`,
+				"title: Course\nmoduleDeck: true\ndesign:\n  navArchetype: steps\nlessons: [lesson-1.prax, lesson-2.prax]\n",
 			);
 			await writeFile(
 				path.join(projectDir, "lesson-1.prax"),
-				`---\ntitle: One\n${courseDesign ? "design:\n  navArchetype: sidebar\n" : ""}---\n\n# First\n\nOne.\n`,
+				"---\ntitle: One\n---\n\n# First\n\nOne.\n",
 			);
 			await writeFile(
 				path.join(projectDir, "lesson-2.prax"),
-				`---\ntitle: Two\n${lessonTwoDesign ? `design:\n${lessonTwoDesign}` : ""}---\n\n# Second\n\nTwo.\n`,
+				"---\ntitle: Two\ndesign:\n  navArchetype: sidebar\n---\n\n# Second\n\nTwo.\n",
 			);
 			await persistFixtureIdentity(projectDir);
-			const common = {
+			const lesson = await buildCourseExportInput({
 				projectDir,
 				viewerVersionPath,
 				mode: "export",
 				completionThreshold: 0.8,
 				manifestPolicy: "read-only",
 				inheritWorkspaceSettings: false,
-			} as const;
-			const course = await buildCourseExportInput({ ...common, scope: "course" });
-			const lesson = await buildCourseExportInput({
-				...common,
 				scope: "lesson",
-				lessonFilename: warnedFile,
+				lessonFilename: "lesson-2.prax",
 			});
-			for (const input of [course, lesson]) {
-				expect(input.frontmatter.design?.navArchetype ?? "sidebar").toBe(expected);
-				expect(input.designWarnings).toEqual([
-					expect.objectContaining({
-						code: "ignored-lesson-layout-setting",
-						path: "design.navArchetype",
-						file: warnedFile,
-					}),
-				]);
-			}
-		},
-	);
+			expect(lesson.frontmatter.design?.navArchetype).toBe("sidebar");
+			expect(lesson.designWarnings ?? []).not.toContainEqual(
+				expect.objectContaining({ code: "ignored-lesson-layout-setting" }),
+			);
+		});
+	});
 
 	it("materializes narration.yaml for offline export", async () => {
 		await writeFile(
