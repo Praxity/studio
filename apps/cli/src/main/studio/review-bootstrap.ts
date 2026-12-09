@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import reviewEn from "@praxity/editor-core/messages/en" with { type: "json" };
 import reviewFr from "@praxity/editor-core/messages/fr" with { type: "json" };
+import { DEPLOYED_ANSWER_KEY_SELECTOR } from "@praxity/export-pipeline";
 import { REVIEW_LIMITS, REVIEW_TEXT_RULES } from "@praxity/review-share/review";
 import type { CanvasPageScope } from "../../shared/editor-session";
 
@@ -63,7 +64,7 @@ export async function addStudioReviewBootstrap(
 		const configOffset = head?.startTag?.endOffset ?? bodyStart?.startTag?.endOffset;
 		if (configOffset === undefined)
 			throw new Error("Captured document has no review insertion boundary");
-		const assets = `<script type="application/json" id="praxity-review-config">${config}</script><link rel="stylesheet" href="/_praxity/review/review-comments.css"><script defer src="/_praxity/review/review-comments.js" data-praxity-review-comments="true"></script>`;
+		const assets = `<script type="application/json" id="praxity-review-config">${config}</script><link rel="stylesheet" href="/_praxity/review/review-comments.css"><script defer src="/_praxity/review/review-comments.js" data-praxity-review-comments="true"${doc.querySelector(DEPLOYED_ANSWER_KEY_SELECTOR) ? ' data-review-answers="true"' : ""}></script>`;
 		return html.slice(0, configOffset) + assets + html.slice(configOffset);
 	} finally {
 		dom.window.close();

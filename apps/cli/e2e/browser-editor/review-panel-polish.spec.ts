@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
@@ -9,6 +9,8 @@ import { JSDOM } from "jsdom";
 import { runPraxityCli } from "../../src/main/cli";
 import { openReviewStore } from "../../src/main/studio/review-store";
 import type { StudioServer } from "../../src/main/studio/server";
+import { serializeNarrationSidecarV2 } from "../../src/shared/narration-sidecar";
+import { narrationFixture } from "../../src/test-utils/narration-fixture";
 
 const stem =
 	"A grower moves seedlings from the cold frame to the open bed in late spring. Which check should come first before the move?";
@@ -205,11 +207,17 @@ for (const locale of ["en", "fr"] as const) {
 			(_, index) =>
 				`Bed ${index + 1} gets compost in autumn and a label showing what grows there next spring.`,
 		).join("\n\n")}\n`;
-		async function useLayout(archetype: "bottomBar" | "steps") {
+		async function useLayout(
+			archetype: "bottomBar" | "steps" | "sidebar",
+			{ narration = false, topBar = true } = {},
+		) {
 			await server.close();
 			await writeFile(
 				join(projectDir, "course.yaml"),
-				courseManifest.replace("navArchetype: sidebar", `navArchetype: ${archetype}`),
+				courseManifest.replace(
+					"navArchetype: sidebar",
+					`navArchetype: ${archetype}${topBar ? "" : "\n  navTopBar: false"}`,
+				) + (narration ? "narrationEnabled: true\n" : ""),
 			);
 			await writeFile(
 				join(projectDir, "beds.prax"),
@@ -217,6 +225,30 @@ for (const locale of ["en", "fr"] as const) {
 					.replace("title: Growing together", `title: Growing together\nlang: ${locale}`)
 					.replace("\n# Water on a schedule", `${longPage}\n# Water on a schedule`),
 			);
+			if (narration) {
+				const seeded = await narrationFixture(projectDir, "beds.prax");
+				const [first] = seeded.items;
+				if (!first) throw new Error("Missing narration segment");
+				await mkdir(join(projectDir, "assets"), { recursive: true });
+				await writeFile(
+					join(projectDir, "assets/clip-0.mp3"),
+					await readFile(
+						resolve(
+							import.meta.dirname,
+							"../../../../docs/test-fixtures/assets/narration-sample.mp3",
+						),
+					),
+				);
+				seeded.update(first.segment.target, {
+					audio: "assets/clip-0.mp3",
+					reviewedRevision: first.segment.revision,
+					audioFor: { script: first.segment.script, language: locale, voice: "Maya", speed: 1 },
+				});
+				await writeFile(
+					join(projectDir, "narration.yaml"),
+					serializeNarrationSidecarV2(seeded.sidecar),
+				);
+			}
 			await startServer();
 		}
 		async function openFresh(page: Page, target: string) {
@@ -1200,6 +1232,290 @@ for (const locale of ["en", "fr"] as const) {
 				await page.locator(".prx-review-toggle").focus();
 				await page.setViewportSize({ width: 1000, height: 800 });
 				await expect(tools).toBeFocused();
+			});
+
+		const authoringButton = (page: Page) => page.locator(".prx-review-authoring-button");
+		const authoringMenu = (page: Page) => page.locator(".prx-review-authoring-menu");
+		const menuAnswers = (page: Page) =>
+			page.locator(".prx-review-authoring-menu > .prx-review-show-answers");
+		const stackAnswers = (page: Page) =>
+			page.locator(".prx-review-header-actions > .prx-review-show-answers");
+		const answersOn = (page: Page) =>
+			page.evaluate(() => document.documentElement.classList.contains("prx-review-answers"));
+		async function authoringOverlaps(page: Page) {
+			return page.evaluate(() => {
+				const box = (node: Element) => {
+					const rect = node.getBoundingClientRect();
+					return rect.width > 0 && rect.height > 0 && getComputedStyle(node).visibility !== "hidden"
+						? rect
+						: null;
+				};
+				const own = [
+					...document.querySelectorAll(".prx-review-authoring-button, .prx-review-authoring-menu"),
+				]
+					.map(box)
+					.filter((rect): rect is DOMRect => rect !== null);
+				const hits: string[] = [];
+				for (const node of document.querySelectorAll(
+					'a[href], button, input, select, summary, [role="toolbar"], .praxity-a11y-pill, .praxity-toolbar-context, .praxity-brand-title, .praxity-narration-controls, .prx-review-sidebar--local',
+				)) {
+					if (node.closest(".prx-review-authoring")) continue;
+					const rect = box(node);
+					if (!rect) continue;
+					for (const mine of own)
+						if (
+							rect.left < mine.right - 0.5 &&
+							mine.left < rect.right - 0.5 &&
+							rect.top < mine.bottom - 0.5 &&
+							mine.top < rect.bottom - 0.5
+						)
+							hits.push(
+								`${node.tagName.toLowerCase()}.${String(node.className).split(" ")[0]} ${node.getAttribute("aria-label") ?? node.textContent?.trim().slice(0, 30)}`,
+							);
+				}
+				const inside = own.every(
+					(rect) =>
+						rect.left >= 0 &&
+						rect.top >= 0 &&
+						rect.right <= innerWidth &&
+						rect.bottom <= innerHeight,
+				);
+				return { own: own.length, hits, inside };
+			});
+		}
+		async function expectAuthoringClear(page: Page, open: boolean) {
+			await settle(page);
+			for (const fraction of [0, 0.5]) {
+				await page.evaluate((fraction) => {
+					const root = document.documentElement;
+					window.scrollTo(0, Math.round((root.scrollHeight - root.clientHeight) * fraction));
+				}, fraction);
+				await settle(page);
+				const result = await authoringOverlaps(page);
+				expect(result.own).toBe(open ? 2 : 1);
+				expect(result.hits).toEqual([]);
+				expect(result.inside).toBe(true);
+			}
+			await page.evaluate(() => window.scrollTo(0, 0));
+		}
+		const focusOnVisibleControl = (page: Page) =>
+			page.evaluate(() => {
+				const focused = document.activeElement;
+				return Boolean(
+					focused &&
+						focused !== document.body &&
+						focused.getClientRects().length &&
+						getComputedStyle(focused).visibility !== "hidden",
+				);
+			});
+		async function closeComments(page: Page) {
+			const close = page.getByRole("button", { name: copy.close, exact: true });
+			if (await close.isVisible()) await close.click();
+			await expect(page.locator(".prx-review-sidebar--collapsed")).toHaveCount(1);
+		}
+
+		if (locale === "en")
+			for (const archetype of ["sidebar", "bottomBar", "steps"] as const)
+				test(`${archetype} Authoring at 1280x800 opens and closes by keyboard and pointer, toggles Show answers and stays clear of learner controls`, async ({
+					page,
+				}) => {
+					await useLayout(archetype, { narration: true });
+					await page.setViewportSize({ width: 1280, height: 800 });
+					const button = authoringButton(page);
+					const menu = authoringMenu(page);
+					const item = menuAnswers(page);
+					for (const dir of ["ltr", "rtl"] as const) {
+						await openFresh(page, url);
+						if (dir === "rtl")
+							await page.evaluate(() => {
+								document.documentElement.dir = "rtl";
+							});
+						await expect(button).toBeVisible();
+						await expect(stackAnswers(page)).toBeHidden();
+						await expect(menu).toBeHidden();
+						await expectAuthoringClear(page, false);
+
+						await button.focus();
+						await page.keyboard.press("Enter");
+						await expect(button).toHaveAttribute("aria-expanded", "true");
+						await expect(item).toBeFocused();
+						await expectAuthoringClear(page, true);
+						await page.keyboard.press("Escape");
+						await expect(menu).toBeHidden();
+						await expect(button).toBeFocused();
+
+						await button.click();
+						await expect(menu).toBeVisible();
+						await button.click();
+						await expect(menu).toBeHidden();
+						await expect(button).toBeFocused();
+
+						await button.click();
+						await expect(item).toBeFocused();
+						const heading = await page.locator("#main-content h1").first().boundingBox();
+						if (!heading) throw new Error("Missing heading geometry");
+						const outside = {
+							x: dir === "rtl" ? heading.x + heading.width - 4 : heading.x + 4,
+							y: heading.y + heading.height / 2,
+						};
+						expect(
+							await page.evaluate(
+								({ x, y }) => !document.elementFromPoint(x, y)?.closest(".prx-review-authoring"),
+								outside,
+							),
+						).toBe(true);
+						await page.mouse.click(outside.x, outside.y);
+						await expect(menu).toBeHidden();
+						await expect(button).toHaveAttribute("aria-expanded", "false");
+						await expect(page.locator("#main-content")).toBeFocused();
+
+						await expandComments(page);
+						await expect(page.locator(panelSelector)).not.toHaveClass(
+							/prx-review-sidebar--collapsed/,
+						);
+						await expectAuthoringClear(page, false);
+						await button.click();
+						await expectAuthoringClear(page, true);
+						await page.keyboard.press("Escape");
+						await closeComments(page);
+
+						const listen = page.locator(".praxity-narration-toggle").first();
+						await expect(listen).toBeVisible();
+						await listen.click();
+						await expect(page.locator(".praxity-narration-controls").first()).toBeVisible();
+						await expectAuthoringClear(page, false);
+						await button.click();
+						await expectAuthoringClear(page, true);
+						await page.keyboard.press("Escape");
+						await expandComments(page);
+						await expectAuthoringClear(page, false);
+						await button.click();
+						await expectAuthoringClear(page, true);
+						await page.keyboard.press("Escape");
+						await closeComments(page);
+					}
+
+					await openFresh(page, url);
+					const key = page.locator("[data-praxity-answer-key]").first();
+					await expect(key).toBeHidden();
+					await button.click();
+					await item.click();
+					expect(await answersOn(page)).toBe(true);
+					await expect(item).toHaveAttribute("aria-pressed", "true");
+					await expect(key).toBeVisible();
+					await expect(key).toContainText("Check the overnight forecast");
+					await page.keyboard.press("Escape");
+					await page.locator('a[data-page-direction="next"]').first().click();
+					await expect(page.locator("h1").first()).not.toHaveText("Sort the seedlings");
+					await expect(button).toHaveCount(0);
+					await page.locator('a[data-page-direction="previous"]').first().click();
+					await expect(key).toBeVisible();
+					expect(await answersOn(page)).toBe(true);
+					await button.click();
+					await expect(item).toHaveAttribute("aria-pressed", "true");
+					await item.click();
+					await expect(key).toBeHidden();
+				});
+
+		if (locale === "en")
+			test("steps without a top bar: Authoring sits at the top and stays clear of learner controls", async ({
+				page,
+			}) => {
+				await useLayout("steps", { topBar: false });
+				await page.setViewportSize({ width: 1280, height: 800 });
+				await openFresh(page, url);
+				await expect(page.locator(".praxity-top-bar")).toHaveCount(0);
+				const button = authoringButton(page);
+				await expect(button).toBeVisible();
+				expect((await button.boundingBox())?.y).toBeCloseTo(16, 0);
+				await expectAuthoringClear(page, false);
+				await button.click();
+				await expectAuthoringClear(page, true);
+				await page.keyboard.press("Escape");
+				await expandComments(page);
+				await expectAuthoringClear(page, false);
+				await button.click();
+				await expectAuthoringClear(page, true);
+			});
+
+		if (locale === "en")
+			for (const archetype of ["sidebar", "bottomBar", "steps"] as const)
+				test(`${archetype} phone sizes: Show answers is a 44px Review tools item clear of the learner bar`, async ({
+					page,
+				}) => {
+					await useLayout(archetype);
+					const tools = page.locator(".prx-review-tools");
+					const item = stackAnswers(page);
+					for (const [width, height] of [
+						[390, 844],
+						[320, 640],
+					] as const) {
+						await page.setViewportSize({ width, height });
+						await openFresh(page, url);
+						await expect(authoringButton(page)).toBeHidden();
+						await expect(item).toBeHidden();
+						await tools.click();
+						await expect(item).toBeVisible();
+						expect((await item.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+						expect((await item.innerText()).trim()).toBe("Show answers");
+						const bar = page.locator("#praxity-page-nav");
+						if (await bar.isVisible()) {
+							const barBox = await rectOf(page, "#praxity-page-nav");
+							for (const control of await page
+								.locator(".prx-review-tools, .prx-review-header-actions > button")
+								.all()) {
+								if (!(await control.isVisible())) continue;
+								const box = await control.evaluate((node) => {
+									const rect = node.getBoundingClientRect();
+									return { top: rect.top, bottom: rect.bottom };
+								});
+								expect(box.bottom <= barBox.top + 0.5 || box.top >= barBox.bottom - 0.5).toBe(true);
+							}
+						}
+						await item.click();
+						expect(await answersOn(page)).toBe(true);
+						await expect(item).toHaveAttribute("aria-pressed", "true");
+						await expect(page.locator("[data-praxity-answer-key]").first()).toBeVisible();
+						if (await tools.getAttribute("aria-expanded").then((value) => value === "true"))
+							await tools.click();
+						await expect(item).toBeHidden();
+						const menuToggle = page.locator(".praxity-native-menu-toggle:visible").first();
+						if (await menuToggle.count()) {
+							await menuToggle.click();
+							await expect(page.locator("body")).toHaveClass(/praxity-nav-open/);
+							await expect(authoringButton(page)).toBeHidden();
+						}
+					}
+					await page.setViewportSize({ width: 1024, height: 800 });
+					await openFresh(page, url);
+					await expect(item).toBeHidden();
+					await expect(authoringButton(page)).toBeVisible();
+				});
+
+		if (locale === "en")
+			test("Authoring focus moves to a visible control when the window crosses 1024px", async ({
+				page,
+			}) => {
+				await useLayout("steps");
+				for (const comments of [false, true]) {
+					await page.setViewportSize({ width: 1280, height: 800 });
+					await openFresh(page, url);
+					if (comments) await expandComments(page);
+					await authoringButton(page).click();
+					await expect(menuAnswers(page)).toBeFocused();
+					await page.setViewportSize({ width: 1000, height: 800 });
+					await expect.poll(() => focusOnVisibleControl(page)).toBe(true);
+					await expect(authoringMenu(page)).toBeHidden();
+
+					await openFresh(page, url);
+					if (comments) await expandComments(page);
+					const tools = page.locator(".prx-review-tools");
+					if ((await tools.getAttribute("aria-expanded")) !== "true") await tools.click();
+					await stackAnswers(page).focus();
+					await expect(stackAnswers(page)).toBeFocused();
+					await page.setViewportSize({ width: 1100, height: 800 });
+					await expect.poll(() => focusOnVisibleControl(page)).toBe(true);
+				}
 			});
 	});
 }

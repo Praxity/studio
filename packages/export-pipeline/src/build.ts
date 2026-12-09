@@ -81,6 +81,7 @@ import {
 import { createZip } from "./zip.ts";
 
 export { buildSlugMap, pageSlug } from "@praxity/shared-blocks/viewer/page-slug";
+export { DEPLOYED_ANSWER_KEY_SELECTOR } from "./patterns/choice/answer-key.ts";
 export { PracticeAdmissionError } from "./practice-admission.ts";
 export type { ExportFormat, Scorm2004Edition } from "./scorm/types.ts";
 
@@ -365,7 +366,7 @@ export interface CoursePackageDeploymentTarget {
 
 export type CoursePreviewDeploymentTarget =
 	| { format: "electron-preview" }
-	| { format: "standalone" };
+	| { format: "standalone"; reviewMode?: boolean };
 
 export type CourseDeploymentTarget = CoursePackageDeploymentTarget | CoursePreviewDeploymentTarget;
 
@@ -1468,8 +1469,10 @@ function isPathWithin(rootPath: string, targetPath: string): boolean {
 
 async function createCoursePreviewDeployment(
 	artifact: CompiledCourseArtifact,
-	format: CoursePreviewDeploymentTarget["format"],
+	target: CoursePreviewDeploymentTarget,
 ): Promise<CoursePreviewDeployment> {
+	const { format } = target;
+	const review = target.format === "standalone" && target.reviewMode === true;
 	const hostRuntimePath =
 		artifact.hostRuntimePaths[format === "standalone" ? "standalone" : "electronPreview"];
 	if (!hostRuntimePath) throw new Error(`Missing ${format} host runtime.`);
@@ -1490,7 +1493,7 @@ async function createCoursePreviewDeployment(
 	for (const file of artifact.manifest.files) {
 		if (file.path.endsWith(".html")) {
 			const source = (await readFile(path.join(rootPath, file.path))).toString("utf8");
-			const html = deployAnswerKeys(source, false);
+			const html = deployAnswerKeys(source, review);
 			const deployed = withDeploymentHead(
 				file.path,
 				html,
@@ -1655,7 +1658,7 @@ export async function deployCourse(
 	compiled.activeDeployments += 1;
 	if (target.format === "electron-preview" || target.format === "standalone") {
 		try {
-			return await createCoursePreviewDeployment(compiled, target.format);
+			return await createCoursePreviewDeployment(compiled, target);
 		} catch (error) {
 			compiled.activeDeployments -= 1;
 			throw error;

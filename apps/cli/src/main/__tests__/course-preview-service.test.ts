@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -112,6 +113,50 @@ describe("CoursePreviewService", () => {
 			await service.release(descriptor.leaseId);
 			expect(deployment.dispose).toHaveBeenCalledOnce();
 			await service.release(secondDescriptor.leaseId);
+		},
+	);
+
+	it.each([true, false])(
+		"compiles and deploys answer keys only for the canvas of a review session (review %s)",
+		async (reviewAnswers) => {
+			const artifact = {
+				manifest: { courseId: "course-1", revision: "a".repeat(64), pages: [] },
+				dispose: vi.fn().mockResolvedValue(undefined),
+			};
+			mocks.buildCourseExportInput.mockResolvedValue({ courseId: "course-1" });
+			mocks.compileCourse.mockResolvedValue(artifact);
+			mocks.deployCourse.mockResolvedValue({
+				manifest: { revision: "b".repeat(64) },
+				dispose: vi.fn().mockResolvedValue(undefined),
+			});
+			mocks.hostCourseArtifact.mockImplementation(async () => ({
+				entryUrl: `http://127.0.0.1/preview/${randomUUID()}/index.html`,
+				release: vi.fn().mockResolvedValue(undefined),
+			}));
+			const service = new CoursePreviewService({
+				getProjectDir: () => projectDir,
+				getExportAssetsDir: () => "/app/export-assets",
+				getWorkspacePath: () => null,
+				getFallbackCompletionThreshold: () => 0.8,
+				stateStore: stateStore as never,
+				hostCourseArtifact: mocks.hostCourseArtifact,
+				reviewAnswers,
+			});
+
+			await service.buildCanvas();
+			await service.build(undefined, undefined, "standalone");
+			await service.build(undefined, undefined, "electron-preview");
+
+			expect(mocks.compileCourse.mock.calls.map(([input]) => input.reviewMode)).toEqual([
+				reviewAnswers ? true : undefined,
+				undefined,
+				undefined,
+			]);
+			expect(mocks.deployCourse.mock.calls.map(([, target]) => target)).toEqual([
+				reviewAnswers ? { format: "standalone", reviewMode: true } : { format: "standalone" },
+				{ format: "standalone" },
+				{ format: "electron-preview" },
+			]);
 		},
 	);
 
