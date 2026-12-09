@@ -3008,12 +3008,22 @@ describe("generateHtmlPages", () => {
 	});
 
 	it.each([
-		["steps", undefined, ["lesson_plan-step-1.html", "lesson_run-step-1.html"]],
-		["sidebar", undefined, []],
-		["steps", {}, []],
+		["steps", undefined, [], ["lesson_plan-step-1.html", "lesson_run-step-1.html"]],
+		["sidebar", undefined, [], []],
+		["steps", {}, [], []],
+		[
+			"steps",
+			undefined,
+			[undefined, "none"],
+			["lesson_plan-step-1.html", "lesson_run-step-1.html"],
+		],
+		["steps", undefined, ["sidebar", "sidebar"], ["lesson_run-step-1.html"]],
 	] as const)(
-		"a %s course with deck %o writes whole-lesson documents %o",
-		async (navigationStyle, moduleDeck, expected) => {
+		"a %s course with deck %o and Plan page overrides %o writes whole-lesson documents %o",
+		async (navigationStyle, moduleDeck, planOverrides: readonly (
+			| string
+			| undefined
+		)[], expected: readonly string[]) => {
 			const config = makeConfig({
 				navigationStyle,
 				moduleDeck,
@@ -3025,6 +3035,9 @@ describe("generateHtmlPages", () => {
 						lessonId: `lesson-${lesson}`,
 						lessonTitle,
 						isFirstPageOfLesson: step === 1,
+						...(lesson === 0 && planOverrides[step - 1]
+							? { data: { nav: planOverrides[step - 1] } }
+							: {}),
 						blocks: [
 							{ id: `text-${lesson}-${step}`, type: "text", data: { content: "<p>Body</p>" } },
 						],
@@ -3038,6 +3051,10 @@ describe("generateHtmlPages", () => {
 			expect((await fs.readdir(tmpDir)).filter((file) => file.includes("_")).sort()).toEqual(
 				expected,
 			);
+			if (expected.includes("lesson_plan-step-1.html"))
+				expect(await fs.readFile(path.join(tmpDir, "lesson_plan-step-1.html"), "utf8")).toContain(
+					'data-block-id="text-0-2"',
+				);
 		},
 	);
 

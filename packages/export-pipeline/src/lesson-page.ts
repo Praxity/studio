@@ -1,3 +1,5 @@
+import { escapeHtml } from "@praxity/content-model/constants";
+import { getStrings } from "@praxity/shared-blocks/i18n/strings";
 import type { PraxityPage } from "@praxity/shared-blocks/types";
 import { type RuntimePlanningConfig, resolvePageNavigation } from "./runtime-plan.ts";
 
@@ -29,8 +31,37 @@ export function lessonDocuments(
 		});
 }
 
-export function generateLessonPageHtml(pagesHtml: readonly string[]): string {
-	return `<fieldset class="praxity-fieldset-reset praxity-lesson-document" disabled>${pagesHtml
-		.map((html) => html.replace(/<noscript>[\s\S]*?<\/noscript>/g, ""))
+function choiceTexts(selectHtml: string, collator: Intl.Collator): string[] {
+	return [...selectHtml.matchAll(/<option(?:\s[^>]*)?>([^<]*)<\/option>/g)]
+		.slice(1)
+		.map((match) => match[1])
+		.sort(collator.compare);
+}
+
+function showScriptOnlyContent(html: string, locale: string): string {
+	const collator = new Intl.Collator(locale);
+	const choicesLabel = escapeHtml(getStrings(locale).lessonDocumentChoices);
+	return html
+		.replace(/<noscript>([\s\S]*?)<\/noscript>/g, (_, content: string) =>
+			content.startsWith('<ol class="praxity-labeled-graphic-fallback">') ? content : "",
+		)
+		.replace(/(<div class="praxity-tabs-panel"[^>]*?) hidden>/g, "$1>")
+		.replace(
+			/<div class="praxity-matching-grid"><div class="praxity-matching-row"[\s\S]*?<\/select>/g,
+			(grid) =>
+				`<div class="praxity-lesson-choices"><p>${choicesLabel}</p><ul>${choiceTexts(grid, collator)
+					.map((text) => `<li>${text}</li>`)
+					.join("")}</ul></div>${grid}`,
+		)
+		.replace(
+			/<select[^>]*\bclass="praxity-fill-blank-input"[^>]*>[\s\S]*?<\/select>/g,
+			(select) =>
+				`${select}<span class="praxity-lesson-choices"> (${choiceTexts(select, collator).join(" / ")})</span>`,
+		);
+}
+
+export function generateLessonPageHtml(pagesHtml: readonly string[], locale: string): string {
+	return `<fieldset class="praxity-fieldset-reset praxity-lesson-document" role="none" disabled>${pagesHtml
+		.map((html) => showScriptOnlyContent(html, locale))
 		.join("\n")}</fieldset>`;
 }

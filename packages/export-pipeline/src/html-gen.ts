@@ -1620,6 +1620,7 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 			stepsPosition: undefined,
 			stepsOutlineToggle: undefined,
 			wholeLessonHeading: undefined,
+			lessonDocumentChoices: undefined,
 			courseScoreWithPassMark:
 				config.passingScore === undefined ? undefined : localeStrings.courseScoreWithPassMark,
 		},
@@ -1854,7 +1855,7 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		lines.push(
 			`<script${islandsNeeded.has("rating") || islandsNeeded.has("writeDistractors") ? "" : " defer"} src="${escapeHtml(opts.islandAssets.selfCheckLifetime)}"></script>`,
 		);
-	if (hasPrivatePolicy && opts.islandAssets?.privacy) {
+	if (!readingOnly && hasPrivatePolicy && opts.islandAssets?.privacy) {
 		const asset = opts.islandAssets.privacy;
 		lines.push(
 			`<script defer src="${escapeHtml(asset.bootstrap)}" data-privacy-support="${escapeHtml(asset.support)}"></script>`,
@@ -2684,9 +2685,10 @@ export function renderHtmlDocument(
 	if (lesson) {
 		const pages = config.pages.filter((page) => lesson.pageIds.includes(page.id));
 		const first = pages[0];
+		const locale = first.locale ?? config.sourceLocale;
 		const lessonPage: PraxityPage = {
 			id: slug,
-			title: interpolate(getStrings(first.locale ?? config.sourceLocale).wholeLessonHeading, {
+			title: interpolate(getStrings(locale).wholeLessonHeading, {
 				lesson: first.lessonTitle || first.title,
 			}),
 			locale: first.locale,
@@ -2713,6 +2715,7 @@ export function renderHtmlDocument(
 						.map((fragment) => fragment.html)
 						.join("\n"),
 				),
+				locale,
 			),
 			readingOnly: true,
 		});
