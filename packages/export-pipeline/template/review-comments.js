@@ -263,6 +263,8 @@
 					anotherPage: "Sur une autre page",
 					closeComments: "Fermer les commentaires",
 					reviewTools: "Outils de révision",
+					authoring: "Création",
+					showAnswers: "Afficher les réponses",
 					openComments: "commentaires ouverts\u202f: {count}",
 					pendingAction: "Réessayez l’action précédente avant d’en commencer une autre.",
 					stale: "Commentaires hors ligne ou périmés. Nouvelle tentative automatique.",
@@ -294,6 +296,8 @@
 					anotherPage: "On another page",
 					closeComments: "Close comments",
 					reviewTools: "Review tools",
+					authoring: "Authoring",
+					showAnswers: "Show answers",
 					openComments: "open comments: {count}",
 					pendingAction: "Retry the earlier action before starting another.",
 					stale: "Comments are offline or out of date. Retrying automatically.",
@@ -2277,6 +2281,89 @@
 		}
 
 		var reviewTools = anchors ? mountReviewTools() : null;
+		if (!isDeck && script.getAttribute("data-review-answers") === "true") mountAuthoring();
+		function mountAuthoring() {
+			var answersKey = "praxity-review-answers";
+			var answerToggles = [];
+			function answersToggle() {
+				var control = element(
+					"button",
+					"prx-review-show-answers prx-review-action",
+					strings.showAnswers,
+				);
+				control.type = "button";
+				control.setAttribute("data-review-ui", "");
+				control.addEventListener("click", () =>
+					showAnswers(!document.documentElement.classList.contains("prx-review-answers")),
+				);
+				answerToggles.push(control);
+				return control;
+			}
+			function showAnswers(on) {
+				document.documentElement.classList.toggle("prx-review-answers", on);
+				answerToggles.forEach((control) => control.setAttribute("aria-pressed", String(on)));
+				try {
+					if (on) sessionStorage.setItem(answersKey, "true");
+					else sessionStorage.removeItem(answersKey);
+				} catch {}
+			}
+			function items() {
+				return [answersToggle()];
+			}
+			var authoring = element("div", "prx-review-authoring");
+			authoring.setAttribute("data-review-ui", "");
+			var authoringButton = element(
+				"button",
+				"prx-review-authoring-button prx-review-action",
+				strings.authoring,
+			);
+			authoringButton.type = "button";
+			authoringButton.setAttribute("aria-expanded", "false");
+			var menu = element("div", "prx-review-authoring-menu");
+			menu.id = "prx-review-authoring-menu";
+			menu.setAttribute("popover", "auto");
+			authoringButton.setAttribute("popovertarget", menu.id);
+			authoringButton.setAttribute("aria-controls", menu.id);
+			menu.append(...items());
+			authoring.append(authoringButton, menu);
+			["keydown", "keyup", "keypress"].forEach((name) =>
+				authoring.addEventListener(name, (event) => event.stopPropagation()),
+			);
+			document.body.append(authoring);
+			if (tools) headerActions.append(...items());
+			var stored = false;
+			try {
+				stored = sessionStorage.getItem(answersKey) === "true";
+			} catch {}
+			showAnswers(stored);
+			menu.addEventListener("beforetoggle", (event) => {
+				if (event.newState !== "open") return;
+				var box = authoringButton.getBoundingClientRect();
+				var height = document.documentElement.clientHeight;
+				var below = box.top < height / 2;
+				menu.style.top = below ? `${box.bottom + 8}px` : "auto";
+				menu.style.bottom = below ? "auto" : `${height - box.top + 8}px`;
+			});
+			menu.addEventListener("toggle", (event) => {
+				var open = event.newState === "open";
+				authoringButton.setAttribute("aria-expanded", String(open));
+				if (open) {
+					menu.querySelector("button")?.focus({ preventScroll: true });
+					return;
+				}
+				if (
+					(menu.contains(document.activeElement) || document.activeElement === document.body) &&
+					!hidden(authoringButton)
+				)
+					authoringButton.focus({ preventScroll: true });
+			});
+			if (tools)
+				wide?.addEventListener("change", () => {
+					if (wide.matches || !authoring.contains(document.activeElement)) return;
+					tools.focus({ preventScroll: true });
+					menu.hidePopover();
+				});
+		}
 		function mountReviewTools() {
 			function button(className, text, action) {
 				var control = element("button", className, text);

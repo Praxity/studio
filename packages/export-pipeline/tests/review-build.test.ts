@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import AdmZip from "adm-zip";
 import { JSDOM } from "jsdom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import reviewEn from "../../editor-core/src/messages/en.json" with { type: "json" };
 import reviewFr from "../../editor-core/src/messages/fr.json" with { type: "json" };
 import {
 	create as createThread,
@@ -13,6 +14,7 @@ import {
 	REVIEW_LIMITS,
 	REVIEW_TEXT_RULES,
 	type ReviewPrincipal,
+	type ReviewState,
 } from "../../review-share/src/review";
 import {
 	buildScormPackage,
@@ -211,6 +213,162 @@ function navigateReviewPage(dom: JSDOM, pageId: string) {
 	dom.window.dispatchEvent(
 		new dom.window.CustomEvent("praxity:active-page-change", { detail: { pageId } }),
 	);
+}
+
+const localReviewer: ReviewPrincipal = {
+	id: "local",
+	role: "reviewer",
+	displayName: "Réviseur",
+	provenance: "local-preview",
+};
+const localReviewId = "11111111-1111-4111-8111-111111111111";
+
+async function localReviewPage(
+	locale: "en" | "fr",
+	{
+		state = {
+			schema: 1,
+			reviewId: localReviewId,
+			course: { namespace: null, bound: false },
+			changeSeq: 0,
+			threads: [],
+			receipts: [],
+		},
+		answers = false,
+		before = () => {},
+	}: { state?: ReviewState; answers?: boolean; before?: (dom: JSDOM) => void } = {},
+) {
+	const config = {
+		schema: 1,
+		reviewId: localReviewId,
+		capability: "A".repeat(43),
+		endpoint: `/api/reviews/${localReviewId}`,
+		locale,
+		limits: REVIEW_LIMITS,
+		blockNames: (locale === "fr" ? reviewFr : reviewEn).pedagogyAudit.blockTypes,
+		textRules: {
+			controls: REVIEW_TEXT_RULES.bodyControls,
+			surrogates: REVIEW_TEXT_RULES.surrogates,
+		},
+		page: {
+			lessonId: "lesson",
+			pageId: "page",
+			pageIds: ["page"],
+			pageIndex: 0,
+			revision: "revision",
+		},
+	};
+	const dom = new JSDOM(
+		`<!doctype html><html><head><script type="application/json" id="praxity-review-config">${JSON.stringify(config)}</script><script data-praxity-review-comments="true"${answers ? ' data-review-answers="true"' : ""}></script></head><body><main><h1>Introduction</h1></main></body></html>`,
+		{
+			url: "http://127.0.0.1:3456/lesson.html",
+			runScripts: "outside-only",
+			pretendToBeVisual: true,
+		},
+	);
+	reviewPageLayout(dom);
+	const listed = await listThreads(state, localReviewer, {});
+	dom.window.fetch = vi.fn(
+		async () =>
+			new Response(
+				JSON.stringify({
+					ok: true,
+					...listed,
+					principal: { id: localReviewer.id, role: localReviewer.role },
+				}),
+			),
+	) as typeof dom.window.fetch;
+	dom.window.requestAnimationFrame = () => 1;
+	before(dom);
+	dom.window.eval(await readFile(scriptPath, "utf-8"));
+	dom.window.document.dispatchEvent(new dom.window.Event("DOMContentLoaded"));
+	return dom;
+}
+
+function legacyReviewPage(locale: "en" | "fr", before: (dom: JSDOM) => void = () => {}) {
+	const dom = new JSDOM(
+		"<!doctype html><html><head></head><body><main><h1>Introduction</h1></main></body></html>",
+		{ url: "https://reviews.example/s/abcdefghijklmnop/page-one.html", runScripts: "outside-only" },
+	);
+	reviewPageLayout(dom);
+	dom.window.fetch = vi.fn(async () => new Response("[]")) as typeof dom.window.fetch;
+	const configScript = dom.window.document.createElement("script");
+	configScript.dataset.praxityReviewComments = "true";
+	configScript.dataset.reviewPageId = "page-1";
+	configScript.dataset.reviewLocale = locale;
+	configScript.dataset.reviewExpiresAt = "2026-08-05T11:00:00.000Z";
+	configScript.dataset.reviewAnswers = "true";
+	dom.window.document.head.append(configScript);
+	before(dom);
+	return dom;
+}
+
+function nativePopovers(dom: JSDOM) {
+	const win = dom.window;
+	const open = new Set<HTMLElement>();
+	const invokerOf = (popover: HTMLElement) =>
+		win.document.querySelector<HTMLElement>(`[popovertarget="${popover.id}"]`);
+	const fire = (popover: HTMLElement, type: string, newState: string) =>
+		popover.dispatchEvent(Object.assign(new win.Event(type), { newState }));
+	function show(popover: HTMLElement) {
+		if (open.has(popover)) return;
+		fire(popover, "beforetoggle", "open");
+		open.add(popover);
+		win.setTimeout(() => fire(popover, "toggle", "open"));
+	}
+	function hide(popover: HTMLElement) {
+		if (!open.delete(popover)) return;
+		fire(popover, "beforetoggle", "closed");
+		win.setTimeout(() => fire(popover, "toggle", "closed"));
+	}
+	win.HTMLElement.prototype.hidePopover = function (this: HTMLElement) {
+		hide(this);
+	};
+	win.document.addEventListener("click", (event) => {
+		const invoker = (event.target as Element).closest("[popovertarget]");
+		const popover =
+			invoker && win.document.getElementById(invoker.getAttribute("popovertarget") ?? "");
+		if (popover) (open.has(popover) ? hide : show)(popover);
+	});
+	win.document.addEventListener(
+		"keydown",
+		(event) => {
+			if (event.key !== "Escape") return;
+			for (const popover of open) {
+				hide(popover);
+				invokerOf(popover)?.focus();
+			}
+		},
+		true,
+	);
+	win.document.addEventListener(
+		"pointerdown",
+		(event) => {
+			for (const popover of open)
+				if (
+					!popover.contains(event.target as Node) &&
+					!invokerOf(popover)?.contains(event.target as Node)
+				)
+					hide(popover);
+		},
+		true,
+	);
+	return open;
+}
+
+function wideQuery(dom: JSDOM, matches: boolean) {
+	const query = new dom.window.EventTarget() as EventTarget & { matches: boolean };
+	query.matches = matches;
+	dom.window.matchMedia = ((media: string) =>
+		media === "(min-width: 1024px)"
+			? query
+			: Object.assign(new dom.window.EventTarget(), {
+					matches: false,
+				})) as typeof dom.window.matchMedia;
+	return (next: boolean) => {
+		query.matches = next;
+		query.dispatchEvent(new dom.window.Event("change"));
+	};
 }
 
 describe("review HTML builds", () => {
@@ -504,7 +662,13 @@ describe("review HTML builds", () => {
 				expect(text).not.toContain("praxity-answer-key");
 				expect(text).not.toContain("prx-answer-key");
 				expect(text).not.toContain("data-review-answers");
-				for (const label of [...answerKeyStrings.en, ...answerKeyStrings.fr]) {
+				for (const label of [
+					...answerKeyStrings.en,
+					...answerKeyStrings.fr,
+					"prx-review-authoring",
+					"Show answers",
+					"Afficher les réponses",
+				]) {
 					expect(text).not.toContain(label);
 				}
 			}
@@ -1014,13 +1178,8 @@ describe("review HTML builds", () => {
 		dom.window.close();
 	});
 	it("names the Review tools button and its stack in French local review", async () => {
-		const reviewId = "11111111-1111-4111-8111-111111111111";
-		const reviewer: ReviewPrincipal = {
-			id: "local",
-			role: "reviewer",
-			displayName: "Réviseur",
-			provenance: "local-preview",
-		};
+		const reviewId = localReviewId;
+		const reviewer = localReviewer;
 		const created = await createThread(
 			{
 				schema: 1,
@@ -1053,49 +1212,7 @@ describe("review HTML builds", () => {
 			{ now: () => "2026-10-19T12:34:00.000Z", uuid: () => crypto.randomUUID() },
 		);
 		if (!created.ok) throw new Error(created.code);
-		const config = {
-			schema: 1,
-			reviewId,
-			capability: "A".repeat(43),
-			endpoint: `/api/reviews/${reviewId}`,
-			locale: "fr",
-			limits: REVIEW_LIMITS,
-			blockNames: reviewFr.pedagogyAudit.blockTypes,
-			textRules: {
-				controls: REVIEW_TEXT_RULES.bodyControls,
-				surrogates: REVIEW_TEXT_RULES.surrogates,
-			},
-			page: {
-				lessonId: "lesson",
-				pageId: "page",
-				pageIds: ["page"],
-				pageIndex: 0,
-				revision: "revision",
-			},
-		};
-		const dom = new JSDOM(
-			`<!doctype html><html><head><script type="application/json" id="praxity-review-config">${JSON.stringify(config)}</script><script data-praxity-review-comments="true"></script></head><body><main><h1>Introduction</h1></main></body></html>`,
-			{
-				url: "http://127.0.0.1:3456/lesson.html",
-				runScripts: "outside-only",
-				pretendToBeVisual: true,
-			},
-		);
-		reviewPageLayout(dom);
-		const listed = await listThreads(created.state, reviewer, {});
-		dom.window.fetch = vi.fn(
-			async () =>
-				new Response(
-					JSON.stringify({
-						ok: true,
-						...listed,
-						principal: { id: reviewer.id, role: reviewer.role },
-					}),
-				),
-		) as typeof dom.window.fetch;
-		dom.window.requestAnimationFrame = () => 1;
-		dom.window.eval(await readFile(scriptPath, "utf-8"));
-		dom.window.document.dispatchEvent(new dom.window.Event("DOMContentLoaded"));
+		const dom = await localReviewPage("fr", { state: created.state });
 		const tools = dom.window.document.querySelector<HTMLButtonElement>(".prx-review-tools");
 		await vi.waitFor(() =>
 			expect(tools?.getAttribute("aria-label")).toBe(
@@ -1117,6 +1234,181 @@ describe("review HTML builds", () => {
 		dom.window.dispatchEvent(new dom.window.Event("pagehide"));
 		dom.window.close();
 	});
+
+	const authoringCopy = {
+		en: { authoring: "Authoring", showAnswers: "Show answers" },
+		fr: { authoring: "Création", showAnswers: "Afficher les réponses" },
+	};
+
+	it.each(["en", "fr"] as const)(
+		"opens the %s Authoring menu and toggles Show answers from the menu and the Review tools stack",
+		async (locale) => {
+			let popovers = new Set<HTMLElement>();
+			const dom = await localReviewPage(locale, {
+				answers: true,
+				before: (page) => {
+					popovers = nativePopovers(page);
+				},
+			});
+			const doc = dom.window.document;
+			const copy = authoringCopy[locale];
+			const button = doc.querySelector<HTMLButtonElement>(".prx-review-authoring-button");
+			const menu = doc.querySelector<HTMLElement>(".prx-review-authoring-menu");
+			const menuItem = menu?.querySelector<HTMLButtonElement>(".prx-review-show-answers");
+			const stackItem = doc.querySelector<HTMLButtonElement>(
+				".prx-review-header-actions > .prx-review-show-answers",
+			);
+			const outside = doc.querySelector("main");
+			if (!button || !menu || !menuItem || !stackItem || !outside)
+				throw new Error("Missing Authoring controls");
+			const pressed = () => [menuItem, stackItem].map((item) => item.getAttribute("aria-pressed"));
+			const answersOn = () => doc.documentElement.classList.contains("prx-review-answers");
+
+			expect(button.textContent).toBe(copy.authoring);
+			expect(button.parentElement?.parentElement).toBe(doc.body);
+			expect(button.getAttribute("aria-expanded")).toBe("false");
+			expect(menu.getAttribute("popover")).toBe("auto");
+			expect(button.getAttribute("popovertarget")).toBe(menu.id);
+			expect(Array.from(menu.querySelectorAll("button"), (item) => item.textContent)).toEqual([
+				copy.showAnswers,
+			]);
+			expect(menu.querySelector(".prx-review-count")).toBeNull();
+			expect(
+				Array.from(
+					doc.querySelectorAll(".prx-review-tools ~ .prx-review-header-actions > button"),
+					(item) => item.textContent,
+				).at(-1),
+			).toBe(copy.showAnswers);
+			expect(pressed()).toEqual(["false", "false"]);
+			expect(answersOn()).toBe(false);
+
+			button.focus();
+			button.click();
+			await vi.waitFor(() => expect(button.getAttribute("aria-expanded")).toBe("true"));
+			expect(doc.activeElement).toBe(menuItem);
+			menuItem.dispatchEvent(
+				new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+			);
+			await vi.waitFor(() => expect(button.getAttribute("aria-expanded")).toBe("false"));
+			expect(popovers.size).toBe(0);
+			expect(doc.activeElement).toBe(button);
+
+			button.click();
+			await vi.waitFor(() => expect(doc.activeElement).toBe(menuItem));
+			outside.dispatchEvent(new dom.window.Event("pointerdown", { bubbles: true }));
+			await vi.waitFor(() => expect(button.getAttribute("aria-expanded")).toBe("false"));
+			expect(doc.activeElement).toBe(button);
+
+			button.click();
+			await vi.waitFor(() => expect(doc.activeElement).toBe(menuItem));
+			menuItem.click();
+			expect(answersOn()).toBe(true);
+			expect(pressed()).toEqual(["true", "true"]);
+			expect(dom.window.sessionStorage.getItem("praxity-review-answers")).toBe("true");
+			stackItem.click();
+			expect(answersOn()).toBe(false);
+			expect(pressed()).toEqual(["false", "false"]);
+			expect(dom.window.sessionStorage.getItem("praxity-review-answers")).toBeNull();
+			dom.window.dispatchEvent(new dom.window.Event("pagehide"));
+			dom.window.close();
+		},
+	);
+
+	it("restores Show answers for the tab on the next page with answer keys", async () => {
+		const dom = await localReviewPage("en", {
+			answers: true,
+			before: (page) => page.window.sessionStorage.setItem("praxity-review-answers", "true"),
+		});
+		const doc = dom.window.document;
+		expect(doc.documentElement.classList.contains("prx-review-answers")).toBe(true);
+		expect(
+			Array.from(doc.querySelectorAll(".prx-review-show-answers"), (item) =>
+				item.getAttribute("aria-pressed"),
+			),
+		).toEqual(["true", "true"]);
+		dom.window.dispatchEvent(new dom.window.Event("pagehide"));
+		dom.window.close();
+	});
+
+	it("still toggles Show answers when session storage throws", async () => {
+		const dom = await localReviewPage("en", {
+			answers: true,
+			before: (page) =>
+				Object.defineProperty(page.window, "sessionStorage", {
+					configurable: true,
+					get() {
+						throw new page.window.DOMException("Storage is disabled", "SecurityError");
+					},
+				}),
+		});
+		const doc = dom.window.document;
+		const item = doc.querySelector<HTMLButtonElement>(".prx-review-authoring-menu > button");
+		expect(doc.documentElement.classList.contains("prx-review-answers")).toBe(false);
+		item?.click();
+		expect(doc.documentElement.classList.contains("prx-review-answers")).toBe(true);
+		expect(item?.getAttribute("aria-pressed")).toBe("true");
+		item?.click();
+		expect(doc.documentElement.classList.contains("prx-review-answers")).toBe(false);
+		dom.window.dispatchEvent(new dom.window.Event("pagehide"));
+		dom.window.close();
+	});
+
+	it("renders no Authoring menu or Show answers on a review page without answer keys", async () => {
+		const dom = await localReviewPage("en", {
+			before: (page) => page.window.sessionStorage.setItem("praxity-review-answers", "true"),
+		});
+		const doc = dom.window.document;
+		await vi.waitFor(() => expect(doc.querySelector(".prx-review-tools")).not.toBeNull());
+		expect(doc.querySelector(".prx-review-authoring")).toBeNull();
+		expect(doc.querySelector(".prx-review-show-answers")).toBeNull();
+		expect(doc.documentElement.classList.contains("prx-review-answers")).toBe(false);
+		dom.window.dispatchEvent(new dom.window.Event("pagehide"));
+		dom.window.close();
+	});
+
+	it("moves focus from the Authoring menu to Review tools when the window narrows below 1024px", async () => {
+		let narrow = (_next: boolean) => {};
+		const dom = await localReviewPage("en", {
+			answers: true,
+			before: (page) => {
+				nativePopovers(page);
+				narrow = wideQuery(page, true);
+			},
+		});
+		const doc = dom.window.document;
+		const button = doc.querySelector<HTMLButtonElement>(".prx-review-authoring-button");
+		button?.click();
+		await vi.waitFor(() =>
+			expect(doc.activeElement?.closest(".prx-review-authoring-menu")).not.toBeNull(),
+		);
+		narrow(false);
+		expect(doc.activeElement).toBe(doc.querySelector(".prx-review-tools"));
+		await vi.waitFor(() => expect(button?.getAttribute("aria-expanded")).toBe("false"));
+		expect(doc.activeElement).toBe(doc.querySelector(".prx-review-tools"));
+		dom.window.dispatchEvent(new dom.window.Event("pagehide"));
+		dom.window.close();
+	});
+
+	it.each(["en", "fr"] as const)(
+		"gives %s exported review pages the Authoring menu without a Review tools stack",
+		async (locale) => {
+			const dom = legacyReviewPage(locale, nativePopovers);
+			dom.window.eval(await readFile(scriptPath, "utf-8"));
+			const doc = dom.window.document;
+			const button = doc.querySelector<HTMLButtonElement>(".prx-review-authoring-button");
+			expect(button?.textContent).toBe(authoringCopy[locale].authoring);
+			expect(doc.querySelector(".prx-review-tools")).toBeNull();
+			const items = doc.querySelectorAll<HTMLButtonElement>(".prx-review-show-answers");
+			expect(Array.from(items, (item) => item.textContent)).toEqual([
+				authoringCopy[locale].showAnswers,
+			]);
+			button?.click();
+			await vi.waitFor(() => expect(doc.activeElement).toBe(items[0]));
+			items[0]?.click();
+			expect(doc.documentElement.classList.contains("prx-review-answers")).toBe(true);
+			dom.window.close();
+		},
+	);
 });
 
 describe("legacy review requests", () => {
