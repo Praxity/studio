@@ -1,10 +1,12 @@
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { build } from "esbuild";
 import { type Rule, type StyleSheet, type SupportsCondition, transform } from "lightningcss";
 import { beforeAll, describe, expect, it } from "vitest";
 import { viewerStylesheetBuilds } from "../bundle-viewer";
 import { desktopExportInputs } from "../export-assets";
+import { buildExportCssBundle } from "../export-css";
 import { SLIDE_ARTWORK_CSS } from "../slide-artwork-css";
 
 function mediaContents(css: string, query: string): string {
@@ -43,6 +45,37 @@ function paletteGate(condition: SupportsCondition): boolean {
 			condition.value === "auto") ||
 		(condition.type === "and" && condition.value.some(paletteGate))
 	);
+}
+
+function squash(css: string): string {
+	return css
+		.replace(/\s+/g, " ")
+		.replace(/\s*([:{}(),;>])\s*/g, "$1")
+		.trim();
+}
+
+function mediaBlock(css: string, prelude: string): string {
+	const text = squash(css);
+	const opening = `@media ${squash(prelude)}{`.replace("@media (", "@media(");
+	const blocks: string[] = [];
+	for (let start = text.indexOf(opening); start !== -1; start = text.indexOf(opening, start + 1)) {
+		let depth = 0;
+		for (let index = start + opening.length - 1; index < text.length; index += 1) {
+			if (text[index] === "{") depth += 1;
+			if (text[index] === "}") depth -= 1;
+			if (depth === 0) {
+				blocks.push(text.slice(start + opening.length, index));
+				break;
+			}
+		}
+	}
+	return blocks.join("\n");
+}
+
+function mediaRangePreludes(css: string): string[] {
+	return [...css.matchAll(/@media([^{]*)\{/gi)]
+		.map((match) => (match[1] ?? "").trim())
+		.filter((prelude) => /[<>]/.test(prelude));
 }
 
 function ungatedForcedColors(css: string, filename = "probe.css"): string[] {
@@ -554,6 +587,72 @@ describe("viewer stylesheet ownership", () => {
 				/\.praxity-block-assessment \.mantine-Textarea-input:focus,[^{]*\{([^}]*)\}/s,
 			)?.[1];
 			expect(rule).not.toContain("outline:");
+		}
+	});
+
+	it("finds media range syntax in any letter case", () => {
+		expect(mediaRangePreludes("@MEDIA (width >= 1024px) { a { color: red } }")).toEqual([
+			"(width >= 1024px)",
+		]);
+		expect(mediaRangePreludes("@container shell (width < 1024px) { a { color: red } }")).toEqual(
+			[],
+		);
+	});
+
+	it("splits the steps outline at 1024px and the phone controls at 768px in Level 3 syntax", async () => {
+		const shippedViewer = (
+			await build({ ...viewerStylesheetBuilds("out").viewer, write: false })
+		).outputFiles?.find((file) => file.path.endsWith(".css"))?.text;
+		const exportDir = await mkdtemp(path.join(os.tmpdir(), "steps-export-css-"));
+		let exportedGlobal: string;
+		try {
+			await buildExportCssBundle(exportDir);
+			exportedGlobal = await readFile(path.join(exportDir, "styles-lite.css"), "utf-8");
+		} finally {
+			await rm(exportDir, { recursive: true, force: true });
+		}
+		if (!shippedViewer) throw new Error("No viewer stylesheet output");
+		for (const [name, css] of [
+			["global.css", globalCss],
+			["viewer-shell.css", viewerCss],
+			["shared-blocks.css", blocksCss],
+			["shipped viewer.css", shippedViewer],
+			["exported styles-lite.css", exportedGlobal],
+		] as const) {
+			expect(mediaRangePreludes(css), name).toEqual([]);
+			expect(css, name).not.toMatch(/\b6\d(\.\d+)?rem\)/);
+		}
+		expect(blocksCss + viewerCss).toMatch(/@container[^{]*[<>]/);
+		for (const [name, css] of [
+			["viewer-shell.css", viewerCss],
+			["shipped viewer.css", shippedViewer],
+		] as const) {
+			const below = mediaBlock(css, "not all and (min-width: 1024px)");
+			expect(below, name).toContain(squash(".praxity-layout-steps .praxity-layout-wrapper"));
+			const drawer = mediaBlock(below, "(min-width: 768px)");
+			expect(drawer, name).toContain(squash(".praxity-native-menu-toggle"));
+			expect(drawer, name).toContain(squash(".praxity-mobile-top-bar"));
+			expect(mediaBlock(css, "(min-width: 1024px)"), name).toContain(
+				squash("body.praxity-layout-steps .praxity-outline-fallback:not([data-nav-drawer])"),
+			);
+			expect(mediaBlock(css, "(min-width: 1024px)"), name).toContain("counter(praxity-step)");
+			expect(mediaBlock(css, "(min-width: 1024px) and (forced-colors: active)"), name).toContain(
+				"Highlight",
+			);
+			const phone = mediaBlock(css, "not all and (min-width: 768px)");
+			expect(phone, name).toContain(squash(".praxity-native-menu-toggle"));
+			expect(phone, name).toContain(squash(".praxity-mobile-top-bar"));
+		}
+		for (const [name, css] of [
+			["global.css", globalCss],
+			["exported styles-lite.css", exportedGlobal],
+		] as const) {
+			expect(mediaBlock(css, "not all and (min-width: 1024px)"), name).toContain(
+				squash("body.praxity-layout-steps .praxity-layout-wrapper"),
+			);
+			expect(mediaBlock(css, "(min-width: 1024px)"), name).toContain(
+				squash("body.praxity-layout-steps"),
+			);
 		}
 	});
 

@@ -63,7 +63,7 @@ import { buildPagesArrivalCourse } from "./fixtures/pages-arrival-fixture";
 import { radiusRolesFixture } from "./fixtures/radius-roles-fixture";
 import { revealFixture } from "./fixtures/reveal-fixture";
 import { writeStandaloneOutcomeFixtures } from "./fixtures/standalone-outcome-fixture";
-import { stepsLayoutFixture } from "./fixtures/steps-layout-fixture";
+import { stepsLayoutFixture, stepsLessonsCourse } from "./fixtures/steps-layout-fixture";
 import { buildVisitedStatusCourse } from "./fixtures/visited-status-fixture";
 import { type CoursePageMeta, DISCOVERY_SELECTORS } from "./helpers";
 
@@ -910,6 +910,8 @@ $$
 		["inline-features", buildInlineFeaturesCourse()],
 		["fill-blank-variants", buildFillBlankVariantsCourse()],
 		["choice-control-alignment", buildChoiceControlAlignmentCourse()],
+		["steps-lessons", stepsLessonsCourse()],
+		["steps-lessons-no-top-bar", stepsLessonsCourse(false)],
 	] as const) {
 		builds.push(async () => {
 			const result = await buildScormPackage(input, { format: "html" });

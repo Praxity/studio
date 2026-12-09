@@ -1,7 +1,7 @@
 import { readLesson, serializeFrontmatter } from "@praxity/grammar";
 import { DEFAULT_DESIGN_VARIANTS } from "../../../../editor-core/src/lib/themes/design-variant-defaults";
 import { THEME_PRESET_DEFAULTS } from "../../../../editor-core/src/lib/themes/theme-preset-defaults";
-import type { DesktopExportInput } from "../../../src/build";
+import type { CourseExportInput, DesktopExportInput } from "../../../src/build";
 
 const paragraphs = (from: number, count: number) =>
 	Array.from(
@@ -40,5 +40,38 @@ export function stepsLayoutFixture(): { route: string; course: DesktopExportInpu
 			viewerVersion: "local",
 			locale: "en",
 		},
+	};
+}
+
+export const STEPS_LESSONS = ["Planning", "Running"];
+
+export function stepsLessonsCourse(topBar = true): CourseExportInput {
+	return {
+		id: topBar ? "steps-lessons" : "steps-lessons-no-top-bar",
+		title: "Steps lessons",
+		sourceLocale: "en",
+		navigationStyle: "steps",
+		...(topBar ? {} : { navToggles: { navTopBar: false } }),
+		content: STEPS_LESSONS.flatMap((lessonTitle, lesson) =>
+			Array.from({ length: 2 }, (_, page) => ({
+				id: `steps-lesson-${lesson}-page-${page}`,
+				lessonId: `steps-lesson-${lesson}`,
+				lessonTitle,
+				isFirstPageOfLesson: page === 0,
+				title: `${lessonTitle} step ${page + 1}`,
+				blocks: [
+					{
+						id: `steps-heading-${lesson}-${page}`,
+						type: "heading" as const,
+						data: { content: `${lessonTitle} step ${page + 1}`, level: 1 },
+					},
+					{
+						id: `steps-term-${lesson}-${page}`,
+						type: "text" as const,
+						data: { content: `[Agenda ${lesson}]{A list of what the meeting covers.}` },
+					},
+				],
+			})),
+		),
 	};
 }

@@ -112,3 +112,46 @@ for (const presentation of ["pages", "deck"] as const) {
 		}
 	}
 }
+
+test("folded steps outline keeps the current step and visited ticks distinct in forced colours", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.emulateMedia({ forcedColors: "active", colorScheme: "dark" });
+	for (const slug of ["long-page", "short-page"]) {
+		await page.goto(`${readTestEnv().url}/steps-layout/${slug}.html`);
+		await waitForHydration(page);
+	}
+	const visited = page.locator('#course-nav-sidebar a[data-page-slug="long-page"]');
+	await expect(visited).toHaveAttribute("data-visited", "true");
+	await page.locator("#course-nav-sidebar [data-sidebar-collapse]").click();
+	await expect(page.locator("body")).toHaveClass(/\bpraxity-sidebar-collapsed\b/);
+	const marker = (selector: string) =>
+		page.locator(selector).evaluate((link) => {
+			const style = getComputedStyle(link, "::before");
+			const luminance = (color: string) => {
+				const [r = 0, g = 0, b = 0] = (color.match(/[\d.]+/g) ?? []).map((channel) => {
+					const value = Number(channel) / 255;
+					return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+				});
+				return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+			};
+			const [light, dark] = [luminance(style.color), luminance(style.backgroundColor)].sort(
+				(a, b) => b - a,
+			);
+			return {
+				content: style.content,
+				background: style.backgroundColor,
+				color: style.color,
+				contrast: ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05),
+			};
+		});
+	const current = await marker('#course-nav-sidebar a[aria-current="page"]');
+	const tick = await marker('#course-nav-sidebar a[data-page-slug="long-page"]');
+	const other = await marker('#course-nav-sidebar a[data-page-slug="last-page"]');
+	expect(current.background).not.toBe(other.background);
+	expect(current.color).not.toBe(other.color);
+	expect(tick.content).toMatch(/^"✓"/);
+	expect(tick.contrast).toBeGreaterThanOrEqual(4.5);
+	expect(other.contrast).toBeGreaterThanOrEqual(4.5);
+});

@@ -229,14 +229,19 @@ the simplified panel's defaults and setting mappings.
 - `navBreadcrumbs`, `navCourseTitle`, `navLessonTitles`, `navLessonTitleAsHeading` (boolean)
 - `navReadingTime`, `navSwipeGestures`, `navKeyboardArrows` (boolean)
 
-The `steps` archetype shows each page on its own, with the `sidebar` outline and settings,
-and keeps Previous and Next in a bar fixed at the bottom of the window. The bar stays in the
-page flow when the window is 30rem (about 480 pixels) tall or shorter, or when JavaScript is
-off. Set `steps` in `course.yaml`: it applies to the whole course. When a lesson's
-`navArchetype`, `navArchetypeBase` or `navLayout` would switch that lesson to or from `steps`,
-preview and export ignore those lesson keys and report `ignored-lesson-layout-setting` with the
-lesson file. `praxity inspect`, `praxity export`, Studio export and the `praxity studio` terminal
-show the warning. Guided slides (`moduleDeck: true`) ignores `navArchetype`.
+The `steps` archetype shows each page on its own, with the `sidebar` outline and settings, and
+keeps Previous and Next in a bar fixed at the bottom of the window. The bar stays in the page
+flow when the window is 30rem (about 480 pixels) tall or shorter, or when JavaScript is off.
+From 1024 CSS pixels wide, the outline sits beside the page, whatever the learner's default
+text size. With the top bar on, the outline's fold button narrows it to a strip of the current
+lesson's pages, numbered from 1: the current page's number sits in a filled square, and other
+visited pages show a tick. The same button opens it again, and the browser remembers the
+choice. Narrower windows open the outline as a panel from the menu button. Set `steps` in
+`course.yaml`: it applies to the whole course. When a lesson's `navArchetype`,
+`navArchetypeBase` or `navLayout` would switch that lesson to or from `steps`, preview and
+export ignore those lesson keys and report `ignored-lesson-layout-setting` with the lesson
+file. `praxity inspect` and `praxity export` report the warning, and `praxity studio` prints it
+in its terminal when Read opens. Guided slides (`moduleDeck: true`) ignores `navArchetype`.
 
 The `slides` preset keeps previous/next controls beside its progress dots and leaves
 `navEdgeArrows` off by default. Set `navEdgeArrows: true` to opt into the additional decorative

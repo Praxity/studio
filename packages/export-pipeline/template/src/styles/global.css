@@ -143,12 +143,22 @@ a:visited {
 }
 
 @media (min-width: 768px) {
-	body.praxity-layout-sidebar {
+	body.praxity-layout-sidebar:where(:not(.praxity-layout-steps)) {
 		--praxity-container-width: calc(100vw - 260px);
 	}
 
 	body.praxity-layout-sidebar.praxity-sidebar-collapsed {
 		--praxity-container-width: 100vw;
+	}
+}
+
+@media (min-width: 1024px) {
+	body.praxity-layout-steps {
+		--praxity-container-width: calc(100vw - 260px);
+	}
+
+	body.praxity-layout-steps.praxity-sidebar-collapsed {
+		--praxity-container-width: calc(100vw - 2.75rem);
 	}
 }
 
@@ -372,7 +382,7 @@ body.praxity-layout-bottombar #main-content {
 	min-height: 0;
 }
 
-@media (max-width: 767px) {
+@media not all and (min-width: 1024px) {
 	body.praxity-layout-steps .praxity-layout-wrapper {
 		display: flex;
 		flex-direction: column;
