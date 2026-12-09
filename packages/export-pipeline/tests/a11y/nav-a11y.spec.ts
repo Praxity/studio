@@ -36,7 +36,14 @@ const NAV_VARIANTS: NavA11yExpectation[] = NAV_ARCHETYPES.filter(
 
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
 
-const WINDOWS_WEBKIT_LINK_TRAVERSAL = ["sidebar", "bottombar", "slides", "scroll", "embedded"];
+const WINDOWS_WEBKIT_LINK_TRAVERSAL = [
+	"sidebar",
+	"bottombar",
+	"slides",
+	"scroll",
+	"embedded",
+	"steps",
+];
 
 test.describe("outline visit status", () => {
 	for (const locale of ["en", "fr"] as const) {

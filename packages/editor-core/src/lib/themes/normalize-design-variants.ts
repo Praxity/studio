@@ -2,6 +2,7 @@ import {
 	BOOLEAN_NAV_KEYS,
 	type DesignVariants,
 	getNavPreset,
+	isNavArchetype,
 	migrateCoursePresetDesign,
 	normalizeDeckDesign,
 	normalizeTypography,
@@ -20,16 +21,6 @@ import {
 const LOGO_PLACEMENTS = new Set(["sidebar", "header", "hidden"]);
 const LOGO_SCOPES = new Set(["all-pages", "title-only"]);
 const NAV_LAYOUTS = new Set(["sidebar", "bottomBar", "none"]);
-const NAV_ARCHETYPES = new Set([
-	"sidebar",
-	"bottomBar",
-	"slides",
-	"scroll",
-	"minimal",
-	"embedded",
-	"none",
-	"custom",
-]);
 const NAV_OUTLINE_POSITIONS = new Set(["left", "right"]);
 const NAV_PREV_NEXT_POSITIONS = new Set(["bottom", "top"]);
 const NAV_PROGRESS_STYLES = new Set<string>(PROGRESS_STYLES);
@@ -192,14 +183,10 @@ export function normalizeDesignVariants(design: unknown): DesignVariants {
 				? (LEGACY_BLOCK_SPACING_MAP[rawDesign.blockSpacing] ?? DEFAULT_DESIGN_VARIANTS.blockSpacing)
 				: DEFAULT_DESIGN_VARIANTS.blockSpacing;
 	const glossaryPage = typeof rawDesign.glossaryPage === "boolean" ? rawDesign.glossaryPage : true;
-	const navArchetype =
-		typeof rawDesign.navArchetype === "string" && NAV_ARCHETYPES.has(rawDesign.navArchetype)
-			? (rawDesign.navArchetype as NonNullable<DesignVariants["navArchetype"]>)
-			: navLayout;
-	const navArchetypeBase =
-		typeof rawDesign.navArchetypeBase === "string" && NAV_ARCHETYPES.has(rawDesign.navArchetypeBase)
-			? (rawDesign.navArchetypeBase as NonNullable<DesignVariants["navArchetypeBase"]>)
-			: undefined;
+	const navArchetype = isNavArchetype(rawDesign.navArchetype) ? rawDesign.navArchetype : navLayout;
+	const navArchetypeBase = isNavArchetype(rawDesign.navArchetypeBase)
+		? rawDesign.navArchetypeBase
+		: undefined;
 	const resolvedNavArchetype =
 		navArchetype === "custom" ? (navArchetypeBase ?? "sidebar") : navArchetype;
 	const navArchetypePreset = getNavPreset(resolvedNavArchetype ?? "sidebar");

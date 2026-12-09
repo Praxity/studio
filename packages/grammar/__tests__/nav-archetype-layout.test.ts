@@ -17,6 +17,7 @@ describe("navArchetypeToLayoutClass", () => {
 		["minimal", "praxity-layout-minimal"],
 		["embedded", "praxity-layout-embedded"],
 		["none", "praxity-layout-none"],
+		["steps", "praxity-layout-sidebar praxity-layout-steps"],
 		["custom", "praxity-layout-sidebar"],
 	];
 

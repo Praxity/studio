@@ -215,7 +215,7 @@ The source keys below remain supported for authored configurations. See
 [Studio presentation metadata](module-deck.md#studio-presentation-metadata) for
 the simplified panel's defaults and setting mappings.
 
-- `navArchetype`: `sidebar | bottomBar | slides | scroll | minimal | embedded | none | custom`
+- `navArchetype`: `sidebar | bottomBar | slides | scroll | minimal | embedded | none | steps | custom`
 - `navArchetypeBase`: same option set
 - `navLayout`: `sidebar | bottomBar | none` (legacy)
 - `navOutline` (boolean)
@@ -228,6 +228,12 @@ the simplified panel's defaults and setting mappings.
 - `navFloatingToc`, `navScrollProgress`, `navEdgeArrows`, `navSlideCounter` (boolean)
 - `navBreadcrumbs`, `navCourseTitle`, `navLessonTitles`, `navLessonTitleAsHeading` (boolean)
 - `navReadingTime`, `navSwipeGestures`, `navKeyboardArrows` (boolean)
+
+The `steps` archetype shows one page per step: it uses the `sidebar` outline and settings,
+and keeps Back and Next in a bar fixed at the bottom of the window. The bar stays in the
+page flow when the window is under 30rem tall or JavaScript is off. Set `steps` for the
+course or a lesson; a page's `nav:` can't select `steps` or `custom`. Guided slides
+(`moduleDeck: true`) ignores `navArchetype`.
 
 The `slides` preset keeps previous/next controls beside its progress dots and leaves
 `navEdgeArrows` off by default. Set `navEdgeArrows: true` to opt into the additional decorative

@@ -46,6 +46,10 @@ describe("clean course theme preset", () => {
 		expect(normalizeDesignVariants({ palette: "minimal" }).palette).toBe("ink");
 	});
 
+	it("keeps the steps archetype a course sets", () => {
+		expect(normalizeDesignVariants({ navArchetype: "steps" }).navArchetype).toBe("steps");
+	});
+
 	it("resolves clean defaults for a new slides course", () => {
 		const variants = normalizeDesignVariants({ palette: "clean", navArchetype: "slides" });
 

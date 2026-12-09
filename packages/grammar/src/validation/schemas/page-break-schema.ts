@@ -1,4 +1,4 @@
-import { NAV_ARCHETYPES } from "../../nav-archetype-layout.ts";
+import { PAGE_NAV_ARCHETYPES } from "../../nav-archetype-layout.ts";
 import {
 	BOOLEAN_NAV_KEYS,
 	NAV_PRESET_KEYS,
@@ -6,8 +6,6 @@ import {
 	READING_SUPPORT_PLACEMENTS,
 } from "../../nav-archetype-presets.ts";
 import type { BlockSchema, SchemaAttribute, ValidationError } from "../validation-types.ts";
-
-const PAGE_NAV_ARCHETYPES = NAV_ARCHETYPES.filter((archetype) => archetype !== "custom");
 
 const KNOWN_PAGE_KEYS = new Set<string>([
 	"title",

@@ -177,6 +177,17 @@ Renderers share identity, spacing, contrast and text conventions across preview 
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
 
+- `updatePageScrollPadding`: In the `steps` layout the Back/Next bar's measured height goes to
+  `--praxity-page-nav-clearance`, used as `scroll-margin-block-end` on content inside
+  `#main-content`, and the page's `scroll-padding-block-end` is 0. Other layouts keep the bar
+  height as `scroll-padding-block-end`. With scroll padding, Chromium scrolled the page when Tab
+  moved focus onto the sticky bar's own Back and Next links.
+
+  Evidence: `packages/export-pipeline/tests/a11y/steps-layout.spec.ts`, "tabbing to Back and Next
+  does not scroll the page": with scroll padding, Chromium moved `scrollY` from 600 to 1013 at
+  1280x800 and to 992 at 390x844; with the content margin it stays at 600, and the last control
+  on a long page still ends above the bar.
+
 ## Sources
 
 The comments and corresponding implementations in the files named above at commit

@@ -14,12 +14,14 @@ function updatePageScrollPadding(doc: Document): void {
 			bar && ["fixed", "sticky"].includes(getComputedStyle(bar).position)
 				? bar.getBoundingClientRect().height
 				: 0;
-		scroller.style.setProperty(
-			property,
-			property === "scroll-padding-block-end"
-				? `calc(${height}px + var(--praxity-scroll-overlay-end, 0px))`
-				: `${height}px`,
-		);
+		if (property === "scroll-padding-block-start") {
+			scroller.style.setProperty(property, `${height}px`);
+			continue;
+		}
+		const clearance = `calc(${height}px + var(--praxity-scroll-overlay-end, 0px))`;
+		const marginOnContent = doc.body?.classList.contains("praxity-layout-steps") === true;
+		scroller.style.setProperty(property, marginOnContent ? "0px" : clearance);
+		scroller.style.setProperty("--praxity-page-nav-clearance", marginOnContent ? clearance : "0px");
 	}
 }
 

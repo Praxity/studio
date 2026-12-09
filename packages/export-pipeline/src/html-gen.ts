@@ -1390,6 +1390,8 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	const deckPresentation = plannedRuntime.presentation === "module-deck";
 	const suppressNav = deckPresentation || navArchetypeSuppressesNav(effectiveLayoutArchetype);
 	const slidesLayout = effectiveLayoutArchetype === "slides";
+	const persistentOutlineLayout =
+		effectiveLayoutArchetype === "sidebar" || effectiveLayoutArchetype === "steps";
 	const pageFocusDefault = getPageFocusDefault(page.data) === true;
 
 	const runtimeBlocks = flattenLogicBlocks(page.blocks);
@@ -1715,7 +1717,7 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	});
 	const shouldEmitHtmlOnlyNoJs = runtimeMode === "static";
 	const sidebarPreferenceKey =
-		nativeNav && topBarEnabled && effectiveLayoutArchetype === "sidebar" && !hamburgerOnlyDrawer
+		nativeNav && topBarEnabled && persistentOutlineLayout && !hamburgerOnlyDrawer
 			? `praxity-sidebar-${fullyDecodeEntities(config.title)}`
 			: undefined;
 	const shellConfigJson = JSON.stringify({
@@ -1958,7 +1960,7 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		);
 		if (nativeNav) {
 			lines.push('<div class="praxity-native-sidebar-header">');
-			if (topBarEnabled && effectiveLayoutArchetype === "sidebar" && !hamburgerOnlyDrawer) {
+			if (topBarEnabled && persistentOutlineLayout && !hamburgerOnlyDrawer) {
 				lines.push(
 					`<button type="button" class="praxity-sidebar-collapse" data-sidebar-collapse data-praxity-js-control aria-expanded="true" aria-controls="course-nav-sidebar" aria-label="${escapeHtml(localeStrings.collapseSidebar)}" title="${escapeHtml(localeStrings.collapseSidebar)} ( [ )">${nativeSidebarChevron("left")}</button>`,
 				);
@@ -2073,7 +2075,7 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 			lines.push(
 				`<button type="button" class="praxity-menu-toggle praxity-native-menu-toggle" data-nav-menu-toggle data-praxity-js-control aria-expanded="false" aria-controls="course-nav-sidebar" aria-label="${escapeHtml(localeStrings.openCourseMenu)}"><span aria-hidden="true">☰</span></button>`,
 			);
-			if (effectiveLayoutArchetype === "sidebar" && !hamburgerOnlyDrawer) {
+			if (persistentOutlineLayout && !hamburgerOnlyDrawer) {
 				lines.push(
 					`<button type="button" class="praxity-sidebar-expand" data-sidebar-expand data-praxity-js-control aria-expanded="true" aria-controls="course-nav-sidebar" aria-label="${escapeHtml(localeStrings.expandSidebar)}" title="${escapeHtml(localeStrings.expandSidebar)} ( [ )">${nativeSidebarChevron("right")}</button>`,
 				);

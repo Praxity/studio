@@ -24,7 +24,7 @@ export interface NavToggleValues {
 	showA11yPill: boolean;
 }
 
-const PRESETS: Record<Exclude<NavArchetype, "custom">, NavToggleValues> = {
+const PRESETS: Record<Exclude<NavArchetype, "custom" | "steps">, NavToggleValues> = {
 	sidebar: {
 		navOutline: true,
 		navHamburgerMenu: false,
@@ -217,6 +217,6 @@ export const READING_SUPPORT_PLACEMENTS: NavToggleValues["navReadingSupportPlace
 ];
 
 export function getNavPreset(archetype: NavArchetype): NavToggleValues {
-	if (archetype === "custom") return { ...PRESETS.sidebar };
+	if (archetype === "custom" || archetype === "steps") return { ...PRESETS.sidebar };
 	return { ...PRESETS[archetype] };
 }

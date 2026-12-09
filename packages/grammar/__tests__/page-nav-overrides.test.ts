@@ -7,6 +7,7 @@ import {
 	mergePageNavToggles,
 	pageHasNavOverrides,
 } from "../src/page-nav-overrides.ts";
+import { validate } from "../src/validation/validate.ts";
 
 describe("getPageNavArchetype", () => {
 	it("returns a valid archetype from the page's nav param", () => {
@@ -14,9 +15,27 @@ describe("getPageNavArchetype", () => {
 	});
 	it("rejects custom, unknown values, and missing data", () => {
 		expect(getPageNavArchetype({ nav: "custom" })).toBeUndefined();
+		expect(getPageNavArchetype({ nav: "steps" })).toBeUndefined();
 		expect(getPageNavArchetype({ nav: "bogus" })).toBeUndefined();
 		expect(getPageNavArchetype({ nav: 3 })).toBeUndefined();
 		expect(getPageNavArchetype(undefined)).toBeUndefined();
+	});
+});
+
+describe("page nav archetype validation", () => {
+	const navErrors = (nav: string) =>
+		validate([{ id: "page-0", type: "pageBreak", data: { nav } }], "---", {
+			strictness: "normal",
+		}).errors.filter((error) => error.attribute === "nav");
+
+	it("refuses course-wide-only archetypes on a page", () => {
+		expect(navErrors("steps")).toHaveLength(1);
+		expect(navErrors("custom")).toHaveLength(1);
+	});
+
+	it("accepts the other archetypes on a page", () => {
+		expect(navErrors("minimal")).toEqual([]);
+		expect(navErrors("sidebar")).toEqual([]);
 	});
 });
 
