@@ -9,7 +9,7 @@ import { loadGrammarFixture } from "../fixtures/load-grammar-fixture";
 import { silentWav } from "../fixtures/silent-audio";
 import { test } from "../muted-test";
 import { stubFixtureDownloads } from "./global-setup";
-import { waitForHydration } from "./helpers";
+import { readTestEnv, waitForHydration } from "./helpers";
 
 const spacing =
 	"*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}p{margin-bottom:2em!important}";
@@ -573,6 +573,48 @@ for (const width of [160, 195, 240, 320])
 					});
 				});
 			}
+
+for (const width of [240, 320])
+	for (const spaced of [false, true])
+		test(`steps bar counter button fits at ${width}px spacing=${spaced}`, async ({ page }) => {
+			await page.setViewportSize({ width, height: 640 });
+			await page.goto(`${readTestEnv().url}/steps-layout/short-page.html`);
+			await waitForHydration(page);
+			if (spaced) await page.addStyleTag({ content: spacing });
+			await page.evaluate(() => document.fonts.ready);
+			const toggle = page.locator("#praxity-page-nav [data-nav-menu-toggle]");
+			await expect(toggle).toHaveText("2 of 4");
+			await expect(toggle).toHaveAccessibleName(/^2 of 4\b/);
+			const bar = await page.evaluate(() => {
+				const controls = [
+					...document.querySelectorAll<HTMLElement>(
+						"#praxity-page-nav :is(a[href], button):not([disabled])",
+					),
+				].filter((element) => element.getClientRects().length);
+				const boxes = controls.map((element) => element.getBoundingClientRect());
+				return {
+					overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+					small: controls
+						.filter((_, i) => (boxes[i]?.width ?? 0) < 44 || (boxes[i]?.height ?? 0) < 44)
+						.map((element) => element.className),
+					outside: controls
+						.filter((_, i) => (boxes[i]?.left ?? 0) < 0 || (boxes[i]?.right ?? 0) > innerWidth)
+						.map((element) => element.className),
+					overlaps: boxes.flatMap((a, i) =>
+						boxes
+							.slice(i + 1)
+							.filter(
+								(b) =>
+									Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+									Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1,
+							)
+							.map(() => controls[i]?.className),
+					),
+					count: controls.length,
+				};
+			});
+			expect(bar).toEqual({ overflow: 0, small: [], outside: [], overlaps: [], count: 3 });
+		});
 
 test("deck footer growth keeps the reading area above its controls in the same frame", async ({
 	page,

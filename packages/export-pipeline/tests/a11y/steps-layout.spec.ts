@@ -88,7 +88,7 @@ for (const [width, height] of [
 			expect(await titleTop(page)).toBeCloseTo(short, 0);
 		});
 
-		test("tabbing to Back and Next does not scroll the page", async ({ page, browserName }) => {
+		test("tabbing through the bar does not scroll the page", async ({ page, browserName }) => {
 			await open(page, "long-page");
 			await page.evaluate(() => window.scrollTo(0, 600));
 			await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(600);
@@ -96,9 +96,13 @@ for (const [width, height] of [
 			await page
 				.locator("#praxity-page-nav")
 				.evaluate((element) => (element as HTMLElement).focus({ preventScroll: true }));
-			for (const link of ["a.praxity-nav-prev", "a.praxity-nav-next"]) {
+			for (const control of [
+				...(width < 1024 ? ["#praxity-page-nav [data-nav-menu-toggle]"] : []),
+				"a.praxity-nav-prev",
+				"a.praxity-nav-next",
+			]) {
 				await page.keyboard.press(tab);
-				await expect(page.locator(link)).toBeFocused();
+				await expect(page.locator(control)).toBeFocused();
 				expect(await page.evaluate(() => window.scrollY)).toBe(600);
 			}
 		});
@@ -304,7 +308,9 @@ test("the outline sits beside the page from 1024 pixels and opens as a panel bel
 	await page.setViewportSize({ width: 1023, height: 800 });
 	await open(page, "short-page");
 	const sidebar = page.locator("#course-nav-sidebar");
-	const toggle = page.locator(".praxity-top-bar [data-nav-menu-toggle]");
+	const toggle = page.getByRole("button", { name: "2 of 4, course outline" });
+	await expect(page.locator(".praxity-top-bar [data-nav-menu-toggle]")).toHaveCount(0);
+	await expect(page.locator(".praxity-pages-position")).toBeHidden();
 	await expect(sidebar).toHaveAttribute("inert");
 	await expect(page.locator("#course-nav-sidebar [data-sidebar-collapse]")).toBeHidden();
 	expect(await sidebar.evaluate((nav) => nav.getBoundingClientRect().right)).toBeLessThanOrEqual(0);
@@ -316,9 +322,46 @@ test("the outline sits beside the page from 1024 pixels and opens as a panel bel
 	await page.setViewportSize({ width: 1024, height: 800 });
 	await expect(sidebar).not.toHaveAttribute("inert");
 	await expect(toggle).toBeHidden();
+	await expect(page.locator("#praxity-page-nav .praxity-pages-position")).toHaveText("Page 2 of 4");
+	await expect(page.locator("#praxity-page-nav .praxity-pages-position")).toBeVisible();
 	await expect(page.locator("#course-nav-sidebar [data-sidebar-collapse]")).toBeVisible();
 	await expect.poll(() => sidebar.evaluate((nav) => nav.getBoundingClientRect().right)).toBe(260);
 });
+
+for (const [width, height] of [
+	[390, 844],
+	[320, 640],
+]) {
+	test(`the "2 of 4" counter in the bar opens the outline at ${width}x${height}`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height });
+		await open(page, "short-page");
+		const toggles = page.locator("[data-nav-menu-toggle]");
+		await expect(toggles).toHaveCount(1);
+		const toggle = page.locator("#praxity-page-nav").getByRole("button", {
+			name: "2 of 4, course outline",
+		});
+		await expect(toggle).toBeVisible();
+		await expect(toggle).toHaveText("2 of 4");
+		await expect(toggle).toHaveAttribute("aria-controls", "course-nav-sidebar");
+		await expect(toggle).toHaveAttribute("aria-expanded", "false");
+		await expect(page.locator(".praxity-pages-position")).toBeHidden();
+		const box = await toggle.boundingBox();
+		expect(box?.height).toBeGreaterThanOrEqual(44);
+		expect(box?.width).toBeGreaterThanOrEqual(44);
+
+		await toggle.click();
+		await expect(toggle).toHaveAttribute("aria-expanded", "true");
+		const current = page.locator('#course-nav-sidebar a[aria-current="page"]');
+		await expect(current).toBeFocused();
+		await expect(current).toHaveAccessibleName(/^Short page/);
+		await page.keyboard.press("Escape");
+		await expect(toggle).toBeFocused();
+		await expect(toggle).toHaveAttribute("aria-expanded", "false");
+		await expect(page.locator("#course-nav-sidebar")).toHaveAttribute("inert");
+	});
+}
 
 async function openLessonPage(page: Page, route: string, index: number) {
 	await page.goto(`${readTestEnv().url}/${route}/index.html`);
@@ -397,6 +440,8 @@ for (const width of [767, 768, 1023]) {
 		await openLessonPage(page, "steps-lessons-no-top-bar", 0);
 		const toggle = page.locator("[data-nav-menu-toggle]");
 		await expect(toggle).toBeVisible();
+		await expect(toggle).toHaveText("1 of 2");
+		await expect(page.locator("#praxity-page-nav [data-nav-menu-toggle]")).toBeVisible();
 		await toggle.click();
 		await expect(page.locator('#course-nav-sidebar a[aria-current="page"]')).toBeFocused();
 		await page.keyboard.press("Escape");

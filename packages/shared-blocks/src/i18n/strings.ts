@@ -16,6 +16,8 @@ export interface LearnerStrings {
 	nextPageUnavailable: string;
 	previousPage: string;
 	pageOf: string;
+	stepsPosition: string;
+	stepsOutlineToggle: string;
 	moduleOf: string;
 	nextModule: string;
 	previousModule: string;
@@ -336,6 +338,8 @@ const en: LearnerStrings = {
 	nextPageUnavailable: nextPageUnavailable.en,
 	previousPage: "Previous page",
 	pageOf: "Page {current} of {total}",
+	stepsPosition: "{current} of {total}",
+	stepsOutlineToggle: "{position}, course outline",
 	moduleOf: "Module {current} of {total}",
 	nextModule: "Next Module",
 	previousModule: "Previous Module",
@@ -655,6 +659,8 @@ const fr: LearnerStrings = {
 	nextPageUnavailable: nextPageUnavailable.fr,
 	previousPage: "Page précédente",
 	pageOf: "Page {current} sur {total}",
+	stepsPosition: "{current} sur {total}",
+	stepsOutlineToggle: "{position}, plan du cours",
 	moduleOf: "Module {current} sur {total}",
 	nextModule: "Module suivant",
 	previousModule: "Module précédent",
