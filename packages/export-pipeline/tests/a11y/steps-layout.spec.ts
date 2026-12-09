@@ -356,8 +356,13 @@ test.describe("folded steps outline in a two-lesson course", () => {
 				await step.evaluate((node) => ({
 					reset: getComputedStyle(node.closest("ol") as Element).counterReset,
 					increment: getComputedStyle(node).counterIncrement,
+					marker: getComputedStyle(node, "::before").content,
 				})),
-			).toEqual({ reset: "praxity-step 0", increment: "praxity-step 1" });
+			).toEqual({
+				reset: "praxity-step 0",
+				increment: "praxity-step 1",
+				marker: expect.stringMatching(/^counter\(praxity-step\)/),
+			});
 		}
 		await expect(steps.nth(1)).toHaveAttribute("aria-current", "page");
 	});

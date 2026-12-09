@@ -375,7 +375,7 @@ h2.praxity-page-title {
 	min-height: 0;
 }
 
-@media (width < 64rem) {
+@media not all and (min-width: 64rem) {
 	.praxity-layout-steps .praxity-layout-wrapper {
 		display: flex;
 		flex-direction: column;
@@ -1140,19 +1140,21 @@ body.praxity-layout-steps .praxity-top-bar .praxity-sidebar-expand {
 	display: none;
 }
 
-@media (min-width: 768px) and (width < 64rem) {
-	html.praxity-js
-		body.praxity-layout-steps
-		:is(.praxity-native-menu-toggle, .praxity-native-menu-close) {
-		display: inline-flex;
-	}
+@media not all and (min-width: 64rem) {
+	@media (min-width: 768px) {
+		html.praxity-js
+			body.praxity-layout-steps
+			:is(.praxity-native-menu-toggle, .praxity-native-menu-close) {
+			display: inline-flex;
+		}
 
-	html.praxity-js body.praxity-layout-steps .praxity-mobile-top-bar {
-		display: block;
-	}
+		html.praxity-js body.praxity-layout-steps .praxity-mobile-top-bar {
+			display: block;
+		}
 
-	body.praxity-layout-steps .praxity-native-outline .praxity-sidebar-collapse {
-		display: none;
+		body.praxity-layout-steps .praxity-native-outline .praxity-sidebar-collapse {
+			display: none;
+		}
 	}
 }
 

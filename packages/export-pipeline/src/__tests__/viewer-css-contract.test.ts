@@ -557,15 +557,31 @@ describe("viewer stylesheet ownership", () => {
 		}
 	});
 
+	it("keeps media queries to Level 3 syntax so Safari before 16.4 parses them", () => {
+		for (const [name, css] of [
+			["global.css", globalCss],
+			["viewer-shell.css", viewerCss],
+			["shared-blocks.css", blocksCss],
+		]) {
+			const preludes = [...css.matchAll(/@media([^{]*)\{/g)].map((match) => match[1]);
+			expect(
+				preludes.filter((prelude) => /[<>]/.test(prelude ?? "")),
+				name,
+			).toEqual([]);
+		}
+		expect(blocksCss + viewerCss).toMatch(/@container[^{]*[<>]/);
+	});
+
 	it("splits the steps outline at 64rem with no viewport width left uncovered", () => {
 		for (const css of [globalCss, viewerCss]) expect(css).not.toMatch(/63\.9\d*rem/);
-		expect(mediaContents(viewerCss, "(width < 64rem)")).toContain(
+		const below = "not all and (min-width: 64rem)";
+		expect(mediaContents(viewerCss, below)).toContain(
 			".praxity-layout-steps .praxity-layout-wrapper",
 		);
-		expect(mediaContents(globalCss, "(width < 64rem)")).toContain(
+		expect(mediaContents(globalCss, below)).toContain(
 			"body.praxity-layout-steps .praxity-layout-wrapper",
 		);
-		const drawer = mediaContents(viewerCss, "(min-width: 768px) and (width < 64rem)");
+		const drawer = mediaContents(mediaContents(viewerCss, below), "(min-width: 768px)");
 		expect(drawer).toContain(".praxity-native-menu-toggle");
 		expect(drawer).toContain(".praxity-mobile-top-bar");
 		expect(mediaContents(viewerCss, "(min-width: 64rem)")).toContain(

@@ -9,6 +9,19 @@ import { afterEach, assert, beforeEach, describe, expect, it, vi } from "vitest"
 
 const locationDescriptor = Object.getOwnPropertyDescriptor(window, "location");
 
+function viewportWidth(width: number) {
+	return vi.fn((query: string) => {
+		const floor = /\(\s*(?:min-width\s*:|width\s*>=)\s*([\d.]+)(px|rem)\s*\)/.exec(query);
+		const pixels = floor ? Number(floor[1]) * (floor[2] === "rem" ? 16 : 1) : Number.NaN;
+		return {
+			matches: !query.startsWith("not") && pixels <= width,
+			media: query,
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+		};
+	});
+}
+
 describe("native navigation island", () => {
 	it.each(["provider", "pagehide", "dispose"] as const)(
 		"%s revokes an old floating-outline frame",
@@ -394,12 +407,7 @@ describe("native navigation island", () => {
 		document.body.className = "praxity-layout-sidebar praxity-layout-steps";
 		Object.defineProperty(window, "matchMedia", {
 			configurable: true,
-			value: vi.fn((query: string) => ({
-				matches: query === "(width >= 64rem)",
-				media: query,
-				addEventListener: vi.fn(),
-				removeEventListener: vi.fn(),
-			})),
+			value: viewportWidth(1280),
 		});
 		const denied = () => {
 			throw new DOMException("The operation is insecure.", "SecurityError");
@@ -433,12 +441,7 @@ describe("native navigation island", () => {
 		document.body.className = "praxity-layout-sidebar praxity-layout-steps";
 		Object.defineProperty(window, "matchMedia", {
 			configurable: true,
-			value: vi.fn((query: string) => ({
-				matches: query === "(width >= 64rem)",
-				media: query,
-				addEventListener: vi.fn(),
-				removeEventListener: vi.fn(),
-			})),
+			value: viewportWidth(1280),
 		});
 		const sidebar = document.getElementById("course-nav-sidebar");
 		const fold = document.querySelector<HTMLButtonElement>("[data-sidebar-collapse]");
@@ -473,12 +476,7 @@ describe("native navigation island", () => {
 		localStorage.setItem("praxity-sidebar-Course", "collapsed");
 		Object.defineProperty(window, "matchMedia", {
 			configurable: true,
-			value: vi.fn((query: string) => ({
-				matches: query === "(min-width: 768px)",
-				media: query,
-				addEventListener: vi.fn(),
-				removeEventListener: vi.fn(),
-			})),
+			value: viewportWidth(900),
 		});
 		await import("../../template/src/islands/island-nav");
 		const sidebar = document.getElementById("course-nav-sidebar");

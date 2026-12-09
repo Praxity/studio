@@ -334,7 +334,7 @@ function initializeMenu(): void {
 		title: button?.getAttribute("title") ?? "",
 	}));
 	const currentLink = sidebar.querySelector<HTMLElement>('[aria-current="page"]');
-	const desktop = window.matchMedia(steps ? "(width >= 64rem)" : "(min-width: 768px)");
+	const desktop = window.matchMedia(steps ? "(min-width: 64rem)" : "(min-width: 768px)");
 	const background = Array.from(
 		document.querySelectorAll<HTMLElement>(
 			".praxity-skip-link,#main-content,.praxity-top-bar-fallback,.praxity-page-nav-fallback,.praxity-a11y-dock",
