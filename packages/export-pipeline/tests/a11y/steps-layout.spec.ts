@@ -88,7 +88,7 @@ for (const [width, height] of [
 			expect(await titleTop(page)).toBeCloseTo(short, 0);
 		});
 
-		test("tabbing to Back and Next does not scroll the page", async ({ page, browserName }) => {
+		test("tabbing through the bar does not scroll the page", async ({ page, browserName }) => {
 			await open(page, "long-page");
 			await page.evaluate(() => window.scrollTo(0, 600));
 			await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(600);
@@ -96,9 +96,13 @@ for (const [width, height] of [
 			await page
 				.locator("#praxity-page-nav")
 				.evaluate((element) => (element as HTMLElement).focus({ preventScroll: true }));
-			for (const link of ["a.praxity-nav-prev", "a.praxity-nav-next"]) {
+			for (const control of [
+				...(width < 1024 ? ["#praxity-page-nav [data-nav-menu-toggle]"] : []),
+				"a.praxity-nav-prev",
+				"a.praxity-nav-next",
+			]) {
 				await page.keyboard.press(tab);
-				await expect(page.locator(link)).toBeFocused();
+				await expect(page.locator(control)).toBeFocused();
 				expect(await page.evaluate(() => window.scrollY)).toBe(600);
 			}
 		});
