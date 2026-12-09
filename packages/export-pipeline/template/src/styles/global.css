@@ -406,7 +406,13 @@ html.praxity-js body.praxity-layout-steps #praxity-page-nav {
 }
 
 :where(html.praxity-js body.praxity-layout-steps #main-content *) {
-	scroll-margin-block-end: calc(var(--praxity-page-nav-clearance, 0px) + 2rem + 3px);
+	scroll-margin-block-end: calc(
+		var(--praxity-page-nav-clearance, 0px) +
+		2rem +
+		3px +
+		var(--focus-width) +
+		var(--focus-offset)
+	);
 }
 
 html.praxity-js body.praxity-layout-steps #praxity-page-nav::before,
