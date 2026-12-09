@@ -421,46 +421,81 @@ for (const locale of ["en", "fr"] as const) {
 		});
 
 		if (locale === "en")
-			test("bottom-bar collapsed toolbar stays on one row", async ({ page }) => {
-				await server.close();
-				await writeFile(
-					join(projectDir, "course.yaml"),
-					courseManifest.replace("navArchetype: sidebar", "navArchetype: bottomBar"),
-				);
-				await startServer();
-				await page.goto(url);
-				await expect(page.locator("body")).toHaveClass(/praxity-layout-bottombar/);
-				await expectOneRow(page, ".prx-review-header button, .prx-review-header a");
-				const shots = process.env.PRAXITY_C12_PANEL_SCREENSHOTS;
-				if (shots)
-					await page.screenshot({ path: join(shots, "3-collapsed-bottombar-1280-light-en.png") });
-			});
-
-		if (locale === "en")
-			test("steps collapsed toolbar leaves Previous and Next clear", async ({ page }) => {
-				await server.close();
-				await writeFile(
-					join(projectDir, "course.yaml"),
-					courseManifest.replace("navArchetype: sidebar", "navArchetype: steps"),
-				);
-				await startServer();
-				for (const [width, height] of [
-					[1280, 800],
-					[390, 844],
-				] as const) {
-					await page.setViewportSize({ width, height });
-					await page.goto(url);
-					await expect(page.locator("body")).toHaveClass(/praxity-layout-steps/);
-					const toolbar = page.locator(".prx-review-sidebar--local.prx-review-sidebar--collapsed");
-					const bar = page.locator("#praxity-page-nav");
-					await expect(toolbar).toBeVisible();
-					await expect(bar.locator("a.praxity-nav-next")).toBeVisible();
-					const barBox = await bar.boundingBox();
-					const toolbarBox = await toolbar.boundingBox();
-					if (!barBox || !toolbarBox) throw new Error("Missing review geometry");
-					expect(barBox.y + barBox.height).toBeLessThanOrEqual(toolbarBox.y + 1);
-					expect(toolbarBox.y + toolbarBox.height).toBeCloseTo(height, 0);
-				}
-			});
+			for (const archetype of ["bottomBar", "steps"] as const)
+				test(`${archetype} collapsed toolbar sits above a bar that stays where learners see it`, async ({
+					page,
+				}) => {
+					await server.close();
+					await writeFile(
+						join(projectDir, "course.yaml"),
+						courseManifest.replace("navArchetype: sidebar", `navArchetype: ${archetype}`),
+					);
+					await startServer();
+					const learner = await runPraxityCli(["studio", projectDir, "--no-open"], {
+						appVersion: "test",
+						exportAssetsDir: assetsDir,
+					});
+					expect(learner.exitCode, learner.stderr).toBe(0);
+					if (!learner.studioServer) throw new Error(learner.stderr);
+					const learnerServer = learner.studioServer;
+					try {
+						const learnerUrl = (await fetch(learnerServer.readyUrl)).url;
+						const bar = page.locator("#praxity-page-nav");
+						const toolbar = page.locator(
+							".prx-review-sidebar--local.prx-review-sidebar--collapsed",
+						);
+						for (const [width, height] of [
+							[1280, 800],
+							[390, 844],
+							[320, 640],
+						] as const) {
+							await page.setViewportSize({ width, height });
+							await page.goto(learnerUrl);
+							await expect(page.locator(".prx-review-sidebar")).toHaveCount(0);
+							await expect(bar).toBeVisible();
+							const learnerBar = await bar.boundingBox();
+							await page.goto(url);
+							await expect(toolbar).toBeVisible();
+							await expect
+								.poll(() =>
+									page.evaluate(() =>
+										Number.parseFloat(
+											getComputedStyle(document.documentElement).getPropertyValue(
+												"--prx-review-toolbar-space",
+											),
+										),
+									),
+								)
+								.toBeGreaterThan(0);
+							await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+							const barBox = await bar.boundingBox();
+							const toolbarBox = await toolbar.boundingBox();
+							if (!learnerBar || !barBox || !toolbarBox) throw new Error("Missing review geometry");
+							for (const key of ["x", "y", "width", "height"] as const)
+								expect(barBox[key]).toBeCloseTo(learnerBar[key], 0);
+							expect(barBox.y + barBox.height).toBeCloseTo(height, 0);
+							expect(toolbarBox.y + toolbarBox.height).toBeLessThanOrEqual(barBox.y);
+							const overlayEnd = await page.evaluate(() =>
+								Number.parseFloat(
+									getComputedStyle(document.documentElement).getPropertyValue(
+										"--praxity-scroll-overlay-end",
+									),
+								),
+							);
+							expect(barBox.height + overlayEnd).toBeGreaterThanOrEqual(height - toolbarBox.y);
+							expect(toolbarBox.x).toBeCloseTo(barBox.x + 16, 0);
+							expect(toolbarBox.x + toolbarBox.width).toBeLessThanOrEqual(width);
+							if (width === 1280)
+								await expectOneRow(page, ".prx-review-header button, .prx-review-header a");
+						}
+						const shots = process.env.PRAXITY_C12_PANEL_SCREENSHOTS;
+						if (shots)
+							await page.screenshot({
+								path: join(shots, `3-collapsed-${archetype.toLowerCase()}-320-light-en.png`),
+							});
+					} finally {
+						await learnerServer.close();
+					}
+				});
 	});
 }

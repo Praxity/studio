@@ -1258,6 +1258,8 @@
 				if (anchors && !isDeck) {
 					layoutObserver.observe(header);
 					layoutObserver.observe(sidebar);
+					var pageNav = document.getElementById("praxity-page-nav");
+					if (pageNav) layoutObserver.observe(pageNav);
 				}
 				layoutRoot = root;
 				layoutInlineSize = undefined;
@@ -1480,12 +1482,7 @@
 		if (overlay) {
 			if (typeof ResizeObserver === "function")
 				layoutObserver = new ResizeObserver((entries = []) => {
-					if (anchors && !isDeck) {
-						document.documentElement.style.setProperty(
-							"--prx-review-toolbar-space",
-							`${Math.max(header.getBoundingClientRect().height + 32, collapsed ? sidebar.getBoundingClientRect().height : 0)}px`,
-						);
-					}
+					reserveToolbarSpace();
 					var entry = entries.find((entry) => entry.target === layoutRoot);
 					if (entry) {
 						var inlineSize = entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
@@ -1501,7 +1498,23 @@
 				resolutionVersion++;
 				scheduleMarkers();
 			}
+			function reserveToolbarSpace() {
+				if (!anchors || isDeck) return;
+				var style = document.documentElement.style;
+				var pageNav = document.getElementById("praxity-page-nav");
+				var bar =
+					pageNav && ["fixed", "sticky"].includes(getComputedStyle(pageNav).position)
+						? pageNav.getBoundingClientRect()
+						: null;
+				style.setProperty(
+					"--prx-review-toolbar-space",
+					`${header.getBoundingClientRect().height + 32}px`,
+				);
+				style.setProperty("--prx-review-page-nav-height", `${bar ? bar.height : 0}px`);
+				style.setProperty("--prx-review-page-nav-start", `${bar ? bar.left : 0}px`);
+			}
 			function viewportResize() {
+				reserveToolbarSpace();
 				if (innerWidth !== viewportWidth) {
 					viewportWidth = innerWidth;
 					invalidateMarkers();

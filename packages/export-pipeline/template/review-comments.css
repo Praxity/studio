@@ -43,8 +43,15 @@ body:has(> .prx-review-sidebar--local.prx-review-sidebar--collapsed) > .praxity-
 body:is(.praxity-layout-bottombar, .praxity-layout-steps):has(
 		> .prx-review-sidebar--local.prx-review-sidebar--collapsed
 	)
-	#praxity-page-nav {
-	bottom: var(--praxity-scroll-overlay-end, 0px);
+	> .praxity-layout-wrapper {
+	padding-block-end: 0;
+}
+
+body:is(.praxity-layout-bottombar, .praxity-layout-steps):has(
+		> .prx-review-sidebar--local.prx-review-sidebar--collapsed
+	)
+	#main-content {
+	margin-block-end: var(--praxity-scroll-overlay-end, 0px);
 }
 
 @media (min-width: 1024px) {
@@ -59,24 +66,13 @@ body:is(.praxity-layout-bottombar, .praxity-layout-steps):has(
 	}
 }
 
-@media (height > 20rem) {
+@media not all and (max-height: 20rem) {
 	body:is(.praxity-layout-bottombar, .praxity-layout-steps)
 		> .prx-review-sidebar--local.prx-review-sidebar--collapsed {
-		box-sizing: border-box;
-		right: 0;
-		bottom: 0;
-		align-items: flex-end;
-		width: 100%;
-		max-width: none;
-		padding: 16px;
-		background: var(--praxity-color-background, #fff);
-		border-top: 1px solid var(--praxity-color-border, #d8dee4);
-	}
-
-	body:is(.praxity-layout-bottombar, .praxity-layout-steps)
-		> .prx-review-sidebar--local.prx-review-sidebar--collapsed
-		> .prx-review-header {
-		max-width: 100%;
+		right: auto;
+		bottom: calc(var(--prx-review-page-nav-height, 0px) + 16px);
+		left: calc(var(--prx-review-page-nav-start, 0px) + 16px);
+		max-width: calc(100% - var(--prx-review-page-nav-start, 0px) - 32px);
 	}
 }
 
