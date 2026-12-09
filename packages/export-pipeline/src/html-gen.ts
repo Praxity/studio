@@ -219,6 +219,7 @@ type NavToggleConfig = {
 
 export interface CourseConfig {
 	courseHomeUrl?: string;
+	reviewMode?: boolean;
 	deckDesign?: DeckDesign;
 	moduleDeck?: ModuleDeckOptions;
 	id: string;
@@ -502,6 +503,7 @@ function renderBlockHtml(
 		defaultSlideTransition?: "none" | "fade" | "slide" | "zoom";
 		enabledIslands?: ReadonlySet<IslandName>;
 		hiddenBlockIds?: ReadonlySet<string>;
+		answerKeys?: boolean;
 	},
 ): string {
 	const layoutMode = options?.suppressLayoutMode
@@ -553,6 +555,7 @@ function renderBlockHtml(
 		blockIndex: options?.blockIndex,
 		selfCheckContextPending: options?.selfCheckContextPending,
 		strings,
+		answerKeys: options?.answerKeys,
 	});
 }
 
@@ -1231,6 +1234,7 @@ export function renderPageFragments(
 			defaultSlideTransition: config.slideTransition,
 			enabledIslands: islandsNeeded,
 			hiddenBlockIds,
+			answerKeys: config.reviewMode,
 		});
 		fragments.push({
 			id: block.id,

@@ -24,6 +24,25 @@ export function optionFeedbackHtml(
 	return result ? blocksToText(data.feedback?.[result]) : inlineMarkdown(option.feedback ?? "");
 }
 
+export function optionFeedbackRepeats(
+	feedbackOptionIds: { correct?: string; incorrect?: string } | undefined,
+	options: ChoiceResponse["options"],
+	result: "correct" | "incorrect",
+	feedback: string,
+	reviewedIds: ReadonlySet<string>,
+): boolean {
+	return (
+		reviewedIds.has(feedbackOptionIds?.[result] ?? "") ||
+		options.some(
+			(option) =>
+				reviewedIds.has(option.id) &&
+				Boolean(option.feedback) &&
+				htmlToPlainText(sanitizeHtml(inlineMarkdown(option.feedback ?? ""))) ===
+					htmlToPlainText(feedback),
+		)
+	);
+}
+
 export function proseMirrorToText(nodes: unknown[]): string {
 	return nodes
 		.map((n) => {

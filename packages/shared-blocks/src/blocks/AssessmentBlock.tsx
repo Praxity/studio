@@ -31,6 +31,7 @@ import { IconCheck, IconQuestionMark, IconX } from "@tabler/icons-react";
 import {
 	blocksToText,
 	optionFeedbackHtml,
+	optionFeedbackRepeats,
 	optionLabelHtml,
 	prepareAssessmentContent,
 	prepareAssessmentDescriptionHtml,
@@ -70,7 +71,6 @@ import { assessmentAttemptsLabel, assessmentPointsLabel } from "../i18n/assessme
 import { useLocale } from "../i18n/locale-context";
 import { getChoiceRecoveryStrings, interpolate } from "../i18n/strings";
 import { useStrings } from "../i18n/use-strings";
-import { inlineMarkdown } from "../inline-markdown";
 import { isJournal, journalSavedDate, readJournalSavedAt } from "../journal";
 import {
 	readLearnerBlockSaveResult,
@@ -2684,14 +2684,13 @@ export function PreviewAssessmentBlock({
 		: correctFeedback || incorrectFeedback;
 	const feedbackHtml =
 		assessmentType === "choice" &&
-		(reviewedChoiceIds.has(feedbackOptionIds?.[isCorrectAnswer ? "correct" : "incorrect"] ?? "") ||
-			(response as ChoiceResponse).options.some(
-				(option) =>
-					reviewedChoiceIds.has(option.id) &&
-					option.feedback &&
-					htmlToPlainText(sanitizeHtml(inlineMarkdown(option.feedback))) ===
-						htmlToPlainText(overallFeedback),
-			))
+		optionFeedbackRepeats(
+			feedbackOptionIds,
+			(response as ChoiceResponse).options,
+			isCorrectAnswer ? "correct" : "incorrect",
+			overallFeedback,
+			reviewedChoiceIds,
+		)
 			? ""
 			: overallFeedback;
 	const feedbackMarkup = useMemo(

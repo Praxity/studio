@@ -52,6 +52,7 @@ import {
 import { generateHtmlPages } from "./html-pages.ts";
 import type { ModuleDeckOptions } from "./module-deck";
 import { optimizeResolvedImages } from "./optimize-resolved-images.ts";
+import { deployAnswerKeys, hasAnswerKeys } from "./patterns/choice/answer-key.ts";
 import { preparePageCompiler } from "./preview/compile-page.ts";
 import { createCourseContext, isDesktopExportInput } from "./preview/course-context.ts";
 import { preparePublishedImages } from "./published-images.ts";
@@ -1048,6 +1049,7 @@ async function compileCourseArtifact(
 
 		const htmlConfig: Parameters<typeof generateHtmlPages>[0] = {
 			courseHomeUrl: normalizedCourse.courseHomeUrl,
+			reviewMode: normalizedCourse.reviewMode,
 			id: normalizedCourse.id,
 			moduleDeck: normalizedCourse.moduleDeck,
 			deckDesign: normalizedCourse.deckDesign,
@@ -1261,11 +1263,14 @@ async function compileCourseArtifact(
 	}
 }
 
+type DeploymentHead = string | ((filePath: string, answerKeys: boolean) => string);
+
 function withDeploymentHead(
 	filePath: string,
 	html: string,
-	head: string | ((filePath: string) => string),
+	head: DeploymentHead,
 	courseHomeUrl?: string | null,
+	answerKeys = false,
 ): string | null {
 	const slot = html.indexOf(DEPLOYMENT_HEAD_MARKER);
 	if (slot === -1) return null;
@@ -1274,7 +1279,7 @@ function withDeploymentHead(
 	}
 	const deployed = html.replace(
 		DEPLOYMENT_HEAD_MARKER,
-		typeof head === "string" ? head : head(filePath),
+		typeof head === "string" ? head : head(filePath, answerKeys),
 	);
 	if (courseHomeUrl === undefined) return deployed;
 	const escaped = escapeHtml(courseHomeUrl ?? DEFAULT_COURSE_HOME_URL);
@@ -1287,19 +1292,20 @@ function withDeploymentHead(
 
 async function fillDeploymentHead(
 	distDir: string,
-	head: string | ((filePath: string) => string),
+	head: DeploymentHead,
 	minimumPages: number,
-	courseHomeUrl?: string | null,
+	courseHomeUrl: string | null | undefined,
+	review: boolean,
 ): Promise<void> {
 	let filled = 0;
 	for (const filePath of await enumerateFiles(distDir)) {
 		if (!filePath.endsWith(".html")) continue;
 		const absolutePath = path.join(distDir, filePath);
-		const html = await fs.readFile(absolutePath, "utf-8");
-		const deployed = withDeploymentHead(filePath, html, head, courseHomeUrl);
-		if (deployed === null) continue;
-		await fs.writeFile(absolutePath, deployed);
-		filled += 1;
+		const source = await fs.readFile(absolutePath, "utf-8");
+		const html = deployAnswerKeys(source, review);
+		const deployed = withDeploymentHead(filePath, html, head, courseHomeUrl, hasAnswerKeys(source));
+		if (deployed !== null) filled += 1;
+		if ((deployed ?? html) !== source) await fs.writeFile(absolutePath, deployed ?? html);
 	}
 	if (filled < minimumPages) {
 		throw new Error(
@@ -1317,7 +1323,7 @@ async function applyDeploymentTarget(
 		throw new Error("Review mode is available only for standalone HTML deployments.");
 	}
 
-	let reviewHead: ((filePath: string) => string) | null = null;
+	let reviewHead: ((filePath: string, answerKeys: boolean) => string) | null = null;
 	if (target.reviewMode) {
 		if (!artifact.reviewAssets) {
 			throw new Error("Missing review assets for course deployment.");
@@ -1341,9 +1347,9 @@ async function applyDeploymentTarget(
 		const pageIds = new Map<string, string>(
 			artifact.manifest.pages.map((page) => [`${page.slug}.html`, page.id] as const),
 		);
-		reviewHead = (filePath) => {
+		reviewHead = (filePath, answerKeys) => {
 			const pageId = pageIds.get(filePath) ?? path.basename(filePath, ".html");
-			return `<link rel="stylesheet" href="review-comments.css?v=${cssVersion}" />\n<script defer src="review-comments.js?v=${jsVersion}" data-praxity-review-comments="true" data-review-page-id="${escapeHtml(pageId)}" data-review-locale="${locale}" data-review-expires-at="${escapeHtml(expiresAt)}"></script>`;
+			return `<link rel="stylesheet" href="review-comments.css?v=${cssVersion}" />\n<script defer src="review-comments.js?v=${jsVersion}" data-praxity-review-comments="true" data-review-page-id="${escapeHtml(pageId)}" data-review-locale="${locale}" data-review-expires-at="${escapeHtml(expiresAt)}"${answerKeys ? ' data-review-answers="true"' : ""}></script>`;
 		};
 	}
 	const hostName = target.format === "html" ? "standalone" : target.format;
@@ -1380,13 +1386,16 @@ async function applyDeploymentTarget(
 	].join("\n");
 	await fillDeploymentHead(
 		distDir,
-		reviewHead ? (filePath) => `${hostHead}\n${reviewHead(filePath)}` : hostHead,
+		reviewHead
+			? (filePath, answerKeys) => `${hostHead}\n${reviewHead(filePath, answerKeys)}`
+			: hostHead,
 		contentDocumentCount(artifact),
 		artifact.course.courseHomeUrl === undefined
 			? undefined
 			: target.format === "html"
 				? artifact.course.courseHomeUrl
 				: null,
+		reviewHead !== null,
 	);
 }
 
@@ -1480,18 +1489,19 @@ async function createCoursePreviewDeployment(
 	let filled = 0;
 	for (const file of artifact.manifest.files) {
 		if (file.path.endsWith(".html")) {
-			const content = await readFile(path.join(rootPath, file.path));
+			const source = (await readFile(path.join(rootPath, file.path))).toString("utf8");
+			const html = deployAnswerKeys(source, false);
 			const deployed = withDeploymentHead(
 				file.path,
-				content.toString("utf8"),
+				html,
 				deploymentHead,
 				artifact.course.courseHomeUrl === undefined ? undefined : null,
 			);
-			if (deployed !== null) {
-				const bytes = Buffer.from(deployed, "utf8");
+			if (deployed !== null) filled += 1;
+			if (deployed !== null || html !== source) {
+				const bytes = Buffer.from(deployed ?? html, "utf8");
 				overlayFiles.set(file.path, bytes);
 				manifestFiles.push(createCourseArtifactFile(file.path, bytes));
-				filled += 1;
 				continue;
 			}
 		}
