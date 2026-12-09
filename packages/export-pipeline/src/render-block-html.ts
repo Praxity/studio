@@ -71,6 +71,7 @@ import { assessmentGroupHasProgress } from "@praxity/shared-blocks/viewer/assess
 import { strings as retrievalSheetPatternStrings } from "learning-patterns/patterns/retrieval-sheet/strings.js";
 import { strings as selfCheckPatternStrings } from "learning-patterns/patterns/self-check/strings.js";
 import { codeTokenCss, highlightCode } from "./code-highlighting.ts";
+import { renderAnswerKey } from "./patterns/choice/answer-key.ts";
 import { renderChoice } from "./patterns/choice/render.ts";
 import {
 	type LessonHeading,
@@ -334,6 +335,10 @@ export interface RenderBlockHtmlOptions {
 	siblingBlocks?: readonly PraxityBlock[];
 	blockIndex?: number;
 	strings?: Partial<RenderBlockHtmlStrings>;
+}
+
+function optionFallbackLabel(strings: RenderBlockHtmlStrings, index: number): string {
+	return formatIndexedLabel(strings.optionLabel || DEFAULT_RENDER_STRINGS.optionLabel, index + 1);
 }
 
 function formatIndexedLabel(template: string, index: number): string {
@@ -1551,7 +1556,7 @@ function renderAssessment(
 		required,
 		dontKnowLabel: strings.dontKnow,
 		fallbackLabels: Array.from({ length: (data.response.options ?? []).length + 1 }, (_, index) =>
-			formatIndexedLabel(strings.optionLabel || DEFAULT_RENDER_STRINGS.optionLabel, index + 1),
+			optionFallbackLabel(strings, index),
 		),
 		needsScript: escapeHtml(
 			strings.assessmentNeedsScript || DEFAULT_RENDER_STRINGS.assessmentNeedsScript,
@@ -2147,5 +2152,9 @@ export function renderBlockHtml(block: PraxityBlock, options: RenderBlockHtmlOpt
 		attrs.push(`data-block-json='${escapeJsonForHtml(dataJson)}'`);
 	}
 
-	return `<div ${attrs.join(" ")}>${semantic}</div>`;
+	const answerKey =
+		safeBlock.type === "assessment"
+			? renderAnswerKey(safeBlock, sourceLocale, (index) => optionFallbackLabel(strings, index))
+			: "";
+	return `<div ${attrs.join(" ")}>${semantic}</div>${answerKey}`;
 }

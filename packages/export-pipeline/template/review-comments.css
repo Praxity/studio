@@ -1013,3 +1013,54 @@ html[data-praxity-mode="dark"] {
 		display: none;
 	}
 }
+
+.prx-answer-key {
+	margin-block: 0.75rem 1.5rem;
+	padding: 0.75rem 1rem;
+	color: var(--praxity-color-text, #212529);
+	background: var(--praxity-color-surface, #f6f8fa);
+	border: 1px solid var(--praxity-color-border, #d8dee4);
+	border-inline-start-width: 4px;
+	border-radius: 6px;
+}
+
+.prx-answer-key-title {
+	margin: 0 0 0.5rem;
+	font-weight: 600;
+}
+
+.prx-answer-key-options {
+	margin: 0;
+	padding-inline-start: 1.25rem;
+}
+
+.prx-answer-key-options > li + li,
+.prx-answer-key-overall + .prx-answer-key-overall {
+	margin-block-start: 0.5rem;
+}
+
+.prx-answer-key-options + .prx-answer-key-overall {
+	margin-block-start: 0.75rem;
+}
+
+.prx-answer-key-feedback > :first-child {
+	margin-block-start: 0.25rem;
+}
+
+.prx-answer-key-feedback > :last-child {
+	margin-block-end: 0;
+}
+
+@supports (forced-color-adjust: auto) {
+	@media (forced-colors: active) {
+		.prx-answer-key {
+			color: CanvasText;
+			background: Canvas;
+			border-color: CanvasText;
+		}
+	}
+}
+
+html.prx-review-answers .praxity-block:not([hidden]) + .prx-answer-key {
+	display: block;
+}
