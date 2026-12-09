@@ -912,6 +912,40 @@ describe("generateHtmlPage", () => {
 		expect(parseShellConfigFromHtml(html)).toMatchObject({ enableJsNav: true });
 	});
 
+	it("renders no progress bar on a steps page, leaving scroll position to the bar's line", () => {
+		for (const [navigationStyle, progressBars] of [
+			["steps", 0],
+			["sidebar", 2],
+		] as const) {
+			const config = makeConfig({
+				totalPages: 3,
+				navigationStyle,
+				navToggles: { navScrollProgress: true },
+				pages: [
+					{ id: "page-1", title: "One", blocks: [] },
+					{ id: "page-2", title: "Two", blocks: [] },
+					{ id: "page-3", title: "Three", blocks: [] },
+				],
+			});
+			const document = new JSDOM(
+				generateHtmlPage({
+					config,
+					page: config.pages[1],
+					index: 1,
+					currentSlug: "page-2",
+					slugList: makeSlugList(config),
+					slugMap: makeSlugMap(config),
+					islandAssets: testIslandAssets,
+				}),
+			).window.document;
+			expect(
+				document.querySelectorAll('[role="progressbar"]:not(#praxity-embed-nav *)'),
+				navigationStyle,
+			).toHaveLength(progressBars);
+			expect(document.querySelector("#praxity-page-nav[data-island='nav']")).not.toBeNull();
+		}
+	});
+
 	it("makes the steps bar's page counter the only outline button", () => {
 		const titles = ["One", "Two", "Three", "Four", "Five", "Six"];
 		const render = (overrides: Partial<CourseConfig>) => {

@@ -2410,12 +2410,18 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		lines.push("</div></nav>");
 	}
 	lines.push("</div>");
-	if (pagesPresentation && pageRole === "content" && pageNavToggles.navProgressStyle !== "none") {
+	const stepsLayout = effectiveLayoutArchetype === "steps";
+	if (
+		pagesPresentation &&
+		!stepsLayout &&
+		pageRole === "content" &&
+		pageNavToggles.navProgressStyle !== "none"
+	) {
 		lines.push(
 			`<section aria-label="${escapeHtml(localeStrings.courseProgress)}"><div class="praxity-pages-progress" role="progressbar" aria-label="${escapeHtml(localeStrings.courseProgress)}" aria-valuemin="0" aria-valuemax="${progressTotal}" aria-valuenow="${progressCurrent}"><div style="width:${Math.min(100, (progressCurrent / Math.max(1, progressTotal)) * 100)}%"></div></div></section>`,
 		);
 	}
-	if (nativeNav && pageNavToggles.navScrollProgress === true) {
+	if (nativeNav && !stepsLayout && pageNavToggles.navScrollProgress === true) {
 		lines.push(
 			`<div class="praxity-scroll-progress" data-native-scroll-progress role="progressbar" aria-label="${escapeHtml(localeStrings.pageScrollProgress)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="praxity-scroll-progress-fill" data-native-scroll-progress-fill></div></div>`,
 		);
