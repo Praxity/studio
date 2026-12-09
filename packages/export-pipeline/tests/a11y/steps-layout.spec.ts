@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expectForcedEmulationInert, forcedPalette } from "../focus-assertions";
 import { STEPS_LESSONS } from "./fixtures/steps-layout-fixture";
 import { readTestEnv, waitForHydration } from "./helpers";
 
@@ -283,12 +284,43 @@ test.describe("scroll line and fade on the bar at 1280x800", () => {
 		expect(await barPart(page, "::after", "opacity")).toBe("0");
 	});
 
+	test("Tab to a link sitting just under the fade scrolls it clear", async ({
+		page,
+		browserName,
+	}) => {
+		await open(page, "long-page");
+		await page
+			.locator("#main-content h1")
+			.first()
+			.evaluate((node) => {
+				node.setAttribute("tabindex", "-1");
+				(node as HTMLElement).focus({ preventScroll: true });
+			});
+		await page.getByRole("link", { name: "Read the agenda" }).evaluate((link) => {
+			const bar = document.querySelector("#praxity-page-nav");
+			if (!bar) throw new Error("Missing Back/Next bar");
+			window.scrollBy(
+				0,
+				link.getBoundingClientRect().bottom - bar.getBoundingClientRect().top + 12,
+			);
+		});
+		await expect(page.locator("#praxity-page-nav")).toHaveAttribute("data-more", "");
+		await expect.poll(() => barPart(page, "::after", "opacity")).toBe("1");
+		const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+		await tabTo(page, tab, "Read the agenda");
+	});
+
 	test("forced colours hide the fade and keep the line", async ({ page }) => {
 		await page.emulateMedia({ forcedColors: "active" });
 		await open(page, "long-page");
-		await expect(page.locator("#praxity-page-nav")).toHaveAttribute("data-more", "");
-		expect(await barPart(page, "::after", "display")).toBe("none");
-		expect(await barPart(page, "::before", "display")).toBe("block");
+		const bar = page.locator("#praxity-page-nav");
+		await expect(bar).toHaveAttribute("data-more", "");
+		if (!(await forcedPalette(page))) {
+			await expectForcedEmulationInert(page, [{ locator: bar, pseudo: "::after" }]);
+		} else {
+			expect(await barPart(page, "::after", "display")).toBe("none");
+			expect(await barPart(page, "::before", "display")).toBe("block");
+		}
 	});
 });
 
