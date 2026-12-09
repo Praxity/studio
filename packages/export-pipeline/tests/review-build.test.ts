@@ -6,6 +6,14 @@ import { fileURLToPath } from "node:url";
 import AdmZip from "adm-zip";
 import { JSDOM } from "jsdom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import reviewFr from "../../editor-core/src/messages/fr.json" with { type: "json" };
+import {
+	create as createThread,
+	listThreads,
+	REVIEW_LIMITS,
+	REVIEW_TEXT_RULES,
+	type ReviewPrincipal,
+} from "../../review-share/src/review";
 import { buildScormPackage, type DesktopExportInput } from "../src/build";
 import { readPackageNotice } from "../src/third-party-notices";
 import { reviewPageLayout } from "./fixtures/review-page-layout";
@@ -680,6 +688,111 @@ describe("review HTML builds", () => {
 		expect(dom.window.document.querySelector(".prx-review-footer")?.textContent).toBe(
 			"Copie de révision — expire le 5 août 2026",
 		);
+		expect(dom.window.document.querySelector(".prx-review-tools")).toBeNull();
+		dom.window.close();
+	});
+	it("names the Review tools button and its stack in French local review", async () => {
+		const reviewId = "11111111-1111-4111-8111-111111111111";
+		const reviewer: ReviewPrincipal = {
+			id: "local",
+			role: "reviewer",
+			displayName: "Réviseur",
+			provenance: "local-preview",
+		};
+		const created = await createThread(
+			{
+				schema: 1,
+				reviewId,
+				course: { namespace: null, bound: false },
+				changeSeq: 0,
+				threads: [],
+				receipts: [],
+			},
+			reviewer,
+			{
+				reviewId,
+				requestId: "22222222-2222-4222-8222-222222222222",
+				anchor: {
+					courseId: null,
+					lessonId: "lesson",
+					pageId: "page",
+					nodeId: null,
+					blockId: null,
+					revision: "revision",
+					quote: null,
+					pin: null,
+					tab: null,
+					revealPath: [],
+					cssPath: null,
+					context: { pageTitle: "Introduction", targetLabel: null },
+				},
+				body: "Note",
+			},
+			{ now: () => "2026-10-19T12:34:00.000Z", uuid: () => crypto.randomUUID() },
+		);
+		if (!created.ok) throw new Error(created.code);
+		const config = {
+			schema: 1,
+			reviewId,
+			capability: "A".repeat(43),
+			endpoint: `/api/reviews/${reviewId}`,
+			locale: "fr",
+			limits: REVIEW_LIMITS,
+			blockNames: reviewFr.pedagogyAudit.blockTypes,
+			textRules: {
+				controls: REVIEW_TEXT_RULES.bodyControls,
+				surrogates: REVIEW_TEXT_RULES.surrogates,
+			},
+			page: {
+				lessonId: "lesson",
+				pageId: "page",
+				pageIds: ["page"],
+				pageIndex: 0,
+				revision: "revision",
+			},
+		};
+		const dom = new JSDOM(
+			`<!doctype html><html><head><script type="application/json" id="praxity-review-config">${JSON.stringify(config)}</script><script data-praxity-review-comments="true"></script></head><body><main><h1>Introduction</h1></main></body></html>`,
+			{
+				url: "http://127.0.0.1:3456/lesson.html",
+				runScripts: "outside-only",
+				pretendToBeVisual: true,
+			},
+		);
+		reviewPageLayout(dom);
+		const listed = await listThreads(created.state, reviewer, {});
+		dom.window.fetch = vi.fn(
+			async () =>
+				new Response(
+					JSON.stringify({
+						ok: true,
+						...listed,
+						principal: { id: reviewer.id, role: reviewer.role },
+					}),
+				),
+		) as typeof dom.window.fetch;
+		dom.window.requestAnimationFrame = () => 1;
+		dom.window.eval(await readFile(scriptPath, "utf-8"));
+		dom.window.document.dispatchEvent(new dom.window.Event("DOMContentLoaded"));
+		const tools = dom.window.document.querySelector<HTMLButtonElement>(".prx-review-tools");
+		await vi.waitFor(() =>
+			expect(tools?.getAttribute("aria-label")).toBe(
+				"Outils de révision, commentaires ouverts\u202f: 1",
+			),
+		);
+		expect(tools?.textContent).toBe("Outils de révision1");
+		expect(tools?.getAttribute("aria-expanded")).toBe("false");
+		tools?.click();
+		expect(tools?.getAttribute("aria-expanded")).toBe("true");
+		expect(
+			Array.from(
+				dom.window.document.querySelectorAll<HTMLButtonElement>(
+					".prx-review-tools ~ button, .prx-review-tools ~ .prx-review-header-actions > button",
+				),
+				(control) => control.getAttribute("aria-label") || control.textContent,
+			),
+		).toEqual(["Développer les commentaires", "Commenter…", "Repère"]);
+		dom.window.dispatchEvent(new dom.window.Event("pagehide"));
 		dom.window.close();
 	});
 });

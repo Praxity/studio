@@ -187,7 +187,11 @@ for (const locale of ["en", "fr"] as const) {
 		async function expectOneRow(page: Page, selector: string) {
 			const tops = await page
 				.locator(selector)
-				.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top));
+				.evaluateAll((nodes) =>
+					nodes
+						.filter((node) => node.getClientRects().length)
+						.map((node) => node.getBoundingClientRect().top),
+				);
 			expect(tops.length).toBeGreaterThan(1);
 			expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
 		}
@@ -276,6 +280,11 @@ for (const locale of ["en", "fr"] as const) {
 			await page.getByRole("button", { name: copy.expand, exact: true }).click();
 			await page.locator('.prx-review-filters input[value="all"]').check();
 			await expect(page.locator(".prx-review-comment")).toHaveCount(3);
+		}
+		async function expandComments(page: Page) {
+			const tools = page.locator(".prx-review-tools");
+			if (await tools.isVisible()) await tools.click();
+			await page.getByRole("button", { name: copy.expand, exact: true }).click();
 		}
 		async function compose(page: Page, block = false) {
 			await page.getByRole("button", { name: copy.choose, exact: true }).click();
@@ -684,7 +693,7 @@ for (const locale of ["en", "fr"] as const) {
 							const collapsedPosition = await panel.evaluate(
 								(node) => getComputedStyle(node).position,
 							);
-							await page.getByRole("button", { name: copy.expand, exact: true }).click();
+							await expandComments(page);
 							await expect(panel).not.toHaveClass(/prx-review-sidebar--collapsed/);
 							await settle(page);
 							if (height === 400) {
@@ -771,7 +780,7 @@ for (const locale of ["en", "fr"] as const) {
 						expect((await rectOf(page, panelSelector)).bottom).toBeLessThanOrEqual(
 							(await rectOf(page, "#praxity-page-nav")).top + 1,
 						);
-					await page.getByRole("button", { name: copy.expand, exact: true }).click();
+					await expandComments(page);
 					await expect(panel).not.toHaveClass(/prx-review-sidebar--collapsed/);
 					await expect(panel).toHaveCSS("position", docked ? "fixed" : "static");
 					if (!docked) continue;
@@ -791,7 +800,7 @@ for (const locale of ["en", "fr"] as const) {
 				await page.setViewportSize({ width: 1024, height: 800 });
 				await openFresh(page, await middlePage(page, url));
 				const panel = page.locator(panelSelector);
-				await page.getByRole("button", { name: copy.expand, exact: true }).click();
+				await expandComments(page);
 				await expect(panel).not.toHaveClass(/prx-review-sidebar--collapsed/);
 				await expect(panel).toHaveCSS("position", "fixed");
 				await page.addStyleTag({ content: ".praxity-top-bar-fallback { min-height: 400px; }" });
@@ -814,7 +823,7 @@ for (const locale of ["en", "fr"] as const) {
 				embedUrl.searchParams.set("embed", "1");
 				await openFresh(page, embedUrl.href);
 				const panel = page.locator(panelSelector);
-				await page.getByRole("button", { name: copy.expand, exact: true }).click();
+				await expandComments(page);
 				await expect(panel).not.toHaveClass(/prx-review-sidebar--collapsed/);
 				await settle(page);
 				await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -850,7 +859,7 @@ for (const locale of ["en", "fr"] as const) {
 					const learnerBar = await rectOf(page, "#praxity-page-nav");
 					await openFresh(page, reviewUrl);
 					await toRtl();
-					await page.getByRole("button", { name: copy.expand, exact: true }).click();
+					await expandComments(page);
 					await expect(page.locator(panelSelector)).not.toHaveClass(
 						/prx-review-sidebar--collapsed/,
 					);
@@ -892,7 +901,7 @@ for (const locale of ["en", "fr"] as const) {
 				await openFresh(page, reviewUrl);
 				const panel = page.locator(panelSelector);
 				const content = panel.locator(".prx-review-content");
-				await page.getByRole("button", { name: copy.expand, exact: true }).click();
+				await expandComments(page);
 				await page.locator('.prx-review-filters input[value="all"]').check();
 				await expect(page.locator(".prx-review-comment")).toHaveCount(3);
 				await expect(panel).toHaveCSS("position", "fixed");
@@ -942,7 +951,16 @@ for (const locale of ["en", "fr"] as const) {
 				const toEnd = () =>
 					page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 				const toTop = () => page.evaluate(() => window.scrollTo(0, 0));
+				const tools = page.locator(".prx-review-tools");
 				await toEnd();
+				await tools.click();
+				await toggle.focus();
+				await toTop();
+				await page.keyboard.press("Escape");
+				await expect(tools).toHaveAttribute("aria-expanded", "false");
+				expect(await focusInView(page, "prx-review-tools")).toBe(true);
+				await toEnd();
+				await tools.click();
 				await toggle.focus();
 				await page.keyboard.press("Enter");
 				await expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -1009,6 +1027,179 @@ for (const locale of ["en", "fr"] as const) {
 					await expect(retry).toBeFocused();
 					await expect.poll(() => clearOfOverlays(retry)).toBe(true);
 				}
+			});
+
+		if (locale === "en")
+			for (const archetype of ["bottomBar", "steps"] as const)
+				test(`${archetype} folds the review controls under one Review tools button below 1024px`, async ({
+					page,
+				}) => {
+					await useLayout(archetype);
+					const reviewUrl = await middlePage(page, url);
+					const tools = page.locator(".prx-review-tools");
+					const stack = [
+						page.getByRole("button", { name: copy.expand, exact: true }),
+						page.getByRole("button", { name: copy.choose, exact: true }),
+						page.getByRole("button", { name: copy.pin, exact: true }),
+					];
+					const pinButton = page.locator(".prx-review-pin");
+					const clearOfBar = async () => {
+						const bar = await rectOf(page, "#praxity-page-nav");
+						for (const control of [tools, ...stack]) {
+							if (!(await control.isVisible())) continue;
+							const box = await control.evaluate((node) => {
+								const rect = node.getBoundingClientRect();
+								return { top: rect.top, bottom: rect.bottom };
+							});
+							expect(box.bottom <= bar.top + 0.5 || box.top >= bar.bottom - 0.5).toBe(true);
+						}
+						await expectLinksClear(page);
+					};
+					for (const [width, height] of [
+						[390, 844],
+						[320, 640],
+					] as const) {
+						await page.setViewportSize({ width, height });
+						await openFresh(page, reviewUrl);
+						await expect(page.locator(".prx-review-tools:visible")).toHaveCount(1);
+						await expect(
+							page.getByRole("button", { name: "Review tools, open comments: 2", exact: true }),
+						).toBeVisible();
+						await expect(tools.locator(".prx-review-count")).toHaveText("2");
+						await expect(tools).toHaveAttribute("aria-expanded", "false");
+						for (const control of stack) await expect(control).toBeHidden();
+						await tools.focus();
+						await page.keyboard.press("Tab");
+						expect(await page.evaluate(() => document.activeElement?.className ?? "")).not.toMatch(
+							/prx-review-(toggle|choose|pin)/,
+						);
+						await settle(page);
+						await clearOfBar();
+						await tools.click();
+						await expect(tools).toHaveAttribute("aria-expanded", "true");
+						for (const control of stack) {
+							await expect(control).toBeVisible();
+							expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+							expect(
+								(await control.evaluate((node) => (node as HTMLElement).innerText)).trim(),
+							).not.toBe("");
+						}
+						await settle(page);
+						for (const fraction of [0.5, 1]) {
+							await page.evaluate((fraction) => {
+								const root = document.documentElement;
+								window.scrollTo(0, Math.round((root.scrollHeight - root.clientHeight) * fraction));
+							}, fraction);
+							await clearOfBar();
+						}
+						await tools.click();
+						await expect(tools).toHaveAttribute("aria-expanded", "false");
+						await expect(tools).toBeFocused();
+						for (const control of stack) await expect(control).toBeHidden();
+						await tools.press("Enter");
+						await expect(tools).toHaveAttribute("aria-expanded", "true");
+						await stack[1].focus();
+						await page.keyboard.press("Escape");
+						await expect(tools).toHaveAttribute("aria-expanded", "false");
+						await expect(tools).toBeFocused();
+						for (const control of stack) await expect(control).toBeHidden();
+						await tools.click();
+						await pinButton.click();
+						await expect(pinButton).toHaveAttribute("aria-pressed", "true");
+						await tools.click();
+						await expect(tools).toHaveAttribute("aria-expanded", "false");
+						await expect(pinButton).toBeVisible();
+						await expect(stack[0]).toBeHidden();
+						await expect(stack[1]).toBeHidden();
+						await settle(page);
+						await clearOfBar();
+						await page.keyboard.press("Tab");
+						await expect(pinButton).toBeFocused();
+						await page.keyboard.press("Escape");
+						await expect(pinButton).toHaveAttribute("aria-pressed", "false");
+						await expect(pinButton).toBeHidden();
+						await expect(tools).toBeFocused();
+					}
+					await page.setViewportSize({ width: 1023, height: 800 });
+					await openFresh(page, reviewUrl);
+					await expect(page.locator(".prx-review-tools:visible")).toHaveCount(1);
+					await page.setViewportSize({ width: 1024, height: 800 });
+					await openFresh(page, reviewUrl);
+					await expect(page.locator(".prx-review-tools:visible")).toHaveCount(0);
+					for (const control of stack) await expect(control).toBeVisible();
+					await expectOneRow(page, ".prx-review-header button");
+					await page.setViewportSize({ width: 1280, height: 800 });
+					await openFresh(page, reviewUrl);
+					await expect(page.locator(".prx-review-tools:visible")).toHaveCount(0);
+					for (const control of stack) await expect(control).toBeVisible();
+					await expectOneRow(page, ".prx-review-header button");
+					const bar = await rectOf(page, "#praxity-page-nav");
+					const toolbar = await rectOf(page, ".prx-review-sidebar--collapsed");
+					expect(toolbar.bottom).toBeLessThanOrEqual(bar.top + 0.5);
+					expect(toolbar.left).toBeCloseTo(bar.left + 16, 0);
+				});
+
+		if (locale === "en")
+			test("steps in flow: Review tools keeps its place, takes focus on activation and folds where it was", async ({
+				page,
+			}) => {
+				await useLayout("steps");
+				await page.setViewportSize({ width: 640, height: 400 });
+				await page.goto(await middlePage(page, url));
+				const tools = page.locator(".prx-review-tools");
+				const pinButton = page.locator(".prx-review-pin");
+				await expect(page.locator(".prx-review-sidebar--collapsed")).toHaveAttribute(
+					"data-dock",
+					"flow",
+				);
+				await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+				const before = await tools.boundingBox();
+				if (!before) throw new Error("Missing Review tools geometry");
+				const centre = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
+				await page.mouse.click(centre.x, centre.y);
+				await expect(tools).toHaveAttribute("aria-expanded", "true");
+				const after = await tools.boundingBox();
+				for (const key of ["x", "y", "width", "height"] as const)
+					expect(after?.[key]).toBeCloseTo(before[key], 0);
+				expect(await focusInView(page, "prx-review-tools")).toBe(true);
+				await page.mouse.click(centre.x, centre.y);
+				await expect(tools).toHaveAttribute("aria-expanded", "false");
+				await expect(pinButton).toHaveAttribute("aria-pressed", "false");
+				await tools.click();
+				await tools.focus();
+				await page.keyboard.press("Tab");
+				await page.keyboard.press("Tab");
+				await expect(page.locator(".prx-review-choose")).toBeFocused();
+				await page.evaluate(() =>
+					(document.querySelector(".prx-review-tools") as HTMLButtonElement).click(),
+				);
+				await expect(tools).toHaveAttribute("aria-expanded", "false");
+				await expect(tools).toBeFocused();
+			});
+
+		if (locale === "en")
+			test("review focus moves to a visible control when the window crosses 1024px", async ({
+				page,
+			}) => {
+				await useLayout("steps");
+				await page.setViewportSize({ width: 1000, height: 800 });
+				await openFresh(page, await middlePage(page, url));
+				const tools = page.locator(".prx-review-tools");
+				await tools.focus();
+				await page.setViewportSize({ width: 1100, height: 800 });
+				await expect
+					.poll(() =>
+						page.evaluate(() => {
+							const focused = document.activeElement;
+							return Boolean(
+								focused?.closest(".prx-review-header") && focused.getClientRects().length,
+							);
+						}),
+					)
+					.toBe(true);
+				await page.locator(".prx-review-toggle").focus();
+				await page.setViewportSize({ width: 1000, height: 800 });
+				await expect(tools).toBeFocused();
 			});
 	});
 }
