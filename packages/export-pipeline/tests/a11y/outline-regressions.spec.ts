@@ -122,6 +122,10 @@ test("folded steps outline keeps the current step and visited ticks distinct in 
 		await page.goto(`${readTestEnv().url}/steps-layout/${slug}.html`);
 		await waitForHydration(page);
 	}
+	test.skip(
+		!(await page.evaluate(() => CSS.supports("forced-color-adjust", "auto"))),
+		"The strip's forced-colours rules apply only where forced-color-adjust is supported; Safari has no forced-colours mode.",
+	);
 	const visited = page.locator('#course-nav-sidebar a[data-page-slug="long-page"]');
 	await expect(visited).toHaveAttribute("data-visited", "true");
 	await page.locator("#course-nav-sidebar [data-sidebar-collapse]").click();

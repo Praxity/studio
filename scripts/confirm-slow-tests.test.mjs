@@ -48,7 +48,7 @@ function workerAlive(pid, read = readFileSync) {
 	try {
 		return !read(`/proc/${pid}/stat`, "utf8").split(") ")[1].startsWith("Z ");
 	} catch (error) {
-		if (error.code === "ENOENT") return false;
+		if (error.code === "ENOENT" || error.code === "ESRCH") return false;
 		throw error;
 	}
 }
@@ -67,6 +67,12 @@ test("worker exit during a procfs read counts as gone, while a live worker canno
 	assert.equal(
 		workerAlive(123, () => {
 			throw Object.assign(new Error("gone"), { code: "ENOENT" });
+		}),
+		false,
+	);
+	assert.equal(
+		workerAlive(123, () => {
+			throw Object.assign(new Error("exited mid-read"), { code: "ESRCH" });
 		}),
 		false,
 	);
