@@ -4,7 +4,6 @@ import os from "node:os";
 import path from "node:path";
 import { serializeIdentity } from "@praxity/content-identity";
 import { createCourseContext } from "@praxity/export-pipeline";
-import { resolveDesignNavArchetype } from "@praxity/grammar";
 import * as lessonLex from "@praxity/grammar/src/v4/lex/index.ts";
 import { contrastRatio } from "@praxity/shared-blocks/color-math";
 import type { NarrationSegmentV2, NarrationSidecarV2 } from "@praxity/shared-blocks/narration";
@@ -1355,7 +1354,9 @@ Nested body.
 						inheritWorkspaceSettings: false,
 					} as const;
 					const course = await buildCourseExportInput({ ...common, scope: "course" });
-					expect(resolveDesignNavArchetype(course.frontmatter.design)).toBe(effective[0]);
+					expect((await createCourseContext(course)).normalizedCourse.navigationStyle).toBe(
+						effective[0],
+					);
 					expect(layoutWarnings(course)).toEqual(warned);
 					for (const [index, file] of ["lesson-1.prax", "lesson-2.prax"].entries()) {
 						const lesson = await buildCourseExportInput({
@@ -1363,7 +1364,9 @@ Nested body.
 							scope: "lesson",
 							lessonFilename: file,
 						});
-						expect(resolveDesignNavArchetype(lesson.frontmatter.design)).toBe(effective[index]);
+						expect((await createCourseContext(lesson)).normalizedCourse.navigationStyle).toBe(
+							effective[index],
+						);
 						expect(layoutWarnings(lesson)).toEqual(
 							warned.filter(([warnedFile]) => warnedFile === file),
 						);
