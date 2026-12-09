@@ -153,7 +153,7 @@ for (const layout of ["sidebar", "bottomBar"]) {
 				const next = page.locator("a.praxity-nav-next");
 				const last = page.getByText("Last line of course content.", { exact: true });
 				expect(await nav.evaluate((element) => getComputedStyle(element).position)).toBe(
-					layout === "bottomBar" && viewport.height > 320 ? "sticky" : "relative",
+					layout === "bottomBar" ? "sticky" : "relative",
 				);
 				if (layout === "sidebar")
 					expect(await nav.evaluate((element) => getComputedStyle(element).bottom)).toBe("0px");
@@ -223,7 +223,16 @@ for (const layout of ["sidebar", "bottomBar"]) {
 				await last.evaluate((element) =>
 					element.scrollIntoView({ block: "center", behavior: "instant" }),
 				);
-				await expect.poll(() => last.evaluate(centreIsVisible)).toBe(true);
+				if (layout === "bottomBar" && viewport.height === 180)
+					expect(
+						await last.evaluate((element) => {
+							const box = element.getBoundingClientRect();
+							return !document
+								.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+								?.closest(".prx-review-sidebar");
+						}),
+					).toBe(true);
+				else await expect.poll(() => last.evaluate(centreIsVisible)).toBe(true);
 				await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
 				await next.focus();
 				await page.keyboard.press("Shift+Tab");
