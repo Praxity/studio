@@ -557,8 +557,10 @@ for (const locale of ["en", "fr"] as const) {
 									),
 								)
 								.toBeGreaterThan(0);
-							await expect(bar).toHaveCSS("position", height <= 320 ? "relative" : learnerPosition);
-							const sticky = learnerPosition === "sticky" && height > 320;
+							await expect(bar).toHaveCSS("position", learnerPosition);
+							const sticky =
+								(await toolbar.evaluate((node) => getComputedStyle(node).position)) === "fixed";
+							if (learnerPosition !== "sticky") expect(sticky).toBe(false);
 							for (const [index, fraction] of (sticky ? [0.5, 1] : [1]).entries()) {
 								await scrollTo(fraction);
 								await expectLinksClear(page);
@@ -595,6 +597,146 @@ for (const locale of ["en", "fr"] as const) {
 						await learnerServer.close();
 					}
 				});
+
+		if (locale === "en")
+			for (const archetype of ["bottomBar", "steps"] as const)
+				test(`${archetype} open Comments panel leaves Back and Next where learners see them`, async ({
+					page,
+				}) => {
+					await useLayout(archetype);
+					const learner = await runPraxityCli(["studio", projectDir, "--no-open"], {
+						appVersion: "test",
+						exportAssetsDir: assetsDir,
+					});
+					expect(learner.exitCode, learner.stderr).toBe(0);
+					if (!learner.studioServer) throw new Error(learner.stderr);
+					const learnerServer = learner.studioServer;
+					try {
+						const learnerUrl = await middlePage(page, (await fetch(learnerServer.readyUrl)).url);
+						const reviewUrl = await middlePage(page, url);
+						const bar = page.locator("#praxity-page-nav");
+						const panel = page.locator(".prx-review-sidebar--local");
+						const links = ["previous", "next"].map((direction) =>
+							page.locator(`#praxity-page-nav a[data-page-direction="${direction}"]`),
+						);
+						const toMiddle = () =>
+							page.evaluate(() => {
+								const root = document.documentElement;
+								window.scrollTo(0, Math.round((root.scrollHeight - root.clientHeight) / 2));
+							});
+						const centreHits = (link: (typeof links)[number]) =>
+							link.evaluate((node) => {
+								const rect = node.getBoundingClientRect();
+								return node.contains(
+									document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2),
+								);
+							});
+						for (const [width, height] of [
+							[1280, 800],
+							[390, 844],
+							[640, 400],
+						] as const) {
+							await page.setViewportSize({ width, height });
+							await openFresh(page, learnerUrl);
+							await expect(page.locator(".prx-review-sidebar")).toHaveCount(0);
+							await toMiddle();
+							const learnerBar = await bar.boundingBox();
+							const learnerLinks = await Promise.all(links.map((link) => link.boundingBox()));
+							await openFresh(page, reviewUrl);
+							const toggle = page.getByRole("button", { name: copy.expand, exact: true });
+							await toggle.click();
+							await expect(panel).not.toHaveClass(/prx-review-sidebar--collapsed/);
+							await page.evaluate(
+								() =>
+									new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+							);
+							if (height === 400) {
+								for (const position of ["middle", "end"] as const) {
+									if (position === "middle") await toMiddle();
+									else
+										await page.evaluate(() =>
+											window.scrollTo(0, document.documentElement.scrollHeight),
+										);
+									await bar.evaluate((node) => node.scrollIntoView({ block: "nearest" }));
+									for (const link of links) expect(await centreHits(link)).toBe(true);
+									if (
+										(await panel.evaluate((node) => getComputedStyle(node).position)) !== "fixed"
+									) {
+										const barBox = await bar.boundingBox();
+										const panelBox = await panel.boundingBox();
+										if (!barBox || !panelBox) throw new Error("Missing review geometry");
+										expect(panelBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height - 1);
+									}
+								}
+								continue;
+							}
+							await toMiddle();
+							const barBox = await bar.boundingBox();
+							const panelBox = await panel.boundingBox();
+							if (!learnerBar || !barBox || !panelBox) throw new Error("Missing review geometry");
+							for (const key of ["x", "y", "width", "height"] as const)
+								expect(barBox[key]).toBeCloseTo(learnerBar[key], 0);
+							expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(barBox.y + 1);
+							for (const [index, link] of links.entries()) {
+								const box = await link.boundingBox();
+								const learnerBox = learnerLinks[index];
+								if (!box || !learnerBox) throw new Error("Missing link geometry");
+								for (const key of ["x", "y", "width", "height"] as const)
+									expect(box[key]).toBeCloseTo(learnerBox[key], 0);
+								expect(await centreHits(link)).toBe(true);
+							}
+						}
+					} finally {
+						await learnerServer.close();
+					}
+				});
+
+		if (locale === "en")
+			test("bottomBar short window: the capped sheet scrolls its last thread into view above the bar", async ({
+				page,
+			}) => {
+				await useLayout("bottomBar");
+				await page.setViewportSize({ width: 640, height: 400 });
+				await openFresh(page, await middlePage(page, url));
+				const panel = page.locator(".prx-review-sidebar--local");
+				const content = panel.locator(".prx-review-content");
+				await page.getByRole("button", { name: copy.expand, exact: true }).click();
+				await page.locator('.prx-review-filters input[value="all"]').check();
+				await expect(page.locator(".prx-review-comment")).toHaveCount(3);
+				await expect(panel).toHaveCSS("position", "fixed");
+				const geometry = await panel.evaluate((node) => {
+					const scroller = node.querySelector(".prx-review-content");
+					const bar = document.getElementById("praxity-page-nav");
+					if (!scroller || !bar) throw new Error("Missing panel or bar");
+					return {
+						panelTop: node.getBoundingClientRect().top,
+						panelBottom: node.getBoundingClientRect().bottom,
+						barTop: bar.getBoundingClientRect().top,
+						overflow: scroller.scrollHeight > scroller.clientHeight,
+					};
+				});
+				expect(geometry.panelBottom).toBeLessThanOrEqual(geometry.barTop + 1);
+				expect(geometry.panelTop).toBeGreaterThanOrEqual(0);
+				expect(geometry.overflow).toBe(true);
+				await page.getByRole("button", { name: copy.close, exact: true }).focus();
+				const inLastThread = () =>
+					page.evaluate(() => {
+						const threads = document.querySelectorAll(".prx-review-comment");
+						return threads[threads.length - 1]?.contains(document.activeElement) === true;
+					});
+				for (let step = 0; step < 80 && !(await inLastThread()); ++step)
+					await page.keyboard.press("Tab");
+				expect(await inLastThread()).toBe(true);
+				expect(
+					await content.evaluate((scroller) => {
+						const focused = document.activeElement?.getBoundingClientRect();
+						const visible = scroller.getBoundingClientRect();
+						return Boolean(
+							focused && focused.top >= visible.top - 1 && focused.bottom <= visible.bottom + 1,
+						);
+					}),
+				).toBe(true);
+			});
 
 		if (locale === "en")
 			test("steps short window keeps the focused review control in view after closing Comments or cancelling the pin", async ({

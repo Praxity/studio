@@ -1519,6 +1519,12 @@
 				);
 				style.setProperty("--prx-review-page-nav-height", `${bar ? bar.height : 0}px`);
 				style.setProperty("--prx-review-page-nav-start", `${bar ? bar.left : 0}px`);
+				var minimumPanel =
+					15 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+				sidebar.dataset.dock =
+					bar && document.documentElement.clientHeight - bar.height >= minimumPanel
+						? "bar"
+						: "flow";
 			}
 			function viewportResize() {
 				reserveToolbarSpace();
