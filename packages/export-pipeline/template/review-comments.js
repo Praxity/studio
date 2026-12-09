@@ -1127,6 +1127,7 @@
 		} else {
 			header.append(title, toggle);
 		}
+		var wide = window.matchMedia?.("(min-width: 1024px)");
 		var tools = isDeck || !anchors ? null : element("button", "prx-review-tools prx-review-action");
 		if (tools) {
 			tools.type = "button";
@@ -1158,7 +1159,6 @@
 			header.addEventListener("focusout", (event) => {
 				if (!hidden(event.target)) heldFocus = null;
 			});
-			var wide = window.matchMedia?.("(min-width: 1024px)");
 			wide?.addEventListener("change", () => {
 				var target = wide.matches ? toggle : tools;
 				if (
@@ -2357,6 +2357,12 @@
 				headerActions.append(...stackItems);
 				measureTopBar();
 				window.addEventListener("resize", measureTopBar);
+				if (!layoutObserver && typeof ResizeObserver === "function") {
+					layoutObserver = new ResizeObserver(measureTopBar);
+					document
+						.querySelectorAll(".praxity-top-bar-fallback")
+						.forEach((node) => layoutObserver.observe(node));
+				}
 				function setMenuOpen(open, returnFocus) {
 					menu.hidden = !open;
 					authoringButton.setAttribute("aria-expanded", String(open));
@@ -2385,22 +2391,23 @@
 					},
 					true,
 				);
-				if (!tools) return;
 				var authoringFocus = null;
 				authoring.addEventListener("focusin", (event) => {
 					authoringFocus = event.target;
 				});
 				authoring.addEventListener("focusout", (event) => {
 					if (!hidden(event.target)) authoringFocus = null;
+					if (!menu.hidden && event.relatedTarget && !authoring.contains(event.relatedTarget))
+						setMenuOpen(false, false);
 				});
 				wide?.addEventListener("change", () => {
-					if (wide.matches) return;
+					if (wide.matches || !hidden(authoring)) return;
 					var focused =
 						authoringFocus && [authoringFocus, document.body].includes(document.activeElement);
 					setMenuOpen(false, false);
 					if (focused)
 						[tools, ...stackItems, toggle]
-							.find((control) => !hidden(control))
+							.find((control) => control && !hidden(control))
 							?.focus({ preventScroll: true });
 				});
 			}

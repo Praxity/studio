@@ -1075,6 +1075,10 @@ html.prx-review-answers
 	z-index: 10000;
 }
 
+body.praxity-nav-open > .prx-review-authoring {
+	display: none;
+}
+
 .prx-review-authoring-button {
 	box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
 }

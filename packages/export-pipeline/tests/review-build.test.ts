@@ -1224,7 +1224,7 @@ describe("review HTML builds", () => {
 			expect(button.textContent).toBe(copy.authoring);
 			expect(button.parentElement?.parentElement).toBe(doc.body);
 			expect(button.getAttribute("aria-expanded")).toBe("false");
-			expect(button.getAttribute("aria-controls")).toBe(menu.id);
+			expect(doc.getElementById(button.getAttribute("aria-controls") ?? "")).toBe(menu);
 			expect(button.hasAttribute("popovertarget")).toBe(false);
 			expect(menu.hasAttribute("popover")).toBe(false);
 			expect(menu.hidden).toBe(true);
@@ -1412,6 +1412,7 @@ describe("review HTML builds", () => {
 		const { button, menu, menuItem } = authoringControls(doc);
 		button.click();
 		expect(doc.activeElement).toBe(menuItem);
+		(button.parentElement as HTMLElement).style.display = "none";
 		narrow(false);
 		expect(doc.activeElement).toBe(doc.querySelector(".prx-review-tools"));
 		expect(menu.hidden).toBe(true);
@@ -1436,11 +1437,81 @@ describe("review HTML builds", () => {
 		expect(doc.querySelector(".prx-review-sidebar--collapsed")).toBeNull();
 		button.click();
 		expect(doc.activeElement).toBe(menuItem);
+		(button.parentElement as HTMLElement).style.display = "none";
 		narrow(false);
 		expect(doc.activeElement).toBe(
 			doc.querySelector(".prx-review-header-actions > .prx-review-show-answers"),
 		);
 		dom.window.dispatchEvent(new dom.window.Event("pagehide"));
+		dom.window.close();
+	});
+
+	it("closes the Authoring menu when focus leaves it, so Escape after Shift+Tab finds it closed", async () => {
+		const dom = await localReviewPage("en", { answers: true });
+		const doc = dom.window.document;
+		const { button, menu, menuItem } = authoringControls(doc);
+		const comments = doc.querySelector<HTMLButtonElement>(".prx-review-toggle");
+		if (!comments) throw new Error("Missing Comments button");
+
+		button.click();
+		menuItem.blur();
+		expect(menu.hidden).toBe(false);
+		button.click();
+		button.click();
+		expect(doc.activeElement).toBe(menuItem);
+		button.focus();
+		expect(menu.hidden).toBe(false);
+		comments.focus();
+		expect(doc.activeElement).toBe(comments);
+		expect(menu.hidden).toBe(true);
+		expect(button.getAttribute("aria-expanded")).toBe("false");
+		comments.dispatchEvent(
+			new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+		);
+		expect(menu.hidden).toBe(true);
+		expect(doc.activeElement).toBe(comments);
+		dom.window.dispatchEvent(new dom.window.Event("pagehide"));
+		dom.window.close();
+	});
+
+	it("hands focus to Close comments when an exported page narrows below 1024px with Comments open", async () => {
+		let narrow = (_next: boolean) => {};
+		const dom = legacyReviewPage("en", (page) => {
+			narrow = wideQuery(page, true);
+		});
+		dom.window.eval(await readFile(scriptPath, "utf-8"));
+		const doc = dom.window.document;
+		await addReviewCss(doc);
+		const { button, menu, menuItem } = authoringControls(doc);
+		const comments = doc.querySelector<HTMLButtonElement>(".prx-review-toggle");
+		if (!comments) throw new Error("Missing Comments button");
+		comments.click();
+		expect(doc.querySelector(".prx-review-sidebar--collapsed")).toBeNull();
+		button.click();
+		expect(doc.activeElement).toBe(menuItem);
+		(button.parentElement as HTMLElement).style.display = "none";
+		menuItem.blur();
+		expect(doc.activeElement).toBe(doc.body);
+		narrow(false);
+		expect(menu.hidden).toBe(true);
+		expect(button.getAttribute("aria-expanded")).toBe("false");
+		expect(doc.activeElement).toBe(comments);
+		dom.window.close();
+	});
+
+	it("leaves the Authoring menu open when an exported page narrows and Authoring stays visible", async () => {
+		let narrow = (_next: boolean) => {};
+		const dom = legacyReviewPage("en", (page) => {
+			narrow = wideQuery(page, true);
+		});
+		dom.window.eval(await readFile(scriptPath, "utf-8"));
+		const doc = dom.window.document;
+		await addReviewCss(doc);
+		const { button, menu, menuItem } = authoringControls(doc);
+		button.click();
+		narrow(false);
+		expect(menu.hidden).toBe(false);
+		expect(doc.activeElement).toBe(menuItem);
 		dom.window.close();
 	});
 
@@ -1464,6 +1535,61 @@ describe("review HTML builds", () => {
 			dom.window.close();
 		},
 	);
+
+	it("moves Authoring when the exported page's top bar changes height without a window resize", async () => {
+		let height = 52;
+		const observed: Element[] = [];
+		const callbacks: ResizeObserverCallback[] = [];
+		const dom = legacyReviewPage("en", (page) => {
+			const bar = page.window.document.createElement("div");
+			bar.className = "praxity-top-bar-fallback";
+			bar.style.position = "sticky";
+			bar.getBoundingClientRect = () =>
+				({
+					x: 0,
+					y: 0,
+					top: 0,
+					left: 0,
+					right: 1280,
+					bottom: height,
+					width: 1280,
+					height,
+				}) as DOMRect;
+			page.window.document.body.prepend(bar);
+			page.window.ResizeObserver = class {
+				constructor(callback: ResizeObserverCallback) {
+					callbacks.push(callback);
+				}
+				observe(target: Element) {
+					observed.push(target);
+				}
+				unobserve() {}
+				disconnect() {}
+			} as unknown as typeof ResizeObserver;
+		});
+		dom.window.eval(await readFile(scriptPath, "utf-8"));
+		const doc = dom.window.document;
+		const topBar = () => doc.documentElement.style.getPropertyValue("--prx-review-top-bar-height");
+		expect(topBar()).toBe("52px");
+		expect(observed).toEqual([doc.querySelector(".praxity-top-bar-fallback")]);
+		height = 112;
+		for (const callback of callbacks) callback([], {} as ResizeObserver);
+		expect(topBar()).toBe("112px");
+		dom.window.close();
+	});
+
+	it("hides Authoring while the phone outline drawer is open", async () => {
+		const dom = legacyReviewPage("en");
+		dom.window.eval(await readFile(scriptPath, "utf-8"));
+		const doc = dom.window.document;
+		await addReviewCss(doc);
+		const { menu } = authoringControls(doc);
+		const authoring = menu.parentElement as HTMLElement;
+		expect(dom.window.getComputedStyle(authoring).display).not.toBe("none");
+		doc.body.classList.add("praxity-nav-open");
+		expect(dom.window.getComputedStyle(authoring).display).toBe("none");
+		dom.window.close();
+	});
 
 	it("places Authoring at the inline end below the measured learner top bar", async () => {
 		let height = 52;
