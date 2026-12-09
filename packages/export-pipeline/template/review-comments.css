@@ -135,7 +135,12 @@ body:is(.praxity-layout-bottombar, .praxity-layout-steps):has(
 :root {
 	--prx-review-sheet-height: min(
 		max(55dvh, 15rem),
-		calc(100dvh - var(--prx-review-page-nav-height, 0px) - var(--prx-review-top-bar-height, 0px))
+		calc(
+			100dvh -
+			var(--prx-review-page-nav-height, 0px) -
+			var(--prx-review-top-bar-height, 0px) -
+			3rem
+		)
 	);
 }
 

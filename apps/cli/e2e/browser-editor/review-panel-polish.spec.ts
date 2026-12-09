@@ -728,7 +728,7 @@ for (const locale of ["en", "fr"] as const) {
 							}
 							if (width <= 720) {
 								const topBar = await rectOf(page, ".praxity-top-bar-fallback");
-								expect(panelBox.top).toBeGreaterThanOrEqual(topBar.bottom - 1);
+								expect(panelBox.top).toBeGreaterThanOrEqual(topBar.bottom + 47);
 							}
 							if (width >= 1024) {
 								const endButton = page.locator(".praxity-sequence-scroll-button--end");
@@ -749,7 +749,7 @@ for (const locale of ["en", "fr"] as const) {
 				});
 
 		if (locale === "en")
-			test("bottomBar docks review controls only with 15rem between the top bar and the bar", async ({
+			test("bottomBar docks review controls only with 18rem between the top bar and the bar", async ({
 				page,
 			}) => {
 				await useLayout("bottomBar");
@@ -759,8 +759,8 @@ for (const locale of ["en", "fr"] as const) {
 				const bars = await barsHeight(page);
 				const panel = page.locator(panelSelector);
 				for (const [room, docked] of [
-					[238, false],
-					[242, true],
+					[286, false],
+					[290, true],
 				] as const) {
 					await page.setViewportSize({ width: 640, height: Math.ceil(bars + room) });
 					await openFresh(page, reviewUrl);
@@ -777,11 +777,54 @@ for (const locale of ["en", "fr"] as const) {
 					if (!docked) continue;
 					const panelBox = await rectOf(page, panelSelector);
 					expect(panelBox.top).toBeGreaterThanOrEqual(
-						(await rectOf(page, ".praxity-top-bar-fallback")).bottom - 1,
+						(await rectOf(page, ".praxity-top-bar-fallback")).bottom + 47,
 					);
 					expect(panelBox.bottom).toBeLessThanOrEqual(
 						(await rectOf(page, "#praxity-page-nav")).top + 1,
 					);
+				}
+			});
+
+		if (locale === "en")
+			test("steps docked panel stays docked when the top bar grows beside it", async ({ page }) => {
+				await useLayout("steps");
+				await page.setViewportSize({ width: 1024, height: 800 });
+				await openFresh(page, await middlePage(page, url));
+				const panel = page.locator(panelSelector);
+				await page.getByRole("button", { name: copy.expand, exact: true }).click();
+				await expect(panel).not.toHaveClass(/prx-review-sidebar--collapsed/);
+				await expect(panel).toHaveCSS("position", "fixed");
+				await page.addStyleTag({ content: ".praxity-top-bar-fallback { min-height: 400px; }" });
+				for (let frame = 0; frame < 2; ++frame) {
+					await settle(page);
+					expect(await panel.evaluate((node) => getComputedStyle(node).position)).toBe("fixed");
+				}
+				expect((await rectOf(page, ".praxity-top-bar-fallback")).bottom).toBeGreaterThanOrEqual(
+					399,
+				);
+			});
+
+		if (locale === "en")
+			test("steps embed mode: the open panel leaves the embed bar's Back and Next uncovered", async ({
+				page,
+			}) => {
+				await useLayout("steps");
+				await page.setViewportSize({ width: 390, height: 844 });
+				const embedUrl = new URL(await middlePage(page, url));
+				embedUrl.searchParams.set("embed", "1");
+				await openFresh(page, embedUrl.href);
+				const panel = page.locator(panelSelector);
+				await page.getByRole("button", { name: copy.expand, exact: true }).click();
+				await expect(panel).not.toHaveClass(/prx-review-sidebar--collapsed/);
+				await settle(page);
+				await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+				for (const direction of ["previous", "next"]) {
+					const selector = `#praxity-embed-nav a[data-page-direction="${direction}"]`;
+					await expect(page.locator(selector)).toBeVisible();
+					await page
+						.locator(selector)
+						.evaluate((node) => node.scrollIntoView({ block: "nearest" }));
+					expect(await centreHits(page, selector)).toBe(true);
 				}
 			});
 
@@ -844,7 +887,7 @@ for (const locale of ["en", "fr"] as const) {
 				await openFresh(page, reviewUrl);
 				await page.setViewportSize({
 					width: 640,
-					height: Math.ceil((await barsHeight(page)) + 250),
+					height: Math.ceil((await barsHeight(page)) + 300),
 				});
 				await openFresh(page, reviewUrl);
 				const panel = page.locator(panelSelector);
@@ -858,7 +901,7 @@ for (const locale of ["en", "fr"] as const) {
 					(await rectOf(page, "#praxity-page-nav")).top + 1,
 				);
 				expect(panelBox.top).toBeGreaterThanOrEqual(
-					(await rectOf(page, ".praxity-top-bar-fallback")).bottom - 1,
+					(await rectOf(page, ".praxity-top-bar-fallback")).bottom + 47,
 				);
 				expect(
 					await content.evaluate((scroller) => scroller.scrollHeight > scroller.clientHeight),

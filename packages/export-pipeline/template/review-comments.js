@@ -1510,7 +1510,8 @@
 				if (!anchors || isDeck) return;
 				var style = document.documentElement.style;
 				var bar = stuckBox("#praxity-page-nav");
-				var topBar = stuckBox(".praxity-top-bar-fallback");
+				var sheet = window.matchMedia?.("(max-width: 720px)").matches === true;
+				var topBar = sheet ? stuckBox(".praxity-top-bar-fallback") : null;
 				var topHeight = topBar ? topBar.height : 0;
 				style.setProperty(
 					"--prx-review-toolbar-space",
@@ -1520,7 +1521,8 @@
 				style.setProperty("--prx-review-page-nav-start", `${bar ? bar.left : 0}px`);
 				style.setProperty("--prx-review-top-bar-height", `${topHeight}px`);
 				var minimumPanel =
-					15 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+					(sheet ? 18 : 15) *
+					Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
 				sidebar.dataset.dock =
 					bar && document.documentElement.clientHeight - bar.height - topHeight >= minimumPanel
 						? "bar"
@@ -1528,9 +1530,9 @@
 			}
 			function stuckBox(selector) {
 				var node = document.querySelector(selector);
-				return node && ["fixed", "sticky"].includes(getComputedStyle(node).position)
-					? node.getBoundingClientRect()
-					: null;
+				if (!node || !["fixed", "sticky"].includes(getComputedStyle(node).position)) return null;
+				var box = node.getBoundingClientRect();
+				return box.height > 0 ? box : null;
 			}
 			function viewportResize() {
 				reserveToolbarSpace();
