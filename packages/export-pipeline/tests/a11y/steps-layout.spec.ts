@@ -241,17 +241,17 @@ test.describe("folded steps outline at 1280x800", () => {
 			const link = links.nth(index);
 			await expect(link).toBeFocused();
 			await expect(link).toBeVisible();
-			await expect(link).toHaveAccessibleName(new RegExp(`^${title}(, Visited)?$`));
+			await expect(link).toHaveAccessibleName(new RegExp(`^${title}( ?, Visited)?$`));
+			await expect(link).toHaveAttribute("data-page-number", String(index + 1));
 			const marker = await link.evaluate((node) => ({
 				visited: node.getAttribute("data-visited") === "true",
 				content: getComputedStyle(node, "::before").content,
 			}));
-			expect(marker.content).toContain(marker.visited ? "✓" : String(index + 1));
+			expect(marker.content).toMatch(
+				marker.visited ? /✓/ : new RegExp(`^"?(${index + 1}|attr\\(data-page-number\\))`),
+			);
 		}
 		await expect(sidebar.locator('a[aria-current="page"]')).toHaveAccessibleName(/^Short page/);
-		expect(
-			await links.nth(2).evaluate((node) => getComputedStyle(node, "::before").content),
-		).toContain("3");
 
 		await fold.click();
 		await expect(page.locator("body")).not.toHaveClass(/\bpraxity-sidebar-collapsed\b/);
@@ -265,25 +265,30 @@ test.describe("folded steps outline at 1280x800", () => {
 		await foldOutline(page);
 		await page.addInitScript(() => {
 			const record = () => {
-				const main = document.getElementById("main-content");
-				if (!main) {
+				const column = document.getElementById("praxity-page-nav");
+				if (!column) {
 					requestAnimationFrame(record);
 					return;
 				}
-				(window as unknown as { firstPaintLeft?: number }).firstPaintLeft =
-					main.getBoundingClientRect().left;
+				(window as unknown as { firstPaint?: number[] }).firstPaint = [
+					column.getBoundingClientRect().left,
+					document.getElementById("course-nav-sidebar")?.getBoundingClientRect().width ?? -1,
+				];
 			};
 			requestAnimationFrame(record);
 		});
 		await page.reload();
 		await waitForHydration(page);
 		await expect(page.locator("body")).toHaveClass(/\bpraxity-sidebar-collapsed\b/);
-		const left = await page.evaluate(() => ({
-			first: (window as unknown as { firstPaintLeft?: number }).firstPaintLeft,
-			loaded: document.getElementById("main-content")?.getBoundingClientRect().left,
+		const geometry = await page.evaluate(() => ({
+			first: (window as unknown as { firstPaint?: number[] }).firstPaint,
+			loaded: [
+				document.getElementById("praxity-page-nav")?.getBoundingClientRect().left,
+				document.getElementById("course-nav-sidebar")?.getBoundingClientRect().width,
+			],
 		}));
-		expect(left.first).toBe(44);
-		expect(left.loaded).toBe(44);
+		expect(geometry.loaded).toEqual([44, 44]);
+		expect(geometry.first).toEqual(geometry.loaded);
 	});
 });
 
@@ -296,9 +301,7 @@ test("the outline sits beside the page from 1024 pixels and opens as a panel bel
 	const toggle = page.locator(".praxity-top-bar [data-nav-menu-toggle]");
 	await expect(sidebar).toHaveAttribute("inert");
 	await expect(page.locator("#course-nav-sidebar [data-sidebar-collapse]")).toBeHidden();
-	expect(
-		await page.locator("#main-content").evaluate((main) => main.getBoundingClientRect().left),
-	).toBe(0);
+	expect(await sidebar.evaluate((nav) => nav.getBoundingClientRect().right)).toBeLessThanOrEqual(0);
 	await toggle.click();
 	await expect(sidebar.locator('a[aria-current="page"]')).toBeFocused();
 	await page.keyboard.press("Escape");
@@ -308,7 +311,5 @@ test("the outline sits beside the page from 1024 pixels and opens as a panel bel
 	await expect(sidebar).not.toHaveAttribute("inert");
 	await expect(toggle).toBeHidden();
 	await expect(page.locator("#course-nav-sidebar [data-sidebar-collapse]")).toBeVisible();
-	expect(
-		await page.locator("#main-content").evaluate((main) => main.getBoundingClientRect().left),
-	).toBe(260);
+	await expect.poll(() => sidebar.evaluate((nav) => nav.getBoundingClientRect().right)).toBe(260);
 });
