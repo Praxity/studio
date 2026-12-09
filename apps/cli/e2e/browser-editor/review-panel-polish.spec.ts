@@ -518,7 +518,7 @@ for (const locale of ["en", "fr"] as const) {
 						const scrollTo = (fraction: number) =>
 							page.evaluate((fraction) => {
 								const root = document.documentElement;
-								window.scrollTo(0, (root.scrollHeight - root.clientHeight) * fraction);
+								window.scrollTo(0, Math.round((root.scrollHeight - root.clientHeight) * fraction));
 							}, fraction);
 						for (const [width, height] of [
 							[1280, 800],
@@ -557,10 +557,7 @@ for (const locale of ["en", "fr"] as const) {
 									),
 								)
 								.toBeGreaterThan(0);
-							await expect(bar).toHaveCSS(
-								"position",
-								archetype === "bottomBar" && height <= 320 ? "relative" : learnerPosition,
-							);
+							await expect(bar).toHaveCSS("position", height <= 320 ? "relative" : learnerPosition);
 							const sticky = learnerPosition === "sticky" && height > 320;
 							for (const [index, fraction] of (sticky ? [0.5, 1] : [1]).entries()) {
 								await scrollTo(fraction);
