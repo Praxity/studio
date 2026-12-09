@@ -912,6 +912,48 @@ describe("generateHtmlPage", () => {
 		expect(parseShellConfigFromHtml(html)).toMatchObject({ enableJsNav: true });
 	});
 
+	it("makes the steps bar's page counter the only outline button", () => {
+		const titles = ["One", "Two", "Three", "Four", "Five", "Six"];
+		const render = (overrides: Partial<CourseConfig>) => {
+			const config = makeConfig({
+				totalPages: titles.length,
+				navigationStyle: "steps",
+				pages: titles.map((title, index) => ({ id: `page-${index + 1}`, title, blocks: [] })),
+				...overrides,
+			});
+			return new JSDOM(
+				generateHtmlPage({
+					config,
+					page: config.pages[2],
+					index: 2,
+					currentSlug: "page-3",
+					slugList: makeSlugList(config),
+					slugMap: makeSlugMap(config),
+					islandAssets: testIslandAssets,
+				}),
+			).window.document;
+		};
+		for (const [overrides, position, name] of [
+			[{}, "3 of 6", "3 of 6, course outline"],
+			[{ navToggles: { navTopBar: false } }, "3 of 6", "3 of 6, course outline"],
+			[{ sourceLocale: "fr" }, "3 sur 6", "3 sur 6, plan du cours"],
+		] as const) {
+			const document = render(overrides);
+			const toggles = document.querySelectorAll("[data-nav-menu-toggle]");
+			expect(toggles).toHaveLength(1);
+			const toggle = toggles[0];
+			expect(toggle?.closest("#praxity-page-nav")).not.toBeNull();
+			expect(toggle?.tagName).toBe("BUTTON");
+			expect(toggle?.textContent).toBe(position);
+			expect(toggle?.getAttribute("aria-label")).toBe(name);
+			expect(toggle?.getAttribute("aria-expanded")).toBe("false");
+			expect(toggle?.getAttribute("aria-controls")).toBe("course-nav-sidebar");
+			expect(document.querySelector(".praxity-pages-position")?.textContent).toBe(
+				position === "3 of 6" ? "Page 3 of 6" : "Page 3 sur 6",
+			);
+		}
+	});
+
 	it("renders a hamburger-only sidebar as a native drawer", () => {
 		const config = makeConfig({
 			totalPages: 2,
