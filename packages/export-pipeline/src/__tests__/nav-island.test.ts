@@ -390,6 +390,68 @@ describe("native navigation island", () => {
 		expect(document.activeElement).toBe(toggle);
 	});
 
+	it("folds the steps outline to an operable strip with one fold button", async () => {
+		document.body.className = "praxity-layout-sidebar praxity-layout-steps";
+		Object.defineProperty(window, "matchMedia", {
+			configurable: true,
+			value: vi.fn((query: string) => ({
+				matches: query === "(min-width: 64rem)",
+				media: query,
+				addEventListener: vi.fn(),
+				removeEventListener: vi.fn(),
+			})),
+		});
+		const sidebar = document.getElementById("course-nav-sidebar");
+		const fold = document.querySelector<HTMLButtonElement>("[data-sidebar-collapse]");
+		fold?.setAttribute("aria-label", "Collapse sidebar");
+		fold?.setAttribute("title", "Collapse sidebar ( [ )");
+		const expand = document.querySelector<HTMLButtonElement>("[data-sidebar-expand]");
+		expand?.setAttribute("aria-label", "Expand sidebar");
+		expand?.setAttribute("title", "Expand sidebar ( [ )");
+		await import("../../template/src/islands/island-nav");
+		const current = document.querySelector<HTMLAnchorElement>('[aria-current="page"]');
+
+		fold?.click();
+		expect(document.body.classList.contains("praxity-sidebar-collapsed")).toBe(true);
+		expect(sidebar?.hasAttribute("inert")).toBe(false);
+		expect(document.activeElement).toBe(fold);
+		expect(fold?.getAttribute("aria-label")).toBe("Expand sidebar");
+		expect(fold?.getAttribute("title")).toBe("Expand sidebar ( [ )");
+		expect(fold?.getAttribute("aria-expanded")).toBe("false");
+		expect(current?.getAttribute("aria-current")).toBe("page");
+		expect(current?.textContent).toBe("CompletedTwo");
+		expect(localStorage.getItem("praxity-sidebar-Course")).toBe("collapsed");
+
+		fold?.click();
+		expect(document.body.classList.contains("praxity-sidebar-collapsed")).toBe(false);
+		expect(document.activeElement).toBe(fold);
+		expect(fold?.getAttribute("aria-label")).toBe("Collapse sidebar");
+		expect(fold?.getAttribute("aria-expanded")).toBe("true");
+	});
+
+	it("uses the steps outline as a drawer below 64rem", async () => {
+		document.body.className = "praxity-layout-sidebar praxity-layout-steps";
+		localStorage.setItem("praxity-sidebar-Course", "collapsed");
+		Object.defineProperty(window, "matchMedia", {
+			configurable: true,
+			value: vi.fn((query: string) => ({
+				matches: query === "(min-width: 768px)",
+				media: query,
+				addEventListener: vi.fn(),
+				removeEventListener: vi.fn(),
+			})),
+		});
+		await import("../../template/src/islands/island-nav");
+		const sidebar = document.getElementById("course-nav-sidebar");
+		const toggle = document.querySelector<HTMLButtonElement>("[data-nav-menu-toggle]");
+
+		expect(document.body.classList.contains("praxity-sidebar-collapsed")).toBe(false);
+		expect(sidebar?.hasAttribute("inert")).toBe(true);
+		toggle?.click();
+		expect(document.body.classList.contains("praxity-nav-open")).toBe(true);
+		expect(sidebar?.hasAttribute("inert")).toBe(false);
+	});
+
 	it("uses the outline as a modal drawer for desktop bottom-bar navigation", async () => {
 		document.body.className = "praxity-layout-bottombar";
 		await import("../../template/src/islands/island-nav");

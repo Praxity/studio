@@ -112,3 +112,22 @@ for (const presentation of ["pages", "deck"] as const) {
 		}
 	}
 }
+
+test("folded steps outline keeps the current step distinct in forced colours", async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.emulateMedia({ forcedColors: "active" });
+	await page.goto(`${readTestEnv().url}/steps-layout/short-page.html`);
+	await waitForHydration(page);
+	await page.locator("#course-nav-sidebar [data-sidebar-collapse]").click();
+	await expect(page.locator("body")).toHaveClass(/\bpraxity-sidebar-collapsed\b/);
+	const marker = (selector: string) =>
+		page.locator(selector).evaluate((link) => {
+			const style = getComputedStyle(link, "::before");
+			return { background: style.backgroundColor, color: style.color };
+		});
+	const current = await marker('#course-nav-sidebar a[aria-current="page"]');
+	const other = await marker('#course-nav-sidebar a[data-page-slug="long-page"]');
+	expect(current.background).not.toBe(other.background);
+	expect(current.color).not.toBe(other.color);
+	expect(other.background).not.toBe(other.color);
+});

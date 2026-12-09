@@ -325,10 +325,16 @@ function initializeMenu(): void {
 	const mobileToggle = document.querySelector<HTMLButtonElement>("[data-nav-menu-toggle]");
 	const mobileClose = sidebar.querySelector<HTMLButtonElement>("[data-nav-menu-close]");
 	const backdrop = document.querySelector<HTMLButtonElement>("[data-nav-backdrop]");
+	const steps = document.body.classList.contains("praxity-layout-steps");
 	const collapse = sidebar.querySelector<HTMLButtonElement>("[data-sidebar-collapse]");
-	const expand = document.querySelector<HTMLButtonElement>("[data-sidebar-expand]");
+	const topBarExpand = document.querySelector<HTMLButtonElement>("[data-sidebar-expand]");
+	const expand = steps ? collapse : topBarExpand;
+	const foldLabels = [collapse, topBarExpand].map((button) => ({
+		label: button?.getAttribute("aria-label") ?? "",
+		title: button?.getAttribute("title") ?? "",
+	}));
 	const currentLink = sidebar.querySelector<HTMLElement>('[aria-current="page"]');
-	const desktop = window.matchMedia("(min-width: 768px)");
+	const desktop = window.matchMedia(steps ? "(min-width: 64rem)" : "(min-width: 768px)");
 	const background = Array.from(
 		document.querySelectorAll<HTMLElement>(
 			".praxity-skip-link,#main-content,.praxity-top-bar-fallback,.praxity-page-nav-fallback,.praxity-a11y-dock",
@@ -358,7 +364,12 @@ function initializeMenu(): void {
 		mobileToggle?.setAttribute("aria-expanded", String(!persistent && drawerOpen));
 		collapse?.setAttribute("aria-expanded", String(persistent && !collapsed));
 		expand?.setAttribute("aria-expanded", String(persistent && !collapsed));
-		if ((persistent && collapsed) || (!persistent && !drawerOpen)) {
+		if (steps && collapse && topBarExpand) {
+			const labels = foldLabels[persistent && collapsed ? 1 : 0];
+			if (labels?.label) collapse.setAttribute("aria-label", labels.label);
+			if (labels?.title) collapse.setAttribute("title", labels.title);
+		}
+		if ((persistent && collapsed && !steps) || (!persistent && !drawerOpen)) {
 			sidebar.setAttribute("inert", "");
 		} else sidebar.removeAttribute("inert");
 	};
@@ -399,7 +410,8 @@ function initializeMenu(): void {
 	});
 	const toggleDesktop = (moveFocus = false) => {
 		if (!isPersistentDesktop()) return;
-		const focusWasInsideSidebar = sidebar.contains(document.activeElement);
+		const focused = document.activeElement;
+		const focusWasInsideSidebar = sidebar.contains(focused);
 		collapsed = !collapsed;
 		try {
 			localStorage.setItem(
@@ -408,12 +420,15 @@ function initializeMenu(): void {
 			);
 		} catch {}
 		sync();
-		if (moveFocus || (collapsed && focusWasInsideSidebar)) {
+		if (
+			moveFocus ||
+			(collapsed && focusWasInsideSidebar && (!steps || !focused?.getClientRects().length))
+		) {
 			(collapsed ? expand : collapse)?.focus();
 		}
 	};
 	collapse?.addEventListener("click", () => toggleDesktop(true));
-	expand?.addEventListener("click", () => toggleDesktop(true));
+	if (expand !== collapse) expand?.addEventListener("click", () => toggleDesktop(true));
 	desktop.addEventListener("change", handleDesktopChange);
 	document.addEventListener("keydown", (event) => {
 		const target = event.target as HTMLElement | null;

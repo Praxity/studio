@@ -375,7 +375,7 @@ h2.praxity-page-title {
 	min-height: 0;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 63.99rem) {
 	.praxity-layout-steps .praxity-layout-wrapper {
 		display: flex;
 		flex-direction: column;
@@ -1051,9 +1051,9 @@ body.praxity-nav-open .praxity-native-nav-backdrop {
 		display: none;
 	}
 
-	body.praxity-layout-sidebar:not(.praxity-sidebar-collapsed):has(
-			.praxity-native-outline:not([data-nav-drawer])
-		)
+	body.praxity-layout-sidebar:where(:not(.praxity-layout-steps)):not(
+			.praxity-sidebar-collapsed
+		):has(.praxity-native-outline:not([data-nav-drawer]))
 		.praxity-top-bar
 		:is(.praxity-toolbar-context:not(.praxity-brand-title), .praxity-brand-title-text) {
 		display: none;
@@ -1089,7 +1089,8 @@ body.praxity-nav-open .praxity-native-nav-backdrop {
 		display: none;
 	}
 
-	body.praxity-layout-sidebar .praxity-outline-fallback:not([data-nav-drawer]) {
+	body.praxity-layout-sidebar:where(:not(.praxity-layout-steps))
+		.praxity-outline-fallback:not([data-nav-drawer]) {
 		grid-column: 1;
 		grid-row: 1;
 		width: 260px;
@@ -1113,9 +1114,9 @@ body.praxity-nav-open .praxity-native-nav-backdrop {
 		min-height: 0;
 	}
 
-	body.praxity-layout-sidebar:not(.praxity-sidebar-collapsed):has(
-			.praxity-native-outline:not([data-nav-drawer])
-		)
+	body.praxity-layout-sidebar:where(:not(.praxity-layout-steps)):not(
+			.praxity-sidebar-collapsed
+		):has(.praxity-native-outline:not([data-nav-drawer]))
 		#main-content {
 		--praxity-container-width: calc(100vw - 260px);
 	}
@@ -1129,9 +1130,177 @@ body.praxity-nav-open .praxity-native-nav-backdrop {
 		grid-column: 2;
 	}
 
-	body.praxity-layout-sidebar.praxity-sidebar-collapsed
+	body.praxity-layout-sidebar.praxity-sidebar-collapsed:where(:not(.praxity-layout-steps))
 		.praxity-outline-fallback:not([data-nav-drawer]) {
 		display: none;
+	}
+}
+
+body.praxity-layout-steps .praxity-top-bar .praxity-sidebar-expand {
+	display: none;
+}
+
+@media (min-width: 768px) and (max-width: 63.99rem) {
+	html.praxity-js
+		body.praxity-layout-steps
+		:is(.praxity-native-menu-toggle, .praxity-native-menu-close) {
+		display: inline-flex;
+	}
+
+	body.praxity-layout-steps .praxity-native-outline .praxity-sidebar-collapse {
+		display: none;
+	}
+}
+
+@media (min-width: 64rem) {
+	body.praxity-layout-steps:not(.praxity-sidebar-collapsed):has(
+			.praxity-native-outline:not([data-nav-drawer])
+		)
+		.praxity-top-bar
+		:is(.praxity-toolbar-context:not(.praxity-brand-title), .praxity-brand-title-text) {
+		display: none;
+	}
+
+	body.praxity-layout-steps .praxity-outline-fallback:not([data-nav-drawer]) {
+		grid-column: 1;
+		grid-row: 1;
+		width: 260px;
+		height: 100vh;
+		position: sticky;
+		inset: auto;
+		inset-block-start: 0;
+		border-inline-end: 1px solid var(--praxity-color-border);
+		border-bottom: 0;
+		box-shadow: none;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		transform: none;
+		z-index: 200;
+	}
+
+	body.praxity-layout-steps:not(.praxity-sidebar-collapsed):has(
+			.praxity-native-outline:not([data-nav-drawer])
+		)
+		#main-content {
+		--praxity-container-width: calc(100vw - 260px);
+	}
+
+	body.praxity-layout-steps.praxity-sidebar-collapsed #main-content {
+		--praxity-container-width: calc(100vw - 2.75rem);
+	}
+
+	body.praxity-layout-steps
+		.praxity-native-outline:not([data-nav-drawer])
+		.praxity-native-sidebar-header {
+		padding-inline: calc(44px + var(--space-2)) var(--space-4);
+	}
+
+	body.praxity-layout-steps .praxity-native-outline .praxity-sidebar-collapse {
+		inset-block-start: 6px;
+		inset-inline: 0 auto;
+	}
+
+	body.praxity-layout-steps.praxity-sidebar-collapsed .praxity-sidebar-collapse svg {
+		rotate: 180deg;
+	}
+
+	body.praxity-layout-steps.praxity-sidebar-collapsed .praxity-layout-wrapper {
+		grid-template-columns: 2.75rem minmax(0, 1fr);
+	}
+
+	body.praxity-layout-steps.praxity-sidebar-collapsed
+		.praxity-outline-fallback:not([data-nav-drawer]) {
+		width: 2.75rem;
+		min-width: 2.75rem;
+		overflow-x: hidden;
+		scrollbar-width: none;
+	}
+
+	body.praxity-layout-steps.praxity-sidebar-collapsed .praxity-native-sidebar-header {
+		min-height: calc(44px + 12px);
+		padding: 0;
+	}
+
+	body.praxity-layout-steps.praxity-sidebar-collapsed
+		.praxity-native-outline
+		:is(
+			.praxity-native-sidebar-header > :not(.praxity-sidebar-collapse),
+			.praxity-native-lesson-title,
+			.praxity-native-reference-divider,
+			.praxity-native-reference,
+			.praxity-sidebar-tools,
+			.praxity-nav-marker-spacer
+		) {
+		display: none;
+	}
+
+	body.praxity-layout-steps.praxity-sidebar-collapsed .praxity-native-outline ol a {
+		grid-template-columns: 2rem;
+		justify-content: center;
+		padding: 0.375rem;
+		border-inline-start-width: 0;
+		background: none;
+	}
+
+	body.praxity-layout-steps.praxity-sidebar-collapsed
+		.praxity-native-outline
+		.praxity-outline-label {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	body.praxity-layout-steps.praxity-sidebar-collapsed .praxity-native-outline ol a::before {
+		content: attr(data-page-number);
+		content: attr(data-page-number) / "";
+		display: grid;
+		place-items: center;
+		width: 2rem;
+		height: 2rem;
+		border-radius: var(--radius-control);
+		background: var(--paper-2);
+		color: var(--praxity-color-text);
+		font-size: var(--type-small);
+		font-weight: var(--weight-strong);
+		font-variant-numeric: tabular-nums;
+		line-height: 1;
+	}
+
+	body.praxity-layout-steps.praxity-sidebar-collapsed
+		.praxity-native-outline
+		ol
+		a[data-visited="true"]::before {
+		content: "\2713";
+		content: "\2713" / "";
+		color: var(--success-ink);
+	}
+
+	body.praxity-layout-steps.praxity-sidebar-collapsed
+		.praxity-native-outline
+		ol
+		a[aria-current="page"]::before {
+		background: var(--praxity-color-button-background);
+		color: var(--praxity-color-button-text);
+	}
+}
+
+@media (min-width: 64rem) and (forced-colors: active) {
+	body.praxity-layout-steps.praxity-sidebar-collapsed .praxity-native-outline ol a::before {
+		forced-color-adjust: none;
+		background: Canvas;
+		color: CanvasText;
+		box-shadow: inset 0 0 0 1px CanvasText;
+	}
+
+	body.praxity-layout-steps.praxity-sidebar-collapsed
+		.praxity-native-outline
+		ol
+		a[aria-current="page"]::before {
+		background: Highlight;
+		color: HighlightText;
 	}
 }
 

@@ -201,3 +201,114 @@ test("the bar is not sticky without JavaScript", async ({ browser }) => {
 	await expect(page.locator("#praxity-page-nav")).not.toHaveCSS("position", "sticky");
 	await context.close();
 });
+
+const pageTitles = ["Welcome", "Short page", "Long page", "Last page"];
+
+async function foldOutline(page: Page) {
+	const fold = page.locator("#course-nav-sidebar [data-sidebar-collapse]");
+	await fold.click();
+	await expect(page.locator("body")).toHaveClass(/\bpraxity-sidebar-collapsed\b/);
+	await expect(fold).toBeFocused();
+	return fold;
+}
+
+test.describe("folded steps outline at 1280x800", () => {
+	test.beforeEach(async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 });
+	});
+
+	test("one button folds the outline to an operable strip and opens it again", async ({
+		page,
+		browserName,
+	}) => {
+		await open(page, "short-page");
+		const sidebar = page.locator("#course-nav-sidebar");
+		const fold = page.locator("#course-nav-sidebar [data-sidebar-collapse]");
+		const openBox = await fold.boundingBox();
+		await foldOutline(page);
+		await expect(fold).toHaveAccessibleName("Expand sidebar");
+		await expect(fold).toHaveAttribute("aria-expanded", "false");
+		await expect(page.locator(".praxity-top-bar [data-sidebar-expand]")).toBeHidden();
+		expect(await fold.boundingBox()).toEqual(openBox);
+		expect(await sidebar.evaluate((element) => element.getBoundingClientRect().width)).toBe(44);
+		await expect(sidebar).not.toHaveAttribute("inert");
+
+		const links = sidebar.locator("a[data-page-id]");
+		await expect(links).toHaveCount(pageTitles.length);
+		const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+		for (const [index, title] of pageTitles.entries()) {
+			await page.keyboard.press(tab);
+			const link = links.nth(index);
+			await expect(link).toBeFocused();
+			await expect(link).toBeVisible();
+			await expect(link).toHaveAccessibleName(new RegExp(`^${title}(, Visited)?$`));
+			const marker = await link.evaluate((node) => ({
+				visited: node.getAttribute("data-visited") === "true",
+				content: getComputedStyle(node, "::before").content,
+			}));
+			expect(marker.content).toContain(marker.visited ? "✓" : String(index + 1));
+		}
+		await expect(sidebar.locator('a[aria-current="page"]')).toHaveAccessibleName(/^Short page/);
+		expect(
+			await links.nth(2).evaluate((node) => getComputedStyle(node, "::before").content),
+		).toContain("3");
+
+		await fold.click();
+		await expect(page.locator("body")).not.toHaveClass(/\bpraxity-sidebar-collapsed\b/);
+		await expect(fold).toBeFocused();
+		await expect(fold).toHaveAccessibleName("Collapse sidebar");
+		expect(await sidebar.evaluate((element) => element.getBoundingClientRect().width)).toBe(260);
+	});
+
+	test("a reload keeps the fold and the page does not shift on load", async ({ page }) => {
+		await open(page, "short-page");
+		await foldOutline(page);
+		await page.addInitScript(() => {
+			const record = () => {
+				const main = document.getElementById("main-content");
+				if (!main) {
+					requestAnimationFrame(record);
+					return;
+				}
+				(window as unknown as { firstPaintLeft?: number }).firstPaintLeft =
+					main.getBoundingClientRect().left;
+			};
+			requestAnimationFrame(record);
+		});
+		await page.reload();
+		await waitForHydration(page);
+		await expect(page.locator("body")).toHaveClass(/\bpraxity-sidebar-collapsed\b/);
+		const left = await page.evaluate(() => ({
+			first: (window as unknown as { firstPaintLeft?: number }).firstPaintLeft,
+			loaded: document.getElementById("main-content")?.getBoundingClientRect().left,
+		}));
+		expect(left.first).toBe(44);
+		expect(left.loaded).toBe(44);
+	});
+});
+
+test("the outline sits beside the page from 1024 pixels and opens as a panel below", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1023, height: 800 });
+	await open(page, "short-page");
+	const sidebar = page.locator("#course-nav-sidebar");
+	const toggle = page.locator(".praxity-top-bar [data-nav-menu-toggle]");
+	await expect(sidebar).toHaveAttribute("inert");
+	await expect(page.locator("#course-nav-sidebar [data-sidebar-collapse]")).toBeHidden();
+	expect(
+		await page.locator("#main-content").evaluate((main) => main.getBoundingClientRect().left),
+	).toBe(0);
+	await toggle.click();
+	await expect(sidebar.locator('a[aria-current="page"]')).toBeFocused();
+	await page.keyboard.press("Escape");
+	await expect(toggle).toBeFocused();
+
+	await page.setViewportSize({ width: 1024, height: 800 });
+	await expect(sidebar).not.toHaveAttribute("inert");
+	await expect(toggle).toBeHidden();
+	await expect(page.locator("#course-nav-sidebar [data-sidebar-collapse]")).toBeVisible();
+	expect(
+		await page.locator("#main-content").evaluate((main) => main.getBoundingClientRect().left),
+	).toBe(260);
+});
