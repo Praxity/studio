@@ -1,4 +1,4 @@
-import { choiceStatePolicy } from "@praxity/shared-blocks/assessment-choice";
+import { choiceAnswerResult, choiceStatePolicy } from "@praxity/shared-blocks/assessment-choice";
 import {
 	blocksToText,
 	optionFeedbackHtml,
@@ -49,11 +49,17 @@ export function renderAnswerKey(
 	};
 	if (data.assessmentType !== "choice" || data.response?.type !== "choice") return "";
 	const t = STRINGS[resolveLocale(locale)];
-	const options = data.response.options ?? [];
+	const response = data.response;
+	const options = response.options ?? [];
 	const verdict = (correct: boolean) =>
 		`<strong class="prx-answer-key-verdict">${escapeHtml(correct ? t.best : t.notBest)}</strong>`;
 	const perOption = options.map((option) => optionFeedbackHtml(data, option));
-	const allOptionIds = new Set(options.map((option) => option.id));
+	const submissions = [
+		...options.map((option) => [option.id]),
+		...(response.selectionMode === "multiple"
+			? [options.filter((option) => option.isCorrect === true).map((option) => option.id)]
+			: []),
+	];
 	const body = !choiceStatePolicy(data).canAutoScore
 		? `<p>${escapeHtml(t.noKey)}</p>`
 		: [
@@ -68,7 +74,17 @@ export function renderAnswerKey(
 					.filter(
 						([result, html]) =>
 							html &&
-							!optionFeedbackRepeats(data._feedbackOptionIds, options, result, html, allOptionIds),
+							submissions.some(
+								(ids) =>
+									choiceAnswerResult(response, ids) === result &&
+									!optionFeedbackRepeats(
+										data._feedbackOptionIds,
+										options,
+										result,
+										html,
+										new Set(ids),
+									),
+							),
 					)
 					.map(
 						([result, html]) =>
