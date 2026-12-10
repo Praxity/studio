@@ -72,7 +72,7 @@ import { strings as retrievalSheetPatternStrings } from "learning-patterns/patte
 import { strings as selfCheckPatternStrings } from "learning-patterns/patterns/self-check/strings.js";
 import { codeTokenCss, highlightCode } from "./code-highlighting.ts";
 import { renderAnswerKey } from "./patterns/choice/answer-key.ts";
-import { renderChoice } from "./patterns/choice/render.ts";
+import { renderChoice, renderChoiceReading } from "./patterns/choice/render.ts";
 import {
 	type LessonHeading,
 	renderHeading,
@@ -102,6 +102,7 @@ import {
 	sanitizeUrl,
 } from "./published-markup.ts";
 import { hasReadingForm } from "./reading-policy.ts";
+import { getReadingStrings } from "./reading-strings.ts";
 import { blockRequiresPageGate, getBlockIsland, type IslandName } from "./runtime-plan.ts";
 
 export { sanitizeBlockForJson } from "./published-markup.ts";
@@ -1398,10 +1399,52 @@ function renderSelfCheck(
 	return `<div class="praxity-self-check" data-self-check${contextPending ? " data-self-check-context-pending" : ""} data-self-check-incomplete="${escapeHtml(getSelfCheckCompletionStrings(locale).selfCheckIncomplete)}" data-self-check-id="${escapeHtml(block.id)}" lang="${escapeHtml(locale)}">${header}<div class="praxity-self-check-response"><label for="${escapeHtml(prefix)}-answer">${escapeHtml(strings.selfCheckAnswer)}</label><textarea id="${escapeHtml(prefix)}-answer" class="praxity-assessment-text-input" rows="5" aria-describedby="${escapeHtml(prefix)}-notice"></textarea><p id="${escapeHtml(prefix)}-answer-error" class="praxity-self-check-error" data-self-check-error hidden>${escapeHtml(selfCheckPatternStrings[resolveLocale(locale)].empty)}</p></div><p id="${escapeHtml(prefix)}-notice" class="praxity-assessment-needs-script" data-self-check-notice>${escapeHtml(strings.selfCheckNeedsScript)}</p><div class="praxity-assessment-actions">${controls}</div><div data-self-check-parts>${parts}</div><div id="${escapeHtml(prefix)}-status" role="status" aria-atomic="true" data-self-check-status></div></div>`;
 }
 
+function wordBankHtml(
+	response: FillBlankResponse,
+	blanks: FillBlankResponse["blanks"],
+	strings: RenderBlockHtmlStrings,
+): string {
+	return response.style === "word-bank"
+		? `<p class="praxity-word-bank">${escapeHtml(strings.assessmentWordBank.replace("{words}", (fillBlankChoices(response, blanks[0]) ?? []).join(", ")))}</p>`
+		: "";
+}
+
+function renderFillBlankReading(
+	response: FillBlankResponse,
+	blanks: FillBlankResponse["blanks"],
+	parts: ReturnType<typeof fillBlankParts>,
+	strings: RenderBlockHtmlStrings,
+	locale: string,
+): string {
+	const reading = getReadingStrings(locale);
+	const collator = new Intl.Collator(resolveLocale(locale));
+	let blankIndex = 0;
+	const sentence = parts
+		.map((part) => {
+			if (!part.blank) return escapeHtml(decodeEscapes(part.text));
+			const index = String(++blankIndex);
+			return `<span class="praxity-reading-blank"><span class="praxity-sr-only">${escapeHtml(interpolate(reading.blank, { index }))}</span><span aria-hidden="true">(${index}) ______</span></span>`;
+		})
+		.join("");
+	const lists =
+		response.style === "dropdown"
+			? blanks
+					.map((blank, index) => {
+						const choices = [...new Set(fillBlankChoices(response, blank))].sort(
+							(a, b) => collator.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0),
+						);
+						return `<p class="praxity-reading-blank-choices">${escapeHtml(interpolate(reading.blankChoices, { index: String(index + 1) }))}</p><ul>${choices.map((choice) => `<li>${escapeHtml(choice)}</li>`).join("")}</ul>`;
+					})
+					.join("")
+			: "";
+	return `${wordBankHtml(response, blanks, strings)}<p class="praxity-fill-blank-template">${sentence}</p>${lists}`;
+}
+
 function renderAssessment(
 	block: PraxityBlock,
 	strings: RenderBlockHtmlStrings,
 	sourceLocale = "en",
+	reading = false,
 ): string {
 	const data = block.data as unknown as AssessmentBlockData;
 	const questionText = extractAssessmentQuestion(
@@ -1458,6 +1501,8 @@ function renderAssessment(
 			return `<p class="praxity-assessment-stem">${question}</p>${stemContent.body}${description.html}`;
 		}
 		const parts = fillBlankParts(template);
+		if (reading)
+			return `${header}${description.html}${renderFillBlankReading(data.response, blanks, parts, strings, sourceLocale)}`;
 		let blankIndex = 0;
 		let precedingText = "";
 		const renderInput = (blank: (typeof blanks)[number], index: number) => {
@@ -1504,10 +1549,7 @@ function renderAssessment(
 				return `${escapeHtml(trailingWord[1])}<span class="praxity-fill-blank-unit">${escapeHtml(trailingWord[2])}${renderInput(blank, index)}</span>`;
 			})
 			.join("");
-		const bank =
-			data.response.style === "word-bank"
-				? `<p class="praxity-word-bank">${escapeHtml(strings.assessmentWordBank.replace("{words}", (fillBlankChoices(data.response, blanks[0]) ?? []).join(", ")))}</p>`
-				: "";
+		const bank = wordBankHtml(data.response, blanks, strings);
 		const needsScript = escapeHtml(
 			strings.assessmentNeedsScript || DEFAULT_RENDER_STRINGS.assessmentNeedsScript,
 		);
@@ -1634,6 +1676,12 @@ function renderAssessment(
 	}
 	if (data.assessmentType !== "choice" || data.response.type !== "choice") return "";
 	const description = renderAssessmentDescription(block.id, data.description);
+	const fallbackLabels = Array.from(
+		{ length: (data.response.options ?? []).length + 1 },
+		(_, index) => optionFallbackLabel(strings, index),
+	);
+	if (reading)
+		return `${header}${description.html}${renderChoiceReading(block, { dontKnowLabel: strings.dontKnow, fallbackLabels })}`;
 	return renderChoice(block, {
 		locale: sourceLocale,
 		header,
@@ -1642,9 +1690,7 @@ function renderAssessment(
 		headingId: escapeHtml(headingId),
 		required,
 		dontKnowLabel: strings.dontKnow,
-		fallbackLabels: Array.from({ length: (data.response.options ?? []).length + 1 }, (_, index) =>
-			optionFallbackLabel(strings, index),
-		),
+		fallbackLabels,
 		needsScript: escapeHtml(
 			strings.assessmentNeedsScript || DEFAULT_RENDER_STRINGS.assessmentNeedsScript,
 		),
@@ -2157,7 +2203,7 @@ function renderSemanticContent(
 				reading,
 			);
 		case "assessment":
-			return renderAssessment(block, strings, sourceLocale);
+			return renderAssessment(block, strings, sourceLocale, reading);
 		case "assessmentGroup":
 			return renderAssessmentGroup(
 				block,

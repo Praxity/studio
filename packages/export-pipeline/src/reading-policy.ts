@@ -78,6 +78,7 @@ const READING_FORMS: ReadonlySet<ReadingTreatment> = new Set([
 	"structure",
 	"media",
 	"nested",
+	"question",
 ]);
 
 export function readingTreatment(block: PraxityBlock): ReadingTreatment {
@@ -127,5 +128,11 @@ export function readingBlocks(blocks: PraxityBlock[]): PraxityBlock[] {
 			]),
 		);
 	};
-	return prune(blocks) as PraxityBlock[];
+	return (prune(blocks) as PraxityBlock[]).map(withoutFeedback);
+}
+
+function withoutFeedback(block: PraxityBlock): PraxityBlock {
+	return block.type === "assessment"
+		? ({ ...block, data: { ...block.data, feedback: {} } } as PraxityBlock)
+		: block;
 }

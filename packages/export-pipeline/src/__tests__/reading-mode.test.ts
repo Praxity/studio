@@ -1,5 +1,6 @@
 import { readLesson } from "@praxity/grammar";
 import { adaptGrammarPreviewBlocks } from "@praxity/shared-blocks/grammar-adapter";
+import { getPracticeHostStrings } from "@praxity/shared-blocks/i18n/practice-host-strings";
 import { BLOCK_TYPES, type PraxityBlock, type PraxityPage } from "@praxity/shared-blocks/types";
 import { describe, expect, it } from "vitest";
 import { AUTHORING_CATALOG, catalogStarter } from "../../tests/fixtures/authoring-catalog";
@@ -131,13 +132,6 @@ describe("reading mode", () => {
 		expect(html).not.toContain("data-code-copy");
 		expect(html).not.toContain("praxity-table-scroll-hint");
 		expect(html).not.toContain("Shown after the quiz.");
-	});
-
-	it("renders nothing yet for blocks whose reading form is pending", () => {
-		expect(render(false)).toContain("Which gear protects eyes?");
-		expect(html).not.toContain("Which gear protects eyes?");
-		expect(html).not.toContain("Goggles<");
-		expect(html).not.toMatch(/block-q"/);
 	});
 
 	it("carries no island names and drops the copy control's line hooks", () => {
@@ -356,7 +350,7 @@ describe("reading forms for containers", () => {
 		);
 		const reading = renderSource(hiddenItems, true);
 		expect(visibleText(reading)).toBe(
-			"Reading Public label Public body Footnote [1] . Open step Open body Card front Front text Public note",
+			"Reading Choose one Maple Oak I don't know Public label Public body Footnote [1] . Open step Open body Card front Front text Public note",
 		);
 		expect(reading).not.toMatch(/Private|Later|Back answer/);
 		expect(footnoteList(reading)).toEqual(["Public note"]);
@@ -698,6 +692,135 @@ describe("reading forms for media", () => {
 	});
 });
 
+const QUESTION_SOURCE = [
+	"# Check",
+	"::: choice Which action is safest first? {level=3}",
+	"incorrect: Review the procedure.",
+	"Read the procedure card first.",
+	"(x) Stop work and isolate the hazard",
+	"feedback: Isolation prevents further injury.",
+	"( ) Keep working",
+	"feedback: Continuing leaves the hazard in place.",
+	":::",
+	"",
+	"::: fill-blank Check the exit {style=dropdown}",
+	"Before work begins, check that the exit is {*clear|blocked}.",
+	":::",
+	"",
+	"::: fill-blank Read the route codes {style=word-bank}",
+	"The map labels route {C} and route {C}.",
+	"bank: C | C | D",
+	":::",
+	"",
+	"::: fill-blank Name the form",
+	"correct: The permit form is right.",
+	"Complete the {permit|licence} form.",
+	":::",
+	"",
+	"::: choice Which step comes first? {private scored=false required=false}",
+	"( ) Plan",
+	"( ) Act",
+	":::",
+	"",
+].join("\n");
+
+function visibleLines(html: string): string[] {
+	return html
+		.replace(/<span class="praxity-sr-only">[^<]*<\/span>/g, "")
+		.split(/<\/(?:p|li|ul)>/)
+		.map((part) =>
+			part
+				.replace(/<[^>]+>/g, "")
+				.replace(/&#39;/g, "'")
+				.trim(),
+		)
+		.filter(Boolean);
+}
+
+function questionBlocks(source = QUESTION_SOURCE): PraxityBlock[] {
+	return sourcePage(source).blocks.filter((block) => block.type === "assessment");
+}
+
+describe("question reading forms", () => {
+	const [choice, dropdown, wordBank, typed] = questionBlocks();
+
+	it("lists a choice question's stem, description and offered options in authored order", () => {
+		expect(visibleLines(renderBlockHtml(choice, { reading: true }))).toEqual([
+			"Which action is safest first?",
+			"Read the procedure card first.",
+			"Stop work and isolate the hazard",
+			"Keep working",
+			"I don't know",
+		]);
+	});
+
+	it("marks a dropdown blank and lists its choices without the authored answer-first order", () => {
+		const reading = renderBlockHtml(dropdown, { reading: true });
+		expect(visibleLines(reading)).toEqual([
+			"Check the exit",
+			"Before work begins, check that the exit is (1) ______.",
+			"Choices for blank 1",
+			"blocked",
+			"clear",
+		]);
+		expect(reading).toContain('<span class="praxity-sr-only">Blank 1</span>');
+		expect(reading).not.toContain("*");
+	});
+
+	it("shows one word bank with its repeated word as authored", () => {
+		const reading = renderBlockHtml(wordBank, { reading: true });
+		expect(visibleLines(reading)).toEqual([
+			"Read the route codes",
+			"Word bank: C, C, D. Use each entry once.",
+			"The map labels route (1) ______ and route (2) ______.",
+		]);
+		expect(reading.match(/Word bank/g)).toHaveLength(1);
+	});
+
+	it("marks a typed blank without its answers", () => {
+		const reading = renderBlockHtml(typed, { reading: true });
+		expect(visibleLines(reading)).toEqual(["Name the form", "Complete the (1) ______ form."]);
+		expect(reading).not.toMatch(/permit|licence/);
+	});
+
+	it("uses French labels for a French lesson", () => {
+		const reading = renderSource(QUESTION_SOURCE, true, { sourceLocale: "fr" });
+		expect(reading).toContain('<span class="praxity-sr-only">Blanc 1</span>');
+		expect(reading).toContain('<p class="praxity-reading-blank-choices">Choix pour le blanc 1</p>');
+		expect(reading).toContain("<li>Je ne sais pas</li>");
+		expect(reading).toContain("Banque de mots : C, C, D.");
+		expect(reading).not.toMatch(/Choices for blank|Blank 1|I don/);
+	});
+
+	it("sorts dropdown choices for a lesson language the resolver does not support", () => {
+		expect(
+			visibleLines(renderBlockHtml(dropdown, { reading: true, sourceLocale: "x-private" })).slice(
+				-2,
+			),
+		).toEqual(["blocked", "clear"]);
+	});
+
+	it("leaves out keys, feedback, saved-answer notices, controls and script notices", () => {
+		const ordinary = renderSource(QUESTION_SOURCE, false);
+		const reading = renderSource(QUESTION_SOURCE, true);
+		const deviceNotice = getPracticeHostStrings("en").practiceDeviceMode;
+		for (const text of [
+			"Isolation prevents further injury.",
+			"Continuing leaves the hazard in place.",
+			"Review the procedure.",
+			"The permit form is right.",
+			deviceNotice,
+			"needs JavaScript",
+		])
+			expect(ordinary.includes(text) && !reading.includes(text), text).toBe(true);
+		expect(ordinary).toMatch(/<select|<input|<form|<noscript|data-assessment-feedback/);
+		expect(reading).not.toMatch(
+			/<select|<input|<button|<form|<fieldset|<noscript|<script|data-assessment-feedback|data-practice|data-dont-know|data-block-json|data-island|isCorrect|aria-pressed|praxity-choice-key|\bvalue=/,
+		);
+		expect(reading).toContain("<li>Plan</li><li>Act</li>");
+	});
+});
+
 const PRACTICE_SOURCE = [
 	"# Practice",
 	"::: self-check Explain why the report needs another day.\nmodel: The model answer.\n:: Reason\nmissed: Add the reason.\nevidence: reason\n:::",
@@ -717,8 +840,6 @@ const PENDING_FAMILIES = [
 	"highlight",
 	"writeDistractors",
 	"retrievalSheet",
-	"assessment:choice",
-	"assessment:fillBlank",
 	"assessment:matching",
 	"assessment:sequence",
 	"assessment:categorize",
