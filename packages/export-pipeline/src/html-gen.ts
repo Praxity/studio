@@ -159,6 +159,7 @@ function renderDeckReadingScript(
 }
 
 import { generateResourcesPageHtml } from "./resources-page.ts";
+import { pageReviewerNotes, renderReviewerNotes } from "./reviewer-notes.ts";
 import {
 	getBlockIsland,
 	type IslandName,
@@ -1790,6 +1791,24 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	lines.push(
 		`<script id="${HOST_CONFIG_ID}" type="application/json">${escapeJsonForScript(hostConfigJson)}</script>`,
 	);
+	if (config.reviewMode)
+		lines.push(
+			renderReviewerNotes(
+				pageReviewerNotes(
+					page.blocks,
+					{
+						ids: new Set(slugMap.keys()),
+						files: new Set([
+							"index.html",
+							"glossary.html",
+							"resources.html",
+							...slugList.map((entry) => `${entry.slug}.html`),
+						]),
+					},
+					config.sourceLocale,
+				),
+			),
+		);
 
 	for (const fontFile of config.fontPreloads ?? []) {
 		lines.push(

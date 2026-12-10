@@ -1108,6 +1108,36 @@ body.praxity-nav-open > .prx-review-authoring {
 	text-align: start;
 }
 
+.prx-review-notes {
+	display: grid;
+	gap: 4px;
+	max-block-size: min(50vh, 24rem);
+	margin: 4px 0 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.prx-review-notes[hidden] {
+	display: none;
+}
+
+.prx-review-notes .prx-review-note {
+	inline-size: 100%;
+	max-inline-size: 28rem;
+	white-space: normal;
+	text-align: start;
+}
+
+.prx-review-notes-count {
+	display: inline-block;
+	min-inline-size: 1.5em;
+	padding: 0 6px;
+	border: 1px solid currentColor;
+	border-radius: 999px;
+	text-align: center;
+}
+
 @media (min-width: 1024px) {
 	html:not([dir="rtl"])
 		> body:has(> .prx-review-sidebar:not(.prx-review-sidebar--collapsed, [hidden]))
@@ -1128,7 +1158,8 @@ body.praxity-nav-open > .prx-review-authoring {
 		--prx-review-authoring-end: 16px;
 	}
 
-	.prx-review-header-actions > .prx-review-show-answers {
+	.prx-review-header-actions
+		> :is(.prx-review-show-answers, .prx-review-notes-toggle, .prx-review-notes) {
 		display: none;
 	}
 }

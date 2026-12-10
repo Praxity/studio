@@ -265,6 +265,8 @@
 					reviewTools: "Outils de révision",
 					authoring: "Création",
 					showAnswers: "Afficher les réponses",
+					reviewerNotes: "Notes de révision",
+					noReviewerNotes: "Aucune note pour cette page.",
 					openComments: "commentaires ouverts\u202f: {count}",
 					pendingAction: "Réessayez l’action précédente avant d’en commencer une autre.",
 					stale: "Commentaires hors ligne ou périmés. Nouvelle tentative automatique.",
@@ -298,6 +300,8 @@
 					reviewTools: "Review tools",
 					authoring: "Authoring",
 					showAnswers: "Show answers",
+					reviewerNotes: "Reviewer notes",
+					noReviewerNotes: "No notes for this page.",
 					openComments: "open comments: {count}",
 					pendingAction: "Retry the earlier action before starting another.",
 					stale: "Comments are offline or out of date. Retrying automatically.",
@@ -2288,8 +2292,10 @@
 		}
 
 		var reviewTools = anchors ? mountReviewTools() : null;
-		if (script.getAttribute("data-review-answers") === "true") mountAnswers();
-		function mountAnswers() {
+		var answersOn = script.getAttribute("data-review-answers") === "true";
+		var notesData = document.querySelector("script[data-praxity-reviewer-notes]");
+		if (answersOn || notesData) mountAuthoringItems();
+		function mountAuthoringItems() {
 			var answersKey = "praxity-review-answers";
 			var answerToggles = [];
 			function answersToggle() {
@@ -2322,16 +2328,88 @@
 					renderAnswers(sessionStorage.getItem(answersKey) === "true");
 				} catch {}
 			}
+			var notes = notesData ? JSON.parse(notesData.textContent || "[]") : [];
+			var notesLists = 0;
+			function noteBlock(id) {
+				return id
+					? Array.from(document.querySelectorAll("[data-block-id]")).find(
+							(node) => node.getAttribute("data-block-id") === id,
+						)
+					: null;
+			}
+			function noteTarget(note) {
+				var block = noteBlock(note.blockId);
+				return block && !hidden(block) ? block : noteBlock(note.revealedBy) || block;
+			}
+			function pageNotes() {
+				return notes.filter((note) => {
+					var slide = noteTarget(note)?.closest("[data-deck-slide]");
+					return !isDeck || !slide?.hidden;
+				});
+			}
+			function focusNote(note) {
+				var target = noteTarget(note);
+				if (!target) return;
+				if (!target.hasAttribute("tabindex")) {
+					target.setAttribute("tabindex", "-1");
+					target.addEventListener("blur", () => target.removeAttribute("tabindex"), { once: true });
+				}
+				target.focus();
+			}
+			function notesItems() {
+				var toggle = element("button", "prx-review-notes-toggle prx-review-action");
+				toggle.type = "button";
+				toggle.setAttribute("data-review-ui", "");
+				var list = element("ul", "prx-review-notes");
+				list.id = `prx-review-notes-${++notesLists}`;
+				list.hidden = true;
+				toggle.setAttribute("aria-controls", list.id);
+				function render(open) {
+					var current = pageNotes();
+					toggle.replaceChildren(strings.reviewerNotes);
+					if (current.length)
+						toggle.append(" ", element("span", "prx-review-notes-count", String(current.length)));
+					toggle.setAttribute("aria-expanded", String(open));
+					list.hidden = !open;
+					if (!open) return;
+					list.replaceChildren(
+						...(current.length
+							? current.map((note) => {
+									var item = element("li");
+									var choose = element("button", "prx-review-note prx-review-action", note.text);
+									choose.type = "button";
+									choose.addEventListener("click", () => {
+										focusNote(note);
+										render(false);
+									});
+									item.append(choose);
+									return item;
+								})
+							: [element("li", "prx-review-notes-empty", strings.noReviewerNotes)]),
+					);
+				}
+				toggle.addEventListener("click", () => render(list.hidden));
+				if (isDeck)
+					new MutationObserver(() => render(!list.hidden)).observe(deckWorkspace, {
+						attributes: true,
+						attributeFilter: ["hidden"],
+						subtree: true,
+					});
+				render(false);
+				return [toggle, list];
+			}
 			function items() {
-				return [answersToggle()];
+				return [...(answersOn ? [answersToggle()] : []), ...(notesData ? notesItems() : [])];
 			}
 			if (isDeck) deckUtilities.append(...items());
 			else mountAuthoring();
-			renderAnswers(false);
-			restoreAnswers();
-			window.addEventListener("pageshow", (event) => {
-				if (event.persisted) restoreAnswers();
-			});
+			if (answersOn) {
+				renderAnswers(false);
+				restoreAnswers();
+				window.addEventListener("pageshow", (event) => {
+					if (event.persisted) restoreAnswers();
+				});
+			}
 
 			function mountAuthoring() {
 				var authoring = element("div", "prx-review-authoring");

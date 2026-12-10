@@ -1408,7 +1408,8 @@ for (const locale of ["en", "fr"] as const) {
 					await page.keyboard.press("Escape");
 					await page.locator('a[data-page-direction="next"]').first().click();
 					await expect(page.locator("h1").first()).not.toHaveText("Sort the seedlings");
-					await expect(button).toHaveCount(0);
+					await expect(button).toBeVisible();
+					await expect(item).toHaveCount(0);
 					await page.locator('a[data-page-direction="previous"]').first().click();
 					await expect(key).toBeVisible();
 					expect(await answersOn(page)).toBe(true);
@@ -1516,6 +1517,51 @@ for (const locale of ["en", "fr"] as const) {
 					await expect(stackAnswers(page)).toBeFocused();
 					await page.setViewportSize({ width: 1100, height: 800 });
 					await expect.poll(() => focusOnVisibleControl(page)).toBe(true);
+				}
+			});
+
+		if (locale === "en")
+			test("Reviewer notes: choosing a note moves focus to the block it names", async ({
+				page,
+			}) => {
+				const localized = source.replace(
+					"title: Growing together",
+					`title: Growing together\nlang: ${locale}`,
+				);
+				await server.close();
+				await writeFile(
+					join(projectDir, "beds.prax"),
+					localized.replace(
+						"Keep a small notebook",
+						"Read [the planting plan](#) first. Keep a small notebook",
+					),
+				);
+				await startServer();
+				try {
+					await page.setViewportSize({ width: 1280, height: 800 });
+					await openFresh(page, url);
+					const toggle = page.locator(".prx-review-authoring-menu > .prx-review-notes-toggle");
+					await authoringButton(page).click();
+					await expect(toggle).toBeFocused();
+					await expect(toggle).toHaveText("Reviewer notes 1");
+					await page.keyboard.press("Enter");
+					await expect(toggle).toHaveAttribute("aria-expanded", "true");
+					const note = page.locator(".prx-review-authoring-menu .prx-review-note");
+					await expect(note).toHaveText([
+						"Link “the planting plan” goes to “#”, which looks like a placeholder.",
+					]);
+					await page.keyboard.press("Tab");
+					await expect(note).toBeFocused();
+					await page.keyboard.press("Enter");
+					const block = page
+						.locator(".praxity-block[data-block-id]")
+						.filter({ has: page.locator("a", { hasText: "the planting plan" }) });
+					await expect(block).toBeFocused();
+					await expect(authoringMenu(page)).toBeHidden();
+				} finally {
+					await server.close();
+					await writeFile(join(projectDir, "beds.prax"), localized);
+					await startServer();
 				}
 			});
 

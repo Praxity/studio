@@ -10,7 +10,7 @@ import type { GifSkipReason } from "./gif-flash-detector";
  */
 
 import { getDesignSettingWarnings, isSafeCaptionTrackUrl } from "@praxity/grammar";
-import { isDecorativeImage, readAltText } from "@praxity/shared-blocks/image-a11y";
+import { isDecorativeImage, needsAltText, readAltText } from "@praxity/shared-blocks/image-a11y";
 import type { PraxityBlock, PraxityPage } from "@praxity/shared-blocks/types";
 import { isDirectVideoUrl } from "@praxity/shared-blocks/video-url-utils";
 import { checkChoiceRawHtmlFootnotes } from "./choice-raw-html-footnote-advice";
@@ -400,9 +400,8 @@ function checkBlockAccessibility(
 		case "image": {
 			const decorative = isDecorativeImage(data, block.a11y);
 			const altText = readAltText(data);
-			const src = data.src as string;
 
-			if (src && !decorative && (!altText || altText.trim() === "")) {
+			if (needsAltText(data, block.a11y)) {
 				addIssue(issues, {
 					severity: "critical",
 					rule: "image-alt",
@@ -465,7 +464,7 @@ function checkBlockAccessibility(
 		case "imageComparison": {
 			const beforeImage = data.beforeImage as Record<string, unknown> | undefined;
 			const afterImage = data.afterImage as Record<string, unknown> | undefined;
-			if (beforeImage?.src && !isDecorativeImage(beforeImage) && !readAltText(beforeImage).trim()) {
+			if (needsAltText(beforeImage)) {
 				addIssue(issues, {
 					severity: "critical",
 					rule: "image-alt",
@@ -475,7 +474,7 @@ function checkBlockAccessibility(
 					sourceLocation: "data.beforeImage.altText",
 				});
 			}
-			if (afterImage?.src && !isDecorativeImage(afterImage) && !readAltText(afterImage).trim()) {
+			if (needsAltText(afterImage)) {
 				addIssue(issues, {
 					severity: "critical",
 					rule: "image-alt",
@@ -491,7 +490,7 @@ function checkBlockAccessibility(
 		case "comparison": {
 			const beforeImage = data.beforeImage as Record<string, unknown> | undefined;
 			const afterImage = data.afterImage as Record<string, unknown> | undefined;
-			if (beforeImage?.src && !isDecorativeImage(beforeImage) && !readAltText(beforeImage).trim()) {
+			if (needsAltText(beforeImage)) {
 				addIssue(issues, {
 					severity: "critical",
 					rule: "image-alt",
@@ -501,7 +500,7 @@ function checkBlockAccessibility(
 					sourceLocation: "data.beforeImage.altText",
 				});
 			}
-			if (afterImage?.src && !isDecorativeImage(afterImage) && !readAltText(afterImage).trim()) {
+			if (needsAltText(afterImage)) {
 				addIssue(issues, {
 					severity: "critical",
 					rule: "image-alt",
@@ -514,7 +513,7 @@ function checkBlockAccessibility(
 			const compImages = data.images as Record<string, unknown>[] | undefined;
 			if (compImages) {
 				for (const [index, img] of compImages.entries()) {
-					if (img.src && !isDecorativeImage(img) && !readAltText(img).trim()) {
+					if (needsAltText(img)) {
 						addIssue(issues, {
 							severity: "critical",
 							rule: "image-alt",

@@ -483,7 +483,10 @@ describe("review HTML builds", () => {
 		);
 	});
 
-	async function answerKeyBuilds(locale: "en" | "fr") {
+	async function answerKeyBuilds(
+		locale: "en" | "fr",
+		blocks: DesktopExportInput["blocks"] = answerKeyBlocks,
+	) {
 		const deploy = async (
 			reviewMode: boolean,
 			format: "html" | "scorm12" | "scorm2004" | "xapi",
@@ -493,7 +496,7 @@ describe("review HTML builds", () => {
 					await buildScormPackage(
 						{
 							...desktopInput(reviewMode),
-							blocks: answerKeyBlocks,
+							blocks,
 							frontmatter: { title: "Answer Key Course", lang: locale },
 							locale,
 						},
@@ -638,6 +641,55 @@ describe("review HTML builds", () => {
 			}
 		},
 	);
+
+	it.each([
+		{
+			locale: "en" as const,
+			notes: [
+				"Link “the plan” goes to “#”, which looks like a placeholder.",
+				"Image “team.png” has no alt text and isn’t marked decorative.",
+			],
+		},
+		{
+			locale: "fr" as const,
+			notes: [
+				"Le lien « the plan » mène à « # », qui semble être un espace réservé.",
+				"L’image « team.png » n’a pas de texte de remplacement et n’est pas marquée comme décorative.",
+			],
+		},
+	])("builds $locale Reviewer notes into review HTML only", async ({ locale, notes }) => {
+		const { review, learner } = await answerKeyBuilds(locale, [
+			{
+				id: "link-block",
+				type: "text",
+				data: { content: '<p>Read <a href="#">the plan</a>.</p>' },
+			},
+			{ id: "photo", type: "image", data: { src: "team.png" } },
+		] as DesktopExportInput["blocks"]);
+		const data = new JSDOM(contentPage(review)).window.document.querySelector(
+			"script[data-praxity-reviewer-notes]",
+		);
+		expect(JSON.parse(data?.textContent ?? "null")).toEqual([
+			{ blockId: "link-block", text: notes[0] },
+			{ blockId: "photo", text: notes[1] },
+		]);
+		expect(contentPage(review)).not.toContain("praxity-reviewer-notes-->");
+		for (const zip of Object.values(learner)) {
+			const text = zip
+				.getEntries()
+				.filter((entry) => !entry.isDirectory)
+				.map((entry) => entry.getData().toString("utf-8"))
+				.join("\n");
+			for (const label of [
+				"praxity-reviewer-notes",
+				"prx-review-notes",
+				...notes,
+				"Reviewer notes",
+				"Notes de révision",
+			])
+				expect(text).not.toContain(label);
+		}
+	});
 
 	it("shows answer keys only while the review answers class is on the root", async () => {
 		const { review } = await answerKeyBuilds("en");
@@ -1773,6 +1825,155 @@ describe("review HTML builds", () => {
 		items[0]?.click();
 		expect(doc.documentElement.classList.contains("prx-review-answers")).toBe(false);
 		expect(dom.window.sessionStorage.getItem("praxity-review-answers")).toBeNull();
+		dom.window.close();
+	});
+
+	const notesCopy = {
+		en: { authoring: "Authoring", notes: "Reviewer notes", none: "No notes for this page." },
+		fr: { authoring: "Création", notes: "Notes de révision", none: "Aucune note pour cette page." },
+	};
+
+	function withNotes(notes: unknown[]) {
+		return (dom: JSDOM) => {
+			const doc = dom.window.document;
+			const data = doc.createElement("script");
+			data.type = "application/json";
+			data.setAttribute("data-praxity-reviewer-notes", "");
+			data.textContent = JSON.stringify(notes);
+			doc.head.append(data);
+			doc
+				.querySelector("main")
+				?.insertAdjacentHTML(
+					"beforeend",
+					'<div class="praxity-block" data-block-id="link-block"><p><a href="#">the plan</a></p></div><div class="praxity-block" data-block-id="question"><p>Which city?</p></div><div class="praxity-block" data-block-id="lyon" hidden><p>Lyon facts</p></div>',
+				);
+		};
+	}
+
+	const pageNotes = [
+		{ blockId: "link-block", text: "Link “the plan” goes to “#”, which looks like a placeholder." },
+		{
+			blockId: "lyon",
+			text: "“Lyon facts” appears only after a choice in “Which city?” (selectedOption is Lyon).",
+			revealedBy: "question",
+		},
+	];
+
+	it.each(["en", "fr"] as const)(
+		"lists this page's %s Reviewer notes with a count and moves focus to the block a note names",
+		async (locale) => {
+			const dom = await localReviewPage(locale, { before: withNotes(pageNotes) });
+			const doc = dom.window.document;
+			const copy = notesCopy[locale];
+			const button = doc.querySelector<HTMLButtonElement>(".prx-review-authoring-button");
+			const menu = doc.querySelector<HTMLElement>(".prx-review-authoring-menu");
+			const toggle = menu?.querySelector<HTMLButtonElement>(".prx-review-notes-toggle");
+			const list = menu?.querySelector<HTMLElement>(".prx-review-notes");
+			if (!button || !menu || !toggle || !list) throw new Error("Missing Reviewer notes");
+			expect(button.textContent).toBe(copy.authoring);
+			expect(menu.querySelector(".prx-review-show-answers")).toBeNull();
+			expect(toggle.textContent).toBe(`${copy.notes} 2`);
+			expect(toggle.querySelector(".prx-review-notes-count")?.textContent).toBe("2");
+			expect(
+				doc.querySelector(".prx-review-header-actions > .prx-review-notes-toggle")?.textContent,
+			).toBe(`${copy.notes} 2`);
+			expect(toggle.getAttribute("aria-expanded")).toBe("false");
+			expect(doc.getElementById(toggle.getAttribute("aria-controls") ?? "")).toBe(list);
+			expect(list.hidden).toBe(true);
+
+			button.click();
+			expect(doc.activeElement).toBe(toggle);
+			toggle.click();
+			expect(toggle.getAttribute("aria-expanded")).toBe("true");
+			expect(list.hidden).toBe(false);
+			const choices = Array.from(list.querySelectorAll<HTMLButtonElement>("button"));
+			expect(choices.map((choice) => choice.textContent)).toEqual(
+				pageNotes.map((note) => note.text),
+			);
+
+			choices[0]?.focus();
+			choices[0]?.click();
+			const linkBlock = doc.querySelector<HTMLElement>('[data-block-id="link-block"]');
+			expect(doc.activeElement).toBe(linkBlock);
+			expect(linkBlock?.getAttribute("tabindex")).toBe("-1");
+			expect(menu.hidden).toBe(true);
+			expect(list.hidden).toBe(true);
+			linkBlock?.blur();
+			expect(linkBlock?.hasAttribute("tabindex")).toBe(false);
+
+			button.click();
+			toggle.click();
+			list.querySelectorAll<HTMLButtonElement>("button")[1]?.click();
+			expect(doc.activeElement).toBe(doc.querySelector('[data-block-id="question"]'));
+			dom.window.dispatchEvent(new dom.window.Event("pagehide"));
+			dom.window.close();
+		},
+	);
+
+	it.each(["en", "fr"] as const)(
+		"shows %s Reviewer notes without a count on a page with no notes",
+		async (locale) => {
+			const dom = await localReviewPage(locale, { before: withNotes([]) });
+			const doc = dom.window.document;
+			const toggle = doc.querySelector<HTMLButtonElement>(
+				".prx-review-authoring-menu .prx-review-notes-toggle",
+			);
+			if (!toggle) throw new Error("Missing Reviewer notes");
+			expect(toggle.textContent).toBe(notesCopy[locale].notes);
+			expect(toggle.querySelector(".prx-review-notes-count")).toBeNull();
+			toggle.click();
+			expect(
+				Array.from(
+					doc.querySelectorAll(".prx-review-authoring-menu .prx-review-notes li"),
+					(item) => item.textContent,
+				),
+			).toEqual([notesCopy[locale].none]);
+			dom.window.dispatchEvent(new dom.window.Event("pagehide"));
+			dom.window.close();
+		},
+	);
+
+	it("counts only the current slide's Reviewer notes on Guided slides review pages", async () => {
+		const dom = new JSDOM(
+			`<!doctype html><html><head>
+			<script data-praxity-review-comments="true" data-review-page-id="module"></script>
+			<script type="application/json" data-praxity-reviewer-notes>${JSON.stringify([
+				{
+					blockId: "one-image",
+					text: "Image “a.png” has no alt text and isn’t marked decorative.",
+				},
+				{ blockId: "two-link", text: "Link “x” has no destination." },
+				{
+					blockId: "two-image",
+					text: "Image “b.png” has no alt text and isn’t marked decorative.",
+				},
+			])}</script>
+			</head><body><div class="praxity-deck" data-ready="true"><div class="deck-workspace"><main><article data-deck-slide="one"><div data-block-id="one-image"></div></article><article data-deck-slide="two" hidden><div data-block-id="two-link"></div><div data-block-id="two-image"></div></article></main></div><nav id="deck-controls"><div class="deck-utilities"><details id="deck-more" open><summary>More</summary><div class="deck-utility-items"></div></details></div></nav></div></body></html>`,
+			{ url: "https://reviews.example/s/abcdefghijklmnop/module.html", runScripts: "outside-only" },
+		);
+		reviewPageLayout(dom);
+		dom.window.fetch = vi.fn(async () => new Response("[]")) as typeof dom.window.fetch;
+		dom.window.eval(await readFile(scriptPath, "utf-8"));
+		const doc = dom.window.document;
+		const toggle = doc.querySelector<HTMLButtonElement>(
+			".deck-utility-items > .prx-review-notes-toggle",
+		);
+		if (!toggle) throw new Error("Missing Reviewer notes");
+		expect(doc.querySelector(".prx-review-authoring")).toBeNull();
+		expect(toggle.textContent).toBe("Reviewer notes 1");
+		doc.querySelector("[data-deck-slide='one']")?.setAttribute("hidden", "");
+		doc.querySelector("[data-deck-slide='two']")?.removeAttribute("hidden");
+		await vi.waitFor(() => expect(toggle.textContent).toBe("Reviewer notes 2"));
+		toggle.click();
+		expect(
+			Array.from(
+				doc.querySelectorAll(".deck-utility-items .prx-review-note"),
+				(item) => item.textContent,
+			),
+		).toEqual([
+			"Link “x” has no destination.",
+			"Image “b.png” has no alt text and isn’t marked decorative.",
+		]);
 		dom.window.close();
 	});
 });
