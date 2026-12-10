@@ -161,16 +161,21 @@ export async function servedReview(locale: string, deck = false) {
 	};
 }
 
-export async function holdLearnerPort(projectDir: string) {
-	const port = defaultStudioPort(await realpath(projectDir)) + 1000;
-	const held = createServer();
-	await new Promise<void>((done, failed) => {
-		held.once("error", (error: NodeJS.ErrnoException) =>
-			error.code === "EADDRINUSE" ? done() : failed(error),
-		);
-		held.listen(port, "127.0.0.1", done);
-	});
-	return held.listening ? held : undefined;
+export async function holdLearnerPort(root: string) {
+	const parent = await realpath(root);
+	for (let attempt = 0; attempt < 50; attempt++) {
+		const projectDir = join(parent, `course-${attempt}`);
+		const canonical = process.platform === "win32" ? projectDir.toLowerCase() : projectDir;
+		const held = createServer();
+		const bound = await new Promise<boolean>((done, failed) => {
+			held.once("error", (error: NodeJS.ErrnoException) =>
+				error.code === "EADDRINUSE" ? done(false) : failed(error),
+			);
+			held.listen(defaultStudioPort(canonical) + 1000, "127.0.0.1", () => done(true));
+		});
+		if (bound) return { projectDir, held };
+	}
+	throw new Error("No candidate course path had a free learner port to hold");
 }
 
 export function expandCommentsName(locale: "en" | "fr", cliStderr: string) {

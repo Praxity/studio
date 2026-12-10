@@ -15,7 +15,7 @@ for (const locale of ["en", "fr"] as const) {
 		const learnerPortHeld = locale === "fr" && deck;
 		test.describe(`${locale} ${deck ? "deck" : "pages"} review thread list`, () => {
 			let root: string, projectDir: string, url: string, threadId: string;
-			let held: Awaited<ReturnType<typeof holdLearnerPort>>;
+			let held: Awaited<ReturnType<typeof holdLearnerPort>>["held"] | undefined;
 			let expandName: string;
 			let store: Awaited<ReturnType<typeof openReviewStore>>;
 			let server: StudioServer;
@@ -60,7 +60,8 @@ for (const locale of ["en", "fr"] as const) {
 				root = await mkdtemp(
 					join(process.env.PRAXITY_TEST_ARTIFACTS ?? tmpdir(), "review-threads-"),
 				);
-				projectDir = join(root, "course");
+				if (learnerPortHeld) ({ projectDir, held } = await holdLearnerPort(root));
+				else projectDir = join(root, "course");
 				const assetsDir = join(root, "assets");
 				await mkdir(projectDir);
 				await cp(resolve(import.meta.dirname, "../../resources/export-assets"), assetsDir, {
@@ -83,17 +84,16 @@ for (const locale of ["en", "fr"] as const) {
 					join(projectDir, "two.prax"),
 					`---\ntitle: Other lesson\nlang: ${locale}\n---\n# Other lesson page\n\nThird passage.\n`,
 				);
-				if (learnerPortHeld) held = await holdLearnerPort(projectDir);
 				const started = await runPraxityCli(["studio", projectDir, "--review", "--no-open"], {
 					appVersion: "test",
 					exportAssetsDir: assetsDir,
 				});
+				if (started.studioServer) server = started.studioServer;
 				expect(started.exitCode, started.stderr).toBe(0);
+				if (!started.studioServer) throw new Error(started.stderr);
 				if (learnerPortHeld)
 					expect(started.stderr).toContain("The preferred learner port is unavailable.");
 				expandName = expandCommentsName(locale, started.stderr);
-				if (!started.studioServer) throw new Error(started.stderr);
-				server = started.studioServer;
 				const response = await fetch(server.readyUrl);
 				url = response.url;
 				const parsed = new JSDOM(await response.text());
