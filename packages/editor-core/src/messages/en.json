@@ -1639,7 +1639,7 @@
 			},
 			"ignored-lesson-layout-setting": {
 				"title": "Ignored lesson layout",
-				"description": "{path} in this lesson is ignored. The steps layout applies to a whole course: set design.navArchetype in course.yaml."
+				"description": "{path} in this lesson is ignored, because the steps layout applies to a whole course. {courseValue, select, steps {To use steps for the whole course, set {path}: steps in course.yaml.} other {To keep this lesson's layout, set {path}: sidebar in course.yaml.}}"
 			},
 			"ignored-font-setting": {
 				"title": "Ignored font setting",

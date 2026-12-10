@@ -1397,6 +1397,75 @@ Nested body.
 			},
 		);
 
+		it.each([
+			["navArchetype", "", "navArchetype: bottomBar", "navArchetype: sidebar"],
+			["legacy navLayout", "", "navLayout: bottomBar", "navLayout: sidebar"],
+			[
+				"custom with a base",
+				"",
+				"navArchetype: custom\n  navArchetypeBase: bottomBar",
+				"navArchetype: sidebar",
+			],
+			[
+				"base in a base-less custom course",
+				"navArchetype: custom",
+				"navArchetypeBase: bottomBar",
+				"navArchetype: custom\n  navArchetypeBase: sidebar",
+			],
+		])(
+			"a lesson %s comes back with the course setting its warning names",
+			async (_name, courseDesign, lessonDesign, courseFix) => {
+				const design = (body: string) => (body ? `design:\n  ${body}\n` : "");
+				const writeCourse = (body: string) =>
+					writeFile(
+						path.join(projectDir, "course.yaml"),
+						`title: Course\n${design(body)}lessons: [lesson-1.prax, lesson-2.prax]\n`,
+					);
+				await writeCourse(courseDesign);
+				await writeFile(
+					path.join(projectDir, "lesson-1.prax"),
+					`---\ntitle: One\n${design(lessonDesign)}---\n\n# First\n\nOne.\n`,
+				);
+				await writeFile(
+					path.join(projectDir, "lesson-2.prax"),
+					"---\ntitle: Two\n---\n\n# Second\n\nTwo.\n",
+				);
+				await persistFixtureIdentity(projectDir);
+				const build = (scope: "course" | "lesson", lessonFilename?: string) =>
+					buildCourseExportInput({
+						projectDir,
+						viewerVersionPath,
+						mode: "export",
+						completionThreshold: 0.8,
+						manifestPolicy: "read-only",
+						inheritWorkspaceSettings: false,
+						scope,
+						lessonFilename,
+					});
+				const layout = async (input: Awaited<ReturnType<typeof build>>) =>
+					(await createCourseContext(input)).normalizedCourse.navigationStyle;
+				const fixLine = courseFix.split("\n").at(-1)?.trim() ?? "";
+				const key = fixLine.split(":")[0];
+
+				const before = await build("lesson", "lesson-1.prax");
+				expect(await layout(before)).toBe("steps");
+				expect(before.designWarnings).toEqual([
+					expect.objectContaining({
+						code: "ignored-lesson-layout-setting",
+						path: `design.${key}`,
+						message: `design.${key} in this lesson is ignored, because the steps layout applies to a whole course. To keep this lesson's layout, set design.${fixLine} in course.yaml.`,
+					}),
+				]);
+
+				await writeCourse(courseFix);
+				const lesson = await build("lesson", "lesson-1.prax");
+				expect(await layout(lesson)).toBe("bottomBar");
+				expect(lesson.designWarnings ?? []).toEqual([]);
+				expect(await layout(await build("course"))).toBe("bottomBar");
+				expect(await layout(await build("lesson", "lesson-2.prax"))).toBe("sidebar");
+			},
+		);
+
 		it("leaves Guided slides lessons their own layout settings", async () => {
 			await writeFile(
 				path.join(projectDir, "course.yaml"),

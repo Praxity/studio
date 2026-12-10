@@ -174,6 +174,7 @@ export type DesignSettingWarning =
 	| {
 			code: "ignored-lesson-layout-setting";
 			path: "design.navArchetype" | "design.navArchetypeBase" | "design.navLayout";
+			courseValue: "steps" | "sidebar";
 	  };
 
 export function getDesignSettingWarnings(

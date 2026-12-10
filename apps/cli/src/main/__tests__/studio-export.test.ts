@@ -598,7 +598,7 @@ describe("highlight RPC publication", () => {
 
 describe("ignored lesson layout warning", () => {
 	const notice =
-		"lesson.prax: design.navArchetype in this lesson is ignored. The steps layout applies to a whole course: set design.navArchetype in course.yaml.";
+		"lesson.prax: design.navArchetype in this lesson is ignored, because the steps layout applies to a whole course. To use steps for the whole course, set design.navArchetype: steps in course.yaml.";
 	async function stepsLesson() {
 		const files = await fixture();
 		await writeFile(
