@@ -138,6 +138,10 @@ describe("desktop design colours", () => {
 	});
 });
 
+it("gives a lesson without a design block one page per step", () => {
+	expect(extractDesktopDesignFromFrontmatter({}).navigationStyle).toBe("steps");
+});
+
 it("extracts deck settings independently of standard navigation presets", () => {
 	const deck = {
 		preset: "custom",

@@ -10,6 +10,7 @@ import {
 import {
 	navArchetypeSuppressesNav,
 	navArchetypeToLayoutClass,
+	toNavArchetype,
 } from "@praxity/grammar/src/nav-archetype-layout.ts";
 import { getPageFocusDefault } from "@praxity/grammar/src/page-nav-overrides.ts";
 import {
@@ -1625,7 +1626,7 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		currentSlug,
 		pages: pagesList,
 		pageIdMap,
-		navigationStyle: config.navigationStyle ?? "sidebar",
+		navigationStyle: toNavArchetype(config.navigationStyle),
 		strings: {
 			...localeStrings,
 			assessmentStorageNotice: undefined,

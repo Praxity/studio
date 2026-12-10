@@ -8,6 +8,7 @@ import {
 	normalizeTypography,
 	PROGRESS_STYLES,
 	READING_SUPPORT_PLACEMENTS,
+	resolveDesignNavArchetype,
 } from "@praxity/grammar";
 import { NAV_PRESET_KEYS } from "@praxity/grammar/src/nav-archetype-presets.ts";
 import { colorToHex } from "@praxity/shared-blocks/color-math";
@@ -187,9 +188,7 @@ export function normalizeDesignVariants(design: unknown): DesignVariants {
 	const navArchetypeBase = isNavArchetype(rawDesign.navArchetypeBase)
 		? rawDesign.navArchetypeBase
 		: undefined;
-	const resolvedNavArchetype =
-		navArchetype === "custom" ? (navArchetypeBase ?? "sidebar") : navArchetype;
-	const navArchetypePreset = getNavPreset(resolvedNavArchetype ?? "sidebar");
+	const navArchetypePreset = getNavPreset(resolveDesignNavArchetype(rawDesign));
 	const navOutlinePosition =
 		typeof rawDesign.navOutlinePosition === "string" &&
 		NAV_OUTLINE_POSITIONS.has(rawDesign.navOutlinePosition)

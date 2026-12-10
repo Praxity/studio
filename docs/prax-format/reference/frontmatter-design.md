@@ -229,6 +229,23 @@ the simplified panel's defaults and setting mappings.
 - `navBreadcrumbs`, `navCourseTitle`, `navLessonTitles`, `navLessonTitleAsHeading` (boolean)
 - `navReadingTime`, `navSwipeGestures`, `navKeyboardArrows` (boolean)
 
+A lesson's `design` is merged over the course's, and the layout of a Pages course comes from the
+first of these that applies:
+
+1. `navArchetype`, or for `custom` its `navArchetypeBase`, when the value is a recognised layout.
+2. If the legacy `navLayout` is set: `sidebar`. When `navArchetype` is unset, or is `custom`
+   without `navArchetypeBase`, a `navLayout` of `bottomBar` or `none` keeps that layout instead.
+3. Otherwise `steps`.
+
+Because step 1 comes first, a course's `navArchetype` overrides a lesson's legacy `navLayout`.
+
+A course with no layout set used `sidebar` before `steps` became the default, as did a course
+with an unrecognised `navArchetype` or with `custom` and no recognised base, when it had no
+`navLayout`. To restore the
+previous course and lesson layouts, set `navLayout: sidebar` under `design` in `course.yaml`
+and keep the lesson settings. A lesson's `navArchetype` or `navArchetypeBase` still takes
+precedence over the course's `navLayout`, and a lesson's own `navLayout` replaces it.
+
 The `steps` archetype shows each page on its own, with the `sidebar` outline and settings, and
 keeps Previous and Next in a bar fixed at the bottom of the window. The bar stays in the page
 flow when the window is 30rem (about 480 pixels) tall or shorter, or when JavaScript is off.
@@ -237,11 +254,15 @@ text size. With the top bar on, the outline's fold button narrows it to a strip 
 lesson's pages, numbered from 1: the current page's number sits in a filled square, and other
 visited pages show a tick. The same button opens it again, and the browser remembers the
 choice. Narrower windows open the outline as a panel from the menu button. Set `steps` in
-`course.yaml`: it applies to the whole course. When a lesson's `navArchetype`,
+`course.yaml`, or set no layout there: it applies to the whole course. When a lesson's `navArchetype`,
 `navArchetypeBase` or `navLayout` would switch that lesson to or from `steps`, preview and
 export ignore those lesson keys and report `ignored-lesson-layout-setting` with the lesson
-file. `praxity inspect` and `praxity export` report the warning, and `praxity studio` prints it
-in its terminal when Read opens. Guided slides (`moduleDeck: true`) ignores `navArchetype`.
+file and the first of `navArchetype`, `navLayout` and `navArchetypeBase` that the lesson sets.
+For this check, lesson settings that reach step 3 count as `sidebar`, the earlier default. The
+warning names `navLayout: sidebar` when the course's own settings reach step 3, says so when
+`course.yaml` selects `steps`, and names `navArchetype: steps` when the lesson asks for `steps`
+in a course with another layout. `praxity inspect` and `praxity export` report the warning, and
+`praxity studio` prints it in its terminal when Read opens. Guided slides (`moduleDeck: true`) ignores `navArchetype`.
 
 The `slides` preset keeps previous/next controls beside its progress dots and leaves
 `navEdgeArrows` off by default. Set `navEdgeArrows: true` to opt into the additional decorative

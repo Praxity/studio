@@ -184,6 +184,10 @@ this policy does not change the authored grammar or saved-state schema.
 
 ## Studio presentation metadata
 
+This section describes the Design panel kept in editor-core. No current Studio app opens it:
+`praxity studio` opens the Read preview. To set these values, edit `moduleDeck` and `design` in
+`course.yaml`.
+
 Studio's Design panel places Presentation above Theme. Course format offers Pages
 and Guided slides and saves the choice as `moduleDeck` in `course.yaml`.
 Edit settings for selects Course defaults or This module. Course defaults save
@@ -197,8 +201,10 @@ preferences.
 
 Selecting Guided slides opens the transcript initially on wide layouts, includes links to other
 modules, and shows the course/module header. The Include links to other modules switch maps to
-`deck.outlineDetail`. Selecting Pages opens the course outline initially and shows
-the header; Show page sections enables `navFloatingToc` for long pages. Pages
+`deck.outlineDetail`. Selecting Pages writes `navArchetype: steps` (one page per step),
+opens the course outline initially and shows the header; Show page sections enables
+`navFloatingToc` for long pages. A Pages course with any other archetype shows the
+Modified indicator, and Reset defaults sets it back to `steps`. Pages
 always retains links to other modules. Turning off Show outline sidebar when module starts
 keeps an outline menu available. Glossary page is also in Presentation. Previously authored navigation values remain
 readable, but the panel offers only these two presentation families.

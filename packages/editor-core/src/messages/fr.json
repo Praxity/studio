@@ -1639,7 +1639,7 @@
 			},
 			"ignored-lesson-layout-setting": {
 				"title": "Mise en page de leçon ignorée",
-				"description": "{path} est ignoré dans cette leçon. La mise en page par étapes s’applique à tout le cours : définissez design.navArchetype dans course.yaml."
+				"description": "{path} est ignoré dans cette leçon, car la mise en page par étapes s’applique à tout le cours. {reason, select, lessonSteps {Pour appliquer la mise en page par étapes à tout le cours, définissez design.navArchetype: steps dans course.yaml.} courseSteps {Ce cours choisit la mise en page par étapes dans course.yaml.} other {Pour rétablir les mises en page précédentes, définissez design.navLayout: sidebar dans course.yaml.}}"
 			},
 			"ignored-font-setting": {
 				"title": "Réglage de police ignoré",

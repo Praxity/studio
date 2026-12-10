@@ -3,10 +3,11 @@ import fr from "@praxity/editor-core/messages/fr" with { type: "json" };
 import {
 	type DesignSettingWarning,
 	getDesignSettingWarnings,
-	ignoredLessonLayoutKeys,
+	ignoredLessonLayout,
 	mergeTypography,
 	normalizeDeckDesign,
 	normalizeTypography,
+	resolveDesignNavArchetype,
 } from "@praxity/grammar";
 import { createTranslator } from "use-intl/core";
 import type { CourseManifest } from "./course-manifest";
@@ -57,11 +58,12 @@ export function resolveDesignSettings(
 			? (lessonFrontmatter.design as Record<string, unknown>)
 			: {};
 	const ignoredLayout =
-		course.moduleDeck === true ? [] : ignoredLessonLayoutKeys(course.design, authoredLessonDesign);
+		course.moduleDeck === true
+			? undefined
+			: ignoredLessonLayout(course.design, authoredLessonDesign);
+	const ignoredKeys: string[] = ignoredLayout?.keys ?? [];
 	const lessonDesign = Object.fromEntries(
-		Object.entries(authoredLessonDesign).filter(
-			([key]) => !(ignoredLayout as string[]).includes(key),
-		),
+		Object.entries(authoredLessonDesign).filter(([key]) => !ignoredKeys.includes(key)),
 	);
 
 	const design = { ...course.design, ...lessonDesign };
@@ -73,6 +75,12 @@ export function resolveDesignSettings(
 	}
 	const typography = mergeTypography(course.design?.typography, lessonDesign.typography);
 	if (typography) design.typography = typography;
+	if (
+		course.moduleDeck !== true &&
+		resolveDesignNavArchetype(course.design) !== "steps" &&
+		resolveDesignNavArchetype(design) !== resolveDesignNavArchetype(design, "sidebar")
+	)
+		design.navLayout = "sidebar";
 
 	const t = createTranslator({
 		locale: locale === "fr" ? "fr" : "en",
@@ -88,11 +96,12 @@ export function resolveDesignSettings(
 	).flatMap(([source, design]) =>
 		[
 			...getDesignSettingWarnings(design, normalized),
-			...(source === "lesson" && ignoredLayout.length > 0
+			...(source === "lesson" && ignoredLayout
 				? [
 						{
 							code: "ignored-lesson-layout-setting",
-							path: `design.${ignoredLayout.length === 1 ? ignoredLayout[0] : "navArchetype"}`,
+							path: `design.${ignoredLayout.keys[0]}`,
+							reason: ignoredLayout.reason,
 						} satisfies DesignSettingWarning,
 					]
 				: []),
@@ -102,6 +111,7 @@ export function resolveDesignSettings(
 			message: t(`rules.${warning.code}.description`, {
 				path: warning.path,
 				...("pairing" in warning ? { pairing: warning.pairing } : {}),
+				...("reason" in warning ? { reason: warning.reason } : {}),
 			}),
 		})),
 	);

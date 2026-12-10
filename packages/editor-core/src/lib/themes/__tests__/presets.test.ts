@@ -50,6 +50,16 @@ describe("clean course theme preset", () => {
 		expect(normalizeDesignVariants({ navArchetype: "steps" }).navArchetype).toBe("steps");
 	});
 
+	it("takes nav defaults from the layout export resolves", () => {
+		expect(
+			normalizeDesignVariants({
+				navArchetype: "custom",
+				navLayout: "bottomBar",
+				navBreadcrumbs: "unset",
+			}).navBreadcrumbs,
+		).toBe(true);
+	});
+
 	it("resolves clean defaults for a new slides course", () => {
 		const variants = normalizeDesignVariants({ palette: "clean", navArchetype: "slides" });
 

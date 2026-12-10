@@ -71,7 +71,7 @@ export {
 	isOptionImplemented,
 } from "./manifest.ts";
 export {
-	ignoredLessonLayoutKeys,
+	ignoredLessonLayout,
 	isNavArchetype,
 	type LayoutSelectorKey,
 	NAV_ARCHETYPES,
