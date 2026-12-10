@@ -243,7 +243,7 @@ for (const presentation of ["pages", "deck"] as const) {
 				for (const width of [1280, 390, 320, 640]) {
 					await page.setViewportSize({ width, height: 844 });
 					await page.emulateMedia({ reducedMotion: "reduce" });
-					await page.goto(`${base}/introduction.html`);
+					await page.goto(`${base}/introduction.html?praxity-resume=0`);
 					await waitForHydration(page);
 					const outline = page.locator(
 						presentation === "pages" ? "#course-nav-sidebar" : "#deck-outline",

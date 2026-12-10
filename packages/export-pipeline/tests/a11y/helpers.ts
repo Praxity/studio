@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Frame, type Locator, type Page } from "@playwright/test";
 
 export const LAYOUT_UNIT = 1 / 60;
 
@@ -175,7 +175,7 @@ export async function waitForHydration(page: Page): Promise<void> {
 		.toBe(true);
 }
 
-export async function waitForSettledStyles(page: Page): Promise<void> {
+export async function waitForSettledStyles(page: Page | Frame): Promise<void> {
 	await expect
 		.poll(() =>
 			page.evaluate(async () => {
