@@ -1542,6 +1542,8 @@ for (const locale of ["en", "fr"] as const) {
 					await openFresh(page, url);
 					const toggle = page.locator(".prx-review-authoring-menu > .prx-review-notes-toggle");
 					await authoringButton(page).click();
+					await expect(menuAnswers(page)).toBeFocused();
+					await page.keyboard.press("Tab");
 					await expect(toggle).toBeFocused();
 					await expect(toggle).toHaveText("Reviewer notes 1");
 					await page.keyboard.press("Enter");

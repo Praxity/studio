@@ -609,6 +609,17 @@
 		if (box.bottom <= 0 || box.top >= innerHeight || box.right <= 0 || box.left >= innerWidth)
 			focused.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
 	}
+	function focusTarget(target) {
+		target.scrollIntoView?.({
+			block: "center",
+			behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+		});
+		if (!target.hasAttribute("tabindex")) {
+			target.setAttribute("tabindex", "-1");
+			target.addEventListener("blur", () => target.removeAttribute("tabindex"), { once: true });
+		}
+		target.focus({ preventScroll: true });
+	}
 	function hidden(element) {
 		for (var el = element; el; el = el.parentElement) {
 			var style = getComputedStyle(el);
@@ -1544,17 +1555,7 @@
 				return;
 			}
 			target = spot.target;
-			target.scrollIntoView?.({
-				block: "center",
-				behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-					? "auto"
-					: "smooth",
-			});
-			if (!target.hasAttribute("tabindex")) {
-				target.setAttribute("tabindex", "-1");
-				target.addEventListener("blur", () => target.removeAttribute("tabindex"), { once: true });
-			}
-			target.focus({ preventScroll: true });
+			focusTarget(target);
 			scheduleMarkers();
 		}
 		if (overlay) {
@@ -2349,12 +2350,7 @@
 			}
 			function focusNote(note) {
 				var target = noteTarget(note);
-				if (!target) return;
-				if (!target.hasAttribute("tabindex")) {
-					target.setAttribute("tabindex", "-1");
-					target.addEventListener("blur", () => target.removeAttribute("tabindex"), { once: true });
-				}
-				target.focus();
+				if (target) focusTarget(target);
 			}
 			function notesItems() {
 				var toggle = element("button", "prx-review-notes-toggle prx-review-action");

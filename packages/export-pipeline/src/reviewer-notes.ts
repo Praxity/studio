@@ -154,9 +154,7 @@ function blockImages(block: PraxityBlock): Record<string, unknown>[] {
 	return [
 		...record(data.beforeImage),
 		...record(data.afterImage),
-		...(type === "comparison" && Array.isArray(data.images)
-			? data.images.flatMap(record)
-			: []),
+		...(type === "comparison" && Array.isArray(data.images) ? data.images.flatMap(record) : []),
 	].filter((image) => needsAltText(image));
 }
 
