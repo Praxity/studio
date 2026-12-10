@@ -13,6 +13,17 @@ export function choiceOptionLabel(option: { label?: unknown }, fallback: string)
 	);
 }
 
+export function renderChoiceReading(
+	block: PraxityBlock,
+	{ dontKnowLabel, fallbackLabels }: { dontKnowLabel: string; fallbackLabels: string[] },
+): string {
+	const data = block.data as unknown as AssessmentBlockData;
+	if (data.response.type !== "choice") return "";
+	const options = data.response.options ?? [];
+	const offered = data._dontKnow === true ? [...options, { label: dontKnowLabel }] : options;
+	return `<ul class="praxity-reading-choices">${offered.map((option, index) => `<li>${choiceOptionLabel(option, fallbackLabels[index])}</li>`).join("")}</ul>`;
+}
+
 export function renderChoice(
 	block: PraxityBlock,
 	{

@@ -78,6 +78,7 @@ const READING_FORMS: ReadonlySet<ReadingTreatment> = new Set([
 	"structure",
 	"media",
 	"nested",
+	"question",
 ]);
 
 export function readingTreatment(block: PraxityBlock): ReadingTreatment {
@@ -116,10 +117,14 @@ export function readingBlocks(blocks: PraxityBlock[]): PraxityBlock[] {
 				)
 				.map((entry) => prune(entry));
 		if (!record(value)) return value;
+		const unanswered =
+			isLogicBlock(value) && value.type === "assessment"
+				? { ...value, data: withoutFeedback(value.data) }
+				: value;
 		const faces =
 			record(value.backVisibility) && startsHidden(value.backVisibility)
-				? { ...value, back: [] }
-				: value;
+				? { ...unanswered, back: [] }
+				: unanswered;
 		return Object.fromEntries(
 			Object.entries(faces).map(([name, child]) => [
 				name,
@@ -128,4 +133,16 @@ export function readingBlocks(blocks: PraxityBlock[]): PraxityBlock[] {
 		);
 	};
 	return prune(blocks) as PraxityBlock[];
+}
+
+function withoutFeedback(data: Record<string, unknown>): Record<string, unknown> {
+	const response = data.response as { options?: unknown } | undefined;
+	const options = Array.isArray(response?.options)
+		? (response.options as Record<string, unknown>[]).map(({ feedback: _, ...option }) => option)
+		: undefined;
+	return {
+		...data,
+		feedback: {},
+		...(options ? { response: { ...response, options } } : {}),
+	};
 }
