@@ -775,6 +775,9 @@ describe("question reading forms", () => {
 			"The map labels route (1) ______ and route (2) ______.",
 		]);
 		expect(reading.match(/Word bank/g)).toHaveLength(1);
+		expect(renderBlockHtml(wordBank)).toContain(
+			'<div class="praxity-fill-blank-template"><p class="praxity-word-bank">Word bank: C, C, D. Use each entry once.</p>',
+		);
 	});
 
 	it("marks a typed blank without its answers", () => {
@@ -819,7 +822,101 @@ describe("question reading forms", () => {
 		);
 		expect(reading).toContain("<li>Plan</li><li>Act</li>");
 	});
+
+	it("leaves out the review answer key that the ordinary review page shows", () => {
+		const ordinary = renderSource(QUESTION_SOURCE, false, { reviewMode: true });
+		const reading = renderSource(QUESTION_SOURCE, true, { reviewMode: true });
+		expect(ordinary).toContain("prx-answer-key");
+		expect(ordinary).toContain("Isolation prevents further injury.");
+		expect(reading).not.toContain("prx-answer-key");
+		expect(reading).not.toContain("Isolation prevents further injury.");
+		expect(reading).toContain("<li>Stop work and isolate the hazard</li>");
+	});
+
+	it("lists each dropdown blank's own choices beside its number", () => {
+		const reading = renderSource(HINT_SOURCE, true);
+		expect(visibleLines(reading.slice(reading.indexOf("Identify the route")))).toEqual(
+			expect.arrayContaining([
+				"Route (1) ______ leads to (2) ______.",
+				"Choices for blank 1",
+				"alpha",
+				"zulu",
+				"Choices for blank 2",
+				"East",
+				"West",
+			]),
+		);
+		expect(reading).toContain(
+			'<p class="praxity-reading-blank-choices">Choices for blank 1</p><ul><li>alpha</li><li>zulu</li></ul><p class="praxity-reading-blank-choices">Choices for blank 2</p><ul><li>East</li><li>West</li></ul>',
+		);
+		expect(reading).toContain('<span aria-hidden="true">(1) ______</span>');
+		expect(reading).toContain('<span aria-hidden="true">(2) ______</span>');
+	});
+
+	it.each([
+		["dropdown", "Identify the route", "Use the codes on the map"],
+		["word-bank", "Read the route codes", "Pick a code for each route"],
+		["typed", "Name the form", "One word, as printed on the form"],
+	])("shows the %s hint once, as text after the question", (_style, stem, hint) => {
+		const reading = renderSource(HINT_SOURCE, true);
+		const lines = visibleLines(reading);
+		expect(lines.filter((line) => line === hint)).toHaveLength(1);
+		expect(lines[lines.indexOf(hint) - 1]).toMatch(new RegExp(`${stem}$`));
+		expect(reading).toContain(`<p class="praxity-assessment-choice-hint">${hint}</p>`);
+	});
+
+	it("says that several answers may apply and keeps rich option text", () => {
+		const reading = renderSource(MULTIPLE_SOURCE, true);
+		expect(visibleLines(reading.slice(reading.indexOf("Which items need a label?")))).toEqual(
+			expect.arrayContaining([
+				"Select all that apply",
+				"Bottles of solvent",
+				"Gloves * spare",
+				"Rags [used]",
+			]),
+		);
+		expect(reading).toContain(
+			'<p class="praxity-assessment-choice-hint">Select all that apply</p><ul class="praxity-reading-choices"><li><strong>Bottles</strong> of solvent</li><li>Gloves * spare</li><li><em>Rags</em> [used]</li></ul>',
+		);
+		expect(reading.match(/Select all that apply/g)).toHaveLength(1);
+		expect(renderSource(QUESTION_SOURCE, true)).not.toContain("Select all that apply");
+		const french = renderSource(MULTIPLE_SOURCE, true, { sourceLocale: "fr" });
+		expect(french).toContain(
+			'<p class="praxity-assessment-choice-hint">Sélectionner toutes les réponses applicables</p>',
+		);
+		expect(french).not.toContain("Select all that apply");
+	});
 });
+
+const HINT_SOURCE = [
+	"# Hints",
+	"::: fill-blank Identify the route {style=dropdown}",
+	"placeholder: Use the codes on the map",
+	"Route {*zulu|alpha} leads to {*West|East}.",
+	":::",
+	"",
+	"::: fill-blank Read the route codes {style=word-bank}",
+	"placeholder: Pick a code for each route",
+	"The map labels route {C} and route {D}.",
+	"bank: C | D | E",
+	":::",
+	"",
+	"::: fill-blank Name the form",
+	"placeholder: One word, as printed on the form",
+	"Complete the {permit} form.",
+	":::",
+	"",
+].join("\n");
+
+const MULTIPLE_SOURCE = [
+	"# Labels",
+	"::: choice Which items need a label? {level=3}",
+	"[x] **Bottles** of solvent",
+	"[ ] Gloves \\* spare",
+	"[x] *Rags* \\[used\\]",
+	":::",
+	"",
+].join("\n");
 
 const PRACTICE_SOURCE = [
 	"# Practice",

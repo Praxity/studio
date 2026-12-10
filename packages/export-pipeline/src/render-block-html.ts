@@ -153,6 +153,7 @@ export type RenderBlockHtmlStrings = Pick<
 	| "assessmentBlankLabel"
 	| "assessmentWordBank"
 	| "selectAnAnswer"
+	| "selectAllThatApply"
 	| "assessmentGroupPassingScore"
 	| "assessmentGroupProgress"
 	| "assessmentGroupChooseOne"
@@ -255,6 +256,7 @@ const DEFAULT_RENDER_STRINGS: RenderBlockHtmlStrings = {
 	assessmentPoint: "{points} point",
 	assessmentWordBank: "Word bank: {words}. Use each entry once.",
 	selectAnAnswer: "Select an answer",
+	selectAllThatApply: getStrings("en").selectAllThatApply,
 	assessmentBlankLabel: "Blank {current} of {total}, after “{context}”",
 	assessmentNeedsScript:
 		"Answering this question needs JavaScript. Turn it on to answer and see feedback.",
@@ -1502,7 +1504,7 @@ function renderAssessment(
 		}
 		const parts = fillBlankParts(template);
 		if (reading)
-			return `${header}${description.html}${renderFillBlankReading(data.response, blanks, parts, strings, sourceLocale)}`;
+			return `${header}${description.html}${data.response.placeholder ? `<p class="praxity-assessment-choice-hint">${escapeHtml(data.response.placeholder)}</p>` : ""}${renderFillBlankReading(data.response, blanks, parts, strings, sourceLocale)}`;
 		let blankIndex = 0;
 		let precedingText = "";
 		const renderInput = (blank: (typeof blanks)[number], index: number) => {
@@ -1681,7 +1683,7 @@ function renderAssessment(
 		(_, index) => optionFallbackLabel(strings, index),
 	);
 	if (reading)
-		return `${header}${description.html}${renderChoiceReading(block, { dontKnowLabel: strings.dontKnow, fallbackLabels })}`;
+		return `${header}${description.html}${data.response.selectionMode === "multiple" ? `<p class="praxity-assessment-choice-hint">${escapeHtml(strings.selectAllThatApply)}</p>` : ""}${renderChoiceReading(block, { dontKnowLabel: strings.dontKnow, fallbackLabels })}`;
 	return renderChoice(block, {
 		locale: sourceLocale,
 		header,
