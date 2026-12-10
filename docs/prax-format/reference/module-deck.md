@@ -184,6 +184,10 @@ this policy does not change the authored grammar or saved-state schema.
 
 ## Studio presentation metadata
 
+This section describes the Design panel kept in editor-core. No current Studio app opens it:
+`praxity studio` opens the Read preview. To set these values, edit `moduleDeck` and `design` in
+`course.yaml`.
+
 Studio's Design panel places Presentation above Theme. Course format offers Pages
 and Guided slides and saves the choice as `moduleDeck` in `course.yaml`.
 Edit settings for selects Course defaults or This module. Course defaults save
