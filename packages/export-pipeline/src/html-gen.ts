@@ -104,6 +104,7 @@ import { enforceColorShadeTextContrast, enforceTextColorContrast } from "./expor
 import { generateColorShades } from "./generate-color-shades.ts";
 import { generateGlossaryPageHtml } from "./glossary-page.ts";
 import { sanitizeBlockForJson } from "./published-markup.ts";
+import { readingBlocks } from "./reading-policy.ts";
 import {
 	type RenderBlockHtmlStrings,
 	renderBlockHtml as renderSemanticBlockHtml,
@@ -1074,18 +1075,26 @@ export function renderPageFragments(
 	config: CourseConfig,
 	sourcePage: PraxityPage,
 	islandsNeeded: ReadonlySet<IslandName>,
-	nodeId?: string,
-	unresolvedNodes?: ReadonlyMap<string, UnresolvedNode>,
-	selfCheckContextPending = false,
-	reading = false,
+	{
+		nodeId,
+		unresolvedNodes,
+		selfCheckContextPending = false,
+		reading = false,
+	}: {
+		nodeId?: string;
+		unresolvedNodes?: ReadonlyMap<string, UnresolvedNode>;
+		selfCheckContextPending?: boolean;
+		reading?: boolean;
+	} = {},
 ): HtmlFragment[] {
 	assertPracticePublication([sourcePage], sourcePage.locale ?? config.sourceLocale);
 	config = { ...config, sourceLocale: sourcePage.locale ?? config.sourceLocale };
 	const localeStrings = getStrings(config.sourceLocale ?? "en");
+	const resolvedBlocks = resolveAssessmentDontKnow(sourcePage.blocks, config.moduleDeck);
 	const page = {
 		...sourcePage,
 		blocks: preparePageFootnotes(
-			resolveAssessmentDontKnow(sourcePage.blocks, config.moduleDeck),
+			reading ? readingBlocks(resolvedBlocks) : resolvedBlocks,
 			sourcePage.id,
 			localeStrings,
 		),
@@ -1246,7 +1255,7 @@ export function renderPageFragments(
 			html: processMentionPlaceholders(renderedBlock, variables),
 			island: error || reading ? undefined : getBlockIsland(block),
 		});
-		const footer = reading ? undefined : groupFooters.get(block.id);
+		const footer = groupFooters.get(block.id);
 		if (footer) region(`group-footer:${footer.id}`, footer.html);
 	};
 	const renderFlow = (blocks: PraxityBlock[]) => {

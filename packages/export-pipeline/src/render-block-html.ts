@@ -742,7 +742,7 @@ function renderCode(block: PraxityBlock, strings: RenderBlockHtmlStrings, readin
 					return `<span class="praxity-code-token token ${classes}"${style ? ` style="${escapeHtml(style)}"` : ""}>${escapeHtml(token.content)}</span>`;
 				})
 				.join("");
-			return `<span class="praxity-code-line${highlighted.has(lineNumber) ? " praxity-code-line--highlighted" : ""}" style="display:flex;min-height:1lh">${showLineNumbers ? `<span class="praxity-code-line-number" aria-hidden="true" style="width:${numberWidth}ch">${lineNumber}</span>` : ""}<span data-code-line>${content}</span></span>`;
+			return `<span class="praxity-code-line${highlighted.has(lineNumber) ? " praxity-code-line--highlighted" : ""}" style="display:flex;min-height:1lh">${showLineNumbers ? `<span class="praxity-code-line-number" aria-hidden="true" style="width:${numberWidth}ch">${lineNumber}</span>` : ""}<span${reading ? "" : " data-code-line"}>${content}</span></span>`;
 		})
 		.join("");
 	const codeBody = code.trim()
@@ -1946,6 +1946,7 @@ function renderSemanticContent(
 	selfCheckContextPending = false,
 	lessonHeading?: LessonHeading,
 	answerKeys = false,
+	reading = false,
 ): string {
 	switch (block.type) {
 		case "writeDistractors": {
@@ -2007,13 +2008,13 @@ function renderSemanticContent(
 		case "dialogue":
 			return renderDialogue(block);
 		case "code":
-			return renderCode(block, strings);
+			return renderCode(block, strings, reading);
 		case "equation":
 			return renderEquation(block);
 		case "button":
 			return renderButton(block, strings);
 		case "table":
-			return renderTable(block, strings);
+			return renderTable(block, strings, reading);
 		case "divider":
 			return renderDivider();
 		case "columns":
@@ -2110,23 +2111,20 @@ function renderReadingBlock(
 	options: RenderBlockHtmlOptions,
 ): string {
 	if (options.hiddenBlockIds?.has(block.id) || !hasReadingForm(block)) return "";
-	const semantic =
-		block.type === "code"
-			? renderCode(block, strings, true)
-			: block.type === "table"
-				? renderTable(block, strings, true)
-				: renderSemanticContent(
-						block,
-						strings,
-						getImageFloatSide(block),
-						undefined,
-						undefined,
-						undefined,
-						sourceLocale,
-						options.blockIndex,
-						false,
-						options.lessonHeading,
-					);
+	const semantic = renderSemanticContent(
+		block,
+		strings,
+		getImageFloatSide(block),
+		undefined,
+		undefined,
+		undefined,
+		sourceLocale,
+		options.blockIndex,
+		false,
+		options.lessonHeading,
+		false,
+		true,
+	);
 	if (!semantic) return "";
 	const classes = options.classNames?.length
 		? options.classNames

@@ -119,13 +119,9 @@ export function compilePage(context: CourseContext, pageId: string): CompiledPag
 	}
 	const fragments = new Map<string, Fragment>();
 	const order: string[] = [];
-	for (const fragment of renderPageFragments(
-		prepared.config,
-		page,
-		new Set(runtime.islands),
-		undefined,
-		context.unresolvedNodes,
-	)) {
+	for (const fragment of renderPageFragments(prepared.config, page, new Set(runtime.islands), {
+		unresolvedNodes: context.unresolvedNodes,
+	})) {
 		if (!fragment.id || fragments.has(fragment.id))
 			throw new Error(`Duplicate or empty page fragment identity: ${fragment.id}`);
 		order.push(fragment.id);
@@ -255,14 +251,11 @@ export function renderNode(
 					),
 				}
 			: prepared.config;
-	const fragment = renderPageFragments(
-		config,
-		draft,
-		new Set(plan.islands),
+	const fragment = renderPageFragments(config, draft, new Set(plan.islands), {
 		nodeId,
-		block || pageBlocks ? undefined : context.unresolvedNodes,
-		!!(block || pageBlocks),
-	).find((fragment) => fragment.id === nodeId);
+		unresolvedNodes: block || pageBlocks ? undefined : context.unresolvedNodes,
+		selfCheckContextPending: !!(block || pageBlocks),
+	}).find((fragment) => fragment.id === nodeId);
 	if (!fragment) throw new Error(`Node is a page region rather than a renderable block: ${nodeId}`);
 	return {
 		...fragment,

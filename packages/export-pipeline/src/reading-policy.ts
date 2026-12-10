@@ -1,3 +1,4 @@
+import { initiallyHiddenBlockIds } from "@praxity/shared-blocks/logic/visibility";
 import type { AssessmentBlockData, BlockType, PraxityBlock } from "@praxity/shared-blocks/types";
 
 export type ReadingTreatment =
@@ -90,4 +91,9 @@ export function readingTreatment(block: PraxityBlock): ReadingTreatment {
 
 export function hasReadingForm(block: PraxityBlock): boolean {
 	return READING_FORMS.has(readingTreatment(block));
+}
+
+export function readingBlocks(blocks: PraxityBlock[]): PraxityBlock[] {
+	const hidden = initiallyHiddenBlockIds(blocks);
+	return blocks.filter((block) => !hidden.has(block.id) && hasReadingForm(block));
 }
