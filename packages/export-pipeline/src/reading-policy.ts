@@ -117,10 +117,14 @@ export function readingBlocks(blocks: PraxityBlock[]): PraxityBlock[] {
 				)
 				.map((entry) => prune(entry));
 		if (!record(value)) return value;
+		const unanswered =
+			isLogicBlock(value) && value.type === "assessment"
+				? { ...value, data: { ...value.data, feedback: {} } }
+				: value;
 		const faces =
 			record(value.backVisibility) && startsHidden(value.backVisibility)
-				? { ...value, back: [] }
-				: value;
+				? { ...unanswered, back: [] }
+				: unanswered;
 		return Object.fromEntries(
 			Object.entries(faces).map(([name, child]) => [
 				name,
@@ -128,11 +132,5 @@ export function readingBlocks(blocks: PraxityBlock[]): PraxityBlock[] {
 			]),
 		);
 	};
-	return (prune(blocks) as PraxityBlock[]).map(withoutFeedback);
-}
-
-function withoutFeedback(block: PraxityBlock): PraxityBlock {
-	return block.type === "assessment"
-		? ({ ...block, data: { ...block.data, feedback: {} } } as PraxityBlock)
-		: block;
+	return prune(blocks) as PraxityBlock[];
 }

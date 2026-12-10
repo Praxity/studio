@@ -803,6 +803,35 @@ describe("question reading forms", () => {
 		).toEqual(["blocked", "clear"]);
 	});
 
+	it.each(["tabs", "accordion"])(
+		"leaves out the feedback and its source for a question inside %s",
+		(container) => {
+			const source = [
+				"# Nested check",
+				"",
+				`::: ${container} Notes`,
+				":: Read first",
+				"::: choice Which label is current?",
+				"correct: Nested result @source{Nested feedback note}.",
+				"Check the date @source{Label note}.",
+				"(x) Dated label",
+				"( ) Old label",
+				":::",
+				":::",
+				"",
+			].join("\n");
+			const ordinary = renderSource(source, false);
+			expect(ordinary).toContain("Nested result");
+			expect(footnoteList(ordinary)).toEqual(["Label note", "Nested feedback note"]);
+			const reading = renderSource(source, true);
+			expect(visibleText(reading)).toMatch(
+				/Read first Which label is current\? Check the date .*Dated label Old label/,
+			);
+			expect(reading).not.toMatch(/Nested result|Nested feedback note/);
+			expect(footnoteList(reading)).toEqual(["Label note"]);
+		},
+	);
+
 	it("leaves out keys, feedback, saved-answer notices, controls and script notices", () => {
 		const ordinary = renderSource(QUESTION_SOURCE, false);
 		const reading = renderSource(QUESTION_SOURCE, true);
