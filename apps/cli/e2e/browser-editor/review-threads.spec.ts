@@ -8,11 +8,15 @@ import { JSDOM } from "jsdom";
 import { runPraxityCli } from "../../src/main/cli";
 import { openReviewStore } from "../../src/main/studio/review-store";
 import type { StudioServer } from "../../src/main/studio/server";
+import { expandCommentsName, holdLearnerPort } from "./review-fixture";
 
 for (const locale of ["en", "fr"] as const) {
 	for (const deck of [false, true]) {
+		const learnerPortHeld = locale === "fr" && deck;
 		test.describe(`${locale} ${deck ? "deck" : "pages"} review thread list`, () => {
 			let root: string, projectDir: string, url: string, threadId: string;
+			let held: Awaited<ReturnType<typeof holdLearnerPort>>;
+			let expandName: string;
 			let store: Awaited<ReturnType<typeof openReviewStore>>;
 			let server: StudioServer;
 			const ids: string[] = [];
@@ -30,7 +34,7 @@ for (const locale of ["en", "fr"] as const) {
 					} else await tools.click();
 				}
 				const expand = page.getByRole("button", {
-					name: locale === "fr" ? "Développer les commentaires" : "Expand comments",
+					name: expandName,
 					exact: true,
 				});
 				await expect(expand).toHaveCount(1);
@@ -79,11 +83,15 @@ for (const locale of ["en", "fr"] as const) {
 					join(projectDir, "two.prax"),
 					`---\ntitle: Other lesson\nlang: ${locale}\n---\n# Other lesson page\n\nThird passage.\n`,
 				);
+				if (learnerPortHeld) held = await holdLearnerPort(projectDir);
 				const started = await runPraxityCli(["studio", projectDir, "--review", "--no-open"], {
 					appVersion: "test",
 					exportAssetsDir: assetsDir,
 				});
 				expect(started.exitCode, started.stderr).toBe(0);
+				if (learnerPortHeld)
+					expect(started.stderr).toContain("The preferred learner port is unavailable.");
+				expandName = expandCommentsName(locale, started.stderr);
 				if (!started.studioServer) throw new Error(started.stderr);
 				server = started.studioServer;
 				const response = await fetch(server.readyUrl);
@@ -143,6 +151,7 @@ for (const locale of ["en", "fr"] as const) {
 			});
 			test.afterAll(async () => {
 				await server?.close();
+				held?.close();
 				if (root) await rm(root, { recursive: true });
 			});
 			test.beforeEach(async ({ page }) => {
@@ -255,7 +264,7 @@ for (const locale of ["en", "fr"] as const) {
 				await collapse.focus();
 				await page.keyboard.press("Enter");
 				const expand = page.getByRole("button", {
-					name: locale === "fr" ? "Développer les commentaires" : "Expand comments",
+					name: expandName,
 					exact: true,
 				});
 				await expect(expand).toBeFocused();
@@ -283,7 +292,7 @@ for (const locale of ["en", "fr"] as const) {
 								await page.keyboard.press("Enter");
 							} else await collapse.click();
 							const expand = page.getByRole("button", {
-								name: locale === "fr" ? "Développer les commentaires" : "Expand comments",
+								name: expandName,
 								exact: true,
 							});
 							await expect(expand).toHaveCount(1);

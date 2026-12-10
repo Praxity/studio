@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Readable } from "node:stream";
@@ -14,6 +15,7 @@ import type {
 } from "../../src/main/course-preview-service";
 import { startStudioReadOnlyServer } from "../../src/main/studio/read-only-server";
 import { openReviewStore } from "../../src/main/studio/review-store";
+import { defaultStudioPort } from "../../src/main/studio/server";
 
 export async function servedReview(locale: string, deck = false) {
 	const root = await mkdtemp(
@@ -157,4 +159,26 @@ export async function servedReview(locale: string, deck = false) {
 			await rm(root, { recursive: true });
 		},
 	};
+}
+
+export async function holdLearnerPort(projectDir: string) {
+	const port = defaultStudioPort(await realpath(projectDir)) + 1000;
+	const held = createServer();
+	await new Promise<void>((done, failed) => {
+		held.once("error", (error: NodeJS.ErrnoException) =>
+			error.code === "EADDRINUSE" ? done() : failed(error),
+		);
+		held.listen(port, "127.0.0.1", done);
+	});
+	return held.listening ? held : undefined;
+}
+
+export function expandCommentsName(locale: "en" | "fr", cliStderr: string) {
+	const expand = locale === "fr" ? "Développer les commentaires" : "Expand comments";
+	if (!cliStderr.includes("The preferred learner port is unavailable.")) return expand;
+	return `${expand}. ${
+		locale === "fr"
+			? "Des brouillons antérieurs peuvent manquer. Les nouveaux brouillons peuvent ne pas survivre au redémarrage."
+			: "Earlier drafts may be unavailable. New drafts may not survive a restart."
+	}`;
 }

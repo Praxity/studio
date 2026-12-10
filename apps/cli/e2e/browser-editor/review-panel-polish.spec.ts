@@ -11,6 +11,7 @@ import { openReviewStore } from "../../src/main/studio/review-store";
 import type { StudioServer } from "../../src/main/studio/server";
 import { serializeNarrationSidecarV2 } from "../../src/shared/narration-sidecar";
 import { narrationFixture } from "../../src/test-utils/narration-fixture";
+import { expandCommentsName } from "./review-fixture";
 
 const stem =
 	"A grower moves seedlings from the cold frame to the open bed in late spring. Which check should come first before the move?";
@@ -39,11 +40,11 @@ for (const locale of ["en", "fr"] as const) {
 	test.describe(`${locale} review panel polish`, () => {
 		let root: string, url: string, projectDir: string, assetsDir: string, server: StudioServer;
 		let threadId: string;
+		let expandName: string;
 		const courseManifest = `title: Greenhouse basics\nlang: ${locale}\ndesign:\n  navArchetype: sidebar\n  colorMode: auto\n  navEdgeArrows: true\nlessons: [beds.prax]\n`;
 		const copy =
 			locale === "fr"
 				? {
-						expand: "Développer les commentaires",
 						close: "Fermer les commentaires",
 						choose: "Commenter…",
 						pin: "Repère",
@@ -54,7 +55,6 @@ for (const locale of ["en", "fr"] as const) {
 						current: "Page actuelle",
 					}
 				: {
-						expand: "Expand comments",
 						close: "Close comments",
 						choose: "Comment on…",
 						pin: "Pin",
@@ -171,6 +171,7 @@ for (const locale of ["en", "fr"] as const) {
 			});
 			expect(started.exitCode, started.stderr).toBe(0);
 			if (!started.studioServer) throw new Error(started.stderr);
+			expandName = expandCommentsName(locale, started.stderr);
 			server = started.studioServer;
 			url = (await fetch(server.readyUrl)).url;
 		}
@@ -309,14 +310,14 @@ for (const locale of ["en", "fr"] as const) {
 		}
 		async function openPanel(page: Page) {
 			await page.goto(url);
-			await page.getByRole("button", { name: copy.expand, exact: true }).click();
+			await page.getByRole("button", { name: expandName, exact: true }).click();
 			await page.locator('.prx-review-filters input[value="all"]').check();
 			await expect(page.locator(".prx-review-comment")).toHaveCount(3);
 		}
 		async function expandComments(page: Page) {
 			const tools = page.locator(".prx-review-tools");
 			if (await tools.isVisible()) await tools.click();
-			await page.getByRole("button", { name: copy.expand, exact: true }).click();
+			await page.getByRole("button", { name: expandName, exact: true }).click();
 		}
 		async function compose(page: Page, block = false) {
 			await page.getByRole("button", { name: copy.choose, exact: true }).click();
@@ -1070,7 +1071,7 @@ for (const locale of ["en", "fr"] as const) {
 					const reviewUrl = await middlePage(page, url);
 					const tools = page.locator(".prx-review-tools");
 					const stack = [
-						page.getByRole("button", { name: copy.expand, exact: true }),
+						page.getByRole("button", { name: expandName, exact: true }),
 						page.getByRole("button", { name: copy.choose, exact: true }),
 						page.getByRole("button", { name: copy.pin, exact: true }),
 					];
