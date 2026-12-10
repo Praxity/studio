@@ -23,7 +23,9 @@ import {
 	deployCourse,
 } from "../src/build";
 import { renderAnswerKey } from "../src/patterns/choice/answer-key";
+import { renderDisclosureHeading } from "../src/published-disclosure-markup";
 import { readPackageNotice } from "../src/third-party-notices";
+import { enhanceDisclosure } from "../template/src/disclosure";
 import { reviewPageLayout } from "./fixtures/review-page-layout";
 import { fixtureCourseRuntimeLicense, fixtureRuntimeNotices } from "./fixtures/runtime-notices.ts";
 
@@ -670,7 +672,7 @@ describe("review HTML builds", () => {
 			"script[data-praxity-reviewer-notes]",
 		);
 		expect(JSON.parse(data?.textContent ?? "null")).toEqual([
-			{ blockId: "link-block", href: "#", text: notes[0] },
+			{ blockId: "link-block", href: "#", link: 0, text: notes[0] },
 			{ blockId: "photo", text: notes[1] },
 		]);
 		expect(contentPage(review)).not.toContain("praxity-reviewer-notes-->");
@@ -1857,15 +1859,43 @@ describe("review HTML builds", () => {
 				.querySelector("main")
 				?.insertAdjacentHTML(
 					"beforeend",
-					'<div class="praxity-block" data-block-id="link-block"><p>Read <a href="#top">the intro</a> and <a href="#">the plan</a></p></div><div class="praxity-block" data-block-id="question"><p>Which city?</p></div><details><summary>Soil</summary><div class="praxity-block" data-block-id="soil"><p>Soil facts</p></div></details><div class="praxity-block" data-block-id="lyon" hidden><p>Lyon facts</p></div>',
+					`<div class="praxity-block" data-block-id="link-block"><p>Read <a href="#top">the intro</a> and <a href="#">the plan</a></p></div><div class="praxity-block" data-block-id="question"><p>Which city?</p></div><div class="praxity-block" data-block-id="two-links"><p>Read <a href="#">the plan</a>, then <a href="#">the worksheet</a>.</p></div><div data-accordion-item>${renderDisclosureHeading("Soil", "soil-button", "soil-panel", 3, true)}<div id="soil-panel" class="praxity-accordion-panel" data-disclosure-panel role="group"><div class="praxity-block" data-block-id="soil"><p>Soil facts</p></div></div></div><div role="tablist"><button type="button" role="tab" aria-controls="tab-panel-a" aria-selected="true">A</button><button type="button" role="tab" aria-controls="tab-panel-b" aria-selected="false">B</button></div><div id="tab-panel-a" role="tabpanel"></div><div id="tab-panel-b" role="tabpanel" hidden><div class="praxity-block" data-block-id="tab-text"><p>Tab facts</p></div></div><div class="praxity-block" data-block-id="lyon" hidden><p>Lyon facts</p></div><div class="praxity-resources-page"><ul><li><a href="https://example.com/a">Handbook</a></li><li><a href="https://example.com/a">Policy</a></li></ul></div>`,
 				);
+			for (const tab of Array.from(doc.querySelectorAll<HTMLButtonElement>('[role="tab"]')))
+				tab.addEventListener("click", () => {
+					for (const panel of Array.from(doc.querySelectorAll<HTMLElement>('[role="tabpanel"]')))
+						panel.hidden = panel.id !== tab.getAttribute("aria-controls");
+				});
+			for (const button of Array.from(doc.querySelectorAll<HTMLElement>("main button")))
+				button.getBoundingClientRect = () => ({ width: 120, height: 24 }) as DOMRect;
+			const accordion = doc.getElementById("soil-button") as HTMLButtonElement;
+			vi.stubGlobal("document", doc);
+			vi.stubGlobal("window", dom.window);
+			vi.stubGlobal("location", dom.window.location);
+			try {
+				enhanceDisclosure(accordion, doc.getElementById("soil-panel") as HTMLElement);
+			} finally {
+				vi.unstubAllGlobals();
+			}
 		};
+	}
+
+	function chooseNote(doc: Document, index: number) {
+		doc.querySelector<HTMLButtonElement>(".prx-review-authoring-button")?.click();
+		const toggle = doc.querySelector<HTMLButtonElement>(
+			".prx-review-authoring-menu .prx-review-notes-toggle",
+		);
+		if (toggle?.getAttribute("aria-expanded") !== "true") toggle?.click();
+		doc
+			.querySelectorAll<HTMLButtonElement>(".prx-review-authoring-menu .prx-review-note")
+			[index]?.click();
 	}
 
 	const pageNotes = [
 		{
 			blockId: "link-block",
 			href: "#",
+			link: 1,
 			text: "Link “the plan” goes to “#”, which is a placeholder address.",
 		},
 		{ blockId: "question", text: "Image “map.png” has no alt text and isn’t marked decorative." },
@@ -1923,20 +1953,67 @@ describe("review HTML builds", () => {
 		},
 	);
 
-	it("opens a closed section to reach a note's block", async () => {
+	it("opens a closed accordion item and an inactive tab to reach a note's block", async () => {
 		const dom = await localReviewPage("en", {
 			before: withNotes([
 				{ blockId: "soil", text: "Image “soil.png” has no alt text and isn’t marked decorative." },
+				{
+					blockId: "tab-text",
+					text: "Image “tab.png” has no alt text and isn’t marked decorative.",
+				},
 			]),
 		});
 		const doc = dom.window.document;
-		doc.querySelector<HTMLButtonElement>(".prx-review-authoring-button")?.click();
-		doc
-			.querySelector<HTMLButtonElement>(".prx-review-authoring-menu .prx-review-notes-toggle")
-			?.click();
-		doc.querySelector<HTMLButtonElement>(".prx-review-authoring-menu .prx-review-note")?.click();
-		expect(doc.querySelector("details")?.open).toBe(true);
+		const accordion = doc.getElementById("soil-button");
+		expect(accordion?.getAttribute("aria-expanded")).toBe("false");
+		chooseNote(doc, 0);
+		expect(accordion?.getAttribute("aria-expanded")).toBe("true");
 		expect(doc.activeElement).toBe(doc.querySelector('[data-block-id="soil"]'));
+		chooseNote(doc, 1);
+		expect(doc.getElementById("tab-panel-b")?.hidden).toBe(false);
+		expect(doc.activeElement).toBe(doc.querySelector('[data-block-id="tab-text"]'));
+		dom.window.dispatchEvent(new dom.window.Event("pagehide"));
+		dom.window.close();
+	});
+
+	it("removes the temporary tabindex when focus doesn't land on a note's block", async () => {
+		const dom = await localReviewPage("en", {
+			before: withNotes([{ blockId: "question", text: "Link “x” has no destination." }]),
+		});
+		const doc = dom.window.document;
+		const question = doc.querySelector<HTMLElement>('[data-block-id="question"]');
+		if (!question) throw new Error("Missing block");
+		question.focus = () => {};
+		chooseNote(doc, 0);
+		expect(question.hasAttribute("tabindex")).toBe(false);
+		expect(
+			doc.querySelector(".prx-review-authoring-menu .prx-review-notes-status")?.textContent,
+		).toBe("That spot is hidden on the page right now.");
+		dom.window.dispatchEvent(new dom.window.Event("pagehide"));
+		dom.window.close();
+	});
+
+	it("focuses the very link a note names when its block or the resources page has several with the same address", async () => {
+		const dom = await localReviewPage("en", {
+			before: withNotes([
+				{
+					blockId: "two-links",
+					href: "#",
+					link: 1,
+					text: "Link “the worksheet” goes to “#”, which is a placeholder address.",
+				},
+				{
+					href: "https://example.com/a",
+					link: 1,
+					text: "Link “Policy” goes to “https://example.com/a”, which is a placeholder address.",
+				},
+			]),
+		});
+		const doc = dom.window.document;
+		chooseNote(doc, 0);
+		expect(doc.activeElement?.textContent).toBe("the worksheet");
+		chooseNote(doc, 1);
+		expect(doc.activeElement?.textContent).toBe("Policy");
 		dom.window.dispatchEvent(new dom.window.Event("pagehide"));
 		dom.window.close();
 	});
@@ -1964,6 +2041,8 @@ describe("review HTML builds", () => {
 			expect(notice?.getAttribute("role")).toBe("status");
 			expect(notice?.textContent).toBe(message);
 			expect(doc.querySelector('[data-block-id="lyon"]')?.hasAttribute("tabindex")).toBe(false);
+			menu?.querySelector<HTMLButtonElement>(".prx-review-notes-toggle")?.click();
+			expect(notice?.textContent).toBe("");
 			dom.window.dispatchEvent(new dom.window.Event("pagehide"));
 			dom.window.close();
 		},

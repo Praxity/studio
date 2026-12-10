@@ -457,8 +457,10 @@ for (const locale of ["en", "fr"] as const) {
 						expect(header?.height).toBeLessThanOrEqual(64);
 						expect(panel && header && panel.height - header.height).toBeGreaterThanOrEqual(180);
 						await closeComments(page);
-						const tools = page.locator(".prx-review-tools");
-						if ((await tools.getAttribute("aria-expanded")) !== "true") await tools.click();
+						await expect(page.locator(".prx-review-tools")).toHaveAttribute(
+							"aria-expanded",
+							"true",
+						);
 						const notesToggle = page.locator(
 							".prx-review-header-actions > .prx-review-notes-toggle",
 						);

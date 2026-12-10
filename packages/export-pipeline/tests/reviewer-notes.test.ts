@@ -1,9 +1,12 @@
+import { readFile } from "node:fs/promises";
 import { readLesson } from "@praxity/grammar";
 import type { PraxityBlock } from "@praxity/shared-blocks/types";
-import { expect, it } from "vitest";
+import { JSDOM } from "jsdom";
+import { afterEach, expect, it, vi } from "vitest";
 import { compileDocument } from "../src/preview/compile-page.ts";
 import { createCourseContext } from "../src/preview/course-context.ts";
 import type { ReviewerNote } from "../src/reviewer-notes.ts";
+import { initDeck } from "../template/src/islands/island-deck";
 import { compilerIslandAssets } from "./fixtures/page-compiler.ts";
 
 type Page = { id: string; title: string; lessonId?: string; blocks: PraxityBlock[] };
@@ -25,7 +28,8 @@ async function reviewNotes(
 		locale = "en",
 		extra = {},
 		html: rendered = [],
-	}: { locale?: string; extra?: object; html?: string[] } = {},
+		document = 0,
+	}: { locale?: string; extra?: object; html?: string[]; document?: number } = {},
 ): Promise<ReviewerNote[]> {
 	const context = await createCourseContext({
 		id: "notes",
@@ -36,7 +40,7 @@ async function reviewNotes(
 		content: pages,
 		...extra,
 	} as Parameters<typeof createCourseContext>[0]);
-	const slug = context.documents[0]?.slug;
+	const slug = context.documents[document]?.slug;
 	if (!slug) throw new Error("Expected a document");
 	const { html } = compileDocument(context, slug);
 	rendered.push(html);
@@ -227,4 +231,227 @@ it("points notes inside choices and closed sections at an element the page rende
 		"Link “the soil notes” goes to “https://example.org/soil”, which is a placeholder address.",
 	]);
 	for (const note of notes) expect(html[0]).toContain(`data-block-id="${note.blockId}"`);
+});
+
+it("resolves each link against the page's address before comparing it with the course's pages and targets", async () => {
+	const notes = await reviewNotes([
+		{
+			id: "practice",
+			title: "Practice",
+			blocks: blocksOf(
+				[
+					"[Continue](next%2Dsteps.html), [Section](practice.html#missing), [Draft](././missing.html), [Back up](../practice.html#block-pl%61n) and [Shop](//shop.example/x).",
+					"",
+					"[Café](#block-caf%C3%A9) and [Here](practice.html#block-plan).",
+				].join("\n"),
+			).concat(
+				block("plan", "text", { content: "<p>Plant in rows.</p>" }),
+				block("café", "text", { content: "<p>Coffee.</p>" }),
+				block("mirror", "text", {
+					content: '<p><a href="\\\\cdn.praxity.io/missing.html">Mirror</a></p>',
+				}),
+			),
+		},
+		otherPage,
+	]);
+	expect(notes.map((note) => note.text)).toEqual([
+		"Link “Section” goes to “practice.html#missing”, which isn’t on this page.",
+		"Link “Draft” goes to “././missing.html”, a page this course doesn’t have.",
+		"Link “Shop” goes to “//shop.example/x”, which is a placeholder address.",
+	]);
+});
+
+it("names placeholder links in choice feedback at the question that shows it", async () => {
+	const html: string[] = [];
+	const notes = await reviewNotes(
+		[
+			{
+				id: "practice",
+				title: "Practice",
+				blocks: [
+					...blocksOf(
+						[
+							"::: choice Which one? {name=q}",
+							"(x) Spring",
+							"feedback: Right. See [the spring guide](#).",
+							"( ) Autumn",
+							"feedback: No. See [the autumn guide](https://example.com/x).",
+							":::",
+						].join("\n"),
+					),
+					block("mood", "rating", {
+						label: "How useful?",
+						feedback: 'See <a href="https://example.org/next">what comes next</a>.',
+					}),
+				],
+			},
+		],
+		{ html },
+	);
+	const question = /data-block-id="([^"]+)" [^>]*data-block-type="assessment"/.exec(
+		html[0] ?? "",
+	)?.[1];
+	expect(question).toBeTruthy();
+	expect(notes).toEqual([
+		{
+			blockId: question,
+			href: "#",
+			text: "Link “the spring guide” goes to “#”, which is a placeholder address.",
+		},
+		{
+			blockId: question,
+			href: "https://example.com/x",
+			text: "Link “the autumn guide” goes to “https://example.com/x”, which is a placeholder address.",
+		},
+		{
+			blockId: "mood",
+			href: "https://example.org/next",
+			text: "Link “what comes next” goes to “https://example.org/next”, which is a placeholder address.",
+		},
+	]);
+});
+
+it("gives each noted link its position among the links of its block or resources page", async () => {
+	const notes = await reviewNotes([
+		{
+			id: "practice",
+			title: "Practice",
+			blocks: blocksOf("Read [the plan](#), then [the worksheet](#)."),
+		},
+	]);
+	expect(notes.map(({ href, link }) => ({ href, link }))).toEqual([
+		{ href: "#", link: 0 },
+		{ href: "#", link: 1 },
+	]);
+	const resources = await reviewNotes(
+		[{ id: "practice", title: "Practice", blocks: blocksOf("Done.") }],
+		{
+			document: 1,
+			extra: {
+				resourceEntries: [
+					{
+						title: "Handbook",
+						description: "",
+						url: "https://example.com/handbook",
+						resourceType: "link",
+					},
+					{
+						title: "Policy",
+						description: "",
+						url: "https://www.canada.ca/policy",
+						resourceType: "link",
+					},
+					{
+						title: "Template",
+						description: "",
+						url: "https://example.org/template",
+						resourceType: "link",
+					},
+				],
+			},
+		},
+	);
+	expect(resources).toEqual([
+		{
+			href: "https://example.com/handbook",
+			link: 0,
+			text: "Link “Handbook, (opens in a new tab)” goes to “https://example.com/handbook”, which is a placeholder address.",
+		},
+		{
+			href: "https://example.org/template",
+			link: 2,
+			text: "Link “Template, (opens in a new tab)” goes to “https://example.org/template”, which is a placeholder address.",
+		},
+	]);
+});
+
+const cleanups: (() => void)[] = [];
+afterEach(() => {
+	for (const cleanup of cleanups.splice(0).reverse()) cleanup();
+	vi.unstubAllGlobals();
+});
+
+it("Guided slides list no notes on the module complete screen and the slide's notes again after it", async () => {
+	const html: string[] = [];
+	await reviewNotes(
+		[
+			{ id: "one", title: "One", lessonId: "lesson", blocks: blocksOf("Nothing to fix.") },
+			{ id: "two", title: "Two", lessonId: "lesson", blocks: blocksOf("Read [Draft](#).") },
+		],
+		{ extra: { moduleDeck: {} }, html },
+	);
+	const dom = new JSDOM(html[0], {
+		url: "https://reviews.example/s/abcdefghijklmnop/lesson.html?praxity-inspect=1",
+		runScripts: "outside-only",
+		pretendToBeVisual: true,
+	});
+	cleanups.push(() => dom.window.close());
+	const win = dom.window as unknown as Window & typeof globalThis;
+	const doc = win.document;
+	for (const key of [
+		"window",
+		"document",
+		"HTMLElement",
+		"Element",
+		"Node",
+		"Event",
+		"CustomEvent",
+		"AbortController",
+		"MutationObserver",
+		"localStorage",
+		"sessionStorage",
+		"location",
+		"history",
+	] as const)
+		vi.stubGlobal(key, win[key]);
+	vi.stubGlobal("getComputedStyle", win.getComputedStyle.bind(win));
+	vi.stubGlobal("requestAnimationFrame", win.requestAnimationFrame.bind(win));
+	vi.stubGlobal("cancelAnimationFrame", win.cancelAnimationFrame.bind(win));
+	vi.stubGlobal("CSS", { escape: (value: string) => value });
+	win.matchMedia = (media) =>
+		Object.assign(new win.EventTarget(), {
+			matches: false,
+			media,
+			onchange: null,
+			addListener() {},
+			removeListener() {},
+		}) as unknown as MediaQueryList;
+	vi.stubGlobal(
+		"ResizeObserver",
+		class {
+			observe() {}
+			disconnect() {}
+		},
+	);
+	win.HTMLElement.prototype.scrollIntoView = () => {};
+	const cleanup = initDeck();
+	if (cleanup) cleanups.push(cleanup);
+	const marker = doc.createElement("script");
+	marker.setAttribute("data-praxity-review-comments", "true");
+	marker.setAttribute("data-review-page-id", "lesson");
+	doc.head.append(marker);
+	win.fetch = vi.fn(async () => new Response("[]")) as typeof win.fetch;
+	win.eval(await readFile(new URL("../template/review-comments.js", import.meta.url), "utf-8"));
+	const toggle = doc.querySelector<HTMLButtonElement>(".prx-review-notes-toggle");
+	const next = doc.getElementById("deck-next");
+	if (!toggle || !next) throw new Error("Missing deck controls");
+	const shown = () =>
+		Array.from(doc.querySelectorAll(".prx-review-notes li"), (item) => item.textContent);
+	const draft = "Link “Draft” goes to “#”, which is a placeholder address.";
+	toggle.click();
+	expect(toggle.textContent).toBe("Reviewer notes");
+	next.click();
+	await Promise.resolve();
+	expect(toggle.textContent).toBe("Reviewer notes 1");
+	expect(shown()).toEqual([draft]);
+	next.click();
+	await Promise.resolve();
+	expect(doc.getElementById("deck-completion")?.hidden).toBe(false);
+	expect(toggle.textContent).toBe("Reviewer notes");
+	expect(shown()).toEqual(["No notes for this page."]);
+	doc.getElementById("deck-previous")?.click();
+	await Promise.resolve();
+	expect(doc.getElementById("deck-completion")?.hidden).toBe(true);
+	expect(toggle.textContent).toBe("Reviewer notes 1");
+	expect(shown()).toEqual([draft]);
 });

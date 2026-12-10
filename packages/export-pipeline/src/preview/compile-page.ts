@@ -352,6 +352,7 @@ function renderDocumentFrame(
 		const pages = prepared.config.pages.filter((page) => pageIds.includes(page.id));
 		const notes = fillReviewerNotes(
 			html,
+			`${slug}.html`,
 			pages.flatMap((page) => page.blocks),
 			prepared.courseFiles,
 			pages[0]?.locale ?? prepared.config.sourceLocale,

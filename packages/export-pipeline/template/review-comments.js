@@ -619,12 +619,7 @@
 				var summary = el.querySelector(":scope > summary");
 				if (summary && !hidden(summary)) summary.click();
 			}
-			if (
-				el.id &&
-				(el.hidden ||
-					el.getAttribute("aria-hidden") === "true" ||
-					getComputedStyle(el).display === "none")
-			) {
+			if (el.id && hidden(el)) {
 				var controls = Array.from(root.querySelectorAll("button[aria-controls]")).filter(
 					(control) =>
 						control.getAttribute("aria-controls").split(/\s+/).includes(el.id) &&
@@ -2347,13 +2342,12 @@
 					: null;
 			}
 			function noteTarget(note) {
-				var container = note.blockId ? noteBlock(note.blockId) : pageRoot();
-				if (!container || note.href === undefined) return container;
-				return (
-					Array.from(container.querySelectorAll("a[href]")).find(
-						(link) => link.getAttribute("href") === note.href,
-					) || container
-				);
+				var container = note.blockId
+					? noteBlock(note.blockId)
+					: document.querySelector(".praxity-resources-page, .praxity-glossary-page");
+				if (!container || note.link === undefined) return container;
+				var link = container.querySelectorAll("a[href]")[note.link];
+				return link && link.getAttribute("href") === note.href ? link : container;
 			}
 			var shownSlide = document
 				.querySelector("[data-deck-slide]:not([hidden])")
@@ -2406,15 +2400,30 @@
 					);
 				}
 				toggle.addEventListener("click", () => render(list.hidden));
-				if (isDeck)
+				function showSlide(id) {
+					if (id === shownSlide) return;
+					shownSlide = id;
+					var hadFocus = list.contains(document.activeElement);
+					render(!list.hidden);
+					if (hadFocus) toggle.focus({ preventScroll: true });
+				}
+				if (isDeck) {
 					window.addEventListener("praxity:active-page-change", (event) => {
 						var id = event.detail?.pageId;
-						if (typeof id !== "string" || !id || id === shownSlide) return;
-						shownSlide = id;
-						var hadFocus = list.contains(document.activeElement);
-						render(!list.hidden);
-						if (hadFocus) toggle.focus({ preventScroll: true });
+						if (typeof id === "string" && id) showSlide(id);
 					});
+					var completion = document.getElementById("deck-completion");
+					if (completion)
+						new MutationObserver(() =>
+							showSlide(
+								completion.hidden
+									? document
+											.querySelector("[data-deck-slide]:not([hidden])")
+											?.getAttribute("data-deck-slide") || ""
+									: "",
+							),
+						).observe(completion, { attributeFilter: ["hidden"] });
+				}
 				render(false);
 				return [toggle, list, notice];
 			}

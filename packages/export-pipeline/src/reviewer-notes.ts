@@ -9,6 +9,7 @@ import { wrapReviewOnly } from "./review-only.ts";
 export interface ReviewerNote {
 	blockId?: string;
 	href?: string;
+	link?: number;
 	slide?: string;
 	text: string;
 }
@@ -49,6 +50,8 @@ const STRINGS = {
 
 const RESERVED_HOST = /(?:^|\.)(?:example\.(?:com|org|net)|example|invalid|test)$/i;
 const SCHEME = /^([a-z][a-z\d+.-]*):/i;
+const COURSE_HOST = "course.invalid";
+const LINK_SCOPE = ".praxity-resources-page, .praxity-glossary-page";
 
 function short(text: string): string {
 	const characters = Array.from(text);
@@ -75,7 +78,12 @@ function hostOf(href: string): string | null {
 	}
 }
 
-function linkProblem(href: string, ids: ReadonlySet<string>, course: CourseFiles) {
+function linkProblem(
+	href: string,
+	file: string,
+	ids: ReadonlySet<string>,
+	course: CourseFiles,
+): LinkProblem | null {
 	if (!href) return "empty";
 	if (href === "#") return "placeholder";
 	const scheme = SCHEME.exec(href)?.[1].toLowerCase();
@@ -85,12 +93,19 @@ function linkProblem(href: string, ids: ReadonlySet<string>, course: CourseFiles
 		return host && RESERVED_HOST.test(host) ? "placeholder" : null;
 	}
 	if (scheme || href.startsWith("/")) return null;
-	if (href.startsWith("#")) {
-		const id = decoded(href.slice(1));
-		return id.toLowerCase() === "top" || ids.has(id) ? null : "missingTarget";
+	let url: URL;
+	try {
+		url = new URL(href, `https://${COURSE_HOST}/${file}`);
+	} catch {
+		return null;
 	}
-	const file = href.split(/[?#]/)[0].replace(/^\.\//, "");
-	return /^[^/]+\.html?$/i.test(file) && !course.files.has(file) ? "missingPage" : null;
+	if (url.host !== COURSE_HOST) return null;
+	const path = decoded(url.pathname.slice(1));
+	if (path === file) {
+		const id = decoded(url.hash.slice(1));
+		return !id || id.toLowerCase() === "top" || ids.has(id) ? null : "missingTarget";
+	}
+	return /^[^/]+\.html?$/i.test(path) && !course.files.has(path) ? "missingPage" : null;
 }
 
 function imageName(src: string): string {
@@ -107,6 +122,7 @@ function childBlocks(value: unknown, found: PraxityBlock[] = []): PraxityBlock[]
 
 function documentReviewerNotes(
 	bodyHtml: string,
+	file: string,
 	blocks: readonly PraxityBlock[],
 	course: CourseFiles,
 	locale: string,
@@ -122,26 +138,44 @@ function documentReviewerNotes(
 		if (id && !rendered.has(id)) rendered.set(id, element);
 	}
 	const found: { note: ReviewerNote; element: Element }[] = [];
-	const add = (element: Element, owner: Element | null, text: string, href?: string) => {
+	const add = (
+		element: Element,
+		owner: Element | null,
+		text: string,
+		link?: { href: string; index?: number },
+	) => {
 		const blockId = owner?.getAttribute("data-block-id");
 		const slide = element.closest("[data-deck-slide]")?.getAttribute("data-deck-slide");
 		found.push({
 			element,
 			note: {
 				...(blockId ? { blockId } : {}),
-				...(href === undefined ? {} : { href }),
+				...(link ? { href: link.href } : {}),
+				...(link?.index === undefined ? {} : { link: link.index }),
 				...(slide ? { slide } : {}),
 				text,
 			},
 		});
 	};
 
-	for (const link of Array.from(tree.querySelectorAll("a[href]"))) {
-		const owner = link.closest("[data-block-id]");
-		if (!owner && !link.closest(".praxity-resources-page, .praxity-glossary-page")) continue;
+	const links = [
+		...Array.from(tree.querySelectorAll("a[href]"), (link) => ({ link, host: link })),
+		...Array.from(tree.querySelectorAll("template")).flatMap((host) =>
+			Array.from(host.content.querySelectorAll("a[href]"), (link) => ({ link, host })),
+		),
+	];
+	for (const { link, host } of links) {
+		const key = host.closest(".prx-answer-key");
+		const owner = (key?.previousElementSibling ?? host).closest("[data-block-id]");
+		const scope = key || host !== link ? null : (owner ?? link.closest(LINK_SCOPE));
+		if (!owner && !scope) continue;
 		const href = link.getAttribute("href") ?? "";
-		const problem: LinkProblem | null = linkProblem(href.trim(), ids, course);
-		if (problem) add(link, owner, t[problem](label(link) || href, href), href);
+		const problem = linkProblem(href.trim(), file, ids, course);
+		if (problem)
+			add(key ?? host, owner, t[problem](label(link) || href, href), {
+				href,
+				...(scope ? { index: Array.from(scope.querySelectorAll("a[href]")).indexOf(link) } : {}),
+			});
 	}
 	for (const button of Array.from(tree.querySelectorAll('[data-action="goToPage"]'))) {
 		const target = button.getAttribute("data-target-page") ?? "";
@@ -178,12 +212,13 @@ export const REVIEWER_NOTES_SLOT = wrapReviewOnly("reviewer-notes", "");
 
 export function fillReviewerNotes(
 	documentHtml: string,
+	file: string,
 	blocks: readonly PraxityBlock[],
 	course: CourseFiles,
 	locale: string,
 ): string {
 	const body = documentHtml.slice(documentHtml.search(/<body[\s>]/));
-	const notes = documentReviewerNotes(body, blocks, course, locale);
+	const notes = documentReviewerNotes(body, file, blocks, course, locale);
 	return wrapReviewOnly(
 		"reviewer-notes",
 		`<script type="application/json" data-praxity-reviewer-notes>${escapeJsonForScript(JSON.stringify(notes))}</script>`,
