@@ -104,6 +104,7 @@ import { enforceColorShadeTextContrast, enforceTextColorContrast } from "./expor
 import { generateColorShades } from "./generate-color-shades.ts";
 import { generateGlossaryPageHtml } from "./glossary-page.ts";
 import { sanitizeBlockForJson } from "./published-markup.ts";
+import { readingBlocks } from "./reading-policy.ts";
 import {
 	type RenderBlockHtmlStrings,
 	renderBlockHtml as renderSemanticBlockHtml,
@@ -504,6 +505,7 @@ function renderBlockHtml(
 		enabledIslands?: ReadonlySet<IslandName>;
 		hiddenBlockIds?: ReadonlySet<string>;
 		answerKeys?: boolean;
+		reading?: boolean;
 	},
 ): string {
 	const layoutMode = options?.suppressLayoutMode
@@ -556,6 +558,7 @@ function renderBlockHtml(
 		selfCheckContextPending: options?.selfCheckContextPending,
 		strings,
 		answerKeys: options?.answerKeys,
+		reading: options?.reading,
 	});
 }
 
@@ -1072,17 +1075,26 @@ export function renderPageFragments(
 	config: CourseConfig,
 	sourcePage: PraxityPage,
 	islandsNeeded: ReadonlySet<IslandName>,
-	nodeId?: string,
-	unresolvedNodes?: ReadonlyMap<string, UnresolvedNode>,
-	selfCheckContextPending = false,
+	{
+		nodeId,
+		unresolvedNodes,
+		selfCheckContextPending = false,
+		reading = false,
+	}: {
+		nodeId?: string;
+		unresolvedNodes?: ReadonlyMap<string, UnresolvedNode>;
+		selfCheckContextPending?: boolean;
+		reading?: boolean;
+	} = {},
 ): HtmlFragment[] {
 	assertPracticePublication([sourcePage], sourcePage.locale ?? config.sourceLocale);
 	config = { ...config, sourceLocale: sourcePage.locale ?? config.sourceLocale };
 	const localeStrings = getStrings(config.sourceLocale ?? "en");
+	const resolvedBlocks = resolveAssessmentDontKnow(sourcePage.blocks, config.moduleDeck);
 	const page = {
 		...sourcePage,
 		blocks: preparePageFootnotes(
-			resolveAssessmentDontKnow(sourcePage.blocks, config.moduleDeck),
+			reading ? readingBlocks(resolvedBlocks) : resolvedBlocks,
 			sourcePage.id,
 			localeStrings,
 		),
@@ -1106,7 +1118,7 @@ export function renderPageFragments(
 	const region = (id: string, html: string) => {
 		if (nodeId === undefined) fragments.push({ id: `region:${id}`, kind: "region", html });
 	};
-	const frame = nativeSlides ? slideFrame(config, page) : undefined;
+	const frame = nativeSlides && !reading ? slideFrame(config, page) : undefined;
 	if (frame) region(`slide-open:${sourcePage.id}`, frame.open);
 	const groupMemberLayouts = new Map<string, NonNullable<ReturnType<typeof getBlockLayoutMode>>>();
 	const groupMembers = new Map<
@@ -1217,13 +1229,14 @@ export function renderPageFragments(
 				}
 			: block;
 		const renderedBlock = renderBlockHtml(renderedNode, config.sourceLocale, localeStrings, {
+			reading,
 			lessonHeading:
 				page.isFirstPageOfLesson && page.data?.hideTitle !== true && block === pageTitleBlock
 					? { kicker: page.lessonKicker, time: page.lessonTime }
 					: undefined,
 			...blockContext,
 			selfCheckContextPending,
-			extraAttributes,
+			extraAttributes: reading ? [] : extraAttributes,
 			assessmentGroupMembers: groupBlockMembers.get(block.id),
 			suppressLayoutMode: framedContext,
 			inheritedLayoutMode: groupMemberLayouts.get(block.id),
@@ -1240,7 +1253,7 @@ export function renderPageFragments(
 			id: block.id,
 			kind: "node",
 			html: processMentionPlaceholders(renderedBlock, variables),
-			island: error ? undefined : getBlockIsland(block),
+			island: error || reading ? undefined : getBlockIsland(block),
 		});
 		const footer = groupFooters.get(block.id);
 		if (footer) region(`group-footer:${footer.id}`, footer.html);

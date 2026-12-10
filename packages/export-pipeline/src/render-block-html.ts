@@ -101,6 +101,7 @@ import {
 	sanitizeInline,
 	sanitizeUrl,
 } from "./published-markup.ts";
+import { hasReadingForm } from "./reading-policy.ts";
 import { blockRequiresPageGate, getBlockIsland, type IslandName } from "./runtime-plan.ts";
 
 export { sanitizeBlockForJson } from "./published-markup.ts";
@@ -336,6 +337,7 @@ export interface RenderBlockHtmlOptions {
 	blockIndex?: number;
 	strings?: Partial<RenderBlockHtmlStrings>;
 	answerKeys?: boolean;
+	reading?: boolean;
 }
 
 function optionFallbackLabel(strings: RenderBlockHtmlStrings, index: number): string {
@@ -711,7 +713,7 @@ function renderDialogue(block: PraxityBlock): string {
 	return `<figure class="praxity-dialogue" data-style="${style}">${caption ? `<figcaption class="praxity-dialogue-caption">${caption}</figcaption>` : ""}<ol class="praxity-dialogue-turns" role="list">${items}</ol></figure>`;
 }
 
-function renderCode(block: PraxityBlock, strings: RenderBlockHtmlStrings): string {
+function renderCode(block: PraxityBlock, strings: RenderBlockHtmlStrings, reading = false): string {
 	const data = block.data as Record<string, unknown>;
 	const language =
 		typeof data.language === "string" && data.language ? data.language : "javascript";
@@ -740,13 +742,13 @@ function renderCode(block: PraxityBlock, strings: RenderBlockHtmlStrings): strin
 					return `<span class="praxity-code-token token ${classes}"${style ? ` style="${escapeHtml(style)}"` : ""}>${escapeHtml(token.content)}</span>`;
 				})
 				.join("");
-			return `<span class="praxity-code-line${highlighted.has(lineNumber) ? " praxity-code-line--highlighted" : ""}" style="display:flex;min-height:1lh">${showLineNumbers ? `<span class="praxity-code-line-number" aria-hidden="true" style="width:${numberWidth}ch">${lineNumber}</span>` : ""}<span data-code-line>${content}</span></span>`;
+			return `<span class="praxity-code-line${highlighted.has(lineNumber) ? " praxity-code-line--highlighted" : ""}" style="display:flex;min-height:1lh">${showLineNumbers ? `<span class="praxity-code-line-number" aria-hidden="true" style="width:${numberWidth}ch">${lineNumber}</span>` : ""}<span${reading ? "" : " data-code-line"}>${content}</span></span>`;
 		})
 		.join("");
 	const codeBody = code.trim()
 		? `<pre class="praxity-code-pre" role="region" tabindex="0" aria-label="${escapeHtml(`${strings.codeRegion} ${title || displayLanguage}`)}"><code class="language-${escapeHtml(language)}" data-code-content>${renderedLines}</code></pre>`
 		: '<pre class="praxity-code-pre praxity-code-pre--empty"><code>No code to display</code></pre>';
-	return `<div class="praxity-code-container"><div class="praxity-code-header">${title ? `<span class="praxity-code-title-text">${escapeHtml(title)}</span>` : ""}<span class="praxity-code-language-badge">${escapeHtml(displayLanguage)}</span><button type="button" class="praxity-code-copy-btn" data-code-copy aria-label="${escapeHtml(strings.copyCodeToClipboard)}">${escapeHtml(strings.copyLabel)}</button></div><div class="praxity-code-body"><div aria-live="polite" aria-atomic="true" class="praxity-sr-only" data-code-copy-status></div>${codeBody}</div></div>`;
+	return `<div class="praxity-code-container"><div class="praxity-code-header">${title ? `<span class="praxity-code-title-text">${escapeHtml(title)}</span>` : ""}<span class="praxity-code-language-badge">${escapeHtml(displayLanguage)}</span>${reading ? "" : `<button type="button" class="praxity-code-copy-btn" data-code-copy aria-label="${escapeHtml(strings.copyCodeToClipboard)}">${escapeHtml(strings.copyLabel)}</button>`}</div><div class="praxity-code-body">${reading ? "" : '<div aria-live="polite" aria-atomic="true" class="praxity-sr-only" data-code-copy-status></div>'}${codeBody}</div></div>`;
 }
 
 function renderEquation(block: PraxityBlock): string {
@@ -779,7 +781,11 @@ function renderButton(block: PraxityBlock, strings: RenderBlockHtmlStrings): str
 	return `<a href="${escapeHtml(href)}" class="praxity-button" data-variant="${variant}"${openInNewTab ? ' target="_blank" rel="noopener noreferrer"' : ""}>${text}${showFileType ? ` (${escapeHtml(fileLabel)})` : ""}${openInNewTab ? externalLinkIndicatorHtml(strings.opensInNewTab) : ""}</a>`;
 }
 
-function renderTable(block: PraxityBlock, strings: RenderBlockHtmlStrings): string {
+function renderTable(
+	block: PraxityBlock,
+	strings: RenderBlockHtmlStrings,
+	reading = false,
+): string {
 	const data = block.data as unknown as TableBlockData;
 	const headers = Array.isArray(data.headers) ? data.headers : [];
 	const rows = Array.isArray(data.rows) ? data.rows : [];
@@ -833,7 +839,7 @@ function renderTable(block: PraxityBlock, strings: RenderBlockHtmlStrings): stri
 	const figureCaption = caption
 		? `<figcaption id="${escapeHtml(captionId)}" class="praxity-block-caption praxity-table-caption">${caption}</figcaption>`
 		: "";
-	return `<figure class="praxity-figure-reset praxity-table-figure">${titleHtml}${figureCaption}<div class="praxity-table-scroll-region" role="region"${tableNameAttrs} tabindex="0"><table${tableAttrs}${tableNameAttrs} style="--praxity-table-columns:${headers.length}">${tableRows}</table></div><p class="praxity-table-scroll-hint">${escapeHtml(strings.tableScrollHint)}</p></figure>`;
+	return `<figure class="praxity-figure-reset praxity-table-figure">${titleHtml}${figureCaption}<div class="praxity-table-scroll-region" role="region"${tableNameAttrs} tabindex="0"><table${tableAttrs}${tableNameAttrs} style="--praxity-table-columns:${headers.length}">${tableRows}</table></div>${reading ? "" : `<p class="praxity-table-scroll-hint">${escapeHtml(strings.tableScrollHint)}</p>`}</figure>`;
 }
 
 function renderDivider(): string {
@@ -1940,6 +1946,7 @@ function renderSemanticContent(
 	selfCheckContextPending = false,
 	lessonHeading?: LessonHeading,
 	answerKeys = false,
+	reading = false,
 ): string {
 	switch (block.type) {
 		case "writeDistractors": {
@@ -2001,13 +2008,13 @@ function renderSemanticContent(
 		case "dialogue":
 			return renderDialogue(block);
 		case "code":
-			return renderCode(block, strings);
+			return renderCode(block, strings, reading);
 		case "equation":
 			return renderEquation(block);
 		case "button":
 			return renderButton(block, strings);
 		case "table":
-			return renderTable(block, strings);
+			return renderTable(block, strings, reading);
 		case "divider":
 			return renderDivider();
 		case "columns":
@@ -2097,6 +2104,39 @@ function renderSemanticContent(
 	}
 }
 
+function renderReadingBlock(
+	block: PraxityBlock,
+	strings: RenderBlockHtmlStrings,
+	sourceLocale: string,
+	options: RenderBlockHtmlOptions,
+): string {
+	if (options.hiddenBlockIds?.has(block.id) || !hasReadingForm(block)) return "";
+	const semantic = renderSemanticContent(
+		block,
+		strings,
+		getImageFloatSide(block),
+		undefined,
+		undefined,
+		undefined,
+		sourceLocale,
+		options.blockIndex,
+		false,
+		options.lessonHeading,
+		false,
+		true,
+	);
+	if (!semantic) return "";
+	const classes = options.classNames?.length
+		? options.classNames
+		: ["praxity-block", `praxity-block-${camelToKebab(block.type)}`, `praxity-block-${block.id}`];
+	const attrs = [
+		`id="block-${escapeHtml(block.id)}"`,
+		`class="${classes.map((className) => escapeHtml(className)).join(" ")}"`,
+		...(options.extraAttributes ?? []),
+	];
+	return `<div ${attrs.join(" ")}>${semantic}</div>`;
+}
+
 export function renderBlockHtml(block: PraxityBlock, options: RenderBlockHtmlOptions = {}): string {
 	const sourceLocale = block.locale ?? options.sourceLocale ?? "en";
 	if (block.type === "highlight") assertHighlightData(block.data, block.id, "data", sourceLocale);
@@ -2113,6 +2153,7 @@ export function renderBlockHtml(block: PraxityBlock, options: RenderBlockHtmlOpt
 			? resolveAssessmentDontKnow([block])[0]
 			: block,
 	);
+	if (options.reading) return renderReadingBlock(safeBlock, strings, sourceLocale, options);
 	if (safeBlock.type === "blockBreak" && safeBlock.data.close === "float")
 		return `<div data-node-id="${escapeHtml(safeBlock.id)}"></div>`;
 	if (safeBlock.type === "pageBreak" || safeBlock.type === "blockBreak") return "";
