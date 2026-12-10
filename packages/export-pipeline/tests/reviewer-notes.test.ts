@@ -1,159 +1,230 @@
 import { readLesson } from "@praxity/grammar";
 import type { PraxityBlock } from "@praxity/shared-blocks/types";
 import { expect, it } from "vitest";
-import { deployReviewOnly } from "../src/review-only";
-import { pageReviewerNotes, renderReviewerNotes } from "../src/reviewer-notes";
+import { compileDocument } from "../src/preview/compile-page.ts";
+import { createCourseContext } from "../src/preview/course-context.ts";
+import type { ReviewerNote } from "../src/reviewer-notes.ts";
+import { compilerIslandAssets } from "./fixtures/page-compiler.ts";
 
-const pages = {
-	ids: new Set(["page-1", "page-2"]),
-	files: new Set(["index.html", "welcome.html", "next-steps.html"]),
-};
+type Page = { id: string; title: string; lessonId?: string; blocks: PraxityBlock[] };
 
-function lesson(body: string) {
+function blocksOf(body: string): PraxityBlock[] {
 	const read = readLesson(`# Practice\n\n${body}`);
 	expect(read.diagnostics).toEqual([]);
 	const [page] = read.pages;
 	if (!page) throw new Error("Expected a page");
-	const named = (name: string) => {
-		const block = page.blocks.find((candidate) => candidate.name === name);
-		if (!block) throw new Error(`Expected block ${name}`);
-		return block.id;
-	};
-	return { blocks: page.blocks, named };
+	return page.blocks;
 }
 
 const block = (id: string, type: string, data: Record<string, unknown>, extra = {}) =>
 	({ id, type, data, ...extra }) as PraxityBlock;
 
-it("names each placeholder, empty or missing-page link and leaves working links alone", () => {
-	const { blocks } = lesson(
-		[
-			"See [the guide](https://example.com/guide), [the plan](#), [the draft](notes-TODO.html) and [Lesson 9](lesson-9.html).",
-			"",
-			"Also [the welcome](welcome.html), [next steps](./next-steps.html#top), [WAI](https://www.w3.org/WAI/) and [mail](mailto:team@praxity.io).",
-			"",
-			"::: button [Start](TODO)",
-			":::",
-		].join("\n"),
-	);
-	expect(pageReviewerNotes(blocks, pages, "en").map((note) => note.text)).toEqual([
-		"Link “the guide” goes to “https://example.com/guide”, which looks like a placeholder.",
-		"Link “the plan” goes to “#”, which looks like a placeholder.",
-		"Link “the draft” goes to “notes-TODO.html”, which looks like a placeholder.",
-		"Link “Lesson 9” goes to “lesson-9.html”, a page this course doesn’t have.",
-		"Link “Start” goes to “TODO”, which looks like a placeholder.",
+async function reviewNotes(
+	pages: Page[],
+	{
+		locale = "en",
+		extra = {},
+		html: rendered = [],
+	}: { locale?: string; extra?: object; html?: string[] } = {},
+): Promise<ReviewerNote[]> {
+	const context = await createCourseContext({
+		id: "notes",
+		title: "Notes",
+		sourceLocale: locale,
+		reviewMode: true,
+		htmlOutput: { islandAssets: compilerIslandAssets },
+		content: pages,
+		...extra,
+	} as Parameters<typeof createCourseContext>[0]);
+	const slug = context.documents[0]?.slug;
+	if (!slug) throw new Error("Expected a document");
+	const { html } = compileDocument(context, slug);
+	rendered.push(html);
+	const json =
+		/<script type="application\/json" data-praxity-reviewer-notes>([\s\S]*?)<\/script>/.exec(
+			html,
+		)?.[1];
+	if (json === undefined) throw new Error("Expected Reviewer notes");
+	return JSON.parse(json);
+}
+
+const otherPage: Page = { id: "next", title: "Next steps", blocks: blocksOf("Done.") };
+
+it("names placeholder, empty and broken links read from the built page", async () => {
+	const notes = await reviewNotes([
+		{
+			id: "practice",
+			title: "Practice",
+			blocks: blocksOf(
+				[
+					"See [the guide](https://example.com/guide), [the plan](#), [the docs](http://docs.example/) and [the trial](https://shop.invalid/try).",
+					"",
+					"Then [Lesson 9](lesson-9.html), [the resources](resources.html) and [the plan section](#planting-plan).",
+				].join("\n"),
+			).concat(block("start", "button", { text: "Start", href: "javascript:void(0)" })),
+		},
+		otherPage,
 	]);
-	expect(pageReviewerNotes(blocks, pages, "fr-CA").map((note) => note.text)[3]).toBe(
-		"Le lien « Lesson 9 » mène à « lesson-9.html », une page que ce cours n’a pas.",
-	);
+	expect(notes.map((note) => note.text)).toEqual([
+		"Link “the guide” goes to “https://example.com/guide”, which is a placeholder address.",
+		"Link “the plan” goes to “#”, which is a placeholder address.",
+		"Link “the docs” goes to “http://docs.example/”, which is a placeholder address.",
+		"Link “the trial” goes to “https://shop.invalid/try”, which is a placeholder address.",
+		"Link “Lesson 9” goes to “lesson-9.html”, a page this course doesn’t have.",
+		"Link “the resources” goes to “resources.html”, a page this course doesn’t have.",
+		"Link “the plan section” goes to “#planting-plan”, which isn’t on this page.",
+		"Link “Start” goes to “#”, which is a placeholder address.",
+	]);
+	expect(notes.every((note) => typeof note.blockId === "string")).toBe(true);
 });
 
-it("names buttons with no destination or a page the course doesn't have", () => {
-	const notes = pageReviewerNotes(
-		[
-			block("empty", "button", { text: "Continue", href: "", action: "link" }),
-			block("gone", "button", { text: "Review", action: "goToPage", targetPageId: "page-9" }),
-			block("here", "button", { text: "Back", action: "goToPage", targetPageId: "page-2" }),
-		],
-		pages,
-		"en",
-	);
+it("leaves working links, code examples, mail links and real addresses alone", async () => {
+	const notes = await reviewNotes([
+		{
+			id: "practice",
+			title: "Practice",
+			blocks: blocksOf(
+				[
+					"## Planting plan",
+					"",
+					'Write links as `[text](#)` or `<a href="https://example.com">`.',
+					"",
+					"```html",
+					'<a href="#">TODO</a>',
+					"```",
+					"",
+					"Read [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#placeholder), [TBD](https://en.wikipedia.org/wiki/TBD), [mail us](mailto:todo@praxity.io) and [call](tel:+15555550100).",
+					"",
+					"Go to [next steps](next-steps.html), [page two](page-2.html), [the start](./index.html), [the top](#top) and [the plan](#block-plan).",
+				].join("\n"),
+			).concat(
+				block("plan", "text", { content: "<p>Plant in rows.</p>" }),
+				block("onward", "button", { text: "Next", action: "goToPage", targetPageId: "next" }),
+			),
+		},
+		otherPage,
+	]);
+	expect(notes).toEqual([]);
+});
+
+it("names Go to page buttons whose page this course doesn't have", async () => {
+	const notes = await reviewNotes([
+		{
+			id: "practice",
+			title: "Practice",
+			blocks: [
+				block("gone", "button", { text: "Review", action: "goToPage", targetPageId: "page-9" }),
+				block("here", "button", { text: "Back", action: "goToPage", targetPageId: "next" }),
+			],
+		},
+		otherPage,
+	]);
 	expect(notes).toEqual([
-		{ blockId: "empty", text: "Link “Continue” has no destination." },
 		{ blockId: "gone", text: "Link “Review” goes to “page-9”, a page this course doesn’t have." },
 	]);
 });
 
-it("names images and comparison images with no alt text that aren't decorative", () => {
-	const notes = pageReviewerNotes(
-		[
-			block("plain", "image", { src: "assets/team%20photo.png" }),
-			block("described", "image", { src: "assets/chart.png", altText: "Sales rose in May" }),
-			block("decorative", "image", { src: "assets/swirl.png", decorative: true }),
-			block("marked", "image", { src: "assets/border.png" }, { a11y: { decorative: true } }),
-			block("compare", "comparison", {
-				beforeImage: { src: "before.jpg", altText: "Cluttered desk" },
-				afterImage: { src: "after.jpg", altText: "  " },
-				images: [{ src: "data:image/png;base64,AAAA" }],
-			}),
-		],
-		pages,
-		"en",
-	);
+it("names images the accessibility checker flags, at the rendered element that holds them", async () => {
+	const notes = await reviewNotes([
+		{
+			id: "practice",
+			title: "Practice",
+			blocks: [
+				block("plain", "image", { src: "assets/team%20photo.png" }),
+				block("described", "image", { src: "assets/chart.png", altText: "Sales rose in May" }),
+				block("decorative", "image", { src: "assets/swirl.png", decorative: true }),
+				block("compare", "imageComparison", {
+					beforeImage: { src: "before.jpg", altText: "Cluttered desk" },
+					afterImage: { src: "after.jpg", altText: "  " },
+				}),
+			],
+		},
+	]);
 	expect(notes).toEqual([
 		{
 			blockId: "plain",
 			text: "Image “team photo.png” has no alt text and isn’t marked decorative.",
 		},
 		{ blockId: "compare", text: "Image “after.jpg” has no alt text and isn’t marked decorative." },
-		{ blockId: "compare", text: "An image has no alt text and isn’t marked decorative." },
 	]);
-	expect(pageReviewerNotes([block("plain", "image", { src: "a.png" })], pages, "fr")[0]?.text).toBe(
+});
+
+it("writes French notes for a French course", async () => {
+	const notes = await reviewNotes(
+		[
+			{
+				id: "practice",
+				title: "Pratique",
+				blocks: [
+					...blocksOf("Lisez [la leçon 9](lecon-9.html) et [le plan](#plan)."),
+					block("plain", "image", { src: "a.png" }),
+				],
+			},
+		],
+		{ locale: "fr-CA" },
+	);
+	expect(notes.map((note) => note.text)).toEqual([
+		"Le lien « la leçon 9 » mène à « lecon-9.html », une page que ce cours n’a pas.",
+		"Le lien « le plan » mène à « #plan », qui n’est pas sur cette page.",
 		"L’image « a.png » n’a pas de texte de remplacement et n’est pas marquée comme décorative.",
-	);
-});
-
-it("names the choice that reveals content shown only after it", () => {
-	const { blocks, named } = lesson(
-		[
-			"::: choice Which city is on the Rhône? {name=city}",
-			"(x) Lyon",
-			"( ) Paris",
-			":::",
-			"",
-			"::: note Lyon facts {hide name=lyon}",
-			"Lyon is where the Rhône meets the Saône.",
-			":::",
-			"",
-			'::: note Try again {name=retry visible="attempts >= 2"}',
-			"Read the map once more.",
-			":::",
-			"",
-			"::: rule",
-			'if: block:city.selectedOption is "Lyon"',
-			"then: show @lyon",
-			":::",
-		].join("\n"),
-	);
-	expect(pageReviewerNotes(blocks, pages, "en")).toEqual([
-		{
-			blockId: named("lyon"),
-			text: "“Lyon facts” appears only after a choice in “Which city is on the Rhône?” (selectedOption is Lyon).",
-			revealedBy: named("city"),
-		},
-		{ blockId: named("retry"), text: "“Try again” appears only when attempts >= 2." },
 	]);
-	expect(pageReviewerNotes(blocks, pages, "fr")[0]?.text).toBe(
-		"« Lyon facts » n’apparaît qu’après un choix dans « Which city is on the Rhône? » (selectedOption est Lyon).",
-	);
 });
 
-it("has no notes for a clean page", () => {
-	const { blocks } = lesson(
+it("records the Guided slide that holds each note", async () => {
+	const notes = await reviewNotes(
 		[
-			"Read [the welcome](welcome.html) first.",
-			"",
-			"![A team at a whiteboard](team.png)",
-			"",
-			"::: choice Ready?",
-			"(x) Yes",
-			"( ) No",
-			":::",
-		].join("\n"),
+			{ id: "one", title: "One", lessonId: "lesson", blocks: blocksOf("Read [the plan](#).") },
+			{
+				id: "two",
+				title: "Two",
+				lessonId: "lesson",
+				blocks: [block("plain", "image", { src: "two.png" })],
+			},
+		],
+		{ extra: { moduleDeck: {} } },
 	);
-	expect(pageReviewerNotes(blocks, pages, "en")).toEqual([]);
+	expect(notes.map((note) => note.slide)).toEqual(["one", "two"]);
 });
 
-it("keeps rendered notes only when deployed for review", () => {
-	const html = `<head>${renderReviewerNotes([{ blockId: "b1", text: "Link “x” </script> has no destination." }])}</head>`;
-	expect(deployReviewOnly(html, false)).toBe("<head></head>");
-	const kept = deployReviewOnly(html, true);
-	expect(kept).not.toContain("praxity-reviewer-notes-->");
-	const json = /<script type="application\/json" data-praxity-reviewer-notes>(.*)<\/script>/.exec(
-		kept,
-	)?.[1];
-	expect(json).not.toContain("</script>");
-	expect(JSON.parse(json ?? "")).toEqual([
-		{ blockId: "b1", text: "Link “x” </script> has no destination." },
+it("points notes inside choices and closed sections at an element the page renders", async () => {
+	const html: string[] = [];
+	const notes = await reviewNotes(
+		[
+			{
+				id: "practice",
+				title: "Practice",
+				blocks: [
+					...blocksOf(
+						[
+							"::: choice Which [planting guide](#) applies? {name=guide}",
+							"(x) Spring",
+							"( ) Autumn",
+							":::",
+						].join("\n"),
+					),
+					block("sections", "accordion", {
+						items: [
+							{
+								id: "section-one",
+								label: "Soil",
+								children: [
+									block("soil-photo", "image", { src: "soil.png" }),
+									block("soil-text", "text", {
+										content: '<p>Read <a href="https://example.org/soil">the soil notes</a>.</p>',
+									}),
+								],
+							},
+						],
+					}),
+				],
+			},
+		],
+		{ html },
+	);
+	expect(notes.map((note) => note.text)).toEqual([
+		"Link “planting guide” goes to “#”, which is a placeholder address.",
+		"Image “soil.png” has no alt text and isn’t marked decorative.",
+		"Link “the soil notes” goes to “https://example.org/soil”, which is a placeholder address.",
 	]);
+	for (const note of notes) expect(html[0]).toContain(`data-block-id="${note.blockId}"`);
 });

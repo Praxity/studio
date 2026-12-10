@@ -267,6 +267,7 @@
 					showAnswers: "Afficher les réponses",
 					reviewerNotes: "Notes de révision",
 					noReviewerNotes: "Aucune note pour cette page.",
+					noteHidden: "Cet endroit est masqué sur la page pour l’instant.",
 					openComments: "commentaires ouverts\u202f: {count}",
 					pendingAction: "Réessayez l’action précédente avant d’en commencer une autre.",
 					stale: "Commentaires hors ligne ou périmés. Nouvelle tentative automatique.",
@@ -302,6 +303,7 @@
 					showAnswers: "Show answers",
 					reviewerNotes: "Reviewer notes",
 					noReviewerNotes: "No notes for this page.",
+					noteHidden: "That spot is hidden on the page right now.",
 					openComments: "open comments: {count}",
 					pendingAction: "Retry the earlier action before starting another.",
 					stale: "Comments are offline or out of date. Retrying automatically.",
@@ -609,16 +611,51 @@
 		if (box.bottom <= 0 || box.top >= innerHeight || box.right <= 0 || box.left >= innerWidth)
 			focused.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
 	}
-	function focusTarget(target) {
-		target.scrollIntoView?.({
+	function openAncestors(target, root) {
+		var ancestors = [];
+		for (var el = target; el && root.contains(el); el = el.parentElement) ancestors.unshift(el);
+		ancestors.forEach((el) => {
+			if (el.matches("details:not([open])")) {
+				var summary = el.querySelector(":scope > summary");
+				if (summary && !hidden(summary)) summary.click();
+			}
+			if (
+				el.id &&
+				(el.hidden ||
+					el.getAttribute("aria-hidden") === "true" ||
+					getComputedStyle(el).display === "none")
+			) {
+				var controls = Array.from(root.querySelectorAll("button[aria-controls]")).filter(
+					(control) =>
+						control.getAttribute("aria-controls").split(/\s+/).includes(el.id) &&
+						!control.disabled &&
+						!hidden(control) &&
+						control.getBoundingClientRect().width > 0 &&
+						(control.getAttribute("role") === "tab" ||
+							control.getAttribute("aria-expanded") === "false"),
+				);
+				if (controls.length === 1) controls[0].click();
+			}
+		});
+	}
+	function focusTarget(target, root, find = () => target) {
+		openAncestors(target, root);
+		var landed = find();
+		if (!landed || hidden(landed)) return false;
+		landed.scrollIntoView?.({
 			block: "center",
 			behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
 		});
-		if (!target.hasAttribute("tabindex")) {
-			target.setAttribute("tabindex", "-1");
-			target.addEventListener("blur", () => target.removeAttribute("tabindex"), { once: true });
+		var added = !landed.hasAttribute("tabindex");
+		if (added) landed.setAttribute("tabindex", "-1");
+		landed.focus({ preventScroll: true });
+		if (document.activeElement !== landed) {
+			if (added) landed.removeAttribute("tabindex");
+			return false;
 		}
-		target.focus({ preventScroll: true });
+		if (added)
+			landed.addEventListener("blur", () => landed.removeAttribute("tabindex"), { once: true });
+		return true;
 	}
 	function hidden(element) {
 		for (var el = element; el; el = el.parentElement) {
@@ -1522,40 +1559,11 @@
 				status.textContent = strings[spot.state] || strings.notVisible;
 				return;
 			}
-			var ancestors = [];
-			for (var el = target; el && pageRoot().contains(el); el = el.parentElement)
-				ancestors.unshift(el);
-			ancestors.forEach((el) => {
-				if (el.matches("details:not([open])")) {
-					var summary = el.querySelector(":scope > summary");
-					if (summary && !hidden(summary)) summary.click();
-				}
-				if (
-					el.id &&
-					(el.hidden ||
-						el.getAttribute("aria-hidden") === "true" ||
-						getComputedStyle(el).display === "none")
-				) {
-					var controls = Array.from(pageRoot().querySelectorAll("button[aria-controls]")).filter(
-						(control) =>
-							control.getAttribute("aria-controls").split(/\s+/).includes(el.id) &&
-							!control.disabled &&
-							!hidden(control) &&
-							control.getBoundingClientRect().width > 0 &&
-							(control.getAttribute("role") === "tab" ||
-								control.getAttribute("aria-expanded") === "false"),
-					);
-					if (controls.length === 1) controls[0].click();
-				}
+			var landed = focusTarget(target, pageRoot(), () => {
+				spot = anchors.resolve(entry.thread.anchor);
+				return spot.state === "notVisible" ? null : spot.target;
 			});
-			spot = anchors.resolve(entry.thread.anchor);
-			if (spot.state === "notVisible" || !spot.target) {
-				status.textContent = strings[spot.state] || strings.notVisible;
-				scheduleMarkers();
-				return;
-			}
-			target = spot.target;
-			focusTarget(target);
+			if (!landed) status.textContent = strings[spot.state] || strings.notVisible;
 			scheduleMarkers();
 		}
 		if (overlay) {
@@ -2339,18 +2347,23 @@
 					: null;
 			}
 			function noteTarget(note) {
-				var block = noteBlock(note.blockId);
-				return block && !hidden(block) ? block : noteBlock(note.revealedBy) || block;
+				var container = note.blockId ? noteBlock(note.blockId) : pageRoot();
+				if (!container || note.href === undefined) return container;
+				return (
+					Array.from(container.querySelectorAll("a[href]")).find(
+						(link) => link.getAttribute("href") === note.href,
+					) || container
+				);
 			}
+			var shownSlide = document
+				.querySelector("[data-deck-slide]:not([hidden])")
+				?.getAttribute("data-deck-slide");
 			function pageNotes() {
-				return notes.filter((note) => {
-					var slide = noteTarget(note)?.closest("[data-deck-slide]");
-					return !isDeck || !slide?.hidden;
-				});
+				return isDeck ? notes.filter((note) => note.slide === shownSlide) : notes;
 			}
 			function focusNote(note) {
 				var target = noteTarget(note);
-				if (target) focusTarget(target);
+				return Boolean(target && focusTarget(target, pageRoot(), () => noteTarget(note)));
 			}
 			function notesItems() {
 				var toggle = element("button", "prx-review-notes-toggle prx-review-action");
@@ -2360,7 +2373,11 @@
 				list.id = `prx-review-notes-${++notesLists}`;
 				list.hidden = true;
 				toggle.setAttribute("aria-controls", list.id);
+				var notice = element("p", "prx-review-notes-status");
+				notice.setAttribute("role", "status");
+				notice.setAttribute("data-review-ui", "");
 				function render(open) {
+					notice.textContent = "";
 					var current = pageNotes();
 					toggle.replaceChildren(strings.reviewerNotes);
 					if (current.length)
@@ -2375,8 +2392,12 @@
 									var choose = element("button", "prx-review-note prx-review-action", note.text);
 									choose.type = "button";
 									choose.addEventListener("click", () => {
-										focusNote(note);
-										render(false);
+										if (focusNote(note)) {
+											render(false);
+											return;
+										}
+										choose.focus({ preventScroll: true });
+										notice.textContent = strings.noteHidden;
 									});
 									item.append(choose);
 									return item;
@@ -2386,13 +2407,16 @@
 				}
 				toggle.addEventListener("click", () => render(list.hidden));
 				if (isDeck)
-					new MutationObserver(() => render(!list.hidden)).observe(deckWorkspace, {
-						attributes: true,
-						attributeFilter: ["hidden"],
-						subtree: true,
+					window.addEventListener("praxity:active-page-change", (event) => {
+						var id = event.detail?.pageId;
+						if (typeof id !== "string" || !id || id === shownSlide) return;
+						shownSlide = id;
+						var hadFocus = list.contains(document.activeElement);
+						render(!list.hidden);
+						if (hadFocus) toggle.focus({ preventScroll: true });
 					});
 				render(false);
-				return [toggle, list];
+				return [toggle, list, notice];
 			}
 			function items() {
 				return [...(answersOn ? [answersToggle()] : []), ...(notesData ? notesItems() : [])];

@@ -456,6 +456,17 @@ for (const locale of ["en", "fr"] as const) {
 						const panel = await page.locator(".prx-review-sidebar").boundingBox();
 						expect(header?.height).toBeLessThanOrEqual(64);
 						expect(panel && header && panel.height - header.height).toBeGreaterThanOrEqual(180);
+						await closeComments(page);
+						await page.locator(".prx-review-tools").click();
+						const notesToggle = page.locator(
+							".prx-review-header-actions > .prx-review-notes-toggle",
+						);
+						await expect(notesToggle).toBeVisible();
+						await notesToggle.click();
+						await expect(
+							page.locator(".prx-review-header-actions > .prx-review-notes"),
+						).toBeVisible();
+						await expandComments(page);
 					}
 				}
 				await page.setViewportSize({ width: 1280, height: 900 });
@@ -1520,8 +1531,22 @@ for (const locale of ["en", "fr"] as const) {
 				}
 			});
 
+		const planNote = "Link “the planting plan” goes to “#”, which is a placeholder address.";
+		const chartNote =
+			"Link “the watering chart” goes to “https://example.com/chart”, which is a placeholder address.";
+		const withNoteLinks = (text: string) =>
+			text
+				.replace(
+					"Keep a small notebook",
+					"Read [the planting plan](#) first. Keep a small notebook",
+				)
+				.replace(
+					"Check the soil each morning",
+					"Read [the watering chart](https://example.com/chart). Check the soil each morning",
+				);
+
 		if (locale === "en")
-			test("Reviewer notes: choosing a note moves focus to the block it names", async ({
+			test("Reviewer notes: choosing a note moves focus to the link it names, from the menu and the 320x640 stack", async ({
 				page,
 			}) => {
 				const localized = source.replace(
@@ -1529,15 +1554,10 @@ for (const locale of ["en", "fr"] as const) {
 					`title: Growing together\nlang: ${locale}`,
 				);
 				await server.close();
-				await writeFile(
-					join(projectDir, "beds.prax"),
-					localized.replace(
-						"Keep a small notebook",
-						"Read [the planting plan](#) first. Keep a small notebook",
-					),
-				);
+				await writeFile(join(projectDir, "beds.prax"), withNoteLinks(localized));
 				await startServer();
 				try {
+					const link = page.locator("main a", { hasText: "the planting plan" });
 					await page.setViewportSize({ width: 1280, height: 800 });
 					await openFresh(page, url);
 					const toggle = page.locator(".prx-review-authoring-menu > .prx-review-notes-toggle");
@@ -1549,19 +1569,89 @@ for (const locale of ["en", "fr"] as const) {
 					await page.keyboard.press("Enter");
 					await expect(toggle).toHaveAttribute("aria-expanded", "true");
 					const note = page.locator(".prx-review-authoring-menu .prx-review-note");
-					await expect(note).toHaveText([
-						"Link “the planting plan” goes to “#”, which looks like a placeholder.",
-					]);
+					await expect(note).toHaveText([planNote]);
 					await page.keyboard.press("Tab");
 					await expect(note).toBeFocused();
 					await page.keyboard.press("Enter");
-					const block = page
-						.locator(".praxity-block[data-block-id]")
-						.filter({ has: page.locator("a", { hasText: "the planting plan" }) });
-					await expect(block).toBeFocused();
+					await expect(link).toBeFocused();
 					await expect(authoringMenu(page)).toBeHidden();
+
+					await page.setViewportSize({ width: 320, height: 640 });
+					await openFresh(page, url);
+					await page.locator(".prx-review-tools").click();
+					const stackToggle = page.locator(".prx-review-header-actions > .prx-review-notes-toggle");
+					await stackToggle.click();
+					const stackNote = page.locator(".prx-review-header-actions .prx-review-note");
+					await expect(stackNote).toHaveText([planNote]);
+					await expect(stackNote).toBeVisible();
+					const box = await stackNote.boundingBox();
+					expect(box && box.x >= 0 && box.x + box.width <= 320).toBe(true);
+					expect(box?.height).toBeGreaterThanOrEqual(44);
+					expect(
+						await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+					).toBe(true);
+					await stackNote.click();
+					await expect(link).toBeFocused();
 				} finally {
 					await server.close();
+					await writeFile(join(projectDir, "beds.prax"), localized);
+					await startServer();
+				}
+			});
+
+		if (locale === "en")
+			test("Guided slides: Reviewer notes in More follow the current slide by keyboard", async ({
+				page,
+			}) => {
+				const localized = source.replace(
+					"title: Growing together",
+					`title: Growing together\nlang: ${locale}`,
+				);
+				await server.close();
+				await writeFile(
+					join(projectDir, "course.yaml"),
+					courseManifest.replace("lessons:", "moduleDeck: true\nlessons:"),
+				);
+				await writeFile(join(projectDir, "beds.prax"), withNoteLinks(localized));
+				await startServer();
+				try {
+					await page.setViewportSize({ width: 1280, height: 800 });
+					await openFresh(page, url);
+					await expect(page.locator(".praxity-deck")).toHaveAttribute("data-ready", "true");
+					const more = page.locator("#deck-more-toggle");
+					const toggle = page.locator("#deck-more-panel > .prx-review-notes-toggle");
+					const note = page.locator("#deck-more-panel .prx-review-note");
+					await more.focus();
+					await page.keyboard.press("Enter");
+					await expect(toggle).toHaveText("Reviewer notes 1");
+					await toggle.focus();
+					await page.keyboard.press("Enter");
+					await expect(note).toHaveText([planNote]);
+					await page.keyboard.press("Tab");
+					await expect(note).toBeFocused();
+					await page.keyboard.press("Escape");
+					await expect(more).toHaveAttribute("aria-expanded", "false");
+					await expect(more).toBeFocused();
+
+					await page.keyboard.press("Enter");
+					await note.focus();
+					const second = await page
+						.locator("[data-deck-slide]")
+						.nth(1)
+						.getAttribute("data-deck-slide");
+					await page.evaluate((id) => {
+						location.hash = encodeURIComponent(id ?? "");
+					}, second);
+					await expect(page.locator(`[data-deck-slide="${second}"]`)).toBeVisible();
+					if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
+					await expect(toggle).toHaveText("Reviewer notes 1");
+					await expect(note).toHaveText([chartNote]);
+					await note.focus();
+					await page.keyboard.press("Enter");
+					await expect(page.locator("main a", { hasText: "the watering chart" })).toBeFocused();
+				} finally {
+					await server.close();
+					await writeFile(join(projectDir, "course.yaml"), courseManifest);
 					await writeFile(join(projectDir, "beds.prax"), localized);
 					await startServer();
 				}

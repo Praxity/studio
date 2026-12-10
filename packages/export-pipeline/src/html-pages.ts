@@ -3,6 +3,7 @@ import { flattenLogicBlocks } from "@praxity/shared-blocks/logic/flatten-blocks"
 import { isStatefulBlock } from "@praxity/shared-blocks/types";
 import fs from "fs-extra";
 import type { CourseExportInput } from "./build.ts";
+import { courseRedirects } from "./course-files.ts";
 import {
 	type CourseConfig,
 	generateHtmlIndex,
@@ -68,25 +69,17 @@ export async function generateHtmlPages(
 		for (const name of compiled.stylesheetsUsed) usedStylesheets.add(name);
 		await fs.writeFile(path.join(distDir, `${document.slug}.html`), compiled.html);
 	}
-	for (const [index, page] of config.pages.entries()) {
-		const slug = slugMap.get(page.id) ?? `page-${index + 1}`;
-		const moduleSlug = deckPages?.[index].moduleSlug;
-		if (moduleSlug && moduleSlug !== slug) {
-			const target = `${moduleSlug}.html#${encodeURIComponent(page.id)}`;
-			await fs.writeFile(
-				path.join(distDir, `${slug}.html`),
-				generateNumberedPageRedirect(moduleSlug, basePath, shellFilename).replaceAll(
-					`${moduleSlug}.html`,
-					target,
-				),
-			);
-		}
-		const numberedSlug = `page-${index + 1}`;
-		if (slug !== numberedSlug)
-			await fs.writeFile(
-				path.join(distDir, `${numberedSlug}.html`),
-				generateNumberedPageRedirect(slug, basePath, shellFilename),
-			);
+	for (const redirect of courseRedirects(config.pages, slugMap, deckPages)) {
+		const html = generateNumberedPageRedirect(redirect.to, basePath, shellFilename);
+		await fs.writeFile(
+			path.join(distDir, `${redirect.slug}.html`),
+			redirect.pageId === undefined
+				? html
+				: html.replaceAll(
+						`${redirect.to}.html`,
+						`${redirect.to}.html#${encodeURIComponent(redirect.pageId)}`,
+					),
+		);
 	}
 	return {
 		runtimeMode,

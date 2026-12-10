@@ -10,7 +10,11 @@ import type { GifSkipReason } from "./gif-flash-detector";
  */
 
 import { getDesignSettingWarnings, isSafeCaptionTrackUrl } from "@praxity/grammar";
-import { isDecorativeImage, needsAltText, readAltText } from "@praxity/shared-blocks/image-a11y";
+import {
+	imagesMissingAltText,
+	isDecorativeImage,
+	readAltText,
+} from "@praxity/shared-blocks/image-a11y";
 import type { PraxityBlock, PraxityPage } from "@praxity/shared-blocks/types";
 import { isDirectVideoUrl } from "@praxity/shared-blocks/video-url-utils";
 import { checkChoiceRawHtmlFootnotes } from "./choice-raw-html-footnote-advice";
@@ -379,6 +383,7 @@ function checkBlockAccessibility(
 		}
 	}
 
+	const missingAlt = imagesMissingAltText(block);
 	switch (block.type as string) {
 		case "logic": {
 			const actions = Array.isArray(data.actions) ? data.actions : [];
@@ -401,7 +406,7 @@ function checkBlockAccessibility(
 			const decorative = isDecorativeImage(data, block.a11y);
 			const altText = readAltText(data);
 
-			if (needsAltText(data, block.a11y)) {
+			if (missingAlt.length) {
 				addIssue(issues, {
 					severity: "critical",
 					rule: "image-alt",
@@ -461,76 +466,29 @@ function checkBlockAccessibility(
 			break;
 		}
 
-		case "imageComparison": {
-			const beforeImage = data.beforeImage as Record<string, unknown> | undefined;
-			const afterImage = data.afterImage as Record<string, unknown> | undefined;
-			if (needsAltText(beforeImage)) {
-				addIssue(issues, {
-					severity: "critical",
-					rule: "image-alt",
-					message: "Before image in comparison block is missing alt text",
-					blockId: block.id,
-					pageId,
-					sourceLocation: "data.beforeImage.altText",
-				});
-			}
-			if (needsAltText(afterImage)) {
-				addIssue(issues, {
-					severity: "critical",
-					rule: "image-alt",
-					message: "After image in comparison block is missing alt text",
-					blockId: block.id,
-					pageId,
-					sourceLocation: "data.afterImage.altText",
-				});
-			}
-			break;
-		}
-
+		case "imageComparison":
 		case "comparison": {
-			const beforeImage = data.beforeImage as Record<string, unknown> | undefined;
-			const afterImage = data.afterImage as Record<string, unknown> | undefined;
-			if (needsAltText(beforeImage)) {
+			const period = (block.type as string) === "comparison" ? "." : "";
+			for (const { location } of missingAlt) {
+				const side = location.startsWith("data.beforeImage")
+					? "Before image"
+					: location.startsWith("data.afterImage")
+						? "After image"
+						: "Image";
 				addIssue(issues, {
 					severity: "critical",
 					rule: "image-alt",
-					message: "Before image in comparison block is missing alt text.",
+					message: `${side} in comparison block is missing alt text${period}`,
 					blockId: block.id,
 					pageId,
-					sourceLocation: "data.beforeImage.altText",
+					sourceLocation: location,
 				});
-			}
-			if (needsAltText(afterImage)) {
-				addIssue(issues, {
-					severity: "critical",
-					rule: "image-alt",
-					message: "After image in comparison block is missing alt text.",
-					blockId: block.id,
-					pageId,
-					sourceLocation: "data.afterImage.altText",
-				});
-			}
-			const compImages = data.images as Record<string, unknown>[] | undefined;
-			if (compImages) {
-				for (const [index, img] of compImages.entries()) {
-					if (needsAltText(img)) {
-						addIssue(issues, {
-							severity: "critical",
-							rule: "image-alt",
-							message: "Image in comparison block is missing alt text.",
-							blockId: block.id,
-							pageId,
-							sourceLocation: `data.images[${index}].altText`,
-						});
-					}
-				}
 			}
 			break;
 		}
 
 		case "hotgraphic": {
-			const imageAlt = readAltText({ alt: data.imageAlt });
-			if (!isDecorativeImage(data, block.a11y) && !imageAlt.trim()) {
+			if (missingAlt.length) {
 				addIssue(issues, {
 					severity: "critical",
 					rule: "hotgraphic-alt",
@@ -543,9 +501,7 @@ function checkBlockAccessibility(
 		}
 
 		case "hotspot": {
-			const hsImageAlt = readAltText({ alt: data.imageAlt ?? data.backgroundImageAlt });
-			const hsImageSrc = (data.image ?? data.backgroundImage ?? data.src) as string | undefined;
-			if (hsImageSrc && !isDecorativeImage(data, block.a11y) && !hsImageAlt.trim()) {
+			if (missingAlt.length) {
 				addIssue(issues, {
 					severity: "critical",
 					rule: "hotspot-image-alt",
@@ -707,21 +663,15 @@ function checkBlockAccessibility(
 		}
 
 		case "narrative": {
-			const items = data.items as { imageAlt?: string; imageSrc?: string }[];
-			if (items) {
-				for (const [index, item] of items.entries()) {
-					if (item.imageSrc && (!item.imageAlt || item.imageAlt.trim() === "")) {
-						addIssue(issues, {
-							severity: "critical",
-							rule: "narrative-image-alt",
-							message: "Narrative slide image is missing alt text.",
-							blockId: block.id,
-							pageId,
-							sourceLocation: `data.items[${index}].imageAlt`,
-						});
-					}
-				}
-			}
+			for (const { location } of missingAlt)
+				addIssue(issues, {
+					severity: "critical",
+					rule: "narrative-image-alt",
+					message: "Narrative slide image is missing alt text.",
+					blockId: block.id,
+					pageId,
+					sourceLocation: location,
+				});
 			break;
 		}
 
@@ -754,21 +704,16 @@ function checkBlockAccessibility(
 				});
 			}
 
-			if (options) {
-				for (const [index, option] of options.entries()) {
-					if (option.imageSrc && (!option.imageAlt || option.imageAlt.trim() === "")) {
-						addIssue(issues, {
-							severity: "critical",
-							rule: "gmcq-image-alt",
-							message: "Graphical quiz option image is missing alt text.",
-							blockId: block.id,
-							pageId,
-							sourceLocation: `data.options[${index}].imageAlt`,
-							help: "https://www.w3.org/WAI/tutorials/images/decision-tree/",
-						});
-					}
-				}
-			}
+			for (const { location } of missingAlt)
+				addIssue(issues, {
+					severity: "critical",
+					rule: "gmcq-image-alt",
+					message: "Graphical quiz option image is missing alt text.",
+					blockId: block.id,
+					pageId,
+					sourceLocation: location,
+					help: "https://www.w3.org/WAI/tutorials/images/decision-tree/",
+				});
 			break;
 		}
 
@@ -898,25 +843,17 @@ function checkBlockAccessibility(
 		}
 
 		case "assessment": {
-			const response = data.response as
-				| { type?: string; image?: string; imageAlt?: string }
-				| undefined;
-			if (response?.type === "hotspot" && response.image) {
-				if (
-					!isDecorativeImage(data, block.a11y) &&
-					!readAltText({ alt: response.imageAlt }).trim()
-				) {
-					addIssue(issues, {
-						severity: "critical",
-						rule: "hotspot-image-alt",
-						message:
-							"Hotspot assessment image is missing alt text. Learners using screen readers cannot interact with this question.",
-						blockId: block.id,
-						pageId,
-						help: "https://www.w3.org/WAI/tutorials/images/decision-tree/",
-					});
-				}
-			}
+			const response = data.response as { blanks?: unknown[] } | undefined;
+			if (missingAlt.length)
+				addIssue(issues, {
+					severity: "critical",
+					rule: "hotspot-image-alt",
+					message:
+						"Hotspot assessment image is missing alt text. Learners using screen readers cannot interact with this question.",
+					blockId: block.id,
+					pageId,
+					help: "https://www.w3.org/WAI/tutorials/images/decision-tree/",
+				});
 
 			const assessmentType = data.assessmentType as string | undefined;
 			const asmtQuestion = data.question as string | undefined;
@@ -1007,7 +944,7 @@ function checkBlockAccessibility(
 
 				if (assessmentType === "fillBlank") {
 					const content = typeof data.content === "string" ? data.content : "";
-					const responseBlanks = (response as { blanks?: unknown[] } | undefined)?.blanks;
+					const responseBlanks = response?.blanks;
 					const blanks = Array.isArray(data.blanks)
 						? data.blanks
 						: Array.isArray(responseBlanks)

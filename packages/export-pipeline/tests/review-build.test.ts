@@ -646,14 +646,14 @@ describe("review HTML builds", () => {
 		{
 			locale: "en" as const,
 			notes: [
-				"Link “the plan” goes to “#”, which looks like a placeholder.",
+				"Link “the plan” goes to “#”, which is a placeholder address.",
 				"Image “team.png” has no alt text and isn’t marked decorative.",
 			],
 		},
 		{
 			locale: "fr" as const,
 			notes: [
-				"Le lien « the plan » mène à « # », qui semble être un espace réservé.",
+				"Le lien « the plan » mène à « # », une adresse d’exemple.",
 				"L’image « team.png » n’a pas de texte de remplacement et n’est pas marquée comme décorative.",
 			],
 		},
@@ -670,7 +670,7 @@ describe("review HTML builds", () => {
 			"script[data-praxity-reviewer-notes]",
 		);
 		expect(JSON.parse(data?.textContent ?? "null")).toEqual([
-			{ blockId: "link-block", text: notes[0] },
+			{ blockId: "link-block", href: "#", text: notes[0] },
 			{ blockId: "photo", text: notes[1] },
 		]);
 		expect(contentPage(review)).not.toContain("praxity-reviewer-notes-->");
@@ -755,9 +755,16 @@ describe("review HTML builds", () => {
 		}
 	});
 
-	it("keeps answer keys only in a Studio review preview, never in the learner preview formats", async () => {
+	it("keeps answer keys and Reviewer notes only in a Studio review preview, never in the learner preview formats", async () => {
+		const note = "Link “the plan” goes to “#”, which is a placeholder address.";
 		const artifact = await compileCourse(
-			{ ...desktopInput(true), blocks: answerKeyBlocks },
+			{
+				...desktopInput(true),
+				blocks: [
+					...answerKeyBlocks,
+					{ id: "plan", type: "text", data: { content: '<p>Read <a href="#">the plan</a>.</p>' } },
+				] as DesktopExportInput["blocks"],
+			},
 			{ mode: "desktop", prebuiltAssetsDir, projectDir: "/tmp/project" },
 		);
 		try {
@@ -781,6 +788,9 @@ describe("review HTML builds", () => {
 			expect(review.html).toContain("data-praxity-answer-key");
 			expect(review.html).toContain("Best answer");
 			expect(review.html).not.toContain("<!--praxity-answer-key-->");
+			expect(review.html).toContain("data-praxity-reviewer-notes");
+			expect(review.html).toContain(note);
+			expect(review.html).not.toContain("<!--praxity-reviewer-notes-->");
 			for (const target of [
 				{ format: "standalone" },
 				{ format: "standalone", reviewMode: false },
@@ -790,6 +800,8 @@ describe("review HTML builds", () => {
 				expect(learner.html).not.toContain("data-praxity-answer-key");
 				expect(learner.html).not.toContain("praxity-answer-key");
 				expect(learner.html).not.toContain("Best answer");
+				expect(learner.html).not.toContain("praxity-reviewer-notes");
+				expect(learner.html).not.toContain(note);
 				expect(learner.revision).not.toBe(review.revision);
 			}
 		} finally {
@@ -1845,18 +1857,18 @@ describe("review HTML builds", () => {
 				.querySelector("main")
 				?.insertAdjacentHTML(
 					"beforeend",
-					'<div class="praxity-block" data-block-id="link-block"><p><a href="#">the plan</a></p></div><div class="praxity-block" data-block-id="question"><p>Which city?</p></div><div class="praxity-block" data-block-id="lyon" hidden><p>Lyon facts</p></div>',
+					'<div class="praxity-block" data-block-id="link-block"><p>Read <a href="#top">the intro</a> and <a href="#">the plan</a></p></div><div class="praxity-block" data-block-id="question"><p>Which city?</p></div><details><summary>Soil</summary><div class="praxity-block" data-block-id="soil"><p>Soil facts</p></div></details><div class="praxity-block" data-block-id="lyon" hidden><p>Lyon facts</p></div>',
 				);
 		};
 	}
 
 	const pageNotes = [
-		{ blockId: "link-block", text: "Link “the plan” goes to “#”, which looks like a placeholder." },
 		{
-			blockId: "lyon",
-			text: "“Lyon facts” appears only after a choice in “Which city?” (selectedOption is Lyon).",
-			revealedBy: "question",
+			blockId: "link-block",
+			href: "#",
+			text: "Link “the plan” goes to “#”, which is a placeholder address.",
 		},
+		{ blockId: "question", text: "Image “map.png” has no alt text and isn’t marked decorative." },
 	];
 
 	it.each(["en", "fr"] as const)(
@@ -1893,18 +1905,65 @@ describe("review HTML builds", () => {
 
 			choices[0]?.focus();
 			choices[0]?.click();
-			const linkBlock = doc.querySelector<HTMLElement>('[data-block-id="link-block"]');
-			expect(doc.activeElement).toBe(linkBlock);
-			expect(linkBlock?.getAttribute("tabindex")).toBe("-1");
+			const planLink = doc.querySelector<HTMLElement>('[data-block-id="link-block"] a[href="#"]');
+			expect(doc.activeElement).toBe(planLink);
 			expect(menu.hidden).toBe(true);
 			expect(list.hidden).toBe(true);
-			linkBlock?.blur();
-			expect(linkBlock?.hasAttribute("tabindex")).toBe(false);
 
 			button.click();
 			toggle.click();
 			list.querySelectorAll<HTMLButtonElement>("button")[1]?.click();
-			expect(doc.activeElement).toBe(doc.querySelector('[data-block-id="question"]'));
+			const question = doc.querySelector<HTMLElement>('[data-block-id="question"]');
+			expect(doc.activeElement).toBe(question);
+			expect(question?.getAttribute("tabindex")).toBe("-1");
+			question?.blur();
+			expect(question?.hasAttribute("tabindex")).toBe(false);
+			dom.window.dispatchEvent(new dom.window.Event("pagehide"));
+			dom.window.close();
+		},
+	);
+
+	it("opens a closed section to reach a note's block", async () => {
+		const dom = await localReviewPage("en", {
+			before: withNotes([
+				{ blockId: "soil", text: "Image “soil.png” has no alt text and isn’t marked decorative." },
+			]),
+		});
+		const doc = dom.window.document;
+		doc.querySelector<HTMLButtonElement>(".prx-review-authoring-button")?.click();
+		doc
+			.querySelector<HTMLButtonElement>(".prx-review-authoring-menu .prx-review-notes-toggle")
+			?.click();
+		doc.querySelector<HTMLButtonElement>(".prx-review-authoring-menu .prx-review-note")?.click();
+		expect(doc.querySelector("details")?.open).toBe(true);
+		expect(doc.activeElement).toBe(doc.querySelector('[data-block-id="soil"]'));
+		dom.window.dispatchEvent(new dom.window.Event("pagehide"));
+		dom.window.close();
+	});
+
+	it.each([
+		["en", "That spot is hidden on the page right now."],
+		["fr", "Cet endroit est masqué sur la page pour l’instant."],
+	] as const)(
+		"keeps %s focus on a note whose spot is hidden and says so",
+		async (locale, message) => {
+			const dom = await localReviewPage(locale, {
+				before: withNotes([{ blockId: "lyon", text: "Link “x” has no destination." }]),
+			});
+			const doc = dom.window.document;
+			const menu = doc.querySelector<HTMLElement>(".prx-review-authoring-menu");
+			doc.querySelector<HTMLButtonElement>(".prx-review-authoring-button")?.click();
+			menu?.querySelector<HTMLButtonElement>(".prx-review-notes-toggle")?.click();
+			const note = menu?.querySelector<HTMLButtonElement>(".prx-review-note");
+			note?.focus();
+			note?.click();
+			expect(doc.activeElement).toBe(note);
+			expect(menu?.hidden).toBe(false);
+			expect(menu?.querySelector<HTMLElement>(".prx-review-notes")?.hidden).toBe(false);
+			const notice = menu?.querySelector(".prx-review-notes-status");
+			expect(notice?.getAttribute("role")).toBe("status");
+			expect(notice?.textContent).toBe(message);
+			expect(doc.querySelector('[data-block-id="lyon"]')?.hasAttribute("tabindex")).toBe(false);
 			dom.window.dispatchEvent(new dom.window.Event("pagehide"));
 			dom.window.close();
 		},
@@ -1940,12 +1999,18 @@ describe("review HTML builds", () => {
 			<script type="application/json" data-praxity-reviewer-notes>${JSON.stringify([
 				{
 					blockId: "one-image",
+					slide: "one",
 					text: "Image “a.png” has no alt text and isn’t marked decorative.",
 				},
-				{ blockId: "two-link", text: "Link “x” has no destination." },
+				{ blockId: "two-link", slide: "two", text: "Link “x” has no destination." },
 				{
 					blockId: "two-image",
+					slide: "two",
 					text: "Image “b.png” has no alt text and isn’t marked decorative.",
+				},
+				{
+					blockId: "two-image",
+					text: "Image “c.png” has no alt text and isn’t marked decorative.",
 				},
 			])}</script>
 			</head><body><div class="praxity-deck" data-ready="true"><div class="deck-workspace"><main><article data-deck-slide="one"><div data-block-id="one-image"></div></article><article data-deck-slide="two" hidden><div data-block-id="two-link"></div><div data-block-id="two-image"></div></article></main></div><nav id="deck-controls"><div class="deck-utilities"><details id="deck-more" open><summary>More</summary><div class="deck-utility-items"></div></details></div></nav></div></body></html>`,
@@ -1959,21 +2024,28 @@ describe("review HTML builds", () => {
 			".deck-utility-items > .prx-review-notes-toggle",
 		);
 		if (!toggle) throw new Error("Missing Reviewer notes");
-		expect(doc.querySelector(".prx-review-authoring")).toBeNull();
-		expect(toggle.textContent).toBe("Reviewer notes 1");
-		doc.querySelector("[data-deck-slide='one']")?.setAttribute("hidden", "");
-		doc.querySelector("[data-deck-slide='two']")?.removeAttribute("hidden");
-		await vi.waitFor(() => expect(toggle.textContent).toBe("Reviewer notes 2"));
-		toggle.click();
-		expect(
+		const shown = () =>
 			Array.from(
 				doc.querySelectorAll(".deck-utility-items .prx-review-note"),
 				(item) => item.textContent,
-			),
-		).toEqual([
+			);
+		expect(doc.querySelector(".prx-review-authoring")).toBeNull();
+		expect(toggle.textContent).toBe("Reviewer notes 1");
+		toggle.click();
+		const first = doc.querySelector<HTMLButtonElement>(".deck-utility-items .prx-review-note");
+		first?.focus();
+		navigateReviewPage(dom, "one");
+		expect(doc.activeElement).toBe(first);
+		expect(shown()).toEqual(["Image “a.png” has no alt text and isn’t marked decorative."]);
+		doc.querySelector("[data-deck-slide='one']")?.setAttribute("hidden", "");
+		doc.querySelector("[data-deck-slide='two']")?.removeAttribute("hidden");
+		navigateReviewPage(dom, "two");
+		expect(toggle.textContent).toBe("Reviewer notes 2");
+		expect(shown()).toEqual([
 			"Link “x” has no destination.",
 			"Image “b.png” has no alt text and isn’t marked decorative.",
 		]);
+		expect(doc.activeElement).toBe(toggle);
 		dom.window.close();
 	});
 });

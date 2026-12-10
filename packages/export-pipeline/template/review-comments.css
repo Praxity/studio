@@ -1129,6 +1129,23 @@ body.praxity-nav-open > .prx-review-authoring {
 	text-align: start;
 }
 
+.prx-review-notes-status {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+	.prx-review-sidebar--local:not(.prx-review-sidebar--collapsed)
+		.prx-review-header-actions
+		> :is(.prx-review-notes-toggle, .prx-review-notes) {
+		display: none;
+	}
+}
+
 .prx-review-notes-count {
 	display: inline-block;
 	min-inline-size: 1.5em;
