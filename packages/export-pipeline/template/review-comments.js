@@ -654,7 +654,7 @@
 		var limits = localConfig.limits;
 		var excluded = [
 			"script,style,noscript,template,input,textarea,select,button,.praxity-button,option,output,canvas,[contenteditable],[data-disclosure-label],.praxity-disclosure-title",
-			"[data-review-ui],.prx-review-sidebar,.prx-review-overlay,.prx-review-toggle,.praxity-sr-only,.praxity-a11y-sr-only,summary,[role='tab']",
+			"[data-review-ui],[data-praxity-answer-key],.prx-review-sidebar,.prx-review-overlay,.prx-review-toggle,.praxity-sr-only,.praxity-a11y-sr-only,summary,[role='tab']",
 			'[aria-live]:not([aria-live="off"]),[role~="status"],[role~="alert"],[role~="log"],[role~="timer"],.mantine-VisuallyHidden-root',
 			"[data-rating-feedback],[data-self-check-comparison],[data-self-check-count],[data-self-check-status],[data-self-check-report],[data-self-check-part-state]",
 			"[data-assessment-feedback],[data-assessment-correct-answers],[data-assessment-status],[data-option-feedback],.praxity-assessment-result,.praxity-choice-feedback",

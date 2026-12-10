@@ -1517,5 +1517,45 @@ for (const locale of ["en", "fr"] as const) {
 					await expect.poll(() => focusOnVisibleControl(page)).toBe(true);
 				}
 			});
+
+		if (locale === "en")
+			test("Guided slides: Show answers in More reveals and hides the answer key", async ({
+				page,
+			}) => {
+				await server.close();
+				await writeFile(
+					join(projectDir, "course.yaml"),
+					courseManifest.replace("lessons:", "moduleDeck: true\nlessons:"),
+				);
+				await writeFile(
+					join(projectDir, "beds.prax"),
+					source.replace("title: Growing together", `title: Growing together\nlang: ${locale}`),
+				);
+				await startServer();
+				try {
+					await page.setViewportSize({ width: 1280, height: 800 });
+					await openFresh(page, url);
+					await expect(page.locator(".praxity-deck")).toHaveAttribute("data-ready", "true");
+					const key = page.locator(".deck-slide:not([hidden]) [data-praxity-answer-key]");
+					await expect(key).toHaveCount(1);
+					await expect(key).toBeHidden();
+					const more = page.locator("#deck-more-toggle");
+					const item = page.locator("#deck-more-panel > .prx-review-show-answers");
+					await more.click();
+					await item.click();
+					expect(await answersOn(page)).toBe(true);
+					await expect(item).toHaveAttribute("aria-pressed", "true");
+					await expect(key).toBeVisible();
+					await expect(key).toContainText("Check the overnight forecast");
+					if (!(await item.isVisible())) await more.click();
+					await item.click();
+					expect(await answersOn(page)).toBe(false);
+					await expect(key).toBeHidden();
+				} finally {
+					await server.close();
+					await writeFile(join(projectDir, "course.yaml"), courseManifest);
+					await startServer();
+				}
+			});
 	});
 }

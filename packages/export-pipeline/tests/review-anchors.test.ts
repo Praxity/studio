@@ -558,6 +558,22 @@ describe("review anchor capture and immutable resolution", () => {
 		all.selectNodeContents(doc.querySelector("main p") as Element);
 		expect(api.fromSelection(all)?.quote?.exact).toBe("before safe after");
 	});
+	it("refuses selections and pins inside a visible answer key nested in a container", async () => {
+		const { doc, api } = await open(
+			'<div data-node-id="columns"><div data-node-id="column"><div class="praxity-block" data-block-id="choice"><p>Which check comes first?</p></div><div class="prx-answer-key" data-praxity-answer-key><p class="prx-answer-key-title">Answer key</p><ol class="prx-answer-key-options"><li><em>Check the forecast.</em> Correct <button type="button">Hint</button></li></ol></div><p>After the key</p></div></div>',
+		);
+		const key = doc.querySelector("[data-praxity-answer-key]") as Element;
+		for (const target of [key.querySelector("em"), key.querySelector("button")] as HTMLElement[]) {
+			target.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 20 }) as DOMRect;
+			expect(api.fromBlock(target)).toBeNull();
+			expect(api.fromPin(target, 10, 10)).toBeNull();
+		}
+		const em = key.querySelector("em") as Element;
+		expect(api.fromSelection(range(doc, em.firstChild as Text, 0))).toBeNull();
+		const all = doc.createRange();
+		all.selectNodeContents(doc.querySelector('[data-node-id="column"]') as Element);
+		expect(api.fromSelection(all)?.quote?.exact).toBe("Which check comes first? After the key");
+	});
 	it("normalizes whitespace across inline nodes and never splits surrogate pairs at context boundaries", async () => {
 		const { doc, api } = await open(
 			`<p data-node-id="node">😀${"a".repeat(30)}<b> chosen </b>${"z".repeat(30)}😀</p>`,
