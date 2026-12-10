@@ -10,6 +10,7 @@ export interface ReviewerNote {
 	blockId?: string;
 	href?: string;
 	link?: number;
+	node?: string;
 	slide?: string;
 	text: string;
 }
@@ -51,6 +52,7 @@ const STRINGS = {
 const RESERVED_HOST = /(?:^|\.)(?:example\.(?:com|org|net)|example|invalid|test)$/i;
 const SCHEME = /^([a-z][a-z\d+.-]*):/i;
 const COURSE_HOST = "course.invalid";
+const COURSE_DIR = "/praxity-course-root/";
 const LINK_SCOPE = ".praxity-resources-page, .praxity-glossary-page";
 
 function short(text: string): string {
@@ -95,17 +97,18 @@ function linkProblem(
 	if (scheme || href.startsWith("/")) return null;
 	let url: URL;
 	try {
-		url = new URL(href, `https://${COURSE_HOST}/${file}`);
+		url = new URL(href, `https://${COURSE_HOST}${COURSE_DIR}${file}`);
 	} catch {
 		return null;
 	}
 	if (url.host !== COURSE_HOST) return null;
-	const path = decoded(url.pathname.slice(1));
+	if (!url.pathname.startsWith(COURSE_DIR)) return "missingPage";
+	const path = decoded(url.pathname.slice(COURSE_DIR.length));
 	if (path === file) {
 		const id = decoded(url.hash.slice(1));
 		return !id || id.toLowerCase() === "top" || ids.has(id) ? null : "missingTarget";
 	}
-	return /^[^/]+\.html?$/i.test(path) && !course.files.has(path) ? "missingPage" : null;
+	return /\.html?$/i.test(path) && !course.files.has(path) ? "missingPage" : null;
 }
 
 function imageName(src: string): string {
@@ -142,7 +145,7 @@ function documentReviewerNotes(
 		element: Element,
 		owner: Element | null,
 		text: string,
-		link?: { href: string; index?: number },
+		link?: { href: string; index?: number; node?: string },
 	) => {
 		const blockId = owner?.getAttribute("data-block-id");
 		const slide = element.closest("[data-deck-slide]")?.getAttribute("data-deck-slide");
@@ -152,6 +155,7 @@ function documentReviewerNotes(
 				...(blockId ? { blockId } : {}),
 				...(link ? { href: link.href } : {}),
 				...(link?.index === undefined ? {} : { link: link.index }),
+				...(link?.node ? { node: link.node } : {}),
 				...(slide ? { slide } : {}),
 				text,
 			},
@@ -167,7 +171,9 @@ function documentReviewerNotes(
 	for (const { link, host } of links) {
 		const key = host.closest(".prx-answer-key");
 		const owner = (key?.previousElementSibling ?? host).closest("[data-block-id]");
-		const scope = key || host !== link ? null : (owner ?? link.closest(LINK_SCOPE));
+		const card = link.closest("[data-card-item]");
+		const item = card && owner?.contains(card) ? card : null;
+		const scope = key || host !== link ? null : (item ?? owner ?? link.closest(LINK_SCOPE));
 		if (!owner && !scope) continue;
 		const href = link.getAttribute("href") ?? "";
 		const problem = linkProblem(href.trim(), file, ids, course);
@@ -175,6 +181,7 @@ function documentReviewerNotes(
 			add(key ?? host, owner, t[problem](label(link) || href, href), {
 				href,
 				...(scope ? { index: Array.from(scope.querySelectorAll("a[href]")).indexOf(link) } : {}),
+				...(scope && item ? { node: item.getAttribute("data-node-id") ?? undefined } : {}),
 			});
 	}
 	for (const button of Array.from(tree.querySelectorAll('[data-action="goToPage"]'))) {

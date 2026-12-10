@@ -2007,6 +2007,12 @@ describe("review HTML builds", () => {
 					link: 1,
 					text: "Link “Policy” goes to “https://example.com/a”, which is a placeholder address.",
 				},
+				{
+					blockId: "two-links",
+					href: "#moved",
+					link: 0,
+					text: "Link “the plan” goes to “#moved”, which isn’t on this page.",
+				},
 			]),
 		});
 		const doc = dom.window.document;
@@ -2014,6 +2020,8 @@ describe("review HTML builds", () => {
 		expect(doc.activeElement?.textContent).toBe("the worksheet");
 		chooseNote(doc, 1);
 		expect(doc.activeElement?.textContent).toBe("Policy");
+		chooseNote(doc, 2);
+		expect(doc.activeElement).toBe(doc.querySelector('[data-block-id="two-links"]'));
 		dom.window.dispatchEvent(new dom.window.Event("pagehide"));
 		dom.window.close();
 	});

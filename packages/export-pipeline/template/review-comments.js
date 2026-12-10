@@ -1206,8 +1206,7 @@
 			header.addEventListener("focusout", (event) => {
 				if (!hidden(event.target)) heldFocus = null;
 			});
-			wide?.addEventListener("change", () => {
-				var target = wide.matches ? toggle : tools;
+			var recoverFocus = (target) => {
 				if (
 					heldFocus &&
 					hidden(heldFocus) &&
@@ -1215,7 +1214,11 @@
 					!hidden(target)
 				)
 					target.focus({ preventScroll: true });
-			});
+			};
+			wide?.addEventListener("change", () => recoverFocus(wide.matches ? toggle : tools));
+			window
+				.matchMedia?.("(max-width: 720px)")
+				?.addEventListener("change", () => recoverFocus(toggle));
 		}
 		var headerActions = anchors ? element("div", "prx-review-header-actions") : header;
 		if (anchors) header.append(headerActions);
@@ -2346,7 +2349,12 @@
 					? noteBlock(note.blockId)
 					: document.querySelector(".praxity-resources-page, .praxity-glossary-page");
 				if (!container || note.link === undefined) return container;
-				var link = container.querySelectorAll("a[href]")[note.link];
+				var scope = note.node
+					? Array.from(container.querySelectorAll("[data-card-item]")).find(
+							(item) => item.getAttribute("data-node-id") === note.node,
+						)
+					: container;
+				var link = scope?.querySelectorAll("a[href]")[note.link];
 				return link && link.getAttribute("href") === note.href ? link : container;
 			}
 			var shownSlide = document

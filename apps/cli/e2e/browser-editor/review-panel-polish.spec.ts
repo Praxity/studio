@@ -1603,6 +1603,47 @@ for (const locale of ["en", "fr"] as const) {
 			});
 
 		if (locale === "en")
+			test("Reviewer notes: narrowing from 800 to 700 CSS px with Comments open moves focus from the notes to Close comments", async ({
+				page,
+			}) => {
+				const localized = source.replace(
+					"title: Growing together",
+					`title: Growing together\nlang: ${locale}`,
+				);
+				await server.close();
+				await writeFile(join(projectDir, "beds.prax"), withNoteLinks(localized));
+				await startServer();
+				try {
+					const close = page.getByRole("button", { name: copy.close, exact: true });
+					const toggle = page.locator(".prx-review-header-actions > .prx-review-notes-toggle");
+					const note = page.locator(".prx-review-header-actions .prx-review-note");
+					await page.setViewportSize({ width: 800, height: 800 });
+					await openFresh(page, url);
+					await expandComments(page);
+					await expect(close).toBeVisible();
+					await toggle.focus();
+					await page.keyboard.press("Enter");
+					await expect(note).toHaveText([planNote]);
+					await page.keyboard.press("Tab");
+					await expect(note).toBeFocused();
+					await page.setViewportSize({ width: 700, height: 800 });
+					await expect(note).toBeHidden();
+					await expect(close).toBeFocused();
+
+					await page.setViewportSize({ width: 800, height: 800 });
+					await expect(toggle).toBeVisible();
+					await toggle.focus();
+					await page.setViewportSize({ width: 700, height: 800 });
+					await expect(toggle).toBeHidden();
+					await expect(close).toBeFocused();
+				} finally {
+					await server.close();
+					await writeFile(join(projectDir, "beds.prax"), localized);
+					await startServer();
+				}
+			});
+
+		if (locale === "en")
 			test("Guided slides: Reviewer notes in More follow the current slide by keyboard", async ({
 				page,
 			}) => {

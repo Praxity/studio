@@ -99,7 +99,7 @@ it("leaves working links, code examples, mail links and real addresses alone", a
 					"",
 					"Read [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#placeholder), [TBD](https://en.wikipedia.org/wiki/TBD), [mail us](mailto:todo@praxity.io) and [call](tel:+15555550100).",
 					"",
-					"Go to [next steps](next-steps.html), [page two](page-2.html), [the start](./index.html), [the top](#top) and [the plan](#block-plan).",
+					"Go to [next steps](next-steps.html), [page two](page-2.html), [the start](./index.html), [the top](#top), [the plan](#block-plan) and [Start over](practice.html).",
 				].join("\n"),
 			).concat(
 				block("plan", "text", { content: "<p>Plant in rows.</p>" }),
@@ -242,6 +242,8 @@ it("resolves each link against the page's address before comparing it with the c
 				[
 					"[Continue](next%2Dsteps.html), [Section](practice.html#missing), [Draft](././missing.html), [Back up](../practice.html#block-pl%61n) and [Shop](//shop.example/x).",
 					"",
+					"[Working](practice.html), [Up](../practice.html) and [Nested](draft/lesson.html).",
+					"",
 					"[Café](#block-caf%C3%A9) and [Here](practice.html#block-plan).",
 				].join("\n"),
 			).concat(
@@ -257,7 +259,10 @@ it("resolves each link against the page's address before comparing it with the c
 	expect(notes.map((note) => note.text)).toEqual([
 		"Link “Section” goes to “practice.html#missing”, which isn’t on this page.",
 		"Link “Draft” goes to “././missing.html”, a page this course doesn’t have.",
+		"Link “Back up” goes to “../practice.html#block-pl%61n”, a page this course doesn’t have.",
 		"Link “Shop” goes to “//shop.example/x”, which is a placeholder address.",
+		"Link “Up” goes to “../practice.html”, a page this course doesn’t have.",
+		"Link “Nested” goes to “draft/lesson.html”, a page this course doesn’t have.",
 	]);
 });
 
@@ -371,16 +376,8 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-it("Guided slides list no notes on the module complete screen and the slide's notes again after it", async () => {
-	const html: string[] = [];
-	await reviewNotes(
-		[
-			{ id: "one", title: "One", lessonId: "lesson", blocks: blocksOf("Nothing to fix.") },
-			{ id: "two", title: "Two", lessonId: "lesson", blocks: blocksOf("Read [Draft](#).") },
-		],
-		{ extra: { moduleDeck: {} }, html },
-	);
-	const dom = new JSDOM(html[0], {
+function reviewWindow(page: string) {
+	const dom = new JSDOM(page, {
 		url: "https://reviews.example/s/abcdefghijklmnop/lesson.html?praxity-inspect=1",
 		runScripts: "outside-only",
 		pretendToBeVisual: true,
@@ -424,14 +421,44 @@ it("Guided slides list no notes on the module complete screen and the slide's no
 		},
 	);
 	win.HTMLElement.prototype.scrollIntoView = () => {};
-	const cleanup = initDeck();
-	if (cleanup) cleanups.push(cleanup);
+	return { win, doc };
+}
+
+async function startReview(doc: Document) {
+	const win = doc.defaultView as Window & typeof globalThis;
 	const marker = doc.createElement("script");
 	marker.setAttribute("data-praxity-review-comments", "true");
 	marker.setAttribute("data-review-page-id", "lesson");
 	doc.head.append(marker);
 	win.fetch = vi.fn(async () => new Response("[]")) as typeof win.fetch;
 	win.eval(await readFile(new URL("../template/review-comments.js", import.meta.url), "utf-8"));
+}
+
+function chooseNote(doc: Document, text: string) {
+	doc.querySelector<HTMLButtonElement>(".prx-review-authoring-button")?.click();
+	doc
+		.querySelector<HTMLButtonElement>(".prx-review-authoring-menu .prx-review-notes-toggle")
+		?.click();
+	const note = Array.from(
+		doc.querySelectorAll<HTMLButtonElement>(".prx-review-authoring-menu .prx-review-note"),
+	).find((button) => button.textContent === text);
+	if (!note) throw new Error(`Missing note: ${text}`);
+	note.click();
+}
+
+it("Guided slides list no notes on the module complete screen and the slide's notes again after it", async () => {
+	const html: string[] = [];
+	await reviewNotes(
+		[
+			{ id: "one", title: "One", lessonId: "lesson", blocks: blocksOf("Nothing to fix.") },
+			{ id: "two", title: "Two", lessonId: "lesson", blocks: blocksOf("Read [Draft](#).") },
+		],
+		{ extra: { moduleDeck: {} }, html },
+	);
+	const { doc } = reviewWindow(html[0] ?? "");
+	const cleanup = initDeck();
+	if (cleanup) cleanups.push(cleanup);
+	await startReview(doc);
 	const toggle = doc.querySelector<HTMLButtonElement>(".prx-review-notes-toggle");
 	const next = doc.getElementById("deck-next");
 	if (!toggle || !next) throw new Error("Missing deck controls");
@@ -455,3 +482,90 @@ it("Guided slides list no notes on the module complete screen and the slide's no
 	expect(toggle.textContent).toBe("Reviewer notes 1");
 	expect(shown()).toEqual([draft]);
 });
+
+it("focuses a shuffled card's own title link when its card moves", async () => {
+	const html: string[] = [];
+	const notes = await reviewNotes(
+		[
+			{
+				id: "practice",
+				title: "Practice",
+				blocks: blocksOf(
+					[
+						"::: cards {shuffle=true}",
+						":: [Spring](#)",
+						"Sow early.",
+						":: [Autumn](#)",
+						"Sow late.",
+						":::",
+					].join("\n"),
+				),
+			},
+		],
+		{ html },
+	);
+	expect(notes.map((note) => note.text)).toEqual([
+		"Link “Spring” goes to “#”, which is a placeholder address.",
+		"Link “Autumn” goes to “#”, which is a placeholder address.",
+	]);
+	const { win, doc } = reviewWindow(html[0] ?? "");
+	Object.assign(win, { __praxitySelfCheckDocument: true });
+	vi.spyOn(Math, "random").mockReturnValue(0);
+	const { initCardEnhancements } = await import("../template/src/islands/island-card");
+	cleanups.push(initCardEnhancements(doc));
+	vi.mocked(Math.random).mockRestore();
+	expect(
+		Array.from(doc.querySelectorAll("[data-card-item] a"), (link) => link.textContent),
+	).toEqual(["Autumn", "Spring"]);
+	await startReview(doc);
+	chooseNote(doc, "Link “Spring” goes to “#”, which is a placeholder address.");
+	expect(doc.activeElement?.textContent).toBe("Spring");
+	chooseNote(doc, "Link “Autumn” goes to “#”, which is a placeholder address.");
+	expect(doc.activeElement?.textContent).toBe("Autumn");
+});
+
+it.each(["tabs", "disclosure"] as const)(
+	"opens the tab that holds a note's link in the tabs island's %s mode and focuses that link",
+	async (mode) => {
+		const html: string[] = [];
+		await reviewNotes(
+			[
+				{
+					id: "practice",
+					title: "Practice",
+					blocks: blocksOf(
+						[
+							"::: tabs",
+							":: Spring",
+							"Sow early.",
+							":: Autumn",
+							"Read [the autumn plan](#).",
+							":::",
+						].join("\n"),
+					),
+				},
+			],
+			{ html },
+		);
+		const { win, doc } = reviewWindow(html[0] ?? "");
+		Object.assign(win, { __praxitySelfCheckDocument: true });
+		Object.assign(doc, { fonts: { ready: new Promise(() => {}) } });
+		if (mode === "disclosure") {
+			for (const container of Array.from(doc.querySelectorAll(".praxity-tabs-static")))
+				Object.defineProperty(container, "clientWidth", { value: 200 });
+			Object.defineProperty(win.HTMLElement.prototype, "scrollWidth", { get: () => 1000 });
+		}
+		const { attachIsland } = await import("../template/src/islands/island-tabs");
+		attachIsland();
+		const tabs = Array.from(doc.querySelectorAll<HTMLButtonElement>(".praxity-tabs-tab"));
+		for (const tab of tabs)
+			tab.getBoundingClientRect = () => ({ width: 120, height: 24 }) as DOMRect;
+		const state = mode === "tabs" ? "aria-selected" : "aria-expanded";
+		expect(tabs.map((tab) => tab.getAttribute(state))).toEqual(["true", "false"]);
+		expect(tabs[0]?.hasAttribute("role")).toBe(mode === "tabs");
+		await startReview(doc);
+		chooseNote(doc, "Link “the autumn plan” goes to “#”, which is a placeholder address.");
+		expect(tabs.map((tab) => tab.getAttribute(state))).toEqual(["false", "true"]);
+		expect(doc.activeElement?.textContent).toBe("the autumn plan");
+	},
+);
