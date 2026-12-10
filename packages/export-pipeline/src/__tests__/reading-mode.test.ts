@@ -41,7 +41,15 @@ const blocks: PraxityBlock[] = [
 	{
 		id: "tabs",
 		type: "tabs",
-		data: { tabs: [{ id: "t1", title: "Later tab", blocks: [] }] },
+		data: {
+			items: [
+				{
+					id: "t1",
+					label: "Later tab",
+					children: [{ id: "tab-text", type: "text", data: { content: "<p>Tab body</p>" } }],
+				},
+			],
+		},
 	},
 	{
 		id: "q",
@@ -95,7 +103,9 @@ describe("reading mode", () => {
 	});
 
 	it("renders nothing yet for blocks whose reading form is pending", () => {
+		expect(render(false)).toContain("Tab body");
 		expect(html).not.toContain("Later tab");
+		expect(html).not.toContain("Tab body");
 		expect(html).not.toContain("Which gear protects eyes?");
 		expect(html).not.toContain("Goggles<");
 		expect(html).not.toMatch(/block-tabs|block-q"/);
