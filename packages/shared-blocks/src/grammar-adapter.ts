@@ -252,6 +252,11 @@ function adaptCard(block: PraxityBlock): PraxityBlock {
 				id: item.id as string,
 				label: typeof item.label === "string" ? item.label : "",
 				...(typeof item.headingLevel === "number" ? { headingLevel: item.headingLevel } : {}),
+				...Object.fromEntries(
+					["hide", "visible", "name", "backVisibility"]
+						.filter((key) => item[key] !== undefined)
+						.map((key) => [key, item[key]]),
+				),
 				front,
 				back,
 			};

@@ -11,7 +11,7 @@ export type ScopedLogicBlock<T extends LogicBlockLike = LogicBlockLike> = T & {
 	logicScope: string;
 };
 
-function isBlock(value: unknown): value is LogicBlockLike {
+export function isLogicBlock(value: unknown): value is LogicBlockLike {
 	if (!value || typeof value !== "object" || Array.isArray(value)) return false;
 	const block = value as Record<string, unknown>;
 	return (
@@ -33,13 +33,13 @@ export function flattenLogicBlocks<T extends LogicBlockLike>(
 		if (Array.isArray(value)) {
 			const scope = `${parentScope}/${++nextScope}`;
 			for (const item of value) {
-				if (isBlock(item)) visitBlock(item as T, scope);
+				if (isLogicBlock(item)) visitBlock(item as T, scope);
 				else visitValue(item, parentScope);
 			}
 			return;
 		}
 		if (!value || typeof value !== "object") return;
-		if (isBlock(value)) {
+		if (isLogicBlock(value)) {
 			visitBlock(value as T, `${parentScope}/${++nextScope}`);
 			return;
 		}

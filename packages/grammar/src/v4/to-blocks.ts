@@ -187,6 +187,15 @@ export function toBlocks(
 			),
 		};
 	};
+	const visibility = (node: TreeNode, parent: TreeNode) => {
+		const value = settings(node, definitionOf(node, parent, getDefinition));
+		return Object.fromEntries(
+			(["hide", "visible", "name"] as const)
+				.filter((key) => node.settings.some((entry) => entry.name === key))
+				.filter((key) => value[key] !== undefined && value[key] !== false)
+				.map((key) => [key, value[key]]),
+		);
+	};
 	const textBlock = (node: TreeNode, content: string, role?: string): PraxityBlock => ({
 		id: id(node, role),
 		type: "text",
@@ -842,9 +851,11 @@ export function toBlocks(
 					.filter((child) => child.kind === "item")
 					.map((item) => {
 						const back = item.children.find((child) => child.kind === "back");
+						const backVisibility = back ? visibility(back, item) : {};
 						return {
 							id: id(item),
 							label: subject(item),
+							...visibility(item, node),
 							...prepared("label", authoredSubject(item), subject(item)),
 							...(node.type === "cards" && subject(item)
 								? { headingLevel: item.headingLevel }
@@ -859,6 +870,7 @@ export function toBlocks(
 										front: children(item),
 										back: back ? children(back) : [],
 										...(back ? { backId: id(back) } : {}),
+										...(Object.keys(backVisibility).length ? { backVisibility } : {}),
 									}
 								: { children: children(item) }),
 						};
