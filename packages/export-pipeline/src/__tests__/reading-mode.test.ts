@@ -714,7 +714,7 @@ const QUESTION_SOURCE = [
 	"",
 	"::: fill-blank Name the form",
 	"correct: The permit form is right.",
-	"Complete the {permit|licence} form.",
+	"Complete the \\*star\\* {permit|licence} form \\{x\\}.",
 	":::",
 	"",
 	"::: choice Which step comes first? {private scored=false required=false}",
@@ -782,8 +782,12 @@ describe("question reading forms", () => {
 
 	it("marks a typed blank without its answers", () => {
 		const reading = renderBlockHtml(typed, { reading: true });
-		expect(visibleLines(reading)).toEqual(["Name the form", "Complete the (1) ______ form."]);
+		expect(visibleLines(reading)).toEqual([
+			"Name the form",
+			"Complete the *star* (1) ______ form {x}.",
+		]);
 		expect(reading).not.toMatch(/permit|licence/);
+		expect(visibleText(renderBlockHtml(typed, {}))).toContain("Complete the *star* form {x}.");
 	});
 
 	it("uses French labels for a French lesson", () => {
@@ -831,6 +835,64 @@ describe("question reading forms", () => {
 			expect(footnoteList(reading)).toEqual(["Label note"]);
 		},
 	);
+
+	const optionNote = '<span data-footer-content="Option feedback note">Check the stamp.</span>';
+	const labelChoice = (incorrect: string, optionFeedback: string) =>
+		[
+			"::: choice Which label is current?",
+			`incorrect: ${incorrect}`,
+			"Check the date @source{Label note}.",
+			"(x) Dated label",
+			"( ) Old label",
+			`feedback: ${optionFeedback}`,
+			":::",
+		].join("\n");
+
+	it.each([
+		[
+			"a choice's result and option feedback",
+			labelChoice("Read the procedure @source{Incorrect note}.", optionNote),
+			["Incorrect note", "Option feedback note"],
+		],
+		[
+			"a choice's option feedback holding the Sources marker",
+			labelChoice("Read the procedure.", '<span data-footer-insert="true">@footer.insert</span>'),
+			[],
+		],
+		[
+			"a fill-in-the-blank question's result feedback",
+			[
+				"Read the form list @source{Label note}.",
+				"",
+				"::: fill-blank Name the form",
+				"incorrect: Use the permit form @source{Blank incorrect note}.",
+				"Complete the {permit|licence} form.",
+				":::",
+			].join("\n"),
+			["Blank incorrect note"],
+		],
+		[
+			"a choice in a tab inside an accordion",
+			[
+				"::: accordion Steps",
+				":: Outer step",
+				"::: tabs Notes",
+				":: Read first",
+				labelChoice("Read the procedure @source{Incorrect note}.", optionNote),
+				":::",
+				":::",
+			].join("\n"),
+			["Incorrect note", "Option feedback note"],
+		],
+	])("leaves out the feedback sources of %s", (_name, question, feedbackNotes) => {
+		const source = ["# Feedback sources", "", question, ""].join("\n");
+		expect(footnoteList(renderSource(source, false))).toEqual(
+			expect.arrayContaining(feedbackNotes),
+		);
+		const reading = renderSource(source, true);
+		expect(footnoteList(reading)).toEqual(["Label note"]);
+		expect(reading).not.toMatch(/Read the procedure|Use the permit form|Check the stamp/);
+	});
 
 	it("leaves out keys, feedback, saved-answer notices, controls and script notices", () => {
 		const ordinary = renderSource(QUESTION_SOURCE, false);

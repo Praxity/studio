@@ -119,7 +119,7 @@ export function readingBlocks(blocks: PraxityBlock[]): PraxityBlock[] {
 		if (!record(value)) return value;
 		const unanswered =
 			isLogicBlock(value) && value.type === "assessment"
-				? { ...value, data: { ...value.data, feedback: {} } }
+				? { ...value, data: withoutFeedback(value.data) }
 				: value;
 		const faces =
 			record(value.backVisibility) && startsHidden(value.backVisibility)
@@ -133,4 +133,16 @@ export function readingBlocks(blocks: PraxityBlock[]): PraxityBlock[] {
 		);
 	};
 	return prune(blocks) as PraxityBlock[];
+}
+
+function withoutFeedback(data: Record<string, unknown>): Record<string, unknown> {
+	const response = data.response as { options?: unknown } | undefined;
+	const options = Array.isArray(response?.options)
+		? (response.options as Record<string, unknown>[]).map(({ feedback: _, ...option }) => option)
+		: undefined;
+	return {
+		...data,
+		feedback: {},
+		...(options ? { response: { ...response, options } } : {}),
+	};
 }
