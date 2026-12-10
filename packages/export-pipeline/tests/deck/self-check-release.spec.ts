@@ -10,6 +10,7 @@ import AdmZip from "adm-zip";
 import { runPraxityCli } from "../../../../apps/cli/src/main/cli";
 import { persistFixtureIdentity } from "../../../../apps/cli/src/test-utils/identity-fixture";
 import { compileCourse, deployCourse } from "../../src/build";
+import { waitForSettledStyles } from "../a11y/helpers";
 import { releaseCourse, releaseExpected, releaseSource } from "../fixtures/self-check-release";
 
 let folder: string, base: string, server: Server;
@@ -210,6 +211,7 @@ async function reflows(page: Page) {
 	}
 }
 async function axe(page: Page) {
+	await waitForSettledStyles(learner(page));
 	const builder = new AxeBuilder({ page });
 	const result = await builder
 		.include(page.frame({ name: "learner" }) ? ["iframe", "html"] : "html")

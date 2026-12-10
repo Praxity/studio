@@ -360,6 +360,7 @@ test.describe("scroll line and fade on the bar at 1280x800", () => {
 		const bar = page.locator("#praxity-page-nav");
 		await expect(bar).toHaveAttribute("data-more", "");
 		if (!(await forcedPalette(page))) {
+			await expect.poll(() => barPart(page, "::after", "opacity")).toBe("1");
 			await expectForcedEmulationInert(page, [
 				{ locator: bar, pseudo: "::before" },
 				{ locator: bar, pseudo: "::after" },
