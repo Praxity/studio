@@ -603,7 +603,7 @@ describe("ignored lesson layout warning", () => {
 		const files = await fixture();
 		await writeFile(
 			join(files.projectDir, "course.yaml"),
-			"title: Course\nlocale: en\nlessons: [lesson.prax]\n",
+			"title: Course\nlocale: en\ndesign:\n  navArchetype: sidebar\nlessons: [lesson.prax]\n",
 		);
 		await writeFile(
 			join(files.projectDir, "lesson.prax"),
@@ -632,7 +632,7 @@ describe("ignored lesson layout warning", () => {
 	it("returns the warning from Studio export and the CLI export", async () => {
 		const files = await stepsLesson();
 		const { rpc } = await serverFixture(
-			await readFile(join(files.projectDir, "lesson.prax"), "utf8"),
+			"---\ntitle: Course\ndesign:\n  navArchetype: sidebar\n---\n\n# Course\n\nExport body.\n",
 			"en",
 		);
 		const response = await rpc("exportScorm", { format: "html", scope: "course" });

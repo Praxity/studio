@@ -188,7 +188,7 @@ describe("HTML export fidelity", () => {
 		expect(configScript).not.toBeNull();
 		if (!configScript) throw new Error("missing praxity-config script");
 		const config = JSON.parse(configScript.textContent ?? "{}") as Record<string, unknown>;
-		expect(config.navigationStyle).toBe("sidebar");
+		expect(config.navigationStyle).toBe("steps");
 	});
 
 	it("all expected block types appear in rendered HTML across pages", () => {
