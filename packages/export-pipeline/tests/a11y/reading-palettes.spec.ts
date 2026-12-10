@@ -229,6 +229,7 @@ for (const width of [320, 1100]) {
 			id: "module-navigation-layout",
 			title: "Build a course",
 			sourceLocale: "en",
+			navigationStyle: "sidebar",
 			totalPages: 3,
 			pages: Array.from({ length: 3 }, (_, index) => ({
 				id: `page-${index}`,
