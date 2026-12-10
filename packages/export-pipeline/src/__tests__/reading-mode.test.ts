@@ -134,12 +134,10 @@ describe("reading mode", () => {
 	});
 
 	it("renders nothing yet for blocks whose reading form is pending", () => {
-		expect(render(false)).toContain("Tab body");
-		expect(html).not.toContain("Later tab");
-		expect(html).not.toContain("Tab body");
+		expect(render(false)).toContain("Which gear protects eyes?");
 		expect(html).not.toContain("Which gear protects eyes?");
 		expect(html).not.toContain("Goggles<");
-		expect(html).not.toMatch(/block-tabs|block-q"/);
+		expect(html).not.toMatch(/block-q"/);
 	});
 
 	it("carries no island names and drops the copy control's line hooks", () => {
@@ -240,29 +238,280 @@ describe("reading mode", () => {
 	});
 });
 
+function block(id: string, type: string, data: Record<string, unknown>): PraxityBlock {
+	return { id, type, data } as unknown as PraxityBlock;
+}
+
+function text(id: string, content: string): PraxityBlock {
+	return block(id, "text", { content: `<p>${content}</p>` });
+}
+
+function renderBlocks(source: PraxityBlock[], reading: boolean): string {
+	const blockPage = { id: "w2", title: "Containers", blocks: source } as PraxityPage;
+	return renderPageFragments({ ...config, pages: [blockPage] }, blockPage, new Set(), { reading })
+		.map((fragment) => fragment.html)
+		.join("\n");
+}
+
+function visibleText(html: string): string {
+	return html
+		.replace(/<[^>]+>/g, " ")
+		.replace(/\s+/g, " ")
+		.trim();
+}
+
+const CONTROLS =
+	/<button|<iframe|<input|<noscript|<script|\shidden[\s>]|role="tab|data-card-|autoplay/;
+
+describe("reading forms for containers", () => {
+	const tabs = block("tabs", "tabs", {
+		items: [
+			{ id: "t1", label: "First tab", children: [text("t1-text", "First panel")] },
+			{
+				id: "t2",
+				label: "Second tab",
+				children: [
+					block("cards", "card", {
+						layout: "single",
+						items: [
+							{
+								id: "c1",
+								label: "Ladder rule",
+								front: [text("front", "Front face")],
+								back: [text("back", "Back face")],
+							},
+							{ id: "c2", label: "Second slide", front: [text("slide-2", "Second slide body")] },
+						],
+					}),
+					block("later", "heading", { level: 3, content: "Later", hide: true }),
+					text("later-text", "Hidden section text"),
+					block("after", "heading", { level: 2, content: "After the section" }),
+				],
+			},
+		],
+	});
+
+	it("shows every panel's label and contents, both card faces and every slide, without controls", () => {
+		const reading = renderBlocks([tabs], true);
+		expect(visibleText(reading)).toBe(
+			"First tab First panel Second tab Ladder rule Front face Back face Second slide Second slide body After the section",
+		);
+		expect(reading).not.toMatch(CONTROLS);
+		expect(renderBlocks([tabs], false)).toMatch(/role="tab"[\s\S]*Hidden section text/);
+		expect(
+			renderBlockHtml(tabs, { reading: true, hiddenBlockIds: new Set(["later", "later-text"]) }),
+		).not.toMatch(/Later|Hidden section text/);
+	});
+
+	it("leaves out hidden children and numbers only the sources it shows", () => {
+		const source = [
+			"# Sources",
+			"::: tabs",
+			":: Now {level=3}",
+			"Shown text @source{Tab note}.",
+			"### Later {hide}",
+			"Hidden text @source{Hidden tab note}.",
+			":::",
+			"",
+		].join("\n\n");
+		const reading = renderSource(source, true);
+		expect(reading).toContain("Shown text");
+		expect(reading).not.toContain("Hidden text");
+		expect(footnoteList(reading)).toEqual(["Tab note"]);
+		expect(footnoteList(renderSource(source, false))).toEqual(["Tab note", "Hidden tab note"]);
+	});
+
+	it("expands accordions, columns and sequences in reading order", () => {
+		const reading = renderBlocks(
+			[
+				block("acc", "accordion", {
+					items: [
+						{ id: "a1", label: "Before you start", children: [text("a1-text", "Check the area")] },
+						{ id: "a2", label: "While you work", children: [text("a2-text", "Keep it clear")] },
+						{ id: "a3", label: "After", children: [text("a3-text", "Tidy up")] },
+					],
+				}),
+				block("cols", "columns", {
+					preset: "beforeAfter",
+					items: [
+						{ id: "l", children: [text("l-text", "Cluttered bench")] },
+						{ id: "r", children: [text("r-text", "Clear bench")] },
+					],
+				}),
+				block("seq", "sequence", {
+					orientation: "horizontal",
+					scrollable: true,
+					items: [
+						{ id: "s1", label: "Stop", children: [text("s1-text", "Stop the machine")] },
+						{ id: "s2", label: "Report", children: [text("s2-text", "Tell your lead")] },
+					],
+				}),
+			],
+			true,
+		);
+		expect(visibleText(reading)).toBe(
+			"Before you start Check the area While you work Keep it clear After Tidy up Before Cluttered bench After Clear bench 1 Stop Stop the machine 2 Report Tell your lead",
+		);
+		expect(reading).toMatch(/<h3 class="praxity-disclosure-heading">.*Before you start/);
+		expect(reading).not.toMatch(CONTROLS);
+		expect(reading).not.toMatch(/tabindex|data-orientation="horizontal"/);
+	});
+
+	it("shows the graphic with its pins numbered and their text as a list", () => {
+		const graphic = block("graphic", "labeledGraphic", {
+			imageSrc: "https://example.com/valve.png",
+			imageAlt: "Valve assembly",
+			reveal: "sequential",
+			labels: [
+				{ id: "p1", x: 10, y: 20, title: "Handle", body: "Turn clockwise to close." },
+				{ id: "p2", x: 60, y: 40, title: "Gauge", description: "Reads pressure." },
+			],
+		});
+		const reading = renderBlocks([graphic], true);
+		expect(reading).toContain('alt="Valve assembly"');
+		expect(reading).toContain(
+			'<ol class="praxity-labeled-graphic-list"><li><strong>Handle</strong><div>Turn clockwise to close.</div></li><li><strong>Gauge</strong><div>Reads pressure.</div></li></ol>',
+		);
+		expect(reading).toMatch(/aria-hidden="true">1<\/span>[\s\S]*aria-hidden="true">2<\/span>/);
+		expect(reading).not.toMatch(CONTROLS);
+		expect(reading).not.toMatch(/popover|data-labeled-graphic-progress/);
+	});
+});
+
+describe("reading forms for media", () => {
+	it("shows a direct video's title, caption and transcript, without autoplay", () => {
+		const video = block("video", "video", {
+			src: "https://example.com/clip.mp4",
+			title: "Lockout walkthrough",
+			caption: "Filmed at the north site.",
+			transcript: "<p>Narrator: Check the gauge.</p>",
+			autoplay: true,
+		});
+		expect(renderBlocks([video], false)).toMatch(/<video[^>]* autoplay/);
+		const reading = renderBlocks([video], true);
+		expect(reading).toMatch(/<video controls preload="metadata"/);
+		expect(visibleText(reading)).toBe(
+			"Lockout walkthrough Filmed at the north site. View transcript Narrator: Check the gauge.",
+		);
+		expect(reading).not.toMatch(CONTROLS);
+		expect(reading).not.toContain("data-disclosure");
+	});
+
+	it("links external media and embeds instead of framing them", () => {
+		const reading = renderBlocks(
+			[
+				block("yt", "video", { src: "https://www.youtube.com/watch?v=abc123", title: "Demo" }),
+				block("embed", "embed", { src: "https://www.youtube.com/watch?v=xyz789", title: "Tour" }),
+			],
+			true,
+		);
+		expect(reading).toMatch(/<a href="https:\/\/www\.youtube[^"]*abc123"[^>]*>Open Demo/);
+		expect(reading).toMatch(/<a href="https:\/\/www\.youtube[^"]*xyz789"[^>]*>Open Tour/);
+		expect(reading).not.toMatch(CONTROLS);
+		expect(reading).not.toContain("data-embed");
+	});
+
+	it("shows audio without its player island or autoplay", () => {
+		const reading = renderBlocks(
+			[
+				block("audio", "audio", {
+					src: "https://example.com/brief.mp3",
+					title: "Shift briefing",
+					autoplay: true,
+				}),
+			],
+			true,
+		);
+		expect(reading).toMatch(/<audio controls preload="metadata"/);
+		expect(reading).toContain("Shift briefing");
+		expect(reading).not.toMatch(CONTROLS);
+		expect(reading).not.toContain("data-audio-player");
+	});
+
+	it("keeps a page button's label as text and runs nothing", () => {
+		const reading = renderBlocks(
+			[
+				block("go", "button", {
+					text: "Review the checklist",
+					action: "goToPage",
+					targetPageId: "p9",
+				}),
+			],
+			true,
+		);
+		expect(visibleText(reading)).toBe("Review the checklist");
+		expect(reading).not.toMatch(/<button|data-action|data-target-page/);
+	});
+
+	it("shows both comparison images with labels and captions", () => {
+		const comparison = block("cmp", "imageComparison", {
+			display: "slider",
+			beforeImage: { src: "https://example.com/before.png", alt: "Bench before" },
+			afterImage: { src: "https://example.com/after.png", alt: "Bench after" },
+			beforeLabel: "Messy",
+			afterLabel: "Sorted",
+			beforeCaption: "Tools on the floor",
+			afterCaption: "Tools on the wall",
+		});
+		expect(renderBlocks([comparison], false)).toContain('type="range"');
+		const reading = renderBlocks([comparison], true);
+		expect(reading).toContain('alt="Bench before"');
+		expect(reading).toContain('alt="Bench after"');
+		expect(visibleText(reading)).toBe("Messy Tools on the floor Sorted Tools on the wall");
+		expect(reading).not.toMatch(CONTROLS);
+	});
+
+	it("shows a chart's values as a visible table", () => {
+		const chart = block("chart", "chart", {
+			chartType: "bar",
+			title: "Checks completed",
+			data: { labels: ["June", "July"], series: [{ name: "Checks", values: [4, 7] }] },
+		});
+		expect(renderBlocks([chart], false)).toMatch(/praxity-sr-only"><table/);
+		const reading = renderBlocks([chart], true);
+		expect(reading).not.toContain("praxity-sr-only");
+		expect(reading).toMatch(
+			/<table class="praxity-chart-data">.*<th scope="row">June<\/th><td>4<\/td>.*<th scope="row">July<\/th><td>7<\/td>/,
+		);
+	});
+});
+
 const PRACTICE_SOURCE = [
 	"# Practice",
 	"::: self-check Explain why the report needs another day.\nmodel: The model answer.\n:: Reason\nmissed: Add the reason.\nevidence: reason\n:::",
 	"::: highlight Key ideas\n:: A key idea. {key}\n:: Another detail.\n:::",
 	"::: write-distractors Question\nanswer: Right\n:: Label\noption: Option\n:::",
 	"::: retrieval-sheet Recall\n:: Fresh recall\nanswer: First answer\n:::",
-	"::: table {chart=bar}\n| Metric | June |\n|--------|------|\n| Checks | 4 |\ntitle: Checks completed\nalt: Bar chart of checks\n:::",
 	"",
 ].join("\n\n");
+
+const PENDING_FAMILIES = [
+	"assessmentGroup",
+	"checklist",
+	"rating",
+	"signature",
+	"selfCheck",
+	"highlight",
+	"writeDistractors",
+	"retrievalSheet",
+	"assessment:choice",
+	"assessment:fillBlank",
+	"assessment:matching",
+	"assessment:sequence",
+	"assessment:categorize",
+	"assessment:hotspot",
+	"assessment:matrix",
+	"assessment:textResponse",
+	"assessment:fileUpload",
+	"assessment:audioRecording",
+	"assessment:videoRecording",
+	"assessment:speech",
+	"assessment:dictation",
+];
 
 const pendingBlocks: PraxityBlock[] = [
 	...AUTHORING_CATALOG.flatMap(({ keyword }) => sourcePage(catalogStarter(keyword)).blocks),
 	...sourcePage(PRACTICE_SOURCE).blocks,
-	{
-		id: "graphic",
-		type: "labeledGraphic",
-		data: {
-			imageSrc: "https://example.com/diagram.png",
-			imageAlt: "Annotated diagram",
-			labels: [{ id: "one", x: 10, y: 20, title: "First", body: "First body" }],
-			reveal: "all",
-		},
-	} as unknown as PraxityBlock,
 	...(["fileUpload", "audioRecording", "videoRecording", "speech", "dictation"] as const).map(
 		(kind) =>
 			({
@@ -276,7 +525,7 @@ const pendingBlocks: PraxityBlock[] = [
 				},
 			}) as unknown as PraxityBlock,
 	),
-].filter((block) => !["content", "structure"].includes(readingTreatment(block)));
+].filter((block) => PENDING_FAMILIES.includes(pendingKey(block)));
 
 function pendingKey(block: PraxityBlock): string {
 	return block.type === "assessment"
@@ -286,13 +535,9 @@ function pendingKey(block: PraxityBlock): string {
 
 describe("pending reading forms", () => {
 	it("cover every block type and response kind without a reading form yet", () => {
-		const expected = [
-			...Object.entries(BLOCK_READING_TREATMENT)
-				.filter(([, treatment]) => !["content", "structure", "byResponse"].includes(treatment))
-				.map(([type]) => type),
-			...Object.keys(RESPONSE_READING_TREATMENT).map((kind) => `assessment:${kind}`),
-		].sort();
-		expect([...new Set(pendingBlocks.map(pendingKey))].sort()).toEqual(expected);
+		expect([...new Set(pendingBlocks.map(pendingKey))].sort()).toEqual(
+			[...PENDING_FAMILIES].sort(),
+		);
 	});
 
 	it.each(

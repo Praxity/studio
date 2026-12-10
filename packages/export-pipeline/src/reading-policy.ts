@@ -1,3 +1,5 @@
+import { isInlineProjectionMetadataKey } from "@praxity/content-model/inline-fields";
+import { isLogicBlock } from "@praxity/shared-blocks/logic/flatten-blocks";
 import { initiallyHiddenBlockIds } from "@praxity/shared-blocks/logic/visibility";
 import type { AssessmentBlockData, BlockType, PraxityBlock } from "@praxity/shared-blocks/types";
 
@@ -70,7 +72,12 @@ export const RESPONSE_READING_TREATMENT = {
 	dictation: "response",
 } as const satisfies Record<AssessmentResponseKind, ReadingTreatment>;
 
-const READING_FORMS: ReadonlySet<ReadingTreatment> = new Set(["content", "structure"]);
+const READING_FORMS: ReadonlySet<ReadingTreatment> = new Set([
+	"content",
+	"structure",
+	"media",
+	"nested",
+]);
 
 export function readingTreatment(block: PraxityBlock): ReadingTreatment {
 	const treatment = Object.hasOwn(BLOCK_READING_TREATMENT, block.type)
@@ -95,5 +102,17 @@ export function hasReadingForm(block: PraxityBlock): boolean {
 
 export function readingBlocks(blocks: PraxityBlock[]): PraxityBlock[] {
 	const hidden = initiallyHiddenBlockIds(blocks);
-	return blocks.filter((block) => !hidden.has(block.id) && hasReadingForm(block));
+	const shown = (value: unknown) =>
+		!isLogicBlock(value) || (!hidden.has(value.id) && hasReadingForm(value as PraxityBlock));
+	const prune = (value: unknown): unknown => {
+		if (Array.isArray(value)) return value.filter(shown).map(prune);
+		if (!value || typeof value !== "object") return value;
+		return Object.fromEntries(
+			Object.entries(value).map(([key, child]) => [
+				key,
+				isInlineProjectionMetadataKey(key, { keepDisplay: true }) ? child : prune(child),
+			]),
+		);
+	};
+	return prune(blocks) as PraxityBlock[];
 }
