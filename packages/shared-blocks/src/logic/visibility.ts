@@ -10,6 +10,14 @@ export interface VisibilityBlock {
 	logicScope?: string;
 }
 
+export function startsHidden(data: Record<string, unknown>): boolean {
+	return (
+		(typeof data.visible === "string" && data.visible.trim().length > 0) ||
+		data.hide === true ||
+		data.hidden === true
+	);
+}
+
 export function initiallyHiddenBlockIds(blocks: readonly PraxityBlock[]): Set<string> {
 	const hidden = new Set<string>();
 	const hiddenHeadingLevels = new Map<string, number>();
@@ -30,14 +38,12 @@ export function initiallyHiddenBlockIds(blocks: readonly PraxityBlock[]): Set<st
 			hiddenHeadingLevels.delete(block.logicScope);
 		}
 		const metadata = block.type === "logic" || block.type === "variable";
-		const conditional = typeof data.visible === "string" && data.visible.trim().length > 0;
-		const authoredHidden = block.visible === false || data.hide === true || data.hidden === true;
-		if ((conditional || authoredHidden) && headingLevel !== null) {
+		const hiddenAtStart = block.visible === false || startsHidden(data);
+		if (hiddenAtStart && headingLevel !== null) {
 			hiddenHeadingLevel = headingLevel;
 			hiddenHeadingLevels.set(block.logicScope, headingLevel);
 		}
-		if (metadata || conditional || authoredHidden || hiddenHeadingLevel !== null)
-			hidden.add(block.id);
+		if (metadata || hiddenAtStart || hiddenHeadingLevel !== null) hidden.add(block.id);
 	}
 	return hidden;
 }

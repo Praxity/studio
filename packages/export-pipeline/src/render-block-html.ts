@@ -125,6 +125,7 @@ export type RenderBlockHtmlStrings = Pick<
 	| "documentDownload"
 	| "resourceOpenLink"
 	| "viewTranscript"
+	| "transcript"
 	| "opensInNewTab"
 	| "buttonLabel"
 	| "sectionLabel"
@@ -229,6 +230,7 @@ const DEFAULT_RENDER_STRINGS: RenderBlockHtmlStrings = {
 	documentDownload: "Download",
 	resourceOpenLink: "Open link",
 	viewTranscript: "View transcript",
+	transcript: getStrings("en").transcript,
 	opensInNewTab: getStrings("en").opensInNewTab,
 	buttonLabel: "Button",
 	sectionLabel: "Section {index}",
@@ -359,6 +361,7 @@ function renderChildren(
 	sourceLocale?: string,
 	selfCheckContextPending = false,
 	answerKeys = false,
+	reading = false,
 ): string {
 	let blockIndex = 0;
 	return imageFloatRegions(blocks)
@@ -372,6 +375,7 @@ function renderChildren(
 						sourceLocale,
 						selfCheckContextPending,
 						answerKeys,
+						reading,
 						blockIndex: blockIndex++,
 					}),
 				)
@@ -591,16 +595,25 @@ function renderCaptionTracks(value: unknown): string {
 		.join("");
 }
 
-function renderVideo(block: PraxityBlock, strings: RenderBlockHtmlStrings): string {
+function renderVideo(
+	block: PraxityBlock,
+	strings: RenderBlockHtmlStrings,
+	reading = false,
+): string {
 	const data = block.data as Record<string, unknown>;
 	const source = resolveVideoSrc(data);
-	const transcript = renderTranscript(data.transcript, block.id, strings.viewTranscript);
+	const transcript = renderTranscript(
+		data.transcript,
+		block.id,
+		reading ? strings.transcript : strings.viewTranscript,
+		!reading,
+	);
 	if (!source) return transcript;
 	const titleFallback = strings.videoLabel || DEFAULT_RENDER_STRINGS.videoLabel;
 	const title = renderInlineField(data, "title");
 	const frameTitle = htmlToPlainText(title) || titleFallback;
 	const caption = data.captionEnabled === false ? "" : renderInlineField(data, "caption");
-	const autoplay = data.autoplay === true;
+	const autoplay = !reading && data.autoplay === true;
 	const startTime = getClipBound(data.startTime ?? data.start, true);
 	const endTime = getClipBound(data.endTime ?? data.end, false);
 	let embedSrc = source.kind === "embed" ? source.src : "";
@@ -628,26 +641,42 @@ function renderVideo(block: PraxityBlock, strings: RenderBlockHtmlStrings): stri
 		source.kind === "direct"
 			? `<video controls preload="${autoplay ? "auto" : "metadata"}" playsinline width="1280" height="720" aria-label="${escapeHtml(frameTitle)}"${autoplay ? " autoplay" : ""}${poster && poster !== "#" ? ` poster="${escapeHtml(poster)}"` : ""}${clipAttrs}><source src="${escapeHtml(source.src)}" />${tracks}</video>`
 			: `<iframe data-embed-src="${escapeHtml(embedSrc)}" hidden${facade ? ` srcdoc="${escapeHtml(facade)}"` : ""} title="${escapeHtml(frameTitle)}" width="1280" height="720" loading="${autoplay ? "eager" : "lazy"}" sandbox="allow-scripts allow-same-origin allow-presentation" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen${isVimeoEmbed(embedSrc) ? ` data-media-provider="vimeo"${clipAttrs}` : ""}></iframe>`;
-	return `<div class="praxity-video">${title ? `<h3 class="praxity-block-title">${title}</h3>` : ""}${source.kind === "embed" ? `<div class="praxity-media-frame">${media}${renderMediaLink(source.src, frameTitle, strings)}</div>` : media}${caption ? `<p class="praxity-block-caption">${caption}</p>` : ""}${transcript}</div>`;
+	return `<div class="praxity-video">${title ? `<h3 class="praxity-block-title">${title}</h3>` : ""}${source.kind === "embed" ? (reading ? renderMediaLink(source.src, frameTitle, strings, true) : `<div class="praxity-media-frame">${media}${renderMediaLink(source.src, frameTitle, strings)}</div>`) : `${media}${reading && isWebUrl(source.src) ? renderMediaLink(source.src, frameTitle, strings, true) : ""}`}${caption ? `<p class="praxity-block-caption">${caption}</p>` : ""}${transcript}</div>`;
 }
 
-function renderAudio(block: PraxityBlock, strings: RenderBlockHtmlStrings): string {
+function renderAudio(
+	block: PraxityBlock,
+	strings: RenderBlockHtmlStrings,
+	reading = false,
+): string {
 	const data = block.data as Record<string, unknown>;
 	const src = sanitizeUrl(typeof data.src === "string" ? data.src : "");
 	const title = renderInlineField(data, "title");
 	const label = htmlToPlainText(title) || strings.audioLabel;
 	const caption = data.captionEnabled === false ? "" : renderInlineField(data, "caption");
-	const transcript = renderTranscript(data.transcript, block.id, strings.viewTranscript);
-	const autoplay = data.autoplay === true;
+	const transcript = renderTranscript(
+		data.transcript,
+		block.id,
+		reading ? strings.transcript : strings.viewTranscript,
+		!reading,
+	);
+	const autoplay = !reading && data.autoplay === true;
 	const tracks = renderCaptionTracks(data.captionTracks);
 	const external = isHttpsUrl(src);
-	const download = transcript
-		? ""
-		: `<a href="${escapeHtml(src)}"${external ? ' target="_blank" rel="noopener noreferrer"' : " download"} class="praxity-audio-download">${escapeHtml(strings.documentDownload)}${external ? externalLinkIndicatorHtml(strings.opensInNewTab) : ""}</a>`;
-	return `<div class="praxity-audio-card">${title ? `<h3 class="praxity-block-title">${title}</h3>` : ""}<div class="praxity-audio-controls"><div data-audio-player data-audio-src="${escapeHtml(src)}" data-audio-title="${escapeHtml(label)}"><audio controls preload="${autoplay ? "auto" : "metadata"}" class="praxity-audio-player" aria-label="${escapeHtml(label)}"${autoplay ? " autoplay" : ""}><source src="${escapeHtml(src)}" />${tracks}</audio></div>${download}</div>${caption ? `<p class="praxity-block-caption">${caption}</p>` : ""}${transcript}</div>`;
+	const download =
+		reading && isWebUrl(src)
+			? renderMediaLink(src, label, strings, true)
+			: transcript
+				? ""
+				: `<a href="${escapeHtml(src)}"${external ? ' target="_blank" rel="noopener noreferrer"' : " download"} class="praxity-audio-download">${escapeHtml(strings.documentDownload)}${external ? externalLinkIndicatorHtml(strings.opensInNewTab) : ""}</a>`;
+	return `<div class="praxity-audio-card">${title ? `<h3 class="praxity-block-title">${title}</h3>` : ""}<div class="praxity-audio-controls">${reading ? "" : `<div data-audio-player data-audio-src="${escapeHtml(src)}" data-audio-title="${escapeHtml(label)}">`}<audio controls preload="${autoplay ? "auto" : "metadata"}" class="praxity-audio-player" aria-label="${escapeHtml(label)}"${autoplay ? " autoplay" : ""}><source src="${escapeHtml(src)}" />${tracks}</audio>${reading ? "" : "</div>"}${download}</div>${caption ? `<p class="praxity-block-caption">${caption}</p>` : ""}${transcript}</div>`;
 }
 
-function renderEmbed(block: PraxityBlock, strings: RenderBlockHtmlStrings): string {
+function renderEmbed(
+	block: PraxityBlock,
+	strings: RenderBlockHtmlStrings,
+	reading = false,
+): string {
 	const data = block.data as Record<string, unknown>;
 	const rawSrc = typeof data.src === "string" ? data.src : "";
 	const safeSrc = sanitizeEmbedUrl(rawSrc);
@@ -672,8 +701,9 @@ function renderEmbed(block: PraxityBlock, strings: RenderBlockHtmlStrings): stri
 		typeof data.height === "number" && Number.isFinite(data.height) && data.height > 0
 			? String(data.height)
 			: "400";
-	const fallback = renderMediaLink(safeSrc, htmlToPlainText(title), strings);
+	const fallback = renderMediaLink(safeSrc, htmlToPlainText(title), strings, reading);
 	const heading = `<h3 class="praxity-block-title">${title}</h3>`;
+	if (reading) return `<div class="praxity-embed">${heading}${fallback}</div>`;
 	if (src) {
 		const facade = getYouTubeFacadeSrcDoc(src, htmlToPlainText(title), strings.play);
 		return `<div class="praxity-embed">${heading}<div class="praxity-media-frame praxity-embed-frame"><iframe data-embed-src="${escapeHtml(src)}" hidden${facade ? ` srcdoc="${escapeHtml(facade)}"` : ""} title="${escapeHtml(htmlToPlainText(title))}"${widthAttribute} height="${height}" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" class="praxity-embed-iframe"></iframe>${fallback}</div></div>`;
@@ -681,9 +711,14 @@ function renderEmbed(block: PraxityBlock, strings: RenderBlockHtmlStrings): stri
 	return `<div class="praxity-embed">${heading}<div class="praxity-media-frame praxity-embed-frame">${fallback}</div></div>`;
 }
 
-function renderMediaLink(src: string, title: string, strings: RenderBlockHtmlStrings): string {
+function renderMediaLink(
+	src: string,
+	title: string,
+	strings: RenderBlockHtmlStrings,
+	reading = false,
+): string {
 	const label = formatTemplate(strings.mediaOpen, { title });
-	return `<div class="praxity-media-fallback praxity-embed-fallback"><a href="${escapeHtml(src)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}${externalLinkIndicatorHtml(strings.opensInNewTab)}</a><span class="praxity-media-source praxity-embed-url">${escapeHtml(src)}</span><button type="button" class="praxity-btn praxity-btn-outline" data-embed-retry hidden>${escapeHtml(strings.mediaShowEmbed)}</button></div>`;
+	return `<div class="praxity-media-fallback praxity-embed-fallback"><a href="${escapeHtml(src)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}${externalLinkIndicatorHtml(strings.opensInNewTab)}</a><span class="praxity-media-source praxity-embed-url">${escapeHtml(src)}</span>${reading ? "" : `<button type="button" class="praxity-btn praxity-btn-outline" data-embed-retry hidden>${escapeHtml(strings.mediaShowEmbed)}</button>`}</div>`;
 }
 
 function renderDialogue(block: PraxityBlock): string {
@@ -760,7 +795,11 @@ function renderEquation(block: PraxityBlock): string {
 		: "";
 }
 
-function renderButton(block: PraxityBlock, strings: RenderBlockHtmlStrings): string {
+function renderButton(
+	block: PraxityBlock,
+	strings: RenderBlockHtmlStrings,
+	reading = false,
+): string {
 	const data = block.data as Record<string, unknown>;
 	const text =
 		renderInlineField(data, "text", false) ||
@@ -771,6 +810,7 @@ function renderButton(block: PraxityBlock, strings: RenderBlockHtmlStrings): str
 		data.action === "goToPage" && typeof data.targetPageId === "string"
 			? data.targetPageId.trim()
 			: "";
+	if (targetPageId && reading) return `<p class="praxity-button-label">${text}</p>`;
 	if (targetPageId) {
 		return `<button type="button" class="praxity-button" data-variant="${variant}" data-action="goToPage" data-target-page="${escapeHtml(targetPageId)}" data-block-id="${escapeHtml(block.id)}" data-node-id="${escapeHtml(block.id)}">${text}<svg class="praxity-chevron-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6.47 3.97a.75.75 0 0 1 1.06 0l3.75 3.75a.75.75 0 0 1 0 1.06l-3.75 3.75a.75.75 0 1 1-1.06-1.06L9.69 8.25 6.47 5.03a.75.75 0 0 1 0-1.06Z"/></svg></button>`;
 	}
@@ -854,6 +894,7 @@ function renderColumns(
 	sourceLocale?: string,
 	selfCheckContextPending = false,
 	answerKeys = false,
+	reading = false,
 ): string {
 	const data = block.data as unknown as ColumnsBlockData;
 	const items = Array.isArray(data.items) ? data.items : [];
@@ -875,7 +916,7 @@ function renderColumns(
 			const label = renderInlineField(item, "label") || (fallback ? escapeHtml(fallback) : "");
 			const header = label ? `<h3 class="praxity-column-preset-header">${label}</h3>` : "";
 			const width = (widths[index] / largestWidth) * items.length;
-			return `<div class="praxity-column" data-node-id="${escapeHtml(item.id || `${block.id}-column-${index}`)}" style="flex:${width} 1 0px">${header}${renderChildren(item.children ?? [], strings, enabledIslands, hiddenBlockIds, sourceLocale, selfCheckContextPending, answerKeys)}</div>`;
+			return `<div class="praxity-column" data-node-id="${escapeHtml(item.id || `${block.id}-column-${index}`)}" style="flex:${width} 1 0px">${header}${renderChildren(item.children ?? [], strings, enabledIslands, hiddenBlockIds, sourceLocale, selfCheckContextPending, answerKeys, reading)}</div>`;
 		})
 		.join("");
 	return `<div class="praxity-columns" data-preset="${escapeHtml(data.preset ?? "default")}">${columns}</div>`;
@@ -889,6 +930,7 @@ function renderCard(
 	sourceLocale?: string,
 	selfCheckContextPending = false,
 	answerKeys = false,
+	reading = false,
 ): string {
 	const data = block.data as unknown as CardBlockData;
 	const items = Array.isArray(data.items) ? data.items : [];
@@ -944,7 +986,7 @@ function renderCard(
 				? children[0]
 				: undefined;
 		const media = leadImage
-			? `<div class="praxity-card-media" data-media="${data.media}">${renderChildren([leadImage], strings, enabledIslands, hiddenBlockIds, sourceLocale, selfCheckContextPending, answerKeys)}</div>`
+			? `<div class="praxity-card-media" data-media="${data.media}">${renderChildren([leadImage], strings, enabledIslands, hiddenBlockIds, sourceLocale, selfCheckContextPending, answerKeys, reading)}</div>`
 			: "";
 		const front = renderChildren(
 			leadImage ? children.slice(1) : children,
@@ -954,6 +996,7 @@ function renderCard(
 			sourceLocale,
 			selfCheckContextPending,
 			answerKeys,
+			reading,
 		);
 		const back =
 			item.back && item.back.length > 0
@@ -965,6 +1008,7 @@ function renderCard(
 						sourceLocale,
 						selfCheckContextPending,
 						answerKeys,
+						reading,
 					)
 				: "";
 		const alignment =
@@ -974,7 +1018,7 @@ function renderCard(
 				: "left";
 		const itemId = item.id || `${block.id}-item-${index}`;
 		const classes = `praxity-card praxity-card-item${layout === "masonry" ? " praxity-card-masonry" : ""}`;
-		if (!back) {
+		if (!back && !reading) {
 			return `<article class="${classes}" data-card-item data-card-index="${index}" data-card-id="${escapeHtml(itemId)}" data-node-id="${escapeHtml(itemId)}" data-entrance="visible" data-flippable="false" style="--i:${index};--praxity-stagger-index:${index};text-align:${alignment}">${media}${labelHtml}<div class="${style === "none" ? "praxity-card-body--minimal" : "praxity-card-body--outline"}">${front}</div></article>`;
 		}
 		const faceHeading = label
@@ -982,11 +1026,17 @@ function renderCard(
 				? `<h${headingLevel} class="praxity-flashcard-face-heading">${label}</h${headingLevel}>`
 				: `<div class="praxity-flashcard-face-heading">${label}</div>`
 			: "";
+		if (reading) {
+			const body = style === "none" ? "praxity-card-body--minimal" : "praxity-card-body--outline";
+			return `<article class="praxity-card praxity-card-item">${media}${labelHtml}<div class="${body}">${front}</div>${back ? `<div class="${body}">${back}</div>` : ""}</article>`;
+		}
 		const answerId = `${block.id}-answer-${itemId}`;
 		return `<article class="${classes}" data-card-item data-card-index="${index}" data-card-id="${escapeHtml(itemId)}" data-node-id="${escapeHtml(itemId)}" data-entrance="visible" data-flippable="true" data-flipped="false" style="--i:${index};--praxity-stagger-index:${index}">${media}${faceHeading}<div class="praxity-flashcard-inner" data-flipped="false" style="text-align:${alignment}"><div class="praxity-flashcard-face" data-card-side="front" data-node-id="${escapeHtml(itemId)}">${front}</div><button type="button" class="praxity-flashcard-toggle" data-card-flip hidden aria-expanded="true" aria-controls="${escapeHtml(answerId)}">${escapeHtml(strings.backToFront)}</button><div id="${escapeHtml(answerId)}" class="praxity-flashcard-face praxity-flashcard-face--back" data-card-side="back" data-node-id="${escapeHtml((item as typeof item & { backId?: string }).backId || itemId)}">${back}</div></div></article>`;
 	};
 	const cards = items.map(renderItem).join("");
 	const colorAttr = color ? ` data-color="${color}"` : "";
+	if (reading)
+		return `${groupHeading}<div class="praxity-cards" data-style="${style}">${cards}</div>`;
 	if (layout !== "single") {
 		const wrapperStyle =
 			layout === "rows"
@@ -1041,6 +1091,7 @@ function renderSequence(
 	sourceLocale?: string,
 	selfCheckContextPending = false,
 	answerKeys = false,
+	reading = false,
 ): string {
 	const data = block.data as unknown as SequenceContainerData;
 	const items = Array.isArray(data.items) ? data.items : [];
@@ -1050,7 +1101,7 @@ function renderSequence(
 
 	const variant =
 		data.variant === "timeline" || data.variant === "plain" ? data.variant : "numbered";
-	const orientation = data.orientation === "horizontal" ? "horizontal" : "vertical";
+	const orientation = !reading && data.orientation === "horizontal" ? "horizontal" : "vertical";
 	const alignment =
 		data.alignment === "center" || data.alignment === "right" ? data.alignment : "left";
 	const authoredDistribution = data.distribution === "scaled" ? "scaled" : "uniform";
@@ -1105,7 +1156,7 @@ function renderSequence(
 					);
 				}
 			}
-			return `<li data-node-id="${escapeHtml(item.id || `${block.id}-sequence-${index}`)}" class="praxity-sequence-item"${scaledPositions ? ` data-label-position="${labelBelow[index] ? "below" : "above"}"` : ""} style="${style.join(";")}">${marker}<div class="praxity-sequence-content">${label ? `<div class="praxity-sequence-label">${label}</div>` : ""}${renderChildren(item.children ?? [], strings, enabledIslands, hiddenBlockIds, sourceLocale, selfCheckContextPending, answerKeys)}</div></li>`;
+			return `<li data-node-id="${escapeHtml(item.id || `${block.id}-sequence-${index}`)}" class="praxity-sequence-item"${scaledPositions ? ` data-label-position="${labelBelow[index] ? "below" : "above"}"` : ""} style="${style.join(";")}">${marker}<div class="praxity-sequence-content">${label ? `<div class="praxity-sequence-label">${label}</div>` : ""}${renderChildren(item.children ?? [], strings, enabledIslands, hiddenBlockIds, sourceLocale, selfCheckContextPending, answerKeys, reading)}</div></li>`;
 		})
 		.join("");
 	const list = `<ol class="praxity-sequence" data-variant="${variant}" data-orientation="${orientation}" data-alignment="${alignment}" data-distribution="${distribution}" style="--praxity-sequence-count:${items.length}" aria-label="${escapeHtml(groupLabel)}">${listItems}</ol>`;
@@ -1155,6 +1206,14 @@ function renderResourceEntry(block: PraxityBlock, strings: RenderBlockHtmlString
 	return `<div class="praxity-resource-entry"><div class="praxity-resource-content"><span class="praxity-resource-title">${title}</span>${description ? `<span class="praxity-resource-description">${description}</span>` : ""}</div>${href ? `<a href="${escapeHtml(href)}" class="praxity-resource-action"${isLink ? ' target="_blank" rel="noopener noreferrer"' : data.resourceType === "file" ? ` download="${escapeHtml(data.title)}"` : ""}>${escapeHtml(action)}${fileLabel ? ` (${escapeHtml(fileLabel)})` : ""}${accessibleTitle ? `<span class="praxity-sr-only">: ${escapeHtml(accessibleTitle)}</span>` : ""}${isLink ? externalLinkIndicatorHtml(strings.opensInNewTab) : ""}</a>` : ""}</div>`;
 }
 
+function isWebUrl(value: string): boolean {
+	try {
+		return ["http:", "https:"].includes(new URL(value).protocol);
+	} catch {
+		return false;
+	}
+}
+
 function isHttpsUrl(value: string): boolean {
 	try {
 		return new URL(value).protocol === "https:";
@@ -1171,6 +1230,7 @@ function renderAccordion(
 	sourceLocale?: string,
 	selfCheckContextPending = false,
 	answerKeys = false,
+	reading = false,
 ): string {
 	const data = block.data as {
 		items?: Array<{ id?: string; label?: string; children?: PraxityBlock[] }>;
@@ -1218,10 +1278,12 @@ function renderAccordion(
 			const label =
 				renderInlineField(item, "label", false) ||
 				formatIndexedLabel(strings.sectionLabel || DEFAULT_RENDER_STRINGS.sectionLabel, index + 1);
-			return `<div data-accordion-item data-item-id="${escapeHtml(itemId)}" data-node-id="${escapeHtml(itemId)}" data-narration-reveal="${escapeHtml(itemId)}">${renderDisclosureHeading(label, summaryId, panelId, headingLevel, true)}<div id="${escapeHtml(panelId)}" class="praxity-accordion-panel" data-disclosure-panel role="${panelsAreRegions ? "region" : "group"}" aria-labelledby="${escapeHtml(`${summaryId}-label`)}" data-narration-reveal="${escapeHtml(itemId)}">${renderChildren(item.children ?? [], strings, enabledIslands, hiddenBlockIds, sourceLocale, selfCheckContextPending, answerKeys)}</div></div>`;
+			if (reading)
+				return `<div>${renderDisclosureHeading(label, summaryId, panelId, headingLevel, true, false)}<div class="praxity-accordion-panel">${renderChildren(item.children ?? [], strings, enabledIslands, hiddenBlockIds, sourceLocale, selfCheckContextPending, answerKeys, reading)}</div></div>`;
+			return `<div data-accordion-item data-item-id="${escapeHtml(itemId)}" data-node-id="${escapeHtml(itemId)}" data-narration-reveal="${escapeHtml(itemId)}">${renderDisclosureHeading(label, summaryId, panelId, headingLevel, true)}<div id="${escapeHtml(panelId)}" class="praxity-accordion-panel" data-disclosure-panel role="${panelsAreRegions ? "region" : "group"}" aria-labelledby="${escapeHtml(`${summaryId}-label`)}" data-narration-reveal="${escapeHtml(itemId)}">${renderChildren(item.children ?? [], strings, enabledIslands, hiddenBlockIds, sourceLocale, selfCheckContextPending, answerKeys, reading)}</div></div>`;
 		})
 		.join("");
-	return `<div class="praxity-accordion-static" data-multiple="${multiple}" data-style="${style}">${items.length >= 3 ? `<button type="button" class="praxity-accordion-show-all" data-accordion-show-all hidden>${escapeHtml(strings.showAll)}</button>` : ""}${content}</div>`;
+	return `<div class="praxity-accordion-static" data-multiple="${multiple}" data-style="${style}">${items.length >= 3 && !reading ? `<button type="button" class="praxity-accordion-show-all" data-accordion-show-all hidden>${escapeHtml(strings.showAll)}</button>` : ""}${content}</div>`;
 }
 
 function renderTabs(
@@ -1232,6 +1294,7 @@ function renderTabs(
 	sourceLocale?: string,
 	selfCheckContextPending = false,
 	answerKeys = false,
+	reading = false,
 ): string {
 	const data = block.data as {
 		items?: Array<{ id?: string; label?: string; children?: PraxityBlock[] }>;
@@ -1242,19 +1305,27 @@ function renderTabs(
 	if (items.length === 0) return "";
 	const orientation = "horizontal";
 	const variant = data.variant === "outline" || data.variant === "pills" ? data.variant : "default";
+	const tabLabel = (item: (typeof items)[number], index: number) =>
+		renderInlineField(item, "label", false) ||
+		formatIndexedLabel(strings.tabLabel || DEFAULT_RENDER_STRINGS.tabLabel, index + 1);
+	if (reading)
+		return `<div class="praxity-tabs-static" data-variant="${variant}">${items
+			.map((item, index) => {
+				const itemId = `${block.id}-tab-${item.id || `tab-${index + 1}`}`;
+				return `<div class="praxity-tabs-panel">${renderDisclosureHeading(tabLabel(item, index), itemId, itemId, 3, true, false)}${renderChildren(item.children ?? [], strings, enabledIslands, hiddenBlockIds, sourceLocale, selfCheckContextPending, answerKeys, reading)}</div>`;
+			})
+			.join("")}</div>`;
 	const tabs = items
 		.map((item, index) => {
 			const itemId = item.id || `tab-${index + 1}`;
-			const label =
-				renderInlineField(item, "label", false) ||
-				formatIndexedLabel(strings.tabLabel || DEFAULT_RENDER_STRINGS.tabLabel, index + 1);
+			const label = tabLabel(item, index);
 			return `<button type="button" class="praxity-tabs-tab" role="tab" id="${escapeHtml(`${block.id}-tab-${itemId}`)}" aria-controls="${escapeHtml(`${block.id}-panel-${itemId}`)}" aria-selected="${index === 0 ? "true" : "false"}" tabindex="${index === 0 ? "0" : "-1"}" data-tab-id="${escapeHtml(itemId)}" data-node-id="${escapeHtml(itemId)}" data-narration-reveal="${escapeHtml(itemId)}"><span class="praxity-disclosure-title">${label}</span>${renderDisclosureChevron()}</button>`;
 		})
 		.join("");
 	const panels = items
 		.map((item, index) => {
 			const itemId = item.id || `tab-${index + 1}`;
-			return `<div class="praxity-tabs-panel" data-node-id="${escapeHtml(itemId)}" role="tabpanel" id="${escapeHtml(`${block.id}-panel-${itemId}`)}" aria-labelledby="${escapeHtml(`${block.id}-tab-${itemId}`)}" tabindex="0" data-narration-reveal="${escapeHtml(itemId)}"${index === 0 ? "" : " hidden"}>${renderChildren(item.children ?? [], strings, enabledIslands, hiddenBlockIds, sourceLocale, selfCheckContextPending, answerKeys)}</div>`;
+			return `<div class="praxity-tabs-panel" data-node-id="${escapeHtml(itemId)}" role="tabpanel" id="${escapeHtml(`${block.id}-panel-${itemId}`)}" aria-labelledby="${escapeHtml(`${block.id}-tab-${itemId}`)}" tabindex="0" data-narration-reveal="${escapeHtml(itemId)}"${index === 0 ? "" : " hidden"}>${renderChildren(item.children ?? [], strings, enabledIslands, hiddenBlockIds, sourceLocale, selfCheckContextPending, answerKeys, reading)}</div>`;
 		})
 		.join("");
 	return `<div class="praxity-tabs-static" data-orientation="${orientation}" data-variant="${variant}"><div class="praxity-tabs-list" role="tablist" aria-label="${escapeHtml(strings.tabbedContentSections)}" aria-orientation="${orientation}">${tabs}</div>${panels}</div>`;
@@ -1766,7 +1837,11 @@ type PublishedLabeledGraphicData = LabeledGraphicBlockData & {
 	fetchPriority?: "high";
 };
 
-function renderLabeledGraphic(block: PraxityBlock, strings: RenderBlockHtmlStrings): string {
+function renderLabeledGraphic(
+	block: PraxityBlock,
+	strings: RenderBlockHtmlStrings,
+	reading = false,
+): string {
 	const data = block.data as unknown as PublishedLabeledGraphicData;
 	const src = sanitizeUrl(typeof data.imageSrc === "string" ? data.imageSrc : "");
 	if (!src || src === "#") return "";
@@ -1799,6 +1874,20 @@ function renderLabeledGraphic(block: PraxityBlock, strings: RenderBlockHtmlStrin
 	};
 	const position = (value: unknown) =>
 		typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 50;
+	const pinList = (className: string) =>
+		`<ol class="${className}">${labels
+			.map((label) => {
+				const body = labelBody(label);
+				return `<li><strong>${escapeHtml(String(label.title ?? ""))}</strong>${body ? `<div>${body}</div>` : ""}</li>`;
+			})
+			.join("")}</ol>`;
+	if (reading)
+		return `<div class="praxity-labeled-graphic-reading"><div role="group" aria-label="${escapeHtml(imageLabel)}" class="praxity-labeled-graphic" data-reveal="all">${image}${labels
+			.map(
+				(label, index) =>
+					`<div class="praxity-labeled-graphic-marker" style="left:${position(label.x)}%;top:${position(label.y)}%"><span class="praxity-labeled-graphic-dot" aria-hidden="true">${index + 1}</span></div>`,
+			)
+			.join("")}</div>${labels.length > 0 ? pinList("praxity-labeled-graphic-list") : ""}</div>`;
 	const staticLabels = labels
 		.map((label) => {
 			const body = labelBody(label);
@@ -1837,12 +1926,7 @@ function renderLabeledGraphic(block: PraxityBlock, strings: RenderBlockHtmlStrin
 			return `<div class="praxity-labeled-graphic-marker" data-label-index="${index}"${labelId} style="left:${position(label.x)}%;top:${position(label.y)}%"><button type="button" id="${escapeHtml(controlId)}" class="praxity-labeled-graphic-dot${nextClass}" aria-expanded="false" aria-controls="${escapeHtml(popoverId)}" aria-label="${escapeHtml(`${index + 1}. ${String(label.title ?? "")}`)}"${description}${disabled}>${index + 1}</button><div id="${escapeHtml(popoverId)}" class="praxity-labeled-graphic-popover" role="note" aria-labelledby="${escapeHtml(controlId)}" hidden><strong>${escapeHtml(String(label.title ?? ""))}</strong>${body ? `<div class="praxity-labeled-graphic-body">${body}</div>` : ""}</div></div>`;
 		})
 		.join("");
-	const fallback = `<noscript><ol class="praxity-labeled-graphic-fallback">${labels
-		.map((label) => {
-			const body = labelBody(label);
-			return `<li><strong>${escapeHtml(String(label.title ?? ""))}</strong>${body ? `<div>${body}</div>` : ""}</li>`;
-		})
-		.join("")}</ol></noscript>`;
+	const fallback = `<noscript>${pinList("praxity-labeled-graphic-fallback")}</noscript>`;
 	const progress = formatTemplate(strings.labeledGraphicProgress, {
 		revealed: 0,
 		total: labels.length,
@@ -1858,7 +1942,7 @@ function chartNumber(value: unknown): number | null {
 	return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-function renderChart(block: PraxityBlock): string {
+function renderChart(block: PraxityBlock, reading = false): string {
 	const data = block.data as unknown as ChartBlockData;
 	const labels = Array.isArray(data.data?.labels) ? data.data.labels.map(chartText) : [];
 	const normalizedSeries: PublishedChartSeries[] = Array.isArray(data.data?.series)
@@ -1904,7 +1988,7 @@ function renderChart(block: PraxityBlock): string {
 						renderCartesianChartSvg(data, sortedLabels, series, accessibleName, width, chartText),
 					)
 					.join("");
-	return `<figure class="praxity-chart-container praxity-figure-reset" data-chart-type="${escapeHtml(type)}">${title ? `<div class="praxity-chart-title">${title}</div>` : ""}${subtitle ? `<div class="praxity-chart-subtitle">${subtitle}</div>` : ""}${visual}<div class="praxity-sr-only">${table}</div>${caption ? `<figcaption class="praxity-block-caption">${caption}</figcaption>` : ""}</figure>`;
+	return `<figure class="praxity-chart-container praxity-figure-reset" data-chart-type="${escapeHtml(type)}">${title ? `<div class="praxity-chart-title">${title}</div>` : ""}${subtitle ? `<div class="praxity-chart-subtitle">${subtitle}</div>` : ""}${visual}${reading ? table : `<div class="praxity-sr-only">${table}</div>`}${caption ? `<figcaption class="praxity-block-caption">${caption}</figcaption>` : ""}</figure>`;
 }
 
 function renderStats(block: PraxityBlock): string {
@@ -1996,11 +2080,11 @@ function renderSemanticContent(
 		case "heroCover":
 			return renderHeroCover(block);
 		case "video":
-			return renderVideo(block, strings);
+			return renderVideo(block, strings, reading);
 		case "audio":
-			return renderAudio(block, strings);
+			return renderAudio(block, strings, reading);
 		case "embed":
-			return renderEmbed(block, strings);
+			return renderEmbed(block, strings, reading);
 		case "note":
 			return renderNote(block, strings);
 		case "quote":
@@ -2012,7 +2096,7 @@ function renderSemanticContent(
 		case "equation":
 			return renderEquation(block);
 		case "button":
-			return renderButton(block, strings);
+			return renderButton(block, strings, reading);
 		case "table":
 			return renderTable(block, strings, reading);
 		case "divider":
@@ -2026,6 +2110,7 @@ function renderSemanticContent(
 				sourceLocale,
 				selfCheckContextPending,
 				answerKeys,
+				reading,
 			);
 		case "card":
 			return renderCard(
@@ -2036,6 +2121,7 @@ function renderSemanticContent(
 				sourceLocale,
 				selfCheckContextPending,
 				answerKeys,
+				reading,
 			);
 		case "sequence":
 			return renderSequence(
@@ -2046,6 +2132,7 @@ function renderSemanticContent(
 				sourceLocale,
 				selfCheckContextPending,
 				answerKeys,
+				reading,
 			);
 		case "accordion":
 			return renderAccordion(
@@ -2056,6 +2143,7 @@ function renderSemanticContent(
 				sourceLocale,
 				selfCheckContextPending,
 				answerKeys,
+				reading,
 			);
 		case "tabs":
 			return renderTabs(
@@ -2066,6 +2154,7 @@ function renderSemanticContent(
 				sourceLocale,
 				selfCheckContextPending,
 				answerKeys,
+				reading,
 			);
 		case "assessment":
 			return renderAssessment(block, strings, sourceLocale);
@@ -2084,9 +2173,9 @@ function renderSemanticContent(
 		case "signature":
 			return renderSignature(block, strings);
 		case "labeledGraphic":
-			return renderLabeledGraphic(block, strings);
+			return renderLabeledGraphic(block, strings, reading);
 		case "chart":
-			return renderChart(block);
+			return renderChart(block, reading);
 		case "stats":
 			return renderStats(block);
 		case "variable":
@@ -2116,7 +2205,7 @@ function renderReadingBlock(
 		strings,
 		getImageFloatSide(block),
 		undefined,
-		undefined,
+		options.hiddenBlockIds,
 		undefined,
 		sourceLocale,
 		options.blockIndex,
