@@ -43,6 +43,7 @@ import {
 	oklchToSrgb,
 	srgbToOklch,
 } from "../lib/themes/oklch";
+import { presentationDefaults } from "../lib/themes/presentation-defaults";
 import {
 	THEME_PRESET_ACCENT_COUNT,
 	THEME_PRESET_DEFAULTS,
@@ -313,7 +314,7 @@ export function DesignSystemPanel({
 		inheritedSwitch("navCourseTitle", navPreset.navCourseTitle) &&
 		inheritedSwitch("navLessonTitles", navPreset.navLessonTitles);
 	const presentationNavDefaults = {
-		...getNavPreset(moduleDeck ? "slides" : "sidebar"),
+		...getNavPreset(moduleDeck ? "slides" : "steps"),
 		navTopBar: true,
 		navCourseTitle: true,
 		navLessonTitles: true,
@@ -331,33 +332,7 @@ export function DesignSystemPanel({
 				deck.initialPanel !== "closed" ||
 				deck.outlineDetail !== "moduleLinks" ||
 				!deck.slideCounter
-			: fallbackArchetype !== "sidebar");
-	const presentationDefaults = (
-		guided: boolean,
-		currentDeck: DeckDesign,
-	): Partial<DesignVariants> => {
-		const archetype = guided ? "slides" : "sidebar";
-		return {
-			...getNavPreset(archetype),
-			navArchetype: archetype,
-			navArchetypeBase: undefined,
-			navTopBar: true,
-			navCourseTitle: true,
-			navLessonTitles: true,
-			...(guided
-				? {
-						deck: {
-							...currentDeck,
-							preset: "compact",
-							outline: true,
-							outlineDetail: "moduleLinks",
-							initialPanel: "closed",
-							slideCounter: true,
-						} as DeckDesign,
-					}
-				: {}),
-		};
-	};
+			: fallbackArchetype !== "steps");
 	const resetPresentation = () =>
 		updatePresentation(presentationDefaults(moduleDeck, authoredDeck));
 	const headingSizeOptions = useMemo(() => {

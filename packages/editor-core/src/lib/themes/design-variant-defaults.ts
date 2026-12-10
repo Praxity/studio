@@ -31,7 +31,7 @@ export const DEFAULT_DESIGN_VARIANTS: DesignVariants = {
 	backgroundTexture: "none",
 	highlightStyle: "none",
 	navLayout: "sidebar",
-	navArchetype: "sidebar",
+	navArchetype: "steps",
 	navOutline: true,
 	navOutlinePosition: "left",
 	navPrevNext: true,

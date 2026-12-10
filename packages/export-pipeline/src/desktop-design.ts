@@ -17,8 +17,6 @@ const DEFAULT_EXPORT_DESIGN = {
 	dividerStyle: "none",
 	backgroundTexture: "none",
 	highlightStyle: "none",
-	navLayout: "sidebar",
-	navArchetype: "sidebar",
 	navOutline: true,
 	navHamburgerMenu: false,
 	navOutlinePosition: "left",

@@ -4,6 +4,7 @@ import {
 	NAV_ARCHETYPES,
 	navArchetypeSuppressesNav,
 	navArchetypeToLayoutClass,
+	resolveDesignNavArchetype,
 	toNavArchetype,
 } from "../src/nav-archetype-layout.ts";
 import type { NavArchetype } from "../src/types.ts";
@@ -39,10 +40,11 @@ describe("navArchetypeToLayoutClass", () => {
 		expect(new Set(classes).size).toBe(classes.length);
 	});
 
-	it("falls back to sidebar for unknown or missing values", () => {
-		expect(navArchetypeToLayoutClass(undefined)).toBe("praxity-layout-sidebar");
-		expect(navArchetypeToLayoutClass("nonsense")).toBe("praxity-layout-sidebar");
-		expect(navArchetypeToLayoutClass(null)).toBe("praxity-layout-sidebar");
+	it("falls back to steps for unknown or missing values", () => {
+		const steps = "praxity-layout-sidebar praxity-layout-steps";
+		expect(navArchetypeToLayoutClass(undefined)).toBe(steps);
+		expect(navArchetypeToLayoutClass("nonsense")).toBe(steps);
+		expect(navArchetypeToLayoutClass(null)).toBe(steps);
 	});
 });
 
@@ -52,7 +54,26 @@ describe("toNavArchetype / isNavArchetype", () => {
 		expect(isNavArchetype("Slides")).toBe(false);
 		expect(isNavArchetype(7)).toBe(false);
 		expect(toNavArchetype("minimal")).toBe("minimal");
-		expect(toNavArchetype("bogus")).toBe("sidebar");
+		expect(toNavArchetype("bogus")).toBe("steps");
+		expect(toNavArchetype(undefined)).toBe("steps");
+	});
+});
+
+describe("resolveDesignNavArchetype", () => {
+	it.each([
+		[undefined, "steps"],
+		[{}, "steps"],
+		[{ navArchetype: "" }, "steps"],
+		[{ navArchetype: "bogus" }, "steps"],
+		[{ navArchetype: "custom" }, "steps"],
+		[{ navArchetype: "sidebar" }, "sidebar"],
+		[{ navArchetype: "slides" }, "slides"],
+		[{ navArchetype: "custom", navArchetypeBase: "sidebar" }, "sidebar"],
+		[{ navLayout: "sidebar" }, "sidebar"],
+		[{ navLayout: "bottomBar" }, "bottomBar"],
+		[{ navLayout: "legacy-unknown" }, "sidebar"],
+	])("resolves %j to %s", (design, expected) => {
+		expect(resolveDesignNavArchetype(design)).toBe(expected);
 	});
 });
 

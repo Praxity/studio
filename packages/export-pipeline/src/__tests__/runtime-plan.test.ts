@@ -6,6 +6,7 @@ import {
 	planModuleRuntime,
 	planPageRuntime,
 	type RuntimePlanningConfig,
+	resolvePageNavigation,
 } from "../runtime-plan";
 
 const plainConfig: RuntimePlanningConfig = { sourceLocale: "en" };
@@ -689,8 +690,22 @@ describe("planPageRuntime", () => {
 		).toEqual({ mode: "islands", islands: ["nav"], legacyReasons: [] });
 	});
 
-	it("uses the native nav island for the implicit sidebar default", () => {
+	it("uses the native nav island for the implicit steps default", () => {
 		expect(planPageRuntime(plainConfig, page(), true)).toEqual({
+			mode: "islands",
+			islands: ["nav"],
+			legacyReasons: [],
+		});
+	});
+
+	it("resolves a course without an archetype to steps and keeps explicit archetypes", () => {
+		expect(resolvePageNavigation(plainConfig, page()).effectiveLayoutArchetype).toBe("steps");
+		expect(
+			resolvePageNavigation({ ...plainConfig, navigationStyle: "sidebar" }, page())
+				.effectiveLayoutArchetype,
+		).toBe("sidebar");
+		const quiet = { navTopBar: false, showA11yPill: false };
+		expect(planPageRuntime({ ...plainConfig, navToggles: quiet }, page(), true)).toEqual({
 			mode: "islands",
 			islands: ["nav"],
 			legacyReasons: [],
@@ -715,6 +730,7 @@ describe("planPageRuntime", () => {
 			planPageRuntime(
 				{
 					sourceLocale: "en",
+					navigationStyle: "sidebar",
 					navToggles: {
 						navTopBar: false,
 						navBottomArrows: false,

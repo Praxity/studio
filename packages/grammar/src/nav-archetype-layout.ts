@@ -25,7 +25,7 @@ export function isNavArchetype(value: unknown): value is NavArchetype {
 }
 
 export function toNavArchetype(value: unknown): NavArchetype {
-	return isNavArchetype(value) ? value : "sidebar";
+	return isNavArchetype(value) ? value : "steps";
 }
 
 export function navArchetypeToLayoutClass(value: unknown): string {
