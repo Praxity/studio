@@ -295,12 +295,15 @@ describe("pending reading forms", () => {
 		expect([...new Set(pendingBlocks.map(pendingKey))].sort()).toEqual(expected);
 	});
 
-	it.each(pendingBlocks.map((block) => [pendingKey(block), block] as const))(
-		"%s renders nothing",
-		(_key, block) => {
-			expect(renderBlockHtml(block, { reading: true })).toBe("");
-		},
-	);
+	it.each(
+		pendingBlocks.map((block, index) => {
+			const key = pendingKey(block);
+			const seen = pendingBlocks.slice(0, index).filter((other) => pendingKey(other) === key);
+			return [seen.length ? `${key} (variant ${seen.length + 1})` : key, block] as const;
+		}),
+	)("%s renders nothing", (_key, block) => {
+		expect(renderBlockHtml(block, { reading: true })).toBe("");
+	});
 });
 
 describe("reading policy", () => {
