@@ -457,7 +457,8 @@ for (const locale of ["en", "fr"] as const) {
 						expect(header?.height).toBeLessThanOrEqual(64);
 						expect(panel && header && panel.height - header.height).toBeGreaterThanOrEqual(180);
 						await closeComments(page);
-						await page.locator(".prx-review-tools").click();
+						const tools = page.locator(".prx-review-tools");
+						if ((await tools.getAttribute("aria-expanded")) !== "true") await tools.click();
 						const notesToggle = page.locator(
 							".prx-review-header-actions > .prx-review-notes-toggle",
 						);
@@ -466,7 +467,7 @@ for (const locale of ["en", "fr"] as const) {
 						await expect(
 							page.locator(".prx-review-header-actions > .prx-review-notes"),
 						).toBeVisible();
-						await expandComments(page);
+						await page.getByRole("button", { name: copy.expand, exact: true }).click();
 					}
 				}
 				await page.setViewportSize({ width: 1280, height: 900 });
