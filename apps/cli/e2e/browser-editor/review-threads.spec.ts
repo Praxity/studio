@@ -8,11 +8,15 @@ import { JSDOM } from "jsdom";
 import { runPraxityCli } from "../../src/main/cli";
 import { openReviewStore } from "../../src/main/studio/review-store";
 import type { StudioServer } from "../../src/main/studio/server";
+import { expandCommentsName, holdLearnerPort } from "./review-fixture";
 
 for (const locale of ["en", "fr"] as const) {
 	for (const deck of [false, true]) {
+		const learnerPortHeld = locale === "fr" && deck;
 		test.describe(`${locale} ${deck ? "deck" : "pages"} review thread list`, () => {
 			let root: string, projectDir: string, url: string, threadId: string;
+			let held: Awaited<ReturnType<typeof holdLearnerPort>>["held"] | undefined;
+			let expandName: string;
 			let store: Awaited<ReturnType<typeof openReviewStore>>;
 			let server: StudioServer;
 			const ids: string[] = [];
@@ -30,7 +34,7 @@ for (const locale of ["en", "fr"] as const) {
 					} else await tools.click();
 				}
 				const expand = page.getByRole("button", {
-					name: locale === "fr" ? "Développer les commentaires" : "Expand comments",
+					name: expandName,
 					exact: true,
 				});
 				await expect(expand).toHaveCount(1);
@@ -56,7 +60,8 @@ for (const locale of ["en", "fr"] as const) {
 				root = await mkdtemp(
 					join(process.env.PRAXITY_TEST_ARTIFACTS ?? tmpdir(), "review-threads-"),
 				);
-				projectDir = join(root, "course");
+				if (learnerPortHeld) ({ projectDir, held } = await holdLearnerPort(root));
+				else projectDir = join(root, "course");
 				const assetsDir = join(root, "assets");
 				await mkdir(projectDir);
 				await cp(resolve(import.meta.dirname, "../../resources/export-assets"), assetsDir, {
@@ -83,9 +88,12 @@ for (const locale of ["en", "fr"] as const) {
 					appVersion: "test",
 					exportAssetsDir: assetsDir,
 				});
+				if (started.studioServer) server = started.studioServer;
 				expect(started.exitCode, started.stderr).toBe(0);
 				if (!started.studioServer) throw new Error(started.stderr);
-				server = started.studioServer;
+				if (learnerPortHeld)
+					expect(started.stderr).toContain("The preferred learner port is unavailable.");
+				expandName = expandCommentsName(locale, started.stderr);
 				const response = await fetch(server.readyUrl);
 				url = response.url;
 				const parsed = new JSDOM(await response.text());
@@ -143,6 +151,7 @@ for (const locale of ["en", "fr"] as const) {
 			});
 			test.afterAll(async () => {
 				await server?.close();
+				held?.close();
 				if (root) await rm(root, { recursive: true });
 			});
 			test.beforeEach(async ({ page }) => {
@@ -255,7 +264,7 @@ for (const locale of ["en", "fr"] as const) {
 				await collapse.focus();
 				await page.keyboard.press("Enter");
 				const expand = page.getByRole("button", {
-					name: locale === "fr" ? "Développer les commentaires" : "Expand comments",
+					name: expandName,
 					exact: true,
 				});
 				await expect(expand).toBeFocused();
@@ -283,7 +292,7 @@ for (const locale of ["en", "fr"] as const) {
 								await page.keyboard.press("Enter");
 							} else await collapse.click();
 							const expand = page.getByRole("button", {
-								name: locale === "fr" ? "Développer les commentaires" : "Expand comments",
+								name: expandName,
 								exact: true,
 							});
 							await expect(expand).toHaveCount(1);
