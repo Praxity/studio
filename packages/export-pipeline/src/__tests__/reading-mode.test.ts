@@ -3,7 +3,7 @@ import { adaptGrammarPreviewBlocks } from "@praxity/shared-blocks/grammar-adapte
 import { BLOCK_TYPES, type PraxityBlock, type PraxityPage } from "@praxity/shared-blocks/types";
 import { describe, expect, it } from "vitest";
 import { AUTHORING_CATALOG, catalogStarter } from "../../tests/fixtures/authoring-catalog";
-import { type CourseConfig, renderPageFragments } from "../html-gen";
+import { type CourseConfig, generateHtmlPage, renderPageFragments } from "../html-gen";
 import {
 	BLOCK_READING_TREATMENT,
 	RESPONSE_READING_TREATMENT,
@@ -321,40 +321,70 @@ describe("reading forms for containers", () => {
 		expect(footnoteList(renderSource(source, false))).toEqual(["Tab note", "Hidden tab note"]);
 	});
 
+	const hiddenItems = [
+		"# Reading",
+		"::: choice Choose one {name=pick}\n(x) Maple\n( ) Oak\n:::",
+		'::: rule\nif: block:pick.result is "correct"\nthen: show @detail\n:::',
+		"::: tabs",
+		":: Public label",
+		"Public body @source{Public note}.",
+		":: Private label {hide name=detail}",
+		"Private body @source{Private note}.",
+		":::",
+		"::: accordion",
+		":: Open step",
+		"Open body",
+		':: Later step {visible="attempts >= 3"}',
+		"Later body",
+		":::",
+		"::: cards",
+		":: Card front",
+		"Front text",
+		"::: back {hide}",
+		"Back answer",
+		":::",
+		":: Private card {hide}",
+		"Private card body @source{Private card note}.",
+		":::",
+		"",
+	].join("\n\n");
+
 	it("leaves out an item that starts hidden, with its label, contents and sources", () => {
-		const source = [
-			"# Reading",
-			"::: choice Choose one {name=pick}\n(x) Maple\n( ) Oak\n:::",
-			'::: rule\nif: block:pick.result is "correct"\nthen: show @detail\n:::',
-			"::: tabs",
-			":: Public label",
-			"Public body @source{Public note}.",
-			":: Private label {hide name=detail}",
-			"Private body @source{Private note}.",
-			":::",
-			"::: accordion",
-			":: Open step",
-			"Open body",
-			':: Later step {visible="attempts >= 3"}',
-			"Later body",
-			":::",
-			"::: cards",
-			":: Card front",
-			"Front text",
-			"::: back {hide}",
-			"Back answer",
-			":::",
-			":::",
-			"",
-		].join("\n\n");
-		const ordinary = renderSource(source, false);
-		expect(ordinary).toMatch(/Private label[\s\S]*Private body[\s\S]*Later body[\s\S]*Back answer/);
-		const reading = renderSource(source, true);
+		const ordinary = renderSource(hiddenItems, false);
+		expect(ordinary).toMatch(
+			/Private label[\s\S]*Private body[\s\S]*Later body[\s\S]*Back answer[\s\S]*Private card body/,
+		);
+		const reading = renderSource(hiddenItems, true);
 		expect(visibleText(reading)).toBe(
 			"Reading Public label Public body Footnote [1] . Open step Open body Card front Front text Public note",
 		);
 		expect(reading).not.toMatch(/Private|Later|Back answer/);
 		expect(footnoteList(reading)).toEqual(["Public note"]);
+	});
+
+	it("keeps a hidden item in the ordinary document's markup, as the runtime has always shown it", () => {
+		const sourced = sourcePage(hiddenItems);
+		const html = generateHtmlPage({
+			page: sourced,
+			config: { ...config, pages: [sourced] },
+			index: 0,
+			currentSlug: "src",
+			slugList: [],
+			slugMap: new Map(),
+			islandAssets: {
+				loaderFilename: "loader.js",
+				islandFilenames: Object.fromEntries(
+					["accordion", "assessment", "card", "logic", "nav", "tabs"].map((name) => [
+						name,
+						`${name}.js`,
+					]),
+				),
+			},
+		});
+		const markup = html.replace(/<script id="praxity-config"[\s\S]*?<\/script>/, "");
+		expect(markup).not.toContain('id="praxity-config"');
+		expect(markup).toMatch(/Public label[\s\S]*Private label[\s\S]*Private body/);
+		expect(markup).toMatch(/Private card[\s\S]*Private card body/);
 	});
 
 	it("expands accordions, columns and sequences in reading order", () => {
@@ -489,7 +519,7 @@ describe("reading forms for containers", () => {
 			"![Bench after](https://example.com/after.png)",
 			":::",
 			":::",
-			"::: comparison {layout=side-by-side}",
+			"::: comparison Shift routine {layout=side-by-side}",
 			":: Old way",
 			"Sweep at the end of the week.",
 			":: New way",
@@ -499,7 +529,8 @@ describe("reading forms for containers", () => {
 		].join("\n\n");
 		expect(renderSource(source, false)).toMatch(/before\.png[\s\S]*Sweep at the end of the week/);
 		const reading = renderSource(source, true);
-		expect(visibleText(reading)).toBe("Comparisons Bench Tidy the bench.");
+		expect(visibleText(reading)).toBe("Comparisons Bench Tidy the bench. Shift routine");
+		expect(reading).toMatch(/<h2[^>]*>(?:(?!<\/h2>)[\s\S])*Shift routine/);
 		expect(reading).not.toMatch(/before\.png|after\.png|Messy|Sorted|Old way|Sweep/);
 	});
 
