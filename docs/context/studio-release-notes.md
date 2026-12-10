@@ -5,15 +5,7 @@ The desktop workflow no longer publishes.
 
 ## Unreleased
 
-Pages courses that set neither `navArchetype` nor the legacy `navLayout` now export and preview with one page per step (`steps`): each page on its own, with Previous and Next in a bar fixed at the bottom of the window and an outline that folds to a strip of numbered pages. In windows 30rem (about 480 pixels) tall or shorter, or with JavaScript off, the bar sits at the end of the page instead. Courses that set either key keep their layout. To keep the earlier layout, add `navArchetype: sidebar` under `design` in `course.yaml`.
-
-Because `steps` applies to the whole course, a lesson in such a course that sets its own layout now has that setting ignored, with the `ignored-lesson-layout-setting` warning. The warning names the course setting that brings the lesson's layout back:
-
-- The lesson sets `navArchetype`, including `custom` with a `navArchetypeBase`: add `navArchetype: sidebar` under `design` in `course.yaml`.
-- The lesson sets the legacy `navLayout`: add `navLayout: sidebar` instead. A course `navArchetype` would override the lesson's `navLayout`.
-- The lesson sets `navArchetypeBase` in a course set to `navArchetype: custom` without a base: add `navArchetypeBase: sidebar`.
-
-Guided slides is unchanged.
+Pages courses with no layout set in `course.yaml` now preview and export with one page per step (`steps`). The same default applies to an unrecognised modern layout or Custom without a recognised base if the course has no nonblank `navLayout`. Steps applies to the whole course, so it can override lesson layout settings. Set `navLayout: sidebar` under `design` in `course.yaml` to restore the previous course and lesson layouts. Keep your existing lesson settings.
 
 `praxity studio` opens the local Read preview. Browser text editing is removed. Use `praxity edit`, including `--rendered`, for guarded source changes. The legacy browser editor and Electron application are removed, including desktop IPC sharing, auto-update and desktop packaging. Existing course and identity files stay in place. Previous desktop workflows remain at `v0.3.0`; converter tags are unchanged. CLI export, `inspect --schema 1`, identity and narration commands remain supported.
 

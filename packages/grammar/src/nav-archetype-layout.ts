@@ -42,22 +42,29 @@ function selector(value: unknown): string | undefined {
 	return typeof value === "string" && value.trim().length > 0 ? value : undefined;
 }
 
-export function resolveDesignNavArchetype(design: unknown): NavArchetype {
+export function resolveDesignNavArchetype(
+	design: unknown,
+	fallback: NavArchetype = "steps",
+): NavArchetype {
 	const fields =
 		typeof design === "object" && design !== null && !Array.isArray(design)
 			? (design as Record<string, unknown>)
 			: {};
 	const archetype = selector(fields.navArchetype);
 	const legacy = selector(fields.navLayout);
-	return toNavArchetype(
-		(archetype === "custom" ? selector(fields.navArchetypeBase) : archetype) ??
-			(legacy === undefined ? undefined : LEGACY_NAV_LAYOUTS.includes(legacy) ? legacy : "sidebar"),
-	);
+	const modern = archetype === "custom" ? selector(fields.navArchetypeBase) : archetype;
+	if (isNavArchetype(modern)) return modern;
+	if (legacy === undefined) return fallback;
+	return modern === undefined && LEGACY_NAV_LAYOUTS.includes(legacy)
+		? (legacy as NavArchetype)
+		: "sidebar";
 }
+
+export type IgnoredLessonLayoutReason = "lessonSteps" | "courseSteps" | "defaultSteps";
 
 export interface IgnoredLessonLayout {
 	keys: LayoutSelectorKey[];
-	courseValue: "steps" | "sidebar";
+	reason: IgnoredLessonLayoutReason;
 }
 
 export function ignoredLessonLayout(
@@ -67,9 +74,16 @@ export function ignoredLessonLayout(
 	const keys = LAYOUT_SELECTOR_KEYS.filter((key) => Object.hasOwn(lessonDesign, key));
 	if (keys.length === 0) return undefined;
 	const course = resolveDesignNavArchetype(courseDesign);
-	const candidate = resolveDesignNavArchetype({ ...courseDesign, ...lessonDesign });
+	const candidate = resolveDesignNavArchetype({ ...courseDesign, ...lessonDesign }, "sidebar");
 	if (candidate === course || (candidate !== "steps" && course !== "steps")) return undefined;
-	return { keys, courseValue: candidate === "steps" ? "steps" : "sidebar" };
+	if (candidate === "steps") return { keys, reason: "lessonSteps" };
+	return {
+		keys,
+		reason:
+			resolveDesignNavArchetype(courseDesign, "sidebar") === "steps"
+				? "courseSteps"
+				: "defaultSteps",
+	};
 }
 
 export function navArchetypeSuppressesNav(value: unknown): boolean {

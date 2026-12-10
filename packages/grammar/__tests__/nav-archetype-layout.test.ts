@@ -75,6 +75,20 @@ describe("resolveDesignNavArchetype", () => {
 	])("resolves %j to %s", (design, expected) => {
 		expect(resolveDesignNavArchetype(design)).toBe(expected);
 	});
+
+	it.each([
+		[{}, "steps", "sidebar"],
+		[{ navArchetype: "custom" }, "steps", "sidebar"],
+		[{ navArchetype: "typo" }, "steps", "sidebar"],
+		[{ navLayout: null }, "steps", "sidebar"],
+		[{ navArchetype: "typo", navLayout: "bottomBar" }, "sidebar", "sidebar"],
+		[{ navArchetype: "custom", navLayout: "bottomBar" }, "bottomBar", "bottomBar"],
+		[{ navArchetype: "custom", navArchetypeBase: "typo", navLayout: "none" }, "sidebar", "sidebar"],
+		[{ navArchetype: "bottomBar", navLayout: "none" }, "bottomBar", "bottomBar"],
+	])("resolves %j to %s by default and %s with the sidebar fallback", (design, steps, sidebar) => {
+		expect(resolveDesignNavArchetype(design)).toBe(steps);
+		expect(resolveDesignNavArchetype(design, "sidebar")).toBe(sidebar);
+	});
 });
 
 describe("navArchetypeSuppressesNav", () => {

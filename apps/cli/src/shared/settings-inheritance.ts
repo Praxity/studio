@@ -7,6 +7,7 @@ import {
 	mergeTypography,
 	normalizeDeckDesign,
 	normalizeTypography,
+	resolveDesignNavArchetype,
 } from "@praxity/grammar";
 import { createTranslator } from "use-intl/core";
 import type { CourseManifest } from "./course-manifest";
@@ -74,6 +75,12 @@ export function resolveDesignSettings(
 	}
 	const typography = mergeTypography(course.design?.typography, lessonDesign.typography);
 	if (typography) design.typography = typography;
+	if (
+		course.moduleDeck !== true &&
+		resolveDesignNavArchetype(course.design) !== "steps" &&
+		resolveDesignNavArchetype(design) !== resolveDesignNavArchetype(design, "sidebar")
+	)
+		design.navLayout = "sidebar";
 
 	const t = createTranslator({
 		locale: locale === "fr" ? "fr" : "en",
@@ -94,7 +101,7 @@ export function resolveDesignSettings(
 						{
 							code: "ignored-lesson-layout-setting",
 							path: `design.${ignoredLayout.keys[0]}`,
-							courseValue: ignoredLayout.courseValue,
+							reason: ignoredLayout.reason,
 						} satisfies DesignSettingWarning,
 					]
 				: []),
@@ -104,7 +111,7 @@ export function resolveDesignSettings(
 			message: t(`rules.${warning.code}.description`, {
 				path: warning.path,
 				...("pairing" in warning ? { pairing: warning.pairing } : {}),
-				...("courseValue" in warning ? { courseValue: warning.courseValue } : {}),
+				...("reason" in warning ? { reason: warning.reason } : {}),
 			}),
 		})),
 	);

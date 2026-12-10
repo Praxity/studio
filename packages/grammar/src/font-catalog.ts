@@ -1,3 +1,4 @@
+import type { IgnoredLessonLayoutReason } from "./nav-archetype-layout.ts";
 import type {
 	FontDisplay,
 	FontRoleTypography,
@@ -174,7 +175,7 @@ export type DesignSettingWarning =
 	| {
 			code: "ignored-lesson-layout-setting";
 			path: "design.navArchetype" | "design.navArchetypeBase" | "design.navLayout";
-			courseValue: "steps" | "sidebar";
+			reason: IgnoredLessonLayoutReason;
 	  };
 
 export function getDesignSettingWarnings(
