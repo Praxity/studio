@@ -175,10 +175,14 @@ function adaptComparisonSequence(
 		if (isSliderComparison(block) && isImageBlock(firstImage) && isImageBlock(secondImage)) {
 			const beforeData = (firstImage.data ?? {}) as DataRecord;
 			const afterData = (secondImage.data ?? {}) as DataRecord;
+			const { hide, visible } = block.data as DataRecord;
 			const adaptedComparison: PraxityBlock = {
 				id: block.id,
+				...(block.name !== undefined ? { name: block.name } : {}),
 				type: "imageComparison",
 				data: {
+					...(hide !== undefined ? { hide } : {}),
+					...(visible !== undefined ? { visible } : {}),
 					display: "slider",
 					...(typeof beforeData.caption === "string" ? { beforeCaption: beforeData.caption } : {}),
 					...(typeof afterData.caption === "string" ? { afterCaption: afterData.caption } : {}),

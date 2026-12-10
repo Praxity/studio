@@ -357,6 +357,65 @@ describe("reading forms for containers", () => {
 		expect(reading).not.toMatch(/tabindex|data-orientation="horizontal"/);
 	});
 
+	it("passes the reading form to the children of every container", () => {
+		const twoTabs = (id: string) =>
+			block(id, "tabs", {
+				items: [
+					{ id: `${id}-1`, label: `${id} first`, children: [text(`${id}-1-text`, `${id} one`)] },
+					{ id: `${id}-2`, label: `${id} second`, children: [text(`${id}-2-text`, `${id} two`)] },
+				],
+			});
+		const code = (id: string) => block(id, "code", { language: "javascript", code: `${id}();` });
+		const clip = (id: string) =>
+			block(id, "video", { src: "clip.mp4", title: `${id} clip`, autoplay: true });
+		const containers = [
+			block("cols", "columns", {
+				items: [
+					{ id: "l", children: [twoTabs("columnTabs")] },
+					{ id: "r", children: [clip("columnVideo")] },
+				],
+			}),
+			block("seq", "sequence", {
+				items: [{ id: "s1", label: "Stop", children: [code("sequenceCode")] }],
+			}),
+			block("acc", "accordion", {
+				items: [{ id: "a1", label: "Open", children: [twoTabs("accordionTabs")] }],
+			}),
+			block("cards", "card", {
+				title: "Ladder cards",
+				media: "inset",
+				items: [
+					{
+						id: "c1",
+						label: "Ladder rule",
+						front: [
+							block("lead", "image", { src: "https://example.com/ladder.png", alt: "Ladder" }),
+							code("frontCode"),
+						],
+						back: [twoTabs("backTabs")],
+					},
+					{ id: "c2", label: "Second card", front: [clip("frontVideo")] },
+				],
+			}),
+		];
+		const ordinary = renderBlocks(containers, false);
+		const reading = renderBlocks(containers, true);
+		const shown = visibleText(reading);
+		for (const id of ["columnTabs", "accordionTabs", "backTabs"]) {
+			expect(ordinary).toContain(`${id} two`);
+			expect(shown).toContain(`${id} first ${id} one ${id} second ${id} two`);
+		}
+		for (const id of ["sequenceCode", "frontCode"]) expect(shown).toContain(`${id} ( ) ;`);
+		for (const id of ["columnVideo", "frontVideo"]) expect(shown).toContain(`${id} clip`);
+		expect(reading).toMatch(/<h2[^>]*>Ladder cards<\/h2>/);
+		expect(reading).toMatch(/class="praxity-card-media"[^>]*><div id="block-lead"[^>]*><figure/);
+		expect(reading).toContain('alt="Ladder"');
+		for (const control of ['role="tab"', "data-code-copy", " autoplay", "data-focus-row"])
+			expect(ordinary).toContain(control);
+		expect(reading).not.toMatch(CONTROLS);
+		expect(reading).not.toMatch(/data-code-copy|data-focus-row|data-block-id/);
+	});
+
 	it("shows the graphic with its pins numbered and their text as a list", () => {
 		const graphic = block("graphic", "labeledGraphic", {
 			imageSrc: "https://example.com/valve.png",
@@ -391,8 +450,17 @@ describe("reading forms for media", () => {
 		const reading = renderBlocks([video], true);
 		expect(reading).toMatch(/<video controls preload="metadata"/);
 		expect(visibleText(reading)).toBe(
-			"Lockout walkthrough Filmed at the north site. View transcript Narrator: Check the gauge.",
+			"Lockout walkthrough Open Lockout walkthrough , (opens in a new tab) https://example.com/clip.mp4 Filmed at the north site. Transcript Narrator: Check the gauge.",
 		);
+		expect(reading).toMatch(
+			/<a href="https:\/\/example\.com\/clip\.mp4"[^>]*>Open Lockout walkthrough/,
+		);
+		const local = renderBlocks(
+			[block("local", "video", { src: "media/clip.mp4", title: "Local" })],
+			true,
+		);
+		expect(local).toMatch(/<video controls/);
+		expect(local).not.toContain("<a ");
 		expect(reading).not.toMatch(CONTROLS);
 		expect(reading).not.toContain("data-disclosure");
 	});
@@ -407,6 +475,7 @@ describe("reading forms for media", () => {
 		);
 		expect(reading).toMatch(/<a href="https:\/\/www\.youtube[^"]*abc123"[^>]*>Open Demo/);
 		expect(reading).toMatch(/<a href="https:\/\/www\.youtube[^"]*xyz789"[^>]*>Open Tour/);
+		expect(reading).toContain('<h3 class="praxity-block-title">Tour</h3>');
 		expect(reading).not.toMatch(CONTROLS);
 		expect(reading).not.toContain("data-embed");
 	});
@@ -417,18 +486,30 @@ describe("reading forms for media", () => {
 				block("audio", "audio", {
 					src: "https://example.com/brief.mp3",
 					title: "Shift briefing",
+					transcript: "<p>Lead: Start at the gate.</p>",
 					autoplay: true,
 				}),
 			],
 			true,
 		);
 		expect(reading).toMatch(/<audio controls preload="metadata"/);
-		expect(reading).toContain("Shift briefing");
+		expect(visibleText(reading)).toBe(
+			"Shift briefing Open Shift briefing , (opens in a new tab) https://example.com/brief.mp3 Transcript Lead: Start at the gate.",
+		);
+		expect(reading).toMatch(
+			/<a href="https:\/\/example\.com\/brief\.mp3"[^>]*>Open Shift briefing/,
+		);
 		expect(reading).not.toMatch(CONTROLS);
 		expect(reading).not.toContain("data-audio-player");
+		const local = renderBlocks(
+			[block("local", "audio", { src: "media/brief.mp3", title: "Local", transcript: "Text" })],
+			true,
+		);
+		expect(local).toMatch(/<audio controls/);
+		expect(local).not.toContain("<a ");
 	});
 
-	it("keeps a page button's label as text and runs nothing", () => {
+	it("keeps a page button's label as text, runs nothing and keeps a link button's link", () => {
 		const reading = renderBlocks(
 			[
 				block("go", "button", {
@@ -436,10 +517,12 @@ describe("reading forms for media", () => {
 					action: "goToPage",
 					targetPageId: "p9",
 				}),
+				block("form", "button", { text: "Open the form", href: "https://example.com/form" }),
 			],
 			true,
 		);
-		expect(visibleText(reading)).toBe("Review the checklist");
+		expect(visibleText(reading)).toBe("Review the checklist Open the form");
+		expect(reading).toMatch(/<a href="https:\/\/example\.com\/form"[^>]*>Open the form<\/a>/);
 		expect(reading).not.toMatch(/<button|data-action|data-target-page/);
 	});
 
@@ -459,6 +542,27 @@ describe("reading forms for media", () => {
 		expect(reading).toContain('alt="Bench after"');
 		expect(visibleText(reading)).toBe("Messy Tools on the floor Sorted Tools on the wall");
 		expect(reading).not.toMatch(CONTROLS);
+	});
+
+	it.each([
+		["a rule shows only after a correct choice", "hide"],
+		["a condition shows only after three attempts", 'visible="attempts >= 3"'],
+	])("leaves out a comparison %s", (_case, visibility) => {
+		const source = [
+			"# Comparisons",
+			"::: choice Pick a step {name=pick}\n(x) Maple\n( ) Oak\n:::",
+			'::: rule\nif: block:pick.result is "correct"\nthen: show @followup\n:::',
+			`::: comparison {layout=slider ${visibility} name=followup}\n:: Private first label\n![First image](/assets/before.jpg)\n:: Private second label\n![Second image](/assets/after.jpg)\n:::`,
+			"",
+		].join("\n\n");
+		expect(sourcePage(source).blocks.find((block) => block.type === "imageComparison")?.name).toBe(
+			"followup",
+		);
+		const reading = renderSource(source, true);
+		expect(reading).not.toMatch(/before\.jpg|after\.jpg|First image|Second image|Private/);
+		const ordinary = renderSource(source, false);
+		expect(ordinary).toMatch(/<div [^>]*data-block-type="imageComparison"[^>]* hidden>/);
+		expect(ordinary).toContain('alt="First image"');
 	});
 
 	it("shows a chart's values as a visible table", () => {
@@ -548,6 +652,58 @@ describe("pending reading forms", () => {
 		}),
 	)("%s renders nothing", (_key, block) => {
 		expect(renderBlockHtml(block, { reading: true })).toBe("");
+	});
+});
+
+function catalogBlock(keyword: string, type: string): PraxityBlock {
+	const found = sourcePage(catalogStarter(keyword)).blocks.find((block) => block.type === type);
+	if (!found) throw new Error(`Catalog starter "${keyword}" has no ${type} block.`);
+	return found;
+}
+
+const READY_FAMILIES: ReadonlyArray<readonly [string, () => PraxityBlock, string | RegExp]> = [
+	["text", () => catalogBlock("text", "text"), "Write your content here."],
+	["heading", () => catalogBlock("heading", "heading"), "Section title"],
+	["note", () => catalogBlock("note", "note"), "Important information for learners."],
+	["quote", () => catalogBlock("quote", "quote"), "A meaningful quote goes here. Author Name"],
+	["dialogue", () => catalogBlock("dialogue", "dialogue"), "Start with the goal"],
+	["divider", () => catalogBlock("divider", "divider"), /<hr/],
+	["code", () => catalogBlock("code", "code"), "console . log"],
+	["equation", () => catalogBlock("equation", "equation"), "E = mc^2"],
+	["table", () => catalogBlock("data-table", "table"), "Row 2 C"],
+	["stats", () => catalogBlock("stats", "stats"), "41% Describe what the statistic means."],
+	["image", () => catalogBlock("image", "image"), /<img /],
+	[
+		"heroCover",
+		() => block("hero", "heroCover", { title: "Working at height", subtitle: "Module 2" }),
+		"Working at height Module 2",
+	],
+	[
+		"document",
+		() => block("doc", "document", { url: "https://example.com/sds.pdf", title: "Data sheet" }),
+		"Data sheet",
+	],
+	[
+		"resourceEntry",
+		() =>
+			block("res", "resourceEntry", {
+				includeInResourcesPage: true,
+				resourceType: "link",
+				url: "https://example.com/sds",
+				title: "Supplier sheet",
+			}),
+		"Supplier sheet",
+	],
+];
+
+describe("ready reading forms", () => {
+	it.each(READY_FAMILIES)("%s keeps its authored content", (family, fixture, expected) => {
+		const source = fixture();
+		expect(source.type).toBe(family);
+		const reading = renderBlockHtml(source, { reading: true });
+		expect(reading).not.toBe("");
+		if (typeof expected === "string") expect(visibleText(reading)).toContain(expected);
+		else expect(reading).toMatch(expected);
 	});
 });
 

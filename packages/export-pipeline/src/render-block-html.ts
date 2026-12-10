@@ -125,6 +125,7 @@ export type RenderBlockHtmlStrings = Pick<
 	| "documentDownload"
 	| "resourceOpenLink"
 	| "viewTranscript"
+	| "transcript"
 	| "opensInNewTab"
 	| "buttonLabel"
 	| "sectionLabel"
@@ -229,6 +230,7 @@ const DEFAULT_RENDER_STRINGS: RenderBlockHtmlStrings = {
 	documentDownload: "Download",
 	resourceOpenLink: "Open link",
 	viewTranscript: "View transcript",
+	transcript: getStrings("en").transcript,
 	opensInNewTab: getStrings("en").opensInNewTab,
 	buttonLabel: "Button",
 	sectionLabel: "Section {index}",
@@ -604,7 +606,12 @@ function renderVideo(
 ): string {
 	const data = block.data as Record<string, unknown>;
 	const source = resolveVideoSrc(data);
-	const transcript = renderTranscript(data.transcript, block.id, strings.viewTranscript, !reading);
+	const transcript = renderTranscript(
+		data.transcript,
+		block.id,
+		reading ? strings.transcript : strings.viewTranscript,
+		!reading,
+	);
 	if (!source) return transcript;
 	const titleFallback = strings.videoLabel || DEFAULT_RENDER_STRINGS.videoLabel;
 	const title = renderInlineField(data, "title");
@@ -638,7 +645,7 @@ function renderVideo(
 		source.kind === "direct"
 			? `<video controls preload="${autoplay ? "auto" : "metadata"}" playsinline width="1280" height="720" aria-label="${escapeHtml(frameTitle)}"${autoplay ? " autoplay" : ""}${poster && poster !== "#" ? ` poster="${escapeHtml(poster)}"` : ""}${clipAttrs}><source src="${escapeHtml(source.src)}" />${tracks}</video>`
 			: `<iframe data-embed-src="${escapeHtml(embedSrc)}" hidden${facade ? ` srcdoc="${escapeHtml(facade)}"` : ""} title="${escapeHtml(frameTitle)}" width="1280" height="720" loading="${autoplay ? "eager" : "lazy"}" sandbox="allow-scripts allow-same-origin allow-presentation" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen${isVimeoEmbed(embedSrc) ? ` data-media-provider="vimeo"${clipAttrs}` : ""}></iframe>`;
-	return `<div class="praxity-video">${title ? `<h3 class="praxity-block-title">${title}</h3>` : ""}${source.kind === "embed" ? (reading ? renderMediaLink(source.src, frameTitle, strings, true) : `<div class="praxity-media-frame">${media}${renderMediaLink(source.src, frameTitle, strings)}</div>`) : media}${caption ? `<p class="praxity-block-caption">${caption}</p>` : ""}${transcript}</div>`;
+	return `<div class="praxity-video">${title ? `<h3 class="praxity-block-title">${title}</h3>` : ""}${source.kind === "embed" ? (reading ? renderMediaLink(source.src, frameTitle, strings, true) : `<div class="praxity-media-frame">${media}${renderMediaLink(source.src, frameTitle, strings)}</div>`) : `${media}${reading && isHttpsUrl(source.src) ? renderMediaLink(source.src, frameTitle, strings, true) : ""}`}${caption ? `<p class="praxity-block-caption">${caption}</p>` : ""}${transcript}</div>`;
 }
 
 function renderAudio(
@@ -651,13 +658,21 @@ function renderAudio(
 	const title = renderInlineField(data, "title");
 	const label = htmlToPlainText(title) || strings.audioLabel;
 	const caption = data.captionEnabled === false ? "" : renderInlineField(data, "caption");
-	const transcript = renderTranscript(data.transcript, block.id, strings.viewTranscript, !reading);
+	const transcript = renderTranscript(
+		data.transcript,
+		block.id,
+		reading ? strings.transcript : strings.viewTranscript,
+		!reading,
+	);
 	const autoplay = !reading && data.autoplay === true;
 	const tracks = renderCaptionTracks(data.captionTracks);
 	const external = isHttpsUrl(src);
-	const download = transcript
-		? ""
-		: `<a href="${escapeHtml(src)}"${external ? ' target="_blank" rel="noopener noreferrer"' : " download"} class="praxity-audio-download">${escapeHtml(strings.documentDownload)}${external ? externalLinkIndicatorHtml(strings.opensInNewTab) : ""}</a>`;
+	const download =
+		reading && external
+			? renderMediaLink(src, label, strings, true)
+			: transcript
+				? ""
+				: `<a href="${escapeHtml(src)}"${external ? ' target="_blank" rel="noopener noreferrer"' : " download"} class="praxity-audio-download">${escapeHtml(strings.documentDownload)}${external ? externalLinkIndicatorHtml(strings.opensInNewTab) : ""}</a>`;
 	return `<div class="praxity-audio-card">${title ? `<h3 class="praxity-block-title">${title}</h3>` : ""}<div class="praxity-audio-controls">${reading ? "" : `<div data-audio-player data-audio-src="${escapeHtml(src)}" data-audio-title="${escapeHtml(label)}">`}<audio controls preload="${autoplay ? "auto" : "metadata"}" class="praxity-audio-player" aria-label="${escapeHtml(label)}"${autoplay ? " autoplay" : ""}><source src="${escapeHtml(src)}" />${tracks}</audio>${reading ? "" : "</div>"}${download}</div>${caption ? `<p class="praxity-block-caption">${caption}</p>` : ""}${transcript}</div>`;
 }
 
