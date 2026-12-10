@@ -477,11 +477,7 @@ function renderComparisonImage(image: PublishedComparisonImage, className: strin
 	return `<img class="${className}" src="${escapeHtml(src)}" alt="${escapeHtml(readAltText(image))}"${sizeAttrs} loading="${loading}"${image?.fetchPriority === "high" ? ' fetchpriority="high"' : ""} draggable="false" />`;
 }
 
-function renderImageComparison(
-	block: PraxityBlock,
-	strings: RenderBlockHtmlStrings,
-	reading = false,
-): string {
+function renderImageComparison(block: PraxityBlock, strings: RenderBlockHtmlStrings): string {
 	const data = block.data as unknown as ImageComparisonBlockData;
 	if (!data.beforeImage?.src || !data.afterImage?.src) {
 		return `<p class="praxity-text-light">${escapeHtml(strings.uploadComparisonImages)}</p>`;
@@ -493,7 +489,7 @@ function renderImageComparison(
 	const beforeImage = data.beforeImage as PublishedComparisonImage;
 	const afterImage = data.afterImage as PublishedComparisonImage;
 
-	if (data.display !== "slider" || reading) {
+	if (data.display !== "slider") {
 		return `<figure class="praxity-image-comparison praxity-figure-reset"><div class="praxity-image-comparison-grid"><div class="praxity-image-comparison-item"><p class="praxity-image-comparison-label">${escapeHtml(beforeLabel)}</p>${renderComparisonImage(beforeImage, "praxity-image-comparison-image")}${beforeCaption ? `<p class="praxity-block-caption praxity-image-comparison-caption">${escapeHtml(beforeCaption)}</p>` : ""}</div><div class="praxity-image-comparison-item"><p class="praxity-image-comparison-label">${escapeHtml(afterLabel)}</p>${renderComparisonImage(afterImage, "praxity-image-comparison-image")}${afterCaption ? `<p class="praxity-block-caption praxity-image-comparison-caption">${escapeHtml(afterCaption)}</p>` : ""}</div></div></figure>`;
 	}
 
@@ -645,7 +641,7 @@ function renderVideo(
 		source.kind === "direct"
 			? `<video controls preload="${autoplay ? "auto" : "metadata"}" playsinline width="1280" height="720" aria-label="${escapeHtml(frameTitle)}"${autoplay ? " autoplay" : ""}${poster && poster !== "#" ? ` poster="${escapeHtml(poster)}"` : ""}${clipAttrs}><source src="${escapeHtml(source.src)}" />${tracks}</video>`
 			: `<iframe data-embed-src="${escapeHtml(embedSrc)}" hidden${facade ? ` srcdoc="${escapeHtml(facade)}"` : ""} title="${escapeHtml(frameTitle)}" width="1280" height="720" loading="${autoplay ? "eager" : "lazy"}" sandbox="allow-scripts allow-same-origin allow-presentation" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen${isVimeoEmbed(embedSrc) ? ` data-media-provider="vimeo"${clipAttrs}` : ""}></iframe>`;
-	return `<div class="praxity-video">${title ? `<h3 class="praxity-block-title">${title}</h3>` : ""}${source.kind === "embed" ? (reading ? renderMediaLink(source.src, frameTitle, strings, true) : `<div class="praxity-media-frame">${media}${renderMediaLink(source.src, frameTitle, strings)}</div>`) : `${media}${reading && isHttpsUrl(source.src) ? renderMediaLink(source.src, frameTitle, strings, true) : ""}`}${caption ? `<p class="praxity-block-caption">${caption}</p>` : ""}${transcript}</div>`;
+	return `<div class="praxity-video">${title ? `<h3 class="praxity-block-title">${title}</h3>` : ""}${source.kind === "embed" ? (reading ? renderMediaLink(source.src, frameTitle, strings, true) : `<div class="praxity-media-frame">${media}${renderMediaLink(source.src, frameTitle, strings)}</div>`) : `${media}${reading && isWebUrl(source.src) ? renderMediaLink(source.src, frameTitle, strings, true) : ""}`}${caption ? `<p class="praxity-block-caption">${caption}</p>` : ""}${transcript}</div>`;
 }
 
 function renderAudio(
@@ -668,7 +664,7 @@ function renderAudio(
 	const tracks = renderCaptionTracks(data.captionTracks);
 	const external = isHttpsUrl(src);
 	const download =
-		reading && external
+		reading && isWebUrl(src)
 			? renderMediaLink(src, label, strings, true)
 			: transcript
 				? ""
@@ -1208,6 +1204,14 @@ function renderResourceEntry(block: PraxityBlock, strings: RenderBlockHtmlString
 	const isLink = data.resourceType === "link";
 	const action = isLink ? strings.resourceOpenLink : strings.documentDownload;
 	return `<div class="praxity-resource-entry"><div class="praxity-resource-content"><span class="praxity-resource-title">${title}</span>${description ? `<span class="praxity-resource-description">${description}</span>` : ""}</div>${href ? `<a href="${escapeHtml(href)}" class="praxity-resource-action"${isLink ? ' target="_blank" rel="noopener noreferrer"' : data.resourceType === "file" ? ` download="${escapeHtml(data.title)}"` : ""}>${escapeHtml(action)}${fileLabel ? ` (${escapeHtml(fileLabel)})` : ""}${accessibleTitle ? `<span class="praxity-sr-only">: ${escapeHtml(accessibleTitle)}</span>` : ""}${isLink ? externalLinkIndicatorHtml(strings.opensInNewTab) : ""}</a>` : ""}</div>`;
+}
+
+function isWebUrl(value: string): boolean {
+	try {
+		return ["http:", "https:"].includes(new URL(value).protocol);
+	} catch {
+		return false;
+	}
 }
 
 function isHttpsUrl(value: string): boolean {
@@ -2072,7 +2076,7 @@ function renderSemanticContent(
 		case "image":
 			return renderImage(block, imageFloat);
 		case "imageComparison":
-			return renderImageComparison(block, strings, reading);
+			return renderImageComparison(block, strings);
 		case "heroCover":
 			return renderHeroCover(block);
 		case "video":

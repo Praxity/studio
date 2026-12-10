@@ -10,7 +10,8 @@ export type ReadingTreatment =
 	| "nested"
 	| "question"
 	| "response"
-	| "practice";
+	| "practice"
+	| "pending";
 
 type AssessmentResponseKind = AssessmentBlockData["response"]["type"];
 
@@ -33,7 +34,7 @@ export const BLOCK_READING_TREATMENT = {
 	audio: "media",
 	embed: "media",
 	button: "media",
-	imageComparison: "media",
+	imageComparison: "pending",
 	chart: "media",
 	columns: "nested",
 	sequence: "nested",

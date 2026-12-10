@@ -416,6 +416,30 @@ describe("reading forms for containers", () => {
 		expect(reading).not.toMatch(/data-code-copy|data-focus-row|data-block-id/);
 	});
 
+	it("renders nothing for a comparison inside a container", () => {
+		const columns = block("cols", "columns", {
+			items: [
+				{ id: "l", children: [text("bench", "Tidy the bench.")] },
+				{
+					id: "r",
+					children: [
+						block("cmp", "imageComparison", {
+							display: "slider",
+							beforeImage: { src: "https://example.com/before.png", alt: "Bench before" },
+							afterImage: { src: "https://example.com/after.png", alt: "Bench after" },
+							beforeLabel: "Messy",
+							afterLabel: "Sorted",
+						}),
+					],
+				},
+			],
+		});
+		expect(renderBlocks([columns], false)).toContain('type="range"');
+		const reading = renderBlocks([columns], true);
+		expect(visibleText(reading)).toBe("Tidy the bench.");
+		expect(reading).not.toMatch(/before\.png|after\.png|Bench before|Bench after/);
+	});
+
 	it("shows the graphic with its pins numbered and their text as a list", () => {
 		const graphic = block("graphic", "labeledGraphic", {
 			imageSrc: "https://example.com/valve.png",
@@ -509,6 +533,45 @@ describe("reading forms for media", () => {
 		expect(local).not.toContain("<a ");
 	});
 
+	it("adds no media link to the ordinary page", () => {
+		const ordinary = renderBlocks(
+			[
+				block("video", "video", { src: "https://example.com/clip.mp4", title: "Walkthrough" }),
+				block("audio", "audio", { src: "https://example.com/brief.mp3", title: "Briefing" }),
+				block("told", "audio", {
+					src: "https://example.com/told.mp3",
+					title: "Told",
+					transcript: "Text",
+				}),
+			],
+			false,
+		);
+		expect(ordinary).not.toContain("praxity-media-fallback");
+		expect(ordinary).not.toMatch(/>Open (Walkthrough|Briefing|Told)/);
+		expect(ordinary.match(/praxity-audio-download/g)).toHaveLength(1);
+		expect(ordinary).toMatch(
+			/<a href="https:\/\/example\.com\/brief\.mp3"[^>]*class="praxity-audio-download"/,
+		);
+	});
+
+	it("links HTTP media and keeps a local audio file's download link", () => {
+		const reading = renderBlocks(
+			[
+				block("video", "video", { src: "http://example.com/clip.mp4", title: "Walkthrough" }),
+				block("audio", "audio", { src: "http://example.com/brief.mp3", title: "Briefing" }),
+				block("local", "audio", { src: "media/brief.mp3", title: "Local" }),
+			],
+			true,
+		);
+		expect(reading).toMatch(/<a href="http:\/\/example\.com\/clip\.mp4"[^>]*>Open Walkthrough/);
+		expect(reading).toMatch(/<a href="http:\/\/example\.com\/brief\.mp3"[^>]*>Open Briefing/);
+		expect(reading).toContain(
+			'<a href="media/brief.mp3" download class="praxity-audio-download">Download</a>',
+		);
+		expect(reading.match(/praxity-audio-download/g)).toHaveLength(1);
+		expect(reading).not.toMatch(CONTROLS);
+	});
+
 	it("keeps a page button's label as text, runs nothing and keeps a link button's link", () => {
 		const reading = renderBlocks(
 			[
@@ -524,45 +587,6 @@ describe("reading forms for media", () => {
 		expect(visibleText(reading)).toBe("Review the checklist Open the form");
 		expect(reading).toMatch(/<a href="https:\/\/example\.com\/form"[^>]*>Open the form<\/a>/);
 		expect(reading).not.toMatch(/<button|data-action|data-target-page/);
-	});
-
-	it("shows both comparison images with labels and captions", () => {
-		const comparison = block("cmp", "imageComparison", {
-			display: "slider",
-			beforeImage: { src: "https://example.com/before.png", alt: "Bench before" },
-			afterImage: { src: "https://example.com/after.png", alt: "Bench after" },
-			beforeLabel: "Messy",
-			afterLabel: "Sorted",
-			beforeCaption: "Tools on the floor",
-			afterCaption: "Tools on the wall",
-		});
-		expect(renderBlocks([comparison], false)).toContain('type="range"');
-		const reading = renderBlocks([comparison], true);
-		expect(reading).toContain('alt="Bench before"');
-		expect(reading).toContain('alt="Bench after"');
-		expect(visibleText(reading)).toBe("Messy Tools on the floor Sorted Tools on the wall");
-		expect(reading).not.toMatch(CONTROLS);
-	});
-
-	it.each([
-		["a rule shows only after a correct choice", "hide"],
-		["a condition shows only after three attempts", 'visible="attempts >= 3"'],
-	])("leaves out a comparison %s", (_case, visibility) => {
-		const source = [
-			"# Comparisons",
-			"::: choice Pick a step {name=pick}\n(x) Maple\n( ) Oak\n:::",
-			'::: rule\nif: block:pick.result is "correct"\nthen: show @followup\n:::',
-			`::: comparison {layout=slider ${visibility} name=followup}\n:: Private first label\n![First image](/assets/before.jpg)\n:: Private second label\n![Second image](/assets/after.jpg)\n:::`,
-			"",
-		].join("\n\n");
-		expect(sourcePage(source).blocks.find((block) => block.type === "imageComparison")?.name).toBe(
-			"followup",
-		);
-		const reading = renderSource(source, true);
-		expect(reading).not.toMatch(/before\.jpg|after\.jpg|First image|Second image|Private/);
-		const ordinary = renderSource(source, false);
-		expect(ordinary).toMatch(/<div [^>]*data-block-type="imageComparison"[^>]* hidden>/);
-		expect(ordinary).toContain('alt="First image"');
 	});
 
 	it("shows a chart's values as a visible table", () => {
@@ -590,6 +614,7 @@ const PRACTICE_SOURCE = [
 ].join("\n\n");
 
 const PENDING_FAMILIES = [
+	"imageComparison",
 	"assessmentGroup",
 	"checklist",
 	"rating",
