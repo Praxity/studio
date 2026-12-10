@@ -2275,6 +2275,7 @@ describe("generateHtmlPage", () => {
 
 	it("keeps disabled nav features and unused slide styles out of static export", () => {
 		const html = renderPage({
+			navigationStyle: "sidebar",
 			navToggles: {
 				navHamburgerMenu: false,
 				navBottomArrows: false,
@@ -3905,14 +3906,24 @@ describe("nav placement and skip links", () => {
 	];
 
 	it("renders page-nav and embed-nav outside <main>", () => {
-		const html = renderPage({ totalPages: 3, pages, navToggles: STATIC_NAV_TOGGLES });
+		const html = renderPage({
+			navigationStyle: "sidebar",
+			totalPages: 3,
+			pages,
+			navToggles: STATIC_NAV_TOGGLES,
+		});
 		const mainEnd = html.indexOf("</main>");
 		expect(html.indexOf('id="praxity-page-nav-fallback"')).toBeGreaterThan(mainEnd);
 		expect(html.indexOf('id="praxity-embed-nav"')).toBeGreaterThan(mainEnd);
 	});
 
 	it("renders skip-to-nav link inside <main> when multi-page", () => {
-		const html = renderPage({ totalPages: 3, pages, navToggles: STATIC_NAV_TOGGLES });
+		const html = renderPage({
+			navigationStyle: "sidebar",
+			totalPages: 3,
+			pages,
+			navToggles: STATIC_NAV_TOGGLES,
+		});
 		const main = html.slice(html.indexOf('<main id="main-content"'), html.indexOf("</main>"));
 		expect(main).toContain('href="#praxity-page-nav-fallback"');
 		expect(main).toContain('href="#praxity-embed-nav"');
@@ -3950,8 +3961,8 @@ describe("nav archetype → body layout class", () => {
 		});
 	}
 
-	it("falls back to sidebar when no archetype is set", () => {
-		expect(renderPage()).toContain('<body class="praxity-layout-sidebar">');
+	it("falls back to steps when no archetype is set", () => {
+		expect(renderPage()).toContain('<body class="praxity-layout-sidebar praxity-layout-steps">');
 	});
 
 	it("renders ordinary slides through the native navigation island", () => {

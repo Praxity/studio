@@ -25,6 +25,7 @@ const minimalCourse: CourseExportInput = {
 	id: "test-course",
 	title: "Test Course",
 	sourceLocale: "en",
+	navigationStyle: "sidebar",
 	navToggles: { navTopBar: false, showA11yPill: false },
 	content: [
 		{

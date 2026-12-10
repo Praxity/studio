@@ -52,7 +52,7 @@ function render(index: number, overrides: Partial<CourseConfig> = {}) {
 
 describe("manifest module navigation", () => {
 	it("lists all modules in order and only the current module's nested pages", () => {
-		const doc = render(3);
+		const doc = render(3, { navigationStyle: "sidebar" });
 		const outline = doc.querySelector("[data-native-outline]");
 		assert(outline);
 		expect(
