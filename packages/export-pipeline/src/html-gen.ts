@@ -504,6 +504,7 @@ function renderBlockHtml(
 		enabledIslands?: ReadonlySet<IslandName>;
 		hiddenBlockIds?: ReadonlySet<string>;
 		answerKeys?: boolean;
+		reading?: boolean;
 	},
 ): string {
 	const layoutMode = options?.suppressLayoutMode
@@ -556,6 +557,7 @@ function renderBlockHtml(
 		selfCheckContextPending: options?.selfCheckContextPending,
 		strings,
 		answerKeys: options?.answerKeys,
+		reading: options?.reading,
 	});
 }
 
@@ -1075,6 +1077,7 @@ export function renderPageFragments(
 	nodeId?: string,
 	unresolvedNodes?: ReadonlyMap<string, UnresolvedNode>,
 	selfCheckContextPending = false,
+	reading = false,
 ): HtmlFragment[] {
 	assertPracticePublication([sourcePage], sourcePage.locale ?? config.sourceLocale);
 	config = { ...config, sourceLocale: sourcePage.locale ?? config.sourceLocale };
@@ -1106,7 +1109,7 @@ export function renderPageFragments(
 	const region = (id: string, html: string) => {
 		if (nodeId === undefined) fragments.push({ id: `region:${id}`, kind: "region", html });
 	};
-	const frame = nativeSlides ? slideFrame(config, page) : undefined;
+	const frame = nativeSlides && !reading ? slideFrame(config, page) : undefined;
 	if (frame) region(`slide-open:${sourcePage.id}`, frame.open);
 	const groupMemberLayouts = new Map<string, NonNullable<ReturnType<typeof getBlockLayoutMode>>>();
 	const groupMembers = new Map<
@@ -1217,13 +1220,14 @@ export function renderPageFragments(
 				}
 			: block;
 		const renderedBlock = renderBlockHtml(renderedNode, config.sourceLocale, localeStrings, {
+			reading,
 			lessonHeading:
 				page.isFirstPageOfLesson && page.data?.hideTitle !== true && block === pageTitleBlock
 					? { kicker: page.lessonKicker, time: page.lessonTime }
 					: undefined,
 			...blockContext,
 			selfCheckContextPending,
-			extraAttributes,
+			extraAttributes: reading ? [] : extraAttributes,
 			assessmentGroupMembers: groupBlockMembers.get(block.id),
 			suppressLayoutMode: framedContext,
 			inheritedLayoutMode: groupMemberLayouts.get(block.id),
@@ -1240,9 +1244,9 @@ export function renderPageFragments(
 			id: block.id,
 			kind: "node",
 			html: processMentionPlaceholders(renderedBlock, variables),
-			island: error ? undefined : getBlockIsland(block),
+			island: error || reading ? undefined : getBlockIsland(block),
 		});
-		const footer = groupFooters.get(block.id);
+		const footer = reading ? undefined : groupFooters.get(block.id);
 		if (footer) region(`group-footer:${footer.id}`, footer.html);
 	};
 	const renderFlow = (blocks: PraxityBlock[]) => {
