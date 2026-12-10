@@ -321,6 +321,42 @@ describe("reading forms for containers", () => {
 		expect(footnoteList(renderSource(source, false))).toEqual(["Tab note", "Hidden tab note"]);
 	});
 
+	it("leaves out an item that starts hidden, with its label, contents and sources", () => {
+		const source = [
+			"# Reading",
+			"::: choice Choose one {name=pick}\n(x) Maple\n( ) Oak\n:::",
+			'::: rule\nif: block:pick.result is "correct"\nthen: show @detail\n:::',
+			"::: tabs",
+			":: Public label",
+			"Public body @source{Public note}.",
+			":: Private label {hide name=detail}",
+			"Private body @source{Private note}.",
+			":::",
+			"::: accordion",
+			":: Open step",
+			"Open body",
+			':: Later step {visible="attempts >= 3"}',
+			"Later body",
+			":::",
+			"::: cards",
+			":: Card front",
+			"Front text",
+			"::: back {hide}",
+			"Back answer",
+			":::",
+			":::",
+			"",
+		].join("\n\n");
+		const ordinary = renderSource(source, false);
+		expect(ordinary).toMatch(/Private label[\s\S]*Private body[\s\S]*Later body[\s\S]*Back answer/);
+		const reading = renderSource(source, true);
+		expect(visibleText(reading)).toBe(
+			"Reading Public label Public body Footnote [1] . Open step Open body Card front Front text Public note",
+		);
+		expect(reading).not.toMatch(/Private|Later|Back answer/);
+		expect(footnoteList(reading)).toEqual(["Public note"]);
+	});
+
 	it("expands accordions, columns and sequences in reading order", () => {
 		const reading = renderBlocks(
 			[
@@ -438,6 +474,33 @@ describe("reading forms for containers", () => {
 		const reading = renderBlocks([columns], true);
 		expect(visibleText(reading)).toBe("Tidy the bench.");
 		expect(reading).not.toMatch(/before\.png|after\.png|Bench before|Bench after/);
+	});
+
+	it("renders nothing for an authored comparison, whatever its layout or place", () => {
+		const source = [
+			"# Comparisons",
+			"::: tabs",
+			":: Bench",
+			"Tidy the bench.",
+			"::: comparison {layout=slider}",
+			":: Messy",
+			"![Bench before](https://example.com/before.png)",
+			":: Sorted",
+			"![Bench after](https://example.com/after.png)",
+			":::",
+			":::",
+			"::: comparison {layout=side-by-side}",
+			":: Old way",
+			"Sweep at the end of the week.",
+			":: New way",
+			"Sweep at the end of each shift.",
+			":::",
+			"",
+		].join("\n\n");
+		expect(renderSource(source, false)).toMatch(/before\.png[\s\S]*Sweep at the end of the week/);
+		const reading = renderSource(source, true);
+		expect(visibleText(reading)).toBe("Comparisons Bench Tidy the bench.");
+		expect(reading).not.toMatch(/before\.png|after\.png|Messy|Sorted|Old way|Sweep/);
 	});
 
 	it("shows the graphic with its pins numbered and their text as a list", () => {
