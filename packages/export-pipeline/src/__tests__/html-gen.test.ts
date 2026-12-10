@@ -3962,7 +3962,9 @@ describe("nav archetype → body layout class", () => {
 	}
 
 	it("falls back to steps when no archetype is set", () => {
-		expect(renderPage()).toContain('<body class="praxity-layout-sidebar praxity-layout-steps">');
+		const html = renderPage();
+		expect(html).toContain('<body class="praxity-layout-sidebar praxity-layout-steps">');
+		expect(parseConfigFromHtml(html).navigationStyle).toBe("steps");
 	});
 
 	it("renders ordinary slides through the native navigation island", () => {
