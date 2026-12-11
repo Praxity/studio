@@ -158,9 +158,9 @@ function renderDeckReadingScript(
 	return `${html}${attribution ? `<p class="deck-script-quote-attribution">${escapeHtml(attribution)}</p>` : ""}`;
 }
 
-import { courseHtmlFiles, courseRedirects } from "./course-files.ts";
+import { courseOutputFiles, courseRedirects } from "./course-files.ts";
 import { generateResourcesPageHtml } from "./resources-page.ts";
-import { type CourseFiles, REVIEWER_NOTES_SLOT } from "./reviewer-notes.ts";
+import { type CourseFiles, type ImageSources, REVIEWER_NOTES_SLOT } from "./reviewer-notes.ts";
 import {
 	getBlockIsland,
 	type IslandName,
@@ -225,6 +225,8 @@ export interface CourseConfig {
 	courseHomeUrl?: string;
 	reviewMode?: boolean;
 	documentSlugs?: readonly string[];
+	copiedFiles?: readonly string[];
+	reviewerImageSources?: ImageSources;
 	deckDesign?: DeckDesign;
 	moduleDeck?: ModuleDeckOptions;
 	id: string;
@@ -2613,7 +2615,11 @@ export function prepareHtmlCourse(
 	}
 	const courseFiles: CourseFiles | undefined = config.documentSlugs && {
 		pageIds: new Set(slugMap.keys()),
-		files: courseHtmlFiles(config.documentSlugs, courseRedirects(config.pages, slugMap, deckPages)),
+		files: courseOutputFiles(
+			config.documentSlugs,
+			courseRedirects(config.pages, slugMap, deckPages),
+			config.copiedFiles ?? [],
+		),
 	};
 	return {
 		config,

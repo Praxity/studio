@@ -356,6 +356,7 @@ function renderDocumentFrame(
 			pages.flatMap((page) => page.blocks),
 			prepared.courseFiles,
 			pages[0]?.locale ?? prepared.config.sourceLocale,
+			prepared.config.reviewerImageSources,
 		);
 		html = html.replace(REVIEWER_NOTES_SLOT, () => notes);
 		shell = shell.replace(REVIEWER_NOTES_SLOT, () => notes);

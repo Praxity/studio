@@ -20,13 +20,15 @@ export function courseRedirects(
 	});
 }
 
-export function courseHtmlFiles(
+export function courseOutputFiles(
 	documentSlugs: readonly string[],
 	redirects: readonly CourseRedirect[],
+	copiedFiles: readonly string[],
 ): Set<string> {
 	return new Set([
 		"index.html",
 		...documentSlugs.map((slug) => `${slug}.html`),
 		...redirects.map((redirect) => `${redirect.slug}.html`),
+		...copiedFiles,
 	]);
 }

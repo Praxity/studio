@@ -174,6 +174,26 @@ it("writes French notes for a French course", async () => {
 	]);
 });
 
+it("names a placeholder link that is a card's title", async () => {
+	const notes = await reviewNotes(
+		[
+			{
+				id: "practice",
+				title: "Pratique",
+				blocks: blocksOf(
+					["::: cards", "", ":: [Semis](#)", "Arrosez.", "", ":: Automne", "Récoltez.", ":::"].join(
+						"\n",
+					),
+				),
+			},
+		],
+		{ locale: "fr-CA" },
+	);
+	expect(notes.map((note) => note.text)).toEqual([
+		"Le lien « Semis » mène à « # », une adresse d’exemple.",
+	]);
+});
+
 it("records the Guided slide that holds each note", async () => {
 	const notes = await reviewNotes(
 		[

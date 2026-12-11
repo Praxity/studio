@@ -16,6 +16,8 @@ export interface CourseFiles {
 	files: ReadonlySet<string>;
 }
 
+export type ImageSources = ReadonlyMap<string, unknown>;
+
 type LinkProblem = "empty" | "placeholder" | "missingPage" | "missingTarget";
 
 const EN_LINK = (text: string) => (text ? `Link “${text}”` : "A link with no text");
@@ -48,13 +50,14 @@ const STRINGS = {
 	},
 };
 
+const imageKey = (block: PraxityBlock, location: string) => `${block.id}\n${location}`;
+
 const RESERVED_HOST = /(?:^|\.)(?:example\.(?:com|org|net)|example|invalid|test)$/i;
 const SCHEME = /^([a-z][a-z\d+.-]*):/i;
 const COURSE_HOST = "course.invalid";
 const COURSE_DIR = "/praxity-course-root/";
 const LINK_SCOPE = ".praxity-resources-page, .praxity-glossary-page";
-const HIDDEN_TEXT =
-	'.praxity-sr-only, [hidden], [aria-hidden="true"], template, script, style, .inline-tooltip-fallback';
+const HIDDEN_TEXT = ".praxity-sr-only, [hidden], template, script, style";
 function short(text: string): string {
 	const characters = Array.from(text);
 	return characters.length > 60 ? `${characters.slice(0, 59).join("")}…` : text;
@@ -125,12 +128,28 @@ function childBlocks(value: unknown, found: PraxityBlock[] = []): PraxityBlock[]
 	return found;
 }
 
+export function authoredImageSources(
+	pages: readonly { blocks: readonly PraxityBlock[] }[],
+): Map<string, unknown> {
+	const sources = new Map<string, unknown>();
+	const walk = (list: readonly PraxityBlock[]) => {
+		for (const block of list) {
+			for (const image of imagesMissingAltText(block))
+				sources.set(imageKey(block, image.location), image.src);
+			walk(childBlocks(block.data));
+		}
+	};
+	for (const page of pages) walk(page.blocks);
+	return sources;
+}
+
 function documentReviewerNotes(
 	bodyHtml: string,
 	file: string,
 	blocks: readonly PraxityBlock[],
 	course: CourseFiles,
 	locale: string,
+	imageSources: ImageSources | undefined,
 ): ReviewerNote[] {
 	const t = STRINGS[resolveLocale(locale)];
 	const tree = renderedHtmlTree(bodyHtml);
@@ -171,7 +190,9 @@ function documentReviewerNotes(
 			const element = rendered.get(block.id) ?? owner;
 			if (element)
 				for (const image of imagesMissingAltText(block)) {
-					const name = typeof image.src === "string" ? imageName(image.src) : "";
+					const key = imageKey(block, image.location);
+					const src = imageSources?.has(key) ? imageSources.get(key) : image.src;
+					const name = typeof src === "string" ? imageName(src) : "";
 					add(element, name ? t.image(name) : t.unnamedImage);
 				}
 			walk(childBlocks(block.data), element);
@@ -196,9 +217,10 @@ export function fillReviewerNotes(
 	blocks: readonly PraxityBlock[],
 	course: CourseFiles,
 	locale: string,
+	imageSources?: ImageSources,
 ): string {
 	const body = documentHtml.slice(documentHtml.search(/<body[\s>]/));
-	const notes = documentReviewerNotes(body, file, blocks, course, locale);
+	const notes = documentReviewerNotes(body, file, blocks, course, locale, imageSources);
 	return wrapReviewOnly(
 		"reviewer-notes",
 		`<script type="application/json" data-praxity-reviewer-notes>${escapeJsonForScript(JSON.stringify(notes))}</script>`,

@@ -57,6 +57,7 @@ import { preparePageCompiler } from "./preview/compile-page.ts";
 import { createCourseContext, isDesktopExportInput } from "./preview/course-context.ts";
 import { preparePublishedImages } from "./published-images.ts";
 import { deployReviewOnly } from "./review-only.ts";
+import { authoredImageSources } from "./reviewer-notes.ts";
 import type { IslandName, RuntimeMode } from "./runtime-plan.ts";
 import { declaredCourseActivityId } from "./scorm/activity-id.ts";
 import { enumerateFiles, generateManifest } from "./scorm/manifest.ts";
@@ -396,7 +397,8 @@ async function writeResolvedAssetsMap(
 	resolvedAssets: Map<string, Uint8Array>,
 	assetsDir: string,
 	includedAssetPaths?: ReadonlySet<string>,
-): Promise<void> {
+): Promise<string[]> {
+	const written: string[] = [];
 	for (const [assetPath, bytes] of resolvedAssets) {
 		const normalized = normalizeDesktopAssetPath(assetPath);
 		if (!normalized.startsWith("assets/")) {
@@ -409,7 +411,9 @@ async function writeResolvedAssetsMap(
 		const destination = path.join(assetsDir, relativeAssetPath);
 		await fs.ensureDir(path.dirname(destination));
 		await fs.writeFile(destination, Buffer.from(bytes));
+		written.push(normalized);
 	}
+	return written;
 }
 
 async function listSchemaEntries(dir: string, prefix = ""): Promise<string[]> {
@@ -676,6 +680,7 @@ async function compileCourseArtifact(
 
 		let fontPreloads: string[] = [];
 		let builtDesktopCss = false;
+		let copiedFiles: string[] = [];
 		let desktopAssets: {
 			viewerCssPath: string;
 			islandManifestPath: string | null;
@@ -715,7 +720,7 @@ async function compileCourseArtifact(
 				tablerFilledNodesPath: path.join(prebuiltAssetsDir, "tabler-nodes-filled.json"),
 			};
 			await fs.ensureDir(path.join(publicDir, "assets"));
-			await writeResolvedAssetsMap(
+			copiedFiles = await writeResolvedAssetsMap(
 				course.resolvedAssets,
 				path.join(publicDir, "assets"),
 				referencedDesktopAssetPaths,
@@ -762,6 +767,9 @@ async function compileCourseArtifact(
 				scope: normalizedCourse.brandLogo.scope,
 			};
 		}
+		const reviewerImageSources = normalizedCourse.reviewMode
+			? authoredImageSources(normalizedCourse.content)
+			: undefined;
 		const optimized = await optimizeResolvedImages(
 			resolvedPages,
 			styleCarrier,
@@ -1052,6 +1060,8 @@ async function compileCourseArtifact(
 		const htmlConfig: Parameters<typeof generateHtmlPages>[0] = {
 			courseHomeUrl: normalizedCourse.courseHomeUrl,
 			reviewMode: normalizedCourse.reviewMode,
+			reviewerImageSources,
+			copiedFiles,
 			id: normalizedCourse.id,
 			moduleDeck: normalizedCourse.moduleDeck,
 			deckDesign: normalizedCourse.deckDesign,
