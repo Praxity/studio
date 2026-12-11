@@ -13,6 +13,7 @@ import {
 	renderPageFragments,
 } from "../html-gen.ts";
 import { PracticeAdmissionError } from "../practice-admission";
+import { fillReviewerNotes, REVIEWER_NOTES_SLOT } from "../reviewer-notes.ts";
 import { planPageRuntime } from "../runtime-plan.ts";
 import { bindSelfCheckAssets, bindSelfCheckDocument } from "../self-check.ts";
 import { cloneAdmittedSelfCheckData, constructSelfCheckPromptData } from "../self-check-prompt.ts";
@@ -50,6 +51,7 @@ export function preparePageCompiler(context: CourseContext): PreparedHtmlCourse 
 				brandLogo: context.desktopBrandLogo,
 				pages: [...context.pages],
 				totalPages: context.pages.length,
+				documentSlugs: context.documents.map((document) => document.slug),
 			},
 			context.htmlOutput
 				? (context.htmlOutput.islandAssets ?? { loaderFilename: "", islandFilenames: {} })
@@ -298,7 +300,12 @@ export function compileDocumentFrame(
 		context,
 		slug,
 		preparePageCompiler(context),
-		new Map(document.pageIds.map((id) => [id, ""])),
+		new Map(
+			document.pageIds.map((id) => [
+				id,
+				context.normalizedCourse.reviewMode ? compilePage(context, id).html : "",
+			]),
+		),
 	);
 	return { shellDigest: frame.shellDigest, regions: frame.regions };
 }
@@ -330,7 +337,7 @@ function renderDocumentFrame(
 	);
 	shell = bindSelfCheckDocument(shell, context.selfCheckRuntime, context.pages);
 	const seen = new Set<number>();
-	const html = shell.replace(/\0praxity-fragment:(\d+)\0/g, (_match, key: string) => {
+	let html = shell.replace(/\0praxity-fragment:(\d+)\0/g, (_match, key: string) => {
 		const index = Number(key);
 		const replacement = replacements[index];
 		if (replacement === undefined || seen.has(index))
@@ -339,6 +346,20 @@ function renderDocumentFrame(
 		return replacement;
 	});
 	if (seen.size !== replacements.length) throw new Error("Missing HTML fragment marker.");
+	if (prepared.config.reviewMode) {
+		if (!prepared.courseFiles) throw new Error("Review HTML needs the course's document list.");
+		const pageIds = context.documents.find((document) => document.slug === slug)?.pageIds ?? [];
+		const pages = prepared.config.pages.filter((page) => pageIds.includes(page.id));
+		const notes = fillReviewerNotes(
+			html,
+			`${slug}.html`,
+			pages.flatMap((page) => page.blocks),
+			prepared.courseFiles,
+			pages[0]?.locale ?? prepared.config.sourceLocale,
+		);
+		html = html.replace(REVIEWER_NOTES_SLOT, () => notes);
+		shell = shell.replace(REVIEWER_NOTES_SLOT, () => notes);
+	}
 
 	const shellDigest = digest(
 		shell.replace(/<script id="praxity-config" type="application\/json">[\s\S]*?<\/script>/, ""),

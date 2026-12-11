@@ -52,10 +52,11 @@ import {
 import { generateHtmlPages } from "./html-pages.ts";
 import type { ModuleDeckOptions } from "./module-deck";
 import { optimizeResolvedImages } from "./optimize-resolved-images.ts";
-import { deployAnswerKeys, hasAnswerKeys } from "./patterns/choice/answer-key.ts";
+import { hasAnswerKeys } from "./patterns/choice/answer-key.ts";
 import { preparePageCompiler } from "./preview/compile-page.ts";
 import { createCourseContext, isDesktopExportInput } from "./preview/course-context.ts";
 import { preparePublishedImages } from "./published-images.ts";
+import { deployReviewOnly } from "./review-only.ts";
 import type { IslandName, RuntimeMode } from "./runtime-plan.ts";
 import { declaredCourseActivityId } from "./scorm/activity-id.ts";
 import { enumerateFiles, generateManifest } from "./scorm/manifest.ts";
@@ -1303,7 +1304,7 @@ async function fillDeploymentHead(
 		if (!filePath.endsWith(".html")) continue;
 		const absolutePath = path.join(distDir, filePath);
 		const source = await fs.readFile(absolutePath, "utf-8");
-		const html = deployAnswerKeys(source, review);
+		const html = deployReviewOnly(source, review);
 		const deployed = withDeploymentHead(filePath, html, head, courseHomeUrl, hasAnswerKeys(source));
 		if (deployed !== null) filled += 1;
 		if ((deployed ?? html) !== source) await fs.writeFile(absolutePath, deployed ?? html);
@@ -1493,7 +1494,7 @@ async function createCoursePreviewDeployment(
 	for (const file of artifact.manifest.files) {
 		if (file.path.endsWith(".html")) {
 			const source = (await readFile(path.join(rootPath, file.path))).toString("utf8");
-			const html = deployAnswerKeys(source, review);
+			const html = deployReviewOnly(source, review);
 			const deployed = withDeploymentHead(
 				file.path,
 				html,

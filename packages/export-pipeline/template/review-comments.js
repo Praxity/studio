@@ -265,6 +265,9 @@
 					reviewTools: "Outils de révision",
 					authoring: "Création",
 					showAnswers: "Afficher les réponses",
+					reviewerNotes: "Notes de révision",
+					reviewerNotesBadge: "Notes de révision\u202f: {count}",
+					noReviewerNotes: "Aucune note pour cette page.",
 					openComments: "commentaires ouverts\u202f: {count}",
 					pendingAction: "Réessayez l’action précédente avant d’en commencer une autre.",
 					stale: "Commentaires hors ligne ou périmés. Nouvelle tentative automatique.",
@@ -298,6 +301,9 @@
 					reviewTools: "Review tools",
 					authoring: "Authoring",
 					showAnswers: "Show answers",
+					reviewerNotes: "Reviewer notes",
+					reviewerNotesBadge: "Reviewer notes: {count}",
+					noReviewerNotes: "No notes for this page.",
 					openComments: "open comments: {count}",
 					pendingAction: "Retry the earlier action before starting another.",
 					stale: "Comments are offline or out of date. Retrying automatically.",
@@ -1195,6 +1201,65 @@
 		}
 
 		var content = element("div", "prx-review-content");
+		var notesData = document.querySelector("script[data-praxity-reviewer-notes]");
+		var notes = notesData ? JSON.parse(notesData.textContent || "[]") : [];
+		var notesSlide = document
+			.querySelector("[data-deck-slide]:not([hidden])")
+			?.getAttribute("data-deck-slide");
+		function pageNotes() {
+			return isDeck ? notes.filter((note) => note.slide === notesSlide) : notes;
+		}
+		var notesBox = notesData ? element("section", "prx-review-notes") : null;
+		if (notesBox) {
+			var notesHeading = element("h3", "prx-review-notes-heading");
+			var notesButton = element("button", "prx-review-notes-toggle prx-review-action");
+			notesButton.type = "button";
+			var notesList = element("ul", "prx-review-notes-list");
+			notesList.id = "prx-review-notes-list";
+			notesList.hidden = true;
+			notesButton.setAttribute("aria-controls", notesList.id);
+			notesButton.addEventListener("click", () => {
+				notesList.hidden = !notesList.hidden;
+				renderNotes();
+			});
+			notesHeading.append(notesButton);
+			notesBox.append(notesHeading, notesList);
+		}
+		function renderNotes() {
+			if (!notesBox) return;
+			var current = pageNotes();
+			notesButton.textContent = `${strings.reviewerNotes} (${current.length})`;
+			notesButton.setAttribute("aria-expanded", String(!notesList.hidden));
+			notesList.replaceChildren(
+				...(current.length
+					? current.map((note) => element("li", "prx-review-note", note.text))
+					: [element("li", "prx-review-notes-empty", strings.noReviewerNotes)]),
+			);
+		}
+		function showNotesSlide(id) {
+			if (id === notesSlide) return;
+			notesSlide = id;
+			renderNotes();
+			updateToggle();
+		}
+		if (notesBox && isDeck) {
+			window.addEventListener("praxity:active-page-change", (event) => {
+				var id = event.detail?.pageId;
+				if (typeof id === "string" && id) showNotesSlide(id);
+			});
+			var completion = document.getElementById("deck-completion");
+			if (completion)
+				new MutationObserver(() =>
+					showNotesSlide(
+						completion.hidden
+							? document
+									.querySelector("[data-deck-slide]:not([hidden])")
+									?.getAttribute("data-deck-slide") || ""
+							: "",
+					),
+				).observe(completion, { attributeFilter: ["hidden"] });
+		}
+		renderNotes();
 		var status = element("p", "prx-review-status", strings.loading);
 		status.setAttribute("aria-live", "polite");
 		var list = element("ol", "prx-review-list");
@@ -1265,6 +1330,7 @@
 				sidebar.addEventListener(name, (event) => event.stopPropagation()),
 			);
 		}
+		if (notesBox) content.prepend(notesBox);
 		sidebar.append(header, content);
 		if (isDeck) {
 			deckWorkspace.classList.add("prx-review-workspace");
@@ -1765,6 +1831,12 @@
 				var draftLabel = formatted(strings.draftBadge, { count: draftCount });
 				toggle.append(element("span", "prx-review-draft-count", draftLabel));
 				toggle.setAttribute("aria-label", `${strings.expand}, ${draftLabel}`);
+			}
+			var noteCount = notesBox ? pageNotes().length : 0;
+			if (collapsed && noteCount) {
+				var notesLabel = formatted(strings.reviewerNotesBadge, { count: noteCount });
+				toggle.append(element("span", "prx-review-notes-count", notesLabel));
+				toggle.setAttribute("aria-label", `${toggle.getAttribute("aria-label")}, ${notesLabel}`);
 			}
 			if (collapsed && localConfig?.draftOriginChanged) {
 				toggle.append(element("span", "prx-review-draft-origin", strings.draftOriginChanged));

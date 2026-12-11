@@ -30,6 +30,18 @@ const HEADING_POLICY = freezePolicy({
 	RETURN_DOM: true,
 	USE_PROFILES: { html: true, svg: true, mathMl: true },
 } satisfies Config);
+const RENDERED_TREE_POLICY = {
+	RETURN_DOM: true,
+	USE_PROFILES: { html: true, svg: true, mathMl: true },
+	FORBID_TAGS: ["script", "style"],
+	ALLOWED_URI_REGEXP: /^/,
+	SANITIZE_DOM: false,
+	CUSTOM_ELEMENT_HANDLING: {
+		tagNameCheck: /^/,
+		attributeNameCheck: /^/,
+		allowCustomizedBuiltInElements: true,
+	},
+} as const satisfies Config;
 const HTML_POLICY = freezePolicy({
 	USE_PROFILES: { html: true },
 	FORBID_TAGS: ["script", "style", "iframe", "form", "input", "textarea", "select"],
@@ -144,6 +156,12 @@ function* descendants(root: Element): Generator<Element> {
 			if (child) pending.push(child);
 		}
 	}
+}
+
+export function renderedHtmlTree(html: string): Element {
+	const tree = DOMPurify.sanitize(html, RENDERED_TREE_POLICY);
+	if (tree.nodeType !== 1) throw new Error("Expected sanitized HTML element");
+	return tree as Element;
 }
 
 export function htmlToPlainText(html: string): string {

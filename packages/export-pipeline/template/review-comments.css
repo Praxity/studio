@@ -294,6 +294,49 @@ body:is(.praxity-layout-bottombar, .praxity-layout-steps)
 	display: none;
 }
 
+.prx-review-notes {
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+}
+
+.prx-review-notes-heading {
+	margin: 0;
+	font-size: inherit;
+}
+
+.prx-review-notes-toggle {
+	inline-size: 100%;
+	text-align: start;
+}
+
+.prx-review-notes-list {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.prx-review-notes-list[hidden] {
+	display: none;
+}
+
+.prx-review-note,
+.prx-review-notes-empty {
+	min-width: 0;
+	padding: 8px;
+	border: 1px solid var(--praxity-color-border, #8c959f);
+	border-radius: 6px;
+	overflow-wrap: anywhere;
+}
+
+.prx-review-notes-count {
+	display: block;
+	font-size: 0.8125rem;
+	font-weight: 400;
+}
+
 .prx-review-filters {
 	display: flex;
 	flex-direction: column;

@@ -1558,5 +1558,210 @@ for (const locale of ["en", "fr"] as const) {
 					await startServer();
 				}
 			});
+
+		const longAddress = `https://example.com/${"seedlings".repeat(24)}`;
+		const notedLinks = `Read [the planting plan](#), [the tray guide](#), [the frost chart](https://example.com/frost), [the label sheet](https://example.org/labels) and [the long checklist](${longAddress}). Keep a small notebook`;
+		async function useNotes(archetype: "sidebar" | "steps") {
+			await server.close();
+			await writeFile(
+				join(projectDir, "course.yaml"),
+				courseManifest.replace("navArchetype: sidebar", `navArchetype: ${archetype}`),
+			);
+			await writeFile(
+				join(projectDir, "beds.prax"),
+				source
+					.replace("title: Growing together", `title: Growing together\nlang: ${locale}`)
+					.replace("Keep a small notebook", notedLinks),
+			);
+			await startServer();
+		}
+		async function dropNotes() {
+			await server.close();
+			await writeFile(join(projectDir, "course.yaml"), courseManifest);
+			await writeFile(
+				join(projectDir, "beds.prax"),
+				source.replace("title: Growing together", `title: Growing together\nlang: ${locale}`),
+			);
+			await startServer();
+		}
+		const notesButton = (page: Page) => page.locator(".prx-review-notes-toggle");
+		const openWithNotes = (page: Page) =>
+			page.getByRole("button", { name: `${expandName}, Reviewer notes: 5`, exact: true });
+		async function expandWithNotes(page: Page) {
+			const tools = page.locator(".prx-review-tools");
+			if (await tools.isVisible()) await tools.click();
+			await openWithNotes(page).click();
+		}
+		const focusInPanel = (page: Page) =>
+			page.evaluate(() =>
+				Boolean(document.activeElement?.closest(".prx-review-sidebar:not([hidden])")),
+			);
+		async function tabToNotes(page: Page) {
+			for (let step = 0; step < 12; step++) {
+				if (await notesButton(page).evaluate((node) => node === document.activeElement)) return;
+				await page.keyboard.press("Tab");
+				expect(await focusInPanel(page)).toBe(true);
+			}
+			throw new Error("Tab never reached Reviewer notes");
+		}
+		const scrollMoving = (page: Page) =>
+			page.evaluate(
+				() =>
+					new Promise<boolean>((done) => {
+						const read = () =>
+							scrollY + (document.querySelector(".prx-review-content")?.scrollTop ?? 0);
+						const first = read();
+						requestAnimationFrame(() => requestAnimationFrame(() => done(read() !== first)));
+					}),
+			);
+		const shownWhole = (page: Page, index: number) =>
+			page
+				.locator(".prx-review-note")
+				.nth(index)
+				.evaluate((note) => {
+					const rect = note.getBoundingClientRect();
+					const area = note.closest(".prx-review-content")?.getBoundingClientRect();
+					const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + 2);
+					const bottom = document.elementFromPoint(rect.left + rect.width / 2, rect.bottom - 2);
+					return Boolean(
+						area &&
+							rect.top >= Math.max(0, area.top) &&
+							rect.bottom <= Math.min(innerHeight, area.bottom) &&
+							top &&
+							note.contains(top) &&
+							bottom &&
+							note.contains(bottom),
+					);
+				});
+
+		if (locale === "en")
+			test("Reviewer notes: at 1280x260 on Steps the last note can be reached and read by keyboard", async ({
+				page,
+			}) => {
+				await useNotes("steps");
+				try {
+					await page.setViewportSize({ width: 1280, height: 260 });
+					await openFresh(page, url);
+					await openWithNotes(page).focus();
+					await page.keyboard.press("Enter");
+					await tabToNotes(page);
+					await expect(notesButton(page)).toHaveText("Reviewer notes (5)");
+					await page.keyboard.press("Enter");
+					await expect(notesButton(page)).toHaveAttribute("aria-expanded", "true");
+					await expect(page.locator(".prx-review-note")).toHaveCount(5);
+					for (let step = 0; step < 120 && !(await shownWhole(page, 4)); step++) {
+						await page.keyboard.press("ArrowDown");
+						await expect.poll(() => scrollMoving(page)).toBe(false);
+					}
+					expect(await shownWhole(page, 4)).toBe(true);
+					await expect(page.locator(".prx-review-note").nth(4)).toContainText("the long checklist");
+					await expect(notesButton(page)).toBeFocused();
+				} finally {
+					await dropNotes();
+				}
+			});
+
+		if (locale === "en")
+			test("Reviewer notes: at 320 CSS px long notes wrap without horizontal scrolling", async ({
+				page,
+			}) => {
+				await useNotes("sidebar");
+				try {
+					await page.setViewportSize({ width: 320, height: 640 });
+					await openFresh(page, url);
+					await expandWithNotes(page);
+					await notesButton(page).click();
+					await expect(page.locator(".prx-review-note")).toHaveCount(5);
+					await expect(page.locator(".prx-review-note").nth(4)).toContainText(longAddress);
+					const parts = await page.locator(".prx-review-note").evaluateAll((nodes) =>
+						nodes.map((node) => {
+							const rect = node.getBoundingClientRect();
+							return rect.left >= 0 && rect.right <= innerWidth;
+						}),
+					);
+					expect(parts).toEqual(Array(5).fill(true));
+					expect(
+						await page.evaluate(() => {
+							const area = document.querySelector(".prx-review-content");
+							return Boolean(
+								area &&
+									area.scrollWidth <= area.clientWidth &&
+									document.documentElement.scrollWidth <= innerWidth,
+							);
+						}),
+					).toBe(true);
+				} finally {
+					await dropNotes();
+				}
+			});
+
+		if (locale === "en")
+			test("Reviewer notes: at 800x800 opening, reading and closing Comments by keyboard keeps focus in the panel", async ({
+				page,
+			}) => {
+				await useNotes("sidebar");
+				try {
+					await page.setViewportSize({ width: 800, height: 800 });
+					await openFresh(page, url);
+					const tools = page.locator(".prx-review-tools");
+					if (await tools.isVisible()) {
+						await tools.focus();
+						await page.keyboard.press("Enter");
+					}
+					await openWithNotes(page).focus();
+					await page.keyboard.press("Enter");
+					expect(await focusInPanel(page)).toBe(true);
+					await tabToNotes(page);
+					await page.keyboard.press("Enter");
+					await expect(page.locator(".prx-review-note")).toHaveText([
+						"Link “the planting plan” goes to “#”, which is a placeholder address.",
+						"Link “the tray guide” goes to “#”, which is a placeholder address.",
+						"Link “the frost chart” goes to “https://example.com/frost”, which is a placeholder address.",
+						"Link “the label sheet” goes to “https://example.org/labels”, which is a placeholder address.",
+						`Link “the long checklist” goes to “${longAddress}”, which is a placeholder address.`,
+					]);
+					await expect(notesButton(page)).toBeFocused();
+					await page.keyboard.press("Enter");
+					await expect(page.locator(".prx-review-notes-list")).toBeHidden();
+					await expect(notesButton(page)).toBeFocused();
+					const close = page.getByRole("button", { name: copy.close, exact: true });
+					for (
+						let step = 0;
+						step < 6 && !(await close.evaluate((node) => node === document.activeElement));
+						step++
+					) {
+						await page.keyboard.press("Shift+Tab");
+						expect(await focusInPanel(page)).toBe(true);
+					}
+					await expect(close).toBeFocused();
+					await page.keyboard.press("Enter");
+					await expect(page.locator(".prx-review-sidebar--collapsed")).toHaveCount(1);
+					await expect.poll(() => focusOnVisibleControl(page)).toBe(true);
+				} finally {
+					await dropNotes();
+				}
+			});
+
+		if (locale === "en")
+			test("Reviewer notes: crossing 720 CSS px with the disclosure focused keeps focus on it", async ({
+				page,
+			}) => {
+				await useNotes("sidebar");
+				try {
+					await page.setViewportSize({ width: 800, height: 800 });
+					await openFresh(page, url);
+					await expandWithNotes(page);
+					await notesButton(page).focus();
+					await page.keyboard.press("Enter");
+					await expect(page.locator(".prx-review-note")).toHaveCount(5);
+					for (const width of [700, 800, 700]) {
+						await page.setViewportSize({ width, height: 800 });
+						await expect(notesButton(page)).toBeVisible();
+						await expect(notesButton(page)).toBeFocused();
+					}
+				} finally {
+					await dropNotes();
+				}
+			});
 	});
 }
