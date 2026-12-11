@@ -294,6 +294,55 @@ body:is(.praxity-layout-bottombar, .praxity-layout-steps)
 	display: none;
 }
 
+.prx-review-notes {
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+}
+
+.prx-review-notes-heading {
+	margin: 0;
+	font-size: inherit;
+}
+
+.prx-review-notes-toggle {
+	inline-size: 100%;
+	text-align: start;
+}
+
+.prx-review-notes-list {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.prx-review-notes-list[hidden] {
+	display: none;
+}
+
+.prx-review-note,
+.prx-review-notes-empty {
+	min-width: 0;
+	padding: 8px;
+	border: 1px solid var(--praxity-color-border, #8c959f);
+	border-radius: 6px;
+	overflow-wrap: anywhere;
+}
+
+.prx-review-note-where {
+	display: block;
+	margin-block-start: 4px;
+	font-size: 0.875rem;
+}
+
+.prx-review-notes-count {
+	display: block;
+	font-size: 0.8125rem;
+	font-weight: 400;
+}
+
 .prx-review-filters {
 	display: flex;
 	flex-direction: column;
@@ -1108,53 +1157,6 @@ body.praxity-nav-open > .prx-review-authoring {
 	text-align: start;
 }
 
-.prx-review-notes {
-	display: grid;
-	gap: 4px;
-	max-block-size: min(50vh, 24rem);
-	margin: 4px 0 0;
-	padding: 0;
-	overflow-y: auto;
-	list-style: none;
-}
-
-.prx-review-notes[hidden] {
-	display: none;
-}
-
-.prx-review-notes .prx-review-note {
-	inline-size: 100%;
-	max-inline-size: 28rem;
-	white-space: normal;
-	text-align: start;
-}
-
-.prx-review-notes-status {
-	position: absolute;
-	inline-size: 1px;
-	block-size: 1px;
-	overflow: hidden;
-	clip-path: inset(50%);
-	white-space: nowrap;
-}
-
-@media (max-width: 720px) {
-	.prx-review-sidebar--local:not(.prx-review-sidebar--collapsed)
-		.prx-review-header-actions
-		> :is(.prx-review-notes-toggle, .prx-review-notes) {
-		display: none;
-	}
-}
-
-.prx-review-notes-count {
-	display: inline-block;
-	min-inline-size: 1.5em;
-	padding: 0 6px;
-	border: 1px solid currentColor;
-	border-radius: 999px;
-	text-align: center;
-}
-
 @media (min-width: 1024px) {
 	html:not([dir="rtl"])
 		> body:has(> .prx-review-sidebar:not(.prx-review-sidebar--collapsed, [hidden]))
@@ -1175,8 +1177,7 @@ body.praxity-nav-open > .prx-review-authoring {
 		--prx-review-authoring-end: 16px;
 	}
 
-	.prx-review-header-actions
-		> :is(.prx-review-show-answers, .prx-review-notes-toggle, .prx-review-notes) {
+	.prx-review-header-actions > .prx-review-show-answers {
 		display: none;
 	}
 }

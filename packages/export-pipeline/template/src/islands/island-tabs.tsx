@@ -14,8 +14,7 @@ export function attachIsland() {
 		const panels = Array.from(container.querySelectorAll<HTMLElement>(":scope > [role=tabpanel]"));
 		const reveals = new Map<HTMLElement, ReturnType<typeof createContentReveal>>();
 		let disclosure = false;
-		let active: HTMLButtonElement | undefined =
-			tabs.find((tab) => tab.getAttribute("aria-selected") === "true") ?? tabs[0];
+		let active = tabs.find((tab) => tab.getAttribute("aria-selected") === "true") ?? tabs[0];
 		const activate = (tab: HTMLButtonElement, toggle = false) => {
 			active = disclosure && toggle && active === tab ? undefined : tab;
 			for (const candidate of tabs) {

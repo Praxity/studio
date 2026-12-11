@@ -23,9 +23,7 @@ import {
 	deployCourse,
 } from "../src/build";
 import { renderAnswerKey } from "../src/patterns/choice/answer-key";
-import { renderDisclosureHeading } from "../src/published-disclosure-markup";
 import { readPackageNotice } from "../src/third-party-notices";
-import { enhanceDisclosure } from "../template/src/disclosure";
 import { reviewPageLayout } from "./fixtures/review-page-layout";
 import { fixtureCourseRuntimeLicense, fixtureRuntimeNotices } from "./fixtures/runtime-notices.ts";
 
@@ -650,6 +648,7 @@ describe("review HTML builds", () => {
 			notes: [
 				"Link “the plan” goes to “#”, which is a placeholder address.",
 				"Image “team.png” has no alt text and isn’t marked decorative.",
+				"In the block that starts “Read the plan.”",
 			],
 		},
 		{
@@ -657,6 +656,7 @@ describe("review HTML builds", () => {
 			notes: [
 				"Le lien « the plan » mène à « # », une adresse d’exemple.",
 				"L’image « team.png » n’a pas de texte de remplacement et n’est pas marquée comme décorative.",
+				"Dans le bloc qui commence par « Read the plan. »",
 			],
 		},
 	])("builds $locale Reviewer notes into review HTML only", async ({ locale, notes }) => {
@@ -672,8 +672,8 @@ describe("review HTML builds", () => {
 			"script[data-praxity-reviewer-notes]",
 		);
 		expect(JSON.parse(data?.textContent ?? "null")).toEqual([
-			{ blockId: "link-block", href: "#", link: 0, text: notes[0] },
-			{ blockId: "photo", text: notes[1] },
+			{ text: notes[0], where: notes[2] },
+			{ text: notes[1] },
 		]);
 		expect(contentPage(review)).not.toContain("praxity-reviewer-notes-->");
 		for (const zip of Object.values(learner)) {
@@ -1843,296 +1843,178 @@ describe("review HTML builds", () => {
 	});
 
 	const notesCopy = {
-		en: { authoring: "Authoring", notes: "Reviewer notes", none: "No notes for this page." },
-		fr: { authoring: "Création", notes: "Notes de révision", none: "Aucune note pour cette page." },
+		en: {
+			notes: "Reviewer notes",
+			badge: "Reviewer notes: 2",
+			none: "No notes for this page.",
+			where: "In the block that starts “Read the plan.”",
+		},
+		fr: {
+			notes: "Notes de révision",
+			badge: "Notes de révision : 2",
+			none: "Aucune note pour cette page.",
+			where: "Dans le bloc qui commence par « Read the plan. »",
+		},
 	};
 
 	function withNotes(notes: unknown[]) {
 		return (dom: JSDOM) => {
-			const doc = dom.window.document;
-			const data = doc.createElement("script");
+			const data = dom.window.document.createElement("script");
 			data.type = "application/json";
 			data.setAttribute("data-praxity-reviewer-notes", "");
 			data.textContent = JSON.stringify(notes);
-			doc.head.append(data);
-			doc
-				.querySelector("main")
-				?.insertAdjacentHTML(
-					"beforeend",
-					`<div class="praxity-block" data-block-id="link-block"><p>Read <a href="#top">the intro</a> and <a href="#">the plan</a></p></div><div class="praxity-block" data-block-id="question"><p>Which city?</p></div><div class="praxity-block" data-block-id="two-links"><p>Read <a href="#">the plan</a>, then <a href="#">the worksheet</a>.</p></div><div data-accordion-item>${renderDisclosureHeading("Soil", "soil-button", "soil-panel", 3, true)}<div id="soil-panel" class="praxity-accordion-panel" data-disclosure-panel role="group"><div class="praxity-block" data-block-id="soil"><p>Soil facts</p></div></div></div><div role="tablist"><button type="button" role="tab" aria-controls="tab-panel-a" aria-selected="true">A</button><button type="button" role="tab" aria-controls="tab-panel-b" aria-selected="false">B</button></div><div id="tab-panel-a" role="tabpanel"></div><div id="tab-panel-b" role="tabpanel" hidden><div class="praxity-block" data-block-id="tab-text"><p>Tab facts</p></div></div><div class="praxity-block" data-block-id="lyon" hidden><p>Lyon facts</p></div><div class="praxity-resources-page"><ul><li><a href="https://example.com/a">Handbook</a></li><li><a href="https://example.com/a">Policy</a></li></ul></div>`,
-				);
-			for (const tab of Array.from(doc.querySelectorAll<HTMLButtonElement>('[role="tab"]')))
-				tab.addEventListener("click", () => {
-					for (const panel of Array.from(doc.querySelectorAll<HTMLElement>('[role="tabpanel"]')))
-						panel.hidden = panel.id !== tab.getAttribute("aria-controls");
-				});
-			for (const button of Array.from(doc.querySelectorAll<HTMLElement>("main button")))
-				button.getBoundingClientRect = () => ({ width: 120, height: 24 }) as DOMRect;
-			const accordion = doc.getElementById("soil-button") as HTMLButtonElement;
-			vi.stubGlobal("document", doc);
-			vi.stubGlobal("window", dom.window);
-			vi.stubGlobal("location", dom.window.location);
-			try {
-				enhanceDisclosure(accordion, doc.getElementById("soil-panel") as HTMLElement);
-			} finally {
-				vi.unstubAllGlobals();
-			}
+			dom.window.document.head.append(data);
 		};
 	}
 
-	function chooseNote(doc: Document, index: number) {
-		doc.querySelector<HTMLButtonElement>(".prx-review-authoring-button")?.click();
-		const toggle = doc.querySelector<HTMLButtonElement>(
-			".prx-review-authoring-menu .prx-review-notes-toggle",
-		);
-		if (toggle?.getAttribute("aria-expanded") !== "true") toggle?.click();
-		doc
-			.querySelectorAll<HTMLButtonElement>(".prx-review-authoring-menu .prx-review-note")
-			[index]?.click();
-	}
-
-	const pageNotes = [
-		{
-			blockId: "link-block",
-			href: "#",
-			link: 1,
-			text: "Link “the plan” goes to “#”, which is a placeholder address.",
-		},
-		{ blockId: "question", text: "Image “map.png” has no alt text and isn’t marked decorative." },
+	const noteTexts = [
+		"Link “the plan” goes to “#”, which is a placeholder address.",
+		"Image “map.png” has no alt text and isn’t marked decorative.",
+	];
+	const pageNotes = (locale: "en" | "fr") => [
+		{ text: noteTexts[0], where: notesCopy[locale].where },
+		{ text: noteTexts[1] },
 	];
 
+	function notesDisclosure(doc: Document) {
+		const box = doc.querySelector(".prx-review-content")?.firstElementChild;
+		const button = box?.querySelector<HTMLButtonElement>("h3 > button");
+		const list = box?.querySelector<HTMLElement>("ul");
+		if (!box || !button || !list) throw new Error("Missing Reviewer notes");
+		return { box, button, list };
+	}
+
 	it.each(["en", "fr"] as const)(
-		"lists this page's %s Reviewer notes with a count and moves focus to the block a note names",
+		"lists this page's %s Reviewer notes and where each one is, in a counted disclosure at the top of the Comments panel",
 		async (locale) => {
-			const dom = await localReviewPage(locale, { before: withNotes(pageNotes) });
-			const doc = dom.window.document;
-			const copy = notesCopy[locale];
-			const button = doc.querySelector<HTMLButtonElement>(".prx-review-authoring-button");
-			const menu = doc.querySelector<HTMLElement>(".prx-review-authoring-menu");
-			const toggle = menu?.querySelector<HTMLButtonElement>(".prx-review-notes-toggle");
-			const list = menu?.querySelector<HTMLElement>(".prx-review-notes");
-			if (!button || !menu || !toggle || !list) throw new Error("Missing Reviewer notes");
-			expect(button.textContent).toBe(copy.authoring);
-			expect(menu.querySelector(".prx-review-show-answers")).toBeNull();
-			expect(toggle.textContent).toBe(`${copy.notes} 2`);
-			expect(toggle.querySelector(".prx-review-notes-count")?.textContent).toBe("2");
-			expect(
-				doc.querySelector(".prx-review-header-actions > .prx-review-notes-toggle")?.textContent,
-			).toBe(`${copy.notes} 2`);
-			expect(toggle.getAttribute("aria-expanded")).toBe("false");
-			expect(doc.getElementById(toggle.getAttribute("aria-controls") ?? "")).toBe(list);
-			expect(list.hidden).toBe(true);
-
-			button.click();
-			expect(doc.activeElement).toBe(toggle);
-			toggle.click();
-			expect(toggle.getAttribute("aria-expanded")).toBe("true");
-			expect(list.hidden).toBe(false);
-			const choices = Array.from(list.querySelectorAll<HTMLButtonElement>("button"));
-			expect(choices.map((choice) => choice.textContent)).toEqual(
-				pageNotes.map((note) => note.text),
-			);
-
-			choices[0]?.focus();
-			choices[0]?.click();
-			const planLink = doc.querySelector<HTMLElement>('[data-block-id="link-block"] a[href="#"]');
-			expect(doc.activeElement).toBe(planLink);
-			expect(menu.hidden).toBe(true);
-			expect(list.hidden).toBe(true);
-
-			button.click();
-			toggle.click();
-			list.querySelectorAll<HTMLButtonElement>("button")[1]?.click();
-			const question = doc.querySelector<HTMLElement>('[data-block-id="question"]');
-			expect(doc.activeElement).toBe(question);
-			expect(question?.getAttribute("tabindex")).toBe("-1");
-			question?.blur();
-			expect(question?.hasAttribute("tabindex")).toBe(false);
-			dom.window.dispatchEvent(new dom.window.Event("pagehide"));
-			dom.window.close();
-		},
-	);
-
-	it("opens a closed accordion item and an inactive tab to reach a note's block", async () => {
-		const dom = await localReviewPage("en", {
-			before: withNotes([
-				{ blockId: "soil", text: "Image “soil.png” has no alt text and isn’t marked decorative." },
-				{
-					blockId: "tab-text",
-					text: "Image “tab.png” has no alt text and isn’t marked decorative.",
-				},
-			]),
-		});
-		const doc = dom.window.document;
-		const accordion = doc.getElementById("soil-button");
-		expect(accordion?.getAttribute("aria-expanded")).toBe("false");
-		chooseNote(doc, 0);
-		expect(accordion?.getAttribute("aria-expanded")).toBe("true");
-		expect(doc.activeElement).toBe(doc.querySelector('[data-block-id="soil"]'));
-		chooseNote(doc, 1);
-		expect(doc.getElementById("tab-panel-b")?.hidden).toBe(false);
-		expect(doc.activeElement).toBe(doc.querySelector('[data-block-id="tab-text"]'));
-		dom.window.dispatchEvent(new dom.window.Event("pagehide"));
-		dom.window.close();
-	});
-
-	it("removes the temporary tabindex when focus doesn't land on a note's block", async () => {
-		const dom = await localReviewPage("en", {
-			before: withNotes([{ blockId: "question", text: "Link “x” has no destination." }]),
-		});
-		const doc = dom.window.document;
-		const question = doc.querySelector<HTMLElement>('[data-block-id="question"]');
-		if (!question) throw new Error("Missing block");
-		question.focus = () => {};
-		chooseNote(doc, 0);
-		expect(question.hasAttribute("tabindex")).toBe(false);
-		expect(
-			doc.querySelector(".prx-review-authoring-menu .prx-review-notes-status")?.textContent,
-		).toBe("That spot is hidden on the page right now.");
-		dom.window.dispatchEvent(new dom.window.Event("pagehide"));
-		dom.window.close();
-	});
-
-	it("focuses the very link a note names when its block or the resources page has several with the same address", async () => {
-		const dom = await localReviewPage("en", {
-			before: withNotes([
-				{
-					blockId: "two-links",
-					href: "#",
-					link: 1,
-					text: "Link “the worksheet” goes to “#”, which is a placeholder address.",
-				},
-				{
-					href: "https://example.com/a",
-					link: 1,
-					text: "Link “Policy” goes to “https://example.com/a”, which is a placeholder address.",
-				},
-				{
-					blockId: "two-links",
-					href: "#moved",
-					link: 0,
-					text: "Link “the plan” goes to “#moved”, which isn’t on this page.",
-				},
-			]),
-		});
-		const doc = dom.window.document;
-		chooseNote(doc, 0);
-		expect(doc.activeElement?.textContent).toBe("the worksheet");
-		chooseNote(doc, 1);
-		expect(doc.activeElement?.textContent).toBe("Policy");
-		chooseNote(doc, 2);
-		expect(doc.activeElement).toBe(doc.querySelector('[data-block-id="two-links"]'));
-		dom.window.dispatchEvent(new dom.window.Event("pagehide"));
-		dom.window.close();
-	});
-
-	it.each([
-		["en", "That spot is hidden on the page right now."],
-		["fr", "Cet endroit est masqué sur la page pour l’instant."],
-	] as const)(
-		"keeps %s focus on a note whose spot is hidden and says so",
-		async (locale, message) => {
 			const dom = await localReviewPage(locale, {
-				before: withNotes([{ blockId: "lyon", text: "Link “x” has no destination." }]),
+				answers: true,
+				before: withNotes(pageNotes(locale)),
 			});
 			const doc = dom.window.document;
-			const menu = doc.querySelector<HTMLElement>(".prx-review-authoring-menu");
-			doc.querySelector<HTMLButtonElement>(".prx-review-authoring-button")?.click();
-			menu?.querySelector<HTMLButtonElement>(".prx-review-notes-toggle")?.click();
-			const note = menu?.querySelector<HTMLButtonElement>(".prx-review-note");
-			note?.focus();
-			note?.click();
-			expect(doc.activeElement).toBe(note);
-			expect(menu?.hidden).toBe(false);
-			expect(menu?.querySelector<HTMLElement>(".prx-review-notes")?.hidden).toBe(false);
-			const notice = menu?.querySelector(".prx-review-notes-status");
-			expect(notice?.getAttribute("role")).toBe("status");
-			expect(notice?.textContent).toBe(message);
-			expect(doc.querySelector('[data-block-id="lyon"]')?.hasAttribute("tabindex")).toBe(false);
-			menu?.querySelector<HTMLButtonElement>(".prx-review-notes-toggle")?.click();
-			expect(notice?.textContent).toBe("");
+			const copy = notesCopy[locale];
+			const { box, button, list } = notesDisclosure(doc);
+			expect(box.classList.contains("prx-review-notes")).toBe(true);
+			expect(button.textContent).toBe(`${copy.notes} (2)`);
+			expect(button.getAttribute("aria-expanded")).toBe("false");
+			expect(doc.getElementById(button.getAttribute("aria-controls") ?? "")).toBe(list);
+			expect(list.hidden).toBe(true);
+			button.click();
+			expect(button.getAttribute("aria-expanded")).toBe("true");
+			expect(list.hidden).toBe(false);
+			expect(
+				Array.from(list.children, (item) => Array.from(item.children, (part) => part.textContent)),
+			).toEqual([[noteTexts[0], copy.where], [noteTexts[1]]]);
+			expect(
+				Array.from(box.querySelectorAll("a, button, input, select, textarea, [tabindex]")),
+			).toEqual([button]);
+			button.click();
+			expect(button.getAttribute("aria-expanded")).toBe("false");
+			expect(list.hidden).toBe(true);
+			const menu = doc.querySelector(".prx-review-authoring-menu");
+			expect(menu?.textContent).not.toContain(copy.notes);
+			expect(doc.querySelectorAll(".prx-review-notes-toggle")).toHaveLength(1);
 			dom.window.dispatchEvent(new dom.window.Event("pagehide"));
 			dom.window.close();
 		},
 	);
 
 	it.each(["en", "fr"] as const)(
-		"shows %s Reviewer notes without a count on a page with no notes",
+		"says on the closed %s Comments button that this page has Reviewer notes",
+		async (locale) => {
+			const dom = await localReviewPage(locale, { before: withNotes(pageNotes(locale)) });
+			const doc = dom.window.document;
+			const copy = notesCopy[locale];
+			const toggle = doc.querySelector<HTMLButtonElement>(".prx-review-toggle");
+			if (!toggle) throw new Error("Missing Comments button");
+			expect(toggle.getAttribute("aria-expanded")).toBe("false");
+			expect(toggle.querySelector(".prx-review-notes-count")?.textContent).toBe(copy.badge);
+			expect(toggle.getAttribute("aria-label")).toMatch(new RegExp(`, ${copy.badge}$`));
+			toggle.click();
+			expect(toggle.getAttribute("aria-expanded")).toBe("true");
+			expect(toggle.querySelector(".prx-review-notes-count")).toBeNull();
+			dom.window.dispatchEvent(new dom.window.Event("pagehide"));
+			dom.window.close();
+		},
+	);
+
+	it.each(["en", "fr"] as const)(
+		"shows %s Reviewer notes (0) and no mark on the Comments button on a page with no notes",
 		async (locale) => {
 			const dom = await localReviewPage(locale, { before: withNotes([]) });
 			const doc = dom.window.document;
-			const toggle = doc.querySelector<HTMLButtonElement>(
-				".prx-review-authoring-menu .prx-review-notes-toggle",
-			);
-			if (!toggle) throw new Error("Missing Reviewer notes");
-			expect(toggle.textContent).toBe(notesCopy[locale].notes);
-			expect(toggle.querySelector(".prx-review-notes-count")).toBeNull();
-			toggle.click();
-			expect(
-				Array.from(
-					doc.querySelectorAll(".prx-review-authoring-menu .prx-review-notes li"),
-					(item) => item.textContent,
-				),
-			).toEqual([notesCopy[locale].none]);
+			const { button, list } = notesDisclosure(doc);
+			expect(button.textContent).toBe(`${notesCopy[locale].notes} (0)`);
+			expect(doc.querySelector(".prx-review-toggle .prx-review-notes-count")).toBeNull();
+			button.click();
+			expect(Array.from(list.children, (item) => item.textContent)).toEqual([
+				notesCopy[locale].none,
+			]);
 			dom.window.dispatchEvent(new dom.window.Event("pagehide"));
 			dom.window.close();
 		},
 	);
+
+	it("keeps Reviewer notes out of the comment list, its counts and its requests", async () => {
+		const dom = await localReviewPage("en", { before: withNotes(pageNotes("en")) });
+		const doc = dom.window.document;
+		const fetch = vi.mocked(dom.window.fetch);
+		await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+		const requests = fetch.mock.calls.length;
+		doc.querySelector<HTMLButtonElement>(".prx-review-toggle")?.click();
+		notesDisclosure(doc).button.click();
+		expect(fetch.mock.calls.length).toBe(requests);
+		expect(doc.querySelector(".prx-review-list")?.children).toHaveLength(0);
+		expect(
+			Array.from(doc.querySelectorAll(".prx-review-filter-label"), (label) => label.textContent),
+		).toEqual(["Open (0)", "Resolved (0)", "All (0)"]);
+		expect(doc.querySelector(".prx-review-count")).toBeNull();
+		expect(doc.querySelector(".prx-review-tools")?.getAttribute("aria-label")).toBeNull();
+		dom.window.dispatchEvent(new dom.window.Event("pagehide"));
+		dom.window.close();
+	});
 
 	it("counts only the current slide's Reviewer notes on Guided slides review pages", async () => {
 		const dom = new JSDOM(
 			`<!doctype html><html><head>
 			<script data-praxity-review-comments="true" data-review-page-id="module"></script>
 			<script type="application/json" data-praxity-reviewer-notes>${JSON.stringify([
-				{
-					blockId: "one-image",
-					slide: "one",
-					text: "Image “a.png” has no alt text and isn’t marked decorative.",
-				},
-				{ blockId: "two-link", slide: "two", text: "Link “x” has no destination." },
-				{
-					blockId: "two-image",
-					slide: "two",
-					text: "Image “b.png” has no alt text and isn’t marked decorative.",
-				},
-				{
-					blockId: "two-image",
-					text: "Image “c.png” has no alt text and isn’t marked decorative.",
-				},
+				{ slide: "one", text: "Image “a.png” has no alt text and isn’t marked decorative." },
+				{ slide: "two", text: "Link “x” has no destination." },
+				{ slide: "two", text: "Image “b.png” has no alt text and isn’t marked decorative." },
+				{ text: "Image “c.png” has no alt text and isn’t marked decorative." },
 			])}</script>
-			</head><body><div class="praxity-deck" data-ready="true"><div class="deck-workspace"><main><article data-deck-slide="one"><div data-block-id="one-image"></div></article><article data-deck-slide="two" hidden><div data-block-id="two-link"></div><div data-block-id="two-image"></div></article></main></div><nav id="deck-controls"><div class="deck-utilities"><details id="deck-more" open><summary>More</summary><div class="deck-utility-items"></div></details></div></nav></div></body></html>`,
+			</head><body><div class="praxity-deck" data-ready="true"><div class="deck-workspace"><main><article data-deck-slide="one"></article><article data-deck-slide="two" hidden></article></main></div><nav id="deck-controls"><div class="deck-utilities"><details id="deck-more" open><summary>More</summary><div class="deck-utility-items"></div></details></div></nav></div></body></html>`,
 			{ url: "https://reviews.example/s/abcdefghijklmnop/module.html", runScripts: "outside-only" },
 		);
 		reviewPageLayout(dom);
 		dom.window.fetch = vi.fn(async () => new Response("[]")) as typeof dom.window.fetch;
 		dom.window.eval(await readFile(scriptPath, "utf-8"));
 		const doc = dom.window.document;
-		const toggle = doc.querySelector<HTMLButtonElement>(
-			".deck-utility-items > .prx-review-notes-toggle",
-		);
-		if (!toggle) throw new Error("Missing Reviewer notes");
+		const { button, list } = notesDisclosure(doc);
+		const badge = () =>
+			doc.querySelector(".deck-utility-items .prx-review-toggle .prx-review-notes-count")
+				?.textContent;
 		const shown = () =>
-			Array.from(
-				doc.querySelectorAll(".deck-utility-items .prx-review-note"),
-				(item) => item.textContent,
-			);
+			Array.from(list.querySelectorAll(".prx-review-note-text"), (item) => item.textContent);
 		expect(doc.querySelector(".prx-review-authoring")).toBeNull();
-		expect(toggle.textContent).toBe("Reviewer notes 1");
-		toggle.click();
-		const first = doc.querySelector<HTMLButtonElement>(".deck-utility-items .prx-review-note");
-		first?.focus();
+		expect(button.textContent).toBe("Reviewer notes (1)");
+		expect(badge()).toBe("Reviewer notes: 1");
+		button.click();
+		button.focus();
 		navigateReviewPage(dom, "one");
-		expect(doc.activeElement).toBe(first);
+		expect(doc.activeElement).toBe(button);
 		expect(shown()).toEqual(["Image “a.png” has no alt text and isn’t marked decorative."]);
 		doc.querySelector("[data-deck-slide='one']")?.setAttribute("hidden", "");
 		doc.querySelector("[data-deck-slide='two']")?.removeAttribute("hidden");
 		navigateReviewPage(dom, "two");
-		expect(toggle.textContent).toBe("Reviewer notes 2");
+		expect(button.textContent).toBe("Reviewer notes (2)");
+		expect(badge()).toBe("Reviewer notes: 2");
 		expect(shown()).toEqual([
 			"Link “x” has no destination.",
 			"Image “b.png” has no alt text and isn’t marked decorative.",
 		]);
-		expect(doc.activeElement).toBe(toggle);
+		expect(doc.activeElement).toBe(button);
 		dom.window.close();
 	});
 });

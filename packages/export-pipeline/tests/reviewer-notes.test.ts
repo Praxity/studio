@@ -79,7 +79,13 @@ it("names placeholder, empty and broken links read from the built page", async (
 		"Link “the plan section” goes to “#planting-plan”, which isn’t on this page.",
 		"Link “Start” goes to “#”, which is a placeholder address.",
 	]);
-	expect(notes.every((note) => typeof note.blockId === "string")).toBe(true);
+	expect(notes.map((note) => note.where)).toEqual([
+		...Array(4).fill("In the block that starts “See the guide, the plan, the docs and the trial.”"),
+		...Array(3).fill(
+			"In the block that starts “Then Lesson 9, the resources and the plan section.”",
+		),
+		"In the block that starts “Start”",
+	]);
 });
 
 it("leaves working links, code examples, mail links and real addresses alone", async () => {
@@ -124,7 +130,10 @@ it("names Go to page buttons whose page this course doesn't have", async () => {
 		otherPage,
 	]);
 	expect(notes).toEqual([
-		{ blockId: "gone", text: "Link “Review” goes to “page-9”, a page this course doesn’t have." },
+		{
+			text: "Link “Review” goes to “page-9”, a page this course doesn’t have.",
+			where: "In the block that starts “Review”",
+		},
 	]);
 });
 
@@ -134,6 +143,7 @@ it("names images the accessibility checker flags, at the rendered element that h
 			id: "practice",
 			title: "Practice",
 			blocks: [
+				...blocksOf("## Team"),
 				block("plain", "image", { src: "assets/team%20photo.png" }),
 				block("described", "image", { src: "assets/chart.png", altText: "Sales rose in May" }),
 				block("decorative", "image", { src: "assets/swirl.png", decorative: true }),
@@ -146,10 +156,13 @@ it("names images the accessibility checker flags, at the rendered element that h
 	]);
 	expect(notes).toEqual([
 		{
-			blockId: "plain",
 			text: "Image “team photo.png” has no alt text and isn’t marked decorative.",
+			where: "Under the heading “Team”",
 		},
-		{ blockId: "compare", text: "Image “after.jpg” has no alt text and isn’t marked decorative." },
+		{
+			text: "Image “after.jpg” has no alt text and isn’t marked decorative.",
+			where: "In the block that starts “Before After”",
+		},
 	]);
 });
 
@@ -190,47 +203,47 @@ it("records the Guided slide that holds each note", async () => {
 	expect(notes.map((note) => note.slide)).toEqual(["one", "two"]);
 });
 
-it("points notes inside choices and closed sections at an element the page renders", async () => {
-	const html: string[] = [];
-	const notes = await reviewNotes(
-		[
-			{
-				id: "practice",
-				title: "Practice",
-				blocks: [
-					...blocksOf(
-						[
-							"::: choice Which [planting guide](#) applies? {name=guide}",
-							"(x) Spring",
-							"( ) Autumn",
-							":::",
-						].join("\n"),
-					),
-					block("sections", "accordion", {
-						items: [
-							{
-								id: "section-one",
-								label: "Soil",
-								children: [
-									block("soil-photo", "image", { src: "soil.png" }),
-									block("soil-text", "text", {
-										content: '<p>Read <a href="https://example.org/soil">the soil notes</a>.</p>',
-									}),
-								],
-							},
-						],
-					}),
-				],
-			},
-		],
-		{ html },
-	);
+it("says where each note inside a question or a closed section sits, by question, heading or block start", async () => {
+	const notes = await reviewNotes([
+		{
+			id: "practice",
+			title: "Practice",
+			blocks: [
+				...blocksOf(
+					[
+						"::: choice Which [planting guide](#) applies? {name=guide}",
+						"(x) Spring",
+						"( ) Autumn",
+						":::",
+					].join("\n"),
+				),
+				block("sections", "accordion", {
+					items: [
+						{
+							id: "section-one",
+							label: "Soil",
+							children: [
+								block("soil-photo", "image", { src: "soil.png" }),
+								block("soil-text", "text", {
+									content: '<p>Read <a href="https://example.org/soil">the soil notes</a>.</p>',
+								}),
+							],
+						},
+					],
+				}),
+			],
+		},
+	]);
 	expect(notes.map((note) => note.text)).toEqual([
 		"Link “planting guide” goes to “#”, which is a placeholder address.",
 		"Image “soil.png” has no alt text and isn’t marked decorative.",
 		"Link “the soil notes” goes to “https://example.org/soil”, which is a placeholder address.",
 	]);
-	for (const note of notes) expect(html[0]).toContain(`data-block-id="${note.blockId}"`);
+	expect(notes.map((note) => note.where)).toEqual([
+		"In the question “Which planting guide applies?”",
+		"Under the heading “Soil”",
+		"In the block that starts “Read the soil notes.”",
+	]);
 });
 
 it("resolves each link against the page's address before comparing it with the course's pages and targets", async () => {
@@ -267,56 +280,45 @@ it("resolves each link against the page's address before comparing it with the c
 });
 
 it("names placeholder links in choice feedback at the question that shows it", async () => {
-	const html: string[] = [];
-	const notes = await reviewNotes(
-		[
-			{
-				id: "practice",
-				title: "Practice",
-				blocks: [
-					...blocksOf(
-						[
-							"::: choice Which one? {name=q}",
-							"(x) Spring",
-							"feedback: Right. See [the spring guide](#).",
-							"( ) Autumn",
-							"feedback: No. See [the autumn guide](https://example.com/x).",
-							":::",
-						].join("\n"),
-					),
-					block("mood", "rating", {
-						label: "How useful?",
-						feedback: 'See <a href="https://example.org/next">what comes next</a>.',
-					}),
-				],
-			},
-		],
-		{ html },
-	);
-	const question = /data-block-id="([^"]+)" [^>]*data-block-type="assessment"/.exec(
-		html[0] ?? "",
-	)?.[1];
-	expect(question).toBeTruthy();
+	const notes = await reviewNotes([
+		{
+			id: "practice",
+			title: "Practice",
+			blocks: [
+				...blocksOf(
+					[
+						"::: choice Which one? {name=q}",
+						"(x) Spring",
+						"feedback: Right. See [the spring guide](#).",
+						"( ) Autumn",
+						"feedback: No. See [the autumn guide](https://example.com/x).",
+						":::",
+					].join("\n"),
+				),
+				block("mood", "rating", {
+					label: "How useful?",
+					feedback: 'See <a href="https://example.org/next">what comes next</a>.',
+				}),
+			],
+		},
+	]);
 	expect(notes).toEqual([
 		{
-			blockId: question,
-			href: "#",
 			text: "Link “the spring guide” goes to “#”, which is a placeholder address.",
+			where: "In the feedback for “Which one?”",
 		},
 		{
-			blockId: question,
-			href: "https://example.com/x",
 			text: "Link “the autumn guide” goes to “https://example.com/x”, which is a placeholder address.",
+			where: "In the feedback for “Which one?”",
 		},
 		{
-			blockId: "mood",
-			href: "https://example.org/next",
 			text: "Link “what comes next” goes to “https://example.org/next”, which is a placeholder address.",
+			where: "In the feedback for “How useful?”",
 		},
 	]);
 });
 
-it("gives each noted link its position among the links of its block or resources page", async () => {
+it("names the block or the resources page entry that holds each noted link", async () => {
 	const notes = await reviewNotes([
 		{
 			id: "practice",
@@ -324,9 +326,9 @@ it("gives each noted link its position among the links of its block or resources
 			blocks: blocksOf("Read [the plan](#), then [the worksheet](#)."),
 		},
 	]);
-	expect(notes.map(({ href, link }) => ({ href, link }))).toEqual([
-		{ href: "#", link: 0 },
-		{ href: "#", link: 1 },
+	expect(notes.map((note) => note.where)).toEqual([
+		"In the block that starts “Read the plan, then the worksheet.”",
+		"In the block that starts “Read the plan, then the worksheet.”",
 	]);
 	const resources = await reviewNotes(
 		[{ id: "practice", title: "Practice", blocks: blocksOf("Done.") }],
@@ -358,14 +360,12 @@ it("gives each noted link its position among the links of its block or resources
 	);
 	expect(resources).toEqual([
 		{
-			href: "https://example.com/handbook",
-			link: 0,
 			text: "Link “Handbook, (opens in a new tab)” goes to “https://example.com/handbook”, which is a placeholder address.",
+			where: "In the resource “Handbook”",
 		},
 		{
-			href: "https://example.org/template",
-			link: 2,
 			text: "Link “Template, (opens in a new tab)” goes to “https://example.org/template”, which is a placeholder address.",
+			where: "In the resource “Template”",
 		},
 	]);
 });
@@ -434,18 +434,6 @@ async function startReview(doc: Document) {
 	win.eval(await readFile(new URL("../template/review-comments.js", import.meta.url), "utf-8"));
 }
 
-function chooseNote(doc: Document, text: string) {
-	doc.querySelector<HTMLButtonElement>(".prx-review-authoring-button")?.click();
-	doc
-		.querySelector<HTMLButtonElement>(".prx-review-authoring-menu .prx-review-notes-toggle")
-		?.click();
-	const note = Array.from(
-		doc.querySelectorAll<HTMLButtonElement>(".prx-review-authoring-menu .prx-review-note"),
-	).find((button) => button.textContent === text);
-	if (!note) throw new Error(`Missing note: ${text}`);
-	note.click();
-}
-
 it("Guided slides list no notes on the module complete screen and the slide's notes again after it", async () => {
 	const html: string[] = [];
 	await reviewNotes(
@@ -463,109 +451,28 @@ it("Guided slides list no notes on the module complete screen and the slide's no
 	const next = doc.getElementById("deck-next");
 	if (!toggle || !next) throw new Error("Missing deck controls");
 	const shown = () =>
-		Array.from(doc.querySelectorAll(".prx-review-notes li"), (item) => item.textContent);
-	const draft = "Link “Draft” goes to “#”, which is a placeholder address.";
+		Array.from(doc.querySelectorAll(".prx-review-notes-list li"), (item) =>
+			Array.from(item.children, (part) => part.textContent).join(" | "),
+		);
+	const draft =
+		"Link “Draft” goes to “#”, which is a placeholder address. | In the block that starts “Read Draft.”";
 	toggle.click();
-	expect(toggle.textContent).toBe("Reviewer notes");
+	expect(toggle.textContent).toBe("Reviewer notes (0)");
 	next.click();
 	await Promise.resolve();
-	expect(toggle.textContent).toBe("Reviewer notes 1");
+	expect(toggle.textContent).toBe("Reviewer notes (1)");
 	expect(shown()).toEqual([draft]);
 	next.click();
 	await Promise.resolve();
 	expect(doc.getElementById("deck-completion")?.hidden).toBe(false);
-	expect(toggle.textContent).toBe("Reviewer notes");
-	expect(shown()).toEqual(["No notes for this page."]);
+	expect(toggle.textContent).toBe("Reviewer notes (0)");
+	expect(shown()).toEqual([""]);
+	expect(doc.querySelector(".prx-review-notes-list li")?.textContent).toBe(
+		"No notes for this page.",
+	);
 	doc.getElementById("deck-previous")?.click();
 	await Promise.resolve();
 	expect(doc.getElementById("deck-completion")?.hidden).toBe(true);
-	expect(toggle.textContent).toBe("Reviewer notes 1");
+	expect(toggle.textContent).toBe("Reviewer notes (1)");
 	expect(shown()).toEqual([draft]);
 });
-
-it("focuses a shuffled card's own title link when its card moves", async () => {
-	const html: string[] = [];
-	const notes = await reviewNotes(
-		[
-			{
-				id: "practice",
-				title: "Practice",
-				blocks: blocksOf(
-					[
-						"::: cards {shuffle=true}",
-						":: [Spring](#)",
-						"Sow early.",
-						":: [Autumn](#)",
-						"Sow late.",
-						":::",
-					].join("\n"),
-				),
-			},
-		],
-		{ html },
-	);
-	expect(notes.map((note) => note.text)).toEqual([
-		"Link “Spring” goes to “#”, which is a placeholder address.",
-		"Link “Autumn” goes to “#”, which is a placeholder address.",
-	]);
-	const { win, doc } = reviewWindow(html[0] ?? "");
-	Object.assign(win, { __praxitySelfCheckDocument: true });
-	vi.spyOn(Math, "random").mockReturnValue(0);
-	const { initCardEnhancements } = await import("../template/src/islands/island-card");
-	cleanups.push(initCardEnhancements(doc));
-	vi.mocked(Math.random).mockRestore();
-	expect(
-		Array.from(doc.querySelectorAll("[data-card-item] a"), (link) => link.textContent),
-	).toEqual(["Autumn", "Spring"]);
-	await startReview(doc);
-	chooseNote(doc, "Link “Spring” goes to “#”, which is a placeholder address.");
-	expect(doc.activeElement?.textContent).toBe("Spring");
-	chooseNote(doc, "Link “Autumn” goes to “#”, which is a placeholder address.");
-	expect(doc.activeElement?.textContent).toBe("Autumn");
-});
-
-it.each(["tabs", "disclosure"] as const)(
-	"opens the tab that holds a note's link in the tabs island's %s mode and focuses that link",
-	async (mode) => {
-		const html: string[] = [];
-		await reviewNotes(
-			[
-				{
-					id: "practice",
-					title: "Practice",
-					blocks: blocksOf(
-						[
-							"::: tabs",
-							":: Spring",
-							"Sow early.",
-							":: Autumn",
-							"Read [the autumn plan](#).",
-							":::",
-						].join("\n"),
-					),
-				},
-			],
-			{ html },
-		);
-		const { win, doc } = reviewWindow(html[0] ?? "");
-		Object.assign(win, { __praxitySelfCheckDocument: true });
-		Object.assign(doc, { fonts: { ready: new Promise(() => {}) } });
-		if (mode === "disclosure") {
-			for (const container of Array.from(doc.querySelectorAll(".praxity-tabs-static")))
-				Object.defineProperty(container, "clientWidth", { value: 200 });
-			Object.defineProperty(win.HTMLElement.prototype, "scrollWidth", { get: () => 1000 });
-		}
-		const { attachIsland } = await import("../template/src/islands/island-tabs");
-		attachIsland();
-		const tabs = Array.from(doc.querySelectorAll<HTMLButtonElement>(".praxity-tabs-tab"));
-		for (const tab of tabs)
-			tab.getBoundingClientRect = () => ({ width: 120, height: 24 }) as DOMRect;
-		const state = mode === "tabs" ? "aria-selected" : "aria-expanded";
-		expect(tabs.map((tab) => tab.getAttribute(state))).toEqual(["true", "false"]);
-		expect(tabs[0]?.hasAttribute("role")).toBe(mode === "tabs");
-		await startReview(doc);
-		chooseNote(doc, "Link “the autumn plan” goes to “#”, which is a placeholder address.");
-		expect(tabs.map((tab) => tab.getAttribute(state))).toEqual(["false", "true"]);
-		expect(doc.activeElement?.textContent).toBe("the autumn plan");
-	},
-);

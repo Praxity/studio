@@ -7,12 +7,9 @@ import type { PraxityBlock } from "@praxity/shared-blocks/types";
 import { wrapReviewOnly } from "./review-only.ts";
 
 export interface ReviewerNote {
-	blockId?: string;
-	href?: string;
-	link?: number;
-	node?: string;
 	slide?: string;
 	text: string;
+	where?: string;
 }
 
 export interface CourseFiles {
@@ -33,6 +30,11 @@ const STRINGS = {
 			`Link “${text}” goes to “${href}”, which isn’t on this page.`,
 		image: (name: string) => `Image “${name}” has no alt text and isn’t marked decorative.`,
 		unnamedImage: "An image has no alt text and isn’t marked decorative.",
+		block: (text: string) => `In the block that starts “${text}”`,
+		question: (text: string) => `In the question “${text}”`,
+		feedback: (text: string) => `In the feedback for “${text}”`,
+		heading: (text: string) => `Under the heading “${text}”`,
+		resource: (text: string) => `In the resource “${text}”`,
 	},
 	fr: {
 		empty: (text: string) => `Le lien « ${text} » n’a pas de destination.`,
@@ -46,6 +48,11 @@ const STRINGS = {
 			`L’image « ${name} » n’a pas de texte de remplacement et n’est pas marquée comme décorative.`,
 		unnamedImage:
 			"Une image n’a pas de texte de remplacement et n’est pas marquée comme décorative.",
+		block: (text: string) => `Dans le bloc qui commence par « ${text} »`,
+		question: (text: string) => `Dans la question « ${text} »`,
+		feedback: (text: string) => `Dans la rétroaction de « ${text} »`,
+		heading: (text: string) => `Sous le titre « ${text} »`,
+		resource: (text: string) => `Dans la ressource « ${text} »`,
 	},
 };
 
@@ -54,6 +61,11 @@ const SCHEME = /^([a-z][a-z\d+.-]*):/i;
 const COURSE_HOST = "course.invalid";
 const COURSE_DIR = "/praxity-course-root/";
 const LINK_SCOPE = ".praxity-resources-page, .praxity-glossary-page";
+const STEM = ".praxity-assessment-stem";
+const HEADING = "main h1, main h2, main h3, main h4, main h5, main h6";
+const HIDDEN_TEXT =
+	'.praxity-sr-only, [hidden], [aria-hidden="true"], template, script, style, .prx-answer-key';
+const PHRASING = "a, abbr, b, code, em, i, kbd, mark, q, s, small, strong, sub, sup, u";
 
 function short(text: string): string {
 	const characters = Array.from(text);
@@ -62,6 +74,20 @@ function short(text: string): string {
 
 function label(element: Element): string {
 	return short((element.textContent ?? "").replace(/\s+/g, " ").trim());
+}
+
+function shownText(element: Element | null | undefined): string {
+	if (!element) return "";
+	const copy = element.cloneNode(true) as Element;
+	for (const extra of Array.from(copy.querySelectorAll(HIDDEN_TEXT))) extra.remove();
+	for (const part of Array.from(copy.querySelectorAll("*")))
+		if (!part.matches(PHRASING)) part.after(" ");
+	return short(
+		(copy.textContent ?? "")
+			.replace(/\s+/g, " ")
+			.replace(/ ([,.)])/g, "$1")
+			.trim(),
+	);
 }
 
 function decoded(value: string): string {
@@ -116,7 +142,7 @@ function imageName(src: string): string {
 }
 
 function childBlocks(value: unknown, found: PraxityBlock[] = []): PraxityBlock[] {
-	if (isBlock(value)) found.push(value as PraxityBlock);
+	if (isLogicBlock(value)) found.push(value as PraxityBlock);
 	else if (Array.isArray(value)) for (const item of value) childBlocks(item, found);
 	else if (value && typeof value === "object")
 		for (const child of Object.values(value)) childBlocks(child, found);
@@ -140,25 +166,29 @@ function documentReviewerNotes(
 		const id = element.getAttribute("data-block-id");
 		if (id && !rendered.has(id)) rendered.set(id, element);
 	}
+	const headings = elements.filter((element) => element.matches(HEADING));
+	const blockWhere = (owner: Element, feedback = false): string | undefined => {
+		const stem = shownText(owner.querySelector(STEM));
+		if (stem) return feedback ? t.feedback(stem) : t.question(stem);
+		const start = shownText(owner);
+		if (start) return feedback ? t.feedback(start) : t.block(start);
+		const at = position.get(owner) ?? 0;
+		const heading = headings.filter((element) => (position.get(element) ?? 0) < at).pop();
+		const title = shownText(heading);
+		return title ? t.heading(title) : undefined;
+	};
+	const entryWhere = (link: Element): string | undefined => {
+		const title = shownText(
+			link.closest(".praxity-resource-item")?.querySelector(".praxity-resource-item-title"),
+		);
+		return title ? t.resource(title) : undefined;
+	};
 	const found: { note: ReviewerNote; element: Element }[] = [];
-	const add = (
-		element: Element,
-		owner: Element | null,
-		text: string,
-		link?: { href: string; index?: number; node?: string },
-	) => {
-		const blockId = owner?.getAttribute("data-block-id");
+	const add = (element: Element, text: string, where: string | undefined) => {
 		const slide = element.closest("[data-deck-slide]")?.getAttribute("data-deck-slide");
 		found.push({
 			element,
-			note: {
-				...(blockId ? { blockId } : {}),
-				...(link ? { href: link.href } : {}),
-				...(link?.index === undefined ? {} : { link: link.index }),
-				...(link?.node ? { node: link.node } : {}),
-				...(slide ? { slide } : {}),
-				text,
-			},
+			note: { ...(slide ? { slide } : {}), text, ...(where ? { where } : {}) },
 		});
 	};
 
@@ -171,27 +201,26 @@ function documentReviewerNotes(
 	for (const { link, host } of links) {
 		const key = host.closest(".prx-answer-key");
 		const owner = (key?.previousElementSibling ?? host).closest("[data-block-id]");
-		const card = link.closest("[data-card-item]");
-		const item = card && owner?.contains(card) ? card : null;
-		const scope = key || host !== link ? null : (item ?? owner ?? link.closest(LINK_SCOPE));
-		if (!owner && !scope) continue;
+		if (!owner && !link.closest(LINK_SCOPE)) continue;
 		const href = link.getAttribute("href") ?? "";
 		const problem = linkProblem(href.trim(), file, ids, course);
 		if (problem)
-			add(key ?? host, owner, t[problem](label(link) || href, href), {
-				href,
-				...(scope ? { index: Array.from(scope.querySelectorAll("a[href]")).indexOf(link) } : {}),
-				...(scope && item ? { node: item.getAttribute("data-node-id") ?? undefined } : {}),
-			});
+			add(
+				key ?? host,
+				t[problem](label(link) || href, href),
+				owner ? blockWhere(owner, Boolean(key) || host !== link) : entryWhere(link),
+			);
 	}
 	for (const button of Array.from(tree.querySelectorAll('[data-action="goToPage"]'))) {
 		const target = button.getAttribute("data-target-page") ?? "";
-		if (!course.pageIds.has(target))
+		if (!course.pageIds.has(target)) {
+			const owner = button.closest("[data-block-id]");
 			add(
 				button,
-				button.closest("[data-block-id]"),
 				t.missingPage(label(button) || target, target),
+				owner ? blockWhere(owner) : undefined,
 			);
+		}
 	}
 	const walk = (list: readonly PraxityBlock[], owner: Element | undefined) => {
 		for (const block of list) {
@@ -199,7 +228,7 @@ function documentReviewerNotes(
 			if (element)
 				for (const image of imagesMissingAltText(block)) {
 					const name = typeof image.src === "string" ? imageName(image.src) : "";
-					add(element, element, name ? t.image(name) : t.unnamedImage);
+					add(element, name ? t.image(name) : t.unnamedImage, blockWhere(element));
 				}
 			walk(childBlocks(block.data), element);
 		}
