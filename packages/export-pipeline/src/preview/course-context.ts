@@ -590,7 +590,13 @@ async function makeContext(
 	if (normalized.resourcesTabEnabled !== false && normalized.resourceEntries?.length)
 		documents.set("resources", { slug: "resources", kind: "resources", pageIds: [] });
 	const htmlRendering = prepareHtmlCourse(
-		{ ...normalized, brandLogo: prepared.desktopBrandLogo, pages, totalPages: pages.length },
+		{
+			...normalized,
+			brandLogo: prepared.desktopBrandLogo,
+			pages,
+			totalPages: pages.length,
+			documentSlugs: [...documents.keys()],
+		},
 		course.htmlOutput
 			? (course.htmlOutput.islandAssets ?? { loaderFilename: "", islandFilenames: {} })
 			: undefined,

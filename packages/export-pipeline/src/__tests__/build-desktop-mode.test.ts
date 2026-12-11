@@ -677,6 +677,78 @@ describe("buildScormPackage desktop mode", () => {
 		}
 	});
 
+	async function reviewerNoteTexts(input: DesktopExportInput): Promise<string[]> {
+		const artifact = await compileCourse(input, {
+			mode: "desktop",
+			prebuiltAssetsDir,
+			projectDir: "/tmp/project",
+		});
+		try {
+			const zip = new AdmZip(
+				(await deployCourse(artifact, { format: "html", reviewMode: true })).zip,
+			);
+			const json = /data-praxity-reviewer-notes>([\s\S]*?)<\/script>/.exec(
+				zip.readAsText("untitled.html"),
+			)?.[1];
+			if (json === undefined) throw new Error("Expected Reviewer notes");
+			return (JSON.parse(json) as { text: string }[]).map((note) => note.text);
+		} finally {
+			await artifact.dispose();
+		}
+	}
+
+	it("names each optimized image in Reviewer notes by the file the author chose", {
+		timeout: 30_000,
+	}, async () => {
+		const original = await readFile(
+			new URL("../../../../apps/cli/resources/icon.png", import.meta.url),
+		);
+		const codecDir = path.join(prebuiltAssetsDir, "image-codecs");
+		await mkdir(codecDir);
+		for (const specifier of IMAGE_CODEC_ASSETS) {
+			await copyFile(
+				fileURLToPath(import.meta.resolve(specifier)),
+				path.join(codecDir, path.basename(specifier)),
+			);
+		}
+		const input = createDesktopInput();
+		input.reviewMode = true;
+		input.blocks = [
+			{ id: "seed", type: "image", data: { src: "assets/seed trays.png" } },
+			{ id: "rows", type: "image", data: { src: "assets/planting-rows.png" } },
+		];
+		input.resolvedAssets = new Map([
+			["assets/seed trays.png", original],
+			["assets/planting-rows.png", original],
+		]);
+		expect(await reviewerNoteTexts(input)).toEqual([
+			"Image “seed trays.png” has no alt text and isn’t marked decorative.",
+			"Image “planting-rows.png” has no alt text and isn’t marked decorative.",
+		]);
+	});
+
+	it("treats files the course copies as link targets in Reviewer notes", async () => {
+		const input = createDesktopInput();
+		input.reviewMode = true;
+		input.blocks = [
+			{
+				id: "links",
+				type: "text",
+				data: {
+					content:
+						'<p>Read <a href="assets/handout.html">the handout</a>, <a href="assets/guide.pdf">the guide</a> and <a href="missing.html">the lesson</a>.</p>',
+				},
+			},
+		];
+		input.resolvedAssets = new Map([
+			["assets/handout.html", new TextEncoder().encode("<p>Handout</p>")],
+			["assets/guide.pdf", new Uint8Array([37, 80, 68, 70])],
+		]);
+		expect(await reviewerNoteTexts(input)).toEqual([
+			"Link “the lesson” goes to “missing.html”, a page this course doesn’t have.",
+		]);
+	});
+
 	it("packages corner artwork through preview and offline deployments without mutating authored styles", async () => {
 		const input = createDesktopHtmlInput();
 		const png = Buffer.from(

@@ -158,7 +158,9 @@ function renderDeckReadingScript(
 	return `${html}${attribution ? `<p class="deck-script-quote-attribution">${escapeHtml(attribution)}</p>` : ""}`;
 }
 
+import { courseOutputFiles, courseRedirects } from "./course-files.ts";
 import { generateResourcesPageHtml } from "./resources-page.ts";
+import { type CourseFiles, type ImageSources, REVIEWER_NOTES_SLOT } from "./reviewer-notes.ts";
 import {
 	getBlockIsland,
 	type IslandName,
@@ -222,6 +224,9 @@ type NavToggleConfig = {
 export interface CourseConfig {
 	courseHomeUrl?: string;
 	reviewMode?: boolean;
+	documentSlugs?: readonly string[];
+	copiedFiles?: readonly string[];
+	reviewerImageSources?: ImageSources;
 	deckDesign?: DeckDesign;
 	moduleDeck?: ModuleDeckOptions;
 	id: string;
@@ -1790,6 +1795,7 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	lines.push(
 		`<script id="${HOST_CONFIG_ID}" type="application/json">${escapeJsonForScript(hostConfigJson)}</script>`,
 	);
+	if (config.reviewMode) lines.push(REVIEWER_NOTES_SLOT);
 
 	for (const fontFile of config.fontPreloads ?? []) {
 		lines.push(
@@ -2607,7 +2613,24 @@ export function prepareHtmlCourse(
 		for (const page of config.pages)
 			pageRuntimePlans.set(page.id, planPageRuntime(config, page, availableIslands));
 	}
-	return { config, slugMap, slugList, firstSlug, pageRuntimePlans, deckPages, choiceFacts };
+	const courseFiles: CourseFiles | undefined = config.documentSlugs && {
+		pageIds: new Set(slugMap.keys()),
+		files: courseOutputFiles(
+			config.documentSlugs,
+			courseRedirects(config.pages, slugMap, deckPages),
+			config.copiedFiles ?? [],
+		),
+	};
+	return {
+		config,
+		slugMap,
+		slugList,
+		firstSlug,
+		pageRuntimePlans,
+		deckPages,
+		choiceFacts,
+		courseFiles,
+	};
 }
 
 export type PreparedHtmlCourse = ReturnType<typeof prepareHtmlCourse>;

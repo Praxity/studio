@@ -62,3 +62,32 @@ it("a paragraph edit leaves the shell digest alone; a page rename changes it", a
 		compileDocumentFrame(changed, slug).shellDigest,
 	);
 });
+it("in review mode, fixing a placeholder link changes the shell digest so the frame's Reviewer notes reload", async () => {
+	const input = (href: string) => ({
+		id: "course",
+		title: "Course",
+		sourceLocale: "en",
+		reviewMode: true,
+		htmlOutput: { islandAssets: compilerIslandAssets },
+		content: [
+			{
+				id: "page",
+				title: "Page",
+				blocks: [
+					{
+						id: "node",
+						type: "text" as const,
+						data: { content: `<p>Read <a href="${href}">the plan</a>.</p>` },
+					},
+				],
+			},
+		],
+	});
+	const context = await createCourseContext(input("#"));
+	const slug = context.documents[0]?.slug;
+	if (!slug) throw new Error("Missing document");
+	const fixed = await refreshCourseContext(context, input("https://praxity.io/plan"), {});
+	expect(compileDocumentFrame(fixed, slug).shellDigest).not.toBe(
+		compileDocumentFrame(context, slug).shellDigest,
+	);
+});
