@@ -1559,7 +1559,7 @@ for (const locale of ["en", "fr"] as const) {
 				}
 			});
 
-		const longAddress = `https://example.com/${"seedling-".repeat(24)}`;
+		const longAddress = `https://example.com/${"seedlings".repeat(24)}`;
 		const notedLinks = `Read [the planting plan](#), [the tray guide](#), [the frost chart](https://example.com/frost), [the label sheet](https://example.org/labels) and [the long checklist](${longAddress}). Keep a small notebook`;
 		async function useNotes(archetype: "sidebar" | "steps") {
 			await server.close();
@@ -1585,6 +1585,13 @@ for (const locale of ["en", "fr"] as const) {
 			await startServer();
 		}
 		const notesButton = (page: Page) => page.locator(".prx-review-notes-toggle");
+		const openWithNotes = (page: Page) =>
+			page.getByRole("button", { name: `${expandName}, Reviewer notes: 5`, exact: true });
+		async function expandWithNotes(page: Page) {
+			const tools = page.locator(".prx-review-tools");
+			if (await tools.isVisible()) await tools.click();
+			await openWithNotes(page).click();
+		}
 		const focusInPanel = (page: Page) =>
 			page.evaluate(() =>
 				Boolean(document.activeElement?.closest(".prx-review-sidebar:not([hidden])")),
@@ -1597,6 +1604,16 @@ for (const locale of ["en", "fr"] as const) {
 			}
 			throw new Error("Tab never reached Reviewer notes");
 		}
+		const scrollMoving = (page: Page) =>
+			page.evaluate(
+				() =>
+					new Promise<boolean>((done) => {
+						const read = () =>
+							scrollY + (document.querySelector(".prx-review-content")?.scrollTop ?? 0);
+						const first = read();
+						requestAnimationFrame(() => requestAnimationFrame(() => done(read() !== first)));
+					}),
+			);
 		const shownWhole = (page: Page, index: number) =>
 			page
 				.locator(".prx-review-note")
@@ -1625,15 +1642,17 @@ for (const locale of ["en", "fr"] as const) {
 				try {
 					await page.setViewportSize({ width: 1280, height: 260 });
 					await openFresh(page, url);
-					await page.getByRole("button", { name: expandName, exact: true }).focus();
+					await openWithNotes(page).focus();
 					await page.keyboard.press("Enter");
 					await tabToNotes(page);
 					await expect(notesButton(page)).toHaveText("Reviewer notes (5)");
 					await page.keyboard.press("Enter");
 					await expect(notesButton(page)).toHaveAttribute("aria-expanded", "true");
 					await expect(page.locator(".prx-review-note")).toHaveCount(5);
-					for (let step = 0; step < 40 && !(await shownWhole(page, 4)); step++)
+					for (let step = 0; step < 120 && !(await shownWhole(page, 4)); step++) {
 						await page.keyboard.press("ArrowDown");
+						await expect.poll(() => scrollMoving(page)).toBe(false);
+					}
 					expect(await shownWhole(page, 4)).toBe(true);
 					await expect(page.locator(".prx-review-note").nth(4)).toContainText("the long checklist");
 					await expect(notesButton(page)).toBeFocused();
@@ -1650,7 +1669,7 @@ for (const locale of ["en", "fr"] as const) {
 				try {
 					await page.setViewportSize({ width: 320, height: 640 });
 					await openFresh(page, url);
-					await expandComments(page);
+					await expandWithNotes(page);
 					await notesButton(page).click();
 					await expect(page.locator(".prx-review-note")).toHaveCount(5);
 					await expect(page.locator(".prx-review-note").nth(4)).toContainText(longAddress);
@@ -1691,7 +1710,7 @@ for (const locale of ["en", "fr"] as const) {
 						await tools.focus();
 						await page.keyboard.press("Enter");
 					}
-					await page.getByRole("button", { name: expandName, exact: true }).focus();
+					await openWithNotes(page).focus();
 					await page.keyboard.press("Enter");
 					expect(await focusInPanel(page)).toBe(true);
 					await tabToNotes(page);
@@ -1736,7 +1755,7 @@ for (const locale of ["en", "fr"] as const) {
 				try {
 					await page.setViewportSize({ width: 800, height: 800 });
 					await openFresh(page, url);
-					await expandComments(page);
+					await expandWithNotes(page);
 					await notesButton(page).focus();
 					await page.keyboard.press("Enter");
 					await expect(page.locator(".prx-review-note")).toHaveCount(5);
