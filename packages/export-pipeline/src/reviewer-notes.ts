@@ -33,7 +33,6 @@ const STRINGS = {
 		block: (text: string) => `In the block that starts “${text}”`,
 		question: (text: string) => `In the question “${text}”`,
 		feedback: (text: string) => `In the feedback for “${text}”`,
-		heading: (text: string) => `Under the heading “${text}”`,
 		resource: (text: string) => `In the resource “${text}”`,
 	},
 	fr: {
@@ -51,7 +50,6 @@ const STRINGS = {
 		block: (text: string) => `Dans le bloc qui commence par « ${text} »`,
 		question: (text: string) => `Dans la question « ${text} »`,
 		feedback: (text: string) => `Dans la rétroaction de « ${text} »`,
-		heading: (text: string) => `Sous le titre « ${text} »`,
 		resource: (text: string) => `Dans la ressource « ${text} »`,
 	},
 };
@@ -62,18 +60,13 @@ const COURSE_HOST = "course.invalid";
 const COURSE_DIR = "/praxity-course-root/";
 const LINK_SCOPE = ".praxity-resources-page, .praxity-glossary-page";
 const STEM = ".praxity-assessment-stem";
-const HEADING = "main h1, main h2, main h3, main h4, main h5, main h6";
 const HIDDEN_TEXT =
-	'.praxity-sr-only, [hidden], [aria-hidden="true"], template, script, style, .prx-answer-key';
+	'.praxity-sr-only, [hidden], [aria-hidden="true"], template, script, style, .inline-tooltip-fallback';
 const PHRASING = "a, abbr, b, code, em, i, kbd, mark, q, s, small, strong, sub, sup, u";
 
 function short(text: string): string {
 	const characters = Array.from(text);
 	return characters.length > 60 ? `${characters.slice(0, 59).join("")}…` : text;
-}
-
-function label(element: Element): string {
-	return short((element.textContent ?? "").replace(/\s+/g, " ").trim());
 }
 
 function shownText(element: Element | null | undefined): string {
@@ -131,7 +124,7 @@ function linkProblem(
 	if (!url.pathname.startsWith(COURSE_DIR)) return "missingPage";
 	const path = decoded(url.pathname.slice(COURSE_DIR.length));
 	if (path === file) {
-		const id = decoded(url.hash.slice(1));
+		const id = decoded(url.hash.slice(1).split(":~:")[0]);
 		return !id || id.toLowerCase() === "top" || ids.has(id) ? null : "missingTarget";
 	}
 	return /\.html?$/i.test(path) && !course.files.has(path) ? "missingPage" : null;
@@ -166,16 +159,12 @@ function documentReviewerNotes(
 		const id = element.getAttribute("data-block-id");
 		if (id && !rendered.has(id)) rendered.set(id, element);
 	}
-	const headings = elements.filter((element) => element.matches(HEADING));
 	const blockWhere = (owner: Element, feedback = false): string | undefined => {
 		const stem = shownText(owner.querySelector(STEM));
 		if (stem) return feedback ? t.feedback(stem) : t.question(stem);
 		const start = shownText(owner);
 		if (start) return feedback ? t.feedback(start) : t.block(start);
-		const at = position.get(owner) ?? 0;
-		const heading = headings.filter((element) => (position.get(element) ?? 0) < at).pop();
-		const title = shownText(heading);
-		return title ? t.heading(title) : undefined;
+		return undefined;
 	};
 	const entryWhere = (link: Element): string | undefined => {
 		const title = shownText(
@@ -207,7 +196,7 @@ function documentReviewerNotes(
 		if (problem)
 			add(
 				key ?? host,
-				t[problem](label(link) || href, href),
+				t[problem](shownText(link) || href, href),
 				owner ? blockWhere(owner, Boolean(key) || host !== link) : entryWhere(link),
 			);
 	}
@@ -217,7 +206,7 @@ function documentReviewerNotes(
 			const owner = button.closest("[data-block-id]");
 			add(
 				button,
-				t.missingPage(label(button) || target, target),
+				t.missingPage(shownText(button) || target, target),
 				owner ? blockWhere(owner) : undefined,
 			);
 		}

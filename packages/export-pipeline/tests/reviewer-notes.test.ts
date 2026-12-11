@@ -105,7 +105,7 @@ it("leaves working links, code examples, mail links and real addresses alone", a
 					"",
 					"Read [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#placeholder), [TBD](https://en.wikipedia.org/wiki/TBD), [mail us](mailto:todo@praxity.io) and [call](tel:+15555550100).",
 					"",
-					"Go to [next steps](next-steps.html), [page two](page-2.html), [the start](./index.html), [the top](#top), [the plan](#block-plan) and [Start over](practice.html).",
+					"Go to [next steps](next-steps.html), [page two](page-2.html), [the start](./index.html), [the top](#top), [the plan](#block-plan), [Start over](practice.html) and [Principles](#top:~:text=Principles).",
 				].join("\n"),
 			).concat(
 				block("plan", "text", { content: "<p>Plant in rows.</p>" }),
@@ -157,7 +157,6 @@ it("names images the accessibility checker flags, at the rendered element that h
 	expect(notes).toEqual([
 		{
 			text: "Image “team photo.png” has no alt text and isn’t marked decorative.",
-			where: "Under the heading “Team”",
 		},
 		{
 			text: "Image “after.jpg” has no alt text and isn’t marked decorative.",
@@ -203,7 +202,7 @@ it("records the Guided slide that holds each note", async () => {
 	expect(notes.map((note) => note.slide)).toEqual(["one", "two"]);
 });
 
-it("says where each note inside a question or a closed section sits, by question, heading or block start", async () => {
+it("says where each note inside a question or a closed section sits, by question or block start", async () => {
 	const notes = await reviewNotes([
 		{
 			id: "practice",
@@ -241,7 +240,7 @@ it("says where each note inside a question or a closed section sits, by question
 	]);
 	expect(notes.map((note) => note.where)).toEqual([
 		"In the question “Which planting guide applies?”",
-		"Under the heading “Soil”",
+		undefined,
 		"In the block that starts “Read the soil notes.”",
 	]);
 });
@@ -257,7 +256,7 @@ it("resolves each link against the page's address before comparing it with the c
 					"",
 					"[Working](practice.html), [Up](../practice.html) and [Nested](draft/lesson.html).",
 					"",
-					"[Café](#block-caf%C3%A9) and [Here](practice.html#block-plan).",
+					"[Café](#block-caf%C3%A9), [Here](practice.html#block-plan) and [Quote](#missing:~:text=x).",
 				].join("\n"),
 			).concat(
 				block("plan", "text", { content: "<p>Plant in rows.</p>" }),
@@ -276,6 +275,7 @@ it("resolves each link against the page's address before comparing it with the c
 		"Link “Shop” goes to “//shop.example/x”, which is a placeholder address.",
 		"Link “Up” goes to “../practice.html”, a page this course doesn’t have.",
 		"Link “Nested” goes to “draft/lesson.html”, a page this course doesn’t have.",
+		"Link “Quote” goes to “#missing:~:text=x”, which isn’t on this page.",
 	]);
 });
 
@@ -360,13 +360,79 @@ it("names the block or the resources page entry that holds each noted link", asy
 	);
 	expect(resources).toEqual([
 		{
-			text: "Link “Handbook, (opens in a new tab)” goes to “https://example.com/handbook”, which is a placeholder address.",
+			text: "Link “Handbook” goes to “https://example.com/handbook”, which is a placeholder address.",
 			where: "In the resource “Handbook”",
 		},
 		{
-			text: "Link “Template, (opens in a new tab)” goes to “https://example.org/template”, which is a placeholder address.",
+			text: "Link “Template” goes to “https://example.org/template”, which is a placeholder address.",
 			where: "In the resource “Template”",
 		},
+	]);
+});
+
+it("gives no location for a note whose block has no text of its own, wherever the nearest heading sits", async () => {
+	const notes = await reviewNotes([
+		{
+			id: "practice",
+			title: "Practice",
+			blocks: [
+				...blocksOf(
+					[
+						"## Planting",
+						"",
+						"::: accordion",
+						":: Soil",
+						"Text one.",
+						":: Water",
+						"Text two.",
+						":::",
+					].join("\n"),
+				),
+				block("after", "image", { src: "after.png" }),
+				...blocksOf(
+					[
+						"::: tabs",
+						":: First",
+						"### Seed trays",
+						"",
+						"Sow thinly.",
+						":: Second",
+						"[](#)",
+						":::",
+					].join("\n"),
+				),
+			],
+		},
+	]);
+	expect(notes).toEqual([
+		{ text: "Image “after.png” has no alt text and isn’t marked decorative." },
+		{ text: "Link “#” goes to “#”, which is a placeholder address." },
+	]);
+});
+
+it("names each block by the first 59 characters a reader sees on the page", async () => {
+	const notes = await reviewNotes([
+		{
+			id: "practice",
+			title: "Practice",
+			blocks: blocksOf(
+				[
+					"Mix two parts compost with one part sand before you fill each tray, then read [the guide](#).",
+					"",
+					"[Mulch]{A layer of material spread over soil}, then [the mulch guide](#).",
+				].join("\n"),
+			).concat(
+				block("imported", "text", {
+					content:
+						'<p hidden>Draft line for the author.</p><p>Water daily and read <a href="#">the watering guide</a>.</p>',
+				}),
+			),
+		},
+	]);
+	expect(notes.map((note) => note.where)).toEqual([
+		"In the block that starts “Mix two parts compost with one part sand before you fill ea…”",
+		"In the block that starts “Mulch, then the mulch guide.”",
+		"In the block that starts “Water daily and read the watering guide.”",
 	]);
 });
 
