@@ -1234,6 +1234,57 @@ Media-only replacements and appearance/disappearance of referenced files change 
 revision. Unreferenced assets and remote contents are excluded, as is the published
 artifact. Do not modify files during inspection; concurrent edits are unsupported.
 
+### Reporting example for a choice
+
+```sh
+praxity inspect <course> --reporting --page "Safety check" --block 1
+praxity inspect <course> --reporting --at lesson.prax#1.1 --option 2 --json
+praxity inspect <course> --reporting --find "Which shift" --option dont-know --lang fr
+```
+
+`--reporting` shows what a published course would report when a learner answers one
+single-answer choice, using experimental xAPI. Select the question with exactly one of
+the selectors from [Edit source nodes](#edit-source-nodes): `--at`, `--line`,
+`--page` with `--block`, or `--find`. Selector errors use the same codes and exit
+statuses as `praxity edit`.
+
+The output is a simulation built from the course source. Nothing is sent or saved, the
+command makes no network requests, and course files and identity stay unchanged.
+Without `--option`, the example answer is the first authored option, and the output
+says so. `--option <number>` simulates another option by its authored position, and
+`--option dont-know` simulates "I don't know" when the question offers it. Learners'
+own answers, free text, credentials and LRS endpoints are not accepted.
+
+The example statement is the `answered` statement the course sends when the LMS
+launch identifies the learner. Studio builds it with the same functions as the
+published player, course host and xAPI runtime. The learner
+(`mailto:learner@example.invalid`), statement ID and timestamp are invented. Object
+IDs use the course's default activity ID, `https://praxity.io/courses/<course id>`.
+A configured `activityBase` or an LMS launch `activity_id` replaces that ID in a real
+deployment. When the course has no saved identity yet, `courseIdentity` is
+`provisional` and the course ID changes on the next run. The output also explains
+that, without a learner identity from the launch, the course sends no statements
+and saves nothing.
+
+A [private choice](reference/blocks-assessments.md#choice) reports `reporting:
+"device-only"`, `reason: "private-choice"`, `answer: null` and `statement: null`,
+whatever `--option` says. Its output includes no question or option text. Multiple-
+answer choices, questions in a group and other block types refuse with
+`not-allowed` and exit status 6. An option the question doesn't have refuses with
+`invalid-args` and exit status 2.
+
+`--json` prints one object with `schema: "praxity-inspect-reporting/1"`, `ok`,
+`simulation: true`, `format: "xapi"`, `experimental: true`, `courseIdentity`
+(`saved` or `provisional`), `block` (`address`, `nodeId`, `file`, `pageNumber`,
+`blockNumber`), `reporting`, `answer` (`source` is `first-option` or `selected`,
+plus `option`, `label` and `result`), `statement` and `explanations`. `result` is
+`correct`, `incorrect`, `dont-know` or `no-correct-answer`. `explanations` holds
+the localized sentences shown in plain output. Without `--json`, the command prints
+those sentences with the statement between them. `--lang fr` selects French text;
+the statement keeps the course's language. Like other inspection, this command uses
+the course and lesson language and doesn't load workspace settings. xAPI stays
+experimental and is not a CLI export format.
+
 ## Retained editor drafts
 
 `praxity recovery list <course>` includes durable drafts from the retired editor. `praxity recovery export-drafts <course> <new-directory>` writes each draft's exact text as `draft-1.txt`, `draft-2.txt`, and so on. Its JSON result maps each output name to the stored draft ID and source file. The destination must be new and outside project metadata and recovery storage. Drafts and saved source remain unchanged, including orphaned drafts whose lesson no longer exists.

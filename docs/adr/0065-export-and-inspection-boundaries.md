@@ -130,6 +130,16 @@ Author inspection, preview and publication have different identity and content r
   sidecars; inspect uses preview identities instead, so a project that Studio has never saved gets
   fresh block IDs on each run while its line numbers stay stable.
 
+### src/main/edit-cli.ts
+
+- `runInspectReportingCli`: The reporting example is built by
+  `packages/export-pipeline/src/scorm/xapi-choice-example.ts` from the same functions the player,
+  course host and xAPI runtime call, never from a statement template or a live `XapiRuntime`.
+  `apps/cli/` itself adds only the invented actor, statement ID and time. A private choice returns
+  device-only before any option is resolved, so its output carries no question, option or
+  statement. Evidence: `packages/export-pipeline/tests/xapi-choice-example.test.ts` compares the
+  example with the statement a published page sends.
+
 ### src/main/export/inspection-evidence.ts
 
 - `refuseUnsupportedDescriptions`: Both inspect schemas must refuse descriptions their projection
