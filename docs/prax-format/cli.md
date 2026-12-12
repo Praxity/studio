@@ -1240,19 +1240,21 @@ artifact. Do not modify files during inspection; concurrent edits are unsupporte
 praxity inspect <course> --design [--json] [--lang en|fr]
 ```
 
-`inspect --design` shows the saved theme settings next to the colours, fonts and motion
-that HTML and SCORM exports generate. It reads the project without changing it and
+`inspect --design` compares saved colours, fonts and palette settings with the
+defaults generated for HTML and SCORM. For colour mode and motion, it shows only
+the generated defaults. It reads the project without changing it and
 makes no network requests. Text output and warning messages follow `--lang`, whatever
 the lessons' language. `--json` prints one object with schema
 `praxity-inspect-design/0`. The other `inspect` modes are unchanged.
 
 Saved settings come from `course.yaml` and the course's first lesson, with each value
 as written in its file. The first lesson is the first file in the `course.yaml`
-`lessons` list, or the first `.prax` file by name when there is no list. Each saved
-setting has `path`, `value`, `file` and `differs`, which is `true` when the saved value
+`lessons` list, or the first `.prax` file by name when there is no list. If both files
+set the same key, the first lesson takes precedence. The report shows both values.
+Each compared setting has `path`, `value`, `file` and `differs`, which is `true` when the saved value
 isn't the generated value. Colours are compared as colours, so `#abc` matches a
-generated `#aabbcc` and an `oklch()` value matches the same colour in hex. The report
-doesn't say why a value differs.
+generated `#aabbcc` and an `oklch()` value matches the same colour in hex. A match
+means the values agree. It doesn't establish which setting produced the result.
 
 The report covers:
 
@@ -1272,16 +1274,17 @@ The report covers:
   saved `typography.pairing`, `typography.body.fontFamily` and
   `typography.headings.fontFamily`. A saved font list is compared by its first font.
 - `motion`: the generated `motionEntrance`, `motionStagger` and `slideTransition`.
+  Static HTML pages omit entrance and stagger effects. See [Animation](reference/frontmatter-design.md#animation).
 - `customCss`: the file whose `design.customCss` exports add after the theme values.
   It can override them; the report doesn't apply it.
-- `pageStyles`: lessons that define named page styles, which can change the background,
-  type scale and layout of the pages that select them.
+- `pageStyles`: lessons that define named styles. These can change backgrounds and
+  layout in Slides and Guided slides. Ordinary pages don't use them.
 - `notPublished`: palette, colour, font, motion and custom CSS settings in later
   lessons, which exports don't apply.
 - `warnings`: the design warnings for `course.yaml` and the first lesson, such as
   ignored font and `borderRadius` settings.
 
-Without `course.yaml`, the command refuses with exit code 1.
+Without `course.yaml` or a readable lesson, the command refuses with exit code 1.
 
 ## Retained editor drafts
 

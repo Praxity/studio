@@ -16,6 +16,8 @@ import {
 	designWarningMessage,
 	resolveDesignSettings,
 } from "../../shared/settings-inheritance";
+import cliEn from "../cli-messages/en.json" with { type: "json" };
+import cliFr from "../cli-messages/fr.json" with { type: "json" };
 import { readCourseManifestData } from "../course-manifest-io";
 import { resolveLessonSources } from "../lesson-source";
 import { withProjectFileTransaction } from "../project-file-transactions";
@@ -114,6 +116,8 @@ export function inspectDesign(
 		const { manifest, orderedLessons } = await readCourseManifestData(root, {
 			requireManifest: true,
 		});
+		if (!orderedLessons.length)
+			throw new Error((locale === "fr" ? cliFr : cliEn).sessionRefusals.lessons);
 		const identity = await resolveLessonSources(root);
 		const input = await buildAdmittedCoursePreviewInput(
 			{

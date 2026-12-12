@@ -189,9 +189,9 @@
 	},
 	"inspectDesign": {
 		"title": "{title} : valeurs par défaut du thème du cours",
-		"scope": "Les exports HTML et SCORM appliquent ces couleurs, polices et animations à chaque page, sauf si un bloc, un style de page ou du CSS personnalisé les modifie.",
+		"scope": "Les exports HTML et SCORM utilisent ces réglages par défaut du cours. Les blocs, les styles de page et le CSS personnalisé peuvent modifier l’apparence d’une page. Certaines pages s’affichent sans animation.",
 		"sourcesCourse": "Les réglages enregistrés sont lus dans course.yaml.",
-		"sourcesLesson": "Les réglages enregistrés sont lus dans course.yaml et {file}, la première leçon.",
+		"sourcesLesson": "Les réglages proviennent de course.yaml et de la première leçon, {file}. Si les deux fichiers définissent la même clé, la première leçon a priorité.",
 		"palette": "Palette générée : {palette}.",
 		"colorMode": "Mode de couleur généré : {mode}.",
 		"colorModes": {
@@ -205,7 +205,7 @@
 			"book": "Livre",
 			"clear": "Claire"
 		},
-		"motion": "Animation générée : apparition {motionEntrance}, enchaînement {motionStagger}, transition des cartes {slideTransition}.",
+		"motion": "Animations par défaut : apparition {motionEntrance}, affichage successif {motionStagger}, transition entre les cartes {slideTransition}.",
 		"colours": "Couleurs",
 		"roles": {
 			"background": "Arrière-plan",
@@ -233,7 +233,7 @@
 		"noEffectButtonText": "{path} {value} ({file}) n’a aucun effet. Le texte des boutons est choisi pour contraster avec l’accent.",
 		"notCovered": "Hors de ce rapport",
 		"customCss": "{path} ({file}) ajoute du CSS après ces valeurs par défaut et peut les remplacer.",
-		"pageStyles": "{file} définit des styles de page nommés, qui peuvent changer l’arrière-plan, l’échelle du texte et la mise en page des pages qui les sélectionnent.",
+		"pageStyles": "{file} définit des styles qui peuvent modifier l’arrière-plan et la disposition des diapositives, y compris les diapositives guidées. Ces styles ne s’appliquent pas aux pages ordinaires.",
 		"lessonSettings": "Réglages des leçons suivantes non publiés",
 		"lessonSettingsReason": "Les exports HTML et SCORM prennent les réglages du thème de course.yaml et de la première leçon seulement.",
 		"notPublished": "{file} : {path}",

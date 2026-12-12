@@ -630,11 +630,11 @@ Walk to the marked exit.
 	expect(css).toContain("--praxity-color-accent: #ff00ff;");
 	const text = (await inspectDesign(root)).stdout;
 	expect(text).toContain(
-		"Not covered by this report\n  design.customCss (course.yaml) adds CSS after these defaults and can override them.\n  drills.prax defines named page styles, which can change the background, type scale and layout of the pages that select them.\n",
+		"Not covered by this report\n  design.customCss (course.yaml) adds CSS after these defaults and can override them.\n  drills.prax defines named styles that can change slide backgrounds and layouts in Slides and Guided slides. Ordinary pages do not use them.\n",
 	);
 	const french = (await inspectDesign(root, "--lang", "fr")).stdout;
 	expect(french).toContain(
-		"Hors de ce rapport\n  design.customCss (course.yaml) ajoute du CSS après ces valeurs par défaut et peut les remplacer.\n",
+		"Hors de ce rapport\n  design.customCss (course.yaml) ajoute du CSS après ces valeurs par défaut et peut les remplacer.\n  drills.prax définit des styles qui peuvent modifier l’arrière-plan et la disposition des diapositives, y compris les diapositives guidées. Ces styles ne s’appliquent pas aux pages ordinaires.\n",
 	);
 });
 
@@ -642,7 +642,7 @@ it("prints the report as text in English and French", async () => {
 	const root = await course();
 	const english = (await inspectDesign(root)).stdout;
 	expect(english).toContain(
-		"Harbour Safety: course theme defaults\nHTML and SCORM exports apply these colours, fonts and motion to every page unless a block, a page style or custom CSS changes them.\nSaved settings are read from course.yaml and intro.prax, the first lesson.\n",
+		"Harbour Safety: course theme defaults\nHTML and SCORM exports use these course defaults. Blocks, page styles and custom CSS can change how a page looks. Some pages display without animation.\nSaved settings come from course.yaml and the first lesson, intro.prax. When both set the same key, the first lesson takes precedence.\n",
 	);
 	expect(english).toContain("Generated colour mode: auto (light and dark).\n");
 	expect(english).toContain(
@@ -655,7 +655,7 @@ it("prints the report as text in English and French", async () => {
 		'Generated fonts: Book pairing, with Source Sans 3 for body text and Source Serif 4 for headings.\n  Saved design.typography.pairing book (course.yaml) matches the generated value.\n  Saved design.typography.body.fontFamily ["Comic Sans MS"] (course.yaml) differs from the generated value.\n',
 	);
 	expect(english).toContain(
-		"Generated motion: entrance fade, stagger none, card transition none.\n",
+		"Motion defaults: entrance fade, stagger none, transition between cards none.\n",
 	);
 	expect(english).toContain(
 		"Later lesson settings that don't publish\n  HTML and SCORM exports take theme settings from course.yaml and the first lesson only.\n  drills.prax: design.colorAccent\n",
@@ -665,7 +665,10 @@ it("prints the report as text in English and French", async () => {
 	);
 	const french = (await inspectDesign(root, "--lang", "fr")).stdout;
 	expect(french).toContain(
-		"Les réglages enregistrés sont lus dans course.yaml et intro.prax, la première leçon.\n",
+		"Les exports HTML et SCORM utilisent ces réglages par défaut du cours. Les blocs, les styles de page et le CSS personnalisé peuvent modifier l’apparence d’une page. Certaines pages s’affichent sans animation.\nLes réglages proviennent de course.yaml et de la première leçon, intro.prax. Si les deux fichiers définissent la même clé, la première leçon a priorité.\n",
+	);
+	expect(french).toContain(
+		"Animations par défaut : apparition fade, affichage successif none, transition entre les cartes none.\n",
 	);
 	expect(french).toContain(
 		`  Accent, clair : valeur générée ${LIGHT_ACCENT}.\n    Réglage enregistré design.colorAccent #ffd400 (course.yaml) : différent de la valeur générée.\n`,
@@ -698,6 +701,21 @@ it("writes design warnings in the --lang language, not the lesson language", asy
 	expect(french.warnings.map(({ message }: { message: string }) => message)).toContain(
 		"design.borderRadius est ignoré. Les cours utilisent les rayons de coin du look v2.",
 	);
+});
+
+it.each([
+	["en", "Project has no readable lessons"],
+	["fr", "Le projet n’a aucune leçon lisible"],
+])("refuses design inspection of a course with no lessons in %s", async (lang, message) => {
+	const root = await mkdtemp(join(tmpdir(), "inspect-design-"));
+	roots.push(root);
+	await writeFile(join(root, "course.yaml"), "title: Empty\nlessons: []\n");
+	const before = await snapshot(root);
+	const result = await runPraxityCli(["inspect", root, "--design", "--lang", lang], runtime);
+	expect(result.exitCode).toBe(1);
+	expect(JSON.parse(result.stdout).error).toEqual({ code: "project_invalid", message });
+	expect(result.stderr).toContain(message);
+	expect(await snapshot(root)).toEqual(before);
 });
 
 it("leaves the other inspect modes unchanged and refuses in the chosen language", async () => {

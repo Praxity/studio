@@ -189,9 +189,9 @@
 	},
 	"inspectDesign": {
 		"title": "{title}: course theme defaults",
-		"scope": "HTML and SCORM exports apply these colours, fonts and motion to every page unless a block, a page style or custom CSS changes them.",
+		"scope": "HTML and SCORM exports use these course defaults. Blocks, page styles and custom CSS can change how a page looks. Some pages display without animation.",
 		"sourcesCourse": "Saved settings are read from course.yaml.",
-		"sourcesLesson": "Saved settings are read from course.yaml and {file}, the first lesson.",
+		"sourcesLesson": "Saved settings come from course.yaml and the first lesson, {file}. When both set the same key, the first lesson takes precedence.",
 		"palette": "Generated palette: {palette}.",
 		"colorMode": "Generated colour mode: {mode}.",
 		"colorModes": {
@@ -205,7 +205,7 @@
 			"book": "Book",
 			"clear": "Clear"
 		},
-		"motion": "Generated motion: entrance {motionEntrance}, stagger {motionStagger}, card transition {slideTransition}.",
+		"motion": "Motion defaults: entrance {motionEntrance}, stagger {motionStagger}, transition between cards {slideTransition}.",
 		"colours": "Colours",
 		"roles": {
 			"background": "Background",
@@ -233,7 +233,7 @@
 		"noEffectButtonText": "{path} {value} ({file}) has no effect. Button text is chosen to contrast with the accent.",
 		"notCovered": "Not covered by this report",
 		"customCss": "{path} ({file}) adds CSS after these defaults and can override them.",
-		"pageStyles": "{file} defines named page styles, which can change the background, type scale and layout of the pages that select them.",
+		"pageStyles": "{file} defines named styles that can change slide backgrounds and layouts in Slides and Guided slides. Ordinary pages do not use them.",
 		"lessonSettings": "Later lesson settings that don't publish",
 		"lessonSettingsReason": "HTML and SCORM exports take theme settings from course.yaml and the first lesson only.",
 		"notPublished": "{file}: {path}",

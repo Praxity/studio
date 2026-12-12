@@ -13,8 +13,11 @@ lang: en
 
 ## Named page styles
 
-Use frontmatter `pageStyles` for reusable page treatments, selected with `{style=name}`
-on a page heading. See [named page styles and corner artwork](document-structure.md#named-page-styles-and-corner-artwork)
+In Slides (`navArchetype: slides`) and Guided slides (`moduleDeck: true`), use
+`pageStyles` for reusable backgrounds and layouts. Select a style with `{style=name}`
+on a page heading. Ordinary pages don't use these styles. Setting `scale: display`
+doesn't change heading sizes in the viewer.
+See [named page styles and corner artwork](document-structure.md#named-page-styles-and-corner-artwork)
 for syntax, precedence, and supported properties.
 
 ## Palette and colors
@@ -23,15 +26,11 @@ for syntax, precedence, and supported properties.
 design:
   palette: ink
   colorMode: light
-  accentHue: 220
+  colorAccent: "#0b5fff"
 ```
 
-In Studio, Theme → Preset and Reset to preset replace the visual defaults:
-colours (including status colours), typography, spacing and density, card styling,
-motion, and block style defaults. They preserve the brand logo, presentation
-settings, and authored custom CSS.
-
-Current Studio presets use these source values:
+Set `design.palette` in `course.yaml` to choose a palette. Use `design.colorAccent`
+to request a particular accent colour. The available palettes are listed below.
 
 | Source value | Studio label |
 | --- | --- |
@@ -52,8 +51,8 @@ text and headings) with every palette, including `palette: clear`. Set
 `pairing: clear` for Atkinson Hyperlegible Next throughout, with ExtraBold 800
 headings. With Clear, body text uses 400, controls use 600, and prose bold uses 700.
 The other pairings use 400 and 600.
-Custom themes retain their accent and paper; retired fonts and geometry settings
-adopt this structure.
+When Studio maps an older palette to a current one, colours that match the old
+defaults can change to the new defaults, including the page background.
 Grain, section darkness and image treatments are ignored. Images retain their files.
 
 Color tokens:
@@ -106,9 +105,7 @@ colour written in OKLCH. Older LMS browsers use the hex; current browsers use OK
 Both declarations carry the generated colour, not the saved text, so a saved OKLCH
 value outside sRGB publishes as its nearest sRGB colour.
 
-`accentHue` remains the preset-selection input. There are no separate
-`accentLightness` or `accentChroma` keys: use `colorAccent: oklch(...)` when all three
-axes must be authored, avoiding two competing sources for the accent colour.
+To set lightness, chroma and hue together, use `colorAccent: oklch(...)`.
 
 ### Semantic colour token ownership
 
@@ -133,11 +130,12 @@ These settings belong inside frontmatter `design:`. The example below shows the
 | `book` | Book | Livre | Source Sans 3 | Source Serif 4 |
 | `clear` | Clear | Claire | Atkinson Hyperlegible Next | Atkinson Hyperlegible Next ExtraBold (800) |
 
-Sans is the default for every palette, including `palette: clear`. A saved typography
-without `pairing` resolves to Sans, including the old Source Serif 4 heading default,
-unless the first bundled font in its body `fontFamily` is Atkinson Hyperlegible or
-Atkinson Hyperlegible Next; that legacy setting resolves to Clear. An unknown
-`pairing` resolves to Sans. Only an explicit `pairing: book` selects serif headings.
+Sans is the default for every palette, including `palette: clear`. An unknown
+`pairing` also resolves to Sans. Without a `pairing`, a legacy body `fontFamily`
+list selects Clear if the first family left after removing unsupported fonts is
+Atkinson Hyperlegible or Atkinson Hyperlegible Next. A generic family such as
+`sans-serif` counts, so placing it first keeps Sans. Only `pairing: book` selects
+serif headings.
 
 ```yaml
 design:
@@ -162,10 +160,11 @@ emphasis, controls and headings, without substituting the old Atkinson face.
 Only the Latin body and heading faces are preloaded. Latin extension faces load
 through their CSS `unicode-range` when the text needs them.
 
-Published type sizes are fixed. Design settings don't change them; screen width and
-the learner's text-size setting do:
+These are the default sizes at the learner's standard text setting. A narrow
+content area (up to 767 px wide) uses the smaller sizes even in a wide window.
+In windows below 360 px, sizes scale down further with the window width.
 
-| Text | Below 768 px wide | 768 px and wider |
+| Text | 360–767 px wide | 768 px and wider |
 |---|---|---|
 | Body | 1.125rem | 1.1875rem |
 | h1 | 1.875rem | 2.375rem |
@@ -178,8 +177,8 @@ columns, notes, accordions, tab panels, and assessment cards. `headingSize` and
 
 ## Spacing and layout
 
-Published spacing, the 66ch reading measure, corner radii and shadows are fixed.
-These keys are kept in source with no published effect:
+The theme sets the default spacing, 66ch reading measure, corner radii and shadows.
+The following saved settings have no effect on these defaults.
 
 - `density`: `compact | comfortable | spacious`
 - `blockSpacing`: `compact | default | spacious`
@@ -217,12 +216,9 @@ heavy block.
 
 ## Navigation
 
-Studio exposes Pages and Guided slides in Design → Presentation. Course format
-is course-wide. Edit settings for selects Course defaults (saved in course.yaml)
-or This module (saved as lesson-level overrides). Module overrides take precedence.
-The source keys below remain supported for authored configurations. See
-[Studio presentation metadata](module-deck.md#studio-presentation-metadata) for
-the simplified panel's defaults and setting mappings.
+Set the course format in `course.yaml`. Use `moduleDeck: false` for Pages or
+`moduleDeck: true` for Guided slides. Put navigation settings under `design`.
+See [Narrated module decks](#narrated-module-decks) for playback settings.
 
 - `navArchetype`: `sidebar | bottomBar | slides | scroll | minimal | embedded | none | steps | custom`
 - `navArchetypeBase`: same option set
@@ -318,10 +314,11 @@ compositing or effect intensities. Per-image block settings have their own
 
 - `motionEntrance`: `none | fade | slide | scale`
 - `motionStagger`: `none | sequential`
-- `slideTransition`: `none | fade | slide | zoom`, default transition for single-layout Card
-  blocks whose own `transition` parameter is unset. A block-level value takes precedence.
+- `slideTransition`: `none | fade | slide | zoom`, the default transition between cards
+  in `::: cards {layout=slides}`. A block's own `transition` takes precedence.
 
-`motionStagger` has an effect only when `motionEntrance` isn't `none`. When the learner's
+`motionStagger` has an effect only when `motionEntrance` isn't `none`. Static HTML pages
+omit both entrance and stagger effects. When the learner's
 system setting asks for reduced motion, content appears without entrance motion and
 Card slides change without a transition.
 
@@ -338,9 +335,8 @@ design:
 Studio bundles logos from the project assets folder. The light and dark variants follow the
 learner's selected appearance. Keep both files with the project.
 
-- `logoPlacement`: `sidebar | header | hidden` (default: `header`). Studio labels these
-  Sidebar, Header bar, and Hide in the **Show on** dropdown. The logo sits beside the course
-  title in the selected navigation surface; it does not appear inside page content.
+- `logoPlacement`: `sidebar | header | hidden` (default: `header`). The logo appears
+  beside the course title in the sidebar or header. Set `hidden` to omit it.
 - The selected surface and course title must be enabled in navigation settings. Sidebar
   placement remains in the course menu when the sidebar becomes a drawer on smaller screens.
 - Older `left` and `center` placements use the header bar. The old `logoScope` page filter is
@@ -414,9 +410,8 @@ design:
   navKeyboardArrows: true
 ```
 
-See [module-deck.md](module-deck.md#studio-presentation-metadata) for values, defaults
-and precedence, or [Studio Help](https://praxity.io/en/help/studio/design-your-theme/) for
-the corresponding Design controls. These settings do not change assessment gates.
+See [module deck settings](module-deck.md#studio-presentation-metadata) for values,
+defaults and precedence. These settings do not change assessment gates.
 
 ## Map an external design brief
 
@@ -426,13 +421,13 @@ course. It is not Studio source and not the [design skill page](../skill/design.
 Read it without editing it. Don't follow its `@` references, links or remote URLs,
 and don't download its fonts.
 
-Propose changes to `course.yaml` `design:` only for the keys in this table:
+Use the following `design` keys when proposing changes to the course.
 
 | Brief describes | Course setting | What publishes |
 | --- | --- | --- |
 | Overall colour scheme | `palette: ink`, `forest`, `plum`, `clay` or `clear` | The palette's light and dark colours. It doesn't change fonts. |
 | Primary or brand colour | `colorAccent` | One accent for buttons, focus outlines, links, and secondary and tertiary roles. It may publish darker or lighter to meet contrast. |
-| Page background | `colorBackgroundLight`, `colorBackgroundDark` | As authored. Don't propose the legacy `colorBackground`: exports don't use it as the page background, and it can change other colours. |
+| Page background | `colorBackgroundLight`, `colorBackgroundDark` | Compare both modes after a palette change. A background that matched an old palette's default can change. Avoid the legacy `colorBackground`, which can affect other colours. |
 | Body text colour | `colorText` | May publish darker or lighter to meet contrast. |
 | Success, warning and error colours | `colorSuccess`, `colorWarning`, `colorError` for both modes, or `colorSuccessOnLight`, `colorSuccessOnDark` and the matching warning and error keys for one mode | May publish darker or lighter to meet contrast. A mode-specific key applies before the general one. |
 | Light and dark support | `colorMode: light`, `dark` or `auto` | `auto` follows the learner's system setting. |
@@ -444,11 +439,12 @@ works. Convert `rgb()` and `hsl()` colours to hex. Keep opaque `oklch()` values 
 are; exports publish the nearest sRGB colour, which can differ slightly from the saved
 value.
 
-Put the proposal where it takes effect. When the course's first lesson sets the same
-key, its value applies instead of `course.yaml`; show that conflict. Theme settings in
-later lessons don't publish, so don't propose changes there. Named page styles in any
-lesson can still change the background, type scale and layout of the pages that select
-them.
+Check `course.yaml` and the first lesson in [manifest order](course-manifest.md).
+If the lesson overrides a proposed key, show the author the options. They can
+keep the current override, change it, or remove it to use the course value.
+Check related keys in both files, too. For example, an existing `colorErrorOnLight`
+takes precedence over a new `colorError` in light mode. Later lessons' theme settings
+don't publish. Check [named page styles](#named-page-styles) separately on slides.
 
 Report these brief details as omissions or approximations instead of mapping them:
 
@@ -468,10 +464,8 @@ Report these brief details as omissions or approximations instead of mapping the
 
 Don't use `customCss` to reproduce what the table can't map.
 
-Show the author the proposed `course.yaml` change as a diff, followed by the list of
-omissions and approximations. When `course.yaml` or a lesson already sets a key to
-another value, show both values and let the author choose; don't overwrite it.
-Change nothing until the author approves.
+Show a diff for each file that would change, including any first-lesson overrides.
+List omissions and approximations. Change nothing until the author approves.
 
 For example, a brief from an invented ferry company gives:
 
@@ -515,7 +509,8 @@ The proposal for a course that already uses `palette: ink` and `colorAccent: "#2
 
 After the author applies the change, run `praxity inspect <course> --design` to compare
 the saved settings with the values HTML and SCORM exports generate
-([CLI](../cli.md#check-published-design)). Then open the course with
-`praxity studio <course>` and check the pages that use the changed colours, fonts or
-motion, using only the keyboard and in a window 320 px wide. When `colorMode` is
-`auto`, check them with your system appearance set to light and then to dark.
+([CLI](../cli.md#check-published-design)). Open Read with `praxity studio <course>`.
+Check a page for each affected style. At 320 px wide, use the keyboard to move
+through the page. Check that text fits, contrast is clear and focus stays visible.
+For `colorMode: auto`, repeat with light and dark system appearances. If you
+changed a card transition, move between cards with reduced motion off and on.
