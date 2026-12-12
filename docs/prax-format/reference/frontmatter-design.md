@@ -68,28 +68,23 @@ Color tokens:
 - `colorSecondary`, `colorTertiary`
 - `colorBackground` (legacy)
 
-HTML and SCORM exports take these settings from `course.yaml` and the first lesson
-in export order. When both set the same key, the lesson's value applies. Later
-lessons' colour, font and motion settings don't publish.
+HTML and SCORM exports take these settings from `course.yaml` and the course's first
+lesson: the first file in the `course.yaml` `lessons` list, or the first `.prax` file
+by name when there is no list. When both files set the same key, the first lesson's
+value applies; `typography` merges field by field. Later lessons' colour, font and
+motion settings don't publish.
 
-For background and status colours, the mode-specific keys apply first:
-`colorBackgroundLight` in light mode and `colorBackgroundDark` in dark mode, and
-`colorSuccessOnLight` or `colorSuccessOnDark` before `colorSuccess` (and likewise for
-warning and error). A mode-specific key that isn't a valid colour is skipped, and the
-next key or the palette value applies. Exports don't use the legacy `colorBackground`;
-set `colorBackgroundLight` and `colorBackgroundDark` instead.
+Set the page background with `colorBackgroundLight` and `colorBackgroundDark`. Don't
+use the legacy `colorBackground`: exports don't use it as the page background in any
+colour mode, and it can change other generated colours.
 
 Published output uses one accent for buttons, focus outlines, links and the secondary
 and tertiary roles. `colorButtonBackground`, `colorButtonText`, `colorSecondary` and
 `colorTertiary` are kept in source but have no published effect. Button text is
-chosen to contrast with the accent. Text, accent and status colours may publish
-darker or lighter than authored so that they meet contrast in each mode. A text,
-accent or status colour that matches the palette's light value is treated as the
-palette's own colour, so dark mode uses the palette's dark value. Colours saved with a
-retired palette name, such as `clean`, change to the matching colours of the palette
-that replaces it.
-Run `praxity inspect <course> --design` to see each value exports generate and where
-it comes from ([CLI](../cli.md#check-published-design)).
+chosen to contrast with the accent. Generated colours can differ from saved ones; text,
+accent and status colours, for example, may publish darker or lighter so that they meet
+contrast in each mode. Run `praxity inspect <course> --design` to compare the saved
+settings with the generated values ([CLI](../cli.md#check-published-design)).
 
 Every color token accepts a hex value or an opaque numeric OKLCH value. Hex uses six
 digits (`#294c78`) or three (`#abc`, read as `#aabbcc`); alpha forms such as
@@ -106,9 +101,10 @@ chroma is `0`–`0.5`, and hue is a number in degrees (an optional `deg` suffix 
 accepted). Alpha values are not accepted for design tokens. Invalid or out-of-range
 values fall back to the active palette instead of producing invalid CSS.
 
-Published output emits the gamut-mapped sRGB hex declaration first and the equivalent
-OKLCH declaration second. Older LMS browsers therefore keep the hex colour; current
-browsers use OKLCH. Hex remains fully backward compatible.
+Published output declares each generated colour twice: as sRGB hex, then as the same
+colour written in OKLCH. Older LMS browsers use the hex; current browsers use OKLCH.
+Both declarations carry the generated colour, not the saved text, so a saved OKLCH
+value outside sRGB publishes as its nearest sRGB colour.
 
 `accentHue` remains the preset-selection input. There are no separate
 `accentLightness` or `accentChroma` keys: use `colorAccent: oklch(...)` when all three
@@ -137,10 +133,11 @@ These settings belong inside frontmatter `design:`. The example below shows the
 | `book` | Book | Livre | Source Sans 3 | Source Serif 4 |
 | `clear` | Clear | Claire | Atkinson Hyperlegible Next | Atkinson Hyperlegible Next ExtraBold (800) |
 
-Sans is the default for every palette, including `palette: clear`. Only
-`typography.pairing` selects a pairing. A saved typography without an id resolves to Sans, including the old Source Serif 4
-heading default. A legacy Atkinson Hyperlegible body resolves to Clear. An unknown
-id resolves to Sans. Only an explicit `pairing: book` selects serif headings.
+Sans is the default for every palette, including `palette: clear`. A saved typography
+without `pairing` resolves to Sans, including the old Source Serif 4 heading default,
+unless the first bundled font in its body `fontFamily` is Atkinson Hyperlegible or
+Atkinson Hyperlegible Next; that legacy setting resolves to Clear. An unknown
+`pairing` resolves to Sans. Only an explicit `pairing: book` selects serif headings.
 
 ```yaml
 design:
@@ -179,20 +176,7 @@ Body text uses a line height of 1.55 and headings 1.2. The same sizes apply insi
 columns, notes, accordions, tab panels, and assessment cards. `headingSize` and
 `lineHeight` are kept in source with no published effect.
 
-Studio's Design panel renders numeric settings within its control ranges:
-`accentHue` 0 to 360, `headingSize` 1.6 to 3.2 rem, and `lineHeight` 1.2 to 2.
-Finite saved values outside those ranges are clamped for display. Non-numeric
-or non-finite saved values use the defaults: 2.375 rem for heading size, 1.55 for
-line height, and the default palette's hue. The panel shows a diagnostic beside
-the field. Opening the panel and editing another field preserve the saved value;
-changing that field replaces it with the chosen value.
-
 ## Spacing and layout
-
-Studio's colour fields and stored colour tokens use the same opaque colour parser.
-Three-digit hex values such as `#abc` expand to `#aabbcc`. Six-digit hex and
-numeric opaque `oklch()` values are supported. Alpha hex forms such as `#abcd`
-and `#aabbccdd` are refused with a field message; the saved colour stays unchanged.
 
 Published spacing, the 66ch reading measure, corner radii and shadows are fixed.
 These keys are kept in source with no published effect:
@@ -337,9 +321,9 @@ compositing or effect intensities. Per-image block settings have their own
 - `slideTransition`: `none | fade | slide | zoom`, default transition for single-layout Card
   blocks whose own `transition` parameter is unset. A block-level value takes precedence.
 
-`motionStagger` has an effect only when `motionEntrance` isn't `none`. Entrance motion
-doesn't run on pages that publish without scripts. Both entrance motion and Card
-transitions are disabled when the learner requests reduced motion.
+`motionStagger` has an effect only when `motionEntrance` isn't `none`. When the learner's
+system setting asks for reduced motion, content appears without entrance motion and
+Card slides change without a transition.
 
 ## Branding
 
@@ -372,8 +356,7 @@ learner's selected appearance. Keep both files with the project.
 
 Component defaults apply to omitted block settings, including nested blocks.
 An explicit setting on a block takes precedence, even when it selects the normal
-unstyled/default value. Studio writes the appropriate keys when you use Design →
-Block defaults; changing a default does not rewrite each block's source.
+unstyled/default value. Changing a default does not rewrite each block's source.
 
 Component-default YAML keeps its existing keys: `card.layout: slides`,
 `comparison.layout: slider` or `side-by-side`, and `image.size: small|medium|large`.
@@ -447,24 +430,25 @@ Propose changes to `course.yaml` `design:` only for the keys in this table:
 
 | Brief describes | Course setting | What publishes |
 | --- | --- | --- |
-| Overall colour scheme | `palette: ink`, `forest`, `plum`, `clay` or `clear` | The palette's light and dark colours for every role the course doesn't set. It doesn't change fonts. |
+| Overall colour scheme | `palette: ink`, `forest`, `plum`, `clay` or `clear` | The palette's light and dark colours. It doesn't change fonts. |
 | Primary or brand colour | `colorAccent` | One accent for buttons, focus outlines, links, and secondary and tertiary roles. It may publish darker or lighter to meet contrast. |
-| Page background | `colorBackgroundLight`, `colorBackgroundDark` | As authored. Don't propose the legacy `colorBackground`: exports don't use it. |
+| Page background | `colorBackgroundLight`, `colorBackgroundDark` | As authored. Don't propose the legacy `colorBackground`: exports don't use it as the page background, and it can change other colours. |
 | Body text colour | `colorText` | May publish darker or lighter to meet contrast. |
 | Success, warning and error colours | `colorSuccess`, `colorWarning`, `colorError` for both modes, or `colorSuccessOnLight`, `colorSuccessOnDark` and the matching warning and error keys for one mode | May publish darker or lighter to meet contrast. A mode-specific key applies before the general one. |
 | Light and dark support | `colorMode: light`, `dark` or `auto` | `auto` follows the learner's system setting. |
 | Typefaces | `typography.pairing: sans`, `book` or `clear` | The nearest bundled pairing. Set it explicitly: `palette: clear` alone keeps Sans. See [Typography](#typography). |
-| Entrance or page animation | `motionEntrance`, `motionStagger`, `slideTransition` | Only the named values in [Animation](#animation). `motionStagger` needs `motionEntrance`. Learners who ask for reduced motion see none. |
+| Entrance animation or slide transitions | `motionEntrance`, `motionStagger`, `slideTransition` | Only the named values in [Animation](#animation). `motionStagger` needs `motionEntrance`; `slideTransition` applies to Card slides. Learners whose system asks for reduced motion get neither. |
 
 Write colours as six-digit hex such as `#0b5fff`; three-digit hex such as `#abc` also
 works. Convert `rgb()` and `hsl()` colours to hex. Keep opaque `oklch()` values as they
-are; exports convert them to the nearest sRGB hex and keep the OKLCH value for current
-browsers.
+are; exports publish the nearest sRGB colour, which can differ slightly from the saved
+value.
 
-Put the proposal where it takes effect. When the first lesson in export order sets the
-same key, its value applies instead of `course.yaml`; show that conflict. Theme settings
-in later lessons don't publish, so don't propose changes there. Named page styles in any
-lesson still change the pages that select them.
+Put the proposal where it takes effect. When the course's first lesson sets the same
+key, its value applies instead of `course.yaml`; show that conflict. Theme settings in
+later lessons don't publish, so don't propose changes there. Named page styles in any
+lesson can still change the background, type scale and layout of the pages that select
+them.
 
 Report these brief details as omissions or approximations instead of mapping them:
 
@@ -529,6 +513,9 @@ The proposal for a course that already uses `palette: ink` and `colorAccent: "#2
 - Omitted: `overlay` has transparency, `radius` has no Studio setting, and `motion.standard`
   sets a duration and easing that Studio doesn't support.
 
-After the author applies the change, run `praxity inspect <course> --design` to see the
-course theme defaults that HTML and SCORM exports generate, and which setting each one
-comes from ([CLI](../cli.md#check-published-design)).
+After the author applies the change, run `praxity inspect <course> --design` to compare
+the saved settings with the values HTML and SCORM exports generate
+([CLI](../cli.md#check-published-design)). Then open the course with
+`praxity studio <course>` and check the pages that use the changed colours, fonts or
+motion, using only the keyboard and in a window 320 px wide. When `colorMode` is
+`auto`, check them with your system appearance set to light and then to dark.

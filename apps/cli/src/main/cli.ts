@@ -813,6 +813,8 @@ export async function runPraxityCli(args: string[], runtime: CliRuntime): Promis
 							projectIdentityRecoveryAdvice(error, adviceLocale) ??
 								(error instanceof Error ? error.message : String(error)),
 							1,
+							undefined,
+							error,
 						),
 				"inspect",
 				adviceLocale,

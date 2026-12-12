@@ -1,7 +1,7 @@
 import { createTranslator } from "use-intl/core";
 import cliEn from "./cli-messages/en.json" with { type: "json" };
 import cliFr from "./cli-messages/fr.json" with { type: "json" };
-import type { AuthoredSetting, DesignInspection } from "./export/inspect-design";
+import type { AuthoredSetting, DesignInspection, SavedSetting } from "./export/inspect-design";
 
 function shown(setting: AuthoredSetting) {
 	return {
@@ -17,44 +17,40 @@ export function designInspectionText(report: DesignInspection, locale: "en" | "f
 		messages: locale === "fr" ? cliFr : cliEn,
 		namespace: "inspectDesign",
 	});
+	const saved = (settings: SavedSetting[], indent: string) =>
+		settings.map(
+			(setting) => `${indent}${t(setting.differs ? "differs" : "matches", shown(setting))}`,
+		);
+	const fonts = {
+		pairing: t(`pairings.${report.typography.pairing as "sans" | "book" | "clear"}`),
+		body: report.typography.body,
+		headings: report.typography.headings,
+	};
 	const lines = [
 		t("title", { title: report.course.title }),
 		t("scope"),
-		t("summary", { palette: report.palette, mode: t(`colorModes.${report.colorMode}`) }),
-		...(report.paletteSetting && report.paletteSetting.status !== "used"
-			? [
-					`  ${t(report.paletteSetting.status === "renamed" ? "paletteRenamed" : "paletteInvalid", {
-						...shown(report.paletteSetting),
-						palette: report.palette,
-					})}`,
-				]
-			: []),
 		report.sources.length > 1
 			? t("sourcesLesson", { file: report.sources[1] })
 			: t("sourcesCourse"),
 		"",
+		t("palette", { palette: report.palette.generated }),
+		...saved(report.palette.saved, "  "),
+		t("colorMode", { mode: t(`colorModes.${report.colorMode}`) }),
+		t("fonts", fonts),
+		...saved(report.typography.saved, "  "),
+		t("motion", report.motion),
+		"",
 		t("colours"),
 	];
-	for (const { role, modes } of report.colors)
-		for (const { mode, settings, from, start, published, contrastAdjusted } of modes) {
-			const label = { role: t(`roles.${role}`), mode: t(`modes.${mode}`), start, published };
-			const used = settings.find((setting) => setting.path === from);
-			lines.push(
-				`  ${
-					used
-						? t(contrastAdjusted ? "usedContrast" : "used", { ...label, ...shown(used) })
-						: t(contrastAdjusted ? "paletteContrast" : "palette", label)
-				}`,
-			);
-			for (const setting of settings) {
-				const values = { ...shown(setting), used: from ?? "" };
-				if (setting.status !== "used") lines.push(`    ${t(`status.${setting.status}`, values)}`);
-				if (setting.migratedTo !== undefined)
-					lines.push(`    ${t("migrated", { ...values, migratedTo: String(setting.migratedTo) })}`);
-				if (setting.convertedTo)
-					lines.push(`    ${t("converted", { ...values, convertedTo: setting.convertedTo })}`);
-			}
-		}
+	for (const { role, mode, generated, saved: settings } of report.colors)
+		lines.push(
+			`  ${t(settings.length ? "generated" : "generatedOnly", {
+				role: t(`roles.${role}`),
+				mode: t(`modes.${mode}`),
+				value: generated,
+			})}`,
+			...saved(settings, "    "),
+		);
 	lines.push("", t("accentUse"));
 	for (const { mode, ...values } of report.sharedAccent)
 		lines.push(`  ${t("accentValues", { mode: t(`modeTitles.${mode}`), ...values })}`);
@@ -62,24 +58,6 @@ export function designInspectionText(report: DesignInspection, locale: "en" | "f
 		lines.push(
 			`  ${t(setting.path === "design.colorButtonText" ? "noEffectButtonText" : "noEffectAccent", shown(setting))}`,
 		);
-	const { motionEntrance, motionStagger, slideTransition } = report.motion;
-	const fonts = {
-		pairing: t(`pairings.${report.typography.pairing as "sans" | "book" | "clear"}`),
-		body: report.typography.body,
-		headings: report.typography.headings,
-	};
-	lines.push(
-		"",
-		report.typography.setting
-			? t("fontsSet", { ...fonts, ...shown(report.typography.setting) })
-			: t("fontsDefault", fonts),
-		t("motion", report.motion),
-		...(motionEntrance !== "none" ? [`  ${t("motionEntranceLimits")}`] : []),
-		...(motionStagger !== "none" && motionEntrance === "none"
-			? [`  ${t("motionStaggerNone")}`]
-			: []),
-		...(slideTransition !== "none" ? [`  ${t("slideTransitionScope")}`] : []),
-	);
 	if (report.customCss || report.pageStyles.length)
 		lines.push(
 			"",

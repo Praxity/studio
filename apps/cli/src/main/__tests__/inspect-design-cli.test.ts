@@ -91,6 +91,14 @@ function manifest(design: string, extra = "") {
 		.join("\n")}\n`;
 }
 
+function lesson(title: string, design: string) {
+	return `---\ntitle: ${title}\ndesign:\n${design
+		.trim()
+		.split("\n")
+		.map((line) => `  ${line}`)
+		.join("\n")}\n---\n\n# ${title}\n\nWalk to the marked exit.\n`;
+}
+
 async function snapshot(root: string): Promise<Record<string, string>> {
 	const files: Record<string, string> = {};
 	const walk = async (dir: string) => {
@@ -121,22 +129,16 @@ type Report = {
 	colorMode: string;
 	colors: Array<{
 		role: string;
-		modes: Array<{
-			mode: "light" | "dark";
-			settings: Array<{ path: string; status: string }>;
-			from: string | null;
-			start: string;
-			published: string;
-			contrastAdjusted: boolean;
-		}>;
+		mode: "light" | "dark";
+		generated: string;
+		saved: Array<{ path: string; value: unknown; file: string; differs: boolean }>;
 	}>;
 	sharedAccent: Array<Record<string, string>>;
 	typography: { body: string; headings: string };
-	motion: { motionEntrance: string; motionStagger: string };
 };
 
 function color(result: Report, role: string) {
-	return result.colors.find((entry) => entry.role === role)?.modes ?? [];
+	return result.colors.filter((entry) => entry.role === role);
 }
 
 async function exportedHtml(root: string) {
@@ -184,9 +186,8 @@ async function expectReportMatchesExport(root: string, result: Report) {
 	if (result.colorMode !== "auto") expect(css).not.toContain(":root.praxity-theme-dark, ");
 	const token = (body: string, name: string) =>
 		body.match(new RegExp(`${name}: (#[0-9a-f]{6});`))?.[1];
-	for (const { role, modes } of result.colors)
-		for (const { mode, published } of modes)
-			expect(token(blocks[mode], `--praxity-color-${role}`), `${role} ${mode}`).toBe(published);
+	for (const { role, mode, generated } of result.colors)
+		expect(token(blocks[mode], `--praxity-color-${role}`), `${role} ${mode}`).toBe(generated);
 	for (const shared of result.sharedAccent) {
 		const body = blocks[shared.mode];
 		for (const [name, value] of Object.entries(shared))
@@ -196,16 +197,14 @@ async function expectReportMatchesExport(root: string, result: Report) {
 					`${name} ${shared.mode}`,
 				).toBe(value);
 	}
-	expect(css).toContain(`"${result.typography.body}"`);
-	expect(css).toContain(`"${result.typography.headings}"`);
+	expect(css).toContain(result.typography.body);
+	expect(css).toContain(result.typography.headings);
 	return { css, pages };
 }
 
 const LIGHT_ACCENT = "#986e00";
-const LIGHT_TEXT = "#2f3542";
-const DARK_TEXT = "#cad2e1";
 
-it("reports authored and generated colours for both modes of an auto course without network or writes", async () => {
+it("reports saved settings next to generated colours for both modes of an auto course without network or writes", async () => {
 	const root = await course();
 	const before = await snapshot(root);
 	const fetch = vi.spyOn(globalThis, "fetch");
@@ -213,128 +212,73 @@ it("reports authored and generated colours for both modes of an auto course with
 
 	expect(fetch).not.toHaveBeenCalled();
 	expect(await snapshot(root)).toEqual(before);
+	expect(JSON.stringify(result)).not.toMatch(
+		/"(status|from|start|published|contrastAdjusted|migratedTo|convertedTo|paletteSetting)"/,
+	);
 	expect(result).toMatchObject({
 		ok: true,
 		schema: "praxity-inspect-design/0",
 		course: { title: "Harbour Safety", locale: "en" },
 		sources: ["course.yaml", "intro.prax"],
-		palette: "ink",
-		paletteSetting: { path: "design.palette", value: "ink", file: "course.yaml", status: "used" },
+		palette: {
+			generated: "ink",
+			saved: [{ path: "design.palette", value: "ink", file: "course.yaml", differs: false }],
+		},
 		colorMode: "auto",
 	});
+	const accent = { path: "design.colorAccent", value: "#ffd400", file: "course.yaml" };
 	expect(color(result, "accent")).toEqual([
 		{
+			role: "accent",
 			mode: "light",
-			settings: [
-				{ path: "design.colorAccent", value: "#ffd400", file: "course.yaml", status: "used" },
-			],
-			from: "design.colorAccent",
-			start: "#ffd400",
-			published: LIGHT_ACCENT,
-			contrastAdjusted: true,
+			generated: LIGHT_ACCENT,
+			saved: [{ ...accent, differs: true }],
 		},
-		{
-			mode: "dark",
-			settings: [
-				{ path: "design.colorAccent", value: "#ffd400", file: "course.yaml", status: "used" },
-			],
-			from: "design.colorAccent",
-			start: "#ffd400",
-			published: "#ffd400",
-			contrastAdjusted: false,
-		},
-	]);
-	expect(color(result, "text")).toEqual([
-		expect.objectContaining({
-			mode: "light",
-			from: "design.colorText",
-			start: "#6b7280",
-			published: LIGHT_TEXT,
-			contrastAdjusted: true,
-		}),
-		expect.objectContaining({
-			mode: "dark",
-			from: "design.colorText",
-			start: "#6b7280",
-			published: DARK_TEXT,
-			contrastAdjusted: true,
-		}),
+		{ role: "accent", mode: "dark", generated: "#ffd400", saved: [{ ...accent, differs: false }] },
 	]);
 	expect(color(result, "background")).toEqual([
 		{
+			role: "background",
 			mode: "light",
-			settings: [
+			generated: "#fffdf5",
+			saved: [
 				{
 					path: "design.colorBackgroundLight",
 					value: "#fffdf5",
 					file: "course.yaml",
-					status: "used",
+					differs: false,
 				},
 			],
-			from: "design.colorBackgroundLight",
-			start: "#fffdf5",
-			published: "#fffdf5",
-			contrastAdjusted: false,
 		},
 		{
+			role: "background",
 			mode: "dark",
-			settings: [
+			generated: "#10151c",
+			saved: [
 				{
 					path: "design.colorBackgroundDark",
 					value: "#10151c",
 					file: "intro.prax",
-					status: "used",
+					differs: false,
 				},
 			],
-			from: "design.colorBackgroundDark",
-			start: "#10151c",
-			published: "#10151c",
-			contrastAdjusted: false,
 		},
 	]);
+	const success = { path: "design.colorSuccess", value: "#285039", file: "course.yaml" };
 	expect(color(result, "success")).toEqual([
 		{
+			role: "success",
 			mode: "light",
-			settings: [
-				{
-					path: "design.colorSuccess",
-					value: "#285039",
-					file: "course.yaml",
-					status: "paletteValue",
-				},
-			],
-			from: null,
-			start: "#285039",
-			published: "#285039",
-			contrastAdjusted: false,
+			generated: "#285039",
+			saved: [{ ...success, differs: false }],
 		},
-		{
-			mode: "dark",
-			settings: [
-				{
-					path: "design.colorSuccess",
-					value: "#285039",
-					file: "course.yaml",
-					status: "paletteValue",
-				},
-			],
-			from: null,
-			start: "#9ee1ab",
-			published: "#9ee1ab",
-			contrastAdjusted: false,
-		},
+		{ role: "success", mode: "dark", generated: "#9ee1ab", saved: [{ ...success, differs: true }] },
 	]);
-	expect(color(result, "error")).toEqual([
-		expect.objectContaining({
-			mode: "light",
-			settings: [
-				{ path: "design.colorError", value: "#nope", file: "course.yaml", status: "invalid" },
-			],
-			from: null,
-			start: "#78343c",
-		}),
-		expect.objectContaining({ mode: "dark", from: null, start: "#ffbddb" }),
+	expect(color(result, "error").map(({ saved }) => saved)).toEqual([
+		[{ path: "design.colorError", value: "#nope", file: "course.yaml", differs: true }],
+		[{ path: "design.colorError", value: "#nope", file: "course.yaml", differs: true }],
 	]);
+	expect(color(result, "warning").map(({ saved }) => saved)).toEqual([[], []]);
 	expect(result.sharedAccent).toEqual([
 		{
 			mode: "light",
@@ -363,9 +307,17 @@ it("reports authored and generated colours for both modes of an auto course with
 	]);
 	expect(result.typography).toEqual({
 		pairing: "book",
-		setting: { path: "design.typography.pairing", value: "book", file: "course.yaml" },
 		body: "Source Sans 3",
 		headings: "Source Serif 4",
+		saved: [
+			{ path: "design.typography.pairing", value: "book", file: "course.yaml", differs: false },
+			{
+				path: "design.typography.body.fontFamily",
+				value: ["Comic Sans MS"],
+				file: "course.yaml",
+				differs: true,
+			},
+		],
 	});
 	expect(result.motion).toEqual({
 		motionEntrance: "fade",
@@ -414,278 +366,238 @@ it("keeps the course motion default in the report when pages publish without scr
 		.filter(([name]) => /welcome|drills/.test(name))
 		.map(([, html]) => html.match(/"entrance":"(\w+)"/)?.[1]);
 	expect(entrances).toEqual(["none", "none"]);
-	expect((await inspectDesign(root)).stdout).toContain(
-		"Motion: entrance fade, stagger none, card transition none.\n  Entrance motion doesn't run on pages published without scripts, or for learners who ask for reduced motion.\n",
-	);
 });
 
-it("keeps saved values before palette migration and names the substitution", async () => {
+it("shows saved values before palette migration next to the generated values", async () => {
 	const root = await course(
 		manifest(`
 palette: clean
+accentHueCustomized: true
 colorAccent: "#343434"
 colorButtonBackground: "#1a1a1a"
 `),
-		`---
-title: Welcome
-design:
-  colorButtonText: "#fbfbfb"
-  colorText: "#181818"
----
-
-# Welcome
-
-Walk to the marked exit.
-`,
+		lesson("Welcome", 'colorButtonText: "#fbfbfb"\ncolorText: "#181818"'),
 	);
 	const result = await report(root);
-	expect(result.palette).toBe("ink");
-	expect(result.paletteSetting).toEqual({
-		path: "design.palette",
-		value: "clean",
-		file: "course.yaml",
-		status: "renamed",
+	expect(result.palette).toEqual({
+		generated: "ink",
+		saved: [{ path: "design.palette", value: "clean", file: "course.yaml", differs: true }],
 	});
 	expect(color(result, "accent")).toEqual([
 		{
+			role: "accent",
 			mode: "light",
-			settings: [
-				{
-					path: "design.colorAccent",
-					value: "#343434",
-					file: "course.yaml",
-					status: "paletteValue",
-					migratedTo: "#294c78",
-				},
-			],
-			from: null,
-			start: "#294c78",
-			published: "#294c78",
-			contrastAdjusted: false,
+			generated: "#294c78",
+			saved: [{ path: "design.colorAccent", value: "#343434", file: "course.yaml", differs: true }],
 		},
 	]);
-	expect(color(result, "text")[0]).toMatchObject({
-		settings: [
-			{
-				path: "design.colorText",
-				value: "#181818",
-				file: "intro.prax",
-				status: "paletteValue",
-				migratedTo: "#18212d",
-			},
-		],
-		from: null,
-		published: "#18212d",
-	});
+	expect(color(result, "text")).toEqual([
+		{
+			role: "text",
+			mode: "light",
+			generated: "#18212d",
+			saved: [{ path: "design.colorText", value: "#181818", file: "intro.prax", differs: true }],
+		},
+	]);
 	expect(result.noEffect).toEqual([
 		{ path: "design.colorButtonBackground", value: "#1a1a1a", file: "course.yaml" },
 		{ path: "design.colorButtonText", value: "#fbfbfb", file: "intro.prax" },
 	]);
 	await expectReportMatchesExport(root, result);
 	const text = (await inspectDesign(root)).stdout;
-	expect(text).toContain("  design.palette clean (course.yaml) is an older name for ink.\n");
 	expect(text).toContain(
-		"    design.colorAccent #343434 (course.yaml) is a colour from a retired palette and becomes #294c78.\n",
+		"Generated palette: ink.\n  Saved design.palette clean (course.yaml) differs from the generated value.\n",
 	);
 	expect(text).toContain(
-		"design.colorButtonBackground #1a1a1a (course.yaml) has no effect. The accent is used instead.",
+		"  Accent, light: generated #294c78.\n    Saved design.colorAccent #343434 (course.yaml) differs from the generated value.\n",
 	);
+	expect(text).not.toMatch(/older name|retired|palette value|becomes|meet contrast/);
 });
 
-it("follows the first lesson's own palette, which leaves course.yaml colours unmigrated", async () => {
+it("shows both saved values when course.yaml and the first lesson set the same key", async () => {
 	const root = await course(
-		manifest(`
-palette: clean
-colorAccent: "#343434"
-`),
-		`---
-title: Welcome
-design:
-  palette: clean
-  colorButtonBackground: "#1a1a1a"
----
-
-# Welcome
-
-Walk to the marked exit.
-`,
+		manifest('palette: clean\ncolorAccent: "#343434"'),
+		lesson("Welcome", 'palette: clean\ncolorAccent: "#0b5fff"'),
 	);
 	const result = await report(root);
-	expect(result.paletteSetting).toMatchObject({ value: "clean", file: "intro.prax" });
-	expect(color(result, "accent")[0]).toEqual({
-		mode: "light",
-		settings: [
-			{ path: "design.colorAccent", value: "#343434", file: "course.yaml", status: "used" },
-		],
-		from: "design.colorAccent",
-		start: "#343434",
-		published: "#343434",
-		contrastAdjusted: false,
-	});
-	expect(result.noEffect).toEqual([
-		{ path: "design.colorButtonBackground", value: "#1a1a1a", file: "intro.prax" },
+	expect(result.palette.saved.map(({ file }: { file: string }) => file)).toEqual([
+		"course.yaml",
+		"intro.prax",
+	]);
+	expect(color(result, "accent")[0].saved).toEqual([
+		{ path: "design.colorAccent", value: "#343434", file: "course.yaml", differs: true },
+		{ path: "design.colorAccent", value: "#0b5fff", file: "intro.prax", differs: false },
 	]);
 	await expectReportMatchesExport(root, result);
 });
 
-for (const legacy of ["#121417", "#fafaf7"])
-	it(`reports that a legacy colorBackground ${legacy} doesn't reach an auto export`, async () => {
-		const root = await course(
-			manifest(`palette: ink\ncolorMode: auto\ncolorBackground: "${legacy}"`),
-			PLAIN_INTRO,
-		);
-		const result = await report(root);
-		const setting = {
-			path: "design.colorBackground",
-			value: legacy,
-			file: "course.yaml",
-			status: "notExported",
-		};
-		expect(color(result, "background")).toEqual([
-			{
-				mode: "light",
-				settings: [setting],
-				from: null,
-				start: "#ffffff",
-				published: "#ffffff",
-				contrastAdjusted: false,
-			},
-			{
-				mode: "dark",
-				settings: [setting],
-				from: null,
-				start: "#121417",
-				published: "#121417",
-				contrastAdjusted: false,
-			},
-		]);
-		expect(color(result, "text")[0]).toMatchObject({ from: null, start: "#18212d" });
-		await expectReportMatchesExport(root, result);
-		expect((await inspectDesign(root)).stdout).toContain(
-			`  Background, light: #ffffff, the palette value.\n    design.colorBackground ${legacy} (course.yaml) isn't used by HTML or SCORM exports. Set colorBackgroundLight or colorBackgroundDark instead.\n`,
-		);
+it("reports the generated colours that a legacy colorBackground leaves in an auto export", async () => {
+	const root = await course(
+		manifest('palette: ink\ncolorMode: auto\ncolorBackground: "#121417"'),
+		PLAIN_INTRO,
+	);
+	const result = await report(root);
+	const legacy = { path: "design.colorBackground", value: "#121417", file: "course.yaml" };
+	expect(color(result, "background")).toEqual([
+		{
+			role: "background",
+			mode: "light",
+			generated: "#ffffff",
+			saved: [{ ...legacy, differs: true }],
+		},
+		{
+			role: "background",
+			mode: "dark",
+			generated: "#121417",
+			saved: [{ ...legacy, differs: false }],
+		},
+	]);
+	expect(color(result, "text")[0]).toEqual({
+		role: "text",
+		mode: "light",
+		generated: "#27323e",
+		saved: [],
 	});
+	expect(color(result, "accent")[0]).toEqual({
+		role: "accent",
+		mode: "light",
+		generated: "#4e73a2",
+		saved: [],
+	});
+	await expectReportMatchesExport(root, result);
+	const text = (await inspectDesign(root)).stdout;
+	expect(text).toContain(
+		"  Background, light: generated #ffffff.\n    Saved design.colorBackground #121417 (course.yaml) differs from the generated value.\n",
+	);
+	expect(text).toContain("  Text, light: generated #27323e. No saved setting.\n");
+	expect(text).toContain("  Accent, light: generated #4e73a2. No saved setting.\n");
+	expect(text).not.toMatch(/palette value|isn't used|meet contrast/);
+});
 
-it("reports a fixed dark course in one mode, with legacy and mode-specific settings", async () => {
+it("reports a fixed dark course in one mode with only that mode's keys", async () => {
 	const root = await course(
 		manifest(`
 palette: forest
 colorMode: dark
-colorBackground: "#202020"
-colorText: "#333333"
 colorWarning: "#7a5a00"
 colorWarningOnLight: "#5a4000"
 `),
 		PLAIN_INTRO,
 	);
 	const result = await report(root);
-	expect(result.colors.every(({ modes }: Report["colors"][number]) => modes.length === 1)).toBe(
-		true,
-	);
-	expect(color(result, "background")).toEqual([
-		expect.objectContaining({
-			mode: "dark",
-			settings: [expect.objectContaining({ status: "notExported" })],
-			from: null,
-			start: "#121417",
-			published: "#121417",
-		}),
+	expect(result.colors.every(({ mode }: Report["colors"][number]) => mode === "dark")).toBe(true);
+	expect(color(result, "warning")[0].saved).toEqual([
+		expect.objectContaining({ path: "design.colorWarning", value: "#7a5a00" }),
 	]);
-	expect(color(result, "text")[0]).toMatchObject({
-		mode: "dark",
-		from: "design.colorText",
-		start: "#333333",
-		contrastAdjusted: true,
-	});
-	expect(color(result, "warning")[0]).toMatchObject({
-		mode: "dark",
-		settings: [
-			{ path: "design.colorWarning", value: "#7a5a00", file: "course.yaml", status: "used" },
-		],
-		from: "design.colorWarning",
-	});
 	await expectReportMatchesExport(root, result);
 });
 
-it("shows rejected mode-specific colours, their fallbacks and converted oklch values", async () => {
+it("compares colours by value, so another notation of the generated colour matches", async () => {
 	const root = await course(
 		manifest(`
 palette: clear
 colorMode: auto
+colorBackgroundLight: "#FFE"
 colorAccent: oklch(0.5 0.1 250)
 colorSuccess: "#00aa00"
 colorSuccessOnDark: "#nope"
-colorError: "#aa0000"
-colorErrorOnDark: "#ff8888"
 `),
 		PLAIN_INTRO,
 	);
 	const result = await report(root);
-	expect(color(result, "accent")[0]).toEqual({
+	expect(color(result, "background")[0]).toEqual({
+		role: "background",
 		mode: "light",
-		settings: [
+		generated: "#ffffee",
+		saved: [
+			{ path: "design.colorBackgroundLight", value: "#FFE", file: "course.yaml", differs: false },
+		],
+	});
+	expect(color(result, "accent")[0]).toEqual({
+		role: "accent",
+		mode: "light",
+		generated: "#32669a",
+		saved: [
 			{
 				path: "design.colorAccent",
 				value: "oklch(0.5 0.1 250)",
 				file: "course.yaml",
-				status: "used",
-				convertedTo: "#32669a",
+				differs: false,
 			},
 		],
-		from: "design.colorAccent",
-		start: "#32669a",
-		published: "#32669a",
-		contrastAdjusted: false,
 	});
-	expect(color(result, "success")[1]).toMatchObject({
-		mode: "dark",
-		settings: [
-			{ path: "design.colorSuccessOnDark", value: "#nope", status: "invalid" },
-			{ path: "design.colorSuccess", value: "#00aa00", status: "used" },
-		],
-		from: "design.colorSuccess",
-		start: "#00aa00",
-	});
-	expect(color(result, "error")).toEqual([
-		expect.objectContaining({
-			mode: "light",
-			settings: [expect.objectContaining({ path: "design.colorError", status: "used" })],
-			from: "design.colorError",
-		}),
-		expect.objectContaining({
-			mode: "dark",
-			settings: [
-				expect.objectContaining({ path: "design.colorErrorOnDark", status: "used" }),
-				expect.objectContaining({ path: "design.colorError", status: "overridden" }),
-			],
-			from: "design.colorErrorOnDark",
-			start: "#ff8888",
-		}),
+	expect(color(result, "success")[1].saved).toEqual([
+		{ path: "design.colorSuccess", value: "#00aa00", file: "course.yaml", differs: false },
+		{ path: "design.colorSuccessOnDark", value: "#nope", file: "course.yaml", differs: true },
 	]);
-	expect(result.typography).toEqual({
-		pairing: "sans",
-		setting: null,
-		body: "Source Sans 3",
-		headings: "Source Sans 3",
-	});
-	const { css } = await expectReportMatchesExport(root, result);
-	expect(css).not.toContain("Atkinson Hyperlegible");
-	const text = (await inspectDesign(root)).stdout;
-	expect(text).toContain(
-		"    design.colorAccent oklch(0.5 0.1 250) (course.yaml) becomes the sRGB colour #32669a.\n",
-	);
-	expect(text).toContain(
-		"    design.colorSuccessOnDark #nope (course.yaml) isn't a supported colour and is ignored.\n",
-	);
-	expect(text).toContain(
-		"  Error, dark: #ff8888, set by design.colorErrorOnDark (course.yaml).\n    design.colorError #aa0000 (course.yaml) doesn't apply in this mode because design.colorErrorOnDark is set.\n",
-	);
-	expect(text).toContain(
-		"Fonts: Sans, because typography.pairing isn't set. Primary fonts: Source Sans 3 for body text and Source Sans 3 for headings.\n",
+	await expectReportMatchesExport(root, result);
+	expect((await inspectDesign(root)).stdout).toContain(
+		"    Saved design.colorAccent oklch(0.5 0.1 250) (course.yaml) matches the generated value.\n",
 	);
 });
 
-it("names custom CSS, page styles and motion limits that the report doesn't apply", async () => {
+it("shows saved and generated font choices without claiming another pairing", async () => {
+	const legacy = await course(
+		manifest("palette: ink\ntypography:\n  body:\n    fontFamily: [Atkinson Hyperlegible]"),
+		PLAIN_INTRO,
+		lesson("Drills", "typography:\n  pairing: sans"),
+	);
+	const legacyResult = await report(legacy);
+	expect(legacyResult.typography).toEqual({
+		pairing: "clear",
+		body: "Atkinson Hyperlegible Next",
+		headings: "Atkinson Hyperlegible Next",
+		saved: [
+			{
+				path: "design.typography.body.fontFamily",
+				value: ["Atkinson Hyperlegible"],
+				file: "course.yaml",
+				differs: true,
+			},
+		],
+	});
+	expect(legacyResult.warnings).toEqual([]);
+	await expectReportMatchesExport(legacy, legacyResult);
+
+	const bogus = await course(
+		manifest("palette: ink\ntypography:\n  pairing: bogus"),
+		PLAIN_INTRO,
+		lesson("Drills", "typography:\n  pairing: clear\n  body:\n    fontFamily: [Comic Sans MS]"),
+	);
+	const bogusResult = await report(bogus);
+	expect(bogusResult.typography).toEqual({
+		pairing: "sans",
+		body: "Source Sans 3",
+		headings: "Source Sans 3",
+		saved: [
+			{ path: "design.typography.pairing", value: "bogus", file: "course.yaml", differs: true },
+		],
+	});
+	expect(bogusResult.warnings).toEqual([]);
+	expect(bogusResult.notPublished).toEqual([{ file: "drills.prax", path: "design.typography" }]);
+	const text = (await inspectDesign(bogus)).stdout;
+	expect(text).toContain(
+		"Generated fonts: Sans pairing, with Source Sans 3 for body text and Source Sans 3 for headings.\n  Saved design.typography.pairing bogus (course.yaml) differs from the generated value.\n",
+	);
+	expect(text).not.toContain("Clear");
+
+	const firstLesson = await course(
+		manifest("palette: ink"),
+		lesson("Welcome", "typography:\n  pairing: clear\n  body:\n    fontFamily: [Comic Sans MS]"),
+	);
+	const firstResult = await report(firstLesson);
+	expect(firstResult.typography.pairing).toBe("clear");
+	expect(firstResult.warnings).toEqual([
+		expect.objectContaining({
+			file: "intro.prax",
+			path: "design.typography.body.fontFamily",
+			message:
+				"design.typography.body.fontFamily is ignored. Courses use the Clear pairing; set typography.pairing to sans, book or clear.",
+		}),
+	]);
+});
+
+it("names custom CSS and page styles that the report doesn't apply", async () => {
 	const root = await course(
 		manifest(`
 palette: ink
@@ -709,14 +621,16 @@ Walk to the marked exit.
 	const result = await report(root);
 	expect(result.customCss).toEqual({ path: "design.customCss", file: "course.yaml" });
 	expect(result.pageStyles).toEqual(["drills.prax"]);
+	expect(result.motion).toEqual({
+		motionEntrance: "none",
+		motionStagger: "sequential",
+		slideTransition: "fade",
+	});
 	const { css } = await expectReportMatchesExport(root, result);
 	expect(css).toContain("--praxity-color-accent: #ff00ff;");
 	const text = (await inspectDesign(root)).stdout;
 	expect(text).toContain(
-		"Motion: entrance none, stagger sequential, card transition fade.\n  Stagger has no effect because entrance is none.\n  The card transition applies to single-layout Card blocks that don't set their own transition.\n",
-	);
-	expect(text).toContain(
-		"Not covered by this report\n  design.customCss (course.yaml) adds CSS after these defaults and can override them.\n  drills.prax defines named page styles, which can change the background and type size of the pages that select them.\n",
+		"Not covered by this report\n  design.customCss (course.yaml) adds CSS after these defaults and can override them.\n  drills.prax defines named page styles, which can change the background, type scale and layout of the pages that select them.\n",
 	);
 	const french = (await inspectDesign(root, "--lang", "fr")).stdout;
 	expect(french).toContain(
@@ -728,22 +642,20 @@ it("prints the report as text in English and French", async () => {
 	const root = await course();
 	const english = (await inspectDesign(root)).stdout;
 	expect(english).toContain(
-		"Harbour Safety: course theme defaults\nHTML and SCORM exports apply these colours, fonts and motion to every page unless a block, a page style or custom CSS changes them.\n",
+		"Harbour Safety: course theme defaults\nHTML and SCORM exports apply these colours, fonts and motion to every page unless a block, a page style or custom CSS changes them.\nSaved settings are read from course.yaml and intro.prax, the first lesson.\n",
 	);
+	expect(english).toContain("Generated colour mode: auto (light and dark).\n");
 	expect(english).toContain(
-		"Theme settings come from course.yaml and the first lesson in export order, intro.prax. When both set the same key, the lesson's value applies.\n",
-	);
-	expect(english).toContain(
-		`  Accent, light: ${LIGHT_ACCENT}. design.colorAccent (course.yaml) gives #ffd400, which changes to meet contrast.\n`,
-	);
-	expect(english).toContain(
-		"  Success, dark: #9ee1ab, the palette value.\n    design.colorSuccess #285039 (course.yaml) matches the palette's light value, so each mode uses the palette's own value.\n",
+		`  Accent, light: generated ${LIGHT_ACCENT}.\n    Saved design.colorAccent #ffd400 (course.yaml) differs from the generated value.\n  Accent, dark: generated #ffd400.\n    Saved design.colorAccent #ffd400 (course.yaml) matches the generated value.\n`,
 	);
 	expect(english).toContain(
 		"design.colorButtonBackground #ff0000 (course.yaml) has no effect. The accent is used instead.",
 	);
 	expect(english).toContain(
-		"Fonts: Book, set by design.typography.pairing book (course.yaml). Primary fonts: Source Sans 3 for body text and Source Serif 4 for headings.\n",
+		'Generated fonts: Book pairing, with Source Sans 3 for body text and Source Serif 4 for headings.\n  Saved design.typography.pairing book (course.yaml) matches the generated value.\n  Saved design.typography.body.fontFamily ["Comic Sans MS"] (course.yaml) differs from the generated value.\n',
+	);
+	expect(english).toContain(
+		"Generated motion: entrance fade, stagger none, card transition none.\n",
 	);
 	expect(english).toContain(
 		"Later lesson settings that don't publish\n  HTML and SCORM exports take theme settings from course.yaml and the first lesson only.\n  drills.prax: design.colorAccent\n",
@@ -753,7 +665,13 @@ it("prints the report as text in English and French", async () => {
 	);
 	const french = (await inspectDesign(root, "--lang", "fr")).stdout;
 	expect(french).toContain(
-		`  Accent, clair : ${LIGHT_ACCENT}. design.colorAccent (course.yaml) donne #ffd400, qui est modifié pour respecter le contraste.\n`,
+		"Les réglages enregistrés sont lus dans course.yaml et intro.prax, la première leçon.\n",
+	);
+	expect(french).toContain(
+		`  Accent, clair : valeur générée ${LIGHT_ACCENT}.\n    Réglage enregistré design.colorAccent #ffd400 (course.yaml) : différent de la valeur générée.\n`,
+	);
+	expect(french).toContain(
+		"  Avertissement, clair : valeur générée #624218. Aucun réglage enregistré.\n",
 	);
 	expect(french).toContain(
 		"Réglages des leçons suivantes non publiés\n  Les exports HTML et SCORM prennent les réglages du thème de course.yaml et de la première leçon seulement.\n  drills.prax : design.colorAccent\n",
@@ -782,7 +700,7 @@ it("writes design warnings in the --lang language, not the lesson language", asy
 	);
 });
 
-it("leaves the other inspect modes unchanged and refuses mixed options in the chosen language", async () => {
+it("leaves the other inspect modes unchanged and refuses in the chosen language", async () => {
 	const root = await course();
 	const schema0 = JSON.parse((await runPraxityCli(["inspect", root], runtime)).stdout);
 	expect(Object.keys(schema0).sort()).toEqual([
@@ -809,6 +727,19 @@ it("leaves the other inspect modes unchanged and refuses mixed options in the ch
 	);
 	expect(duplicate.exitCode).toBe(2);
 	expect(duplicate.stderr).toContain("La commande praxity inspect a échoué");
+	const manifestText = await readFile(join(root, "course.yaml"), "utf8");
+	await writeFile(
+		join(root, "course.yaml"),
+		manifestText.replace("locale: en", "locale: en\ncourseHomeUrl: http://example.com/"),
+	);
+	for (const [lang, message] of [
+		["en", "courseHomeUrl must be a relative URL or an absolute HTTPS URL."],
+		["fr", "courseHomeUrl doit être une URL relative ou une URL HTTPS absolue."],
+	]) {
+		const invalid = await runPraxityCli(["inspect", root, "--design", "--lang", lang], runtime);
+		expect(invalid.exitCode).toBe(1);
+		expect(JSON.parse(invalid.stdout).error).toEqual({ code: "project_invalid", message });
+	}
 	await rm(join(root, "course.yaml"));
 	for (const [lang, message] of [
 		["en", "The course directory must contain a regular course.yaml file."],

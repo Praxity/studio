@@ -1,25 +1,21 @@
 import path from "node:path";
 import {
-	courseColorDesign,
 	extractDesktopDesignFromFrontmatter,
 	resolveCourseColorTokens,
 } from "@praxity/export-pipeline";
 import {
-	COURSE_PRESET_ALIASES,
-	type DesignVariants,
 	findFrontmatterRange,
 	lessonSourceText,
-	migrateCoursePresetDesign,
 	normalizeLineEndings,
 	resolveCoursePresetId,
 } from "@praxity/grammar";
 import { colorToHex } from "@praxity/shared-blocks/color-math";
-import {
-	type DesignColorSeedRole,
-	resolveDesignColorSeeds,
-} from "@praxity/shared-blocks/themes/resolve-design-tokens";
 import { parse as parseYaml } from "yaml";
-import { type DesignWarning, designWarningMessage } from "../../shared/settings-inheritance";
+import {
+	type DesignWarning,
+	designWarningMessage,
+	resolveDesignSettings,
+} from "../../shared/settings-inheritance";
 import { readCourseManifestData } from "../course-manifest-io";
 import { resolveLessonSources } from "../lesson-source";
 import { withProjectFileTransaction } from "../project-file-transactions";
@@ -28,32 +24,7 @@ import { buildAdmittedCoursePreviewInput } from "./build-export-input-from-proje
 export const INSPECT_DESIGN_SCHEMA = "praxity-inspect-design/0";
 
 type Mode = "light" | "dark";
-type Role = "background" | "text" | "accent" | "success" | "warning" | "error";
-
-const ROLES: Array<{
-	role: Role;
-	seed: DesignColorSeedRole;
-	keys: Record<Mode, string[]>;
-}> = [
-	{
-		role: "background",
-		seed: "colorBackground",
-		keys: {
-			light: ["colorBackgroundLight", "colorBackground"],
-			dark: ["colorBackgroundDark", "colorBackground"],
-		},
-	},
-	{ role: "text", seed: "colorText", keys: { light: ["colorText"], dark: ["colorText"] } },
-	{ role: "accent", seed: "colorAccent", keys: { light: ["colorAccent"], dark: ["colorAccent"] } },
-	...(["success", "warning", "error"] as const).map((role) => {
-		const key = `color${role[0].toUpperCase()}${role.slice(1)}` as DesignColorSeedRole;
-		return {
-			role,
-			seed: key,
-			keys: { light: [`${key}OnLight`, key], dark: [`${key}OnDark`, key] },
-		};
-	}),
-];
+const ROLES = ["background", "text", "accent", "success", "warning", "error"] as const;
 const SHARED_ACCENT = {
 	buttonBackground: "button-background",
 	buttonText: "button-text",
@@ -69,6 +40,14 @@ const NO_EFFECT_KEYS = [
 	"colorTertiary",
 ];
 const MOTION_KEYS = ["motionEntrance", "motionStagger", "slideTransition"] as const;
+
+function roleKeys(role: (typeof ROLES)[number], mode: Mode): string[] {
+	const key = `color${role[0].toUpperCase()}${role.slice(1)}`;
+	const suffix = mode === "dark" ? "Dark" : "Light";
+	if (role === "background") return [key, `${key}${suffix}`];
+	return role === "text" || role === "accent" ? [key] : [key, `${key}On${suffix}`];
+}
+
 const PUBLISHED_KEYS = new Set([
 	"palette",
 	"colorMode",
@@ -76,7 +55,7 @@ const PUBLISHED_KEYS = new Set([
 	"customCss",
 	...MOTION_KEYS,
 	...NO_EFFECT_KEYS,
-	...ROLES.flatMap(({ keys }) => [...keys.light, ...keys.dark]),
+	...ROLES.flatMap((role) => [...roleKeys(role, "light"), ...roleKeys(role, "dark")]),
 ]);
 
 export interface AuthoredSetting {
@@ -85,10 +64,8 @@ export interface AuthoredSetting {
 	file: string;
 }
 
-export interface ColorSetting extends AuthoredSetting {
-	status: "used" | "invalid" | "overridden" | "paletteValue" | "notExported";
-	migratedTo?: unknown;
-	convertedTo?: string;
+export interface SavedSetting extends AuthoredSetting {
+	differs: boolean;
 }
 
 export interface DesignInspection {
@@ -96,28 +73,17 @@ export interface DesignInspection {
 	studioVersion: string;
 	course: { id: string | null; title: string; locale: string };
 	sources: string[];
-	palette: string;
-	paletteSetting: (AuthoredSetting & { status: "used" | "renamed" | "invalid" }) | null;
+	palette: { generated: string; saved: SavedSetting[] };
 	colorMode: "light" | "dark" | "auto";
 	colors: Array<{
-		role: Role;
-		modes: Array<{
-			mode: Mode;
-			settings: ColorSetting[];
-			from: string | null;
-			start: string;
-			published: string;
-			contrastAdjusted: boolean;
-		}>;
+		role: (typeof ROLES)[number];
+		mode: Mode;
+		generated: string;
+		saved: SavedSetting[];
 	}>;
 	sharedAccent: Array<{ mode: Mode } & Record<keyof typeof SHARED_ACCENT, string>>;
 	noEffect: AuthoredSetting[];
-	typography: {
-		pairing: string;
-		setting: AuthoredSetting | null;
-		body: string;
-		headings: string;
-	};
+	typography: { pairing: string; body: string; headings: string; saved: SavedSetting[] };
 	motion: Record<(typeof MOTION_KEYS)[number], string>;
 	customCss: Omit<AuthoredSetting, "value"> | null;
 	pageStyles: string[];
@@ -162,50 +128,39 @@ export function inspectDesign(
 		const [first, ...later] = orderedLessons;
 		const firstRead = identity.lessons.get(first);
 		const firstDesign = designOf(firstRead?.frontmatter);
-		const lessonSaved = savedDesign(firstRead && lessonSourceText(firstRead), firstDesign);
-		const courseSaved = designOf(manifest);
-		const setting = (key: string): AuthoredSetting[] => {
-			const file = Object.hasOwn(lessonSaved, key)
-				? first
-				: Object.hasOwn(courseSaved, key)
-					? "course.yaml"
-					: undefined;
-			if (!file) return [];
-			const value = (file === first ? lessonSaved : courseSaved)[key];
-			return [{ path: `design.${key}`, value, file }];
-		};
-		const design = designOf(input.frontmatter);
-		const effective = migrateCoursePresetDesign(design);
+		const files = [
+			["course.yaml", designOf(manifest)],
+			[first, savedDesign(firstRead && lessonSourceText(firstRead), firstDesign)],
+		] as const;
+		const authored = (key: string): AuthoredSetting[] =>
+			files.flatMap(([file, design]) => {
+				let value: unknown = design;
+				for (const part of key.split(".")) {
+					if (!value || typeof value !== "object" || !Object.hasOwn(value, part)) return [];
+					value = (value as Record<string, unknown>)[part];
+				}
+				return [{ path: `design.${key}`, value, file }];
+			});
+		const saved = (
+			key: string,
+			generated: string,
+			same = (value: unknown) => value === generated,
+		) => authored(key).map((setting) => ({ ...setting, differs: !same(setting.value) }));
 		const published = extractDesktopDesignFromFrontmatter(input.frontmatter);
+		const colorMode = published.colorMode ?? "light";
 		const generated = resolveCourseColorTokens(published);
-		const modes: Mode[] =
-			published.colorMode === "auto"
-				? ["light", "dark"]
-				: [published.colorMode === "dark" ? "dark" : "light"];
-		const tokens = (mode: Mode) => ({
-			first: (mode === "dark" && published.colorMode === "auto"
-				? published.darkCssVars
-				: published.cssVars) as Record<string, string>,
-			final: (mode === "dark" && published.colorMode === "auto"
-				? generated.dark
-				: generated.root) as Record<string, string>,
-		});
-		const typography = published.typography;
-		const pairingSetting = (["course.yaml", first] as const)
-			.map((file) => [file, (file === first ? lessonSaved : courseSaved).typography] as const)
-			.filter(
-				([, value]) =>
-					value && typeof value === "object" && Object.hasOwn(value as object, "pairing"),
-			)
-			.map(([file, value]) => ({
-				path: "design.typography.pairing",
-				value: (value as { pairing: unknown }).pairing,
-				file,
-			}))
-			.pop();
-		const customCss = published.customCss ? setting("customCss")[0] : undefined;
+		const modes: Mode[] = colorMode === "auto" ? ["light", "dark"] : [colorMode];
+		const tokens = (mode: Mode) =>
+			(mode === "dark" && generated.dark ? generated.dark : generated.root) as Record<
+				string,
+				string
+			>;
 		const palette = resolveCoursePresetId(published.theme?.palette);
-		const paletteSetting = setting("palette")[0];
+		const pairing = published.typography?.pairing ?? "sans";
+		const body = published.typography?.body.fontFamily[0] ?? "";
+		const headings = published.typography?.headings.fontFamily[0] ?? "";
+		const firstFont = (value: unknown) => (Array.isArray(value) ? value[0] : value);
+		const customCss = published.customCss ? authored("customCss").at(-1) : undefined;
 		return {
 			schema: INSPECT_DESIGN_SCHEMA,
 			studioVersion,
@@ -215,78 +170,44 @@ export function inspectDesign(
 				locale: input.locale ?? "en",
 			},
 			sources: ["course.yaml", ...(Object.keys(firstDesign).length ? [first] : [])],
-			palette,
-			paletteSetting: paletteSetting
-				? {
-						...paletteSetting,
-						status:
-							paletteSetting.value === palette
-								? "used"
-								: typeof paletteSetting.value === "string" &&
-										Object.hasOwn(COURSE_PRESET_ALIASES, paletteSetting.value)
-									? "renamed"
-									: "invalid",
-					}
-				: null,
-			colorMode: published.colorMode ?? "light",
-			colors: ROLES.map(({ role, seed, keys }) => ({
-				role,
-				modes: modes.map((mode) => {
-					const { first: stage1, final } = tokens(mode);
-					const before = resolveDesignColorSeeds(design as unknown as DesignVariants, mode);
-					const after = resolveDesignColorSeeds(courseColorDesign(published, mode), mode);
-					const chosen = before.sources[seed];
-					const used = seed === "colorBackground" && chosen === "colorBackground" ? null : chosen;
-					const publishedValue = final[`--praxity-color-${role}`];
+			palette: { generated: palette, saved: saved("palette", palette) },
+			colorMode,
+			colors: ROLES.flatMap((role) =>
+				modes.map((mode) => {
+					const value = tokens(mode)[`--praxity-color-${role}`];
 					return {
+						role,
 						mode,
-						settings: keys[mode].flatMap(setting).map((entry): ColorSetting => {
-							const key = entry.path.slice("design.".length);
-							const value = effective[key];
-							const hex = typeof value === "string" ? colorToHex(value) : null;
-							return {
-								...entry,
-								status:
-									key === used
-										? "used"
-										: !hex
-											? "invalid"
-											: key === "colorBackground"
-												? "notExported"
-												: used
-													? "overridden"
-													: "paletteValue",
-								...(value === entry.value ? {} : { migratedTo: value }),
-								...(hex && hex !== String(value).toLowerCase() ? { convertedTo: hex } : {}),
-							};
-						}),
-						from: used && `design.${used}`,
-						start: used === chosen ? before.seeds[seed] : after.seeds[seed],
-						published: publishedValue,
-						contrastAdjusted:
-							before.seeds[seed] !== stage1[`--praxity-color-${role}`] ||
-							after.seeds[seed] !== publishedValue,
+						generated: value,
+						saved: roleKeys(role, mode).flatMap((key) =>
+							saved(key, value, (raw) => typeof raw === "string" && colorToHex(raw) === value),
+						),
 					};
 				}),
+			),
+			sharedAccent: modes.map((mode) => ({
+				mode,
+				...(Object.fromEntries(
+					Object.entries(SHARED_ACCENT).map(([name, token]) => [
+						name,
+						tokens(mode)[`--praxity-color-${token}`],
+					]),
+				) as Record<keyof typeof SHARED_ACCENT, string>),
 			})),
-			sharedAccent: modes.map((mode) => {
-				const values = tokens(mode).final;
-				return {
-					mode,
-					...(Object.fromEntries(
-						Object.entries(SHARED_ACCENT).map(([name, token]) => [
-							name,
-							values[`--praxity-color-${token}`],
-						]),
-					) as Record<keyof typeof SHARED_ACCENT, string>),
-				};
-			}),
-			noEffect: NO_EFFECT_KEYS.flatMap(setting),
+			noEffect: NO_EFFECT_KEYS.flatMap(authored),
 			typography: {
-				pairing: typography?.pairing ?? "sans",
-				setting: pairingSetting ?? null,
-				body: typography?.body.fontFamily[0] ?? "",
-				headings: typography?.headings.fontFamily[0] ?? "",
+				pairing,
+				body,
+				headings,
+				saved: [
+					...saved("typography.pairing", pairing),
+					...saved("typography.body.fontFamily", body, (raw) => firstFont(raw) === body),
+					...saved(
+						"typography.headings.fontFamily",
+						headings,
+						(raw) => firstFont(raw) === headings,
+					),
+				],
 			},
 			motion: {
 				motionEntrance: published.motionEntrance ?? "none",
@@ -306,8 +227,13 @@ export function inspectDesign(
 					.filter((key) => PUBLISHED_KEYS.has(key))
 					.map((key) => ({ file, path: `design.${key}` })),
 			),
-			warnings: (input.designWarnings ?? []).map((warning) => ({
+			warnings: resolveDesignSettings(
+				null,
+				manifest,
+				(firstRead?.frontmatter ?? {}) as Record<string, unknown>,
+			).designWarnings.map(({ source, ...warning }) => ({
 				...warning,
+				file: source === "course" ? "course.yaml" : first,
 				message: designWarningMessage(warning, locale),
 			})),
 		};

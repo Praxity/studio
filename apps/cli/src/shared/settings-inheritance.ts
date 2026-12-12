@@ -21,7 +21,9 @@ export interface ResolvedSettings {
 	designWarnings: Array<DesignSettingWarning & { source: "course" | "lesson"; message: string }>;
 }
 
-export type DesignWarning = DesignSettingWarning & { message: string; file: string };
+export type DesignWarning = Omit<ResolvedSettings["designWarnings"][number], "source"> & {
+	file: string;
+};
 
 export function resolveNarrationLocale(
 	lessonLanguage: unknown,

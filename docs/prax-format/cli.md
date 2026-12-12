@@ -1240,50 +1240,42 @@ artifact. Do not modify files during inspection; concurrent edits are unsupporte
 praxity inspect <course> --design [--json] [--lang en|fr]
 ```
 
-`inspect --design` reports the course theme defaults that HTML and SCORM exports
-generate: colours, fonts and motion, and the setting each one comes from. It reads the
-project without changing it and makes no network requests. Text output and warning
-messages follow `--lang`, whatever the lessons' language. `--json` prints one object
-with schema `praxity-inspect-design/0`. The other `inspect` modes are unchanged.
+`inspect --design` shows the saved theme settings next to the colours, fonts and motion
+that HTML and SCORM exports generate. It reads the project without changing it and
+makes no network requests. Text output and warning messages follow `--lang`, whatever
+the lessons' language. `--json` prints one object with schema
+`praxity-inspect-design/0`. The other `inspect` modes are unchanged.
+
+Saved settings come from `course.yaml` and the course's first lesson, with each value
+as written in its file. The first lesson is the first file in the `course.yaml`
+`lessons` list, or the first `.prax` file by name when there is no list. Each saved
+setting has `path`, `value`, `file` and `differs`, which is `true` when the saved value
+isn't the generated value. Colours are compared as colours, so `#abc` matches a
+generated `#aabbcc` and an `oklch()` value matches the same colour in hex. The report
+doesn't say why a value differs.
 
 The report covers:
 
-- `sources`: `course.yaml`, plus the first lesson in export order when its frontmatter
-  sets `design`. Exports take theme settings from these two files only; when both set
-  a key, the lesson's value applies.
-- `palette`: the palette exports use. `paletteSetting` is the saved `design.palette`,
-  with `status` `used`, `renamed` (an older name for the palette) or `invalid` (not a
-  palette name, so `ink` applies).
-- `colors`: for background, text, accent, success, warning and error, in each mode the
-  course publishes (light, dark, or both for `colorMode: auto`).
-  - `settings` lists the saved settings for the role in that mode, in the order they
-    apply, with the file that sets each one. `value` is the value as saved, before any
-    palette migration. `migratedTo` shows the colour it becomes when it was saved with
-    a retired palette, and `convertedTo` shows the sRGB hex for an `oklch()` or
-    three-digit hex value.
-  - Each setting's `status` is `used`; `invalid` when it isn't a supported colour;
-    `overridden` when a mode-specific key such as `colorErrorOnDark` applies instead;
-    `paletteValue` when it matches the palette's light value, so the palette's own
-    value applies in each mode; or `notExported` for the legacy `colorBackground`,
-    which exports don't use.
-  - `from` is the setting that supplied the colour, or `null` for the palette value.
-    `start` is that colour before contrast checks, and `published` is the value in the
-    exported stylesheet. `contrastAdjusted` is `true` when contrast checks changed it.
-- `sharedAccent`: the published button background and text, focus outline, link,
+- `sources`: `course.yaml`, plus the first lesson when its frontmatter sets `design`.
+- `palette`: the `generated` palette and the `saved` `design.palette` values.
+- `colorMode`: the generated colour mode.
+- `colors`: one entry for each role (background, text, accent, success, warning and
+  error) in each generated mode (light, dark, or both for `colorMode: auto`). It gives
+  the `generated` hex and the `saved` keys for that role and mode, such as
+  `colorBackground` and `colorBackgroundLight` for the light background. An empty
+  `saved` list means neither file sets a key for it.
+- `sharedAccent`: the generated button background and text, focus outline, link,
   secondary and tertiary colours in each mode.
 - `noEffect`: saved `colorButtonBackground`, `colorButtonText`, `colorSecondary` and
   `colorTertiary`, which don't change published output.
-- `typography`: the pairing, the `design.typography.pairing` setting that chose it (or
-  `null` when it isn't set and Sans applies), and the primary body and heading fonts.
-- `motion`: the course defaults for `motionEntrance`, `motionStagger` and
-  `slideTransition`. Entrance motion and stagger don't run on pages that publish without
-  scripts or for learners who ask for reduced motion, and stagger needs an entrance.
-  `slideTransition` applies to single-layout Card blocks that don't set their own
-  transition.
+- `typography`: the generated pairing with its primary body and heading fonts, and the
+  saved `typography.pairing`, `typography.body.fontFamily` and
+  `typography.headings.fontFamily`. A saved font list is compared by its first font.
+- `motion`: the generated `motionEntrance`, `motionStagger` and `slideTransition`.
 - `customCss`: the file whose `design.customCss` exports add after the theme values.
   It can override them; the report doesn't apply it.
-- `pageStyles`: lessons that define named page styles, which can change the background
-  and type size of the pages that select them.
+- `pageStyles`: lessons that define named page styles, which can change the background,
+  type scale and layout of the pages that select them.
 - `notPublished`: palette, colour, font, motion and custom CSS settings in later
   lessons, which exports don't apply.
 - `warnings`: the design warnings for `course.yaml` and the first lesson, such as

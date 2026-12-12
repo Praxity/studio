@@ -211,82 +211,48 @@ export function enforceDesignTokenContrast(
 	return corrected;
 }
 
-export type DesignColorSeedRole =
-	| "colorBackground"
-	| "colorText"
-	| "colorAccent"
-	| "colorSuccess"
-	| "colorError"
-	| "colorWarning";
-
-function designColorContext(variants: DesignVariants, effectiveMode: "light" | "dark") {
-	const design = migrateCoursePresetDesign(asRecord(variants));
-	const id = resolveCoursePresetId(design.palette);
-	const preset = READING_PALETTES[id];
-	const active = preset[effectiveMode];
-	const seed = (
-		key: "colorText" | "colorAccent" | "colorSuccess" | "colorError" | "colorWarning",
-	): [string, string | undefined] => {
-		const authored = asHexColor(design[key]);
-		return [
-			key,
-			!authored || authored.toLowerCase() === preset.light[key].toLowerCase()
-				? undefined
-				: authored,
-		];
-	};
-	const suffix = effectiveMode === "dark" ? "Dark" : "Light";
-	const own = (key: string): [string, string | undefined] => [key, asHexColor(design[key])];
-	const candidates: Record<DesignColorSeedRole, Array<[string, string | undefined]>> = {
-		colorBackground: [
-			own(`colorBackground${suffix}`),
-			...(effectiveMode === (design.colorMode === "dark" ? "dark" : "light")
-				? [own("colorBackground")]
-				: []),
-		],
-		colorText: [seed("colorText")],
-		colorAccent: [seed("colorAccent")],
-		colorSuccess: [own(`colorSuccessOn${suffix}`), seed("colorSuccess")],
-		colorError: [own(`colorErrorOn${suffix}`), seed("colorError")],
-		colorWarning: [own(`colorWarningOn${suffix}`), seed("colorWarning")],
-	};
-	const seeds = {} as Record<DesignColorSeedRole, string>;
-	const sources = {} as Record<DesignColorSeedRole, string | null>;
-	for (const role of Object.keys(candidates) as DesignColorSeedRole[]) {
-		const pick = candidates[role].find(([, value]) => value);
-		seeds[role] = pick?.[1] ?? active[role];
-		sources[role] = pick?.[0] ?? null;
-	}
-	return { design, id, preset, active, seeds, sources };
-}
-
-export function resolveDesignColorSeeds(
-	variants: DesignVariants,
-	effectiveMode: "light" | "dark",
-): Pick<ReturnType<typeof designColorContext>, "seeds" | "sources"> {
-	const { seeds, sources } = designColorContext(variants, effectiveMode);
-	return { seeds, sources };
-}
-
 export function resolveDesignTokens(
 	variants: DesignVariants,
 	effectiveMode: "light" | "dark",
 ): Record<string, string> {
-	const { design, id, preset, active, seeds } = designColorContext(variants, effectiveMode);
-	const paper = seeds.colorBackground;
+	const design = migrateCoursePresetDesign(asRecord(variants));
+	const id = resolveCoursePresetId(design.palette);
+	const preset = READING_PALETTES[id];
+	const active = preset[effectiveMode];
+	const paper =
+		asHexColor(
+			effectiveMode === "dark" ? design.colorBackgroundDark : design.colorBackgroundLight,
+		) ??
+		(effectiveMode === (design.colorMode === "dark" ? "dark" : "light")
+			? asHexColor(design.colorBackground)
+			: undefined) ??
+		active.colorBackground;
 	const surface =
 		paper.toLowerCase() === active.colorBackground.toLowerCase() ? active.colorSurface : paper;
-	const ink = ensureContrastAll(seeds.colorText, 12, paper, surface);
+	const seed = (
+		key: "colorText" | "colorAccent" | "colorSuccess" | "colorError" | "colorWarning",
+	) => {
+		const authored = asHexColor(design[key]);
+		return !authored || authored.toLowerCase() === preset.light[key].toLowerCase()
+			? active[key]
+			: authored;
+	};
+	const ink = ensureContrastAll(seed("colorText"), 12, paper, surface);
 	const ink2 = ensureContrastAll(active.colorTextMuted, 7, paper, surface);
 	const line = ensureContrast(active.colorBorder, paper, 3);
-	const accent = ensureContrastAll(seeds.colorAccent, id === "clay" ? 6 : 4.5, paper, surface);
+	const accent = ensureContrastAll(seed("colorAccent"), id === "clay" ? 6 : 4.5, paper, surface);
 	const onAccent = pickReadableForeground(accent, "#ffffff", "#121417");
 	const accentSoft = blendWithAlpha(accent, paper, 0.08);
 	const statuses = Object.fromEntries(
-		(["Success", "Error", "Warning"] as const).map((role) => [
-			role.toLowerCase(),
-			ensureContrastAll(seeds[`color${role}`], 4.5, paper, surface),
-		]),
+		(["Success", "Error", "Warning"] as const).map((role) => {
+			const override = asHexColor(
+				design[`color${role}On${effectiveMode === "dark" ? "Dark" : "Light"}`],
+			);
+			return [
+				role.toLowerCase(),
+				ensureContrastAll(override ?? seed(`color${role}`), 4.5, paper, surface),
+			];
+		}),
 	);
 	const accentHue = hexToOklch(accent)[2];
 	const successHue = hexToOklch(statuses.success)[2];
