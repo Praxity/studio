@@ -191,6 +191,21 @@ export function assessmentReportingOptions(
 	};
 }
 
+export function assessmentInteraction(input: Record<string, unknown>, fallbackTitle: string) {
+	const score = Number(input.score);
+	const maxScore = Number(input.maxScore);
+	return {
+		id: String(input.blockId ?? ""),
+		response: String(input.responseText ?? ""),
+		correct: typeof input.correct === "boolean" ? input.correct : undefined,
+		score:
+			Number.isFinite(score) && Number.isFinite(maxScore) && maxScore > 0
+				? (score / maxScore) * 100
+				: undefined,
+		options: assessmentReportingOptions(input, fallbackTitle),
+	};
+}
+
 export { interactionDescription } from "./interaction-description";
 
 export interface InteractionRecord extends AssessmentAttemptMetadata {
