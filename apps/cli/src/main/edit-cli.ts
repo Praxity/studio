@@ -199,43 +199,7 @@ export async function runEditCli(args: string[]): Promise<CliExecution> {
 				? await service.canvasTextResolve(request)
 				: await service.canvasTextApply(request);
 		} else {
-			let candidates = inventory.blocks;
-			if (options.has("--at"))
-				candidates = candidates.filter(
-					(b) => b.address === options.get("--at") || b.nodeId === options.get("--at"),
-				);
-			if (options.has("--find")) {
-				const text = options.get("--find") ?? "";
-				if (!text) invalid();
-				candidates = candidates.filter((b) => b.kind !== "page" && b.source.includes(text));
-			}
-			if (options.has("--line")) {
-				const match = /^(.+):(\d+)(?:-(\d+))?$/u.exec(options.get("--line") ?? "");
-				if (!match) invalid();
-				const start = Number(match[2]);
-				const end = Number(match[3] ?? match[2]);
-				if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 1 || end < start)
-					invalid();
-				candidates = candidates.filter(
-					(b) => b.file === match[1] && b.startLine <= start && b.endLine >= end,
-				);
-				const depth = Math.max(...candidates.map((b) => b.path.length));
-				candidates = candidates.filter((b) => b.path.length === depth);
-			}
-			if (options.has("--page")) {
-				const page = options.get("--page") ?? "";
-				const block = options.get("--block") ?? "";
-				if (!/^[1-9]\d*$/u.test(block) || !Number.isSafeInteger(Number(block))) invalid();
-				try {
-					candidates = selectPageBlocks(inventory, page, Number(block));
-				} catch (error) {
-					if (error instanceof PageSelectionRefusal) throw new EditRefusal(error.code, error);
-					throw error;
-				}
-			}
-			if (!candidates.length) throw new EditRefusal("orphaned");
-			if (candidates.length !== 1) throw new EditRefusal("ambiguous");
-			const selected = candidates[0];
+			const selected = selectBlock(inventory, options, selectPageBlocks, PageSelectionRefusal);
 			const request = {
 				transactionId: randomUUID(),
 				operation: args[2],
@@ -285,6 +249,53 @@ export async function runEditCli(args: string[]): Promise<CliExecution> {
 	} catch (error) {
 		return failure(error, language, json);
 	}
+}
+
+type BlockInspection = typeof import("./operations/block-inspection");
+
+function selectBlock(
+	inventory: Awaited<ReturnType<BlockInspection["readBlockInventory"]>>,
+	options: ReadonlyMap<string, string>,
+	selectPageBlocks: BlockInspection["selectPageBlocks"],
+	PageSelectionRefusal: BlockInspection["PageSelectionRefusal"],
+) {
+	let candidates = inventory.blocks;
+	if (options.has("--at"))
+		candidates = candidates.filter(
+			(b) => b.address === options.get("--at") || b.nodeId === options.get("--at"),
+		);
+	if (options.has("--find")) {
+		const text = options.get("--find") ?? "";
+		if (!text) invalid();
+		candidates = candidates.filter((b) => b.kind !== "page" && b.source.includes(text));
+	}
+	if (options.has("--line")) {
+		const match = /^(.+):(\d+)(?:-(\d+))?$/u.exec(options.get("--line") ?? "");
+		if (!match) invalid();
+		const start = Number(match[2]);
+		const end = Number(match[3] ?? match[2]);
+		if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 1 || end < start)
+			invalid();
+		candidates = candidates.filter(
+			(b) => b.file === match[1] && b.startLine <= start && b.endLine >= end,
+		);
+		const depth = Math.max(...candidates.map((b) => b.path.length));
+		candidates = candidates.filter((b) => b.path.length === depth);
+	}
+	if (options.has("--page")) {
+		const page = options.get("--page") ?? "";
+		const block = options.get("--block") ?? "";
+		if (!/^[1-9]\d*$/u.test(block) || !Number.isSafeInteger(Number(block))) invalid();
+		try {
+			candidates = selectPageBlocks(inventory, page, Number(block));
+		} catch (error) {
+			if (error instanceof PageSelectionRefusal) throw new EditRefusal(error.code, error);
+			throw error;
+		}
+	}
+	if (!candidates.length) throw new EditRefusal("orphaned");
+	if (candidates.length !== 1) throw new EditRefusal("ambiguous");
+	return candidates[0];
 }
 
 function failure(
