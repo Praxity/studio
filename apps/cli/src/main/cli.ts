@@ -785,6 +785,34 @@ export async function runPraxityCli(args: string[], runtime: CliRuntime): Promis
 			);
 		}
 	}
+	if (args[0] === "inspect" && args.includes("--design")) {
+		try {
+			const json = args[3] === "--json";
+			if (args[2] !== "--design" || args[1].startsWith("-") || args.length !== (json ? 4 : 3))
+				throw new CliError("invalid_arguments", t.raw("refusals.inspectDesignUsage"), 2);
+			const report = await (await import("./export/inspect-design")).inspectDesign(
+				await resolveProjectDir(args[1], t),
+				runtime.appVersion,
+				path.join(runtime.exportAssetsDir, "viewer.version.json"),
+			);
+			if (json) return jsonExecution(0, { ok: true, ...report });
+			const { designInspectionText } = await import("./inspect-design-text");
+			return { exitCode: 0, stdout: designInspectionText(report, adviceLocale), stderr: "" };
+		} catch (error) {
+			return errorExecution(
+				error instanceof CliError
+					? error
+					: new CliError(
+							"project_invalid",
+							projectIdentityRecoveryAdvice(error, adviceLocale) ??
+								(error instanceof Error ? error.message : String(error)),
+							1,
+						),
+				"inspect",
+				adviceLocale,
+			);
+		}
+	}
 	if (args[0] === "inspect") {
 		try {
 			if (

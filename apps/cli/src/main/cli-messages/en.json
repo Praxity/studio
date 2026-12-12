@@ -187,6 +187,56 @@
 		"retiredPageLocation": "{file}:{line}: page \"{label}\", retired ID {id}",
 		"unknownLine": "unknown"
 	},
+	"inspectDesign": {
+		"title": "{title}: published design",
+		"summary": "Palette: {palette}. Colour mode: {mode}.",
+		"colorModes": {
+			"light": "light",
+			"dark": "dark",
+			"auto": "auto (light and dark)"
+		},
+		"sourcesCourse": "Design comes from course.yaml.",
+		"sourcesLesson": "Design comes from course.yaml and the first lesson, {file}.",
+		"colours": "Colours",
+		"roles": {
+			"background": "Background",
+			"text": "Text",
+			"accent": "Accent",
+			"success": "Success",
+			"warning": "Warning",
+			"error": "Error"
+		},
+		"modes": {
+			"light": "light",
+			"dark": "dark"
+		},
+		"modeTitles": {
+			"light": "Light",
+			"dark": "Dark"
+		},
+		"asAuthored": "{role}, {mode}: {path} {value} ({file}) publishes as authored.",
+		"correctedAuthored": "{role}, {mode}: {path} {value} ({file}) publishes as {published} to meet contrast.",
+		"replaced": "{role}, {mode}: {path} {value} ({file}) is replaced by the palette value {start}.",
+		"unsupported": "{role}, {mode}: {path} {value} ({file}) is not a supported colour. The palette value {start} is used.",
+		"palette": "{role}, {mode}: palette value {start}.",
+		"alsoCorrected": "The colour publishes as {published} to meet contrast.",
+		"accentUse": "Accent use",
+		"accentValues": "{mode}: buttons {buttonBackground} with {buttonText} text, focus outlines {focus}, links {link}, secondary {secondary}, tertiary {tertiary}.",
+		"noEffectAccent": "{path} {value} ({file}) has no effect. The accent is used instead.",
+		"noEffectButtonText": "{path} {value} ({file}) has no effect. Button text is chosen to contrast with the accent.",
+		"fonts": "Fonts: {pairing}, with {body} for body text and {headings} for headings.",
+		"pairings": {
+			"sans": "Sans",
+			"book": "Book",
+			"clear": "Clear"
+		},
+		"motion": "Motion: entrance {motionEntrance}, stagger {motionStagger}, card transition {slideTransition}.",
+		"lessonSettings": "Lesson settings that don't publish",
+		"lessonSettingsReason": "HTML and SCORM exports take design from course.yaml and the first lesson only.",
+		"notPublished": "{file}: {path}",
+		"warnings": "Warnings",
+		"warning": "{file}: {message}"
+	},
 	"refusals": {
 		"paperSize": "--paper-size requires a4 or letter, supplied once.",
 		"formatOnce": "--format may be supplied only once.",
@@ -199,6 +249,7 @@
 		"studioUsage": "Usage: praxity studio <project-dir> [--review] [--port <n>] [--no-open]",
 		"startup": "Studio startup failed",
 		"inspectUsage": "Usage: praxity inspect <project-dir> [--schema 0|1]",
+		"inspectDesignUsage": "Usage: praxity inspect <project-dir> --design [--json] [--lang en|fr]",
 		"once": "{argument} may be supplied only once.",
 		"value": "{argument} requires a value.",
 		"format": "Unsupported format: {value}",

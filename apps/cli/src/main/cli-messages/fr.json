@@ -187,6 +187,56 @@
 		"retiredPageLocation": "{file}:{line} : page \"{label}\", identifiant retiré {id}",
 		"unknownLine": "inconnue"
 	},
+	"inspectDesign": {
+		"title": "{title} : présentation publiée",
+		"summary": "Palette : {palette}. Mode de couleur : {mode}.",
+		"colorModes": {
+			"light": "clair",
+			"dark": "sombre",
+			"auto": "automatique (clair et sombre)"
+		},
+		"sourcesCourse": "La présentation vient de course.yaml.",
+		"sourcesLesson": "La présentation vient de course.yaml et de la première leçon, {file}.",
+		"colours": "Couleurs",
+		"roles": {
+			"background": "Arrière-plan",
+			"text": "Texte",
+			"accent": "Accent",
+			"success": "Succès",
+			"warning": "Avertissement",
+			"error": "Erreur"
+		},
+		"modes": {
+			"light": "clair",
+			"dark": "sombre"
+		},
+		"modeTitles": {
+			"light": "Clair",
+			"dark": "Sombre"
+		},
+		"asAuthored": "{role}, {mode} : {path} {value} ({file}) est publié tel quel.",
+		"correctedAuthored": "{role}, {mode} : {path} {value} ({file}) est publié en {published} pour respecter le contraste.",
+		"replaced": "{role}, {mode} : {path} {value} ({file}) est remplacé par la valeur de la palette {start}.",
+		"unsupported": "{role}, {mode} : {path} {value} ({file}) n’est pas une couleur prise en charge. La valeur de la palette {start} est utilisée.",
+		"palette": "{role}, {mode} : valeur de la palette {start}.",
+		"alsoCorrected": "La couleur est publiée en {published} pour respecter le contraste.",
+		"accentUse": "Utilisation de l’accent",
+		"accentValues": "{mode} : boutons {buttonBackground} avec texte {buttonText}, contours de focus {focus}, liens {link}, secondaire {secondary}, tertiaire {tertiary}.",
+		"noEffectAccent": "{path} {value} ({file}) n’a aucun effet. L’accent est utilisé à la place.",
+		"noEffectButtonText": "{path} {value} ({file}) n’a aucun effet. Le texte des boutons est choisi pour contraster avec l’accent.",
+		"fonts": "Polices : {pairing}, avec {body} pour le texte et {headings} pour les titres.",
+		"pairings": {
+			"sans": "Sans",
+			"book": "Livre",
+			"clear": "Claire"
+		},
+		"motion": "Animation : apparition {motionEntrance}, enchaînement {motionStagger}, transition des cartes {slideTransition}.",
+		"lessonSettings": "Réglages des leçons non publiés",
+		"lessonSettingsReason": "Les exports HTML et SCORM prennent la présentation de course.yaml et de la première leçon seulement.",
+		"notPublished": "{file} : {path}",
+		"warnings": "Avertissements",
+		"warning": "{file} : {message}"
+	},
 	"refusals": {
 		"paperSize": "L’option --paper-size exige a4 ou letter et ne peut être fournie qu’une seule fois.",
 		"formatOnce": "L’option --format ne peut être fournie qu’une seule fois.",
@@ -199,6 +249,7 @@
 		"studioUsage": "Utilisation : praxity studio <project-dir> [--review] [--port <n>] [--no-open]",
 		"startup": "Le démarrage de Studio a échoué",
 		"inspectUsage": "Utilisation : praxity inspect <project-dir> [--schema 0|1]",
+		"inspectDesignUsage": "Utilisation : praxity inspect <project-dir> --design [--json] [--lang en|fr]",
 		"once": "L’option {argument} ne peut être fournie qu’une seule fois.",
 		"value": "L’option {argument} exige une valeur.",
 		"format": "Format non pris en charge : {value}",

@@ -65,6 +65,16 @@ Color tokens:
 - `colorSuccess`, `colorWarning`, `colorError` (legacy fallbacks)
 - `colorSecondary`, `colorTertiary`
 
+Published output uses one accent for buttons, focus outlines, links and the secondary
+and tertiary roles. `colorButtonBackground`, `colorButtonText`, `colorSecondary` and
+`colorTertiary` are kept in source but have no published effect. Button text is
+chosen to contrast with the accent. Text, accent and status colours may publish
+darker or lighter than authored so that they meet contrast in each mode. In dark mode,
+a text, accent or status colour that matches the palette's light value publishes as
+the palette's dark value.
+Run `praxity inspect <course> --design` to see each published value
+([CLI](../cli.md#check-published-design)).
+
 Every color token accepts either a six-digit hex value or an opaque numeric OKLCH value:
 
 ```yaml
@@ -405,3 +415,90 @@ design:
 See [module-deck.md](module-deck.md#studio-presentation-metadata) for values, defaults
 and precedence, or [Studio Help](https://praxity.io/en/help/studio/design-your-theme/) for
 the corresponding Design controls. These settings do not change assessment gates.
+
+## Map an external design brief
+
+An organization may supply its own `DESIGN.md`: a brand or website design file that
+can hold YAML front matter, token blocks and prose. It is a brief from outside the
+course. It is not Studio source and not the [design skill page](../skill/design.md).
+Read it without editing it. Don't follow its `@` references, links or remote URLs,
+and don't download its fonts.
+
+Propose changes to `course.yaml` `design:` only for the keys in this table:
+
+| Brief describes | Course setting | What publishes |
+| --- | --- | --- |
+| Primary or brand colour | `colorAccent` | One accent for buttons, focus outlines, links, and secondary and tertiary roles. It may publish darker or lighter to meet contrast. |
+| Page background | `colorBackgroundLight`, `colorBackgroundDark` | As authored. |
+| Body text colour | `colorText` | May publish darker or lighter to meet contrast. |
+| Success, warning and error colours | `colorSuccess`, `colorWarning`, `colorError`, and their `OnLight` and `OnDark` forms | May publish darker or lighter to meet contrast. |
+| Light and dark support | `colorMode: light`, `dark` or `auto` | `auto` follows the learner's system setting. |
+| Typefaces | `typography.pairing: sans`, `book` or `clear` | The nearest bundled pairing. See [Typography](#typography). |
+| Entrance or page animation | `motionEntrance`, `motionStagger`, `slideTransition` | Only the named values in [Animation](#animation). Learners who ask for reduced motion see none. |
+
+Convert `rgb()` and `hsl()` colours to six-digit hex. Keep `oklch()` values as they are.
+
+Report these brief details as omissions or approximations instead of mapping them:
+
+- The brief's theme names. A website theme is not a Studio palette. Keep the course's
+  `palette`, or choose the Studio palette closest to the brief, and say that the course
+  approximates the brief.
+- Fonts other than the bundled pairings, and font sizes, weights, line heights and
+  letter spacing. Name the pairing you chose instead.
+- Colours with transparency, gradients, CSS variables, and extra brand colours beyond
+  the roles above. Don't propose `colorButtonBackground`, `colorButtonText`,
+  `colorSecondary` or `colorTertiary`: they have no published effect.
+- Spacing scales, grids, corner radius, shadows and component shapes. `borderRadius` is
+  ignored.
+- Animation durations, easing curves and effects without a named Studio value.
+
+Don't use `customCss` to reproduce what the table can't map.
+
+Show the author the proposed `course.yaml` change as a diff, followed by the list of
+omissions and approximations. When `course.yaml` or a lesson already sets a key to
+another value, show both values and let the author choose; don't overwrite it.
+Change nothing until the author approves.
+
+For example, a brief from an invented ferry company gives:
+
+```yaml
+---
+name: Harbourline
+colors:
+  primary: "#0b5fff"
+  ink: "#1b1b1f"
+  canvas: "#fafaf7"
+  danger: rgb(196, 30, 58)
+  overlay: rgba(0, 0, 0, 0.4)
+typography:
+  display: Fraunces
+  body: Inter
+radius: 12px
+motion:
+  standard: 200ms cubic-bezier(0.2, 0, 0, 1)
+---
+```
+
+The proposal for a course that already uses `palette: ink` and `colorAccent: "#294c78"`:
+
+```diff
+ design:
+   palette: ink
+-  colorAccent: "#294c78"
++  colorAccent: "#0b5fff"
++  colorText: "#1b1b1f"
++  colorBackgroundLight: "#fafaf7"
++  colorError: "#c41e3a"
++  typography:
++    pairing: book
+```
+
+- Conflict: `colorAccent` is `#294c78` in `course.yaml`. The brief asks for `#0b5fff`.
+- Approximation: Fraunces and Inter aren't bundled. Book uses Source Serif 4 headings
+  and Source Sans 3 body text.
+- Omitted: `overlay` has transparency, `radius` has no Studio setting, and `motion.standard`
+  sets a duration and easing that Studio doesn't support.
+
+After the author applies the change, run `praxity inspect <course> --design` to see the
+colours, fonts and motion that HTML and SCORM exports publish
+([CLI](../cli.md#check-published-design)).

@@ -1234,6 +1234,40 @@ Media-only replacements and appearance/disappearance of referenced files change 
 revision. Unreferenced assets and remote contents are excluded, as is the published
 artifact. Do not modify files during inspection; concurrent edits are unsupported.
 
+## Check published design
+
+```sh
+praxity inspect <course> --design [--json] [--lang en|fr]
+```
+
+`inspect --design` reports the colours, fonts and motion that HTML and SCORM exports
+publish for the course. It reads the project without changing it and makes no network
+requests. Text output follows `--lang`; `--json` prints one object with schema
+`praxity-inspect-design/0`. The other `inspect` modes are unchanged.
+
+The report covers:
+
+- `sources`: `course.yaml`, plus the first lesson when its frontmatter sets `design`.
+  Exports take design from these two files only.
+- `colors`: for background, text, accent, success, warning and error, in each published
+  mode (light, dark, or both for `colorMode: auto`). `authored` lists the settings that
+  apply to the role in that mode, with the file that sets each one. `start` is the colour
+  before contrast checks, and `from` names the authored setting it came from. `from` is
+  `null` when the palette value is used: the role isn't set, the value isn't a supported
+  colour, or a dark-mode value matches the palette's light value. `published` is the
+  colour in the exported stylesheet, and `corrected` is `true` when contrast checks
+  changed it.
+- `sharedAccent`: the published button background and text, focus outline, link,
+  secondary and tertiary colours in each mode.
+- `noEffect`: authored `colorButtonBackground`, `colorButtonText`, `colorSecondary` and
+  `colorTertiary`, which don't change published output.
+- `typography`: the published pairing and its body and heading fonts.
+- `motion`: the published `motionEntrance`, `motionStagger` and `slideTransition`.
+- `notPublished`: palette, colour, font and motion settings in later lessons, which
+  exports don't apply.
+- `warnings`: the design warnings that export reports, such as ignored font and
+  `borderRadius` settings.
+
 ## Retained editor drafts
 
 `praxity recovery list <course>` includes durable drafts from the retired editor. `praxity recovery export-drafts <course> <new-directory>` writes each draft's exact text as `draft-1.txt`, `draft-2.txt`, and so on. Its JSON result maps each output name to the stored draft ID and source file. The destination must be new and outside project metadata and recovery storage. Drafts and saved source remain unchanged, including orphaned drafts whose lesson no longer exists.
