@@ -1275,9 +1275,9 @@ unscored ones. An author can change the label.
 
 | Situation | What happens to the answer |
 | --- | --- |
-| Ordinary choice, xAPI actor available | The course sends an `answered` statement to its learning record store (LRS). In LMS mode the player needs an actor with a mailbox (`actor.mbox`) from the launch or the current tab's session. In manual mode it uses the configured actor. |
+| Ordinary choice, xAPI actor available | The course sends an `answered` statement to its learning record store (LRS). In LMS mode the player needs an actor with a mailbox (`actor.mbox`) from the launch or the current tab's session. In manual mode the LRS attributes every reported answer to the same configured actor, even when different learners submit answers. |
 | Ordinary choice, xAPI configured but no usable actor in LMS or manual mode | The player sends no statement for the answer and keeps it only while the page is open. |
-| Ordinary choice, package without xAPI settings | The player sends no statement. If the browser allows storage, the answer can survive closing the page. Others opening the course in the same browser can see it. |
+| Ordinary choice, xAPI package with no deployment settings | The player sends no statement. If the browser allows storage, the answer can survive closing the page. Others opening the course in the same browser can see it. |
 | [Private choice](reference/blocks-assessments.md#choice) | The answer stays in the browser if storage is available. No answer goes to the LMS or LRS. In LMS mode, a learner ID and a registration identify the attempt. Starting a new registration can clear earlier private answers for that learner and course. A manually configured actor does not separate private answers by learner. Without a learner ID, other people using the same browser may see them. |
 
 When the player has an xAPI actor and the browser allows storage, an ordinary
@@ -1285,9 +1285,10 @@ choice's response and timestamp can remain in the browser after the page closes.
 The record includes correctness and score when available. The course ID and
 actor's mailbox identify the record. If delivery fails, the browser can queue
 the full statement. The player retries queued statements when it next starts
-with the same course ID and mailbox.
+with the same course ID and mailbox and can read the queue in that browser.
+This can happen when the next course page loads.
 
-The statement includes the learner's mailbox, the question, all option labels
+The statement includes the actor's mailbox, the question, all option labels
 and the selected option ID. It includes correctness and score when applicable.
 Studio uses the same statement builder as the player. The example learner
 (`mailto:learner@example.invalid`), statement ID and timestamp are fictional.
