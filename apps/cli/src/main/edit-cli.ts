@@ -146,6 +146,8 @@ export async function runInspectReportingCli(args: string[]): Promise<CliExecuti
 		);
 		const inventory = await readCourseInventory(resolve(args[1]));
 		const selected = selectBlock(inventory, options, selectPageBlocks, PageSelectionRefusal);
+		if (selected.slug === null)
+			throw new EditRefusal("not-allowed", { key: "reportingUnpublished", params: {} });
 		const lesson = inventory.lessons.get(selected.file);
 		if (!lesson) throw new EditRefusal("orphaned");
 		const [{ xapiChoiceExample }, { resolveDesignSettings }, { moduleDeckOptions }] =
@@ -190,6 +192,10 @@ export async function runInspectReportingCli(args: string[]): Promise<CliExecuti
 			format: "xapi",
 			experimental: true,
 			courseIdentity: inventory.storedCourseId === inventory.courseId ? "saved" : "provisional",
+			interactionIdentity:
+				selected.target.ref.kind === "node" && selected.target.ref.nodeId !== null
+					? "saved"
+					: "provisional",
 			block,
 		};
 		if (example.status === "private") {
@@ -205,21 +211,29 @@ export async function runInspectReportingCli(args: string[]): Promise<CliExecuti
 		const result = {
 			correct: text.reportingCorrect,
 			incorrect: text.reportingIncorrect,
-			"dont-know": text.reportingDontKnowResult,
+			"dont-know":
+				example.statement.result?.score === undefined
+					? text.reportingDontKnowUngraded
+					: text.reportingDontKnowResult,
 			"no-correct-answer": text.reportingNoCorrectAnswer,
 		}[example.result];
 		const explanations = {
-			...(base.courseIdentity === "provisional" ? { identity: text.reportingTransient } : {}),
+			...(base.courseIdentity === "provisional"
+				? { identity: text.reportingTransient }
+				: base.interactionIdentity === "provisional"
+					? { identity: text.reportingTransientQuestion }
+					: {}),
 			simulation: text.reportingSimulation,
 			answer: (option === undefined
 				? text.reportingFirstOption
 				: option === DONT_KNOW
 					? text.reportingSelectedDontKnow
 					: text.reportingSelected
-			)
-				.replace("{option}", String(example.option))
-				.replace("{label}", () => example.label)
-				.replace("{result}", result),
+			).replace(
+				/\{(option|label|result)\}/gu,
+				(_match, key: "option" | "label" | "result") =>
+					({ option: String(example.option), label: example.label, result })[key],
+			),
 			device: text.reportingDevice,
 			withActor: text.reportingWithActor,
 			withoutActor: text.reportingWithoutActor,

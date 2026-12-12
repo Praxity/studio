@@ -139,6 +139,11 @@ Author inspection, preview and publication have different identity and content r
   device-only before any option is resolved, so its output carries no question, option or
   statement. Evidence: `packages/export-pipeline/tests/xapi-choice-example.test.ts` compares the
   example with the statement a published page sends.
+- The block inventory's `slug` decides publication: a choice whose `slug` is null sits on a hidden
+  page or in an unlisted lesson, which course export omits, so the command refuses it. The locale
+  is the lesson's resolved design locale, as export uses, never the raw `lang` frontmatter.
+  Interaction identity is provisional when `target.ref.nodeId` is null, even when the course
+  identity is saved.
 
 ### src/main/export/inspection-evidence.ts
 

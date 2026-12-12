@@ -47,7 +47,7 @@ export type XapiChoiceExample =
 	  };
 
 export function xapiChoiceExample(input: {
-	pages: ReadonlyArray<{ title: string; locale?: string; blocks: PraxityBlock[] }>;
+	pages: ReadonlyArray<{ title: string; blocks: PraxityBlock[] }>;
 	blockId: string;
 	locale: string;
 	moduleDeck?: AssessmentDeckOptions;
@@ -92,7 +92,7 @@ export function xapiChoiceExample(input: {
 	if (!selectedId)
 		return { status: "missing-option", optionCount: response.options.length, dontKnow };
 
-	const locale = page.locale ?? input.locale;
+	const { locale } = input;
 	const strings = getStrings(locale);
 	const question = choiceStateQuestion(data, dontKnow);
 	const options = response.options.map((candidate) => ({
