@@ -1236,9 +1236,10 @@ artifact. Do not modify files during inspection; concurrent edits are unsupporte
 
 ### Reporting example for a choice
 
-Use `--reporting` to see what the experimental xAPI player would send for one
-single-answer question. Studio simulates an answer from the course source. It
-makes no network requests, saves no answers and leaves course files and identity
+Use `--reporting` to see what the experimental xAPI player would send for a
+standalone single-answer question on a page included in the export.
+Studio simulates an answer from the course source. It makes no network
+requests, saves no answers and leaves course files and identity
 unchanged. You can try it without a learner account or a learning record store.
 
 For example, if the first block on the "Safety check" page is a choice, try the
@@ -1286,16 +1287,23 @@ across runs. The standard CLI export formats do not include xAPI.
 #### Output and errors
 
 Use `--lang fr` for French explanations and a French name for the example
-learner. The question and authored options use the lesson or course language.
-The xAPI verb label stays in English. Inspection does not load workspace settings.
+learner. The example labels the question and options with the lesson's
+`lang` after trimming spaces. A missing or blank value uses the course language,
+then English if the course has no language setting. The xAPI verb label stays
+in English. Inspection does not load workspace settings.
 
 On success, `--json` returns `schema: "praxity-inspect-reporting/1"`, `ok: true`,
 `simulation: true`, `format: "xapi"` and `experimental: true`. The object includes
-`courseIdentity` (`saved` or `provisional`), `block` (`address`, `nodeId`, `file`,
-`pageNumber`, `blockNumber`), `reporting`, `answer`, `statement` and the localized
+`courseIdentity` for the course and `interactionIdentity` for the question.
+Each reports `saved` or `provisional` independently.
+
+The remaining fields are `block` (`address`, `nodeId`, `file`, `pageNumber`,
+`blockNumber`), `reporting`, `answer`, `statement` and the localized
 `explanations` shown in plain output.
 
-- For a reportable choice, `answer` includes `source` (`first-option` or `selected`),
+- For a reportable choice, `reporting` is `xapi`. If either ID is provisional,
+  `explanations.identity` warns that the activity ID can change.
+  `answer` includes `source` (`first-option` or `selected`),
   `option`, `label` and `result` (`correct`, `incorrect`, `dont-know` or
   `no-correct-answer`).
 - For private practice, `reporting` is `device-only` and `reason` is
@@ -1303,8 +1311,11 @@ On success, `--json` returns `schema: "praxity-inspect-reporting/1"`, `ok: true`
   question and options.
 
 Errors use `schema: 1`, `ok: false`, `code` and `message`. Selector errors follow
-`praxity edit`. Multiple-answer choices, questions inside an assessment group
-and other unsupported blocks return `not-allowed` with exit status 6.
+`praxity edit`. Questions on hidden pages or in unlisted lessons return
+`not-allowed` with exit status 6. Use `praxity inspect my-course --blocks`
+to find a question whose `slug` has a value. Multiple-answer choices, questions
+inside an assessment group and other unsupported blocks also return
+`not-allowed` with exit status 6.
 An unavailable option returns `invalid-args` with exit status 2.
 
 ## Retained editor drafts
