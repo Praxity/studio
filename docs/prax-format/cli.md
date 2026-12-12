@@ -1250,7 +1250,9 @@ the lessons' language. `--json` prints one object with schema
 Saved settings come from `course.yaml` and the course's first lesson, with each value
 as written in its file. The first lesson is the first file in the `course.yaml`
 `lessons` list, or the first `.prax` file by name when there is no list. If both files
-set the same key, the first lesson takes precedence. The report shows both values.
+set the same key, the first lesson takes precedence. For the palette, colours and
+fonts it compares, the report lists both saved values. To check for conflicting
+colour mode or motion settings, open both files.
 Each compared setting has `path`, `value`, `file` and `differs`, which is `true` when the saved value
 isn't the generated value. Colours are compared as colours, so `#abc` matches a
 generated `#aabbcc` and an `oklch()` value matches the same colour in hex. A match
