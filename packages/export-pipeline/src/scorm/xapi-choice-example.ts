@@ -18,6 +18,7 @@ import { compileBlockStatePolicy } from "@praxity/shared-blocks/block-state-poli
 import { getStrings } from "@praxity/shared-blocks/i18n/strings";
 import { prepareInlineBlocks } from "@praxity/shared-blocks/inline-markdown";
 import { flattenLogicBlocks } from "@praxity/shared-blocks/logic/flatten-blocks";
+import { preparePageFootnotes } from "@praxity/shared-blocks/page-footnotes";
 import { htmlToPlainText } from "@praxity/shared-blocks/sanitize";
 import type {
 	AssessmentBlockData,
@@ -47,7 +48,7 @@ export type XapiChoiceExample =
 	  };
 
 export function xapiChoiceExample(input: {
-	pages: ReadonlyArray<{ title: string; blocks: PraxityBlock[] }>;
+	pages: ReadonlyArray<{ id: string; title: string; blocks: PraxityBlock[] }>;
 	blockId: string;
 	locale: string;
 	moduleDeck?: AssessmentDeckOptions;
@@ -61,9 +62,14 @@ export function xapiChoiceExample(input: {
 		flattenLogicBlocks(candidate.blocks).some((block) => block.id === input.blockId),
 	);
 	if (!page) return { status: "unsupported" };
-	const flat = flattenLogicBlocks(
+	const { locale } = input;
+	const strings = getStrings(locale);
+	const blocks = preparePageFootnotes(
 		resolveAssessmentDontKnow(prepareInlineBlocks(page.blocks), input.moduleDeck),
+		page.id,
+		strings,
 	);
+	const flat = flattenLogicBlocks(blocks);
 	const block = flat.find((candidate) => candidate.id === input.blockId);
 	const data = block?.data as unknown as AssessmentBlockData | undefined;
 	const response = data?.response as ChoiceResponse | undefined;
@@ -92,8 +98,6 @@ export function xapiChoiceExample(input: {
 	if (!selectedId)
 		return { status: "missing-option", optionCount: response.options.length, dontKnow };
 
-	const { locale } = input;
-	const strings = getStrings(locale);
 	const question = choiceStateQuestion(data, dontKnow);
 	const options = response.options.map((candidate) => ({
 		id: candidate.id,

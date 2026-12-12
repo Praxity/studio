@@ -128,8 +128,11 @@ it("simulates the first option as a clearly marked example of the xAPI answered 
 		'Example answer: the first option, "Stop and check" (correct). Use --option to try another answer.',
 	);
 	expect(report.explanations.withoutActor).toMatch(/sends no statements and saves nothing/);
+	expect(report.explanations.withoutActor).toContain("LMS mode");
+	expect(report.explanations.withoutActor).toContain("without xAPI settings");
+	expect(report.explanations.withActor).toContain("manually");
 	expect(report.explanations.withoutActor).toMatch(
-		/A private choice works differently: .*other people using that browser may see it/,
+		/A private choice can save the answer locally .*other people using that browser may see it/,
 	);
 	for (const field of [
 		"email address (actor.mbox)",
@@ -210,7 +213,7 @@ it("refuses unsupported blocks and options with the edit command's codes", async
 			ok: false,
 			code: "not-allowed",
 			message:
-				"Reporting examples cover one single-answer choice that isn't in a group. To find one, run praxity inspect <course> --blocks.",
+				"Run praxity inspect <course> --blocks. Find a single-answer choice outside an assessment group. Check that its slug isn't null. Copy its address and pass it to --at.",
 		});
 	}
 	const missing = await inspect(root, "--at", "lesson.prax#1.1", "--option", "3");
@@ -274,6 +277,9 @@ it("explains French output with localized answer labels", async () => {
 	expect(report.answer).toMatchObject({ label: "Je ne sais pas", result: "dont-know" });
 	expect(report.statement.object.definition.description).toEqual({ fr: "Que faire en premier ?" });
 	expect(report.statement.actor.name).toBe("Personne apprenante fictive");
+	expect(report.explanations.withoutActor).toContain("mode LMS");
+	expect(report.explanations.withoutActor).toContain("sans configuration xAPI");
+	expect(report.explanations.withActor).toContain("manuellement");
 	expect(report.explanations.answer).toBe(
 		"Réponse simulée : « Je ne sais pas » (non notée, transmise comme « Je ne sais pas »).",
 	);
@@ -334,6 +340,7 @@ it("refuses choices on a hidden page or in an unlisted lesson, which the course 
 			expect(report).not.toHaveProperty("statement");
 			expect(report).not.toHaveProperty("answer");
 			expect(report.message).toContain("praxity inspect <course> --blocks");
+			expect(report.message).toMatch(/address .*--at/);
 			expect(report.message).toMatch(
 				language === "en" ? /hidden page or in a lesson/ : /page masquée ou dans une leçon/,
 			);

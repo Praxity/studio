@@ -134,6 +134,8 @@ async function production(source: string, locale: string, choose: string) {
 const graded =
 	"# Practice\n\n::: choice Which action comes *first*? {scored}\n(x) Stop and check\n( ) Keep going\n:::\n";
 const poll = "# Practice\n\n::: choice Which shift suits you?\n( ) Morning\n( ) Evening\n:::\n";
+const footnote =
+	"# Practice\n\n::: choice Which task comes first?\n(x) Stop @footer{Check the sign.}\n( ) Keep going\n:::\n";
 const ungraded =
 	"# Practice\n\n::: choice Which action comes first?\n(x) Stop and check\n( ) Keep going\n:::\n";
 const french =
@@ -143,6 +145,7 @@ it.each([
 	["a correct scored answer", graded, "en", "Stop and check", 1, "correct"],
 	["an incorrect scored answer", graded, "en", "Keep going", 2, "incorrect"],
 	["a poll without a correct option", poll, "en", "Evening", 2, "no-correct-answer"],
+	["an option with a footnote", footnote, "en", "Stop", 1, "correct"],
 	["an unscored I don't know answer", ungraded, "en", "I don't know", "dont-know", "dont-know"],
 	["a French I don't know answer", french, "fr", "Je ne sais pas", "dont-know", "dont-know"],
 	["a French correct answer", french, "fr", "Arrêter et vérifier", 1, "correct"],

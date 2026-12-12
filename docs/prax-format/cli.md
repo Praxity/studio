@@ -1255,21 +1255,37 @@ options. Omit `--option` to try the first one. Use `--option dont-know` if the
 question offers "I don't know". That response has `success: false` and
 `response: "dont-know"` in the statement. An ungraded question still has no score.
 
-Choose one [source selector](#edit-source-nodes). You can also use `--at`,
-`--line` or `--find` instead of `--page` with `--block`.
+Choose one [source selector](#edit-source-nodes). If several questions have the
+same wording, run `praxity inspect my-course --blocks`. Look for a
+single-answer `choice` outside an assessment group on a page whose `slug`
+has a value. Copy that block's `address` and pass it to `--at`. For example,
+if the address is `lesson.prax#1.1`, the following commands show the second
+option as JSON and the first option with French explanations.
 
 ```sh
 praxity inspect my-course --reporting --at lesson.prax#1.1 --option 2 --json
-praxity inspect my-course --reporting --find "Which action" --lang fr
+praxity inspect my-course --reporting --at lesson.prax#1.1 --lang fr
 ```
 
 #### What a published xAPI course records
 
+The player reports an ordinary choice when the learner submits the answer.
+The default button reads **Submit** for scored questions and **Check** for
+unscored ones. An author can change the label.
+
 | Situation | What happens to the answer |
 | --- | --- |
-| Ordinary choice, learner identified | The course sends an `answered` statement to its learning record store (LRS). If browser storage is available, the answer can also survive closing the page, under that course and learner. |
-| Ordinary choice, no learner identity | The xAPI player sends no statement for the answer and keeps it only while the page is open. |
-| [Private choice](reference/blocks-assessments.md#choice) | The answer stays in the browser and can survive closing the page. If the player cannot identify both the learner and attempt, someone using the same browser may see the saved answer. No answer goes to the LMS or LRS. |
+| Ordinary choice, xAPI actor available | The course sends an `answered` statement to its learning record store (LRS). In LMS mode the player needs an actor with a mailbox (`actor.mbox`) from the launch or the current tab's session. In manual mode it uses the configured actor. |
+| Ordinary choice, xAPI configured but no usable actor in LMS or manual mode | The player sends no statement for the answer and keeps it only while the page is open. |
+| Ordinary choice, package without xAPI settings | The player sends no statement. If the browser allows storage, the answer can survive closing the page. Others opening the course in the same browser can see it. |
+| [Private choice](reference/blocks-assessments.md#choice) | The answer stays in the browser if storage is available. No answer goes to the LMS or LRS. In LMS mode, a learner ID and a registration identify the attempt. Starting a new registration can clear earlier private answers for that learner and course. A manually configured actor does not separate private answers by learner. Without a learner ID, other people using the same browser may see them. |
+
+When the player has an xAPI actor and the browser allows storage, an ordinary
+choice's response and timestamp can remain in the browser after the page closes.
+The record includes correctness and score when available. The course ID and
+actor's mailbox identify the record. If delivery fails, the browser can queue
+the full statement. The player retries queued statements when it next starts
+with the same course ID and mailbox.
 
 The statement includes the learner's mailbox, the question, all option labels
 and the selected option ID. It includes correctness and score when applicable.
@@ -1312,11 +1328,12 @@ The remaining fields are `block` (`address`, `nodeId`, `file`, `pageNumber`,
 
 Errors use `schema: 1`, `ok: false`, `code` and `message`. Selector errors follow
 `praxity edit`. Questions on hidden pages or in unlisted lessons return
-`not-allowed` with exit status 6. Use `praxity inspect my-course --blocks`
-to find a question whose `slug` has a value. Multiple-answer choices, questions
+`not-allowed` with exit status 6. Multiple-answer choices, questions
 inside an assessment group and other unsupported blocks also return
 `not-allowed` with exit status 6.
-An unavailable option returns `invalid-args` with exit status 2.
+For a reportable choice, an unavailable option returns `invalid-args` with
+exit status 2. Private practice returns the device-only explanation before
+looking up the requested option.
 
 ## Retained editor drafts
 
