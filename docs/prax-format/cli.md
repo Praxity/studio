@@ -1236,54 +1236,76 @@ artifact. Do not modify files during inspection; concurrent edits are unsupporte
 
 ### Reporting example for a choice
 
+Use `--reporting` to see what the experimental xAPI player would send for one
+single-answer question. Studio simulates an answer from the course source. It
+makes no network requests, saves no answers and leaves course files and identity
+unchanged. You can try it without a learner account or a learning record store.
+
+For example, if the first block on the "Safety check" page is a choice, try the
+first option and then the second. Replace `my-course` with the course directory.
+
 ```sh
-praxity inspect <course> --reporting --page "Safety check" --block 1
-praxity inspect <course> --reporting --at lesson.prax#1.1 --option 2 --json
-praxity inspect <course> --reporting --find "Which shift" --option dont-know --lang fr
+praxity inspect my-course --reporting --page "Safety check" --block 1
+praxity inspect my-course --reporting --page "Safety check" --block 1 --option 2
 ```
 
-`--reporting` shows what a published course would report when a learner answers one
-single-answer choice, using experimental xAPI. Select the question with exactly one of
-the selectors from [Edit source nodes](#edit-source-nodes): `--at`, `--line`,
-`--page` with `--block`, or `--find`. Selector errors use the same codes and exit
-statuses as `praxity edit`.
+Option numbers follow the order in the source, even if the player shuffles the
+options. Omit `--option` to try the first one. Use `--option dont-know` if the
+question offers "I don't know". That response has `success: false` and
+`response: "dont-know"` in the statement. An ungraded question still has no score.
 
-The output is a simulation built from the course source. Nothing is sent or saved, the
-command makes no network requests, and course files and identity stay unchanged.
-Without `--option`, the example answer is the first authored option, and the output
-says so. `--option <number>` simulates another option by its authored position, and
-`--option dont-know` simulates "I don't know" when the question offers it. Learners'
-own answers, free text, credentials and LRS endpoints are not accepted.
+Choose one [source selector](#edit-source-nodes). You can also use `--at`,
+`--line` or `--find` instead of `--page` with `--block`.
 
-The example statement is the `answered` statement the course sends when the LMS
-launch identifies the learner. Studio builds it with the same functions as the
-published player, course host and xAPI runtime. The learner
-(`mailto:learner@example.invalid`), statement ID and timestamp are invented. Object
-IDs use the course's default activity ID, `https://praxity.io/courses/<course id>`.
-A configured `activityBase` or an LMS launch `activity_id` replaces that ID in a real
-deployment. When the course has no saved identity yet, `courseIdentity` is
-`provisional` and the course ID changes on the next run. The output also explains
-that, without a learner identity from the launch, the course sends no statements
-and saves nothing.
+```sh
+praxity inspect my-course --reporting --at lesson.prax#1.1 --option 2 --json
+praxity inspect my-course --reporting --find "Which action" --lang fr
+```
 
-A [private choice](reference/blocks-assessments.md#choice) reports `reporting:
-"device-only"`, `reason: "private-choice"`, `answer: null` and `statement: null`,
-whatever `--option` says. Its output includes no question or option text. Multiple-
-answer choices, questions in a group and other block types refuse with
-`not-allowed` and exit status 6. An option the question doesn't have refuses with
-`invalid-args` and exit status 2.
+#### What a published xAPI course records
 
-`--json` prints one object with `schema: "praxity-inspect-reporting/1"`, `ok`,
-`simulation: true`, `format: "xapi"`, `experimental: true`, `courseIdentity`
-(`saved` or `provisional`), `block` (`address`, `nodeId`, `file`, `pageNumber`,
-`blockNumber`), `reporting`, `answer` (`source` is `first-option` or `selected`,
-plus `option`, `label` and `result`), `statement` and `explanations`. `result` is
-`correct`, `incorrect`, `dont-know` or `no-correct-answer`. `explanations` holds
-the localized sentences shown in plain output. Without `--json`, the command prints
-those sentences with the statement between them. `--lang fr` selects French text;
-the statement keeps the course's language. Like other inspection, this command uses
-the course and lesson language and doesn't load workspace settings. xAPI stays
-experimental and is not a CLI export format.
+| Situation | What happens to the answer |
+| --- | --- |
+| Ordinary choice, learner identified | The course sends an `answered` statement to its learning record store (LRS). If browser storage is available, the answer can also survive closing the page, under that course and learner. |
+| Ordinary choice, no learner identity | The xAPI player sends no statement for the answer and keeps it only while the page is open. |
+| [Private choice](reference/blocks-assessments.md#choice) | The answer stays in the browser and can survive closing the page. If the player cannot identify both the learner and attempt, someone using the same browser may see the saved answer. No answer goes to the LMS or LRS. |
+
+The statement includes the learner's mailbox, the question, all option labels
+and the selected option ID. It includes correctness and score when applicable.
+Studio uses the same statement builder as the player. The example learner
+(`mailto:learner@example.invalid`), statement ID and timestamp are fictional.
+The command accepts no learner text, credentials or LRS endpoint.
+
+The default interaction ID is
+`https://praxity.io/courses/<course id>/interaction/<block id>`. A deployment's
+`activityBase` or a launch `activity_id` can change the course prefix. A course
+can have a saved ID while a new question still has a temporary ID. Run
+`praxity identity init my-course` to save the identities before comparing IDs
+across runs. The standard CLI export formats do not include xAPI.
+
+#### Output and errors
+
+Use `--lang fr` for French explanations and a French name for the example
+learner. The question and authored options use the lesson or course language.
+The xAPI verb label stays in English. Inspection does not load workspace settings.
+
+On success, `--json` returns `schema: "praxity-inspect-reporting/1"`, `ok: true`,
+`simulation: true`, `format: "xapi"` and `experimental: true`. The object includes
+`courseIdentity` (`saved` or `provisional`), `block` (`address`, `nodeId`, `file`,
+`pageNumber`, `blockNumber`), `reporting`, `answer`, `statement` and the localized
+`explanations` shown in plain output.
+
+- For a reportable choice, `answer` includes `source` (`first-option` or `selected`),
+  `option`, `label` and `result` (`correct`, `incorrect`, `dont-know` or
+  `no-correct-answer`).
+- For private practice, `reporting` is `device-only` and `reason` is
+  `private-choice`. Both `answer` and `statement` are null. The output omits the
+  question and options.
+
+Errors use `schema: 1`, `ok: false`, `code` and `message`. Selector errors follow
+`praxity edit`. Multiple-answer choices, questions inside an assessment group
+and other unsupported blocks return `not-allowed` with exit status 6.
+An unavailable option returns `invalid-args` with exit status 2.
 
 ## Retained editor drafts
 
