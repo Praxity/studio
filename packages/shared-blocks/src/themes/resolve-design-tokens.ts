@@ -226,34 +226,46 @@ function designColorContext(variants: DesignVariants, effectiveMode: "light" | "
 	const active = preset[effectiveMode];
 	const seed = (
 		key: "colorText" | "colorAccent" | "colorSuccess" | "colorError" | "colorWarning",
-	) => {
+	): [string, string | undefined] => {
 		const authored = asHexColor(design[key]);
-		return !authored || authored.toLowerCase() === preset.light[key].toLowerCase()
-			? active[key]
-			: authored;
+		return [
+			key,
+			!authored || authored.toLowerCase() === preset.light[key].toLowerCase()
+				? undefined
+				: authored,
+		];
 	};
 	const suffix = effectiveMode === "dark" ? "Dark" : "Light";
-	const seeds: Record<DesignColorSeedRole, string> = {
-		colorBackground:
-			asHexColor(design[`colorBackground${suffix}`]) ??
-			(effectiveMode === (design.colorMode === "dark" ? "dark" : "light")
-				? asHexColor(design.colorBackground)
-				: undefined) ??
-			active.colorBackground,
-		colorText: seed("colorText"),
-		colorAccent: seed("colorAccent"),
-		colorSuccess: asHexColor(design[`colorSuccessOn${suffix}`]) ?? seed("colorSuccess"),
-		colorError: asHexColor(design[`colorErrorOn${suffix}`]) ?? seed("colorError"),
-		colorWarning: asHexColor(design[`colorWarningOn${suffix}`]) ?? seed("colorWarning"),
+	const own = (key: string): [string, string | undefined] => [key, asHexColor(design[key])];
+	const candidates: Record<DesignColorSeedRole, Array<[string, string | undefined]>> = {
+		colorBackground: [
+			own(`colorBackground${suffix}`),
+			...(effectiveMode === (design.colorMode === "dark" ? "dark" : "light")
+				? [own("colorBackground")]
+				: []),
+		],
+		colorText: [seed("colorText")],
+		colorAccent: [seed("colorAccent")],
+		colorSuccess: [own(`colorSuccessOn${suffix}`), seed("colorSuccess")],
+		colorError: [own(`colorErrorOn${suffix}`), seed("colorError")],
+		colorWarning: [own(`colorWarningOn${suffix}`), seed("colorWarning")],
 	};
-	return { design, id, preset, active, seeds };
+	const seeds = {} as Record<DesignColorSeedRole, string>;
+	const sources = {} as Record<DesignColorSeedRole, string | null>;
+	for (const role of Object.keys(candidates) as DesignColorSeedRole[]) {
+		const pick = candidates[role].find(([, value]) => value);
+		seeds[role] = pick?.[1] ?? active[role];
+		sources[role] = pick?.[0] ?? null;
+	}
+	return { design, id, preset, active, seeds, sources };
 }
 
 export function resolveDesignColorSeeds(
 	variants: DesignVariants,
 	effectiveMode: "light" | "dark",
-): Record<DesignColorSeedRole, string> {
-	return designColorContext(variants, effectiveMode).seeds;
+): Pick<ReturnType<typeof designColorContext>, "seeds" | "sources"> {
+	const { seeds, sources } = designColorContext(variants, effectiveMode);
+	return { seeds, sources };
 }
 
 export function resolveDesignTokens(

@@ -188,15 +188,18 @@
 		"unknownLine": "unknown"
 	},
 	"inspectDesign": {
-		"title": "{title}: published design",
+		"title": "{title}: course theme defaults",
+		"scope": "HTML and SCORM exports apply these colours, fonts and motion to every page unless a block, a page style or custom CSS changes them.",
 		"summary": "Palette: {palette}. Colour mode: {mode}.",
 		"colorModes": {
 			"light": "light",
 			"dark": "dark",
 			"auto": "auto (light and dark)"
 		},
-		"sourcesCourse": "Design comes from course.yaml.",
-		"sourcesLesson": "Design comes from course.yaml and the first lesson, {file}.",
+		"paletteRenamed": "{path} {value} ({file}) is an older name for {palette}.",
+		"paletteInvalid": "{path} {value} ({file}) isn't a palette name, so the course uses {palette}.",
+		"sourcesCourse": "Theme settings come from course.yaml.",
+		"sourcesLesson": "Theme settings come from course.yaml and the first lesson in export order, {file}. When both set the same key, the lesson's value applies.",
 		"colours": "Colours",
 		"roles": {
 			"background": "Background",
@@ -214,27 +217,40 @@
 			"light": "Light",
 			"dark": "Dark"
 		},
-		"asAuthored": "{role}, {mode}: {path} {value} ({file}) publishes as authored.",
-		"correctedAuthored": "{role}, {mode}: {path} {value} ({file}) publishes as {published} to meet contrast.",
-		"replaced": "{role}, {mode}: {path} {value} ({file}) is replaced by the palette value {start}.",
-		"unsupported": "{role}, {mode}: {path} {value} ({file}) is not a supported colour. The palette value {start} is used.",
-		"palette": "{role}, {mode}: palette value {start}.",
-		"alsoCorrected": "The colour publishes as {published} to meet contrast.",
+		"used": "{role}, {mode}: {published}, set by {path} ({file}).",
+		"usedContrast": "{role}, {mode}: {published}. {path} ({file}) gives {start}, which changes to meet contrast.",
+		"palette": "{role}, {mode}: {published}, the palette value.",
+		"paletteContrast": "{role}, {mode}: {published}. The palette value {start} changes to meet contrast.",
+		"status": {
+			"invalid": "{path} {value} ({file}) isn't a supported colour and is ignored.",
+			"overridden": "{path} {value} ({file}) doesn't apply in this mode because {used} is set.",
+			"paletteValue": "{path} {value} ({file}) matches the palette's light value, so each mode uses the palette's own value.",
+			"notExported": "{path} {value} ({file}) isn't used by HTML or SCORM exports. Set colorBackgroundLight or colorBackgroundDark instead."
+		},
+		"migrated": "{path} {value} ({file}) is a colour from a retired palette and becomes {migratedTo}.",
+		"converted": "{path} {value} ({file}) becomes the sRGB colour {convertedTo}.",
 		"accentUse": "Accent use",
 		"accentValues": "{mode}: buttons {buttonBackground} with {buttonText} text, focus outlines {focus}, links {link}, secondary {secondary}, tertiary {tertiary}.",
 		"noEffectAccent": "{path} {value} ({file}) has no effect. The accent is used instead.",
 		"noEffectButtonText": "{path} {value} ({file}) has no effect. Button text is chosen to contrast with the accent.",
-		"fonts": "Fonts: {pairing}, with {body} for body text and {headings} for headings.",
+		"fontsSet": "Fonts: {pairing}, set by {path} {value} ({file}). Primary fonts: {body} for body text and {headings} for headings.",
+		"fontsDefault": "Fonts: {pairing}, because typography.pairing isn't set. Primary fonts: {body} for body text and {headings} for headings.",
 		"pairings": {
 			"sans": "Sans",
 			"book": "Book",
 			"clear": "Clear"
 		},
 		"motion": "Motion: entrance {motionEntrance}, stagger {motionStagger}, card transition {slideTransition}.",
-		"lessonSettings": "Lesson settings that don't publish",
-		"lessonSettingsReason": "HTML and SCORM exports take design from course.yaml and the first lesson only.",
+		"motionEntranceLimits": "Entrance motion doesn't run on pages published without scripts, or for learners who ask for reduced motion.",
+		"motionStaggerNone": "Stagger has no effect because entrance is none.",
+		"slideTransitionScope": "The card transition applies to single-layout Card blocks that don't set their own transition.",
+		"notCovered": "Not covered by this report",
+		"customCss": "{path} ({file}) adds CSS after these defaults and can override them.",
+		"pageStyles": "{file} defines named page styles, which can change the background and type size of the pages that select them.",
+		"lessonSettings": "Later lesson settings that don't publish",
+		"lessonSettingsReason": "HTML and SCORM exports take theme settings from course.yaml and the first lesson only.",
 		"notPublished": "{file}: {path}",
-		"warnings": "Warnings",
+		"warnings": "Design warnings for course.yaml and the first lesson",
 		"warning": "{file}: {message}"
 	},
 	"refusals": {
@@ -292,7 +308,7 @@
 		"studioPort": "Port {port} is already used by Studio for course \"{holder}\". Stop that Studio or choose another --port.",
 		"foreignPort": "Port {port} is already used by another program. Stop it or choose another --port."
 	},
-	"help": "Usage:\n  praxity init [<course-dir>] [--lang en|fr]\n  praxity export <project-dir> --format <format> --output <file-path> [options]\n  praxity inspect <project-dir> [--schema 0|1 | <--blocks [--eligibility] | --text-fields> [--json]]\n  praxity studio <project-dir> [--review] [--port <n>] [--no-open]\n  praxity recovery run <project-dir>\n  praxity recovery list <project-dir>\n  {draftExportCommand}\n  praxity recovery extract <project-dir> <archive> <new-directory>\n  praxity recovery restore <project-dir> <archive> <original|replacement> <path>\n  praxity recovery resolve <project-dir> <archive>\n  praxity identity merge [<course>]\n  praxity identity init <course> [--rederive --confirm-unpublished] [--lang en|fr]\n\n{initHelp}\n\n{identityHelp}\n\n{mergeHelp}\n\n{narrationHelp}\n\n{editHelp}\n\n{commentsHelp}\n\ninspect prints the parsed course as JSON without modifying the project.\nstudio starts a foreground Read preview server. Use --review for comments and praxity edit for source changes. Stop it with Ctrl+C.\nrecovery run recovers an interrupted transaction and retains recovery copies.\nrecovery list, extract, restore and resolve inspect, preserve, restore or explicitly discard retained copies.\nrecovery list includes retained editor drafts; export-drafts copies their exact text without removing them.\n\nFormats:\n  html | scorm-1.2 | scorm-2004 | pdf\n\nOptions:\n  --lang en|fr                 Language for inspect/export advice and Studio/recovery notices, default en\n  --paper-size a4|letter        PDF paper size, default a4\n  --include-answer-sheet       Append PDF answers; authored prose is never redacted\n  --allow-critical-a11y-issues  Export after reporting critical accessibility issues\n  --no-open                     Print the Studio ready URL without opening a browser\n  --review                      {reviewHelp}\n  --port <n>                    Bind Studio to this loopback port, with no fallback\n  -h, --help                    Show this help\n  -v, --version                 Show the Studio version\n\nThe project must contain course.yaml. Do not modify it while export is running.",
+	"help": "Usage:\n  praxity init [<course-dir>] [--lang en|fr]\n  praxity export <project-dir> --format <format> --output <file-path> [options]\n  praxity inspect <project-dir> [--schema 0|1 | <--blocks [--eligibility] | --text-fields> [--json]]\n  praxity inspect <project-dir> --design [--json]\n  praxity studio <project-dir> [--review] [--port <n>] [--no-open]\n  praxity recovery run <project-dir>\n  praxity recovery list <project-dir>\n  {draftExportCommand}\n  praxity recovery extract <project-dir> <archive> <new-directory>\n  praxity recovery restore <project-dir> <archive> <original|replacement> <path>\n  praxity recovery resolve <project-dir> <archive>\n  praxity identity merge [<course>]\n  praxity identity init <course> [--rederive --confirm-unpublished] [--lang en|fr]\n\n{initHelp}\n\n{identityHelp}\n\n{mergeHelp}\n\n{narrationHelp}\n\n{editHelp}\n\n{commentsHelp}\n\ninspect prints the parsed course as JSON without modifying the project.\ninspect --design reports the course theme defaults that HTML and SCORM exports apply, also without modifying the project.\nstudio starts a foreground Read preview server. Use --review for comments and praxity edit for source changes. Stop it with Ctrl+C.\nrecovery run recovers an interrupted transaction and retains recovery copies.\nrecovery list, extract, restore and resolve inspect, preserve, restore or explicitly discard retained copies.\nrecovery list includes retained editor drafts; export-drafts copies their exact text without removing them.\n\nFormats:\n  html | scorm-1.2 | scorm-2004 | pdf\n\nOptions:\n  --lang en|fr                 Language for inspect/export advice and Studio/recovery notices, default en\n  --paper-size a4|letter        PDF paper size, default a4\n  --include-answer-sheet       Append PDF answers; authored prose is never redacted\n  --allow-critical-a11y-issues  Export after reporting critical accessibility issues\n  --no-open                     Print the Studio ready URL without opening a browser\n  --review                      {reviewHelp}\n  --port <n>                    Bind Studio to this loopback port, with no fallback\n  -h, --help                    Show this help\n  -v, --version                 Show the Studio version\n\nThe project must contain course.yaml. Do not modify it while export is running.",
 	"sessionRefusals": {
 		"root": "Project root must be a directory",
 		"lessonPath": "Lesson path is not authorized",

@@ -46,10 +46,12 @@ Ink; `grove`, `bauhaus` and `blueprint` to Forest; `marquee` and `darkroom` to
 Plum; `campfire` and `dunes` to Clay.
 
 All presets have light and dark palettes and share the six-size type scale,
-66ch reading measure, spacing scale and radius family. Ink, Forest, Plum and
-Clay default to Sans, with Source Sans 3 for body text and headings. Clear uses
-Atkinson Hyperlegible Next throughout, with ExtraBold 800 headings. Body text uses
-400, controls use 600, and prose bold uses 700. The other pairings use 400 and 600.
+66ch reading measure, spacing scale and radius family. A palette sets colours only.
+Fonts follow `typography.pairing`, which defaults to Sans (Source Sans 3 for body
+text and headings) with every palette, including `palette: clear`. Set
+`pairing: clear` for Atkinson Hyperlegible Next throughout, with ExtraBold 800
+headings. With Clear, body text uses 400, controls use 600, and prose bold uses 700.
+The other pairings use 400 and 600.
 Custom themes retain their accent and paper; retired fonts and geometry settings
 adopt this structure.
 Grain, section darkness and image treatments are ignored. Images retain their files.
@@ -64,18 +66,34 @@ Color tokens:
 - `colorErrorOnLight`, `colorErrorOnDark`
 - `colorSuccess`, `colorWarning`, `colorError` (legacy fallbacks)
 - `colorSecondary`, `colorTertiary`
+- `colorBackground` (legacy)
+
+HTML and SCORM exports take these settings from `course.yaml` and the first lesson
+in export order. When both set the same key, the lesson's value applies. Later
+lessons' colour, font and motion settings don't publish.
+
+For background and status colours, the mode-specific keys apply first:
+`colorBackgroundLight` in light mode and `colorBackgroundDark` in dark mode, and
+`colorSuccessOnLight` or `colorSuccessOnDark` before `colorSuccess` (and likewise for
+warning and error). A mode-specific key that isn't a valid colour is skipped, and the
+next key or the palette value applies. Exports don't use the legacy `colorBackground`;
+set `colorBackgroundLight` and `colorBackgroundDark` instead.
 
 Published output uses one accent for buttons, focus outlines, links and the secondary
 and tertiary roles. `colorButtonBackground`, `colorButtonText`, `colorSecondary` and
 `colorTertiary` are kept in source but have no published effect. Button text is
 chosen to contrast with the accent. Text, accent and status colours may publish
-darker or lighter than authored so that they meet contrast in each mode. In dark mode,
-a text, accent or status colour that matches the palette's light value publishes as
-the palette's dark value.
-Run `praxity inspect <course> --design` to see each published value
-([CLI](../cli.md#check-published-design)).
+darker or lighter than authored so that they meet contrast in each mode. A text,
+accent or status colour that matches the palette's light value is treated as the
+palette's own colour, so dark mode uses the palette's dark value. Colours saved with a
+retired palette name, such as `clean`, change to the matching colours of the palette
+that replaces it.
+Run `praxity inspect <course> --design` to see each value exports generate and where
+it comes from ([CLI](../cli.md#check-published-design)).
 
-Every color token accepts either a six-digit hex value or an opaque numeric OKLCH value:
+Every color token accepts a hex value or an opaque numeric OKLCH value. Hex uses six
+digits (`#294c78`) or three (`#abc`, read as `#aabbcc`); alpha forms such as
+`#aabbccdd` aren't accepted:
 
 ```yaml
 design:
@@ -119,8 +137,8 @@ These settings belong inside frontmatter `design:`. The example below shows the
 | `book` | Book | Livre | Source Sans 3 | Source Serif 4 |
 | `clear` | Clear | Claire | Atkinson Hyperlegible Next | Atkinson Hyperlegible Next ExtraBold (800) |
 
-Sans is the default for every palette except the Clear preset, which selects Clear.
-A saved typography without an id resolves to Sans, including the old Source Serif 4
+Sans is the default for every palette, including `palette: clear`. Only
+`typography.pairing` selects a pairing. A saved typography without an id resolves to Sans, including the old Source Serif 4
 heading default. A legacy Atkinson Hyperlegible body resolves to Clear. An unknown
 id resolves to Sans. Only an explicit `pairing: book` selects serif headings.
 
@@ -147,22 +165,19 @@ emphasis, controls and headings, without substituting the old Atkinson face.
 Only the Latin body and heading faces are preloaded. Latin extension faces load
 through their CSS `unicode-range` when the text needs them.
 
-Published headings use one body-relative scale. `headingSize` raises that scale but
-cannot make a heading smaller than body text:
+Published type sizes are fixed. Design settings don't change them; screen width and
+the learner's text-size setting do:
 
-| Level | Published ratio |
-|---|---|
-| h1 | `max(1.5, headingSize)` |
-| h2 | `max(1.3, headingSize × 0.75)` |
-| h3 | `max(1.15, headingSize × 0.6)` |
-| h4 | `max(1.1, headingSize × 0.5)` |
-| h5 | `max(1.05, headingSize × 0.42)` |
-| h6 | `max(1, headingSize × 0.36)` |
+| Text | Below 768 px wide | 768 px and wider |
+|---|---|---|
+| Body | 1.125rem | 1.1875rem |
+| h1 | 1.875rem | 2.375rem |
+| h2 | 1.5625rem | 1.875rem |
+| h3 to h6 | 1.3125rem | 1.5rem |
 
-The ratios use `rem`, so they remain constant when the learner changes the viewer's
-text size. The same scale applies inside columns, notes, accordions, tab panels, and
-assessment cards. `lineHeight` controls leading within prose; it does not replace the
-published adjacency scale.
+Body text uses a line height of 1.55 and headings 1.2. The same sizes apply inside
+columns, notes, accordions, tab panels, and assessment cards. `headingSize` and
+`lineHeight` are kept in source with no published effect.
 
 Studio's Design panel renders numeric settings within its control ranges:
 `accentHue` 0 to 360, `headingSize` 1.6 to 3.2 rem, and `lineHeight` 1.2 to 2.
@@ -179,18 +194,22 @@ Three-digit hex values such as `#abc` expand to `#aabbcc`. Six-digit hex and
 numeric opaque `oklch()` values are supported. Alpha hex forms such as `#abcd`
 and `#aabbccdd` are refused with a field message; the saved colour stays unchanged.
 
+Published spacing, the 66ch reading measure, corner radii and shadows are fixed.
+These keys are kept in source with no published effect:
+
 - `density`: `compact | comfortable | spacious`
 - `blockSpacing`: `compact | default | spacious`
-- `sectionGap` (number, retired): retained in source with no current export effect.
-- `sectionRhythmMode` (retired): retained legacy metadata; export always uses uniform sections.
+- `sectionGap` (number)
+- `sectionRhythmMode`: export always uses uniform sections.
 - `contentMaxWidth` (number)
-- `borderRadius` (number, retired): retained in source but ignored. Export and Check
+- `borderRadius` (number). Export and Check
   report `ignored-radius-setting` once per authored course or lesson setting.
   Look v2 uses 16 px activity cards and dialogue bubbles, 10 px controls and frames,
   6 px letter keys and checkboxes, and 4 px marks. Images and attached edges stay square.
 
-Published content uses five body-relative rhythm tokens: `tight` (`0.825rem`), `close`
-(`1.2375rem`), `normal` (`1.65rem`), `section` (`2.475rem`), and `boundary` (`3.3rem`).
+Published content uses five rhythm tokens. Below 768 px wide they are `tight` 8 px,
+`close` 12 px, `normal` 24 px, `section` 24 px and `boundary` 48 px; from 768 px,
+`close` is 16 px, `normal` and `section` are 32 px, and `boundary` is 64 px.
 Unknown block pairs use `normal`, so future block types have a stable fallback.
 
 | Adjacency | Gap |
@@ -210,11 +229,7 @@ Unknown block pairs use `normal`, so future block types have a stable fallback.
 
 Heavy blocks are tables, images, videos, embeds, columns, accordions, tabs,
 assessments, and assessment groups. Heading adjacency wins when a heading introduces a
-heavy block. `density` continues to control component-owned internal spacing and does
-not shrink touch targets or reading rhythm. `blockSpacing` scales the gaps while
-preserving the differences between adjacency types: `compact` uses two-thirds of
-the default spacing and `spacious` uses five-thirds. `sectionGap` is retained
-legacy metadata with no current export effect.
+heavy block.
 
 ## Navigation
 
@@ -297,7 +312,7 @@ platform through `prefers-contrast` and `forced-colors`; there is no course-leve
 
 ## Visual effects
 
-- `shadowIntensity`: `flat | subtle | elevated`
+- `shadowIntensity` (retired): `flat | subtle | elevated`, kept in source with no published effect
 - `dividerStyle` (retired): `none | thin | gradient | ornamental | wave | angle | curve | squiggle | blend`
 - `backgroundTexture` (retired): `none | grain | paper | noise`
 - `highlightStyle`: `none | marker | gradient | scribble`
@@ -322,7 +337,9 @@ compositing or effect intensities. Per-image block settings have their own
 - `slideTransition`: `none | fade | slide | zoom`, default transition for single-layout Card
   blocks whose own `transition` parameter is unset. A block-level value takes precedence.
 
-Both entrance motion and Card transitions are disabled when the learner requests reduced motion.
+`motionStagger` has an effect only when `motionEntrance` isn't `none`. Entrance motion
+doesn't run on pages that publish without scripts. Both entrance motion and Card
+transitions are disabled when the learner requests reduced motion.
 
 ## Branding
 
@@ -347,8 +364,10 @@ learner's selected appearance. Keep both files with the project.
 
 ## Custom code and defaults
 
-- `customCss` (string), raw author CSS appended to published output. Praxity's contrast and
-  reflow validation cannot vouch for styles introduced here; authors must validate that CSS.
+- `customCss` (string), raw author CSS appended to published output after the theme
+  values, so it can override them. Praxity's contrast and reflow validation cannot vouch
+  for styles introduced here; authors must validate that CSS. `praxity inspect --design`
+  names it but doesn't apply it.
 - `componentDefaults` (object)
 
 Component defaults apply to omitted block settings, including nested blocks.
@@ -428,28 +447,39 @@ Propose changes to `course.yaml` `design:` only for the keys in this table:
 
 | Brief describes | Course setting | What publishes |
 | --- | --- | --- |
+| Overall colour scheme | `palette: ink`, `forest`, `plum`, `clay` or `clear` | The palette's light and dark colours for every role the course doesn't set. It doesn't change fonts. |
 | Primary or brand colour | `colorAccent` | One accent for buttons, focus outlines, links, and secondary and tertiary roles. It may publish darker or lighter to meet contrast. |
-| Page background | `colorBackgroundLight`, `colorBackgroundDark` | As authored. |
+| Page background | `colorBackgroundLight`, `colorBackgroundDark` | As authored. Don't propose the legacy `colorBackground`: exports don't use it. |
 | Body text colour | `colorText` | May publish darker or lighter to meet contrast. |
-| Success, warning and error colours | `colorSuccess`, `colorWarning`, `colorError`, and their `OnLight` and `OnDark` forms | May publish darker or lighter to meet contrast. |
+| Success, warning and error colours | `colorSuccess`, `colorWarning`, `colorError` for both modes, or `colorSuccessOnLight`, `colorSuccessOnDark` and the matching warning and error keys for one mode | May publish darker or lighter to meet contrast. A mode-specific key applies before the general one. |
 | Light and dark support | `colorMode: light`, `dark` or `auto` | `auto` follows the learner's system setting. |
-| Typefaces | `typography.pairing: sans`, `book` or `clear` | The nearest bundled pairing. See [Typography](#typography). |
-| Entrance or page animation | `motionEntrance`, `motionStagger`, `slideTransition` | Only the named values in [Animation](#animation). Learners who ask for reduced motion see none. |
+| Typefaces | `typography.pairing: sans`, `book` or `clear` | The nearest bundled pairing. Set it explicitly: `palette: clear` alone keeps Sans. See [Typography](#typography). |
+| Entrance or page animation | `motionEntrance`, `motionStagger`, `slideTransition` | Only the named values in [Animation](#animation). `motionStagger` needs `motionEntrance`. Learners who ask for reduced motion see none. |
 
-Convert `rgb()` and `hsl()` colours to six-digit hex. Keep `oklch()` values as they are.
+Write colours as six-digit hex such as `#0b5fff`; three-digit hex such as `#abc` also
+works. Convert `rgb()` and `hsl()` colours to hex. Keep opaque `oklch()` values as they
+are; exports convert them to the nearest sRGB hex and keep the OKLCH value for current
+browsers.
+
+Put the proposal where it takes effect. When the first lesson in export order sets the
+same key, its value applies instead of `course.yaml`; show that conflict. Theme settings
+in later lessons don't publish, so don't propose changes there. Named page styles in any
+lesson still change the pages that select them.
 
 Report these brief details as omissions or approximations instead of mapping them:
 
 - The brief's theme names. A website theme is not a Studio palette. Keep the course's
-  `palette`, or choose the Studio palette closest to the brief, and say that the course
+  `palette`, or propose the Studio palette closest to the brief, and say that the course
   approximates the brief.
 - Fonts other than the bundled pairings, and font sizes, weights, line heights and
   letter spacing. Name the pairing you chose instead.
 - Colours with transparency, gradients, CSS variables, and extra brand colours beyond
   the roles above. Don't propose `colorButtonBackground`, `colorButtonText`,
   `colorSecondary` or `colorTertiary`: they have no published effect.
-- Spacing scales, grids, corner radius, shadows and component shapes. `borderRadius` is
-  ignored.
+- Spacing scales, grids, reading width, corner radius, shadows, type sizes and component
+  shapes. Published layout, radii, shadows and type sizes are fixed; `borderRadius`,
+  `density`, `blockSpacing`, `contentMaxWidth`, `shadowIntensity`, `headingSize` and
+  `lineHeight` have no published effect.
 - Animation durations, easing curves and effects without a named Studio value.
 
 Don't use `customCss` to reproduce what the table can't map.
@@ -500,5 +530,5 @@ The proposal for a course that already uses `palette: ink` and `colorAccent: "#2
   sets a duration and easing that Studio doesn't support.
 
 After the author applies the change, run `praxity inspect <course> --design` to see the
-colours, fonts and motion that HTML and SCORM exports publish
-([CLI](../cli.md#check-published-design)).
+course theme defaults that HTML and SCORM exports generate, and which setting each one
+comes from ([CLI](../cli.md#check-published-design)).

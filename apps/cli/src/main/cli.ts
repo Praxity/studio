@@ -467,7 +467,7 @@ export async function runPraxityCli(args: string[], runtime: CliRuntime): Promis
 					(language === "fr" ? cliFr : cliEn).adviceLanguageOption,
 					2,
 				),
-				args[0] === "init" ? "init" : "export",
+				args[0] === "init" || args[0] === "inspect" ? args[0] : "export",
 				language === "fr" ? "fr" : "en",
 			);
 		adviceLocale = language as "en" | "fr";
@@ -790,10 +790,16 @@ export async function runPraxityCli(args: string[], runtime: CliRuntime): Promis
 			const json = args[3] === "--json";
 			if (args[2] !== "--design" || args[1].startsWith("-") || args.length !== (json ? 4 : 3))
 				throw new CliError("invalid_arguments", t.raw("refusals.inspectDesignUsage"), 2);
+			const projectDir = await resolveProjectDir(args[1], t);
+			if (
+				!(await stat(path.join(projectDir, COURSE_MANIFEST_FILENAME)).catch(() => null))?.isFile()
+			)
+				throw new CliError("project_invalid", t("comments.course-manifest-missing"), 1);
 			const report = await (await import("./export/inspect-design")).inspectDesign(
-				await resolveProjectDir(args[1], t),
+				projectDir,
 				runtime.appVersion,
 				path.join(runtime.exportAssetsDir, "viewer.version.json"),
+				adviceLocale,
 			);
 			if (json) return jsonExecution(0, { ok: true, ...report });
 			const { designInspectionText } = await import("./inspect-design-text");

@@ -21,9 +21,7 @@ export interface ResolvedSettings {
 	designWarnings: Array<DesignSettingWarning & { source: "course" | "lesson"; message: string }>;
 }
 
-export type DesignWarning = Omit<ResolvedSettings["designWarnings"][number], "source"> & {
-	file: string;
-};
+export type DesignWarning = DesignSettingWarning & { message: string; file: string };
 
 export function resolveNarrationLocale(
 	lessonLanguage: unknown,
@@ -82,11 +80,6 @@ export function resolveDesignSettings(
 	)
 		design.navLayout = "sidebar";
 
-	const t = createTranslator({
-		locale: locale === "fr" ? "fr" : "en",
-		messages: locale === "fr" ? fr : en,
-		namespace: "a11yAudit",
-	});
 	const normalized = normalizeTypography(design.typography);
 	const designWarnings = (
 		[
@@ -108,12 +101,20 @@ export function resolveDesignSettings(
 		].map((warning) => ({
 			...warning,
 			source,
-			message: t(`rules.${warning.code}.description`, {
-				path: warning.path,
-				...("pairing" in warning ? { pairing: warning.pairing } : {}),
-				...("reason" in warning ? { reason: warning.reason } : {}),
-			}),
+			message: designWarningMessage(warning, locale === "fr" ? "fr" : "en"),
 		})),
 	);
 	return { locale, localeSource, theme, design, designWarnings };
+}
+
+export function designWarningMessage(warning: DesignSettingWarning, locale: "en" | "fr"): string {
+	return createTranslator({
+		locale,
+		messages: locale === "fr" ? fr : en,
+		namespace: "a11yAudit",
+	})(`rules.${warning.code}.description`, {
+		path: warning.path,
+		...("pairing" in warning ? { pairing: warning.pairing } : {}),
+		...("reason" in warning ? { reason: warning.reason } : {}),
+	});
 }

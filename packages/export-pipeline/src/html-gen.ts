@@ -379,34 +379,40 @@ type CourseCssConfig = Pick<
 	| "typography"
 > & { content?: readonly PraxityPage[] };
 
-export function resolveCourseColorTokens(config: Omit<CourseCssConfig, "customCss" | "content">): {
+type CourseColorConfig = Omit<CourseCssConfig, "customCss" | "content">;
+
+export function courseColorDesign(
+	config: CourseColorConfig,
+	mode: "light" | "dark",
+): import("@praxity/grammar").DesignVariants {
+	const vars = config.colorMode === "auto" && mode === "dark" ? config.darkCssVars : config.cssVars;
+	const design: Record<string, unknown> = { ...config.theme };
+	for (const [key, value] of Object.entries(vars ?? {})) {
+		if (key.startsWith("--praxity-color-"))
+			design[
+				key.replace("--praxity-", "").replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())
+			] = value;
+	}
+	design[mode === "dark" ? "colorBackgroundDark" : "colorBackgroundLight"] ??=
+		design.colorBackground;
+	const accessible = String(vars?.["--praxity-font-family"] ?? design.fontFamily ?? "").includes(
+		"Atkinson Hyperlegible",
+	);
+	design.typography = config.typography ?? {
+		body: { fontFamily: [accessible ? "Atkinson Hyperlegible" : "Source Sans 3"] },
+	};
+	return design as unknown as import("@praxity/grammar").DesignVariants;
+}
+
+export function resolveCourseColorTokens(config: CourseColorConfig): {
 	root: Record<string, string>;
 	dark?: Record<string, string>;
 } {
-	const resolve = (mode: "light" | "dark", vars?: Record<string, string>) => {
-		const design: Record<string, unknown> = { ...config.theme };
-		for (const [key, value] of Object.entries(vars ?? {})) {
-			if (key.startsWith("--praxity-color-"))
-				design[
-					key.replace("--praxity-", "").replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())
-				] = value;
-		}
-		design[mode === "dark" ? "colorBackgroundDark" : "colorBackgroundLight"] ??=
-			design.colorBackground;
-		const accessible = String(vars?.["--praxity-font-family"] ?? design.fontFamily ?? "").includes(
-			"Atkinson Hyperlegible",
-		);
-		design.typography = config.typography ?? {
-			body: { fontFamily: [accessible ? "Atkinson Hyperlegible" : "Source Sans 3"] },
-		};
-		return resolveDesignTokens(
-			design as unknown as import("@praxity/grammar").DesignVariants,
-			mode,
-		);
-	};
+	const resolve = (mode: "light" | "dark") =>
+		resolveDesignTokens(courseColorDesign(config, mode), mode);
 	return {
-		root: resolve(config.colorMode === "dark" ? "dark" : "light", config.cssVars),
-		...(config.colorMode === "auto" ? { dark: resolve("dark", config.darkCssVars) } : {}),
+		root: resolve(config.colorMode === "dark" ? "dark" : "light"),
+		...(config.colorMode === "auto" ? { dark: resolve("dark") } : {}),
 	};
 }
 

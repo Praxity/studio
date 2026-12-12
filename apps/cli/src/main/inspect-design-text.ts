@@ -1,4 +1,3 @@
-import { colorToHex } from "@praxity/shared-blocks/color-math";
 import { createTranslator } from "use-intl/core";
 import cliEn from "./cli-messages/en.json" with { type: "json" };
 import cliFr from "./cli-messages/fr.json" with { type: "json" };
@@ -20,7 +19,16 @@ export function designInspectionText(report: DesignInspection, locale: "en" | "f
 	});
 	const lines = [
 		t("title", { title: report.course.title }),
+		t("scope"),
 		t("summary", { palette: report.palette, mode: t(`colorModes.${report.colorMode}`) }),
+		...(report.paletteSetting && report.paletteSetting.status !== "used"
+			? [
+					`  ${t(report.paletteSetting.status === "renamed" ? "paletteRenamed" : "paletteInvalid", {
+						...shown(report.paletteSetting),
+						palette: report.palette,
+					})}`,
+				]
+			: []),
 		report.sources.length > 1
 			? t("sourcesLesson", { file: report.sources[1] })
 			: t("sourcesCourse"),
@@ -28,23 +36,24 @@ export function designInspectionText(report: DesignInspection, locale: "en" | "f
 		t("colours"),
 	];
 	for (const { role, modes } of report.colors)
-		for (const { mode, authored, from, start, published, corrected } of modes) {
-			const label = { role: t(`roles.${role}`), mode: t(`modes.${mode}`) };
-			const used = authored.find((setting) => setting.path === from);
-			const cited = used ?? authored[0];
-			const line = used
-				? corrected
-					? t("correctedAuthored", { ...label, ...shown(used), published })
-					: t("asAuthored", { ...label, ...shown(used) })
-				: cited
-					? t(
-							typeof cited.value === "string" && colorToHex(cited.value)
-								? "replaced"
-								: "unsupported",
-							{ ...label, ...shown(cited), start },
-						)
-					: t("palette", { ...label, start });
-			lines.push(`  ${line}${!used && corrected ? ` ${t("alsoCorrected", { published })}` : ""}`);
+		for (const { mode, settings, from, start, published, contrastAdjusted } of modes) {
+			const label = { role: t(`roles.${role}`), mode: t(`modes.${mode}`), start, published };
+			const used = settings.find((setting) => setting.path === from);
+			lines.push(
+				`  ${
+					used
+						? t(contrastAdjusted ? "usedContrast" : "used", { ...label, ...shown(used) })
+						: t(contrastAdjusted ? "paletteContrast" : "palette", label)
+				}`,
+			);
+			for (const setting of settings) {
+				const values = { ...shown(setting), used: from ?? "" };
+				if (setting.status !== "used") lines.push(`    ${t(`status.${setting.status}`, values)}`);
+				if (setting.migratedTo !== undefined)
+					lines.push(`    ${t("migrated", { ...values, migratedTo: String(setting.migratedTo) })}`);
+				if (setting.convertedTo)
+					lines.push(`    ${t("converted", { ...values, convertedTo: setting.convertedTo })}`);
+			}
 		}
 	lines.push("", t("accentUse"));
 	for (const { mode, ...values } of report.sharedAccent)
@@ -53,15 +62,31 @@ export function designInspectionText(report: DesignInspection, locale: "en" | "f
 		lines.push(
 			`  ${t(setting.path === "design.colorButtonText" ? "noEffectButtonText" : "noEffectAccent", shown(setting))}`,
 		);
+	const { motionEntrance, motionStagger, slideTransition } = report.motion;
+	const fonts = {
+		pairing: t(`pairings.${report.typography.pairing as "sans" | "book" | "clear"}`),
+		body: report.typography.body,
+		headings: report.typography.headings,
+	};
 	lines.push(
 		"",
-		t("fonts", {
-			pairing: t(`pairings.${report.typography.pairing as "sans" | "book" | "clear"}`),
-			body: report.typography.body,
-			headings: report.typography.headings,
-		}),
+		report.typography.setting
+			? t("fontsSet", { ...fonts, ...shown(report.typography.setting) })
+			: t("fontsDefault", fonts),
 		t("motion", report.motion),
+		...(motionEntrance !== "none" ? [`  ${t("motionEntranceLimits")}`] : []),
+		...(motionStagger !== "none" && motionEntrance === "none"
+			? [`  ${t("motionStaggerNone")}`]
+			: []),
+		...(slideTransition !== "none" ? [`  ${t("slideTransitionScope")}`] : []),
 	);
+	if (report.customCss || report.pageStyles.length)
+		lines.push(
+			"",
+			t("notCovered"),
+			...(report.customCss ? [`  ${t("customCss", report.customCss)}`] : []),
+			...report.pageStyles.map((file) => `  ${t("pageStyles", { file })}`),
+		);
 	if (report.notPublished.length)
 		lines.push(
 			"",
