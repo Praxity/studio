@@ -141,10 +141,10 @@ export async function runInspectReportingCli(args: string[]): Promise<CliExecuti
 			invalid();
 		const option =
 			requested === undefined ? undefined : requested === DONT_KNOW ? DONT_KNOW : Number(requested);
-		const { readBlockInventory, selectPageBlocks, PageSelectionRefusal } = await import(
+		const { readCourseInventory, selectPageBlocks, PageSelectionRefusal } = await import(
 			"./operations/block-inspection"
 		);
-		const inventory = await readBlockInventory(resolve(args[1]));
+		const inventory = await readCourseInventory(resolve(args[1]));
 		const selected = selectBlock(inventory, options, selectPageBlocks, PageSelectionRefusal);
 		const lesson = inventory.lessons.get(selected.file);
 		if (!lesson) throw new EditRefusal("orphaned");

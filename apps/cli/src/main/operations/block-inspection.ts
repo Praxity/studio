@@ -113,6 +113,17 @@ export async function readEditorSnapshot(
 }
 
 export async function readBlockInventory(root: string, includeOperations = false) {
+	const {
+		courseId: _courseId,
+		storedCourseId: _storedCourseId,
+		lessons: _lessons,
+		manifest: _manifest,
+		...inventory
+	} = await readCourseInventory(root, includeOperations);
+	return inventory;
+}
+
+export async function readCourseInventory(root: string, includeOperations = false) {
 	return withProjectFileTransaction(
 		root,
 		async (admitted) => {
