@@ -39,10 +39,18 @@ export function readScorm2004InteractionEvidence(raw: string): InteractionEviden
 export const SCORM2004_RESPONSE_LIMIT = 3900;
 
 function scormInteractionType(assessmentType?: string): string {
+	if (assessmentType === "assessmentGroup") return "other";
 	if (assessmentType === "textResponse" || assessmentType === "fillBlank") return "long-fill-in";
 	if (assessmentType === "sequence") return "sequencing";
 	if (assessmentType === "matrix") return "likert";
 	return assessmentType === "matching" || assessmentType === "likert" ? assessmentType : "choice";
+}
+
+function learnerResponse(type: string, response: string, targets?: number[]) {
+	if (type === "matching")
+		return targets?.map((target, index) => `${index + 1}[.]${target}`).join("[,]");
+	if (type === "choice") return response.replaceAll("-", "_");
+	return response;
 }
 
 export interface SCORM2004API {
@@ -302,8 +310,11 @@ export class Scorm2004Runtime implements SCORMRuntime {
 		this.saveSuspendDataObject(data);
 
 		if (accepted) {
-			this.report(`cmi.interactions.${n}.type`, scormInteractionType(options?.assessmentType));
-			this.report(`cmi.interactions.${n}.learner_response`, storedResponse);
+			const type = scormInteractionType(options?.assessmentType);
+			this.report(`cmi.interactions.${n}.type`, type);
+			const answer = learnerResponse(type, storedResponse, options?.matchingTargets);
+			if (answer !== undefined && (answer || type === "long-fill-in"))
+				this.report(`cmi.interactions.${n}.learner_response`, answer);
 			this.report(
 				`cmi.interactions.${n}.result`,
 				options?.result ?? (correct === undefined ? "neutral" : correct ? "correct" : "incorrect"),

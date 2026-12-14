@@ -497,6 +497,7 @@ describe("course host", () => {
 			}),
 		);
 		expect(runtime.trackInteraction).toHaveBeenLastCalledWith("group", "40%", false, 40, {
+			assessmentType: "assessmentGroup",
 			memberIds: ["selected"],
 			description: "Optics questions",
 		});
@@ -970,6 +971,7 @@ describe("course host", () => {
 
 		expect(runtime.trackObjective).toHaveBeenCalledWith("group-stable", 75, true);
 		expect(runtime.trackInteraction).toHaveBeenCalledWith("group-stable", "75%", true, 75, {
+			assessmentType: "assessmentGroup",
 			description: "Welcome",
 		});
 		expect(runtime.commit).toHaveBeenCalledOnce();
@@ -989,6 +991,7 @@ describe("course host", () => {
 			);
 			expect(runtime.trackObjective).not.toHaveBeenCalled();
 			expect(runtime.trackInteraction).toHaveBeenCalledWith("survey", "", undefined, undefined, {
+				assessmentType: "assessmentGroup",
 				description: "Welcome",
 			});
 			dom.window.document.dispatchEvent(
@@ -1001,7 +1004,7 @@ describe("course host", () => {
 				"",
 				true,
 				undefined,
-				{ description: "Welcome" },
+				{ assessmentType: "assessmentGroup", description: "Welcome" },
 			);
 			dom.window.close();
 		},

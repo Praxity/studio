@@ -75,7 +75,7 @@ it.each(["scorm12", "scorm2004"])(
 			format === "scorm12"
 				? "cmi.interactions.0.student_response"
 				: "cmi.interactions.0.learner_response",
-			"dont-know",
+			format === "scorm12" ? "dont-know" : "dont_know",
 		);
 		if (format === "scorm2004")
 			expect(set).toHaveBeenCalledWith("cmi.interactions.0.description", "{lang=fr}Que faire ?");
