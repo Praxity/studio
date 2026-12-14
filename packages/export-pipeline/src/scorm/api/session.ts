@@ -11,6 +11,7 @@ export interface ScormSessionState extends RuntimeCommitPreparation {
 	courseFailure?: boolean;
 	pendingCompletion?: "incomplete" | "completed" | "passed" | "failed";
 	attemptId?: string;
+	reviewValues?: Map<string, string>;
 }
 
 interface SessionApi {
@@ -117,6 +118,7 @@ export function resetSessionState(api: object | null, win: WindowLike): void {
 		}
 		state.initialized = false;
 		state.attemptId = undefined;
+		state.reviewValues = undefined;
 	} else if (state && !state.commitRefused) {
 		delete (api as SessionApi).__praxityScormSession;
 		sessionStore(win)?.delete(api);

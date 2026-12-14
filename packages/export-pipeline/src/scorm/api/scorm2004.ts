@@ -134,9 +134,10 @@ export class Scorm2004Runtime implements SCORMRuntime {
 		this.session = writeSessionState(this.api, true, this.win);
 		if (!this.session) return false;
 		this.session.startedAt ??= startedAt;
+		if (this.getLmsValue("cmi.mode") === "review") this.session.reviewValues ??= new Map();
 		this.loadSuspendDataObject();
 		const completion = this.getLmsValue("cmi.completion_status") || "unknown";
-		if (["unknown", "not attempted"].includes(completion)) {
+		if (!this.session.reviewValues && ["unknown", "not attempted"].includes(completion)) {
 			if (!this.setLmsValue("cmi.completion_status", "incomplete")) return false;
 		}
 		this.interactionCount =
@@ -231,6 +232,8 @@ export class Scorm2004Runtime implements SCORMRuntime {
 
 	private getLmsValue(element: string): string {
 		if (element === "cmi.suspend_data") return this.readSuspendData() ?? "";
+		const reviewValue = this.session?.reviewValues?.get(element);
+		if (reviewValue !== undefined) return reviewValue;
 		const value = this.api?.GetValue(element) ?? "";
 		this.checkError(element);
 		return value;
@@ -240,6 +243,10 @@ export class Scorm2004Runtime implements SCORMRuntime {
 		if (element === "cmi.suspend_data") {
 			this.loadSuspendDataObject();
 			if (this.suspendData.unreadable) return false;
+		}
+		if (this.session?.reviewValues) {
+			this.session.reviewValues.set(element, value);
+			return true;
 		}
 		const result = this.api?.SetValue(element, value);
 		this.checkError(element);
@@ -459,6 +466,8 @@ export class Scorm2004Runtime implements SCORMRuntime {
 
 	private readSuspendData(): string | undefined {
 		if (!this.canCallLms()) return undefined;
+		const reviewData = this.session?.reviewValues?.get("cmi.suspend_data");
+		if (reviewData !== undefined) return reviewData;
 		return this.suspendData.read(
 			() => this.api?.GetValue("cmi.suspend_data") ?? "",
 			() => this.api?.GetLastError() ?? "0",
