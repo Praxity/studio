@@ -514,7 +514,7 @@ for (const format of formats)
 				]);
 				expect(sets).toContainEqual([
 					`cmi.interactions.0.${format === "scorm12" ? "student_response" : "learner_response"}`,
-					"dont-know",
+					format === "scorm12" ? "dont-know" : "dont_know",
 				]);
 				expect(sets).toContainEqual(["cmi.interactions.0.result", "neutral"]);
 				if (format === "scorm12")

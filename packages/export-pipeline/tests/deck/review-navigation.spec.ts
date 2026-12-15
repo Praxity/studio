@@ -73,6 +73,19 @@ test.beforeAll(async () => {
 	url = `http://127.0.0.1:${(server.address() as { port: number }).port}${url}`;
 });
 
+test("reverse button navigation from the first slide's position reaches Next", async ({ page }) => {
+	await page.goto(url);
+	await expect(page.locator(".praxity-deck")).toHaveAttribute("data-ready", "true");
+	await expect(page.locator(".prx-review-toggle--deck")).toBeAttached();
+	await expect(page.locator("#deck-previous")).toBeDisabled();
+	const controls = page.locator("#deck-controls");
+	expect(await controls.ariaSnapshot()).toMatch(/button "Next slide".*Slide 1 of 2/s);
+	const next = controls.getByRole("button").last();
+	await expect(next).toHaveAccessibleName("Next slide");
+	await next.press("Enter");
+	await expect(page.locator('[data-deck-slide="slide-2"]')).toBeVisible();
+});
+
 test.afterAll(async () => {
 	if (server) await new Promise<void>((done) => server.close(() => done()));
 });

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type SCORM2004API, Scorm2004Runtime, type WindowLike } from "../src/scorm/api/scorm2004";
+import { assessmentReportingOptions } from "../src/scorm/types";
 
 function createMockAPI(): SCORM2004API & {
 	Initialize: ReturnType<typeof vi.fn>;
@@ -196,6 +197,51 @@ describe("Scorm2004Runtime", () => {
 	});
 
 	describe("trackInteraction()", () => {
+		it("reports short choice identifiers for neutral surveys without changing saved answers", () => {
+			const response = "block-a-choice-option-1[,]block-a-choice-option-3";
+			mockAPI.GetValue.mockImplementation(
+				(key: string) => mockAPI.SetValue.mock.calls.find(([name]) => name === key)?.[1] ?? "",
+			);
+			runtime.trackInteraction("block-a", response, undefined, undefined, {
+				assessmentType: "choice",
+				result: "neutral",
+			});
+			expect(mockAPI.SetValue).toHaveBeenCalledWith("cmi.interactions.0.id", "block-a");
+			expect(mockAPI.SetValue).toHaveBeenCalledWith("cmi.interactions.0.result", "neutral");
+			expect(mockAPI.SetValue).toHaveBeenCalledWith(
+				"cmi.interactions.0.learner_response",
+				"block_a_choice_option_1[,]block_a_choice_option_3",
+			);
+			expect(runtime.getInteractions()[0].response).toBe(response);
+		});
+
+		it("reports matching source and target identifiers in authored order", () => {
+			const options = assessmentReportingOptions(
+				{ assessmentType: "matching", matchingTargets: [3, 1] },
+				"Pair the colours",
+			);
+			runtime.trackInteraction("pairs", '{"pair-b":"Red","pair-a":"Dark blue"}', false, 0, options);
+			expect(mockAPI.SetValue).toHaveBeenCalledWith("cmi.interactions.0.type", "matching");
+			expect(mockAPI.SetValue).toHaveBeenCalledWith(
+				"cmi.interactions.0.learner_response",
+				"1[.]3[,]2[.]1",
+			);
+		});
+
+		it("keeps group summaries separate from choice answers", () => {
+			runtime.trackInteraction("quiz", "100%", true, 100, { assessmentType: "assessmentGroup" });
+			runtime.trackInteraction("poll", "", undefined, undefined, {
+				assessmentType: "assessmentGroup",
+			});
+			expect(mockAPI.SetValue).toHaveBeenCalledWith("cmi.interactions.0.type", "other");
+			expect(mockAPI.SetValue).toHaveBeenCalledWith("cmi.interactions.0.learner_response", "100%");
+			expect(mockAPI.SetValue).toHaveBeenCalledWith("cmi.interactions.1.type", "other");
+			expect(mockAPI.SetValue).not.toHaveBeenCalledWith(
+				"cmi.interactions.1.learner_response",
+				expect.anything(),
+			);
+		});
+
 		it("keeps the base letter when its combining mark exceeds the response cap", () => {
 			const expected = `${"x".repeat(3899)}e`;
 			mockAPI.GetValue.mockImplementation(
@@ -251,7 +297,7 @@ describe("Scorm2004Runtime", () => {
 			expect(mockAPI.SetValue).toHaveBeenCalledWith("cmi.interactions.0.type", "choice");
 			expect(mockAPI.SetValue).toHaveBeenCalledWith(
 				"cmi.interactions.0.learner_response",
-				"option-a",
+				"option_a",
 			);
 			expect(mockAPI.SetValue).toHaveBeenCalledWith("cmi.interactions.0.result", "correct");
 			expect(mockAPI.SetValue).toHaveBeenCalledWith(
@@ -317,7 +363,7 @@ describe("Scorm2004Runtime", () => {
 			});
 			expect(mockAPI.SetValue).toHaveBeenCalledWith(
 				"cmi.interactions.0.learner_response",
-				response,
+				Array.from({ length: 16 }, (_, index) => `${index}_${"a".repeat(247)}`).join("[,]"),
 			);
 		});
 
