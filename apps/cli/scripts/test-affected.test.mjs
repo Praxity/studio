@@ -373,12 +373,31 @@ test("changed tests run directly; script implementation covers indirect Node con
 	]);
 	assert.ok(command(steps, "vitest-direct").includes("packages/grammar/src/parser.test.ts"));
 	assert.equal(command(steps, "vitest-related"), undefined);
-	assert.deepEqual(command(steps, "node").slice(0, 3), ["--import", "tsx", "--test"]);
-	for (const path of [
-		"apps/cli/scripts/standalone-cli-packaging.test.mjs",
-		"scripts/preflight-gates.test.mts",
-	])
-		assert.ok(command(steps, "node").includes(path));
+	const node = steps.filter((step) => step.id === "node").map((step) => step.args);
+	assert.equal(node.length, 2);
+	assert.ok(node[0].includes("apps/cli/scripts/standalone-cli-packaging.test.mjs"));
+	assert.equal(node[0][0], "--test");
+	assert.deepEqual(node[1], ["--import", "tsx", "--test", "scripts/preflight-gates.test.mts"]);
+});
+
+test("Node tests load tsx only for TypeScript files, as CI does", () => {
+	const node = (files) =>
+		plan(files)
+			.filter((step) => step.id === "node")
+			.map((step) => step.args);
+	assert.deepEqual(
+		node(["scripts/vitest-sequencer.test.mjs", "scripts/preflight-gates.test.mts"]),
+		[
+			["--test", "scripts/vitest-sequencer.test.mjs"],
+			["--import", "tsx", "--test", "scripts/preflight-gates.test.mts"],
+		],
+	);
+	assert.deepEqual(node(["scripts/vitest-sequencer.test.mjs"]), [
+		["--test", "scripts/vitest-sequencer.test.mjs"],
+	]);
+	assert.deepEqual(node(["scripts/preflight-gates.test.mts"]), [
+		["--import", "tsx", "--test", "scripts/preflight-gates.test.mts"],
+	]);
 });
 
 for (const file of [

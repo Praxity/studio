@@ -307,15 +307,16 @@ export function buildPlan(
 		nodeTests.add("apps/cli/scripts/ci-minutes.test.mjs");
 		nodeTests.add("apps/cli/scripts/cli-candidate.test.mjs");
 	}
-	if (nodeTests.size)
+	const typescript = (path) => /\.m?ts$/.test(path);
+	const plainNodeTests = unique(nodeTests).filter((path) => !typescript(path));
+	const tsxNodeTests = unique(nodeTests).filter(typescript);
+	if (plainNodeTests.length)
+		steps.push({ id: "node", executable: "node", args: ["--test", ...plainNodeTests] });
+	if (tsxNodeTests.length)
 		steps.push({
 			id: "node",
 			executable: "node",
-			args: [
-				...(Array.from(nodeTests).some((path) => /\.m?ts$/.test(path)) ? ["--import", "tsx"] : []),
-				"--test",
-				...unique(nodeTests),
-			],
+			args: ["--import", "tsx", "--test", ...tsxNodeTests],
 		});
 
 	const css = paths.some((path) => path.endsWith(".css"));
