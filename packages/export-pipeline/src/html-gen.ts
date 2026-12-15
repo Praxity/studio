@@ -48,6 +48,7 @@ import {
 	renderNarrationScript,
 } from "@praxity/shared-blocks/narration";
 import { preparePageFootnotes } from "@praxity/shared-blocks/page-footnotes";
+import { isProgressCheck, requiredSeconds } from "@praxity/shared-blocks/page-progress";
 import { sanitizeHtml, splitHeadingContent } from "@praxity/shared-blocks/sanitize";
 import {
 	groupBlocksIntoSections,
@@ -1699,6 +1700,13 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		pageRole,
 		sectionCount,
 		readingTimeMinutes,
+		pageProgress:
+			durationInCourseOutline && !deckPresentation
+				? {
+						progressCheckIds: runtimeBlocks.filter(isProgressCheck).map((block) => block.id),
+						requiredSeconds: requiredSeconds(readingTimeMinutes),
+					}
+				: undefined,
 		pageFocusDefault,
 		sectionRhythm,
 		dividerStyle: "none",

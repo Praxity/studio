@@ -245,6 +245,15 @@ type SubmittedChoiceResolution =
 	  }
 	| { status: "unanswered" | "history"; evidence: null };
 
+export function choiceAttemptedForCurrentContent(id: string, view: ChoiceDependencyView): boolean {
+	if (view.invalidIds?.includes(id) || !Object.hasOwn(view.questions, id)) return false;
+	const state = admitChoiceAssessmentState(view.readState(id), {
+		question: view.questions[id],
+		signature: view.signatures[id],
+	});
+	return (state?.attemptCount ?? 0) > 0;
+}
+
 export function choiceDependencyStatus(
 	id: string,
 	view: ChoiceDependencyView,
