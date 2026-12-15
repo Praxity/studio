@@ -57,7 +57,9 @@ destination. Validation applies whenever the manifest is read: an invalid value
 prevents the course from loading in Studio or CLI commands, including non-HTML
 exports. Correct or remove the field in `course.yaml` to load it again. CLI refusal
 messages use `--lang`, independently of the course's `locale`. Omit the field to keep
-the existing `index.html` links.
+the existing `index.html` links. The Pages end page shows "Back to course" only in HTML
+exports that set this field; otherwise it offers "Review course", which opens the first
+page.
 
 ## Course cast
 

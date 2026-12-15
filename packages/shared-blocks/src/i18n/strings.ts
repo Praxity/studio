@@ -44,6 +44,7 @@ export interface LearnerStrings {
 	backToTheCourse: string;
 	backToCourse: string;
 	courseComplete: string;
+	endOfCourse: string;
 	reviewCourse: string;
 	courseTimeSpent: string;
 	courseTimeLessThanMinute: string;
@@ -365,6 +366,7 @@ const en: LearnerStrings = {
 	backToTheCourse: "Back to the course",
 	backToCourse: "Back to course",
 	courseComplete: "Course complete",
+	endOfCourse: "End of course",
 	reviewCourse: "Review course",
 	courseTimeSpent: "Time spent: {duration}",
 	courseTimeLessThanMinute: "less than a minute",
@@ -685,6 +687,7 @@ const fr: LearnerStrings = {
 	backToTheCourse: "Retour au cours",
 	backToCourse: "Retour au cours",
 	courseComplete: "Cours terminé",
+	endOfCourse: "Fin du cours",
 	reviewCourse: "Revoir le cours",
 	courseTimeSpent: "Temps passé : {duration}",
 	courseTimeLessThanMinute: "moins d'une minute",

@@ -30,7 +30,7 @@ export function sanitizeInline(value: unknown, interactive = true): string {
 export function renderInlineField(
 	owner: unknown,
 	path: string | readonly (string | number)[],
-	interactive = true,
+	interactive: boolean | "links" = true,
 ): string {
 	return processMathSpans(sanitizeHtml(getInlineField(owner, path, interactive), { interactive }));
 }

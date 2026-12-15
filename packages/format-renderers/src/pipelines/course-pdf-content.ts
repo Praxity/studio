@@ -76,6 +76,21 @@ const record = (value: unknown): value is Data =>
 	!!value && typeof value === "object" && !Array.isArray(value);
 const hidden = (value: Data) =>
 	value.hidden === true || value.hide === true || value.visible === false;
+const isLocalTarget = (url: string) =>
+	/^(?:praxity-asset:|asset:)/i.test(url) ||
+	(!/^[a-z][a-z\d+.-]*:/i.test(url) && !url.startsWith("#") && !url.startsWith("//"));
+const printLocalLinks = (html: string) => {
+	let local = false;
+	const printed = html.replace(
+		/<a\b[^>]*?\bhref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g,
+		(link, href: string, label: string) => {
+			if (!isLocalTarget(href.trim())) return link;
+			local = true;
+			return label;
+		},
+	);
+	return { printed, local };
+};
 
 export function renderPdfContent(block: PraxityBlock, ctx: PdfContentContext): string {
 	const { rich, field, fail, renderBlocks } = ctx;
@@ -119,10 +134,7 @@ export function renderPdfContent(block: PraxityBlock, ctx: PdfContentContext): s
 		ctx.image(text(src), decorative && !alt ? "" : requiredAlt(alt), { decorative });
 	const resource = (target: unknown, label: string): string => {
 		const url = text(target);
-		if (
-			/^(?:praxity-asset:|asset:)/i.test(url) ||
-			(!/^[a-z][a-z\d+.-]*:/i.test(url) && !url.startsWith("#") && !url.startsWith("//"))
-		) {
+		if (isLocalTarget(url)) {
 			ctx.warn(strings.local);
 			return join(label, escapeTypst(strings.local));
 		}
@@ -517,7 +529,15 @@ export function renderPdfContent(block: PraxityBlock, ctx: PdfContentContext): s
 			);
 		}
 		case "checklist":
-			return join(title(data), ...items(data.items).map((item) => `☐ ${field(item, "text")}`));
+			return join(
+				title(data),
+				...items(data.items).map((item) => {
+					const { printed, local } = printLocalLinks(getInlineField(item, "text", "links"));
+					if (!local) return `☐ ${rich(printed)}`;
+					ctx.warn(strings.local);
+					return `☐ ${rich(printed)} ${escapeTypst(strings.local)}`;
+				}),
+			);
 		case "signature":
 			return join(
 				field(data, "label"),

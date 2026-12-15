@@ -37,6 +37,7 @@ import {
 	prepareAssessmentDescriptionHtml,
 	prepareAssessmentOptionHtml,
 } from "../assessment-content";
+import { assessmentResponseDetail, assessmentSubmissionOutcome } from "../assessment-response";
 import { reportLearnerBlockResponse } from "../learner-block-response";
 import { dispatchSelfCheckEvent, selfCheckEpochTicket } from "../self-check-consumers";
 import { preservePrintFocus } from "../viewer/print-focus-return";
@@ -2357,13 +2358,17 @@ export function PreviewAssessmentBlock({
 			}
 
 			setIsCorrectAnswer(isCorrect);
-			submittedCorrect = isCorrect;
+			({ correct: submittedCorrect, score: submittedScore } = assessmentSubmissionOutcome({
+				isCorrect,
+				unknown: unknownAnswer,
+				graded: isGraded,
+				points: data.points ?? 100,
+			}));
 			card.setAttribute(
 				"data-result",
 				unknownAnswer ? "unknown" : isCorrect ? "correct" : "incorrect",
 			);
-			if (isGraded) {
-				submittedScore = isCorrect ? (data.points ?? 100) : 0;
+			if (submittedScore !== undefined) {
 				card.setAttribute("data-score", String(submittedScore));
 				card.setAttribute("data-passed", String(isCorrect));
 			}
@@ -2373,10 +2378,12 @@ export function PreviewAssessmentBlock({
 				if (!atomicSubmission) containerCtx?.onChildComplete(blockId);
 			}
 		} else {
-			if (unknownAnswer) {
-				submittedCorrect = false;
-				card.setAttribute("data-result", "unknown");
-			}
+			submittedCorrect = assessmentSubmissionOutcome({
+				unknown: unknownAnswer,
+				graded: isGraded,
+				points: data.points ?? 100,
+			}).correct;
+			if (unknownAnswer) card.setAttribute("data-result", "unknown");
 			card.setAttribute("data-completed", "true");
 			if (!atomicSubmission) containerCtx?.onChildComplete(blockId);
 		}
@@ -2412,30 +2419,26 @@ export function PreviewAssessmentBlock({
 				);
 			}
 			reportLearnerBlockResponse(
-				{
+				assessmentResponseDetail({
 					blockId,
 					responseText,
-					questionText: [
-						stemPlainText || reportTitle,
-						assessmentType === "textResponse" ? htmlToPlainText(descriptionHtml) : "",
-					]
-						.filter(Boolean)
-						.join(" ")
-						.replace(/\s+/gu, " ")
-						.trim(),
+					stemPlainText,
+					reportTitle,
+					descriptionHtml,
 					language: locale,
 					assessmentType,
-					...(choiceFacts ? { contentSignature: choiceFacts.signature } : {}),
+					contentSignature: choiceFacts?.signature,
 					choiceDefinition: choiceReport()?.choiceDefinition,
 					matchingTargets,
 					correct: submittedCorrect,
-					...(unknownAnswer ? { result: "neutral" } : {}),
-					submitted: true,
+					score: submittedScore,
+					unknown: unknownAnswer,
 					attemptsUsed: nextAttempt,
 					maxAttempts,
-					score: submittedScore,
-					maxScore: isGraded && canAutoScore ? (data.points ?? 100) : undefined,
-				},
+					graded: isGraded,
+					canAutoScore,
+					points: data.points ?? 100,
+				}),
 				{ document, provider, current },
 			);
 			if (!current()) return;

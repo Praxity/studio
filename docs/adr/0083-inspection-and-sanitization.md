@@ -98,7 +98,10 @@ The author inspection document and sanitized learner HTML have different admissi
   mutate while sanitization runs.
 
 - `sanitizedHtml`: Labels inside controls cannot contain another focus target. Keep tooltip
-  definitions as ordinary text, including legacy HTML and prepared caches.
+  definitions as ordinary text, including legacy HTML and prepared caches. Checklist labels are
+  the one exception: the links-only mode keeps `<a href>` so authored downloads and references
+  work, because HTML does not activate a label for clicks on a link inside it. It strips every
+  other control and labelable element.
 
 ### `packages/shared-blocks/src/write-distractors-prompt.ts`
 

@@ -96,6 +96,68 @@ export interface XapiStatement {
 	timestamp: string;
 }
 
+export function xapiActivityId(courseActivityId: string, path: string): string {
+	const separator = courseActivityId.endsWith("/") ? "" : "/";
+	return `${courseActivityId}${separator}${path}`;
+}
+
+export function xapiStatement(
+	verb: VerbKey,
+	object: XapiObject,
+	result: XapiResult | undefined,
+	actor: XapiActor,
+	id: string,
+	timestamp: string,
+): XapiStatement {
+	const verbDef = VERBS[verb];
+	const statement: XapiStatement = {
+		id,
+		actor: {
+			...(actor.name ? { name: actor.name } : {}),
+			mbox: actor.mbox.startsWith("mailto:") ? actor.mbox : `mailto:${actor.mbox}`,
+		},
+		verb: {
+			id: verbDef.id,
+			display: { "en-US": verbDef.display },
+		},
+		object,
+		timestamp,
+	};
+	if (result) statement.result = result;
+	return statement;
+}
+
+export function xapiInteractionStatement(input: {
+	courseActivityId: string;
+	blockStatePolicy: Readonly<Record<string, "device" | "lms">>;
+	id: string;
+	response: string;
+	correct?: boolean;
+	score?: number;
+	options?: TrackInteractionOptions;
+}): { object: XapiObject; result: XapiResult } {
+	const { id, options } = input;
+	const language =
+		typeof options?.language === "string" && options.language ? options.language : "en-US";
+	const description = (options?.description ?? `Interaction ${id}`).replace(/\s+/gu, " ").trim();
+	const reportingTextResponse =
+		Object.keys(input.blockStatePolicy).length > 0 && options?.assessmentType === "textResponse";
+	const object: XapiObject = {
+		id: xapiActivityId(input.courseActivityId, `interaction/${id}`),
+		definition: {
+			name: reportingTextResponse ? { [language]: description } : { "en-US": `Interaction ${id}` },
+			description: { [language]: description },
+			type: "http://adlnet.gov/expapi/activities/cmi.interaction",
+			...options?.choiceDefinition,
+			...(reportingTextResponse ? { interactionType: "long-fill-in" as const } : {}),
+		},
+	};
+	const result: XapiResult = { response: input.response };
+	if (input.correct !== undefined) result.success = input.correct;
+	if (input.score !== undefined) result.score = { raw: input.score };
+	return { object, result };
+}
+
 function browserStorage(name: "localStorage" | "sessionStorage"): Storage | null {
 	try {
 		return typeof window === "undefined" ? null : (window[name] ?? null);
@@ -251,28 +313,14 @@ export class XapiRuntime implements SCORMRuntime {
 	}
 
 	buildStatement(verb: VerbKey, object: XapiObject, result?: XapiResult): XapiStatement {
-		const id = runtimeUuid();
-		const verbDef = VERBS[verb];
-		const actor = this.actor ?? { name: "Unknown Learner", mbox: "mailto:unknown@example.com" };
-		const statement: XapiStatement = {
-			id,
-			actor: {
-				...(actor.name ? { name: actor.name } : {}),
-				mbox: actor.mbox.startsWith("mailto:") ? actor.mbox : `mailto:${actor.mbox}`,
-			},
-			verb: {
-				id: verbDef.id,
-				display: { "en-US": verbDef.display },
-			},
+		return xapiStatement(
+			verb,
 			object,
-			timestamp: new Date().toISOString(),
-		};
-
-		if (result) {
-			statement.result = result;
-		}
-
-		return statement;
+			result,
+			this.actor ?? { name: "Unknown Learner", mbox: "mailto:unknown@example.com" },
+			runtimeUuid(),
+			new Date().toISOString(),
+		);
 	}
 
 	async sendStatement(statement: XapiStatement): Promise<void> {
@@ -378,30 +426,15 @@ export class XapiRuntime implements SCORMRuntime {
 		this.interactions = recordInteraction(this.interactions, record);
 		this.persist();
 
-		const language =
-			typeof options?.language === "string" && options.language ? options.language : "en-US";
-		const description = (options?.description ?? `Interaction ${id}`).replace(/\s+/gu, " ").trim();
-		const reportingTextResponse =
-			Object.keys(this.blockStatePolicy).length > 0 && options?.assessmentType === "textResponse";
-		const object: XapiObject = {
-			id: this.activityId(`interaction/${id}`),
-			definition: {
-				name: reportingTextResponse
-					? { [language]: description }
-					: { "en-US": `Interaction ${id}` },
-				description: { [language]: description },
-				type: "http://adlnet.gov/expapi/activities/cmi.interaction",
-				...options?.choiceDefinition,
-				...(reportingTextResponse ? { interactionType: "long-fill-in" as const } : {}),
-			},
-		};
-
-		const result: XapiResult = { response };
-		if (correct !== undefined) result.success = correct;
-
-		if (score !== undefined) {
-			result.score = { raw: score };
-		}
+		const { object, result } = xapiInteractionStatement({
+			courseActivityId: this.courseActivityId,
+			blockStatePolicy: this.blockStatePolicy,
+			id,
+			response,
+			correct,
+			score,
+			options,
+		});
 
 		if (this.sendEnabled) {
 			const statement = this.buildStatement("answered", object, result);
@@ -517,9 +550,7 @@ export class XapiRuntime implements SCORMRuntime {
 	}
 
 	private activityId(path: string): string {
-		const base = this.courseActivityId;
-		const separator = base.endsWith("/") ? "" : "/";
-		return `${base}${separator}${path}`;
+		return xapiActivityId(this.courseActivityId, path);
 	}
 
 	private courseObject(): XapiObject {

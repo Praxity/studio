@@ -747,6 +747,7 @@ describe("viewer stylesheet ownership", () => {
 	it("underlines authored prose links without changing card or button links", () => {
 		expect(viewerCss).toContain(".praxity-viewer-shell .praxity-text,");
 		expect(viewerCss).toContain(".praxity-viewer-shell .praxity-text-content,");
+		expect(viewerCss).toContain(".praxity-viewer-shell .praxity-checklist-label,");
 		expect(viewerCss).toMatch(
 			/\.praxity-quote\s*\n\s*\)\s*a\s*\{[^}]*text-decoration:\s*underline/s,
 		);

@@ -1292,7 +1292,9 @@ IDs and URLs; `_inline` is render-only metadata, never persisted author content.
 
 When adding a display field, add it to preparation and test its initial HTML and activated
 island together. Preserve `_inline` through normalizers. Control labels use
-`interactive: false` at formatting and sanitization, including legacy HTML. Sanitize
+`interactive: false` at formatting and sanitization, including legacy HTML. Checklist
+item labels are the exception: they use `interactive: "links"` at both stages, which keeps
+links live and strips every other control (ADR 0083). Sanitize
 at every HTML sink. Code and LaTeX stay literal; page footnotes use stable authored order.
 Supported source syntax and field contexts live in
 `docs/prax-format/reference/inline-formatting.md`.

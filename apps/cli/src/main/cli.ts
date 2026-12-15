@@ -23,7 +23,13 @@ import cliEn from "./cli-messages/en.json" with { type: "json" };
 import cliFr from "./cli-messages/fr.json" with { type: "json" };
 import { type CommentsExitCode, commentsHelp, runCommentsCli } from "./comments-cli";
 import { COURSE_MANIFEST_FILENAME } from "./course-manifest-io";
-import { type EditExitCode, editHelp, runEditCli, runInspectBlocksCli } from "./edit-cli";
+import {
+	type EditExitCode,
+	editHelp,
+	runEditCli,
+	runInspectBlocksCli,
+	runInspectReportingCli,
+} from "./edit-cli";
 import { ExportAccessibilityError } from "./export/accessibility-enforcement";
 import { saveExport } from "./export/save-export";
 import {
@@ -441,6 +447,7 @@ export async function runPraxityCli(args: string[], runtime: CliRuntime): Promis
 	if (args[0] === "narration") return runNarrationCli(args);
 	if (args[0] === "edit") return runEditCli(args);
 	if (args[0] === "comments") return runCommentsCli(args, runtime.openReviewStore);
+	if (args[0] === "inspect" && args[2] === "--reporting") return runInspectReportingCli(args);
 	if (args[0] === "inspect" && (args.includes("--blocks") || args.includes("--text-fields")))
 		return runInspectBlocksCli(args);
 	if (args[0] === "identity")

@@ -46,6 +46,7 @@ declare global {
 			setSuspendData?: (data: string) => void;
 			getValue?: (key: string) => string | null;
 			setCompletion?: (status: string) => void;
+			getCompletion?: () => string;
 			commit?: () => void;
 		};
 	}

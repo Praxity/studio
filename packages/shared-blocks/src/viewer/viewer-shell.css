@@ -205,6 +205,7 @@ html[data-praxity-root][data-praxity-mode="dark"] {
 		.praxity-viewer-shell .praxity-text,
 		.praxity-viewer-shell .praxity-text-content,
 		.praxity-viewer-shell .praxity-note-body,
+		.praxity-viewer-shell .praxity-checklist-label,
 		.praxity-viewer-shell .praxity-quote
 	)
 	a {

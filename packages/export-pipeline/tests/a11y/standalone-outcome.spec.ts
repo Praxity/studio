@@ -40,6 +40,9 @@ for (const locale of ["en", "fr"] as const) {
 					const result = page.locator("[data-course-outcome]");
 					const baseline = process.env.PRAXITY_OUTCOME_PHASE === "before";
 					if (!baseline) {
+						await expect(page.locator("#praxity-completion-heading")).toHaveText(
+							locale === "fr" ? "Cours terminé" : "Course complete",
+						);
 						await expect(result).toHaveText(
 							locale === "fr"
 								? passed
