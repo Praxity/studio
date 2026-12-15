@@ -9,7 +9,13 @@ export function renderCourseCompletionResult(
 	strings: Record<string, string>,
 	outcome: ReturnType<CourseTracker["getOutcome"]>,
 	recordedScore: ReturnType<SCORMRuntime["getScore"]> | undefined,
+	completion?: string,
 ): void {
+	const heading = root.querySelector<HTMLElement>("#praxity-completion-heading");
+	if (heading && completion !== undefined)
+		heading.textContent = ["completed", "passed", "failed"].includes(completion)
+			? strings.courseComplete
+			: strings.endOfCourse;
 	const outcomeLabel = root.querySelector<HTMLElement>("[data-course-outcome]");
 	if (outcomeLabel) {
 		outcomeLabel.hidden = !outcome;

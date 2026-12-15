@@ -111,6 +111,7 @@ describe("buildScormPackage desktop mode", () => {
 					dom.window.close();
 					expect(
 						html
+							.replace(`<a href="${escaped}">Back to course</a>`, "")
 							.replaceAll(`href="${escaped}"`, 'href="index.html"')
 							.replaceAll(` data-praxity-course-home="${escaped}"`, ""),
 					).toBe(baseline.readAsText(entry));
@@ -133,14 +134,14 @@ describe("buildScormPackage desktop mode", () => {
 		"preserves base package bytes apart from schema notices without courseHomeUrl, moduleDeck=%s",
 		async (moduleDeck) => {
 			const baseline: Record<string, string> = {
-				"pages/html": "f2d565b34b5127cad44024182ad8f2c3bfabb77f4bd9dfb4e43e994a614d40cf",
-				"pages/scorm12": "a9c00c5d2f0c38bb540dcc898d4cb8168ce34ffee4fa62dd90661d1eee7e6945",
-				"pages/scorm2004": "94cc4b9372632c89f48efc3c82acec64b49245862cf7ac6822be75670f3a4195",
-				"pages/xapi": "225f177cd6c852d5faba49e6b493ccb30dd696b99bcd955236cf2f8db5ac0ea6",
-				"guided/html": "fe4f8eac55f6c13443c16ee364035574c5c3a543847472716e9e42d149eb94ec",
-				"guided/scorm12": "ca27b58320cbd2bd7a2157b5928c7ddb9aca0066c7eede80f6e877655f35c996",
-				"guided/scorm2004": "12cae5fed4402d03277255275a27c2bb360dabbdcd7994232b46d6c730e700dc",
-				"guided/xapi": "bb5e16de339004da594265a0b4db030b5dad6c53fb4607a9e3dbde057938fef8",
+				"pages/html": "608c6e92f4a93e2aa071ab0d27ac16cb8bb85d2bf39d4ab979a533025cec080e",
+				"pages/scorm12": "bea1b3bda8a6a38be737787caba56071cbea4b13f0177dadd2215b381f1e7a37",
+				"pages/scorm2004": "2c7c4b24b9b6ebf313e40ec1883635a52653c099dcbdab35a7cc7694215cbf00",
+				"pages/xapi": "13f3085d607f2ef74a00333591f07f582024a5ad3824c2bd68d4f4034cf6bb68",
+				"guided/html": "075250ad89851c9b629c1a7b2063a3d54cc7f2ec16646cce0f1778c93fb733f6",
+				"guided/scorm12": "1f63fecec1119daecc6b05acb740474ece14f919378d598b33533d1b466ec8fe",
+				"guided/scorm2004": "899d07f050f899bac8e870cb4af2ccbee9e61d3d4b82a44459358414aa6637f2",
+				"guided/xapi": "8cc0475135f3eb1e51259a0d6ca1c89ddc4289193b0297a62863471c214ab68f",
 			};
 			const input = createDesktopHtmlInput();
 			input.blocks = readSource("# End\n\nA [term]{A definition.}.\n").blocks;

@@ -511,11 +511,12 @@ export function initNavigationIsland(): void {
 				strings,
 				learnerTracker(mount)?.getOutcome?.(),
 				learnerRuntime(mount)?.getScore?.(),
+				learnerRuntime(mount)?.getCompletion?.(),
 			);
 	};
 	updateCompletion();
 	window.addEventListener("praxity:runtime-ready", updateCompletion);
-	for (const type of document.querySelector("[data-course-outcome]")
+	for (const type of document.querySelector("#praxity-completion-heading")
 		? ["praxity:block-interaction", "praxity:assessment-group-complete"]
 		: []) {
 		document.addEventListener(type, (event) => {
