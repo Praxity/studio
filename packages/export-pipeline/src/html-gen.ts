@@ -1701,7 +1701,7 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		sectionCount,
 		readingTimeMinutes,
 		pageProgress:
-			pageRole === "content" && nativeNav && !slidesLayout && !deckPresentation
+			durationInCourseOutline && !deckPresentation
 				? {
 						progressCheckIds: runtimeBlocks.filter(isProgressCheck).map((block) => block.id),
 						requiredSeconds: requiredSeconds(readingTimeMinutes),

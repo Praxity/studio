@@ -228,7 +228,7 @@ function latestChoiceRow(id: string, view: ChoiceDependencyView) {
 	}
 }
 
-export function hasSubmittedChoice(value: unknown): boolean {
+function hasSubmittedChoice(value: unknown): boolean {
 	return (
 		isRecord(value) &&
 		(value.checked === true ||
@@ -244,6 +244,15 @@ type SubmittedChoiceResolution =
 			evidence: { kind: "submission"; answer: SavedAssessmentState } | { kind: "base" };
 	  }
 	| { status: "unanswered" | "history"; evidence: null };
+
+export function choiceAttemptedForCurrentContent(id: string, view: ChoiceDependencyView): boolean {
+	if (view.invalidIds?.includes(id) || !Object.hasOwn(view.questions, id)) return false;
+	const state = admitChoiceAssessmentState(view.readState(id), {
+		question: view.questions[id],
+		signature: view.signatures[id],
+	});
+	return (state?.attemptCount ?? 0) > 0;
+}
 
 export function choiceDependencyStatus(
 	id: string,

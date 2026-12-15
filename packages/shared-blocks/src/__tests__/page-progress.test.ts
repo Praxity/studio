@@ -1,7 +1,6 @@
 import type { PraxityBlock } from "@praxity/content-model";
 import type { Content } from "learning-patterns/patterns/self-check/logic.js";
 import { describe, expect, it } from "vitest";
-import type { ChoiceDependencyView } from "../choice-learner-state";
 import { type ChoiceStateQuestion, choiceQuestionSignature } from "../choice-state-facts";
 import {
 	checkAnswered,
@@ -43,14 +42,22 @@ const wrongAnswer = (asked: ChoiceStateQuestion, completed: boolean) => ({
 	contentSignature: choiceQuestionSignature(asked),
 });
 
-const choices = (
+const block = (type: string, data: Record<string, unknown> = {}) =>
+	({ id: `${type}-1`, type, data }) as unknown as PraxityBlock;
+
+const choiceReaders = (
 	current: ChoiceStateQuestion,
 	states: Record<string, unknown>,
-): ChoiceDependencyView => ({
-	rows: [],
-	questions: { q: current },
-	signatures: { q: choiceQuestionSignature(current) },
-	readState: (id) => states[id],
+	invalidIds: string[] = [],
+): ProgressCheckReaders => ({
+	block: () => block("assessment", { assessmentType: "choice" }),
+	choices: {
+		invalidIds,
+		rows: [],
+		questions: invalidIds.includes("q") ? {} : { q: current },
+		signatures: invalidIds.includes("q") ? {} : { q: choiceQuestionSignature(current) },
+		readState: (id) => states[id],
+	},
 });
 
 const content: Content = {
@@ -71,6 +78,7 @@ function submittedSelfCheck(asked: Content) {
 }
 
 const selfCheckReaders = (current: Content, saved: unknown): ProgressCheckReaders => ({
+	block: () => block("selfCheck"),
 	choices: { rows: [], questions: {}, signatures: {}, readState: () => saved },
 	selfChecks: {
 		read: (blockId) => {
@@ -89,22 +97,47 @@ const selfCheckReaders = (current: Content, saved: unknown): ProgressCheckReader
 	},
 });
 
-const block = (type: string, data: Record<string, unknown> = {}) =>
-	({ id: `${type}-1`, type, data }) as unknown as PraxityBlock;
+const matching = (correctMatches: string[]) => ({
+	type: "matching",
+	pairs: correctMatches.map((correctMatch, index) => ({
+		id: `pair-${index}`,
+		prompt: `Prompt ${index}`,
+		correctMatch,
+	})),
+});
+
+const matchingReaders = (response: unknown, saved: unknown): ProgressCheckReaders => ({
+	block: () => block("assessment", { assessmentType: "matching", response }),
+	choices: { rows: [], questions: {}, signatures: {}, readState: () => saved },
+});
+
+const matchingAnswer = (answer: Record<string, string>, attemptCount = 1) => ({
+	version: 1,
+	kind: "assessment",
+	assessmentType: "matching",
+	attemptCount,
+	checked: attemptCount > 0,
+	correct: false,
+	completed: false,
+	interacted: true,
+	answer,
+});
 
 describe("checkAnswered", () => {
 	it("counts a wrong answer to the current question", () => {
 		const asked = question();
-		expect(checkAnswered("q", { choices: choices(asked, { q: wrongAnswer(asked, false) }) })).toBe(
-			true,
-		);
+		expect(checkAnswered("q", choiceReaders(asked, { q: wrongAnswer(asked, false) }))).toBe(true);
 	});
 
 	it("counts an unscored choice answered wrong", () => {
 		const asked = question({ graded: false, gradingMode: "none", maxAttempts: 1 });
-		expect(checkAnswered("q", { choices: choices(asked, { q: wrongAnswer(asked, true) }) })).toBe(
-			true,
-		);
+		expect(checkAnswered("q", choiceReaders(asked, { q: wrongAnswer(asked, true) }))).toBe(true);
+	});
+
+	it("counts a choice the learner reset with Try again after a wrong answer", () => {
+		const asked = question();
+		const reset = { ...wrongAnswer(asked, false), checked: false, answer: [], interacted: false };
+		expect(checkAnswered("q", choiceReaders(asked, { q: reset }))).toBe(true);
 	});
 
 	it("does not count an answer to options the author has since changed", () => {
@@ -115,9 +148,16 @@ describe("checkAnswered", () => {
 				{ id: "c", content: { text: "Grey", images: [], icons: [] }, image: null },
 			],
 		});
-		expect(
-			checkAnswered("q", { choices: choices(changed, { q: wrongAnswer(asked, false) }) }),
-		).toBe(false);
+		expect(checkAnswered("q", choiceReaders(changed, { q: wrongAnswer(asked, false) }))).toBe(
+			false,
+		);
+	});
+
+	it("does not count a choice whose compiled facts were rejected", () => {
+		const asked = question();
+		expect(checkAnswered("q", choiceReaders(asked, { q: wrongAnswer(asked, false) }, ["q"]))).toBe(
+			false,
+		);
 	});
 
 	it("counts a submitted Self-check through its reader", () => {
@@ -129,16 +169,20 @@ describe("checkAnswered", () => {
 		expect(checkAnswered("s", selfCheckReaders(changed, submittedSelfCheck(content)))).toBe(false);
 	});
 
-	it("counts another question type once it was attempted", () => {
-		const readers = (state: unknown): ProgressCheckReaders => ({
-			choices: { rows: [], questions: {}, signatures: {}, readState: () => state },
-		});
-		const attempt = { kind: "assessment", assessmentType: "matching", attemptCount: 1 };
-		expect(checkAnswered("m", readers({ ...attempt, checked: true }))).toBe(true);
-		expect(checkAnswered("m", readers({ ...attempt, attemptCount: 0, checked: false }))).toBe(
-			false,
-		);
-		expect(checkAnswered("m", readers(undefined))).toBe(false);
+	it("counts a wrong matching answer the current question accepts", () => {
+		const wrong = matchingAnswer({ "pair-0": "Beta", "pair-1": "Alpha" });
+		expect(checkAnswered("m", matchingReaders(matching(["Alpha", "Beta"]), wrong))).toBe(true);
+	});
+
+	it("does not count a matching answer that uses a match the author removed", () => {
+		const old = matchingAnswer({ "pair-0": "Beta", "pair-1": "Alpha" });
+		expect(checkAnswered("m", matchingReaders(matching(["Alpha", "Bravo"]), old))).toBe(false);
+	});
+
+	it("does not count a question that was never attempted", () => {
+		const response = matching(["Alpha", "Beta"]);
+		expect(checkAnswered("m", matchingReaders(response, matchingAnswer({}, 0)))).toBe(false);
+		expect(checkAnswered("m", matchingReaders(response, undefined))).toBe(false);
 	});
 });
 
@@ -148,6 +192,17 @@ describe("isProgressCheck", () => {
 		expect(isProgressCheck(block("assessment", { assessmentType: "fillBlank" }))).toBe(true);
 		expect(isProgressCheck(block("selfCheck"))).toBe(true);
 		expect(isProgressCheck(block("assessment", { assessmentType: "textResponse" }))).toBe(false);
+	});
+
+	it("does not count open responses the learner can't answer in published output", () => {
+		for (const assessmentType of [
+			"fileUpload",
+			"audioRecording",
+			"videoRecording",
+			"speech",
+			"dictation",
+		])
+			expect(isProgressCheck(block("assessment", { assessmentType }))).toBe(false);
 	});
 
 	it("does not count checklist, rating, signature or Highlight", () => {

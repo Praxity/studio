@@ -134,10 +134,10 @@ describe("buildScormPackage desktop mode", () => {
 		"preserves base package bytes apart from schema notices without courseHomeUrl, moduleDeck=%s",
 		async (moduleDeck) => {
 			const baseline: Record<string, string> = {
-				"pages/html": "8d2d3d82f0e297acb9c8fa0bb2d939b35158b48fd58e1fe43f74ca77cde2c847",
-				"pages/scorm12": "1cd5a6b02b3da8d11abde176a6b9a3dbde048da425fa4e94316a331c9108f0d4",
-				"pages/scorm2004": "a9d0343e6575cfdca9e8d46391e5fdd6dbf092eeb027996f83b745d045e6cd48",
-				"pages/xapi": "8edd164dedf39f1bef87c2a0f7b27d77f3e7b222020baccf59e5308b38131b85",
+				"pages/html": "871ac061393c4aa94a615d4642353da6ecae16a38ddec215e03164251bd6997c",
+				"pages/scorm12": "a0f4a841371f4aa5f439d70c58f0c2a59a7952442d1d7f01afd2a7734d5650ef",
+				"pages/scorm2004": "3deb66da7ad32aed2284403b3da1b071402a883f92dd879c7e8a32850d491431",
+				"pages/xapi": "3c9a783e93b9b686bcd06c68a98b95f136d426c9c2dcae42645b9519c62f7f10",
 				"guided/html": "271eed8c31ae23b3fdd01083478df5d770ebfda35f94ac02bbe88d211066f9b2",
 				"guided/scorm12": "5c01975fb8b81153dfbf08ce880615e1a45d48ab00f97554c932a98d06578656",
 				"guided/scorm2004": "cf442004d7f7de4541bb4915270caec7c2ec0b386831df90d43d2108c968693e",

@@ -565,39 +565,15 @@ describe("page progress facts", () => {
 		},
 	});
 
-	it("lists the page's progress checks and the seconds it needs", () => {
-		const config = makeConfig({
-			pages: [
-				{
-					id: "page-1",
-					title: "Practice",
-					blocks: [
-						{
-							id: "reading",
-							type: "text",
-							data: { content: `<p>${"Plain reading text. ".repeat(400)}</p>` },
-						},
-						choice("scored", "exact"),
-						choice("unscored", "none"),
-						{
-							id: "self-check",
-							type: "selfCheck",
-							data: { content: { task: "Task", parts: [{ id: "part" }] } },
-						},
-						{
-							id: "reflection",
-							type: "assessment",
-							data: { assessmentType: "textResponse", gradingMode: "none", response: {} },
-						},
-						{
-							id: "tasks",
-							type: "checklist",
-							data: { items: [{ id: "item-1", text: "Done" }] },
-						},
-					],
-				},
-			],
-		});
+	const selfCheckAssets = {
+		...testIslandAssets,
+		islandFilenames: { ...testIslandAssets.islandFilenames, selfCheck: "island-self-check.js" },
+	};
+	const twoPages = (blocks: CourseConfig["pages"][number]["blocks"]): CourseConfig["pages"] => [
+		{ id: "page-1", title: "Practice", lessonId: "lesson-a", blocks },
+		{ id: "page-2", title: "Summary", lessonId: "lesson-a", blocks: [] },
+	];
+	const factsOn = (config: CourseConfig) => {
 		const html = generateHtmlPage({
 			config,
 			page: config.pages[0],
@@ -605,33 +581,114 @@ describe("page progress facts", () => {
 			currentSlug: "page-1",
 			slugList: makeSlugList(config),
 			slugMap: makeSlugMap(config),
-			islandAssets: {
-				...testIslandAssets,
-				islandFilenames: {
-					...testIslandAssets.islandFilenames,
-					selfCheck: "island-self-check.js",
-				},
-			},
+			islandAssets: selfCheckAssets,
 		});
-		expect(parseConfigFromHtml(html).pageProgress).toEqual({
+		expect(html).toContain('id="praxity-config"');
+		return parseConfigFromHtml(html).pageProgress;
+	};
+
+	it("lists the page's progress checks and the seconds it needs", () => {
+		const config = makeConfig({
+			totalPages: 2,
+			pages: twoPages([
+				{
+					id: "reading",
+					type: "text",
+					data: { content: `<p>${"Plain reading text. ".repeat(400)}</p>` },
+				},
+				choice("scored", "exact"),
+				choice("unscored", "none"),
+				{
+					id: "self-check",
+					type: "selfCheck",
+					data: { content: { task: "Task", parts: [{ id: "part" }] } },
+				},
+				{
+					id: "reflection",
+					type: "assessment",
+					data: { assessmentType: "textResponse", gradingMode: "none", response: {} },
+				},
+				{
+					id: "tasks",
+					type: "checklist",
+					data: { items: [{ id: "item-1", text: "Done" }] },
+				},
+			]),
+		});
+		expect(factsOn(config)).toEqual({
 			progressCheckIds: ["scored", "unscored", "self-check"],
 			requiredSeconds: 210,
 		});
 	});
 
-	it("leaves slides-layout pages without progress facts", () => {
-		const config = makeConfig({ navigationStyle: "slides" });
-		const html = generateHtmlPage({
-			config,
-			page: config.pages[0],
-			index: 0,
-			currentSlug: "page-1",
-			slugList: makeSlugList(config),
-			slugMap: makeSlugMap(config),
-			islandAssets: testIslandAssets,
+	it("lists a question inside tabs", () => {
+		const config = makeConfig({
+			totalPages: 2,
+			pages: twoPages([
+				{
+					id: "tabs",
+					type: "tabs",
+					data: { items: [{ id: "tab-1", label: "First", children: [choice("nested", "exact")] }] },
+				},
+			]),
 		});
-		expect(html).toContain('id="praxity-config"');
-		expect(parseConfigFromHtml(html)).not.toHaveProperty("pageProgress");
+		expect(factsOn(config)).toMatchObject({ progressCheckIds: ["nested"] });
+	});
+
+	it("gives slides-layout pages facts because their menu shows the outline", () => {
+		const config = makeConfig({ navigationStyle: "slides", totalPages: 2, pages: twoPages([]) });
+		expect(factsOn(config)).toEqual({ progressCheckIds: [], requiredSeconds: 20 });
+	});
+
+	it("leaves pages without a course outline without progress facts", () => {
+		expect(
+			factsOn(makeConfig({ navigationStyle: "scroll", totalPages: 2, pages: twoPages([]) })),
+		).toBeUndefined();
+		expect(
+			factsOn(makeConfig({ pages: twoPages([choice("only", "exact")]).slice(0, 1) })),
+		).toBeUndefined();
+	});
+
+	it("leaves Guided slides and utility pages without progress facts", async () => {
+		const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "page-progress-"));
+		try {
+			const pages = [
+				{
+					id: "page-a",
+					lessonId: "lesson-a",
+					title: "Intro",
+					blocks: readBlockSource("[Term]{Definition}").blocks,
+				},
+				{ id: "page-b", lessonId: "lesson-a", title: "Next", blocks: [] },
+			];
+			const resourceEntries = [
+				{
+					title: "Guide",
+					description: "Course guide",
+					url: "guide.pdf",
+					resourceType: "file" as const,
+				},
+			];
+			await generateHtmlPages(
+				makeConfig({ pages, totalPages: 2, resourceEntries }),
+				tmpDir,
+				testIslandAssets,
+			);
+			const read = (file: string) => fs.readFile(path.join(tmpDir, file), "utf-8");
+			const facts = async (file: string) => parseConfigFromHtml(await read(file)).pageProgress;
+			expect(await facts("intro.html")).toBeDefined();
+			expect(await read("glossary.html")).not.toContain("pageProgress");
+			expect(await read("resources.html")).not.toContain("pageProgress");
+
+			await fs.emptyDir(tmpDir);
+			await generateHtmlPages(makeConfig({ pages, totalPages: 2, moduleDeck: {} }), tmpDir, {
+				...testIslandAssets,
+				islandFilenames: { ...testIslandAssets.islandFilenames, deck: "island-deck.js" },
+			});
+			expect(await facts("intro.html")).toBeUndefined();
+		} finally {
+			await fs.remove(tmpDir);
+		}
 	});
 });
 
@@ -854,6 +911,8 @@ describe("generateHtmlPage", () => {
 
 		expect(render()).toContain('href="styles-lite.css"');
 		expect(render("assessment")).toContain('href="styles.css"');
+		expect(render("assessment")).toContain('id="praxity-config"');
+		expect(parseConfigFromHtml(render("assessment"))).not.toHaveProperty("pageProgress");
 	});
 
 	it("adds a whole-course duration estimate when none is supplied", () => {

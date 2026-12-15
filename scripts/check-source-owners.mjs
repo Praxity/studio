@@ -1435,14 +1435,14 @@ export function checkDormantChoiceImports(path, source, program) {
 				"choiceGroupSignature",
 				"prepareChoiceGroupSubmission",
 				"createChoiceDependencyView",
-				"hasSubmittedChoice",
+				"choiceAttemptedForCurrentContent",
 			].map((name) => [
 				name,
 				recoveryImports.has(name)
 					? [owner, recoveryConsumer]
 					: name === "createChoiceDependencyView"
 						? [owner, host]
-						: name === "hasSubmittedChoice" || name === "choiceDependencyStatus"
+						: name === "choiceAttemptedForCurrentContent"
 							? [owner, "packages/shared-blocks/src/page-progress.ts"]
 							: [owner],
 			]),
