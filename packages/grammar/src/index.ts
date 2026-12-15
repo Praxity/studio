@@ -44,7 +44,12 @@ export {
 	typographyToCssVariables,
 } from "./font-catalog.ts";
 export type { FrontmatterResult } from "./frontmatter.ts";
-export { findFrontmatterEndOffset, parseFrontmatter, serializeFrontmatter } from "./frontmatter.ts";
+export {
+	findFrontmatterEndOffset,
+	findFrontmatterRange,
+	parseFrontmatter,
+	serializeFrontmatter,
+} from "./frontmatter.ts";
 export {
 	findLineEnding,
 	normalizeLineEndings,
