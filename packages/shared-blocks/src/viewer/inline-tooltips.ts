@@ -230,7 +230,7 @@ export function initInlineTooltips(
 		if (!el.querySelector(":scope > .praxity-definition-cue")) {
 			const cue = document.createElement("span");
 			cue.className = "praxity-sr-only praxity-definition-cue";
-			cue.textContent = ` ${definitionCue}`;
+			cue.textContent = `\u00a0${definitionCue}`;
 			el.appendChild(cue);
 		}
 		if (!el.matches("a[href],button,input,select,textarea,summary")) {

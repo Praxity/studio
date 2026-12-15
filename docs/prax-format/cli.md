@@ -1234,6 +1234,60 @@ Media-only replacements and appearance/disappearance of referenced files change 
 revision. Unreferenced assets and remote contents are excluded, as is the published
 artifact. Do not modify files during inspection; concurrent edits are unsupported.
 
+## Check published design
+
+```sh
+praxity inspect <course> --design [--json] [--lang en|fr]
+```
+
+`inspect --design` compares saved colours, fonts and palette settings with the
+defaults generated for HTML and SCORM. For colour mode and motion, it shows only
+the generated defaults. It reads the project without changing it and
+makes no network requests. Text output and warning messages follow `--lang`, whatever
+the lessons' language. `--json` prints one object with schema
+`praxity-inspect-design/0`. The other `inspect` modes are unchanged.
+
+Saved settings come from `course.yaml` and the course's first lesson, with each value
+as written in its file. The first lesson is the first file in the `course.yaml`
+`lessons` list, or the first `.prax` file by name when there is no list. If both files
+set the same key, the first lesson takes precedence. For the palette, colours and
+fonts it compares, the report lists both saved values. To check for conflicting
+colour mode or motion settings, open both files.
+Each compared setting has `path`, `value`, `file` and `differs`, which is `true` when the saved value
+isn't the generated value. Colours are compared as colours, so `#abc` matches a
+generated `#aabbcc` and an `oklch()` value matches the same colour in hex. A match
+means the values agree. It doesn't establish which setting produced the result.
+
+The report covers:
+
+- `sources`: `course.yaml`, plus the first lesson when its frontmatter sets `design`.
+- `palette`: the `generated` palette and the `saved` `design.palette` values.
+- `colorMode`: the generated colour mode.
+- `colors`: one entry for each role (background, text, accent, success, warning and
+  error) in each generated mode (light, dark, or both for `colorMode: auto`). It gives
+  the `generated` hex and the `saved` keys for that role and mode, such as
+  `colorBackground` and `colorBackgroundLight` for the light background. An empty
+  `saved` list means neither file sets a key for it.
+- `sharedAccent`: the generated button background and text, focus outline, link,
+  secondary and tertiary colours in each mode.
+- `noEffect`: saved `colorButtonBackground`, `colorButtonText`, `colorSecondary` and
+  `colorTertiary`, which don't change published output.
+- `typography`: the generated pairing with its primary body and heading fonts, and the
+  saved `typography.pairing`, `typography.body.fontFamily` and
+  `typography.headings.fontFamily`. A saved font list is compared by its first font.
+- `motion`: the generated `motionEntrance`, `motionStagger` and `slideTransition`.
+  Static HTML pages omit entrance and stagger effects. See [Animation](reference/frontmatter-design.md#animation).
+- `customCss`: the file whose `design.customCss` exports add after the theme values.
+  It can override them; the report doesn't apply it.
+- `pageStyles`: lessons that define named styles. These can change backgrounds and
+  layout in Slides and Guided slides. Ordinary pages don't use them.
+- `notPublished`: palette, colour, font, motion and custom CSS settings in later
+  lessons, which exports don't apply.
+- `warnings`: the design warnings for `course.yaml` and the first lesson, such as
+  ignored font and `borderRadius` settings.
+
+Without `course.yaml` or a readable lesson, the command refuses with exit code 1.
+
 ## Retained editor drafts
 
 `praxity recovery list <course>` includes durable drafts from the retired editor. `praxity recovery export-drafts <course> <new-directory>` writes each draft's exact text as `draft-1.txt`, `draft-2.txt`, and so on. Its JSON result maps each output name to the stored draft ID and source file. The destination must be new and outside project metadata and recovery storage. Drafts and saved source remain unchanged, including orphaned drafts whose lesson no longer exists.
