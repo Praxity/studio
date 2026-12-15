@@ -6,7 +6,11 @@ import {
 } from "@praxity/content-model";
 import { escapeHtml } from "@praxity/content-model/constants";
 import { parseInlineMarkdown } from "@praxity/content-model/inline-markdown";
-import { inlineParagraph, renderInlineTree } from "@praxity/content-model/inline-tree";
+import {
+	type InlineInteractivity,
+	inlineParagraph,
+	renderInlineTree,
+} from "@praxity/content-model/inline-tree";
 import type {
 	BlockType,
 	HighlightData,
@@ -98,7 +102,7 @@ const inlineTree = (raw: string) => {
 	placeholders(tree.children);
 	return tree;
 };
-const inline = (raw: string, interactive = true) =>
+const inline = (raw: string, interactive: InlineInteractivity = true) =>
 	renderInlineTree(inlineTree(raw), { interactive });
 
 const inlineHtmlFields = (fields: Record<string, unknown>) => ({
@@ -205,6 +209,10 @@ export function toBlocks(
 		inline(raw, false) === inline(decoded, false)
 			? {}
 			: { _inline: { [field]: inline(raw, false) } };
+	const checklistText = (raw: string, decoded: string) => {
+		const html = inline(raw, "links");
+		return raw === decoded && html === escapeHtml(decoded) ? {} : { _inline: { text: html } };
+	};
 	const paragraphTrees = (raw: string) =>
 		displayText(raw)
 			.split(/\n\s*\n/)
@@ -950,8 +958,7 @@ export function toBlocks(
 								id: id(task),
 								text: plainParagraphs(value(task)).join(" "),
 								...(task.checked ? { checked: true } : {}),
-								...prepared(
-									"text",
+								...checklistText(
 									plainParagraphs(text(task)).join(" "),
 									plainParagraphs(value(task)).join(" "),
 								),
