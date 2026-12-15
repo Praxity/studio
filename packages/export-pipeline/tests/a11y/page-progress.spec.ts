@@ -1,0 +1,216 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createServer, type Server } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { expect, type Page, test } from "@playwright/test";
+import { readLesson, readSelfCheckContent } from "@praxity/grammar";
+import AdmZip from "adm-zip";
+import { compileCourse, deployCourse, selfCheckContentInput } from "../../src/build";
+
+test.skip(({ browserName }) => browserName === "webkit", "Chromium and Firefox cover this journey");
+
+const paragraphs = Array.from(
+	{ length: 40 },
+	(_, index) =>
+		`Step ${index + 1}: check the room booking, confirm the agenda and send the documents the group needs before the meeting starts.`,
+).join("\n\n");
+
+let folder: string, base: string, server: Server;
+
+test.beforeAll(async () => {
+	folder = await mkdtemp(join(tmpdir(), "page-progress-"));
+	const read = readLesson(`# Reading
+${paragraphs}
+
+::: choice Which step comes first? {scored points=10 attempts=2}
+( ) Send the documents
+(x) Book the room
+:::
+
+${paragraphs}
+
+# Short page
+
+One short paragraph.
+
+# Practice
+::: self-check Explain the agenda. {name=first required private=false}
+model: The agenda lists the topics in order.
+:: Order
+missed: Put the topics in order.
+:::
+::: rating Rate the meeting. {name=rating}
+1. Low
+2. High
+:::
+`);
+	if (read.hasErrors) throw new Error(JSON.stringify(read.errors));
+	const rating = read.blocks.find((block) => block.type === "rating");
+	if (!rating) throw new Error("Missing rating");
+	read.pages[2].blocks.push(
+		{
+			id: "revealed",
+			type: "text",
+			visible: false,
+			data: { content: "<p>Thanks for rating.</p>" },
+		},
+		{
+			id: "reveal-rule",
+			type: "logic",
+			data: {
+				conditions: {
+					operator: "and",
+					rules: [
+						{ source: `block:${rating.id}`, field: "ratingScore", comparison: "gte", value: 2 },
+					],
+				},
+				actions: [{ type: "show", target: "revealed" }],
+			},
+		},
+	);
+	const artifact = await compileCourse({
+		id: "page-progress",
+		title: "Meeting preparation",
+		sourceLocale: "en",
+		navigationStyle: "steps",
+		content: read.pages,
+		selfCheckContents: read.blocks
+			.filter((block) => block.type === "selfCheck")
+			.map((block) => selfCheckContentInput(block.id, readSelfCheckContent(read, block.id))),
+	});
+	try {
+		new AdmZip((await deployCourse(artifact, { format: "html" })).zip).extractAllTo(folder);
+	} finally {
+		await artifact.dispose();
+	}
+	server = createServer(async (request, response) => {
+		try {
+			const path = new URL(request.url ?? "/", "http://localhost").pathname.slice(1);
+			response.setHeader(
+				"Content-Type",
+				path.endsWith(".js") ? "text/javascript" : path.endsWith(".css") ? "text/css" : "text/html",
+			);
+			response.end(await readFile(join(folder, path)));
+		} catch {
+			response.writeHead(404).end();
+		}
+	});
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	base = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
+});
+
+test.afterAll(async () => {
+	await new Promise<void>((resolve) => server.close(() => resolve()));
+	await rm(folder, { recursive: true });
+});
+
+type ProgressRecord = { seconds: number; end: boolean; done: boolean };
+
+async function record(page: Page, slug: string): Promise<ProgressRecord | undefined> {
+	return page.evaluate(
+		(pageId) => {
+			const key = Object.keys(localStorage).find((name) => name.startsWith("praxity-progress:"));
+			return key ? JSON.parse(localStorage.getItem(key) ?? "{}")[pageId] : undefined;
+		},
+		await pageId(page, slug),
+	);
+}
+
+async function pageId(page: Page, slug: string): Promise<string> {
+	return page.evaluate(
+		(target) =>
+			document.querySelector<HTMLElement>(`a[data-page-slug="${target}"]`)?.dataset.pageId ?? "",
+		slug,
+	);
+}
+
+async function open(page: Page, slug: string) {
+	await page.goto(`${base}${slug}.html`);
+	await page.waitForFunction(() => document.documentElement.dataset.praxityIslandsReady === "true");
+}
+
+async function requiredSeconds(page: Page): Promise<number> {
+	return page.evaluate(
+		() =>
+			JSON.parse(document.getElementById("praxity-config")?.textContent ?? "{}").pageProgress
+				.requiredSeconds,
+	);
+}
+
+test("a wrong answer, the end of the page and the required time make the page done", async ({
+	page,
+}) => {
+	await page.clock.install();
+	await open(page, "reading");
+	const required = await requiredSeconds(page);
+	expect(required).toBeGreaterThan(20);
+	const question = page.locator('[data-island="assessment"]');
+	await expect(question).toHaveAttribute("data-hydrated", "");
+	await question.getByRole("radio", { name: "Send the documents" }).check();
+	await question.getByRole("button", { name: /^(Check|Submit)$/ }).click();
+	await page.clock.runFor(2_000);
+	expect(await record(page, "reading")).toMatchObject({ end: false, done: false });
+
+	await page.locator("[data-page-progress-end]").evaluate((sentinel) => {
+		const bar = document.getElementById("praxity-page-nav")?.getBoundingClientRect().height ?? 0;
+		window.scrollBy(0, sentinel.getBoundingClientRect().top - innerHeight + bar / 2);
+	});
+	await page.waitForTimeout(500);
+	await page.clock.runFor(2_000);
+	expect(await record(page, "reading")).toMatchObject({ end: false });
+
+	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+	await expect.poll(async () => (await record(page, "reading"))?.end).toBe(true);
+	await page.clock.runFor((required - 6) * 1000);
+	expect(await record(page, "reading")).toMatchObject({ end: true, done: false });
+	await page.clock.runFor(4_000);
+	await page.reload();
+	await page.waitForFunction(() => document.documentElement.dataset.praxityIslandsReady === "true");
+	expect(await record(page, "reading")).toMatchObject({ end: true, done: true });
+	expect((await record(page, "reading"))?.seconds).toBeGreaterThanOrEqual(required);
+});
+
+test("a short page reaches its end at once and hidden time does not count", async ({ page }) => {
+	await page.clock.install();
+	await open(page, "short-page");
+	await expect.poll(async () => (await record(page, "short-page"))?.end).toBe(true);
+	await page.evaluate(() => {
+		Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+		document.dispatchEvent(new Event("visibilitychange"));
+	});
+	await page.clock.runFor(60_000);
+	expect(await record(page, "short-page")).toMatchObject({ done: false });
+	expect((await record(page, "short-page"))?.seconds).toBeLessThanOrEqual(1);
+	await page.evaluate(() => {
+		Object.defineProperty(document, "visibilityState", {
+			configurable: true,
+			get: () => "visible",
+		});
+		document.dispatchEvent(new Event("visibilitychange"));
+	});
+	await page.clock.runFor(((await requiredSeconds(page)) + 2) * 1000);
+	expect(await record(page, "short-page")).toMatchObject({ end: true, done: true });
+});
+
+test("a page opened from disk with a required Self-check and a logic rule still settles", async ({
+	page,
+}) => {
+	const errors: string[] = [];
+	page.on("pageerror", (error) => errors.push(error.message));
+	const progressRequests: string[] = [];
+	page.on("request", (request) => {
+		if (request.url().includes("island-page-progress")) progressRequests.push(request.url());
+	});
+	await page.goto(pathToFileURL(join(folder, "practice.html")).href);
+	await page.waitForFunction(
+		() =>
+			document.documentElement.dataset.praxityIslandsReady === "true" &&
+			window.__praxitySelfCheckDocument?.consumers.settled() &&
+			window.__praxitySelfCheckSession?.session.startup() === "ready",
+	);
+	await page.locator("label.praxity-rating-option", { hasText: "High" }).click();
+	await expect(page.getByText("Thanks for rating.")).toBeVisible();
+	expect(progressRequests).toEqual([]);
+	expect(errors).toEqual([]);
+});

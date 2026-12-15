@@ -770,3 +770,34 @@ it("plans an options-only optional self-check gate in every dependent module", (
 		}).islands,
 	).toEqual(["deck", "selfCheck"]);
 });
+
+describe("page progress planning", () => {
+	const outlined: RuntimePlanningConfig = {
+		sourceLocale: "en",
+		navigationStyle: "steps",
+		totalPages: 2,
+	};
+
+	it("plans the progress island on content pages that show the course outline", () => {
+		expect(planPageRuntime(outlined, page(), true).islands).toEqual(["nav", "pageProgress"]);
+		expect(
+			planPageRuntime({ ...outlined, navigationStyle: "slides" }, page(), true).islands,
+		).toContain("pageProgress");
+	});
+
+	it("leaves utility pages, single pages, outline-free layouts and decks without it", () => {
+		for (const role of ["glossary", "resources"] as const)
+			expect(planPageRuntime(outlined, page(), true, role).islands).not.toContain("pageProgress");
+		expect(planPageRuntime({ ...outlined, totalPages: 1 }, page(), true).islands).not.toContain(
+			"pageProgress",
+		);
+		expect(
+			planPageRuntime({ ...outlined, navigationStyle: "scroll" }, page(), true).islands,
+		).not.toContain("pageProgress");
+		expect(planModuleRuntime(outlined, [page()], true).islands).not.toContain("pageProgress");
+	});
+
+	it("plans without it instead of refusing when the asset is missing", () => {
+		expect(planPageRuntime(outlined, page(), new Set(["nav"])).islands).toEqual(["nav"]);
+	});
+});

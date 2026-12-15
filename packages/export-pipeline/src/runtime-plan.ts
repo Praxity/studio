@@ -195,6 +195,21 @@ export interface RuntimePlanningConfig {
 	glossaryTerms?: unknown[];
 	resourceEntries?: unknown[];
 	sectionRhythm?: SectionRhythm;
+	totalPages?: number;
+}
+
+export type PageRole = "content" | "glossary" | "resources";
+
+export function showsCourseOutline(
+	nav: Partial<NavToggleValues>,
+	totalPages: number,
+	pageRole: PageRole,
+): boolean {
+	return (
+		(nav.navOutline === true || nav.navHamburgerMenu === true) &&
+		totalPages > 1 &&
+		pageRole === "content"
+	);
 }
 
 export function getPageNarrationSegments(
@@ -340,6 +355,7 @@ export function planPageRuntime(
 	config: RuntimePlanningConfig,
 	page: PraxityPage,
 	availableIslands: boolean | ReadonlySet<IslandName>,
+	pageRole: PageRole = "content",
 ): PageRuntimePlan {
 	page = { ...page, blocks: prepareInlineBlocks(page.blocks) };
 	const { pageNavToggles, effectiveLayoutArchetype } = resolvePageNavigation(config, page);
@@ -401,6 +417,12 @@ export function planPageRuntime(
 	) {
 		islands.add("nav");
 	}
+	if (
+		islands.has("nav") &&
+		showsCourseOutline(pageNavToggles, config.totalPages ?? 0, pageRole) &&
+		hasIslandAsset(availableIslands, "pageProgress")
+	)
+		islands.add("pageProgress");
 
 	if (islands.size === 0) return { mode: "static", islands: [], legacyReasons: [] };
 	const missingIslands = [...islands].filter((island) => !hasIslandAsset(availableIslands, island));
@@ -432,7 +454,8 @@ export function planModuleRuntime(
 		islands.add("selfCheck");
 	for (const page of pages) {
 		for (const island of planPageRuntime(config, page, availableIslands).islands) {
-			if (island !== "nav" && island !== "narration") islands.add(island);
+			if (island !== "nav" && island !== "narration" && island !== "pageProgress")
+				islands.add(island);
 		}
 	}
 	return {

@@ -170,6 +170,7 @@ import {
 	planModuleRuntime,
 	planPageRuntime,
 	resolvePageNavigation,
+	showsCourseOutline,
 } from "./runtime-plan.ts";
 import { sanitizeCss, sanitizeCssValue } from "./sanitize-css.ts";
 import { passMarkPercent } from "./scorm/tracking.ts";
@@ -1419,7 +1420,8 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 
 	const { pageNavToggles, effectiveLayoutArchetype } = resolvePageNavigation(config, page);
 	const plannedRuntime =
-		opts.runtimePlan ?? planPageRuntime(config, page, availableIslandNames(opts.islandAssets));
+		opts.runtimePlan ??
+		planPageRuntime(config, page, availableIslandNames(opts.islandAssets), pageRole);
 	const deckPresentation = plannedRuntime.presentation === "module-deck";
 	const suppressNav = deckPresentation || navArchetypeSuppressesNav(effectiveLayoutArchetype);
 	const slidesLayout = effectiveLayoutArchetype === "slides";
@@ -1590,10 +1592,7 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		pageDurationOverride === "show" ||
 		(pageDurationOverride !== "hide" && pageNavToggles.navReadingTime === true);
 	const displayedReadingTimeMinutes = showPageDuration ? readingTimeMinutes : 0;
-	const durationInCourseOutline =
-		(pageNavToggles.navOutline === true || pageNavToggles.navHamburgerMenu === true) &&
-		totalPages > 1 &&
-		pageRole === "content";
+	const durationInCourseOutline = showsCourseOutline(pageNavToggles, totalPages, pageRole);
 	const standaloneProgressDots =
 		nativeNav &&
 		pageRole === "content" &&
@@ -1634,8 +1633,6 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 					requiredSeconds: requiredSeconds(readingTimeMinutes),
 				}
 			: undefined;
-	if (pageProgress && nativeNav && opts.islandAssets?.islandFilenames.pageProgress)
-		islandsNeeded.add("pageProgress");
 	const configJson = JSON.stringify({
 		...publishedChoiceFacts,
 		deckPages: opts.deckPages,
@@ -2780,7 +2777,7 @@ export function renderHtmlDocument(
 				stylesheetFilename,
 				liteStylesheetFilename,
 				usedStylesheets,
-				runtimePlan: planPageRuntime(config, glossaryPage, availableIslands),
+				runtimePlan: planPageRuntime(config, glossaryPage, availableIslands, "glossary"),
 				overrideBodyHtml: glossaryBody,
 			});
 			return glossaryHtml;
@@ -2835,7 +2832,7 @@ export function renderHtmlDocument(
 				stylesheetFilename,
 				liteStylesheetFilename,
 				usedStylesheets,
-				runtimePlan: planPageRuntime(config, resourcesPage, availableIslands),
+				runtimePlan: planPageRuntime(config, resourcesPage, availableIslands, "resources"),
 				overrideBodyHtml: resourcesBody,
 			});
 			return resourcesHtml;
