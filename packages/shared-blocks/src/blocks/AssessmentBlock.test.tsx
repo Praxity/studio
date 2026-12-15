@@ -843,7 +843,16 @@ describe("reveal answers across assessment types", () => {
 				<PreviewAssessmentBlock data={data} blockId="matching" />
 			</Wrapper>,
 		);
+		const reports: unknown[] = [];
+		document.addEventListener(
+			"praxity:assessment-response",
+			(event) => reports.push((event as CustomEvent).detail),
+			{ once: true },
+		);
 		fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+		expect(reports).toMatchObject([
+			{ responseText: '{"a":"Control","b":"Wrong"}', matchingTargets: [1, 3] },
+		]);
 		expect(
 			Array.from(
 				container.querySelectorAll("[data-assessment-correct-answers] li"),

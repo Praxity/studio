@@ -42058,7 +42058,7 @@ exports[`scorm2004 LMS write log on unchanged content > deck: group objective 1`
     [
       "set",
       "cmi.interactions.0.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -42299,7 +42299,7 @@ exports[`scorm2004 LMS write log on unchanged content > deck: group objective 1`
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -42593,7 +42593,7 @@ exports[`scorm2004 LMS write log on unchanged content > deck: group objective 1`
     [
       "set",
       "cmi.interactions.3.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -42834,7 +42834,7 @@ exports[`scorm2004 LMS write log on unchanged content > deck: group objective 1`
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -43070,7 +43070,7 @@ exports[`scorm2004 LMS write log on unchanged content > deck: group objective 1`
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -44224,7 +44224,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: End 1`] = `
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -44506,7 +44506,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: End 1`] = `
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -44846,7 +44846,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: End 1`] = `
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -45133,7 +45133,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: End 1`] = `
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -45508,7 +45508,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: Finish 1`] =
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -45790,7 +45790,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: Finish 1`] =
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -46130,7 +46130,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: Finish 1`] =
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -46417,7 +46417,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: Finish 1`] =
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -46746,7 +46746,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: answer 1`] =
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -46907,7 +46907,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: answer 1`] =
     [
       "set",
       "cmi.interactions.4.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -47141,7 +47141,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: answer 1`] =
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -47402,7 +47402,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: answer 1`] =
     [
       "set",
       "cmi.interactions.5.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -47563,7 +47563,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: answer 1`] =
     [
       "set",
       "cmi.interactions.7.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -47797,7 +47797,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: answer 1`] =
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -48096,7 +48096,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: answer 1`] =
     [
       "set",
       "cmi.interactions.6.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -48257,7 +48257,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: answer 1`] =
     [
       "set",
       "cmi.interactions.8.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -48491,7 +48491,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: answer 1`] =
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -48752,7 +48752,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: answer 1`] =
     [
       "set",
       "cmi.interactions.5.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -48913,7 +48913,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: answer 1`] =
     [
       "set",
       "cmi.interactions.7.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -49147,7 +49147,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: answer 1`] =
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -49418,7 +49418,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: answer 1`] =
     [
       "set",
       "cmi.interactions.5.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -49579,7 +49579,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: answer 1`] =
     [
       "set",
       "cmi.interactions.7.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -49734,7 +49734,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: group object
     [
       "set",
       "cmi.interactions.0.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -49973,7 +49973,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: group object
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -50098,7 +50098,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: group object
     [
       "set",
       "cmi.interactions.3.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -50337,7 +50337,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: group object
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -50520,7 +50520,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: group object
     [
       "set",
       "cmi.interactions.4.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -50759,7 +50759,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: group object
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -50884,7 +50884,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: group object
     [
       "set",
       "cmi.interactions.3.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -51123,7 +51123,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: group object
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -51253,7 +51253,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: group object
     [
       "set",
       "cmi.interactions.3.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -51565,7 +51565,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: termination 
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -51847,7 +51847,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: termination 
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -52187,7 +52187,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: termination 
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -52469,7 +52469,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: termination 
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -52839,7 +52839,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: End 1`] = 
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -53121,7 +53121,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: End 1`] = 
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -53461,7 +53461,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: End 1`] = 
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -53748,7 +53748,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: End 1`] = 
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -54123,7 +54123,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: Finish 1`]
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -54405,7 +54405,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: Finish 1`]
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -54745,7 +54745,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: Finish 1`]
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -55032,7 +55032,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: Finish 1`]
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -55361,7 +55361,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: answer 1`]
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -55522,7 +55522,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: answer 1`]
     [
       "set",
       "cmi.interactions.4.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -55756,7 +55756,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: answer 1`]
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -56017,7 +56017,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: answer 1`]
     [
       "set",
       "cmi.interactions.5.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -56178,7 +56178,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: answer 1`]
     [
       "set",
       "cmi.interactions.7.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -56412,7 +56412,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: answer 1`]
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -56711,7 +56711,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: answer 1`]
     [
       "set",
       "cmi.interactions.6.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -56872,7 +56872,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: answer 1`]
     [
       "set",
       "cmi.interactions.8.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -57106,7 +57106,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: answer 1`]
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -57367,7 +57367,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: answer 1`]
     [
       "set",
       "cmi.interactions.5.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -57528,7 +57528,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: answer 1`]
     [
       "set",
       "cmi.interactions.7.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -57762,7 +57762,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: answer 1`]
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -58033,7 +58033,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: answer 1`]
     [
       "set",
       "cmi.interactions.5.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -58194,7 +58194,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: answer 1`]
     [
       "set",
       "cmi.interactions.7.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -58349,7 +58349,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: group obje
     [
       "set",
       "cmi.interactions.0.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -58588,7 +58588,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: group obje
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -58713,7 +58713,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: group obje
     [
       "set",
       "cmi.interactions.3.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -58952,7 +58952,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: group obje
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -59135,7 +59135,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: group obje
     [
       "set",
       "cmi.interactions.4.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -59374,7 +59374,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: group obje
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -59499,7 +59499,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: group obje
     [
       "set",
       "cmi.interactions.3.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -59738,7 +59738,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: group obje
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -59868,7 +59868,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: group obje
     [
       "set",
       "cmi.interactions.3.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -60180,7 +60180,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: terminatio
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -60462,7 +60462,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: terminatio
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -60802,7 +60802,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: terminatio
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -61084,7 +61084,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: terminatio
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -65408,7 +65408,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: group objecti
     [
       "set",
       "cmi.interactions.0.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -65674,7 +65674,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: group objecti
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -66043,7 +66043,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: group objecti
     [
       "set",
       "cmi.interactions.3.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -66334,7 +66334,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: group objecti
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -66625,7 +66625,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: group objecti
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -71228,7 +71228,7 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: group object
     [
       "set",
       "cmi.interactions.0.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -71469,7 +71469,7 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: group object
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -71768,7 +71768,7 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: group object
     [
       "set",
       "cmi.interactions.3.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -72009,7 +72009,7 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: group object
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -72250,7 +72250,7 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: group object
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -77768,7 +77768,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: group objective 1`
     [
       "set",
       "cmi.interactions.0.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -78089,7 +78089,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: group objective 1`
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -78493,7 +78493,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: group objective 1`
     [
       "set",
       "cmi.interactions.3.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -78814,7 +78814,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: group objective 1`
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -79135,7 +79135,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: group objective 1`
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -83794,7 +83794,7 @@ exports[`scorm2004 LMS write log on unchanged content > tracker: group objective
     [
       "set",
       "cmi.interactions.0.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -84025,7 +84025,7 @@ exports[`scorm2004 LMS write log on unchanged content > tracker: group objective
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -84309,7 +84309,7 @@ exports[`scorm2004 LMS write log on unchanged content > tracker: group objective
     [
       "set",
       "cmi.interactions.3.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -84540,7 +84540,7 @@ exports[`scorm2004 LMS write log on unchanged content > tracker: group objective
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",
@@ -84771,7 +84771,7 @@ exports[`scorm2004 LMS write log on unchanged content > tracker: group objective
     [
       "set",
       "cmi.interactions.2.type",
-      "choice"
+      "other"
     ],
     [
       "set",

@@ -50,10 +50,16 @@ function languageFromArgs(args: string[]): Language {
 	return args[args.indexOf("--lang") + 1] === "fr" ? "fr" : "en";
 }
 
+interface RefusalMessage {
+	key: keyof (typeof messages)[Language];
+	params: Record<string, string | number>;
+	candidates?: PageSelectionRefusal["candidates"];
+}
+
 class EditRefusal extends Error {
 	constructor(
 		readonly code: OperationRefusalCode | "failed",
-		readonly pageSelection?: PageSelectionRefusal,
+		readonly pageSelection?: RefusalMessage,
 	) {
 		super(code);
 	}
@@ -95,6 +101,164 @@ export async function runInspectBlocksCli(args: string[]): Promise<CliExecution>
 		};
 	} catch (error) {
 		return failure(error, language, true, messages[language].inspectUsage);
+	}
+}
+
+export async function runInspectReportingCli(args: string[]): Promise<CliExecution> {
+	const language = languageFromArgs(args);
+	const text = messages[language];
+	const json = args.includes("--json");
+	try {
+		const options = new Map<string, string>();
+		for (let i = 3; i < args.length; i++) {
+			const key = args[i];
+			if (options.has(key)) invalid();
+			if (key === "--json") {
+				options.set(key, "");
+				continue;
+			}
+			if (!["--at", "--line", "--page", "--block", "--find", "--option", "--lang"].includes(key))
+				invalid();
+			const value = args[++i];
+			if (value === undefined || value.startsWith("--")) invalid();
+			options.set(key, value);
+		}
+		if (
+			!args[1] ||
+			args[1].startsWith("-") ||
+			["--at", "--line", "--page", "--find"].filter((key) => options.has(key)).length !== 1 ||
+			options.has("--page") !== options.has("--block") ||
+			![undefined, "en", "fr"].includes(options.get("--lang"))
+		)
+			invalid();
+		const { DONT_KNOW } = await import("@praxity/shared-blocks/assessment-choice");
+		const requested = options.get("--option");
+		if (
+			requested !== undefined &&
+			requested !== DONT_KNOW &&
+			!(/^[1-9]\d*$/u.test(requested) && Number.isSafeInteger(Number(requested)))
+		)
+			invalid();
+		const option =
+			requested === undefined ? undefined : requested === DONT_KNOW ? DONT_KNOW : Number(requested);
+		const { readCourseInventory, selectPageBlocks, PageSelectionRefusal } = await import(
+			"./operations/block-inspection"
+		);
+		const inventory = await readCourseInventory(resolve(args[1]));
+		const selected = selectBlock(inventory, options, selectPageBlocks, PageSelectionRefusal);
+		if (selected.slug === null)
+			throw new EditRefusal("not-allowed", { key: "reportingUnpublished", params: {} });
+		const lesson = inventory.lessons.get(selected.file);
+		if (!lesson) throw new EditRefusal("orphaned");
+		const [{ xapiChoiceExample }, { resolveDesignSettings }, { moduleDeckOptions }] =
+			await Promise.all([
+				import("@praxity/export-pipeline/xapi-choice-example"),
+				import("../shared/settings-inheritance"),
+				import("../shared/module-deck"),
+			]);
+		const example = xapiChoiceExample({
+			pages: lesson.pages,
+			blockId: selected.nodeId,
+			locale: resolveDesignSettings(null, inventory.manifest, lesson.frontmatter).locale,
+			moduleDeck: moduleDeckOptions(
+				inventory.manifest.moduleDeck,
+				lesson.blocks,
+				lesson.frontmatter,
+			),
+			courseId: inventory.courseId,
+			option,
+			actor: { name: text.reportingActor, mbox: "mailto:learner@example.invalid" },
+			statementId: "00000000-0000-4000-8000-000000000000",
+			timestamp: "2026-01-01T09:00:00.000Z",
+		});
+		if (example.status === "unsupported")
+			throw new EditRefusal("not-allowed", { key: "reportingUnsupported", params: {} });
+		if (example.status === "missing-option")
+			throw new EditRefusal("invalid-args", {
+				key: option === DONT_KNOW ? "reportingDontKnow" : "reportingOption",
+				params: { count: example.optionCount },
+			});
+		const block = {
+			address: selected.address,
+			nodeId: selected.nodeId,
+			file: selected.file,
+			pageNumber: selected.pageNumber,
+			blockNumber: selected.blockNumber,
+		};
+		const base = {
+			schema: "praxity-inspect-reporting/1",
+			ok: true,
+			simulation: true,
+			format: "xapi",
+			experimental: true,
+			courseIdentity: inventory.storedCourseId === inventory.courseId ? "saved" : "provisional",
+			interactionIdentity:
+				selected.target.ref.kind === "node" && selected.target.ref.nodeId !== null
+					? "saved"
+					: "provisional",
+			block,
+		};
+		if (example.status === "private") {
+			const explanations = { simulation: text.reportingSimulation, device: text.reportingPrivate };
+			return {
+				exitCode: editExitCodes.ok,
+				stdout: json
+					? `${JSON.stringify({ ...base, reporting: "device-only", reason: "private-choice", answer: null, statement: null, explanations })}\n`
+					: `${explanations.simulation}\n${explanations.device}\n`,
+				stderr: "",
+			};
+		}
+		const result = {
+			correct: text.reportingCorrect,
+			incorrect: text.reportingIncorrect,
+			"dont-know":
+				example.statement.result?.score === undefined
+					? text.reportingDontKnowUngraded
+					: text.reportingDontKnowResult,
+			"no-correct-answer": text.reportingNoCorrectAnswer,
+		}[example.result];
+		const explanations = {
+			...(base.courseIdentity === "provisional"
+				? { identity: text.reportingTransient }
+				: base.interactionIdentity === "provisional"
+					? { identity: text.reportingTransientQuestion }
+					: {}),
+			simulation: text.reportingSimulation,
+			answer: (option === undefined
+				? text.reportingFirstOption
+				: option === DONT_KNOW
+					? text.reportingSelectedDontKnow
+					: text.reportingSelected
+			).replace(
+				/\{(option|label|result)\}/gu,
+				(_match, key: "option" | "label" | "result") =>
+					({ option: String(example.option), label: example.label, result })[key],
+			),
+			device: text.reportingDevice,
+			withActor: text.reportingWithActor,
+			withoutActor: text.reportingWithoutActor,
+		};
+		const { identity, simulation, answer, device, withActor, withoutActor } = explanations;
+		return {
+			exitCode: editExitCodes.ok,
+			stdout: json
+				? `${JSON.stringify({
+						...base,
+						reporting: "xapi",
+						answer: {
+							source: option === undefined ? "first-option" : "selected",
+							option: example.option,
+							label: example.label,
+							result: example.result,
+						},
+						statement: example.statement,
+						explanations,
+					})}\n`
+				: `${[identity, simulation, answer, device, withActor, JSON.stringify(example.statement, null, 2), withoutActor].filter(Boolean).join("\n")}\n`,
+			stderr: "",
+		};
+	} catch (error) {
+		return failure(error, language, json, text.reportingUsage);
 	}
 }
 
@@ -199,43 +363,7 @@ export async function runEditCli(args: string[]): Promise<CliExecution> {
 				? await service.canvasTextResolve(request)
 				: await service.canvasTextApply(request);
 		} else {
-			let candidates = inventory.blocks;
-			if (options.has("--at"))
-				candidates = candidates.filter(
-					(b) => b.address === options.get("--at") || b.nodeId === options.get("--at"),
-				);
-			if (options.has("--find")) {
-				const text = options.get("--find") ?? "";
-				if (!text) invalid();
-				candidates = candidates.filter((b) => b.kind !== "page" && b.source.includes(text));
-			}
-			if (options.has("--line")) {
-				const match = /^(.+):(\d+)(?:-(\d+))?$/u.exec(options.get("--line") ?? "");
-				if (!match) invalid();
-				const start = Number(match[2]);
-				const end = Number(match[3] ?? match[2]);
-				if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 1 || end < start)
-					invalid();
-				candidates = candidates.filter(
-					(b) => b.file === match[1] && b.startLine <= start && b.endLine >= end,
-				);
-				const depth = Math.max(...candidates.map((b) => b.path.length));
-				candidates = candidates.filter((b) => b.path.length === depth);
-			}
-			if (options.has("--page")) {
-				const page = options.get("--page") ?? "";
-				const block = options.get("--block") ?? "";
-				if (!/^[1-9]\d*$/u.test(block) || !Number.isSafeInteger(Number(block))) invalid();
-				try {
-					candidates = selectPageBlocks(inventory, page, Number(block));
-				} catch (error) {
-					if (error instanceof PageSelectionRefusal) throw new EditRefusal(error.code, error);
-					throw error;
-				}
-			}
-			if (!candidates.length) throw new EditRefusal("orphaned");
-			if (candidates.length !== 1) throw new EditRefusal("ambiguous");
-			const selected = candidates[0];
+			const selected = selectBlock(inventory, options, selectPageBlocks, PageSelectionRefusal);
 			const request = {
 				transactionId: randomUUID(),
 				operation: args[2],
@@ -285,6 +413,53 @@ export async function runEditCli(args: string[]): Promise<CliExecution> {
 	} catch (error) {
 		return failure(error, language, json);
 	}
+}
+
+type BlockInspection = typeof import("./operations/block-inspection");
+
+function selectBlock(
+	inventory: Awaited<ReturnType<BlockInspection["readBlockInventory"]>>,
+	options: ReadonlyMap<string, string>,
+	selectPageBlocks: BlockInspection["selectPageBlocks"],
+	PageSelectionRefusal: BlockInspection["PageSelectionRefusal"],
+) {
+	let candidates = inventory.blocks;
+	if (options.has("--at"))
+		candidates = candidates.filter(
+			(b) => b.address === options.get("--at") || b.nodeId === options.get("--at"),
+		);
+	if (options.has("--find")) {
+		const text = options.get("--find") ?? "";
+		if (!text) invalid();
+		candidates = candidates.filter((b) => b.kind !== "page" && b.source.includes(text));
+	}
+	if (options.has("--line")) {
+		const match = /^(.+):(\d+)(?:-(\d+))?$/u.exec(options.get("--line") ?? "");
+		if (!match) invalid();
+		const start = Number(match[2]);
+		const end = Number(match[3] ?? match[2]);
+		if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 1 || end < start)
+			invalid();
+		candidates = candidates.filter(
+			(b) => b.file === match[1] && b.startLine <= start && b.endLine >= end,
+		);
+		const depth = Math.max(...candidates.map((b) => b.path.length));
+		candidates = candidates.filter((b) => b.path.length === depth);
+	}
+	if (options.has("--page")) {
+		const page = options.get("--page") ?? "";
+		const block = options.get("--block") ?? "";
+		if (!/^[1-9]\d*$/u.test(block) || !Number.isSafeInteger(Number(block))) invalid();
+		try {
+			candidates = selectPageBlocks(inventory, page, Number(block));
+		} catch (error) {
+			if (error instanceof PageSelectionRefusal) throw new EditRefusal(error.code, error);
+			throw error;
+		}
+	}
+	if (!candidates.length) throw new EditRefusal("orphaned");
+	if (candidates.length !== 1) throw new EditRefusal("ambiguous");
+	return candidates[0];
 }
 
 function failure(

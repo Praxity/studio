@@ -13,6 +13,7 @@
 		"./i18n/assessment-labels": "./src/i18n/assessment-labels.ts",
 		"./assessment-choice": "./src/assessment-choice.ts",
 		"./assessment-content": "./src/assessment-content.ts",
+		"./assessment-response": "./src/assessment-response.ts",
 		"./journal": "./src/journal.ts",
 		"./scene-header": "./src/scene-header.tsx",
 		"./dialogue-turns": "./src/dialogue-turns.ts",

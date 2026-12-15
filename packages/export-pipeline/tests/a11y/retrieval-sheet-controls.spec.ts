@@ -276,7 +276,7 @@ test("sheet print scopes the sheet, opens both sides, and leaves ordinary print 
 	await page.getByRole("button", { name: "Print the sheet" }).click();
 	await page.emulateMedia({ media: "print" });
 	await expect(page.locator("[data-retrieval-side]:visible")).toHaveCount(2);
-	await expect(page.getByRole("heading", { name: "Course complete", exact: true })).toBeHidden();
+	await expect(page.locator("#praxity-completion-heading")).toBeHidden();
 	await expect(page.getByRole("button", { name: "Print the sheet" })).toBeHidden();
 	await page.emulateMedia({ media: "screen" });
 	await expect(page.getByRole("tab", { name: "Back", exact: true })).toHaveAttribute(
@@ -286,6 +286,6 @@ test("sheet print scopes the sheet, opens both sides, and leaves ordinary print 
 	await expect(page.locator("[data-retrieval-side=front]")).toBeHidden();
 	await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
 	await page.emulateMedia({ media: "print" });
-	await expect(page.getByRole("heading", { name: "Course complete", exact: true })).toBeVisible();
+	await expect(page.locator("#praxity-completion-heading")).toBeVisible();
 	await expect(page.locator("[data-retrieval-side]:visible")).toHaveCount(2);
 });

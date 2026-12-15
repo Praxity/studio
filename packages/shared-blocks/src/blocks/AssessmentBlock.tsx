@@ -37,6 +37,7 @@ import {
 	prepareAssessmentDescriptionHtml,
 	prepareAssessmentOptionHtml,
 } from "../assessment-content";
+import { assessmentResponseDetail, assessmentSubmissionOutcome } from "../assessment-response";
 import { reportLearnerBlockResponse } from "../learner-block-response";
 import { dispatchSelfCheckEvent, selfCheckEpochTicket } from "../self-check-consumers";
 import { preservePrintFocus } from "../viewer/print-focus-return";
@@ -661,6 +662,17 @@ function ChoicePreview({
 	);
 }
 
+function matchingOptions(
+	pairs: MatchingResponse["pairs"],
+	distractors: MatchingResponse["distractors"],
+) {
+	const options = pairs.map((pair) => pair.correctMatch).filter(Boolean);
+	const extra = Array.isArray(distractors)
+		? distractors.filter((value): value is string => typeof value === "string")
+		: [];
+	return [...new Set([...options, ...extra])];
+}
+
 function MatchingPreview({
 	blockId,
 	response,
@@ -706,11 +718,7 @@ function MatchingPreview({
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: intentional — shuffle once per mount
 	const matchOptions = useMemo(() => {
-		const options = rawPairs.map((p) => p.correctMatch).filter(Boolean);
-		const distractors = Array.isArray(response.distractors)
-			? response.distractors.filter((value): value is string => typeof value === "string")
-			: [];
-		const deduped = [...new Set([...options, ...distractors])];
+		const deduped = matchingOptions(rawPairs, response.distractors);
 		const ordered = shuffle ? shuffleArray(deduped) : deduped;
 		return ordered;
 	}, [shuffle, rawPairs.length, response.distractors?.length]);
@@ -2350,13 +2358,17 @@ export function PreviewAssessmentBlock({
 			}
 
 			setIsCorrectAnswer(isCorrect);
-			submittedCorrect = isCorrect;
+			({ correct: submittedCorrect, score: submittedScore } = assessmentSubmissionOutcome({
+				isCorrect,
+				unknown: unknownAnswer,
+				graded: isGraded,
+				points: data.points ?? 100,
+			}));
 			card.setAttribute(
 				"data-result",
 				unknownAnswer ? "unknown" : isCorrect ? "correct" : "incorrect",
 			);
-			if (isGraded) {
-				submittedScore = isCorrect ? (data.points ?? 100) : 0;
+			if (submittedScore !== undefined) {
 				card.setAttribute("data-score", String(submittedScore));
 				card.setAttribute("data-passed", String(isCorrect));
 			}
@@ -2366,10 +2378,12 @@ export function PreviewAssessmentBlock({
 				if (!atomicSubmission) containerCtx?.onChildComplete(blockId);
 			}
 		} else {
-			if (unknownAnswer) {
-				submittedCorrect = false;
-				card.setAttribute("data-result", "unknown");
-			}
+			submittedCorrect = assessmentSubmissionOutcome({
+				unknown: unknownAnswer,
+				graded: isGraded,
+				points: data.points ?? 100,
+			}).correct;
+			if (unknownAnswer) card.setAttribute("data-result", "unknown");
 			card.setAttribute("data-completed", "true");
 			if (!atomicSubmission) containerCtx?.onChildComplete(blockId);
 		}
@@ -2397,30 +2411,34 @@ export function PreviewAssessmentBlock({
 			if (!current()) return;
 		}
 		if (responseText !== null && data.private !== true) {
+			let matchingTargets: number[] | undefined;
+			if (response?.type === "matching") {
+				const options = matchingOptions(response.pairs, response.distractors);
+				matchingTargets = response.pairs.map(
+					({ id }) => options.indexOf(matchingSelections[id] ?? "") + 1,
+				);
+			}
 			reportLearnerBlockResponse(
-				{
+				assessmentResponseDetail({
 					blockId,
 					responseText,
-					questionText: [
-						stemPlainText || reportTitle,
-						assessmentType === "textResponse" ? htmlToPlainText(descriptionHtml) : "",
-					]
-						.filter(Boolean)
-						.join(" ")
-						.replace(/\s+/gu, " ")
-						.trim(),
+					stemPlainText,
+					reportTitle,
+					descriptionHtml,
 					language: locale,
 					assessmentType,
-					...(choiceFacts ? { contentSignature: choiceFacts.signature } : {}),
+					contentSignature: choiceFacts?.signature,
 					choiceDefinition: choiceReport()?.choiceDefinition,
+					matchingTargets,
 					correct: submittedCorrect,
-					...(unknownAnswer ? { result: "neutral" } : {}),
-					submitted: true,
+					score: submittedScore,
+					unknown: unknownAnswer,
 					attemptsUsed: nextAttempt,
 					maxAttempts,
-					score: submittedScore,
-					maxScore: isGraded && canAutoScore ? (data.points ?? 100) : undefined,
-				},
+					graded: isGraded,
+					canAutoScore,
+					points: data.points ?? 100,
+				}),
 				{ document, provider, current },
 			);
 			if (!current()) return;

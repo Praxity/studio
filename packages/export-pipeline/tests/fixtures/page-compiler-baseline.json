@@ -35,13 +35,13 @@
 			"autoevaluation-rapide-2.html": "aa906f33edc3287b5364d0990c38e27dfc6325ccbbdb2f7a61b85feac24ad929",
 			"autoevaluation-rapide-3.html": "ed671f9e583866d7ca845e7d70ecdb19d8608e0ebc0f4c133aec4c4167802e41",
 			"autoevaluation-rapide.html": "ad5fbc8f7b049a056872f2e22f1cd419f9161ede4fc8815a7c5f736748140110",
-			"communiquez-vous-de-maniere-assertive.html": "f1dec4d15e8dcec82c597a18d44f3a3931ba54cbc3d33bbe4667f8f1383dc6f1",
-			"conversations-difficiles-au-travail.html": "802380b73f6de67446b80f7ddd33058c504bf840b85fcb2328c07e3c976acf44",
+			"communiquez-vous-de-maniere-assertive.html": "35c23ad45a92d32dc0be30a6525f0aa8547a4ea6b82bc2f4aa81098c45bc446d",
+			"conversations-difficiles-au-travail.html": "8213a98e076b57c0d9e29ae717e4290cc366777e415c2561eb2fb408da9c624e",
 			"des-trucs-pour-vous-affirmer.html": "1bad5ceee1ddc925fb52bf57841025c6be366a1154af3b85e0af288d15199e5a",
 			"deux-facons-d-exprimer-un-besoin.html": "2db59120d609577a6dcc84c3d9ec0bfe51218425715ac773ea8f5dfc5545bc88",
-			"etes-vous-pret-a-resoudre-un-conflit.html": "3f69e50d23eaa0dee70ada7e7942cbe80787f3eda141dc98ac21c34110954baa",
+			"etes-vous-pret-a-resoudre-un-conflit.html": "af249015e5a3937dcd1c48020829cf45d4bb3e465bdb56672d27cfff02316111",
 			"evitement-ou-temps-mort.html": "875a5b90be230630a1dcd2cc95233ef7f4227a1fb32f49d673b5e4029f0aa732",
-			"evitez-vous-les-quatre-cavaliers.html": "baa62f37f5b6ae1ad7135ef9b5e4567d53414833c16acd2e76f0d00f424729f6",
+			"evitez-vous-les-quatre-cavaliers.html": "7963665953a8ac3cad9fa5fbe7018951bbff9a004f3873f76e1c4d0c545d19e2",
 			"glossary.html": "865d1e2ce1c5cc2aefa0a73dfd740cdee3e1d98466ab2540a50d81c62b1a15c7",
 			"index.html": "eed9ef7edd98b40870e29ef38a4ea78099008dbb97291dc4dce28f6571947a51",
 			"la-technique-desc.html": "b3deba7def3a905a61b462892fb86970bf27ebe61724f4daf7ee97c7b7c5dc7c",
@@ -101,7 +101,7 @@
 		"documents": {
 			"index.html": "84944b2a9b76ae90f4b429a81c8975ac2f13c45d224bc7cd6623452798733a00",
 			"page-1.html": "ea424afb9478b8167be3d4fb97b940e55a9c02069007b0626d66633c535177e4",
-			"welcome.html": "52026637fe31bc3ab5958d6a941552134bcd960b2d9e60ed71b2d8f8b7b584ae"
+			"welcome.html": "07968e3fad972e5cece89fdc8d814ee6d7c199cbb695b1c4154cfbe5abe96efe"
 		}
 	},
 	"comprehensive": {
@@ -118,15 +118,15 @@
 			"comprehensive-0-319": "c08e4a4888610583df01d3264a2f94932c0a5ad863518fb75a7e4b0a308e3d11"
 		},
 		"documents": {
-			"assessment-blocks.html": "d84ec7973ccd1d78c6a7c5b295cb726bbb8a843841708f025086d215fe7fe962",
-			"assessment-groups.html": "3a2f064f8c61150f7cbaaaf708226cc4ccc1b473fc895732baad1ccca13981e1",
-			"complex-assessments.html": "059b483d58deec5d3061f59b90afd8141ccc62216ce80120b745a4022caf7724",
-			"container-blocks.html": "b1bc7df8fbf6a3569b093ad414cdaefaf6268733a800a0ae77a3439686f15056",
+			"assessment-blocks.html": "afe50c2ed87c8acb56cdacac2a7e5cc5be661d9105b9bbb81140bc553d70fb62",
+			"assessment-groups.html": "046ddf2748ed31196489483d9fdb50da6750a52c043ff97a9a2b29bb641e9dfe",
+			"complex-assessments.html": "f86faf5f084a6eb33dfb7c16e2fdd388c23a6273b9fc8b38c9fecf33d0986b2d",
+			"container-blocks.html": "f4716014066798d9c97c6741271fbbbc5d0c054a5ba10819a9210a96792f9e16",
 			"glossary.html": "acba3c9e96eeb28103899e7b086942d22b83ad02f0de17cd5cd4a301395968f5",
 			"index.html": "41cb9d2484d29f500ae1c7b02b6b573c5d9a9f0bfdaaad2d52250970c4a8500b",
-			"interactive-and-social-blocks.html": "d419bda849d02d99a8d7bef2e967fe1fd26d584275e37e190e7f0138890d6e45",
-			"layout-and-structure.html": "3a63b24fd3fd7a57ffa34b0e180ec8a38332f55cbc15e415f5a58e2156c6318b",
-			"media-and-embeds.html": "14c5a166a17c3e26f0c96a7790106656e85290fd1ac4aec31635374010d87043",
+			"interactive-and-social-blocks.html": "9a02aba3accc705d2fbd652a8b0a07d50033c7d472c4e98feac220b55e125dd4",
+			"layout-and-structure.html": "a5b3456ffcecd86f47d055d754249e3b6e0ba8d5f6c38a29c95b5eb14613fd7e",
+			"media-and-embeds.html": "fc147082791cbbfebdcdccadf9700e01a4aaad629651ff645cea5c07576ff126",
 			"page-1.html": "eabae03bfc5b33d86e5696bf05084d190de07bdf0f38ed88eeeb1b986060ee0e",
 			"page-10.html": "2a2456fc82de8f963970c0774aeb9e554a2bafeab64e2f6fc825f784aa45b105",
 			"page-2.html": "003014347855066861fd25b19164beb576e132eb3960280e80f33a6c3deb4a6d",
@@ -137,9 +137,9 @@
 			"page-7.html": "f76a3d7c04371dd2826d693842d4006f7a45d70533362c2936ecd998d47c245c",
 			"page-8.html": "a669824f6329df4af41bf3b37cc79199c631a5e9cee6dc301b3b3fa16b6aa573",
 			"page-9.html": "6433628fdcdb2450e5a9f98785f1391b42bb9eae341dfc6ac22573a626a09480",
-			"rich-content-and-typography.html": "1d5dd8d06afda157d8d9dcc750f4bc77b82fffe9edcacdf6d717a60f0e602866",
-			"summary.html": "12fc8f64e106853cbd082ad308d0491b462da7fb9c9e553c6b310b399c504163",
-			"variables-and-logic.html": "6c267934fd24a5d4099213817917fb8b86bdffa3fdf1522e5d48b62f668dabac"
+			"rich-content-and-typography.html": "3b4b80d4222e0908d6ce9daa6df12b5b24b10645adbdbaff18bf1dba0640a382",
+			"summary.html": "8f6c82fa661709548f9587c98a20d8da685410b0b6ff583af46fc726d62ae730",
+			"variables-and-logic.html": "5604891ec583b8111dde2de02dcd45db350cc602773cb46e3c3ef044b4f01c54"
 		}
 	}
 }

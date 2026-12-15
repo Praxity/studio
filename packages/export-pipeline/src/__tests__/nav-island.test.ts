@@ -213,6 +213,45 @@ describe("native navigation island", () => {
 		},
 	);
 
+	it.each([
+		["en", "incomplete", "End of course"],
+		["en", "unknown", "End of course"],
+		["en", "completed", "Course complete"],
+		["en", "failed", "Course complete"],
+		["fr", "incomplete", "Fin du cours"],
+		["fr", "passed", "Cours terminé"],
+	])("names the %s end page from the runtime's %s status", async (locale, status, expected) => {
+		document.body.insertAdjacentHTML(
+			"beforeend",
+			'<div id="praxity-course-meta" data-course-id="course-1"></div><section class="praxity-pages-completion"><h2 id="praxity-completion-heading">End of course</h2><p data-course-time></p><p data-course-score hidden></p></section>',
+		);
+		Object.assign(window, {
+			__praxityRuntime: { getCompletion: () => status },
+			__PRAXITY_STRINGS__: getStrings(locale),
+		});
+		await import("../../template/src/islands/island-nav");
+		document.dispatchEvent(new Event("DOMContentLoaded"));
+		expect(document.getElementById("praxity-completion-heading")?.textContent).toBe(expected);
+	});
+
+	it("renames the end page when an answer on it completes the course", async () => {
+		let status = "incomplete";
+		document.body.insertAdjacentHTML(
+			"beforeend",
+			'<div id="praxity-course-meta" data-course-id="course-1"></div><section class="praxity-pages-completion"><h2 id="praxity-completion-heading">End of course</h2><p data-course-time></p><p data-course-score hidden></p></section>',
+		);
+		Object.assign(window, {
+			__praxityRuntime: { getCompletion: () => status },
+			__PRAXITY_STRINGS__: getStrings("en"),
+		});
+		await import("../../template/src/islands/island-nav");
+		const heading = document.getElementById("praxity-completion-heading");
+		expect(heading?.textContent).toBe("End of course");
+		status = "completed";
+		document.dispatchEvent(new CustomEvent("praxity:block-interaction"));
+		expect(heading?.textContent).toBe("Course complete");
+	});
+
 	it("preserves focus and sidebar behavior without replacing SSR DOM", async () => {
 		sessionStorage.setItem("praxity:focus-page-content", "true");
 		const sidebar = document.getElementById("course-nav-sidebar");

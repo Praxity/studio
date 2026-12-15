@@ -11,7 +11,8 @@
 		"./glossary-page": "./src/glossary-page.ts",
 		"./html-pages": "./src/html-pages.ts",
 		"./scorm12-storage": "./src/scorm/scorm12-storage.ts",
-		"./generate-color-shades": "./src/generate-color-shades.ts"
+		"./generate-color-shades": "./src/generate-color-shades.ts",
+		"./xapi-choice-example": "./src/scorm/xapi-choice-example.ts"
 	},
 	"scripts": {
 		"test": "vitest run",

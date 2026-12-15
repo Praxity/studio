@@ -40,6 +40,7 @@ import {
 	COURSE_HOME_DECK_SLOT,
 	COURSE_HOME_LINK_SLOT,
 	DEFAULT_COURSE_HOME_URL,
+	resolveCourseHomeActions,
 } from "./course-home";
 import { buildExportCssBundle } from "./export-css.ts";
 import {
@@ -83,6 +84,8 @@ import {
 import { createZip } from "./zip.ts";
 
 export { buildSlugMap, pageSlug } from "@praxity/shared-blocks/viewer/page-slug";
+export { extractDesktopDesignFromFrontmatter } from "./desktop-design.ts";
+export { resolveCourseColorTokens } from "./html-gen.ts";
 export { DEPLOYED_ANSWER_KEY_SELECTOR } from "./patterns/choice/answer-key.ts";
 export { PracticeAdmissionError } from "./practice-admission.ts";
 export type { ExportFormat, Scorm2004Edition } from "./scorm/types.ts";
@@ -1295,7 +1298,7 @@ function withDeploymentHead(
 	);
 	if (courseHomeUrl === undefined) return deployed;
 	const escaped = escapeHtml(courseHomeUrl ?? DEFAULT_COURSE_HOME_URL);
-	return deployed
+	return resolveCourseHomeActions(deployed, courseHomeUrl === null ? null : escaped)
 		.replaceAll(COURSE_HOME_LINK_SLOT, () => `href="${escaped}"`)
 		.replaceAll(COURSE_HOME_DECK_SLOT, () =>
 			courseHomeUrl === null ? "" : ` data-praxity-course-home="${escaped}"`,

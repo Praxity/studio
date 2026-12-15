@@ -449,6 +449,28 @@ it("prepares a decorative completion icon and empty status label in graded Pages
 	}
 });
 
+it.each([
+	["en", undefined, "End of course", ["Review course"]],
+	["fr", undefined, "Fin du cours", ["Revoir le cours"]],
+	["en", "https://example.org/course/", "End of course", ["Review course", "Back to course"]],
+])(
+	"ends a %s Pages course with neutral wording and links that leave the end page, courseHomeUrl=%s",
+	(sourceLocale, courseHomeUrl, heading, actions) => {
+		const dom = new JSDOM(
+			renderPage({ sourceLocale, ...(courseHomeUrl ? { courseHomeUrl } : {}) }),
+		);
+		try {
+			const completion = dom.window.document.querySelector(".praxity-pages-completion");
+			expect(completion?.querySelector("#praxity-completion-heading")?.textContent).toBe(heading);
+			const links = [...(completion?.querySelectorAll("a") ?? [])];
+			expect(links.map((link) => link.textContent)).toEqual(actions);
+			expect(links[0]?.getAttribute("href")).toBe("page-1.html?praxity-resume=0");
+		} finally {
+			dom.window.close();
+		}
+	},
+);
+
 it("published grammar 4 transcripts retain baseline title suppression and assessment paragraphs", async () => {
 	let sequence = 0;
 	const id = () => `00000000-0000-4000-8000-${String(++sequence).padStart(12, "0")}`;
