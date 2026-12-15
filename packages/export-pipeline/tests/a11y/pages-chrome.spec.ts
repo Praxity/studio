@@ -79,7 +79,7 @@ for (const width of [1280, 390]) {
 		await expect(page.locator("body")).toHaveClass(/praxity-layout-sidebar/);
 		await expect(page.locator(".praxity-slide-nav")).toHaveCount(0);
 		await expect(page.locator("#praxity-page-nav .praxity-nav-next")).toHaveCount(0);
-		const completion = page.getByRole("region", { name: "Course complete" });
+		const completion = page.getByRole("region", { name: "End of course" });
 		await expect(completion).toBeVisible();
 		for (const action of await completion.getByRole("link").all()) {
 			const bounds = await action.boundingBox();
@@ -87,16 +87,13 @@ for (const width of [1280, 390]) {
 			expect(bounds.width).toBeGreaterThanOrEqual(44);
 			expect(bounds.height).toBeGreaterThanOrEqual(44);
 		}
-		await expect(completion.getByRole("link", { name: "Review course" })).toHaveAttribute(
-			"href",
-			"rich-content-and-typography.html",
-		);
-		await expect(completion.getByRole("link", { name: "Back to course" })).toHaveAttribute(
-			"href",
-			"index.html",
-		);
+		await expect(completion.getByRole("link")).toHaveCount(1);
 		await completion.scrollIntoViewIfNeeded();
 		await capture(page, `summary-${width}`);
+		await completion.getByRole("link", { name: "Review course" }).click();
+		await waitForHydration(page);
+		await expect(page).toHaveURL(`${readTestEnv().url}/rich-content-and-typography.html`);
+		await expect(page.locator(".praxity-pages-completion")).toHaveCount(0);
 	});
 
 	test(`Blocked embeds retain an in-frame fallback at ${width}px`, async ({ page }) => {
