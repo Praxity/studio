@@ -65,7 +65,34 @@ it("attaches the progress module once under a Self-check owner", async () => {
 	);
 	await import("../../template/src/island-bootstrap");
 	await vi.waitFor(() => expect(document.documentElement.dataset.praxityIslandsReady).toBe("true"));
-	expect(document.querySelectorAll("[data-page-progress-end]")).toHaveLength(1);
+	await vi.waitFor(() =>
+		expect(document.querySelectorAll("[data-page-progress-end]")).toHaveLength(1),
+	);
+});
+
+it("finishes Self-check readiness and the visit while the progress download is still pending", async () => {
+	const finalize = vi.fn();
+	Object.assign(window, {
+		__praxitySelfCheckDocument: {
+			loadTicket: () => () => true,
+			lifetime: () => ({ current: () => true, reason: "start" }),
+			isAdmitted: () => true,
+			consumers: { finalize },
+		},
+	});
+	const ready = vi.fn();
+	window.addEventListener("praxity:islands-ready", ready, { once: true });
+	loadBrowserModule.mockImplementation((url: string) =>
+		url.includes("island-page-progress") ? new Promise(() => {}) : Promise.resolve({}),
+	);
+	await import("../../template/src/island-bootstrap");
+	await vi.waitFor(() => expect(finalize).toHaveBeenCalledTimes(1));
+	expect(document.documentElement.dataset.praxityIslandsReady).toBe("true");
+	expect(ready).toHaveBeenCalledTimes(1);
+	expect(loadBrowserModule).toHaveBeenCalledWith(
+		"https://course.test/island-page-progress.js",
+		false,
+	);
 });
 
 it("a failed progress load leaves the other islands ready", async () => {

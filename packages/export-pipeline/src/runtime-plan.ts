@@ -418,7 +418,7 @@ export function planPageRuntime(
 		islands.add("nav");
 	}
 	if (
-		islands.has("nav") &&
+		islands.size > 0 &&
 		showsCourseOutline(pageNavToggles, config.totalPages ?? 0, pageRole) &&
 		hasIslandAsset(availableIslands, "pageProgress")
 	)

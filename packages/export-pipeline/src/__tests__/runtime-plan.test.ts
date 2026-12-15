@@ -797,6 +797,23 @@ describe("page progress planning", () => {
 		expect(planModuleRuntime(outlined, [page()], true).islands).not.toContain("pageProgress");
 	});
 
+	it("plans it on enhanced sidebar pages that need no navigation island, but not on static pages", () => {
+		const sidebar = { ...staticConfig, totalPages: 2 };
+		const choice = page([
+			{
+				id: "check",
+				type: "assessment",
+				data: { assessmentType: "choice", response: { type: "choice", options: [] } },
+			} as PraxityBlock,
+		]);
+		expect(planPageRuntime(sidebar, choice, true).islands).toEqual(["assessment", "pageProgress"]);
+		expect(planPageRuntime(sidebar, page(), true)).toEqual({
+			mode: "static",
+			islands: [],
+			legacyReasons: [],
+		});
+	});
+
 	it("plans without it instead of refusing when the asset is missing", () => {
 		expect(planPageRuntime(outlined, page(), new Set(["nav"])).islands).toEqual(["nav"]);
 	});

@@ -266,6 +266,10 @@ export class LocalStorageRuntime implements SCORMRuntime {
 	}
 }
 
+export function pageProgressStorageKey(scope: string): string {
+	return `praxity-progress:${scope}`;
+}
+
 function courseStoragePrefix(courseId: string): string {
 	return `praxity:${encodeURIComponent(courseId)}:`;
 }
@@ -291,6 +295,7 @@ export function removeOtherLocalAttempts(
 		if (key?.startsWith(scope) && !key.startsWith(current) && !key.endsWith(":seen"))
 			obsolete.push(key);
 	}
+	obsolete.push(pageProgressStorageKey(courseId));
 	for (const key of obsolete) storage.removeItem(key);
 	if (onlyIfUnseen) storage.setItem(`${current}seen`, "1");
 }

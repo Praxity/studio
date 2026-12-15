@@ -89,6 +89,7 @@
 			"types": "./src/logic/index.ts",
 			"default": "./src/logic/index.ts"
 		},
+		"./logic/block-element": "./src/logic/block-element.ts",
 		"./logic/flatten-blocks": "./src/logic/flatten-blocks.ts",
 		"./logic/evaluate": "./src/logic/evaluate.ts",
 		"./logic/visibility": "./src/logic/visibility.ts",

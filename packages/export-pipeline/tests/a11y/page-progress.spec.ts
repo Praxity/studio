@@ -8,8 +8,6 @@ import { readLesson, readSelfCheckContent } from "@praxity/grammar";
 import AdmZip from "adm-zip";
 import { compileCourse, deployCourse, selfCheckContentInput } from "../../src/build";
 
-test.skip(({ browserName }) => browserName === "webkit", "Chromium and Firefox cover this journey");
-
 const paragraphs = Array.from(
 	{ length: 40 },
 	(_, index) =>
@@ -211,6 +209,30 @@ test("a page opened from disk with a required Self-check and a logic rule still 
 	);
 	await page.locator("label.praxity-rating-option", { hasText: "High" }).click();
 	await expect(page.getByText("Thanks for rating.")).toBeVisible();
+	await expectVisited(page);
 	expect(progressRequests).toEqual([]);
 	expect(errors).toEqual([]);
 });
+
+test("a stalled progress download does not hold Self-check or the page visit", async ({ page }) => {
+	await page.route("**/island-page-progress*.js", () => {});
+	await page.goto(`${base}practice.html`);
+	await page.waitForFunction(
+		() =>
+			document.documentElement.dataset.praxityIslandsReady === "true" &&
+			window.__praxitySelfCheckDocument?.consumers.settled() &&
+			window.__praxitySelfCheckSession?.session.startup() === "ready",
+	);
+	await expectVisited(page);
+	await page.locator("label.praxity-rating-option", { hasText: "High" }).click();
+	await expect(page.getByText("Thanks for rating.")).toBeVisible();
+});
+
+async function expectVisited(page: Page) {
+	await page.waitForFunction(() => {
+		const id = JSON.parse(document.getElementById("praxity-config")?.textContent ?? "{}").pageId;
+		const runtime = (window as unknown as { __praxityRuntime?: { getVisitedPages(): string[] } })
+			.__praxityRuntime;
+		return typeof id === "string" && runtime?.getVisitedPages().includes(id) === true;
+	});
+}
