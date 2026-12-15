@@ -216,7 +216,7 @@ test("a page opened from disk with a required Self-check and a logic rule still 
 
 test("a stalled progress download does not hold Self-check or the page visit", async ({ page }) => {
 	await page.route("**/island-page-progress*.js", () => {});
-	await page.goto(`${base}practice.html`);
+	await page.goto(`${base}practice.html`, { waitUntil: "domcontentloaded" });
 	await page.waitForFunction(
 		() =>
 			document.documentElement.dataset.praxityIslandsReady === "true" &&

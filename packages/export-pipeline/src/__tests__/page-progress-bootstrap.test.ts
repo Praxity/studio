@@ -55,7 +55,7 @@ it("attaches the progress module once under a Self-check owner", async () => {
 			loadTicket: () => () => true,
 			lifetime: () => lifetime,
 			isAdmitted: () => true,
-			consumers: { finalize: vi.fn() },
+			consumers: { finalize: vi.fn(), settled: () => true },
 		},
 	});
 	loadBrowserModule.mockImplementation((url: string) =>
@@ -77,7 +77,7 @@ it("finishes Self-check readiness and the visit while the progress download is s
 			loadTicket: () => () => true,
 			lifetime: () => ({ current: () => true, reason: "start" }),
 			isAdmitted: () => true,
-			consumers: { finalize },
+			consumers: { finalize, settled: () => true },
 		},
 	});
 	const ready = vi.fn();
