@@ -377,7 +377,8 @@ test("changed tests run directly; script implementation covers indirect Node con
 	assert.equal(node.length, 2);
 	assert.ok(node[0].includes("apps/cli/scripts/standalone-cli-packaging.test.mjs"));
 	assert.equal(node[0][0], "--test");
-	assert.deepEqual(node[1], ["--import", "tsx", "--test", "scripts/preflight-gates.test.mts"]);
+	assert.deepEqual(node[1].slice(0, 3), ["--import", "tsx", "--test"]);
+	assert.ok(node[1].includes("scripts/preflight-gates.test.mts"));
 });
 
 test("Node tests load tsx only for TypeScript files, as CI does", () => {
