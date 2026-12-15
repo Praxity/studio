@@ -48,16 +48,33 @@ const HTML_POLICY = freezePolicy({
 	FORBID_ATTR: ["onerror", "onload", "onclick", "onmouseover", "onfocus", "onblur"],
 } satisfies Config);
 const TOOLTIP_TEXT_POLICY = freezePolicy({ ALLOWED_TAGS: [], ALLOWED_ATTR: [] } satisfies Config);
+const NONINTERACTIVE_ATTRIBUTES = [
+	"tabindex",
+	"role",
+	"data-tooltip-content",
+	"data-tooltip-enhanced",
+	"aria-expanded",
+	"aria-controls",
+];
 const NONINTERACTIVE_POLICY = freezePolicy({
 	FORBID_TAGS: ["a", "button", "summary", "audio", "video"],
-	FORBID_ATTR: [
-		"tabindex",
-		"role",
-		"data-tooltip-content",
-		"data-tooltip-enhanced",
-		"aria-expanded",
-		"aria-controls",
+	FORBID_ATTR: NONINTERACTIVE_ATTRIBUTES,
+} satisfies Config);
+const LINKS_ONLY_POLICY = freezePolicy({
+	FORBID_TAGS: [
+		"button",
+		"summary",
+		"details",
+		"audio",
+		"video",
+		"label",
+		"meter",
+		"output",
+		"progress",
+		"embed",
+		"object",
 	],
+	FORBID_ATTR: [...NONINTERACTIVE_ATTRIBUTES, "usemap", "contenteditable"],
 } satisfies Config);
 
 const MAX_MEMO_ENTRIES = 256;
@@ -199,7 +216,7 @@ function preserveInlineIconSvg(html: string): string {
 
 export function sanitizeHtml(
 	html: string,
-	options?: { renderInlineIcons?: boolean; interactive?: boolean },
+	options?: { renderInlineIcons?: boolean; interactive?: boolean | "links" },
 ): string {
 	if (options !== undefined) return sanitizedHtml(html, options);
 	return memoized(`html:${html}`, () => sanitizedHtml(html));
@@ -207,12 +224,15 @@ export function sanitizeHtml(
 
 function sanitizedHtml(
 	html: string,
-	options?: { renderInlineIcons?: boolean; interactive?: boolean },
+	options?: { renderInlineIcons?: boolean; interactive?: boolean | "links" },
 ): string {
 	const sanitized = DOMPurify.sanitize(preserveInlineIconSvg(html), HTML_POLICY);
 	let withTooltipFallbacks = addTooltipFallbacks(sanitized);
-	if (options?.interactive === false) {
-		withTooltipFallbacks = DOMPurify.sanitize(withTooltipFallbacks, NONINTERACTIVE_POLICY);
+	if (options?.interactive === false || options?.interactive === "links") {
+		withTooltipFallbacks = DOMPurify.sanitize(
+			withTooltipFallbacks,
+			options.interactive === false ? NONINTERACTIVE_POLICY : LINKS_ONLY_POLICY,
+		);
 	}
 	return options?.renderInlineIcons === false
 		? withTooltipFallbacks

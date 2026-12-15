@@ -175,6 +175,18 @@ describe("course PDF workbook", () => {
 		expect(result.typstSource).not.toContain("INCORRECTRATIONALE");
 	});
 
+	it("prints local checklist downloads as text and keeps web links live", () => {
+		const result = buildCoursePdfSource(
+			course(
+				"# Tasks {hideTitle}\n\n::: checklist\n- [ ] Read \\*this\\* [PACKLABEL](assets/x.zip).\n- [ ] Open the [WEBLABEL](https://example.com/guide) with your [PPE]{protective equipment}.\n:::\n",
+			),
+		);
+		expect(result.typstSource).toContain("PACKLABEL");
+		expect(result.typstSource).not.toContain("assets/x.zip");
+		expect(result.typstSource).toContain('#link("https://example.com/guide")[WEBLABEL]');
+		expect(result.typstSource).toContain("PPE \\(protective equipment)");
+	});
+
 	it("preserves distinct option, question and rich general feedback without leaking into the handout", () => {
 		const blocks = adaptGrammarPreviewBlocks(
 			readBlockSource(

@@ -1,6 +1,7 @@
 import { decodeEscapes, escapeLength, findUnescaped } from "./escaping";
 import { parseInlineIconName } from "./inline-icons";
 import {
+	type InlineInteractivity,
 	type InlineNode,
 	type InlineSource,
 	type InlineTree,
@@ -10,7 +11,7 @@ import {
 } from "./inline-tree";
 
 export interface InlineMarkdownOptions {
-	interactive?: boolean;
+	interactive?: InlineInteractivity;
 	emphasisOnly?: boolean;
 }
 

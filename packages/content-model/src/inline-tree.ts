@@ -176,15 +176,17 @@ export function inlineParagraph(tree: InlineTree): InlineTree {
 	return { ...tree, envelope: { kind: "paragraph", ...(generatedBy ? { generatedBy } : {}) } };
 }
 
+export type InlineInteractivity = boolean | "links";
+
 export interface InlineTreeRenderOptions {
-	interactive?: boolean;
+	interactive?: InlineInteractivity;
 	resolveTerm?: (term: InlineTerm) => string | undefined;
 }
 
 function renderNodes(
 	nodes: readonly InlineNode[],
 	options: InlineTreeRenderOptions,
-	interactive: boolean,
+	interactive: InlineInteractivity,
 ): string {
 	return nodes
 		.map((node): string => {
@@ -213,7 +215,7 @@ function renderNodes(
 					const label = renderNodes(node.children, options, false);
 					const definition = node.definition.value || options.resolveTerm?.(node);
 					if (!definition) return label;
-					return interactive
+					return interactive === true
 						? `<span class="inline-tooltip-trigger" data-tooltip-content="${escapeHtml(definition)}">${label}</span>`
 						: `${label} ${escapeHtml(`(${definition})`)}`;
 				}
@@ -233,6 +235,6 @@ function renderNodes(
 }
 
 export function renderInlineTree(tree: InlineTree, options: InlineTreeRenderOptions = {}): string {
-	const html = renderNodes(tree.children, options, options.interactive !== false);
+	const html = renderNodes(tree.children, options, options.interactive ?? true);
 	return tree.envelope?.kind === "paragraph" ? `<p>${html}</p>` : html;
 }

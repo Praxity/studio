@@ -1787,7 +1787,7 @@ function renderChecklist(block: PraxityBlock, strings: RenderBlockHtmlStrings): 
 	const checkboxes = items
 		.map((item, index) => {
 			const label =
-				renderInlineField(item, "text") ||
+				renderInlineField(item, "text", "links") ||
 				formatIndexedLabel(strings.itemLabel || DEFAULT_RENDER_STRINGS.itemLabel, index + 1);
 			const sourceId = item.id?.trim();
 			const itemId = sourceId && !seen.has(sourceId) ? sourceId : `${sourceId || "item"}-${index}`;

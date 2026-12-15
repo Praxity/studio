@@ -1,5 +1,5 @@
 import { inlineMarkdown, parseInlineMarkdown } from "./inline-markdown";
-import type { InlineTree } from "./inline-tree";
+import type { InlineInteractivity, InlineTree } from "./inline-tree";
 import { renderInlineTree } from "./inline-tree";
 import { narrationDisplayText } from "./narration-display";
 import { isLiteralTextBlockType, type PraxityBlock } from "./types";
@@ -44,12 +44,20 @@ export function inlineTextTree(value: string): InlineTree | undefined {
 	return isInlineHtml(value) ? undefined : parseInlineMarkdown(value);
 }
 
-export function formatInlineText(value: string, interactive = true, dialogue = false): string {
+export function formatInlineText(
+	value: string,
+	interactive: InlineInteractivity = true,
+	dialogue = false,
+): string {
 	if (dialogue) value = narrationDisplayText(value);
 	return isInlineHtml(value) ? value : inlineMarkdown(value, { interactive });
 }
 
-export function getInlineField(owner: unknown, path: FieldPath, interactive = true): string {
+export function getInlineField(
+	owner: unknown,
+	path: FieldPath,
+	interactive: InlineInteractivity = true,
+): string {
 	const prepared = readPath(record(owner)?._inline, path);
 	if (typeof prepared === "string") return prepared;
 	const source = readPath(owner, path);
@@ -63,7 +71,12 @@ export function getInlineField(owner: unknown, path: FieldPath, interactive = tr
 export function prepareInlineBlocks(blocks: PraxityBlock[]): PraxityBlock[] {
 	const prepared = structuredClone(blocks);
 	let changed = false;
-	const field = (owner: RecordData, key: string, interactive = true, keepTree = false) => {
+	const field = (
+		owner: RecordData,
+		key: string,
+		interactive: InlineInteractivity = true,
+		keepTree = false,
+	) => {
 		const source = owner[key];
 		if (typeof source !== "string" || typeof record(owner._inline)?.[key] === "string") return;
 		const tree = keepTree ? inlineTextTree(source) : undefined;
@@ -92,17 +105,31 @@ export function prepareInlineBlocks(blocks: PraxityBlock[]): PraxityBlock[] {
 			changed = true;
 		}
 	};
-	const fields = (owner: RecordData, keys: string[], interactive = true, keepTree = false) => {
+	const fields = (
+		owner: RecordData,
+		keys: string[],
+		interactive: InlineInteractivity = true,
+		keepTree = false,
+	) => {
 		for (const key of keys) field(owner, key, interactive, keepTree);
 	};
-	const items = (value: unknown, keys: string[], interactive = true, keepTree = false) => {
+	const items = (
+		value: unknown,
+		keys: string[],
+		interactive: InlineInteractivity = true,
+		keepTree = false,
+	) => {
 		if (!Array.isArray(value)) return;
 		for (const item of value) {
 			const owner = record(item);
 			if (owner) fields(owner, keys, interactive, keepTree);
 		}
 	};
-	const fallbackItems = (value: unknown, keys: string[], interactive = true) => {
+	const fallbackItems = (
+		value: unknown,
+		keys: string[],
+		interactive: InlineInteractivity = true,
+	) => {
 		if (!Array.isArray(value)) return;
 		for (const item of value) {
 			const owner = record(item);
@@ -160,7 +187,7 @@ export function prepareInlineBlocks(blocks: PraxityBlock[]): PraxityBlock[] {
 					break;
 				}
 				case "checklist":
-					items(data.items, ["text"]);
+					items(data.items, ["text"], "links");
 					break;
 				case "stats":
 					items(data.items, ["label"]);

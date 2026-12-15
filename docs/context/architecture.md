@@ -950,7 +950,7 @@ allows a SCORM glossary to join an existing communication session and commit on
 page exit. It cannot start a session, update the bookmark or count toward completion.
 A glossary without an active SCORM API creates no runtime. The Electron glossary window is retired.
 
-Grammar's `to-blocks.ts` marks HTML-valued fields with `_htmlFields` on their owning record. Collectors inspect those fields directly. Other labels remain source even when `_inline` holds a noninteractive display copy that flattens glossary links. `content-model/inline-preparation.ts` owns recognition and removal of these inline projection keys. PDF field validation and narration source fingerprints ignore both; runtime JSON and schema 0 inspection omit `_htmlFields` and retain `_inline` display HTML. Other internal fields carry behaviour or identity and remain intact.
+Grammar's `to-blocks.ts` marks HTML-valued fields with `_htmlFields` on their owning record. Collectors inspect those fields directly. Other labels remain source even when `_inline` holds a noninteractive display copy that flattens glossary links. Checklist items keep the grammar's display copy in links-only mode: links stay live, glossary terms print as `term (definition)`, and no other control is rendered inside the checkbox label. `content-model/inline-preparation.ts` owns recognition and removal of these inline projection keys. PDF field validation and narration source fingerprints ignore both; runtime JSON and schema 0 inspection omit `_htmlFields` and retain `_inline` display HTML. Other internal fields carry behaviour or identity and remain intact.
 
 ## Assets
 
