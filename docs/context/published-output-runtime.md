@@ -1425,7 +1425,7 @@ starting the first recorded target at or after the current position within the
 slide. NarrationBar owns that lookup; the deck supplies each item's page ID.
 Natural advancement and reading-protection stops remain separate. Slides without
 recordings hide the timeline and retain the unavailable playback explanation.
-Completion hides playback, keeps Review module in the body and uses the footer
+Completion hides playback, keeps Review slides in the body and uses the footer
 Next for continuing.
 
 A paused seek keeps the chosen timeline position while native media time settles.

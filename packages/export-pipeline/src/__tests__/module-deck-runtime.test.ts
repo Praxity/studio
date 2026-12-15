@@ -161,7 +161,7 @@ function setup(audio = true, localCount = 3) {
 		.map((page) => `<article data-deck-slide="${page.id}">${page.title}</article>`)
 		.join(
 			"",
-		)}</div><section id="deck-completion" hidden><h1 tabindex="-1">Module complete</h1><p id="deck-completion-time"></p><p id="deck-completion-score" hidden></p><button id="deck-review">Review module</button></section></main></div>
+		)}</div><section id="deck-completion" hidden><h1 tabindex="-1">You've finished First module</h1><p id="deck-completion-time"></p><p id="deck-completion-score" hidden></p><button id="deck-review">Review slides</button></section></main></div>
 	<aside id="deck-outline-sidebar"><button id="deck-outline-close">Close</button><h2 id="deck-outline-title" tabindex="-1">Outline</h2><nav id="deck-outline">${pages.map((page) => `<a data-deck-page="${page.id}" href="${page.moduleSlug}.html#${page.id}">${page.title}</a>`).join("")}</nav></aside>
 	<aside id="deck-sidebar"><button id="deck-sidebar-close">Close</button><section id="deck-script"><h2 id="deck-script-title" tabindex="-1">Script</h2><div data-deck-enhanced hidden><button id="deck-follow" aria-pressed="true">Follow narration</button></div><div id="deck-resume-follow-row" hidden><button id="deck-resume-follow">Resume following</button></div><span id="deck-follow-status" role="status"></span><div id="deck-script-scroll" tabindex="0">${pages.map((page) => `<section data-deck-reading="${page.id}"><p data-deck-segment="${page.segments[0].id}" data-block-id="${page.segments[0].id}">${page.title}</p></section>`).join("")}</div></section></aside><button id="deck-script-toggle">Script</button><button id="deck-outline-toggle">Outline</button>
 	<span id="deck-more-position"></span><div id="deck-more-playback"></div><div id="deck-narration"></div><p id="deck-status"></p><p id="deck-position"></p><span id="deck-position-label"></span><span id="deck-announcement"></span>
@@ -215,7 +215,7 @@ it.each(["provider", "pagehide"] as const)("%s revokes an old deck layout frame"
 	}
 });
 
-it("hides completion playback and ignores Space until Review module", () => {
+it("hides completion playback and ignores Space until Review slides", () => {
 	const { runtime } = setup();
 	Object.assign(window.__PRAXITY_STRINGS__!, { courseTimeSpent: "Time spent: {duration}" });
 	runtime.getInteractions.mockReturnValue([{ id: "check", correct: true }]);
@@ -377,7 +377,7 @@ it.each([
 	},
 );
 
-it("removes the restored cue when Finish module leaves the resumed slide", () => {
+it("removes the restored cue when Finish leaves the resumed slide", () => {
 	const { runtime } = setup(false, 2);
 	runtime.getInteractions.mockReturnValue([{ id: "check", correct: true }]);
 	runtime.getVisitedPages.mockReturnValue(["slide-1"]);
@@ -1972,6 +1972,9 @@ it.each(["en", "fr"])("uses gated boundary controls and localized labels in %s",
 	const { pages } = setup(true, 2);
 	pages[1].gates = pages[0].gates;
 	pages[0].gates = [];
+	pages[0].lessonTitle = "Week 1: Safety";
+	pages[1].lessonTitle = "Week 1: Safety";
+	pages[2].lessonTitle = "Week 2: Practice";
 	const config = document.getElementById("praxity-config") as HTMLScriptElement;
 	config.textContent = JSON.stringify({ deckPages: pages, sourceLocale: locale });
 	window.__praxityNavigatePageHref = vi.fn(() => true);
@@ -1985,7 +1988,7 @@ it.each(["en", "fr"])("uses gated boundary controls and localized labels in %s",
 	next.click();
 	expect(next.disabled).toBe(false);
 	expect(next.getAttribute("aria-label")).toBe(
-		locale === "fr" ? "Terminer le module" : "Finish module",
+		locale === "fr" ? "Terminer\u00a0: Week 1: Safety" : "Finish: Week 1: Safety",
 	);
 	expect(next.title).toBe(next.getAttribute("aria-label"));
 	next.click();
@@ -1999,7 +2002,11 @@ it.each(["en", "fr"])("uses gated boundary controls and localized labels in %s",
 	next.click();
 	expect(document.getElementById("deck-completion")?.hidden).toBe(false);
 	expect(next.getAttribute("aria-label")).toBe(
-		locale === "fr" ? "Module suivant : Slide 3" : "Next module: Slide 3",
+		locale === "fr" ? "Suivant\u00a0: Week 2: Practice" : "Next: Week 2: Practice",
+	);
+	expect(next.title).toBe(next.getAttribute("aria-label"));
+	expect(document.title).toBe(
+		locale === "fr" ? "Vous avez terminé Week 1: Safety" : "You've finished Week 1: Safety",
 	);
 	next.click();
 	expect(window.__praxityNavigatePageHref).toHaveBeenCalledWith("second-module.html#slide-3");
@@ -2013,8 +2020,12 @@ it.each(["en", "fr"])(
 		document.querySelector('[data-deck-slide="slide-1"]')?.remove();
 		document.querySelector('[data-deck-slide="slide-2"]')?.remove();
 		const config = document.getElementById("praxity-config") as HTMLScriptElement;
+		const parsed = JSON.parse(config.textContent ?? "{}");
 		config.textContent = JSON.stringify({
-			...JSON.parse(config.textContent ?? "{}"),
+			...parsed,
+			deckPages: parsed.deckPages.map((page: DeckPage) =>
+				page.moduleSlug === "first-module" ? { ...page, lessonTitle: "Week 1: Safety" } : page,
+			),
 			sourceLocale: locale,
 		});
 		runtime.getVisitedPages.mockReturnValue(["slide-1", "slide-2"]);
@@ -2024,7 +2035,7 @@ it.each(["en", "fr"])(
 		const previous = document.getElementById("deck-previous") as HTMLButtonElement;
 		expect(previous.disabled).toBe(false);
 		expect(previous.getAttribute("aria-label")).toBe(
-			locale === "fr" ? "Module précédent" : "Previous module",
+			locale === "fr" ? "Précédent\u00a0: Week 1: Safety" : "Previous: Week 1: Safety",
 		);
 		expect(previous.title).toBe(previous.getAttribute("aria-label"));
 		expect((document.getElementById("deck-next") as HTMLButtonElement).disabled).toBe(false);

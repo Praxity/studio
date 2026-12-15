@@ -69,8 +69,8 @@ for (const locale of ["en", "fr"]) {
 				await expect(page.locator(".praxity-deck")).toHaveAttribute("data-ready", "true");
 				await page.locator("#deck-next").click();
 				await expect(page.locator("#deck-completion")).toBeVisible();
-				const compact = locale === "fr" ? "Module suivant" : "Next module";
-				const full = `${compact}${locale === "fr" ? " : " : ": "}${title}`;
+				const compact = locale === "fr" ? "Suivant" : "Next";
+				const full = `${compact}${locale === "fr" ? "\u00a0: " : ": "}${title}`;
 				const next = page.locator("#deck-next");
 				await expect(next.locator(".deck-navigation-label")).toHaveText(compact);
 				await expect(next).toHaveAccessibleName(full);

@@ -267,9 +267,9 @@ async function next(frame: Frame, mode: Mode, place: number) {
 	if (mode === "guided") await frame.locator("#deck-next").click();
 	else await frame.locator("a.praxity-nav-next:visible").last().click();
 	if (mode === "guided" && (await frame.locator("#deck-completion").isVisible())) {
-		await expect(frame.locator("#deck-completion h1")).toHaveText("Module complete");
+		await expect(frame.locator("#deck-completion h1")).toHaveText("You've finished Orientation");
 		await expect(frame.locator(".praxity-resume-prefix,.praxity-resume-summary")).toHaveCount(0);
-		await expect(frame.locator("#deck-next")).toHaveAccessibleName("Next module: Second module");
+		await expect(frame.locator("#deck-next")).toHaveAccessibleName("Next: Second module");
 		await frame.locator("#deck-next").click();
 	}
 	await expect(
@@ -968,9 +968,9 @@ for (const format of ["scorm12", "scorm2004"] as const) {
 			"Resumed at slide 3 of 3: Place 3",
 		);
 		await frame.locator("#deck-next").click();
-		await expect(frame.locator("#deck-completion h1")).toHaveText("Module complete");
+		await expect(frame.locator("#deck-completion h1")).toHaveText("You've finished Orientation");
 		await expect(frame.locator(".praxity-resume-prefix,.praxity-resume-summary")).toHaveCount(0);
-		await expect(frame.locator("#deck-next")).toHaveAccessibleName("Next module: Second module");
+		await expect(frame.locator("#deck-next")).toHaveAccessibleName("Next: Second module");
 		await frame.locator("#deck-next").click();
 		await expect(frame.locator('[data-deck-slide="place-4"] h1')).toHaveText("Place 4");
 		await ready(frame, "guided");

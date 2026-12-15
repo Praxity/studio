@@ -400,9 +400,7 @@ for (const format of ["scorm12", "scorm2004"] as const) {
 					await expect(page.locator("iframe")).toBeInViewport({ ratio: 1 });
 					await frame.locator("#deck-next").click();
 					await expect(frame.locator("#deck-completion")).toBeVisible();
-					await expect(frame.locator("#deck-next")).toHaveAccessibleName(
-						"Next module: Last module",
-					);
+					await expect(frame.locator("#deck-next")).toHaveAccessibleName("Next: Last module");
 					await frame.locator("#deck-next").click();
 					await frame.waitForURL(
 						(url) => url.href !== previous && !url.pathname.endsWith("/index.html"),

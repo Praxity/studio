@@ -1,14 +1,20 @@
 import { interpolate } from "@praxity/shared-blocks/i18n/interpolate";
 import type { DeckPage } from "./module-deck";
 
-export function nextModuleLabel(
+type LessonPage = Pick<DeckPage, "lessonTitle" | "title" | "moduleSlug">;
+
+export function lessonTitle(pages: readonly LessonPage[], page: LessonPage): string {
+	const first = pages.find((entry) => entry.moduleSlug === page.moduleSlug) ?? page;
+	return first.lessonTitle ?? first.title;
+}
+
+export function lessonLabel(
 	locale: string,
-	destination?: Pick<DeckPage, "lessonTitle" | "title">,
+	key: "nextLessonTo" | "previousLessonTo" | "finishLessonTo" | "lessonCompleteTo",
+	pages: readonly LessonPage[],
+	page: LessonPage,
 ): string {
-	const t = deckStrings(locale);
-	return destination
-		? interpolate(t.nextModuleTo, { title: destination.lessonTitle ?? destination.title })
-		: t.backToCourse;
+	return interpolate(deckStrings(locale)[key], { title: lessonTitle(pages, page) });
 }
 
 export function deckStrings(locale: string) {
@@ -21,9 +27,10 @@ export function deckStrings(locale: string) {
 				more: "Outils",
 				previousLabel: "Précédent",
 				nextLabel: "Suivant",
-				finishModule: "Terminer le module",
-				moduleComplete: "Module terminé",
-				reviewModule: "Revoir le module",
+				finishLabel: "Terminer",
+				finishLessonTo: "Terminer : {title}",
+				lessonCompleteTo: "Vous avez terminé {title}",
+				reviewSlides: "Revoir les diapositives",
 				backToCourse: "Retour au cours",
 				closeSidebar: "Fermer le panneau latéral",
 				closeSheet: "Fermer",
@@ -51,9 +58,8 @@ export function deckStrings(locale: string) {
 				visitEarlier: "Parcourez d’abord les diapositives précédentes pour accéder à celle-ci.",
 				failed: "La lecture s’est arrêtée. Sélectionnez Lire pour réessayer.",
 				stopped: "Pause. Continuez quand vous êtes prêt.",
-				nextModule: "Module suivant",
-				nextModuleTo: "Module suivant : {title}",
-				previousModule: "Module précédent",
+				nextLessonTo: "Suivant : {title}",
+				previousLessonTo: "Précédent : {title}",
 				position: "Diapositive",
 				of: "sur",
 				saved: "La progression n’a pas pu être enregistrée.",
@@ -66,9 +72,10 @@ export function deckStrings(locale: string) {
 				more: "Tools",
 				previousLabel: "Previous",
 				nextLabel: "Next",
-				finishModule: "Finish module",
-				moduleComplete: "Module complete",
-				reviewModule: "Review module",
+				finishLabel: "Finish",
+				finishLessonTo: "Finish: {title}",
+				lessonCompleteTo: "You've finished {title}",
+				reviewSlides: "Review slides",
 				backToCourse: "Back to course",
 				closeSidebar: "Close sidebar",
 				closeSheet: "Close",
@@ -96,9 +103,8 @@ export function deckStrings(locale: string) {
 				visitEarlier: "Continue through the earlier slides to reach this one.",
 				failed: "Playback stopped. Select Play to retry.",
 				stopped: "Paused. Continue when you are ready.",
-				nextModule: "Next module",
-				nextModuleTo: "Next module: {title}",
-				previousModule: "Previous module",
+				nextLessonTo: "Next: {title}",
+				previousLessonTo: "Previous: {title}",
 				position: "Slide",
 				of: "of",
 				saved: "Progress could not be saved.",

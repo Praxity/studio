@@ -18,9 +18,8 @@ export interface LearnerStrings {
 	pageOf: string;
 	stepsPosition: string;
 	stepsOutlineToggle: string;
-	moduleOf: string;
-	nextModule: string;
-	previousModule: string;
+	nextLessonTo: string;
+	previousLessonTo: string;
 	scormResumeAnnouncement: string;
 	deckResumeAnnouncement: string;
 	scormResumePositionPrefix: string;
@@ -341,9 +340,8 @@ const en: LearnerStrings = {
 	pageOf: "Page {current} of {total}",
 	stepsPosition: "{current} of {total}",
 	stepsOutlineToggle: "{position}, course outline",
-	moduleOf: "Module {current} of {total}",
-	nextModule: "Next Module",
-	previousModule: "Previous Module",
+	nextLessonTo: "Next: {title}",
+	previousLessonTo: "Previous: {title}",
 	scormResumeAnnouncement: "Resumed at page {current} of {total}: {title}",
 	deckResumeAnnouncement: "Resumed at slide {current} of {total}: {title}",
 	scormResumePositionPrefix: "Resumed at page {current} of {total}: ",
@@ -663,9 +661,8 @@ const fr: LearnerStrings = {
 	pageOf: "Page {current} sur {total}",
 	stepsPosition: "{current} sur {total}",
 	stepsOutlineToggle: "{position}, plan du cours",
-	moduleOf: "Module {current} sur {total}",
-	nextModule: "Module suivant",
-	previousModule: "Module précédent",
+	nextLessonTo: "Suivant : {title}",
+	previousLessonTo: "Précédent : {title}",
 	scormResumeAnnouncement: "Reprise à la page {current} sur {total} : {title}",
 	deckResumeAnnouncement: "Reprise à la diapositive {current} sur {total} : {title}",
 	scormResumePositionPrefix: "Reprise à la page {current} sur {total} : ",

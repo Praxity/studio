@@ -28,7 +28,7 @@ import { showRequiredValidation } from "@praxity/shared-blocks/viewer/required-b
 import { DEFAULT_COURSE_HOME_URL } from "../../../src/course-home";
 import { readCourseSessionTime } from "../../../src/course-session-time";
 import type { DeckPage } from "../../../src/module-deck";
-import { deckStrings, nextModuleLabel } from "../../../src/module-deck-strings";
+import { deckStrings, lessonLabel, lessonTitle } from "../../../src/module-deck-strings";
 import type { SCORMRuntime } from "../../../src/scorm/types";
 import {
 	formatCourseSessionTime,
@@ -424,26 +424,33 @@ export function initDeck(): (() => void) | undefined {
 		);
 		find("narration").hidden = completing || !player;
 		find("more-playback").hidden = completing || !player;
-		const nextLabel = nextModuleLabel(config.sourceLocale, pages[lastLocal + 1]);
+		const otherLesson = {
+			previous:
+				!completing && current === firstLocal && current > 0 ? pages[current - 1] : undefined,
+			next: completing && current < pages.length - 1 ? pages[lastLocal + 1] : undefined,
+		};
 		updateGateNotice();
 		if (status.dataset.kind === "gate" && pages[current].gates.every((gate) => gateReleased(gate)))
 			setStatus("");
 		for (const [id, label] of [
 			[
 				"previous",
-				!completing && current === firstLocal && current > 0 ? t.previousModule : t.previous,
+				otherLesson.previous
+					? lessonLabel(config.sourceLocale, "previousLessonTo", pages, otherLesson.previous)
+					: t.previous,
 			],
 			[
 				"next",
-				completing
-					? current < pages.length - 1
-						? nextLabel
-						: t.backToCourse
-					: current === lastLocal
-						? t.finishModule
-						: t.next,
+				otherLesson.next
+					? lessonLabel(config.sourceLocale, "nextLessonTo", pages, otherLesson.next)
+					: completing
+						? t.backToCourse
+						: current === lastLocal
+							? lessonLabel(config.sourceLocale, "finishLessonTo", pages, pages[firstLocal])
+							: t.next,
 			],
 		] as const) {
+			const destinationLesson = otherLesson[id];
 			const button = find<HTMLButtonElement>(id);
 			button.setAttribute("aria-label", label);
 			button.title = label;
@@ -452,18 +459,22 @@ export function initDeck(): (() => void) | undefined {
 				visibleLabel.textContent =
 					id === "previous"
 						? t.previousLabel
-						: completing && current < pages.length - 1
-							? t.nextModule
-							: current === lastLocal
+						: destinationLesson
+							? t.nextLabel
+							: completing
 								? label
-								: t.nextLabel;
+								: current === lastLocal
+									? t.finishLabel
+									: t.nextLabel;
 			const adjacentTitle = button.querySelector<HTMLElement>(".deck-adjacent-title");
 			if (adjacentTitle)
-				adjacentTitle.textContent =
-					id === "next" && current === lastLocal
+				adjacentTitle.textContent = destinationLesson
+					? lessonTitle(pages, destinationLesson)
+					: id === "next" && current === lastLocal
 						? ""
 						: (pages[current + (id === "previous" ? (completing ? 0 : -1) : 1)]?.title ?? "");
-			if (adjacentTitle?.textContent) button.title = `${label}: ${adjacentTitle.textContent}`;
+			if (adjacentTitle?.textContent && !destinationLesson)
+				button.title = `${label}: ${adjacentTitle.textContent}`;
 			if (id === "next") button.classList.toggle("deck-finish", current === lastLocal);
 		}
 		updateBoundaryNavigation(
@@ -1044,7 +1055,12 @@ export function initDeck(): (() => void) | undefined {
 			find("next").removeAttribute("aria-describedby");
 			removeScormResumeCue(root);
 			completing = true;
-			document.title = t.moduleComplete;
+			document.title = lessonLabel(
+				config.sourceLocale,
+				"lessonCompleteTo",
+				pages,
+				pages[firstLocal],
+			);
 			for (const slide of slides) {
 				slide.hidden = true;
 				slide.inert = true;

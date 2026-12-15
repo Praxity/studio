@@ -5,7 +5,7 @@ import { initializeCourseHost } from "../../template/src/hosts/course-host";
 import { collectGlossaryTerms } from "../glossary-page";
 import { type CourseConfig, generateHtmlPage } from "../html-gen";
 
-const titles = ["Orientation", "Module 1: Safety", "Module 2: Practice", "Module 3: Review"];
+const titles = ["Orientation", "Week 1: Safety", "Week 2: Practice", "Week 3: Review"];
 const pages: CourseConfig["pages"] = titles.flatMap((lessonTitle, lesson) =>
 	Array.from({ length: 2 }, (_, page) => ({
 		id: `lesson-${lesson}-page-${page}`,
@@ -77,49 +77,90 @@ describe("manifest module navigation", () => {
 		expect(outline.querySelector("details")).toBeNull();
 	});
 
-	it("crosses module boundaries in both directions with a named continuation", () => {
+	it("names the destination lesson when crossing a lesson boundary", () => {
 		const end = render(3);
-		expect(end.querySelector(".praxity-nav-next .praxity-nav-label-full")?.textContent).toBe(
-			"Next Module",
+		const next = end.querySelector(".praxity-nav-next");
+		expect(next?.querySelector(".praxity-nav-label-full")?.textContent).toBe(
+			"Next: Week 2: Practice",
 		);
-		expect(end.querySelector(".praxity-nav-next")?.getAttribute("aria-label")).toBe(
-			"Next Module: Module 2: Practice",
-		);
-		expect(end.querySelector(".praxity-nav-next")?.getAttribute("href")).toBe(
-			"lesson-2-page-0.html",
-		);
-		expect(render(4).querySelector(".praxity-nav-prev")?.getAttribute("href")).toBe(
-			"lesson-1-page-1.html",
-		);
-		expect(end.querySelector(".praxity-nav-next .praxity-nav-label-compact")?.textContent).toBe(
-			"Next",
-		);
+		expect(next?.querySelector(".praxity-nav-label-compact")?.textContent).toBe("Next");
+		expect(next?.getAttribute("aria-label")).toBe("Next: Week 2: Practice");
+		expect(next?.getAttribute("href")).toBe("lesson-2-page-0.html");
+		expect(next?.querySelector(".praxity-pagination-title")?.textContent).toBe("Page 2-0");
 		const start = render(4);
-		expect(start.querySelector(".praxity-nav-prev .praxity-nav-label-full")?.textContent).toBe(
-			"Previous Module",
+		const previous = start.querySelector(".praxity-nav-prev");
+		expect(previous?.querySelector(".praxity-nav-label-full")?.textContent).toBe(
+			"Previous: Week 1: Safety",
 		);
-		expect(start.querySelector(".praxity-nav-prev .praxity-nav-label-compact")?.textContent).toBe(
-			"Previous",
+		expect(previous?.querySelector(".praxity-nav-label-compact")?.textContent).toBe("Previous");
+		expect(previous?.getAttribute("aria-label")).toBe("Previous: Week 1: Safety");
+		expect(previous?.getAttribute("href")).toBe("lesson-1-page-1.html");
+		for (const doc of [end, start])
+			expect(doc.querySelector(".praxity-page-nav")?.textContent).not.toMatch(/module/i);
+		expect(end.querySelector(".praxity-pages-position")?.textContent).toBe("Page 2 of 2");
+		expect(render(2).querySelector(".praxity-nav-next")?.firstChild?.textContent).toBe("Next");
+		const frenchEnd = render(3, { sourceLocale: "fr" });
+		expect(frenchEnd.querySelector(".praxity-nav-next .praxity-nav-label-full")?.textContent).toBe(
+			"Suivant\u00a0: Week 2: Practice",
 		);
-		expect(start.querySelector(".praxity-nav-prev")?.getAttribute("aria-label")).toBe(
-			"Previous Module: Module 1: Safety",
+		expect(frenchEnd.querySelector(".praxity-nav-next")?.getAttribute("aria-label")).toBe(
+			"Suivant\u00a0: Week 2: Practice",
 		);
 		expect(
 			render(4, { sourceLocale: "fr" }).querySelector(".praxity-nav-prev .praxity-nav-label-full")
 				?.textContent,
-		).toBe("Module précédent");
-		expect(end.querySelector(".praxity-pages-position")?.textContent).toBe("Page 2 of 2");
-		expect(end.querySelector(".praxity-nav-next .praxity-pagination-title")?.textContent).toBe(
-			"Page 2-0",
+		).toBe("Précédent\u00a0: Week 1: Safety");
+		expect(frenchEnd.querySelector(".praxity-pages-position")?.textContent).toBe("Page 2 sur 2");
+	});
+
+	it("keeps only the page position in the slides toolbar", () => {
+		const slides = render(3, { navigationStyle: "slides", navToggles: { navTopBar: true } });
+		expect(slides.querySelector(".praxity-toolbar-position")?.textContent).toBe("Page 2 of 2");
+	});
+
+	it("names an untitled lesson by its first page in both directions", () => {
+		const untitled = pages.map((page) =>
+			page.lessonId === "lesson-1" || page.lessonId === "lesson-2"
+				? { ...page, lessonTitle: undefined }
+				: page,
 		);
-		expect(render(2).querySelector(".praxity-nav-next")?.firstChild?.textContent).toBe("Next");
 		expect(
-			render(3, { sourceLocale: "fr" }).querySelector(".praxity-nav-next .praxity-nav-label-full")
-				?.textContent,
-		).toBe("Module suivant");
+			render(4, { pages: untitled }).querySelector(".praxity-nav-prev")?.getAttribute("aria-label"),
+		).toBe("Previous: Page 1-0");
 		expect(
-			render(3, { sourceLocale: "fr" }).querySelector(".praxity-pages-position")?.textContent,
-		).toBe("Page 2 sur 2");
+			render(3, { pages: untitled }).querySelector(".praxity-nav-next")?.getAttribute("aria-label"),
+		).toBe("Next: Page 2-0");
+	});
+
+	it("keeps the numbered fallback title an export supplies", () => {
+		const numbered = pages.map((page) =>
+			page.lessonId === "lesson-2"
+				? { ...page, lessonTitle: "Lesson 3", lessonTitleIsFallback: true }
+				: page,
+		);
+		expect(
+			render(3, { pages: numbered }).querySelector(".praxity-nav-next")?.getAttribute("aria-label"),
+		).toBe("Next: Lesson 3");
+	});
+
+	it("keeps dollar signs in lesson titles literal", () => {
+		const priced = pages.map((page) =>
+			page.lessonId === "lesson-1"
+				? { ...page, lessonTitle: "The '$' sign" }
+				: page.lessonId === "lesson-2"
+					? { ...page, lessonTitle: "US$&CAD" }
+					: page,
+		);
+		const end = render(3, { pages: priced });
+		expect(end.querySelector(".praxity-nav-next")?.getAttribute("aria-label")).toBe(
+			"Next: US$&CAD",
+		);
+		expect(end.querySelector(".praxity-nav-next .praxity-nav-label-full")?.textContent).toBe(
+			"Next: US$&CAD",
+		);
+		expect(
+			render(4, { pages: priced }).querySelector(".praxity-nav-prev")?.getAttribute("aria-label"),
+		).toBe("Previous: The '$' sign");
 	});
 
 	it("keeps the Pages position when legacy slide counters are hidden", () => {

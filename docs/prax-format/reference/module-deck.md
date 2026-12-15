@@ -133,7 +133,7 @@ position on the slide, skipping unrecorded blocks, and changes to Pause while
 playing. Opening slides use this same control on desktop, tablet, and mobile.
 Slides without recordings hide the timeline and show the unavailable playback
 control labelled "No narration on this slide". Module completion
-hides playback, keeps Review module in the content, and uses the footer's Next
+hides playback, keeps Review slides in the content, and uses the footer's Next
 button to continue.
 
 An authored `---` divider stays inside the current slide and introduces no playback
@@ -151,7 +151,11 @@ setting and leaves form controls and arrow-key widgets alone. Space toggles narr
 waits when focus is within the outgoing slide.
 
 At a module boundary, the same Previous and Next arrow buttons move to the adjacent
-module. Their labels and tooltips change to Previous module or Next module. Left
+module. Their accessible names and tooltips name that module by its title, for example
+"Next: Module two" or "Previous: Module one". The visible label reads Previous or Next,
+with the module title under it on wide screens. On the last slide, Next reads Finish and
+its accessible name adds the module title, for example "Finish: Module one"; the
+completion heading also names the module. Left
 and right arrow keys do the same when keyboard navigation is enabled. Previous is
 disabled at the start of the course; Next is disabled at its end. Assessment gates
 still apply. Automatic narration stops at each module boundary, and the new module
