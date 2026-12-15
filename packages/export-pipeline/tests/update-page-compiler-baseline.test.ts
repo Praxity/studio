@@ -50,7 +50,7 @@ it("records every P2 baseline hash from full build output", async () => {
 			documents: {
 				"index.html": "20f13e71ff6bcab5b7a46e1ec4652b5b88a3c809d11c7e791e1f24092665be4e",
 				"page-1.html": "faf9c9f356a04e34b537f5356921b8190a0f35fbde38be76654f75052f8d385b",
-				"tiny-page.html": "4e2973f860a382e62c0629ccdd65e9bc085236f6cdad7e9653b10590010b363c",
+				"tiny-page.html": "a395ac8c12df376af1fccdf7f6cf025741cce18a0185ee12389d0f9b89063173",
 			},
 		},
 	});
@@ -86,7 +86,7 @@ it("omits the three inert choice fact fields from recorded document hashes", asy
 		},
 	];
 	expect((await recordBaseline([input])).choice.documents["tiny-page.html"]).toBe(
-		"536d5ec84fbf8f7ff332a2f75028261f0e401fce7a5d047b5462af22ecef251b",
+		"97080379a5e237b99403404af2daf1a775135b3fba11376808f4ef0d97591277",
 	);
 });
 

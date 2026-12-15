@@ -125,7 +125,7 @@ function paint(
 				? "started"
 				: undefined;
 	for (const link of doc.querySelectorAll<HTMLElement>(
-		".praxity-outline-fallback a[data-page-id],.praxity-outline-fallback a[data-module-pages]",
+		".praxity-outline-fallback a:is([data-page-id],[data-module-pages])",
 	)) {
 		const pages = (
 			link.dataset.modulePages

@@ -87,7 +87,11 @@ it("plans retrieval explicitly, including nested sheets and later module slides"
 			},
 		],
 	};
-	expect(planPageRuntime(config, nested, true).islands).toEqual(["accordion", "retrievalSheet"]);
+	expect(planPageRuntime(config, nested, true).islands).toEqual([
+		"accordion",
+		"pageProgress",
+		"retrievalSheet",
+	]);
 	expect(
 		planModuleRuntime(config, [page, { ...page, id: "later", blocks: [sheet] }], true, {}).islands,
 	).toContain("retrievalSheet");
