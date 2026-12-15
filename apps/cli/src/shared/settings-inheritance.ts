@@ -82,11 +82,6 @@ export function resolveDesignSettings(
 	)
 		design.navLayout = "sidebar";
 
-	const t = createTranslator({
-		locale: locale === "fr" ? "fr" : "en",
-		messages: locale === "fr" ? fr : en,
-		namespace: "a11yAudit",
-	});
 	const normalized = normalizeTypography(design.typography);
 	const designWarnings = (
 		[
@@ -108,12 +103,20 @@ export function resolveDesignSettings(
 		].map((warning) => ({
 			...warning,
 			source,
-			message: t(`rules.${warning.code}.description`, {
-				path: warning.path,
-				...("pairing" in warning ? { pairing: warning.pairing } : {}),
-				...("reason" in warning ? { reason: warning.reason } : {}),
-			}),
+			message: designWarningMessage(warning, locale === "fr" ? "fr" : "en"),
 		})),
 	);
 	return { locale, localeSource, theme, design, designWarnings };
+}
+
+export function designWarningMessage(warning: DesignSettingWarning, locale: "en" | "fr"): string {
+	return createTranslator({
+		locale,
+		messages: locale === "fr" ? fr : en,
+		namespace: "a11yAudit",
+	})(`rules.${warning.code}.description`, {
+		path: warning.path,
+		...("pairing" in warning ? { pairing: warning.pairing } : {}),
+		...("reason" in warning ? { reason: warning.reason } : {}),
+	});
 }

@@ -380,7 +380,10 @@ type CourseCssConfig = Pick<
 	| "typography"
 > & { content?: readonly PraxityPage[] };
 
-export function generateCourseCss(config: CourseCssConfig, includeSlideArtwork = false): string {
+export function resolveCourseColorTokens(config: Omit<CourseCssConfig, "customCss" | "content">): {
+	root: Record<string, string>;
+	dark?: Record<string, string>;
+} {
 	const resolve = (mode: "light" | "dark", vars?: Record<string, string>) => {
 		const design: Record<string, unknown> = { ...config.theme };
 		for (const [key, value] of Object.entries(vars ?? {})) {
@@ -402,9 +405,14 @@ export function generateCourseCss(config: CourseCssConfig, includeSlideArtwork =
 			mode,
 		);
 	};
-	const emittedCssVars = resolve(config.colorMode === "dark" ? "dark" : "light", config.cssVars);
-	const emittedDarkCssVars =
-		config.colorMode === "auto" ? resolve("dark", config.darkCssVars) : undefined;
+	return {
+		root: resolve(config.colorMode === "dark" ? "dark" : "light", config.cssVars),
+		...(config.colorMode === "auto" ? { dark: resolve("dark", config.darkCssVars) } : {}),
+	};
+}
+
+export function generateCourseCss(config: CourseCssConfig, includeSlideArtwork = false): string {
+	const { root: emittedCssVars, dark: emittedDarkCssVars } = resolveCourseColorTokens(config);
 	const themeVarsCss = cssVariableRecordToCss(emittedCssVars);
 	const parts = themeVarsCss ? [`:root, :root[data-mantine-color-scheme] { ${themeVarsCss} }`] : [];
 	const darkThemeVarsCss = cssVariableRecordToCss(emittedDarkCssVars);
