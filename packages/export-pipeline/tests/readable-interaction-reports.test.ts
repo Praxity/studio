@@ -291,7 +291,7 @@ describe("readable interaction reports from a rendered course", () => {
 					weighting: "100",
 					...(format === "scorm2004"
 						? {
-								learner_response: "first-answer",
+								learner_response: "first_answer",
 								description: "{lang=en}First question",
 								timestamp: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{2}Z$/),
 							}
@@ -312,8 +312,10 @@ describe("readable interaction reports from a rendered course", () => {
 				expect(data.get("cmi.interactions.1.id")).toBe("second");
 				const responseField = format === "scorm2004" ? "learner_response" : "student_response";
 				if (field === "description")
-					expect(data.get(`cmi.interactions.0.${responseField}`)).toBe("first-answer");
-				expect(data.get(`cmi.interactions.1.${responseField}`)).toBe("second-answer");
+					expect(data.get(`cmi.interactions.0.${responseField}`)).toBe("first_answer");
+				expect(data.get(`cmi.interactions.1.${responseField}`)).toBe(
+					format === "scorm2004" ? "second_answer" : "second-answer",
+				);
 				expect(JSON.parse(data.get("cmi.suspend_data") ?? "{}").interactions).toEqual([
 					expect.objectContaining({ id: "first", response: "first-answer", score: 100 }),
 					expect.objectContaining({ id: "second", response: "second-answer", score: 100 }),
@@ -415,6 +417,8 @@ describe("readable interaction reports from a rendered course", () => {
 			await new Promise((resolve) => dom.window.setTimeout(resolve, 160));
 			expect(data.get("cmi.interactions.0.description")).toBe("{lang=fr}Groupe & télescope");
 			expect(data.get("cmi.interactions.1.id")).toBe("group");
+			expect(data.get("cmi.interactions.1.type")).toBe("other");
+			expect(data.has("cmi.interactions.1.learner_response")).toBe(false);
 			expect(data.get("cmi.interactions.1.description")).toBe("{lang=fr}Groupe & télescope");
 		} finally {
 			dom.window.close();
@@ -464,7 +468,11 @@ describe("readable interaction reports from a rendered course", () => {
 					data.get(
 						`cmi.interactions.0.${format === "scorm12" ? "student_response" : "learner_response"}`,
 					),
-				).toBe("ecole-astres[,]ecole-astres-2[,]ecole-astres-2-2");
+				).toBe(
+					format === "scorm2004"
+						? "ecole_astres[,]ecole_astres_2[,]ecole_astres_2_2"
+						: "ecole-astres[,]ecole-astres-2[,]ecole-astres-2-2",
+				);
 				expect(data.get("cmi.interactions.0.result")).toBe("neutral");
 				expect(data.get("cmi.interactions.0.type")).toBe(
 					format === "scorm12" ? "performance" : "choice",
@@ -489,7 +497,7 @@ describe("readable interaction reports from a rendered course", () => {
 			await answer("graded");
 			expect(data.get("cmi.interactions.0.id")).toBe("graded");
 			expect(data.get("cmi.interactions.0.description")).toBe("{lang=fr}Quel objectif?");
-			expect(data.get("cmi.interactions.0.learner_response")).toBe("ecole-astres");
+			expect(data.get("cmi.interactions.0.learner_response")).toBe("ecole_astres");
 			expect(data.get("cmi.interactions.0.result")).toBe("correct");
 		} finally {
 			dom.window.close();
@@ -512,7 +520,7 @@ describe("readable interaction reports from a rendered course", () => {
 			expect(data.get("cmi.interactions.0.description")).toBe("{lang=fr}Page & title");
 			expect(data.get("cmi.interactions.1.description")).toBe("{lang=fr}Groupe & télescope");
 			expect(data.get("cmi.interactions.1.learner_response")).toBe(
-				`${"x".repeat(250)}[,]${"x".repeat(248)}-2`,
+				`${"x".repeat(250)}[,]${"x".repeat(248)}_2`,
 			);
 		} finally {
 			dom.window.close();
