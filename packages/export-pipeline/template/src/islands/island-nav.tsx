@@ -491,6 +491,7 @@ function initializeMenu(): void {
 export function initNavigationIsland(): void {
 	const mount = selfCheckEpochTicket();
 	observePageScrollPadding(document);
+	const heading = document.getElementById("praxity-completion-heading");
 	const updateCompletion = () => {
 		if (!mount()) return;
 		if (document.body.classList.contains("praxity-layout-slides")) return;
@@ -504,6 +505,12 @@ export function initNavigationIsland(): void {
 				"error" in time
 					? strings.courseTimeUnavailable
 					: formatCourseSessionTime(time, document.documentElement.lang || "en", strings);
+			if (heading)
+				heading.textContent = /^(complet|pass|fail)ed$/.test(
+					learnerRuntime(mount)?.getCompletion?.() ?? "",
+				)
+					? strings.courseComplete
+					: strings.endOfCourse;
 		}
 		if (strings)
 			renderCourseCompletionResult(
@@ -511,12 +518,11 @@ export function initNavigationIsland(): void {
 				strings,
 				learnerTracker(mount)?.getOutcome?.(),
 				learnerRuntime(mount)?.getScore?.(),
-				learnerRuntime(mount)?.getCompletion?.(),
 			);
 	};
 	updateCompletion();
 	window.addEventListener("praxity:runtime-ready", updateCompletion);
-	for (const type of document.querySelector("#praxity-completion-heading")
+	for (const type of heading
 		? ["praxity:block-interaction", "praxity:assessment-group-complete"]
 		: []) {
 		document.addEventListener(type, (event) => {
