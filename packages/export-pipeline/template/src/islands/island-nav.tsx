@@ -133,26 +133,9 @@ function initializeLinks(): void {
 	});
 
 	const visited = new Set(learnerRuntime(mount)?.getVisitedPages?.() ?? []);
-	document.querySelectorAll<HTMLElement>("[data-module-pages]").forEach((link) => {
-		const ids = JSON.parse(link.dataset.modulePages ?? "[]") as string[];
-		if (
-			ids.length &&
-			ids.every((id) => visited.has(id) || visited.has(config.pageIdMap?.[id] ?? ""))
-		) {
-			link.dataset.visited = "true";
-			link.querySelector<HTMLElement>(".praxity-nav-visited-label")?.removeAttribute("hidden");
-		}
+	document.querySelectorAll<HTMLElement>(".praxity-progress-dot[data-page-id]").forEach((dot) => {
+		if (visited.has(dot.dataset.pageId ?? "")) dot.classList.add("is-visited");
 	});
-	document
-		.querySelectorAll<HTMLElement>("[data-page-slug],.praxity-progress-dot[data-page-id]")
-		.forEach((link) => {
-			const pageId = link.dataset.pageId;
-			const slug = link.dataset.pageSlug;
-			if (!(pageId && visited.has(pageId)) && !(slug && visited.has(slug))) return;
-			link.dataset.visited = "true";
-			if (link.classList.contains("praxity-progress-dot")) link.classList.add("is-visited");
-			link.querySelector<HTMLElement>(".praxity-nav-visited-label")?.removeAttribute("hidden");
-		});
 
 	document
 		.querySelectorAll<HTMLButtonElement>('[data-action="goToPage"][data-target-page]')

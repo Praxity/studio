@@ -612,6 +612,9 @@ function nativeA11yControls(
 const NATIVE_NAV_CHECK =
 	'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12l5 5l10 -10"/></svg>';
 
+const NATIVE_NAV_PARTIAL =
+	'<svg class="praxity-nav-partial" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg>';
+
 const DECK_FOLLOW =
 	'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h-6a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h8"/><path d="M18 4v17"/><path d="M15 18l3 3l3 -3"/></svg>';
 const DECK_LOCK =
@@ -620,7 +623,7 @@ const DECK_CHECK =
 	'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><path d="M9 5a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2"/><path d="M9 14l2 2l4 -4"/></svg>';
 
 function outlineStatus(includeLock = false): string {
-	return `<span class="praxity-nav-marker-spacer" aria-hidden="true">${NATIVE_NAV_CHECK}<span class="praxity-nav-current-marker"></span>${includeLock ? DECK_LOCK : ""}</span>`;
+	return `<span class="praxity-nav-marker-spacer" aria-hidden="true">${NATIVE_NAV_CHECK}<span class="praxity-nav-current-marker"></span>${includeLock ? DECK_LOCK : NATIVE_NAV_PARTIAL}</span>`;
 }
 
 function nativeSlideArrow(direction: "left" | "right"): string {
@@ -2045,13 +2048,13 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 				const current = lesson.lessonId === page.lessonId;
 				const lessonPages = pagesList.filter((entry) => entry.lessonId === lesson.lessonId);
 				lines.push(
-					`<li class="praxity-native-module"><a href="${escapeHtml(lesson.slug)}.html" data-page-slug="${escapeHtml(lesson.slug)}" data-page-number="${lesson.index}" data-module-pages="${escapeHtml(JSON.stringify(lessonPages.map((entry) => entry.id)))}"${current ? ' aria-current="true"' : ""}><span class="praxity-outline-label">${escapeHtml(lesson.lessonTitle ?? lesson.title)}</span>${outlineStatus()}<span class="praxity-sr-only praxity-nav-visited-label" hidden>, ${escapeHtml(localeStrings.visitedModule)}</span></a>`,
+					`<li class="praxity-native-module"><a href="${escapeHtml(lesson.slug)}.html" data-page-slug="${escapeHtml(lesson.slug)}" data-page-number="${lesson.index}" data-module-pages="${escapeHtml(JSON.stringify(lessonPages.map((entry) => entry.id)))}"${current ? ' aria-current="true"' : ""}><span class="praxity-outline-label">${escapeHtml(lesson.lessonTitle ?? lesson.title)}</span>${outlineStatus()}<span class="praxity-sr-only praxity-nav-progress-label" hidden></span></a>`,
 				);
 				if (current) {
 					lines.push('<ol role="list">');
 					for (const entry of lessonPages) {
 						lines.push(
-							`<li><a href="${escapeHtml(entry.slug)}.html" data-page-id="${escapeHtml(entry.id)}" data-page-slug="${escapeHtml(entry.slug)}" data-page-number="${entry.index}" data-page-index="${entry.index - 1}"${entry.slug === currentSlug ? ' aria-current="page"' : ""}><span class="praxity-outline-label">${escapeHtml(entry.title)}</span>${outlineStatus()}<span class="praxity-sr-only praxity-nav-visited-label" hidden>, ${escapeHtml(localeStrings.visitedPage)}</span></a></li>`,
+							`<li><a href="${escapeHtml(entry.slug)}.html" data-page-id="${escapeHtml(entry.id)}" data-page-slug="${escapeHtml(entry.slug)}" data-page-number="${entry.index}" data-page-index="${entry.index - 1}"${entry.slug === currentSlug ? ' aria-current="page"' : ""}><span class="praxity-outline-label">${escapeHtml(entry.title)}</span>${outlineStatus()}<span class="praxity-sr-only praxity-nav-progress-label" hidden></span></a></li>`,
 						);
 					}
 					lines.push("</ol>");
@@ -2080,7 +2083,7 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 				);
 			}
 			lines.push(
-				`<li><a href="${href}"${nativeNav ? ` data-page-id="${escapeHtml(entry.pageId)}" data-page-slug="${escapeHtml(entry.slug)}" data-page-number="${entryIndex + 1}" data-page-index="${entryIndex}"` : ""}${isCurrent ? ' aria-current="page"' : ""}><span class="praxity-outline-label">${escapeHtml(fullyDecodeEntities(entry.title))}</span>${nativeNav ? outlineStatus() : ""}${nativeNav ? `<span class="praxity-sr-only praxity-nav-visited-label" hidden>, ${escapeHtml(localeStrings.visitedPage)}</span>` : ""}</a></li>`,
+				`<li><a href="${href}"${nativeNav ? ` data-page-id="${escapeHtml(entry.pageId)}" data-page-slug="${escapeHtml(entry.slug)}" data-page-number="${entryIndex + 1}" data-page-index="${entryIndex}"` : ""}${isCurrent ? ' aria-current="page"' : ""}><span class="praxity-outline-label">${escapeHtml(fullyDecodeEntities(entry.title))}</span>${nativeNav ? outlineStatus() : ""}${nativeNav ? '<span class="praxity-sr-only praxity-nav-progress-label" hidden></span>' : ""}</a></li>`,
 			);
 		}
 		lines.push("</ol>");

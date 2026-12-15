@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectForcedEmulationInert, forcedPalette } from "../focus-assertions";
 import { STEPS_LESSONS } from "./fixtures/steps-layout-fixture";
-import { readTestEnv, waitForHydration } from "./helpers";
+import { readTestEnv, seedPageProgress, waitForHydration } from "./helpers";
 
 const route = () => `${readTestEnv().url}/steps-layout`;
 
@@ -402,6 +402,9 @@ test.describe("folded steps outline at 1280x800", () => {
 		browserName,
 	}) => {
 		await open(page, "short-page");
+		await seedPageProgress(page, { Welcome: "started", "Long page": "done" });
+		await page.reload();
+		await waitForHydration(page);
 		const sidebar = page.locator("#course-nav-sidebar");
 		const fold = page.locator("#course-nav-sidebar [data-sidebar-collapse]");
 		const openBox = await fold.boundingBox();
@@ -421,18 +424,30 @@ test.describe("folded steps outline at 1280x800", () => {
 			const link = links.nth(index);
 			await expect(link).toBeFocused();
 			await expect(link).toBeVisible();
-			await expect(link).toHaveAccessibleName(new RegExp(`^${title}( ?, Visited)?$`));
+			const state = (
+				{ Welcome: "started", "Short page": "started", "Long page": "done" } as Record<
+					string,
+					string
+				>
+			)[title];
+			await expect(link).toHaveAccessibleName(
+				new RegExp(
+					`^${title}${state === "done" ? " ?, Done" : state === "started" ? " ?, In progress" : ""}$`,
+				),
+			);
+			if (state) await expect(link).toHaveAttribute("data-progress", state);
+			else await expect(link).not.toHaveAttribute("data-progress");
 			const marker = await link.evaluate((node) => ({
-				ticked:
-					node.getAttribute("data-visited") === "true" &&
-					node.getAttribute("aria-current") !== "page",
 				content: getComputedStyle(node, "::before").content,
+				border: getComputedStyle(node, "::before").borderTopStyle,
 			}));
-			expect(marker.content).toMatch(marker.ticked ? /^"✓"/ : /^counter\(praxity-step\)/);
+			const ticked = state === "done" && title !== "Short page";
+			expect(marker.content).toMatch(ticked ? /^"✓"/ : /^counter\(praxity-step\)/);
+			expect(marker.border).toBe(state === "started" && title !== "Short page" ? "dashed" : "none");
 		}
 		const current = sidebar.locator('a[aria-current="page"]');
 		await expect(current).toHaveAccessibleName(/^Short page/);
-		await expect(current).toHaveAttribute("data-visited", "true");
+		await expect(current).toHaveAttribute("data-progress", "started");
 		const fill = (link: Locator) =>
 			link.evaluate((node) => getComputedStyle(node, "::before").backgroundColor);
 		expect(await fill(current)).not.toBe("rgba(0, 0, 0, 0)");
@@ -568,7 +583,7 @@ test.describe("folded steps outline in a two-lesson course", () => {
 		for (const [index, step] of (await steps.all()).entries()) {
 			await expect(step).toBeVisible();
 			await expect(step).toHaveAccessibleName(
-				new RegExp(`^${STEPS_LESSONS[1]} step ${index + 1}( ?, Visited)?$`),
+				new RegExp(`^${STEPS_LESSONS[1]} step ${index + 1}( ?, (In progress|Done))?$`),
 			);
 			expect(
 				await step.evaluate((node) => ({

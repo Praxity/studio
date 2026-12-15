@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { test } from "../muted-test";
-import { readTestEnv, waitForHydration } from "./helpers";
+import { readTestEnv, seedPageProgress, waitForHydration } from "./helpers";
 
 for (const locale of ["en", "fr"] as const) {
 	test(`course outline glossary label stays on one line ${locale}`, async ({ page }, info) => {
@@ -113,7 +113,7 @@ for (const presentation of ["pages", "deck"] as const) {
 	}
 }
 
-test("folded steps outline keeps the current step and visited ticks distinct in forced colours", async ({
+test("folded steps outline keeps the current, done and started steps distinct in forced colours", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 });
@@ -126,8 +126,13 @@ test("folded steps outline keeps the current step and visited ticks distinct in 
 		!(await page.evaluate(() => CSS.supports("forced-color-adjust", "auto"))),
 		"The strip's forced-colours rules apply only where forced-color-adjust is supported; Safari has no forced-colours mode.",
 	);
-	const visited = page.locator('#course-nav-sidebar a[data-page-slug="long-page"]');
-	await expect(visited).toHaveAttribute("data-visited", "true");
+	await seedPageProgress(page, { "long-page": "done", "last-page": "started" });
+	await page.reload();
+	await waitForHydration(page);
+	await expect(page.locator('#course-nav-sidebar a[data-page-slug="long-page"]')).toHaveAttribute(
+		"data-progress",
+		"done",
+	);
 	await page.locator("#course-nav-sidebar [data-sidebar-collapse]").click();
 	await expect(page.locator("body")).toHaveClass(/\bpraxity-sidebar-collapsed\b/);
 	const marker = (selector: string) =>
@@ -145,6 +150,7 @@ test("folded steps outline keeps the current step and visited ticks distinct in 
 			);
 			return {
 				content: style.content,
+				border: style.borderTopStyle,
 				background: style.backgroundColor,
 				color: style.color,
 				contrast: ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05),
@@ -152,10 +158,16 @@ test("folded steps outline keeps the current step and visited ticks distinct in 
 		});
 	const current = await marker('#course-nav-sidebar a[aria-current="page"]');
 	const tick = await marker('#course-nav-sidebar a[data-page-slug="long-page"]');
-	const other = await marker('#course-nav-sidebar a[data-page-slug="last-page"]');
+	const partial = await marker('#course-nav-sidebar a[data-page-slug="last-page"]');
+	const other = await marker(
+		'#course-nav-sidebar a[data-page-id]:not([data-progress], [aria-current="page"])',
+	);
 	expect(current.background).not.toBe(other.background);
 	expect(current.color).not.toBe(other.color);
 	expect(tick.content).toMatch(/^"✓"/);
-	expect(tick.contrast).toBeGreaterThanOrEqual(4.5);
-	expect(other.contrast).toBeGreaterThanOrEqual(4.5);
+	expect(partial.content).toMatch(/^counter\(praxity-step\)/);
+	expect(partial.border).toBe("dashed");
+	expect(other.border).not.toBe("dashed");
+	expect(other.content).toMatch(/^counter\(praxity-step\)/);
+	for (const mark of [tick, partial, other]) expect(mark.contrast).toBeGreaterThanOrEqual(4.5);
 });

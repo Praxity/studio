@@ -1018,7 +1018,10 @@ screen and the page has been visible for its required seconds.
 facts, whether or not the page needs the navigation island; a page with no islands
 stays static. The loader starts its download outside the batch that decides
 readiness, so a slow or failed download never holds Self-check readiness, the
-deferred visit or `praxity:islands-ready`. File launches skip it.
+deferred visit or `praxity:islands-ready`. File launches load it as an optional
+module, like the navigation island, so a browser that refuses modules from disk
+shows no marks and nothing else fails. A page with no other island stays static
+and shows no marks; adding the loader there would cost about 10 KiB gzip.
 
 It counts visible time only: each one-second tick adds at most 5 seconds, and
 hiding the tab adds the visible part of the current interval before the count
@@ -1051,6 +1054,19 @@ learner's records for the course in the same cleanup as the private block store
 blocks or on an unseen xAPI registration. Storage that throws leaves the stored
 records as they were and raises no error. The record is display-only:
 completion, LMS reporting and saved learner state ignore it.
+
+The island also owns the outline marks. On each attach it paints
+`data-progress="started|done"` on the native outline's page and lesson rows and
+fills each row's hidden `.praxity-nav-progress-label` with ", In progress" or
+", Done" (`progressStarted`, `progressDone`) from the page's strings. A page is done
+when its record says so, and started when it has a record, appears in the
+runtime's visited pages (by ID or legacy slug) or is the current page. A lesson is
+done when every page is done and started when any page is started. When storage is
+unavailable or the launch has no learner, visited pages show started. The current
+page repaints when it becomes done. The sidebar shows the tick only for done and a
+half-filled circle for started; the folded Steps strip shows ✓ in place of the
+step number for done and a dashed tile border around the number for started. The navigation island marks only the position dots of the slides
+and minimal layouts, which stay visited marks; Guided slides keep their own.
 
 ## Activation and cross-island behavior
 

@@ -110,3 +110,24 @@ it("a failed progress load leaves the other islands ready", async () => {
 	expect(failed).not.toHaveBeenCalled();
 	window.removeEventListener("praxity:islands-failed", failed);
 });
+
+it("loads the progress module as an optional module on a course opened from disk", async () => {
+	vi.stubGlobal("location", new URL("file:///course/page.html"));
+	document.head.innerHTML = '<script src="file:///course/island-loader.js"></script>';
+	loadBrowserModule.mockImplementation((url: string) =>
+		url.includes("island-page-progress")
+			? import("../../template/src/islands/island-page-progress")
+			: Promise.resolve({}),
+	);
+	try {
+		await import("../../template/src/island-bootstrap");
+		await vi.waitFor(() =>
+			expect(loadBrowserModule).toHaveBeenCalledWith(
+				"file:///course/island-page-progress.js",
+				false,
+			),
+		);
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});
