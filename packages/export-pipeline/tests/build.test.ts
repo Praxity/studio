@@ -539,7 +539,7 @@ describe("buildScormPackage", () => {
 		expect(files.some((file) => file.startsWith("viewer-legacy"))).toBe(false);
 		expect(html).toContain(`data-island-logic="${logicAsset}"`);
 		expect(html).toContain(`data-island-nav="${navAsset}"`);
-		expect(html).toContain('data-praxity-islands="logic,nav,pageProgress"');
+		expect(html).toContain('data-praxity-islands="logic,nav"');
 		expect(html).toMatch(/href="styles-lite\.[a-f0-9]{12}\.css"/);
 	});
 

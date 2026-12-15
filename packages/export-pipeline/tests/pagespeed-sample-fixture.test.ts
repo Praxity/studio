@@ -88,7 +88,7 @@ describe("PageSpeed sample fixture", () => {
 	it("keeps the slides-navigation sample on native islands", () => {
 		expect(plan("summary").runtime).toEqual({
 			mode: "islands",
-			islands: ["accordion", "nav", "pageProgress"],
+			islands: ["accordion", "nav"],
 			legacyReasons: [],
 		});
 	});

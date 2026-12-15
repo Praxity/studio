@@ -35,16 +35,10 @@ const capturedOutput = {
 		selfCheckLifetime: "lifetime.js",
 		writeDistractorsCss: "write-distractors.css",
 		islandFilenames: Object.fromEntries(
-			[
-				"deck",
-				"nav",
-				"accordion",
-				"tabs",
-				"card",
-				"tooltip",
-				"writeDistractors",
-				"pageProgress",
-			].map((name) => [name, `${name}.js`]),
+			["deck", "nav", "accordion", "tabs", "card", "tooltip", "writeDistractors"].map((name) => [
+				name,
+				`${name}.js`,
+			]),
 		),
 	},
 };

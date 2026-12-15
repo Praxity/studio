@@ -1442,7 +1442,7 @@ export function checkDormantChoiceImports(path, source, program) {
 					? [owner, recoveryConsumer]
 					: name === "createChoiceDependencyView"
 						? [owner, host]
-						: name === "hasSubmittedChoice"
+						: name === "hasSubmittedChoice" || name === "choiceDependencyStatus"
 							? [owner, "packages/shared-blocks/src/page-progress.ts"]
 							: [owner],
 			]),

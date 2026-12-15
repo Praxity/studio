@@ -263,11 +263,7 @@ it("does not emit assets for refused nodes", async () => {
 		{
 			islandAssets: {
 				loaderFilename: "island-loader.js",
-				islandFilenames: {
-					nav: "island-nav.js",
-					pageProgress: "island-page-progress.js",
-					selfCheck: "island-self-check.js",
-				},
+				islandFilenames: { nav: "island-nav.js", selfCheck: "island-self-check.js" },
 			},
 		},
 		context.selfCheckRuntime,

@@ -114,11 +114,6 @@ export function restoreSelfCheckState(content: Content, value: unknown): SelfChe
 	};
 }
 
-export function selfCheckWasSubmitted(value: unknown): boolean {
-	if (!isRecord(value) || value.kind !== "self-check") return false;
-	return isRecord(value.submitted) && value.submitted.shown === true;
-}
-
 export function editSelfCheckDraft(
 	content: Content,
 	value: unknown,

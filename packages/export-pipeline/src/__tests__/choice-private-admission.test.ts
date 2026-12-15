@@ -404,11 +404,7 @@ describe("compiled private choice policy admission", () => {
 				slugMap: new Map(),
 				islandAssets: {
 					loaderFilename: "loader.js",
-					islandFilenames: {
-						assessment: "assessment.js",
-						nav: "nav.js",
-						pageProgress: "island-page-progress.js",
-					},
+					islandFilenames: { assessment: "assessment.js", nav: "nav.js" },
 					privacy: { bootstrap: "privacy.js", support: "support.js" },
 					privateChoice: "private-choice.js",
 				},
@@ -433,10 +429,7 @@ describe("compiled private choice policy admission", () => {
 				page: publicPage,
 				index: 0,
 				currentSlug: "page",
-				islandAssets: {
-					loaderFilename: "loader.js",
-					islandFilenames: { nav: "nav.js", pageProgress: "island-page-progress.js" },
-				},
+				islandAssets: { loaderFilename: "loader.js", islandFilenames: { nav: "nav.js" } },
 				slugList: [],
 				slugMap: new Map(),
 			}),
@@ -677,7 +670,6 @@ it("keeps optional private containers publishable beside an unrelated gated cont
 						assessment: "assessment.js",
 						accordion: "accordion.js",
 						nav: "nav.js",
-						pageProgress: "page-progress.js",
 					},
 				},
 			}),

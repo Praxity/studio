@@ -41,7 +41,7 @@ function renderCourse(
 			slugMap,
 			islandAssets: {
 				loaderFilename: "island-loader.js",
-				islandFilenames: { nav: "island-nav.js", pageProgress: "island-page-progress.js" },
+				islandFilenames: { nav: "island-nav.js" },
 			},
 		}),
 	);
@@ -59,7 +59,7 @@ describe("per-page nav overrides in export", () => {
 		const [plain, overridden] = renderCourse([undefined, { navOutline: false }]);
 		expect(overridden).toContain('<body class="praxity-layout-embedded">');
 		expect(overridden).toContain('<main id="main-content"');
-		expect(overridden).toContain('data-praxity-islands="nav,pageProgress"');
+		expect(overridden).toContain('data-praxity-islands="nav"');
 		expect(plain).toContain('<body class="praxity-layout-sidebar">');
 	});
 
@@ -112,7 +112,7 @@ describe("per-page nav overrides in export", () => {
 			slugMap: new Map([["p1", "page-1"]]),
 			islandAssets: {
 				loaderFilename: "island-loader.js",
-				islandFilenames: { nav: "island-nav.js", pageProgress: "island-page-progress.js" },
+				islandFilenames: { nav: "island-nav.js" },
 			},
 		});
 		expect(html).not.toContain('class="praxity-page-title"');

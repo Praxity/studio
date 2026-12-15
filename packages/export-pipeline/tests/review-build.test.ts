@@ -41,7 +41,6 @@ const SHELL_FILENAME = "course-shell-TEST1234.js";
 const ISLAND_FILENAMES = {
 	loader: "island-loader-TEST1234.js",
 	nav: "island-nav-TEST1234.js",
-	pageProgress: "island-page-progress-TEST1234.js",
 	assessment: "island-assessment-TEST1234.js",
 } as const;
 
@@ -379,14 +378,12 @@ describe("review HTML builds", () => {
 				islands: {
 					"island-loader": ISLAND_FILENAMES.loader,
 					"island-nav": ISLAND_FILENAMES.nav,
-					"island-page-progress": ISLAND_FILENAMES.pageProgress,
 					"island-assessment": ISLAND_FILENAMES.assessment,
 				},
 				islandFiles: Object.values(ISLAND_FILENAMES),
 				islandDependencies: {
 					"island-loader": [ISLAND_FILENAMES.loader],
 					"island-nav": [ISLAND_FILENAMES.nav],
-					"island-page-progress": [ISLAND_FILENAMES.pageProgress],
 					"island-assessment": [ISLAND_FILENAMES.assessment],
 				},
 			}),

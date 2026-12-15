@@ -1056,7 +1056,6 @@ async function compileCourseArtifact(
 					tooltip: islandManifest.islands["island-tooltip"],
 					media: islandManifest.islands["island-media"],
 					sequence: islandManifest.islands["island-sequence"],
-					pageProgress: islandManifest.islands["island-page-progress"],
 				},
 			};
 		}

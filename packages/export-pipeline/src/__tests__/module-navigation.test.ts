@@ -44,11 +44,7 @@ function render(index: number, overrides: Partial<CourseConfig> = {}) {
 			slugMap: new Map(slugs.map((entry) => [entry.pageId, entry.slug])),
 			islandAssets: {
 				loaderFilename: "island-loader.js",
-				islandFilenames: {
-					nav: "island-nav.js",
-					pageProgress: "island-page-progress.js",
-					tooltip: "island-tooltip.js",
-				},
+				islandFilenames: { nav: "island-nav.js", tooltip: "island-tooltip.js" },
 			},
 		}),
 	).window.document;

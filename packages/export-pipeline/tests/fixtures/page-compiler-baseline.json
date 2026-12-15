@@ -101,7 +101,7 @@
 		"documents": {
 			"index.html": "84944b2a9b76ae90f4b429a81c8975ac2f13c45d224bc7cd6623452798733a00",
 			"page-1.html": "ea424afb9478b8167be3d4fb97b940e55a9c02069007b0626d66633c535177e4",
-			"welcome.html": "4d22d49f4101474904f2119213c7952f502b216b40a316514f14fc63541f2ced"
+			"welcome.html": "65492f260c13bb148eb148374170c7e8a9ac48caed8c368a873e5c261e872331"
 		}
 	},
 	"comprehensive": {
@@ -118,15 +118,15 @@
 			"comprehensive-0-319": "c08e4a4888610583df01d3264a2f94932c0a5ad863518fb75a7e4b0a308e3d11"
 		},
 		"documents": {
-			"assessment-blocks.html": "0156c37f46ec808971bbcb4bd43506bec86e846f41deb16e4aba8118740622cd",
-			"assessment-groups.html": "3e5400fbd1d2d91f9aba0220863f410359a18de72cafb88a6b0fae7c3f34a62b",
-			"complex-assessments.html": "93c09da90a62ef49c806d67f20d209a00bc2cea779b9f6adf4ae131e84136b22",
-			"container-blocks.html": "87afa91c8b40f68dd998e4566306ff362ffc32b2549906a68997f27a128c4233",
+			"assessment-blocks.html": "28e8abe57febd8a72e28f6b07f404386ddc2d65eb9055d172bf80c9ac358acf5",
+			"assessment-groups.html": "20924205a4d4441a1c3d41ed8d193de9b771e507c9a7a0955c1ad679af4639fb",
+			"complex-assessments.html": "e292ea3cfc65b9d7a328b8ed1114403dd8c963aa48e6bb11179592f1bc4eefb1",
+			"container-blocks.html": "153f8ef267b937ed1e051eeb6e46f896883ca6c0e9512a790a5b8745639e129e",
 			"glossary.html": "acba3c9e96eeb28103899e7b086942d22b83ad02f0de17cd5cd4a301395968f5",
 			"index.html": "41cb9d2484d29f500ae1c7b02b6b573c5d9a9f0bfdaaad2d52250970c4a8500b",
-			"interactive-and-social-blocks.html": "bc9b04fdf93fb4543176e65c0113f3feb5d94b97e4cc60f11abb37856c71c347",
-			"layout-and-structure.html": "1b0ac1f84a6ede402377a25d1e79f6a69319f6d938c46b0e9506db60c9e7343e",
-			"media-and-embeds.html": "0dbc4be2ad5899b4da7fb0a54dde9b3ef62b7e3860c8b542b2aca566e7e02e6d",
+			"interactive-and-social-blocks.html": "57da804fbb4c84d513c82a4e815969362e9483e1a9442f311602cc05333f1159",
+			"layout-and-structure.html": "e3373077065f02619aa4edc4a43ac00f9015db919e4c06fe1b23b43aaacd5438",
+			"media-and-embeds.html": "66fedee543606c46a4fee6e82339cbfb247ebfb8ab5e512ab03bce221d12c47c",
 			"page-1.html": "eabae03bfc5b33d86e5696bf05084d190de07bdf0f38ed88eeeb1b986060ee0e",
 			"page-10.html": "2a2456fc82de8f963970c0774aeb9e554a2bafeab64e2f6fc825f784aa45b105",
 			"page-2.html": "003014347855066861fd25b19164beb576e132eb3960280e80f33a6c3deb4a6d",
@@ -137,9 +137,9 @@
 			"page-7.html": "f76a3d7c04371dd2826d693842d4006f7a45d70533362c2936ecd998d47c245c",
 			"page-8.html": "a669824f6329df4af41bf3b37cc79199c631a5e9cee6dc301b3b3fa16b6aa573",
 			"page-9.html": "6433628fdcdb2450e5a9f98785f1391b42bb9eae341dfc6ac22573a626a09480",
-			"rich-content-and-typography.html": "b705c675acead213ad5860a3d430c7f3b5069738b857814c3cb8d932e9a42d7a",
-			"summary.html": "745cacf46cf68b11420baea9e1ce83b2fecd6a62c00ce7d46bc7f8f47185f5a5",
-			"variables-and-logic.html": "9fa13320fe734cf93bcd6bfad7c3a1c1a5fb9799ff84ceb932d369866b90600e"
+			"rich-content-and-typography.html": "06fb8c1afd1de9f4c0fb768f2d22fbea4135578166c1d6a7c7616b488c20637a",
+			"summary.html": "96fb996e21415071caf16b68266b259e77d49f6a22db9cae413b34f01d6bb484",
+			"variables-and-logic.html": "00c3dbbc8bdad9df771058348d4b448659dd007d3d85d9b89eb24259e0d2a050"
 		}
 	}
 }
