@@ -67,15 +67,20 @@ missed: Put the topics in order.
 			},
 		},
 	);
-	for (const [id, target, navToggles] of [
-		["page-progress", folder, undefined],
-		["page-progress-pill", join(folder, "pill"), { navBottomArrows: true, navPrevNext: false }],
+	for (const [id, target, navigationStyle, navToggles] of [
+		["page-progress", folder, "steps", undefined],
+		[
+			"page-progress-pill",
+			join(folder, "pill"),
+			"sidebar",
+			{ navBottomArrows: true, navPrevNext: false },
+		],
 	] as const) {
 		const artifact = await compileCourse({
 			id,
 			title: "Meeting preparation",
 			sourceLocale: "en",
-			navigationStyle: "steps",
+			navigationStyle,
 			...(navToggles ? { navToggles } : {}),
 			content: read.pages,
 			selfCheckContents: read.blocks
@@ -221,7 +226,7 @@ test("an embedded Steps page hides its bar and still reaches its end", async ({ 
 	await expect.poll(async () => (await currentRecord(page))?.end).toBe(true);
 });
 
-test("a long page under the floating bottom pill reaches its end when scrolled to the bottom", async ({
+test("a long sidebar page under the floating bottom pill reaches its end when scrolled to the bottom", async ({
 	page,
 }) => {
 	await page.clock.install();

@@ -1922,7 +1922,7 @@ describe("computeViewerSourceHash", () => {
 									: island === "island-rating"
 										? 18
 										: island === "island-page-progress"
-											? 18.75
+											? 19
 											: 16) * 1024,
 					);
 				for (const file of islandFiles) {
