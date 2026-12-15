@@ -34,7 +34,12 @@ it.each([
 		htmlOutput: {
 			islandAssets: {
 				loaderFilename: "loader.js",
-				islandFilenames: { nav: "nav.js", accordion: "accordion.js", selfCheck: "self-check.js" },
+				islandFilenames: {
+					nav: "nav.js",
+					pageProgress: "island-page-progress.js",
+					accordion: "accordion.js",
+					selfCheck: "self-check.js",
+				},
 			},
 		},
 	});

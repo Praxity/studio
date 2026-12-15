@@ -368,10 +368,9 @@ describe("reading forms for containers", () => {
 			islandAssets: {
 				loaderFilename: "loader.js",
 				islandFilenames: Object.fromEntries(
-					["accordion", "assessment", "card", "logic", "nav", "tabs"].map((name) => [
-						name,
-						`${name}.js`,
-					]),
+					["accordion", "assessment", "card", "logic", "nav", "tabs", "pageProgress"].map(
+						(name) => [name, `${name}.js`],
+					),
 				),
 			},
 		});

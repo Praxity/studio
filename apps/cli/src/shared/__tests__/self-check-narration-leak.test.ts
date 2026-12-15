@@ -254,6 +254,7 @@ describe("self-check content in narration and page output", () => {
 						loaderFilename: "loader.js",
 						islandFilenames: {
 							nav: "nav.js",
+							pageProgress: "page-progress.js",
 							accordion: "accordion.js",
 							tabs: "tabs.js",
 							card: "card.js",

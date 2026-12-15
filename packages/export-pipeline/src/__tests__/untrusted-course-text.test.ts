@@ -28,6 +28,7 @@ function renderPage(source: string, title = "Page") {
 			loaderFilename: "loader.js",
 			islandFilenames: {
 				nav: "nav.js",
+				pageProgress: "page-progress.js",
 				assessment: "assessment.js",
 				assessmentGroup: "assessment-group.js",
 				narration: "narration.js",

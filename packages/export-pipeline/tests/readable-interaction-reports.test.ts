@@ -82,7 +82,12 @@ async function launch(
 		slugMap: new Map([["page", "page"]]),
 		islandAssets: {
 			loaderFilename: "loader.js",
-			islandFilenames: { assessment: "assessment.js", assessmentGroup: "group.js", nav: "nav.js" },
+			islandFilenames: {
+				assessment: "assessment.js",
+				assessmentGroup: "group.js",
+				nav: "nav.js",
+				pageProgress: "island-page-progress.js",
+			},
 		},
 	});
 	const data = new Map<string, string>();

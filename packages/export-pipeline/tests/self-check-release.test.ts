@@ -126,7 +126,10 @@ it.each(["en", "fr"] as const)(
 			createCourseContext({
 				...input,
 				htmlOutput: {
-					islandAssets: { ...compilerIslandAssets, islandFilenames: { nav: "nav.js" } },
+					islandAssets: {
+						...compilerIslandAssets,
+						islandFilenames: { nav: "nav.js", pageProgress: "island-page-progress.js" },
+					},
 				},
 			}),
 		).rejects.toMatchObject({

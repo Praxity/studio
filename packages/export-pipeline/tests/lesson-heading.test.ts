@@ -16,6 +16,7 @@ const output = {
 		loaderFilename: "island-loader.js",
 		islandFilenames: {
 			nav: "island-nav.js",
+			pageProgress: "island-page-progress.js",
 			logic: "island-logic.js",
 			deck: "deck.js",
 			assessment: "assessment.js",

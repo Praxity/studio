@@ -153,7 +153,10 @@ it("inspection reports live export slugs after a heading rename, with course-wid
 			totalPages: context.normalizedCourse.content.length,
 		},
 		output,
-		{ loaderFilename: "island-loader.js", islandFilenames: { nav: "island-nav.js" } },
+		{
+			loaderFilename: "island-loader.js",
+			islandFilenames: { nav: "island-nav.js", pageProgress: "island-page-progress.js" },
+		},
 	);
 	const files = await readdir(output);
 	expect(files).toEqual(

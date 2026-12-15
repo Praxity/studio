@@ -36,8 +36,8 @@ it("records exact per-document additions against main", () => {
 		],
 	};
 	const expected = [
-		["practice", 26035, 2022, "47b7fd4e69e1fdae842f5d040af07433b4ef48896c8a0c4bb271ee85c1417901"],
-		["second", 26550, 2022, "daa40f267988d8d79dca9021014eb00e26e80ae2e7210eab531f75039ad68da3"],
+		["practice", 26152, 2022, "146ed6bbe8b4d46246908a452399795befa9b6078ad46a200ace5e0d7b01dfd5"],
+		["second", 26674, 2022, "bce34b70a317d134de1a7078d99511c2e9d08f78b26a8615c9ec1641825b7d59"],
 		["glossary", 2273, 921, "49bc7d6126a51ebbdafcecba935f3ad9b7a6539f204cd8258441e9f7c0520cab"],
 		["resources", 22281, 2102, "32cb262deabd1770c7fb469c8544598354ea33c03d88774d2c531e57d9706f2b"],
 	] as const;

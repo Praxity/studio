@@ -19,6 +19,7 @@ const SHELL_FILENAME = "course-shell-TEST1234.js";
 const ISLAND_FILENAMES = {
 	loader: "island-loader-TEST1234.js",
 	nav: "island-nav-TEST1234.js",
+	pageProgress: "island-page-progress-TEST1234.js",
 	narration: "island-narration-TEST1234.js",
 } as const;
 
@@ -65,12 +66,14 @@ describe("desktop media assets", () => {
 				islands: {
 					"island-loader": ISLAND_FILENAMES.loader,
 					"island-nav": ISLAND_FILENAMES.nav,
+					"island-page-progress": ISLAND_FILENAMES.pageProgress,
 					"island-narration": ISLAND_FILENAMES.narration,
 				},
 				islandFiles: Object.values(ISLAND_FILENAMES),
 				islandDependencies: {
 					"island-loader": [ISLAND_FILENAMES.loader],
 					"island-nav": [ISLAND_FILENAMES.nav],
+					"island-page-progress": [ISLAND_FILENAMES.pageProgress],
 					"island-narration": [ISLAND_FILENAMES.narration],
 				},
 			}),

@@ -28,7 +28,11 @@ it("emits static footnote HTML and the same prepared blocks for islands", () => 
 			slugMap: new Map([["page", "sources"]]),
 			islandAssets: {
 				loaderFilename: "loader.js",
-				islandFilenames: { nav: "nav.js", accordion: "accordion.js" },
+				islandFilenames: {
+					nav: "nav.js",
+					pageProgress: "island-page-progress.js",
+					accordion: "accordion.js",
+				},
 			},
 		}),
 	).window.document;
