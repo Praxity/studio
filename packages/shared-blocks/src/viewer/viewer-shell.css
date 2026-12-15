@@ -585,7 +585,9 @@ html.praxity-js[data-praxity-reduced-motion] .praxity-layout-steps #praxity-page
 	visibility: hidden;
 }
 
-.praxity-outline-fallback a:is([data-visited="true"], [data-progress="done"]) .praxity-nav-marker-spacer {
+.praxity-outline-fallback
+	a:is([data-visited="true"], [data-progress="done"])
+	.praxity-nav-marker-spacer {
 	color: var(--success-ink);
 }
 
