@@ -160,7 +160,7 @@ export function prepareInlineBlocks(blocks: PraxityBlock[]): PraxityBlock[] {
 					break;
 				}
 				case "checklist":
-					items(data.items, ["text"], false);
+					items(data.items, ["text"]);
 					break;
 				case "stats":
 					items(data.items, ["label"]);

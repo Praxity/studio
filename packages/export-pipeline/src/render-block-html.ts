@@ -1787,13 +1787,13 @@ function renderChecklist(block: PraxityBlock, strings: RenderBlockHtmlStrings): 
 	const checkboxes = items
 		.map((item, index) => {
 			const label =
-				renderInlineField(item, "text", false) ||
+				renderInlineField(item, "text") ||
 				formatIndexedLabel(strings.itemLabel || DEFAULT_RENDER_STRINGS.itemLabel, index + 1);
 			const sourceId = item.id?.trim();
 			const itemId = sourceId && !seen.has(sourceId) ? sourceId : `${sourceId || "item"}-${index}`;
 			seen.add(itemId);
 			const id = `${block.id}-check-${itemId}`;
-			return `<div data-checklist-item data-item-id="${escapeHtml(itemId)}" data-node-id="${escapeHtml(itemId)}"><label for="${escapeHtml(id)}"><input id="${escapeHtml(id)}" type="checkbox" value="${escapeHtml(itemId)}" />${label}</label></div>`;
+			return `<div data-checklist-item data-item-id="${escapeHtml(itemId)}" data-node-id="${escapeHtml(itemId)}"><label for="${escapeHtml(id)}"><input id="${escapeHtml(id)}" type="checkbox" value="${escapeHtml(itemId)}" /><span class="praxity-checklist-label">${label}</span></label></div>`;
 		})
 		.join("");
 	const required = data.required

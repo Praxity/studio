@@ -205,7 +205,8 @@ html[data-praxity-root][data-praxity-mode="dark"] {
 		.praxity-viewer-shell .praxity-text,
 		.praxity-viewer-shell .praxity-text-content,
 		.praxity-viewer-shell .praxity-note-body,
-		.praxity-viewer-shell .praxity-quote
+		.praxity-viewer-shell .praxity-quote,
+		.praxity-viewer-shell .praxity-checklist-label
 	)
 	a {
 	text-decoration: underline;

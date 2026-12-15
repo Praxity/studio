@@ -201,10 +201,10 @@ export function toBlocks(
 		type: "text",
 		data: { content },
 	});
-	const prepared = (field: string, raw: string, decoded: string) =>
-		inline(raw, false) === inline(decoded, false)
+	const prepared = (field: string, raw: string, decoded: string, interactive = false) =>
+		inline(raw, interactive) === inline(decoded, interactive)
 			? {}
-			: { _inline: { [field]: inline(raw, false) } };
+			: { _inline: { [field]: inline(raw, interactive) } };
 	const paragraphTrees = (raw: string) =>
 		displayText(raw)
 			.split(/\n\s*\n/)
@@ -954,6 +954,7 @@ export function toBlocks(
 									"text",
 									plainParagraphs(text(task)).join(" "),
 									plainParagraphs(value(task)).join(" "),
+									true,
 								),
 							})),
 					}),

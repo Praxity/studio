@@ -695,7 +695,8 @@
 	color: var(--praxity-color-list-marker, currentColor);
 }
 
-.praxity-text-content a {
+.praxity-text-content a,
+.praxity-checklist-label a {
 	text-decoration-line: underline;
 	text-decoration-color: var(--praxity-link-underline-color, currentColor);
 }
@@ -1990,6 +1991,11 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 	min-height: var(--target-size);
 	padding-block: var(--space-2);
 	cursor: pointer;
+}
+
+.praxity-checklist-label {
+	flex: 1 1 0;
+	min-inline-size: 0;
 }
 
 [data-checklist-item] {
