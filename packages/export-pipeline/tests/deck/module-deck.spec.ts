@@ -662,7 +662,7 @@ test("script-only reading, attempt gate, pass gate, resume and module boundary",
 	await expect(page.locator("[data-narration-player]")).toHaveCount(0);
 	await expect(page.locator(".deck-module-links")).toBeHidden();
 	await clickDeckTool(page, "#deck-script-toggle");
-	await page.getByRole("button", { name: "Finish module", exact: true }).click();
+	await page.getByRole("button", { name: "Finish: Module one", exact: true }).click();
 	await expect(page.locator("#deck-completion")).toBeVisible();
 	await page.locator("#deck-next").click();
 	await expect(page.locator('[data-deck-slide="module-two"]')).toBeVisible();
@@ -673,7 +673,7 @@ test("script-only reading, attempt gate, pass gate, resume and module boundary",
 	await page.getByRole("button", { name: "Previous: Module one", exact: true }).click();
 	await expect(page.locator('[data-deck-slide="slide-4"]')).toBeVisible();
 	await expect(page.locator("#deck-sidebar")).toBeHidden();
-	await page.getByRole("button", { name: "Finish module", exact: true }).click();
+	await page.getByRole("button", { name: "Finish: Module one", exact: true }).click();
 	await expect(page.locator("#deck-completion")).toBeVisible();
 	await page.locator("#deck-next").click();
 	await clickDeckTool(page, "#deck-outline-toggle");
@@ -702,7 +702,7 @@ for (const width of [1280, 390]) {
 		await page.keyboard.press("Enter");
 		await expect(page.locator('[data-deck-slide="slide-2"]')).toBeVisible();
 		await expect(next).toBeEnabled();
-		await expect(next).toHaveAccessibleName("Finish module");
+		await expect(next).toHaveAccessibleName("Finish: Module one");
 		await expect(previous).toBeEnabled();
 		await expect(page.locator("#main-content")).toBeFocused();
 		await expect(previous).toBeInViewport();
@@ -968,7 +968,7 @@ test("one-slide Finish stays enabled and keyboard access reaches active content"
 	await expect(page.locator(".praxity-deck")).toHaveAttribute("data-ready", "true");
 	await expect(page.locator("#deck-previous")).toBeDisabled();
 	await expect(page.locator("#deck-next")).toBeEnabled();
-	await expect(page.locator("#deck-next")).toHaveAccessibleName("Finish module");
+	await expect(page.locator("#deck-next")).toHaveAccessibleName("Finish: Module one");
 	const main = page.locator("#main-content");
 	await main.focus();
 	await page.keyboard.press("ArrowRight");
@@ -1205,11 +1205,11 @@ for (const locale of ["en", "fr"]) {
 		const nextModule = locale === "fr" ? "Suivant : Module two" : "Next: Module two";
 		const previousModule = locale === "fr" ? "Précédent : Module one" : "Previous: Module one";
 		await expect(next).toHaveAccessibleName(
-			locale === "fr" ? "Terminer le module" : "Finish module",
+			locale === "fr" ? "Terminer : Module one" : "Finish: Module one",
 		);
 		await expect(next).toHaveAttribute(
 			"title",
-			locale === "fr" ? "Terminer le module" : "Finish module",
+			locale === "fr" ? "Terminer : Module one" : "Finish: Module one",
 		);
 		await expect(page.locator(".deck-module-links")).toBeHidden();
 		await next.focus();
@@ -1221,7 +1221,7 @@ for (const locale of ["en", "fr"]) {
 		await expect(page.locator('[data-deck-slide="module-two"]')).toBeVisible();
 		await expect(next).toBeEnabled();
 		await expect(next).toHaveAccessibleName(
-			locale === "fr" ? "Terminer le module" : "Finish module",
+			locale === "fr" ? "Terminer : Module two" : "Finish: Module two",
 		);
 		await expect(previous).toHaveAccessibleName(previousModule);
 		await expect(previous).toHaveAttribute("title", previousModule);
@@ -1229,7 +1229,7 @@ for (const locale of ["en", "fr"]) {
 		await page.keyboard.press("Enter");
 		await expect(page.locator('[data-deck-slide="slide-4"]')).toBeVisible();
 		await expect(next).toHaveAccessibleName(
-			locale === "fr" ? "Terminer le module" : "Finish module",
+			locale === "fr" ? "Terminer : Module one" : "Finish: Module one",
 		);
 		await page.locator("#main-content").focus();
 		await page.keyboard.press("ArrowRight");
@@ -1251,7 +1251,7 @@ test("entering an unnarrated module removes footer playback while retaining read
 	await page.goto(`${base}${audioEntry}?praxity-inspect=1`);
 	await expect(page.locator("#deck-narration .praxity-narration-transport button")).toBeVisible();
 	await page.goto(`${base}${audioEntry}?praxity-inspect=1#slide-4`);
-	await page.getByRole("button", { name: "Finish module", exact: true }).click();
+	await page.getByRole("button", { name: "Finish: Module one", exact: true }).click();
 	await expect(page.locator("#deck-completion")).toBeVisible();
 	await page.locator("#deck-next").click();
 	await expect(page.locator('[data-deck-slide="module-two"]')).toBeVisible();
@@ -1271,7 +1271,7 @@ test("entering an unnarrated module removes footer playback while retaining read
 
 test("narration stops at the module boundary until manual continuation", async ({ page }) => {
 	await page.goto(`${base}/stable${audioEntry}?praxity-inspect=1#slide-4`);
-	await expect(page.locator("#deck-next")).toHaveAccessibleName("Finish module");
+	await expect(page.locator("#deck-next")).toHaveAccessibleName("Finish: Module one");
 	await clickDeckTool(page, "#deck-script-toggle");
 	await page.locator('[data-deck-seek="slide-4"]').last().focus();
 	await page.keyboard.press("Enter");
@@ -1283,7 +1283,7 @@ test("narration stops at the module boundary until manual continuation", async (
 	await expect(audio).toHaveJSProperty("paused", true);
 	await expect(page.locator("#deck-status")).toContainText("Paused");
 	await expect(page.locator('[data-deck-slide="slide-4"]')).toBeVisible();
-	await page.getByRole("button", { name: "Finish module", exact: true }).click();
+	await page.getByRole("button", { name: "Finish: Module one", exact: true }).click();
 	await expect(page.locator("#deck-completion")).toBeVisible();
 	await page.locator("#deck-next").click();
 	await expect(page.locator('[data-deck-slide="module-two"]')).toBeVisible();
@@ -1761,7 +1761,7 @@ test("authored cross-module fragment links retain the selected slide and inspect
 	await page.goto(`${base}${entry}?praxity-inspect=1#slide-4`);
 	await expect(page.locator(".praxity-deck")).toHaveAttribute("data-ready", "true");
 	await expect(page.locator(".deck-module-links")).toBeHidden();
-	await page.getByRole("button", { name: "Finish module", exact: true }).click();
+	await page.getByRole("button", { name: "Finish: Module one", exact: true }).click();
 	await expect(page.locator("#deck-completion")).toBeVisible();
 	await page.locator("#deck-next").click();
 	await expect(page.locator('[data-deck-slide="module-two"]')).toBeVisible();
@@ -2110,7 +2110,7 @@ test("closing an authored transcript stays closed in the next module", async ({ 
 	await page.getByRole("radio", { name: "Offer options" }).check();
 	await page.getByRole("button", { name: /submit|check/i }).click();
 	await page.locator("#deck-next").click();
-	await page.getByRole("button", { name: "Finish module", exact: true }).click();
+	await page.getByRole("button", { name: "Finish: Module one", exact: true }).click();
 	await expect(page.locator("#deck-completion")).toBeVisible();
 	await page.locator("#deck-next").click();
 	await expect(page.locator('[data-deck-slide="module-two"]')).toBeVisible();

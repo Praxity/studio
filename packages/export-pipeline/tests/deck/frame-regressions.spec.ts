@@ -482,10 +482,12 @@ for (const width of [1280, 768, 390]) {
 			await expect(page.locator("#deck-next .deck-adjacent-title")).toHaveText("Reading 3");
 		}
 		await page.locator("#deck-next").click();
-		await expect(page.locator("#deck-next")).toHaveAccessibleName("Finish module");
+		await expect(page.locator("#deck-next")).toHaveAccessibleName("Finish: Module one");
 		await expect(page.locator("#deck-next")).toBeEnabled();
 		await page.locator("#deck-next").click();
-		await expect(page.getByRole("heading", { name: "Module complete", exact: true })).toBeVisible();
+		await expect(
+			page.getByRole("heading", { name: "You've finished Module one", exact: true }),
+		).toBeVisible();
 		await expect(page.locator("#deck-completion-time")).toHaveText(
 			"Time spent: less than a minute",
 		);
@@ -497,7 +499,7 @@ for (const width of [1280, 768, 390]) {
 		}
 		await expect(page.locator("#deck-next")).toHaveAccessibleName("Back to course");
 		await expect(page.locator("#deck-next")).toBeEnabled();
-		await page.getByRole("button", { name: "Review module", exact: true }).click();
+		await page.getByRole("button", { name: "Review slides", exact: true }).click();
 		await expect(page.locator(".deck-slide:visible h1")).toHaveText("Reading 1");
 		await expect(page.locator(".deck-slide:visible h1")).toBeFocused();
 	});
@@ -534,7 +536,7 @@ test("completion exposes the recorded grade and hides an absent score", async ({
 	await page.locator("#deck-next").click();
 	await page.locator("#deck-next").click();
 	await expect(page.locator("#deck-completion-score")).toBeHidden();
-	await page.getByRole("button", { name: "Review module", exact: true }).click();
+	await page.getByRole("button", { name: "Review slides", exact: true }).click();
 	await page.evaluate(() => {
 		const runtime = window.__praxityRuntime as SCORMRuntime | undefined;
 		if (!runtime) throw new Error("Completion grade requires a runtime");

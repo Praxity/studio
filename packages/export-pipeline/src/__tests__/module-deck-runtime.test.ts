@@ -215,7 +215,7 @@ it.each(["provider", "pagehide"] as const)("%s revokes an old deck layout frame"
 	}
 });
 
-it("hides completion playback and ignores Space until Review module", () => {
+it("hides completion playback and ignores Space until Review slides", () => {
 	const { runtime } = setup();
 	Object.assign(window.__PRAXITY_STRINGS__!, { courseTimeSpent: "Time spent: {duration}" });
 	runtime.getInteractions.mockReturnValue([{ id: "check", correct: true }]);
@@ -377,7 +377,7 @@ it.each([
 	},
 );
 
-it("removes the restored cue when Finish module leaves the resumed slide", () => {
+it("removes the restored cue when Finish leaves the resumed slide", () => {
 	const { runtime } = setup(false, 2);
 	runtime.getInteractions.mockReturnValue([{ id: "check", correct: true }]);
 	runtime.getVisitedPages.mockReturnValue(["slide-1"]);
@@ -1972,6 +1972,8 @@ it.each(["en", "fr"])("uses gated boundary controls and localized labels in %s",
 	const { pages } = setup(true, 2);
 	pages[1].gates = pages[0].gates;
 	pages[0].gates = [];
+	pages[0].lessonTitle = "Week 1: Safety";
+	pages[1].lessonTitle = "Week 1: Safety";
 	pages[2].lessonTitle = "Week 2: Practice";
 	const config = document.getElementById("praxity-config") as HTMLScriptElement;
 	config.textContent = JSON.stringify({ deckPages: pages, sourceLocale: locale });
@@ -1986,7 +1988,7 @@ it.each(["en", "fr"])("uses gated boundary controls and localized labels in %s",
 	next.click();
 	expect(next.disabled).toBe(false);
 	expect(next.getAttribute("aria-label")).toBe(
-		locale === "fr" ? "Terminer le module" : "Finish module",
+		locale === "fr" ? "Terminer : Week 1: Safety" : "Finish: Week 1: Safety",
 	);
 	expect(next.title).toBe(next.getAttribute("aria-label"));
 	next.click();
@@ -2003,6 +2005,9 @@ it.each(["en", "fr"])("uses gated boundary controls and localized labels in %s",
 		locale === "fr" ? "Suivant : Week 2: Practice" : "Next: Week 2: Practice",
 	);
 	expect(next.title).toBe(next.getAttribute("aria-label"));
+	expect(document.title).toBe(
+		locale === "fr" ? "Vous avez terminé Week 1: Safety" : "You've finished Week 1: Safety",
+	);
 	expect(document.getElementById("deck-controls")?.textContent).not.toMatch(/module/i);
 	next.click();
 	expect(window.__praxityNavigatePageHref).toHaveBeenCalledWith("second-module.html#slide-3");

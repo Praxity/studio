@@ -1,15 +1,12 @@
 import { interpolate } from "@praxity/shared-blocks/i18n/interpolate";
 import type { DeckPage } from "./module-deck";
 
-export function lessonLinkLabel(
+export function lessonLabel(
 	locale: string,
-	direction: "next" | "previous",
-	destination: Pick<DeckPage, "lessonTitle" | "title">,
+	key: "nextLessonTo" | "previousLessonTo" | "finishLessonTo" | "lessonCompleteTo",
+	lesson: Pick<DeckPage, "lessonTitle" | "title">,
 ): string {
-	const t = deckStrings(locale);
-	return interpolate(direction === "next" ? t.nextLessonTo : t.previousLessonTo, {
-		title: destination.lessonTitle ?? destination.title,
-	});
+	return interpolate(deckStrings(locale)[key], { title: lesson.lessonTitle ?? lesson.title });
 }
 
 export function deckStrings(locale: string) {
@@ -22,9 +19,10 @@ export function deckStrings(locale: string) {
 				more: "Outils",
 				previousLabel: "Précédent",
 				nextLabel: "Suivant",
-				finishModule: "Terminer le module",
-				moduleComplete: "Module terminé",
-				reviewModule: "Revoir le module",
+				finishLabel: "Terminer",
+				finishLessonTo: "Terminer : {title}",
+				lessonCompleteTo: "Vous avez terminé {title}",
+				reviewSlides: "Revoir les diapositives",
 				backToCourse: "Retour au cours",
 				closeSidebar: "Fermer le panneau latéral",
 				closeSheet: "Fermer",
@@ -66,9 +64,10 @@ export function deckStrings(locale: string) {
 				more: "Tools",
 				previousLabel: "Previous",
 				nextLabel: "Next",
-				finishModule: "Finish module",
-				moduleComplete: "Module complete",
-				reviewModule: "Review module",
+				finishLabel: "Finish",
+				finishLessonTo: "Finish: {title}",
+				lessonCompleteTo: "You've finished {title}",
+				reviewSlides: "Review slides",
 				backToCourse: "Back to course",
 				closeSidebar: "Close sidebar",
 				closeSheet: "Close",

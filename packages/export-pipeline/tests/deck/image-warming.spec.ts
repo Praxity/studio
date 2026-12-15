@@ -318,7 +318,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
 			await page.keyboard.press("ArrowRight");
 			await expect(panes.nth(index)).toHaveAttribute("data-first-frame-ready", "true");
 		}
-		await expect(page.locator("#deck-next")).toHaveAccessibleName("Finish module");
+		await expect(page.locator("#deck-next")).toHaveAccessibleName("Finish: Module one");
 		await page.keyboard.press("ArrowRight");
 		await expect(page.locator("#deck-completion")).toBeVisible();
 		await expect(panes.nth(0)).toBeHidden();

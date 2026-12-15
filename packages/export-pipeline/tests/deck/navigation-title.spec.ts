@@ -35,7 +35,7 @@ test("deck title follows slides, fragments and browser history", async ({
 	await page.goto(`${publishedNavigation}/deck-en/first-slide.html#page-3`);
 	await expect(page).toHaveTitle("Third slide");
 	await page.locator("#deck-next").click();
-	await expect(page).toHaveTitle("Module complete");
+	await expect(page).toHaveTitle("You've finished First lesson");
 	await page.locator("#deck-previous").click();
 	await expect(page).toHaveTitle("Third slide");
 });

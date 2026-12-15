@@ -113,6 +113,20 @@ describe("manifest module navigation", () => {
 		expect(frenchEnd.querySelector(".praxity-pages-position")?.textContent).toBe("Page 2 sur 2");
 	});
 
+	it("names the current lesson instead of counting modules in the slides toolbar", () => {
+		const slides = render(3, { navigationStyle: "slides", navToggles: { navTopBar: true } });
+		expect(slides.querySelector(".praxity-toolbar-position")?.textContent).toBe(
+			"Week 1: Safety · Page 2 of 2",
+		);
+		expect(
+			render(3, {
+				navigationStyle: "slides",
+				navToggles: { navTopBar: true },
+				sourceLocale: "fr",
+			}).querySelector(".praxity-toolbar-position")?.textContent,
+		).toBe("Week 1: Safety · Page 2 sur 2");
+	});
+
 	it("falls back to the first page title when a lesson has no title", () => {
 		const untitled = pages.map((page) =>
 			page.lessonId === "lesson-2" ? { ...page, lessonTitle: undefined } : page,

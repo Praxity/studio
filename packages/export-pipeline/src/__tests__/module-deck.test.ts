@@ -558,6 +558,16 @@ it.each(["en", "fr"])(
 			const assessment = locale === "fr" ? "Évaluation" : "Assessment";
 			expect(html).toContain(`aria-label="Check: Practice, ${assessment}"`);
 			const doc = new JSDOM(html).window.document;
+			expect(doc.querySelector("#deck-completion h1")?.textContent).toBe(
+				locale === "fr" ? "Vous avez terminé Module one" : "You've finished Module one",
+			);
+			expect(doc.querySelector("#deck-review")?.textContent).toBe(
+				locale === "fr" ? "Revoir les diapositives" : "Review slides",
+			);
+			expect(doc.querySelector(".deck-module-links a")?.textContent).toBe(
+				locale === "fr" ? "Suivant : Module two" : "Next: Module two",
+			);
+			expect(doc.querySelector("#deck-controls")?.textContent).not.toMatch(/module/i);
 			const practice = doc.querySelector(
 				`#deck-outline a[aria-label="Check: Practice, ${assessment}"]`,
 			);

@@ -28,7 +28,7 @@ import { showRequiredValidation } from "@praxity/shared-blocks/viewer/required-b
 import { DEFAULT_COURSE_HOME_URL } from "../../../src/course-home";
 import { readCourseSessionTime } from "../../../src/course-session-time";
 import type { DeckPage } from "../../../src/module-deck";
-import { deckStrings, lessonLinkLabel } from "../../../src/module-deck-strings";
+import { deckStrings, lessonLabel } from "../../../src/module-deck-strings";
 import type { SCORMRuntime } from "../../../src/scorm/types";
 import {
 	formatCourseSessionTime,
@@ -436,17 +436,17 @@ export function initDeck(): (() => void) | undefined {
 			[
 				"previous",
 				otherLesson.previous
-					? lessonLinkLabel(config.sourceLocale, "previous", otherLesson.previous)
+					? lessonLabel(config.sourceLocale, "previousLessonTo", otherLesson.previous)
 					: t.previous,
 			],
 			[
 				"next",
 				otherLesson.next
-					? lessonLinkLabel(config.sourceLocale, "next", otherLesson.next)
+					? lessonLabel(config.sourceLocale, "nextLessonTo", otherLesson.next)
 					: completing
 						? t.backToCourse
 						: current === lastLocal
-							? t.finishModule
+							? lessonLabel(config.sourceLocale, "finishLessonTo", pages[firstLocal])
 							: t.next,
 			],
 		] as const) {
@@ -461,9 +461,11 @@ export function initDeck(): (() => void) | undefined {
 						? t.previousLabel
 						: destinationLesson
 							? t.nextLabel
-							: current === lastLocal
+							: completing
 								? label
-								: t.nextLabel;
+								: current === lastLocal
+									? t.finishLabel
+									: t.nextLabel;
 			const adjacentTitle = button.querySelector<HTMLElement>(".deck-adjacent-title");
 			if (adjacentTitle)
 				adjacentTitle.textContent = destinationLesson
@@ -1053,7 +1055,7 @@ export function initDeck(): (() => void) | undefined {
 			find("next").removeAttribute("aria-describedby");
 			removeScormResumeCue(root);
 			completing = true;
-			document.title = t.moduleComplete;
+			document.title = lessonLabel(config.sourceLocale, "lessonCompleteTo", pages[firstLocal]);
 			for (const slide of slides) {
 				slide.hidden = true;
 				slide.inert = true;

@@ -293,7 +293,7 @@ test("successful host navigation clears a redirected sequence notice", async ({ 
 		window.__praxityNavigatePageHref = () => true;
 	});
 	await page.locator("#deck-next").click();
-	await expect(page.locator("#deck-completion h1")).toHaveText("Module complete");
+	await expect(page.locator("#deck-completion h1")).toHaveText("You've finished Module one");
 	await expect(page.locator("#deck-next")).toHaveAccessibleName("Next: Module two");
 	await page.locator("#deck-next").click();
 	await expect(page.locator("#deck-status")).toBeEmpty();
