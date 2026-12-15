@@ -228,7 +228,7 @@ function latestChoiceRow(id: string, view: ChoiceDependencyView) {
 	}
 }
 
-function hasSubmittedChoice(value: unknown): boolean {
+export function hasSubmittedChoice(value: unknown): boolean {
 	return (
 		isRecord(value) &&
 		(value.checked === true ||

@@ -25,6 +25,7 @@
 		"./forced-palette": "./src/forced-palette.ts",
 		"./inline-markdown": "./src/inline-markdown.ts",
 		"./page-footnotes": "./src/page-footnotes.ts",
+		"./page-progress": "./src/page-progress.ts",
 		"./narration": "./src/narration.ts",
 		"./learner-state": "./src/learner-state.ts",
 		"./choice-state-facts": "./src/choice-state-facts.ts",
