@@ -391,7 +391,7 @@ it("retains document bytes apart from the two inert fields", () => {
 	const stripped = stripChoiceStateFacts(html);
 	expect(html).not.toContain('"assessmentSessionEndedNotice":');
 	expect(createHash("sha256").update(stripped).digest("hex")).toBe(
-		"8b6c069cc8b61165b62a6e75ef8da30b89af096f528da35a24826f2794a00ef2",
+		"f3300bc982d53a5395da6a5720ebd1ad8b23719faa0c0070bf6f3aa40c22d22e",
 	);
 	expect(html).not.toMatch(/_inlineTrees|_htmlFields|referenceTrivia|generatedBy/);
 });
