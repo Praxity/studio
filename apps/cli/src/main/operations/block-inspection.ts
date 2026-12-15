@@ -113,11 +113,22 @@ export async function readEditorSnapshot(
 }
 
 export async function readBlockInventory(root: string, includeOperations = false) {
+	const {
+		courseId: _courseId,
+		storedCourseId: _storedCourseId,
+		lessons: _lessons,
+		manifest: _manifest,
+		...inventory
+	} = await readCourseInventory(root, includeOperations);
+	return inventory;
+}
+
+export async function readCourseInventory(root: string, includeOperations = false) {
 	return withProjectFileTransaction(
 		root,
 		async (admitted) => {
 			const current = await resolveLessonSources(admitted);
-			const { orderedLessons } = await readCourseManifestData(admitted);
+			const { manifest, orderedLessons } = await readCourseManifestData(admitted);
 			const exportSlugs = buildSlugMap(
 				orderedLessons.flatMap((file) => {
 					const lesson = current.lessons.get(file);
@@ -332,6 +343,10 @@ export async function readBlockInventory(root: string, includeOperations = false
 				files: bases,
 				blocks,
 				textFields: inspectTextBindings(current),
+				courseId: current.identity.course.courseId,
+				storedCourseId: stored.course?.courseId ?? null,
+				lessons: current.lessons,
+				manifest,
 			};
 		},
 		"read",

@@ -16,6 +16,7 @@ import type { XapiConfig } from "../../../src/scorm/api/xapi";
 import { findScormApi } from "../../../src/scorm/api-discovery";
 import { CourseTracker } from "../../../src/scorm/tracking";
 import {
+	assessmentInteraction,
 	assessmentReportingOptions,
 	isNonemptyString,
 	isString,
@@ -380,8 +381,8 @@ export function initializeCourseHost(
 		const runtime = hostWindow.__praxityRuntime;
 		if (!tracker || !owned()) return;
 		const detail = (event as CustomEvent<Record<string, unknown>>).detail ?? {};
-		const blockId = String(detail.blockId ?? "");
-		const options = assessmentReportingOptions(detail, page.pageTitle);
+		const interaction = assessmentInteraction(detail, page.pageTitle);
+		const { id: blockId, options } = interaction;
 		if (blockStatePolicy[blockId] === "lms")
 			options.onResponseTruncated = (responseLimit) =>
 				owned() &&
@@ -390,16 +391,12 @@ export function initializeCourseHost(
 						detail: { blockId, responseLimit } satisfies LearnerBlockResponseTruncated,
 					}),
 				);
-		const score = Number(detail.score);
-		const maxScore = Number(detail.maxScore);
 		try {
 			tracker.trackInteraction(
 				blockId,
-				String(detail.responseText ?? ""),
-				typeof detail.correct === "boolean" ? detail.correct : undefined,
-				Number.isFinite(score) && Number.isFinite(maxScore) && maxScore > 0
-					? (score / maxScore) * 100
-					: undefined,
+				interaction.response,
+				interaction.correct,
+				interaction.score,
 				options,
 			);
 		} catch (error) {

@@ -303,7 +303,7 @@ export interface CourseConfig {
 
 const RTL_LANGS = ["ar", "he", "ur", "fa", "ps"];
 
-function plainTextFromHtml(value: unknown): string {
+export function plainTextFromHtml(value: unknown): string {
 	if (typeof value !== "string") return "";
 	return fullyDecodeEntities(sanitizeHtml(value).replace(/<[^>]*>/gu, " "))
 		.replace(/\s+/gu, " ")
