@@ -77,6 +77,7 @@ function start() {
 							localStorage,
 						)
 					: new LocalStorageRuntime(localStorage, "reporting-proof");
+	runtime.getLearnerId = () => (identified ? "learner" : null);
 	runtime.getLearnerIdentity = () =>
 		identified ? { learnerId: "learner", attemptId: "attempt", newAttempt: false } : null;
 	for (const name of [

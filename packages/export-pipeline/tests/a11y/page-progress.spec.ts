@@ -67,20 +67,26 @@ missed: Put the topics in order.
 			},
 		},
 	);
-	const artifact = await compileCourse({
-		id: "page-progress",
-		title: "Meeting preparation",
-		sourceLocale: "en",
-		navigationStyle: "steps",
-		content: read.pages,
-		selfCheckContents: read.blocks
-			.filter((block) => block.type === "selfCheck")
-			.map((block) => selfCheckContentInput(block.id, readSelfCheckContent(read, block.id))),
-	});
-	try {
-		new AdmZip((await deployCourse(artifact, { format: "html" })).zip).extractAllTo(folder);
-	} finally {
-		await artifact.dispose();
+	for (const [id, target, navToggles] of [
+		["page-progress", folder, undefined],
+		["page-progress-pill", join(folder, "pill"), { navBottomArrows: true, navPrevNext: false }],
+	] as const) {
+		const artifact = await compileCourse({
+			id,
+			title: "Meeting preparation",
+			sourceLocale: "en",
+			navigationStyle: "steps",
+			...(navToggles ? { navToggles } : {}),
+			content: read.pages,
+			selfCheckContents: read.blocks
+				.filter((block) => block.type === "selfCheck")
+				.map((block) => selfCheckContentInput(block.id, readSelfCheckContent(read, block.id))),
+		});
+		try {
+			new AdmZip((await deployCourse(artifact, { format: "html" })).zip).extractAllTo(target);
+		} finally {
+			await artifact.dispose();
+		}
 	}
 	server = createServer(async (request, response) => {
 		try {
@@ -115,6 +121,16 @@ async function record(page: Page, slug: string): Promise<ProgressRecord | undefi
 	);
 }
 
+async function currentRecord(page: Page): Promise<ProgressRecord | undefined> {
+	return page.evaluate(() => {
+		const pageId = JSON.parse(
+			document.getElementById("praxity-config")?.textContent ?? "{}",
+		).pageId;
+		const key = Object.keys(localStorage).find((name) => name.startsWith("praxity-progress:"));
+		return key ? JSON.parse(localStorage.getItem(key) ?? "{}")[pageId] : undefined;
+	});
+}
+
 async function pageId(page: Page, slug: string): Promise<string> {
 	return page.evaluate(
 		(target) =>
@@ -123,8 +139,8 @@ async function pageId(page: Page, slug: string): Promise<string> {
 	);
 }
 
-async function open(page: Page, slug: string) {
-	await page.goto(`${base}${slug}.html`);
+async function open(page: Page, slug: string, query = "") {
+	await page.goto(`${base}${slug}.html${query}`);
 	await page.waitForFunction(() => document.documentElement.dataset.praxityIslandsReady === "true");
 }
 
@@ -189,6 +205,44 @@ test("a short page reaches its end at once and hidden time does not count", asyn
 	});
 	await page.clock.runFor(((await requiredSeconds(page)) + 2) * 1000);
 	expect(await record(page, "short-page")).toMatchObject({ end: true, done: true });
+});
+
+test("an embedded Steps page hides its bar and still reaches its end", async ({ page }) => {
+	await page.setViewportSize({ width: 1024, height: 800 });
+	await page.clock.install();
+	await open(page, "short-page", "?embed=1");
+	expect(
+		await page.locator("#praxity-page-nav").evaluate((bar) => ({
+			height: bar.getBoundingClientRect().height,
+			position: getComputedStyle(bar).position,
+		})),
+	).toEqual({ height: 0, position: "sticky" });
+	await page.clock.runFor(2_000);
+	await expect.poll(async () => (await currentRecord(page))?.end).toBe(true);
+});
+
+test("a long page under the floating bottom pill reaches its end when scrolled to the bottom", async ({
+	page,
+}) => {
+	await page.clock.install();
+	await open(page, "pill/reading");
+	const pill = page.locator("#praxity-page-nav");
+	await expect(pill).toHaveClass(/praxity-slide-nav/);
+	expect(await pill.evaluate((bar) => getComputedStyle(bar).position)).toBe("fixed");
+	await page.clock.runFor(2_000);
+	expect(await currentRecord(page)).toMatchObject({ end: false });
+	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+	const gap = await page.evaluate(
+		() =>
+			(document.getElementById("praxity-page-nav")?.getBoundingClientRect().top ?? 0) -
+			(document.querySelector("[data-page-progress-end]")?.getBoundingClientRect().top ?? 0),
+	);
+	test
+		.info()
+		.annotations.push({ type: "pill top minus end at full scroll", description: `${gap}` });
+	console.log(`pill top minus end at full scroll: ${gap}`);
+	await page.clock.runFor(2_000);
+	await expect.poll(async () => (await currentRecord(page))?.end).toBe(true);
 });
 
 test("a page opened from disk with a required Self-check and a logic rule still settles", async ({

@@ -13,11 +13,8 @@ import { isRecord, parseJsonRecord } from "./host-json";
 
 const BLOCK_STATE_KEY = "blockState";
 
-export function deviceStateScope(
-	courseId: string,
-	runtime: Pick<SCORMRuntime, "getLearnerId">,
-): string {
-	return JSON.stringify([courseId, runtime.getLearnerId?.() || null]);
+export function deviceStateScope(courseId: string, learnerId: string | null | undefined): string {
+	return JSON.stringify([courseId, learnerId || null]);
 }
 
 export function blockReportingDestination(
@@ -44,7 +41,7 @@ export function createPrivateBlockStateRuntime(
 	if (!device && Object.values(page.blockStatePolicy ?? {}).includes("device")) {
 		try {
 			const identity = runtime.getLearnerIdentity?.();
-			const scope = deviceStateScope(page.courseId, runtime);
+			const scope = deviceStateScope(page.courseId, runtime.getLearnerId?.());
 			const attempt = identity?.attemptId ?? "default";
 			const storage = win.localStorage;
 			if (identity?.learnerId && identity.attemptId && (identity.newAttempt || format === "xapi"))

@@ -235,6 +235,14 @@ for (const format of Object.keys(highlightHostFormats) as CourseHostFormat[])
 				assertNoHighlight(
 					JSON.stringify({ result, calls: await proofCall("calls"), sends, requests }),
 				);
+				if (format !== "electron-preview") {
+					const deviceKeys = result.storage
+						.map(([, key]) => key ?? "")
+						.filter((key) => key.startsWith(`praxity:${encodeURIComponent('["')}`));
+					expect(deviceKeys.length).toBeGreaterThan(0);
+					for (const key of deviceKeys)
+						expect(key).toContain(encodeURIComponent(identified ? ',"learner"]' : ",null]"));
+				}
 				if (format === "scorm12" || format === "scorm2004") {
 					expect(result.data).toContainEqual(["cmi.interactions.0.id", "public-choice"]);
 					expect(result.calls).toContain("LMS-commit");

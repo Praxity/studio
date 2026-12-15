@@ -39,8 +39,9 @@ const MAX_INTERVAL_SECONDS = 5;
 function storageKey(doc: Document, current: () => boolean): string | undefined {
 	const courseId = doc.getElementById("praxity-course-meta")?.dataset.courseId;
 	const runtime = learnerRuntime(current, doc) as Pick<SCORMRuntime, "getLearnerId"> | undefined;
-	return courseId && runtime
-		? pageProgressStorageKey(deviceStateScope(courseId, runtime))
+	const learnerId = runtime?.getLearnerId?.();
+	return courseId && runtime && learnerId !== null
+		? pageProgressStorageKey(deviceStateScope(courseId, learnerId))
 		: undefined;
 }
 
@@ -135,7 +136,7 @@ function track(
 	const current = () => lifetime() && !signal.aborted;
 	let record: PageProgressRecord = { seconds: 0, end: false, done: false };
 	let answered = false;
-	let refreshing = false;
+	let generation = 0;
 	let intersecting = false;
 	let visibleSince = doc.visibilityState === "visible" ? Date.now() : undefined;
 
@@ -156,7 +157,8 @@ function track(
 		} catch {}
 		if (record.done) abort.abort();
 	};
-	const settled = () => selfCheckConsumers(doc)?.settled() !== false;
+	const selfCheck = doc.documentElement.dataset.praxityIslands?.split(",").includes("selfCheck");
+	const settled = () => !selfCheck || selfCheckConsumers(doc)?.settled() !== false;
 	const decide = () => {
 		if (!current()) return;
 		record.done =
@@ -198,12 +200,13 @@ function track(
 		);
 	};
 	const refresh = () => {
-		if (refreshing || !current()) return;
-		refreshing = true;
+		answered = false;
+		if (!current()) return;
+		const latest = ++generation;
 		requestSelfCheckFrame(
 			() =>
 				requestSelfCheckFrame(() => {
-					refreshing = false;
+					if (latest !== generation) return;
 					answered = readAnswers();
 					decide();
 				}, current),
@@ -230,10 +233,16 @@ function track(
 	sentinel.dataset.pageProgressEnd = "";
 	const checkEnd = () => {
 		if (record.end || !intersecting || !current()) return;
+		const edge = bar?.getBoundingClientRect();
+		const root = doc.documentElement;
 		if (
 			bar &&
+			edge &&
+			edge.height > 0 &&
 			["sticky", "fixed"].includes(win.getComputedStyle(bar).position) &&
-			sentinel.getBoundingClientRect().top > bar.getBoundingClientRect().top
+			sentinel.getBoundingClientRect().top > edge.top &&
+			(win.scrollY + win.innerHeight < root.scrollHeight - 1 ||
+				main.scrollTop + main.clientHeight < main.scrollHeight - 1)
 		)
 			return;
 		record.end = true;

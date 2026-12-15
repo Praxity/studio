@@ -45,7 +45,7 @@ export interface SCORMRuntime {
 	stageSubmission?(blockId: string, write: () => boolean): boolean;
 	abortSubmission?(blockId: string): void;
 	getBlockSaveResult?(blockId: string): LearnerBlockSaveResult | undefined;
-	getLearnerId?(): string | null;
+	getLearnerId?(): string | null | undefined;
 	getLearnerIdentity?(): { learnerId: string; attemptId?: string; newAttempt?: boolean } | null;
 	setBlockStatePolicy?(policy: Readonly<Record<string, "device" | "lms">>): void;
 	hasPersistentStorage?(): boolean;

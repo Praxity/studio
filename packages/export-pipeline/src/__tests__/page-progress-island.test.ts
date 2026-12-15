@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { attachIsland, readPageProgress } from "../../template/src/islands/island-page-progress";
 import { Scorm12Runtime } from "../scorm/api/scorm12";
 import { Scorm2004Runtime } from "../scorm/api/scorm2004";
+import { XapiRuntime } from "../scorm/api/xapi";
 import { pageProgressStorageKey } from "../scorm/local-storage-runtime";
 
 const question: ChoiceStateQuestion = {
@@ -42,7 +43,7 @@ const wrongAnswer = {
 
 let states: Record<string, unknown>;
 let intersect: () => void;
-let learnerId: string | null;
+let learnerId: string | null | undefined;
 let release: () => void;
 let resize: () => void;
 
@@ -82,15 +83,23 @@ const record = () => readPageProgress(window)["page-1"];
 const frames = () => vi.advanceTimersByTime(40);
 const runtimeStub = () => ({ getLearnerId: () => learnerId });
 
-function box(element: Element | null | undefined, top: number) {
-	if (element) vi.spyOn(element, "getBoundingClientRect").mockReturnValue({ top } as DOMRect);
+function box(element: Element | null | undefined, top: number, height = 40) {
+	if (element)
+		vi.spyOn(element, "getBoundingClientRect").mockReturnValue({ top, height } as DOMRect);
+}
+
+function scrollRoom(height: number) {
+	Object.defineProperty(document.documentElement, "scrollHeight", {
+		configurable: true,
+		value: height,
+	});
 }
 
 beforeEach(() => {
 	vi.useFakeTimers();
 	localStorage.clear();
 	states = {};
-	learnerId = null;
+	learnerId = undefined;
 	visibility("visible");
 	vi.stubGlobal(
 		"IntersectionObserver",
@@ -119,6 +128,7 @@ beforeEach(() => {
 	Object.assign(window, { __praxityRuntime: runtimeStub() });
 	release = () => {};
 	resize = () => {};
+	scrollRoom(0);
 });
 
 afterEach(() => {
@@ -130,7 +140,32 @@ afterEach(() => {
 	Reflect.deleteProperty(window, "__praxityBlockState");
 	Reflect.deleteProperty(window, "API");
 	Reflect.deleteProperty(window, "API_1484_11");
+	Reflect.deleteProperty(window, "__praxitySelfCheckDocument");
+	delete document.documentElement.dataset.praxityIslands;
+	sessionStorage.clear();
 });
+
+function heldFrames() {
+	const queue: FrameRequestCallback[] = [];
+	vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+		queue.push(callback);
+		return queue.length;
+	});
+	return () => {
+		for (const callback of queue.splice(0)) callback(0);
+	};
+}
+
+function selfCheckOwner(settled: () => boolean) {
+	Object.assign(window, {
+		__praxitySelfCheckDocument: {
+			loadTicket: () => () => true,
+			lifetime: () => ({ current: () => true, reason: "start" }),
+			isAdmitted: () => true,
+			consumers: { finalize: () => {}, settled },
+		},
+	});
+}
 
 describe("page progress island", () => {
 	it("stores done after a wrong answer, the end of the content and the required time", () => {
@@ -227,7 +262,7 @@ describe("page progress island", () => {
 		release = attachIsland();
 		vi.advanceTimersByTime(2_000);
 		expect(record()).toEqual({ seconds: 2, end: false, done: false });
-		learnerId = null;
+		learnerId = undefined;
 		expect(record()).toEqual({ seconds: 4, end: false, done: false });
 	});
 
@@ -433,6 +468,7 @@ describe("page progress island", () => {
 			);
 			const bar = document.getElementById("praxity-page-nav");
 			box(bar, barTop);
+			scrollRoom(5_000);
 			release = attachIsland();
 			return { bar, end: document.querySelector("[data-page-progress-end]") };
 		}
@@ -488,5 +524,174 @@ describe("page progress island", () => {
 		}).not.toThrow();
 		set.mockRestore();
 		expect(JSON.parse(localStorage.getItem(key) ?? "")).toEqual(other);
+	});
+
+	it("finishes a rating page whose lifetime consumers never settle, but waits on a real Self-check", () => {
+		selfCheckOwner(() => false);
+		document.documentElement.dataset.praxityIslands = "pageProgress,rating";
+		page([], "<p>Text</p>");
+		release = attachIsland();
+		intersect();
+		vi.advanceTimersByTime(20_000);
+		expect(record()?.done).toBe(true);
+		release();
+		localStorage.clear();
+		let settled = false;
+		selfCheckOwner(() => settled);
+		document.documentElement.dataset.praxityIslands = "pageProgress,selfCheck";
+		release = attachIsland();
+		intersect();
+		vi.advanceTimersByTime(20_000);
+		expect(record()?.done).toBe(false);
+		settled = true;
+		document.dispatchEvent(new Event("praxity:self-check-completion"));
+		frames();
+		expect(record()?.done).toBe(true);
+	});
+
+	it("lets only the latest event decide when a second interaction lands between the two frames", () => {
+		const flush = heldFrames();
+		page(
+			["q1", "q2"],
+			'<div class="praxity-block" data-block-id="q1"></div><div class="praxity-block" data-block-id="q2" hidden></div>',
+		);
+		const logic = initDomLogicRuntime({
+			courseId: "course-a",
+			pageId: "page-1",
+			pageIdMap: {},
+			blocks: ["q1", "q2"].map((id) => ({
+				id,
+				type: "assessment",
+				data: { assessmentType: "choice" },
+			})),
+			logic: {
+				variables: [],
+				visibility: [
+					{
+						blockId: "q2",
+						conditions: {
+							operator: "and",
+							rules: [{ source: "block:q1", field: "isAttempted", comparison: "is", value: true }],
+						},
+					},
+				],
+				rules: [],
+			},
+		});
+		flush();
+		release = attachIsland();
+		flush();
+		flush();
+		intersect();
+		vi.advanceTimersByTime(20_000);
+		const interact = () =>
+			document.dispatchEvent(
+				new CustomEvent("praxity:block-interaction", { detail: { blockId: "q1" } }),
+			);
+		interact();
+		flush();
+		const q1 = document.querySelector<HTMLElement>('[data-block-id="q1"]');
+		if (q1) q1.dataset.attempted = "true";
+		states.q1 = wrongAnswer;
+		interact();
+		flush();
+		flush();
+		flush();
+		expect(document.querySelector<HTMLElement>('[data-block-id="q2"]')?.hidden).toBe(false);
+		expect(record()?.done).toBe(false);
+		logic?.destroy();
+	});
+
+	it("does not let a tick decide on answers read before a pending refresh", () => {
+		const flush = heldFrames();
+		page(["q1", "q2"], '<div data-block-id="q1"></div><div data-block-id="q2" hidden></div>');
+		states.q1 = wrongAnswer;
+		release = attachIsland();
+		flush();
+		flush();
+		intersect();
+		vi.advanceTimersByTime(19_000);
+		expect(record()?.done).toBe(false);
+		const q2 = document.querySelector<HTMLElement>('[data-block-id="q2"]');
+		if (q2) q2.hidden = false;
+		document.dispatchEvent(new Event("praxity:visibility-change"));
+		vi.advanceTimersByTime(1_000);
+		expect(record()).toEqual({ seconds: 20, end: true, done: false });
+		flush();
+		flush();
+		expect(record()?.done).toBe(false);
+	});
+
+	it("ignores a bar with no rendered box, as in an embedded Steps page", () => {
+		page([], "<p>Text</p>");
+		document.body.insertAdjacentHTML(
+			"beforeend",
+			'<nav id="praxity-page-nav" style="position: sticky"></nav>',
+		);
+		box(document.getElementById("praxity-page-nav"), 0, 0);
+		scrollRoom(5_000);
+		release = attachIsland();
+		box(document.querySelector("[data-page-progress-end]"), 700);
+		intersect();
+		expect(record()?.end).toBe(true);
+	});
+
+	it("counts the end under a fixed floating bar once the page is scrolled to the bottom", () => {
+		page([], "<p>Text</p>");
+		document.body.insertAdjacentHTML(
+			"beforeend",
+			'<nav id="praxity-page-nav" style="position: fixed"></nav>',
+		);
+		box(document.getElementById("praxity-page-nav"), 700);
+		scrollRoom(5_000);
+		release = attachIsland();
+		box(document.querySelector("[data-page-progress-end]"), 720);
+		intersect();
+		frames();
+		expect(record()?.end).toBe(false);
+		scrollRoom(window.innerHeight);
+		document.dispatchEvent(new Event("scroll"));
+		expect(record()?.end).toBe(true);
+	});
+
+	it("skips progress for LMS launches without a learner and keeps identified launches apart", () => {
+		const deviceKey = pageProgressStorageKey(JSON.stringify(["course-a", null]));
+		const device = JSON.stringify({ "page-1": { seconds: 40, end: true, done: true } });
+		localStorage.setItem(deviceKey, device);
+		const launch = () =>
+			new XapiRuntime(
+				{ endpoint: "https://lrs.example/statements", auth: "test", actorMode: "lms" },
+				"course-a",
+				localStorage,
+			);
+		for (let attempt = 0; attempt < 2; attempt++) {
+			Object.assign(window, { __praxityRuntime: launch() });
+			page(["q1"], '<div data-block-id="q1"></div>');
+			release = attachIsland();
+			vi.advanceTimersByTime(5_000);
+			visibility("hidden");
+			expect(readPageProgress(window)).toEqual({});
+			release();
+			visibility("visible");
+		}
+		expect(Object.keys(localStorage).filter((key) => key.startsWith("praxity-progress:"))).toEqual([
+			deviceKey,
+		]);
+		expect(localStorage.getItem(deviceKey)).toBe(device);
+		sessionStorage.setItem(
+			"praxity-xapi-actor:course-a",
+			JSON.stringify({ mbox: "mailto:learner@example.com" }),
+		);
+		Object.assign(window, { __praxityRuntime: launch() });
+		page(["q1"], '<div data-block-id="q1"></div>');
+		release = attachIsland();
+		vi.advanceTimersByTime(3_000);
+		expect(record()).toEqual({ seconds: 3, end: false, done: false });
+		expect(
+			localStorage.getItem(
+				pageProgressStorageKey(JSON.stringify(["course-a", "mailto:learner@example.com"])),
+			),
+		).not.toBeNull();
+		expect(localStorage.getItem(deviceKey)).toBe(device);
 	});
 });

@@ -177,8 +177,8 @@ export class XapiRuntime implements SCORMRuntime {
 			applyXapiPrivatePolicy(policy, this.interactions, this.suspendData, this.outbox),
 		);
 	}
-	getLearnerId(): string | null {
-		return this.config.actorMode === "lms" && this.actor ? this.actor.mbox : null;
+	getLearnerId(): string | null | undefined {
+		return this.config.actorMode === "lms" ? (this.actor?.mbox ?? null) : undefined;
 	}
 
 	getLearnerIdentity(): { learnerId: string; attemptId?: string } | null {
