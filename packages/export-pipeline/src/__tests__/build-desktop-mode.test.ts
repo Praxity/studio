@@ -137,10 +137,10 @@ describe("buildScormPackage desktop mode", () => {
 				"pages/scorm12": "a9c00c5d2f0c38bb540dcc898d4cb8168ce34ffee4fa62dd90661d1eee7e6945",
 				"pages/scorm2004": "94cc4b9372632c89f48efc3c82acec64b49245862cf7ac6822be75670f3a4195",
 				"pages/xapi": "225f177cd6c852d5faba49e6b493ccb30dd696b99bcd955236cf2f8db5ac0ea6",
-				"guided/html": "71fd8db160d6b530221e650454667375d5df5857b15f211494d61494ded44a66",
-				"guided/scorm12": "962f3c892de11eae4dfdccf199c5fc69a88c50c86157b16175604c7b8e2bd460",
-				"guided/scorm2004": "d3b6dfaa22478174139f3a48c268b3455562208309ca37fe865d85a91e512eda",
-				"guided/xapi": "0aa616666d41622ef1e2c127e61d808e78cef253087eef0be88b1234661cdcf5",
+				"guided/html": "fe4f8eac55f6c13443c16ee364035574c5c3a543847472716e9e42d149eb94ec",
+				"guided/scorm12": "ca27b58320cbd2bd7a2157b5928c7ddb9aca0066c7eede80f6e877655f35c996",
+				"guided/scorm2004": "12cae5fed4402d03277255275a27c2bb360dabbdcd7994232b46d6c730e700dc",
+				"guided/xapi": "bb5e16de339004da594265a0b4db030b5dad6c53fb4607a9e3dbde057938fef8",
 			};
 			const input = createDesktopHtmlInput();
 			input.blocks = readSource("# End\n\nA [term]{A definition.}.\n").blocks;

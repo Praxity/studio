@@ -102,7 +102,11 @@ describe.each(["1.2", "2004"] as const)("SCORM %s interaction indices", (version
 			]);
 			expect(
 				[0, 1, 2].map((index) => values.get(`cmi.interactions.${index}.${responseField}`)),
-			).toEqual(["second-answer", "third-answer", "retry-answer"]);
+			).toEqual(
+				version === "2004"
+					? ["second_answer", "third_answer", "retry_answer"]
+					: ["second-answer", "third-answer", "retry-answer"],
+			);
 			expect(count).toBe(3);
 		},
 	);

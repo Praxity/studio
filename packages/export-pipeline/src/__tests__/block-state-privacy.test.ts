@@ -839,7 +839,7 @@ describe.each(["choice", "write-distractors"] as const)(
 									"cmi.interactions.6.type": format === "scorm12" ? "performance" : "choice",
 									"cmi.interactions.6.result": "correct",
 									[`cmi.interactions.6.${format === "scorm12" ? "student_response" : "learner_response"}`]:
-										"ordinary-answer",
+										format === "scorm12" ? "ordinary-answer" : "ordinary_answer",
 								});
 								expect([...data].filter(([key]) => /^cmi.interactions.\d+\.id$/.test(key))).toEqual(
 									[["cmi.interactions.6.id", "public-choice"]],
