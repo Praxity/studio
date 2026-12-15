@@ -670,7 +670,7 @@ test("script-only reading, attempt gate, pass gate, resume and module boundary",
 	await expect(page.locator("#deck-sidebar")).toBeVisible();
 	await expect(page.locator("#main-content")).toBeFocused();
 	await page.locator("#deck-sidebar-close").click();
-	await page.getByRole("button", { name: "Previous module", exact: true }).click();
+	await page.getByRole("button", { name: "Previous: Module one", exact: true }).click();
 	await expect(page.locator('[data-deck-slide="slide-4"]')).toBeVisible();
 	await expect(page.locator("#deck-sidebar")).toBeHidden();
 	await page.getByRole("button", { name: "Finish module", exact: true }).click();
@@ -1202,8 +1202,8 @@ for (const locale of ["en", "fr"]) {
 		await page.goto(`${base}${locale === "fr" ? frenchEntry : entry}?praxity-inspect=1#slide-4`);
 		const next = page.locator("#deck-next");
 		const previous = page.locator("#deck-previous");
-		const nextModule = locale === "fr" ? "Module suivant : Module two" : "Next module: Module two";
-		const previousModule = locale === "fr" ? "Module précédent" : "Previous module";
+		const nextModule = locale === "fr" ? "Suivant : Module two" : "Next: Module two";
+		const previousModule = locale === "fr" ? "Précédent : Module one" : "Previous: Module one";
 		await expect(next).toHaveAccessibleName(
 			locale === "fr" ? "Terminer le module" : "Finish module",
 		);
@@ -1224,7 +1224,7 @@ for (const locale of ["en", "fr"]) {
 			locale === "fr" ? "Terminer le module" : "Finish module",
 		);
 		await expect(previous).toHaveAccessibleName(previousModule);
-		await expect(previous).toHaveAttribute("title", `${previousModule}: Reading`);
+		await expect(previous).toHaveAttribute("title", previousModule);
 		await previous.focus();
 		await page.keyboard.press("Enter");
 		await expect(page.locator('[data-deck-slide="slide-4"]')).toBeVisible();
@@ -1263,7 +1263,7 @@ test("entering an unnarrated module removes footer playback while retaining read
 	await expect(page.locator("#deck-script-scroll")).toContainText(
 		"The second module starts paused.",
 	);
-	await page.getByRole("button", { name: "Previous module", exact: true }).click();
+	await page.getByRole("button", { name: "Previous: Module one", exact: true }).click();
 	await expect(page.locator('[data-deck-slide="slide-4"]')).toBeVisible();
 	await expect(page.locator(".deck-opening-narration")).toHaveCount(0);
 	await expect(page.locator("#deck-narration .praxity-narration-transport button")).toBeVisible();
@@ -1298,7 +1298,7 @@ test("no JavaScript leaves every slide and script readable", async ({ browser })
 		await expect(page.locator("[data-deck-slide]:visible")).toHaveCount(4);
 		await expect(page.locator("#deck-script")).toContainText("complete reading script");
 		await page
-			.getByRole("link", { name: "Next module", exact: true })
+			.getByRole("link", { name: "Next: Module two", exact: true })
 			.and(page.locator("[data-deck-module]"))
 			.click();
 		await expect(page.locator('[data-deck-slide="module-two"]')).toBeVisible();
@@ -2116,7 +2116,7 @@ test("closing an authored transcript stays closed in the next module", async ({ 
 	await expect(page.locator('[data-deck-slide="module-two"]')).toBeVisible();
 	await expect(page.locator("#deck-sidebar")).toBeHidden();
 	await clickDeckTool(page, "#deck-script-toggle");
-	await page.getByRole("button", { name: "Previous module", exact: true }).click();
+	await page.getByRole("button", { name: "Previous: Module one", exact: true }).click();
 	await expect(page.locator("#deck-sidebar")).toBeVisible();
 });
 

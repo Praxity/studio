@@ -1972,6 +1972,7 @@ it.each(["en", "fr"])("uses gated boundary controls and localized labels in %s",
 	const { pages } = setup(true, 2);
 	pages[1].gates = pages[0].gates;
 	pages[0].gates = [];
+	pages[2].lessonTitle = "Week 2: Practice";
 	const config = document.getElementById("praxity-config") as HTMLScriptElement;
 	config.textContent = JSON.stringify({ deckPages: pages, sourceLocale: locale });
 	window.__praxityNavigatePageHref = vi.fn(() => true);
@@ -1999,8 +2000,10 @@ it.each(["en", "fr"])("uses gated boundary controls and localized labels in %s",
 	next.click();
 	expect(document.getElementById("deck-completion")?.hidden).toBe(false);
 	expect(next.getAttribute("aria-label")).toBe(
-		locale === "fr" ? "Module suivant : Slide 3" : "Next module: Slide 3",
+		locale === "fr" ? "Suivant : Week 2: Practice" : "Next: Week 2: Practice",
 	);
+	expect(next.title).toBe(next.getAttribute("aria-label"));
+	expect(document.getElementById("deck-controls")?.textContent).not.toMatch(/module/i);
 	next.click();
 	expect(window.__praxityNavigatePageHref).toHaveBeenCalledWith("second-module.html#slide-3");
 	expect(vi.mocked(mountDeckNarration).mock.results[0].value.pause).toHaveBeenCalled();
@@ -2013,8 +2016,12 @@ it.each(["en", "fr"])(
 		document.querySelector('[data-deck-slide="slide-1"]')?.remove();
 		document.querySelector('[data-deck-slide="slide-2"]')?.remove();
 		const config = document.getElementById("praxity-config") as HTMLScriptElement;
+		const parsed = JSON.parse(config.textContent ?? "{}");
 		config.textContent = JSON.stringify({
-			...JSON.parse(config.textContent ?? "{}"),
+			...parsed,
+			deckPages: parsed.deckPages.map((page: DeckPage) =>
+				page.moduleSlug === "first-module" ? { ...page, lessonTitle: "Week 1: Safety" } : page,
+			),
 			sourceLocale: locale,
 		});
 		runtime.getVisitedPages.mockReturnValue(["slide-1", "slide-2"]);
@@ -2024,7 +2031,7 @@ it.each(["en", "fr"])(
 		const previous = document.getElementById("deck-previous") as HTMLButtonElement;
 		expect(previous.disabled).toBe(false);
 		expect(previous.getAttribute("aria-label")).toBe(
-			locale === "fr" ? "Module précédent" : "Previous module",
+			locale === "fr" ? "Précédent : Week 1: Safety" : "Previous: Week 1: Safety",
 		);
 		expect(previous.title).toBe(previous.getAttribute("aria-label"));
 		expect((document.getElementById("deck-next") as HTMLButtonElement).disabled).toBe(false);

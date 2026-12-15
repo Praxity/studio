@@ -73,7 +73,7 @@ import {
 	type ModuleDeckOptions,
 	validateModuleDeck,
 } from "./module-deck";
-import { deckStrings } from "./module-deck-strings";
+import { deckStrings, lessonLinkLabel } from "./module-deck-strings";
 import { narrationPlaylistFromConfig } from "./narration-playlist";
 import { privateChoicePrintCss } from "./patterns/choice/render";
 import type { LessonHeading } from "./patterns/heading/render";
@@ -1503,17 +1503,21 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	const progressPageIds = moduleNavigation
 		? localPages.map((entry) => entry.id)
 		: slugList.map((entry) => entry.pageId);
-	const nextLesson = moduleNavigation && slugList[index + 1] ? pagesList[index + 1] : undefined;
-	const nextLabel =
-		nextLesson && nextLesson.lessonId !== page.lessonId
-			? localeStrings.nextModule
-			: localeStrings.next;
-
-	const previousLesson = moduleNavigation && slugList[index - 1] ? pagesList[index - 1] : undefined;
-	const previousLabel =
-		previousLesson && previousLesson.lessonId !== page.lessonId
-			? localeStrings.previousModule
-			: localeStrings.previous;
+	const adjacentLessonTitle = (offset: number) => {
+		const adjacent =
+			moduleNavigation && slugList[index + offset] ? pagesList[index + offset] : undefined;
+		return adjacent && adjacent.lessonId !== page.lessonId
+			? fullyDecodeEntities(adjacent.lessonTitle ?? adjacent.title)
+			: undefined;
+	};
+	const nextLessonTitle = adjacentLessonTitle(1);
+	const nextLabel = nextLessonTitle
+		? interpolate(localeStrings.nextLessonTo, { title: nextLessonTitle })
+		: localeStrings.next;
+	const previousLessonTitle = adjacentLessonTitle(-1);
+	const previousLabel = previousLessonTitle
+		? interpolate(localeStrings.previousLessonTo, { title: previousLessonTitle })
+		: localeStrings.previous;
 	const nextLabelMarkup =
 		nextLabel === localeStrings.next
 			? escapeHtml(nextLabel)
@@ -1537,14 +1541,14 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	const prevPage = slugList[index - 1];
 	const nextPage = slugList[index + 1];
 	const previousAccessibleLabel = prevPage
-		? previousLabel === localeStrings.previous
-			? `${localeStrings.previousPage}: ${fullyDecodeEntities(prevPage.title)}`
-			: `${previousLabel}: ${fullyDecodeEntities(previousLesson?.lessonTitle ?? previousLesson?.title ?? prevPage.title)}`
+		? previousLessonTitle
+			? previousLabel
+			: `${localeStrings.previousPage}: ${fullyDecodeEntities(prevPage.title)}`
 		: localeStrings.previousPage;
 	const nextAccessibleLabel = nextPage
-		? nextLabel === localeStrings.next
-			? `${localeStrings.nextPage}: ${fullyDecodeEntities(nextPage.title)}`
-			: `${nextLabel}: ${fullyDecodeEntities(nextLesson?.lessonTitle ?? nextLesson?.title ?? nextPage.title)}`
+		? nextLessonTitle
+			? nextLabel
+			: `${localeStrings.nextPage}: ${fullyDecodeEntities(nextPage.title)}`
 		: localeStrings.nextPage;
 	const hasAdjacentPage = Boolean(prevPage || nextPage);
 	const bottomArrowNav =
@@ -2920,5 +2924,5 @@ export function renderDeckBody(
 <nav id="deck-controls" class="deck-controls praxity-native-page-nav" aria-label="${escapeHtml(t.controls)}" tabindex="-1" data-deck-enhanced hidden>
 <div class="deck-position-controls"><button type="button" id="deck-previous" class="praxity-nav-prev" aria-label="${escapeHtml(t.previous)}" title="${escapeHtml(t.previous)}">${nativeSlideArrow("left")}<span class="deck-navigation-copy"><span class="deck-navigation-label">${escapeHtml(t.previousLabel)}</span><span class="deck-adjacent-title"></span></span></button><div id="deck-narration"></div><span class="praxity-native-page-position"><span id="deck-position"${design.slideCounter ? "" : " hidden"} aria-hidden="true"></span><span id="deck-position-label" class="praxity-a11y-sr-only"></span><span id="deck-advance-status"${design.autoAdvance ? "" : " hidden"}>${escapeHtml(t.advanceOn)}</span></span><div class="deck-utilities"><div id="deck-more"><button type="button" id="deck-more-toggle" aria-expanded="false" aria-controls="deck-more-panel" aria-label="${escapeHtml(t.more)}" title="${escapeHtml(t.more)}">${escapeHtml(t.more)}</button><div id="deck-more-panel" class="deck-utility-items praxity-floating-layer"><button type="button" id="deck-outline-toggle"${design.outline || glossaryLink ? "" : " hidden"} aria-controls="deck-outline-sidebar" aria-expanded="false"><svg class="deck-utility-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg><span class="deck-utility-label">${escapeHtml(t.outline)}</span></button><button type="button" id="deck-script-toggle" aria-controls="deck-sidebar" aria-expanded="false"><svg class="deck-utility-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 5a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3l12 0"/><path d="M7 15h5"/><path d="M15 15h2"/><path d="M17 12h-3"/><path d="M11 12h-1"/></svg><span class="deck-utility-label">${escapeHtml(t.script)}</span></button>${nativeA11yControls(strings, false, true)}<button type="button" id="deck-advance" role="switch" aria-checked="${design.autoAdvance}" aria-label="${escapeHtml(t.advance)}"><span class="deck-utility-label">${escapeHtml(t.advance)}</span><svg class="deck-utility-icon" width="36" height="22" viewBox="0 0 36 22" aria-hidden="true" focusable="false"><rect x="0.5" y="0.5" width="35" height="21" rx="10.5" fill="none" stroke="currentColor"/><circle cx="11" cy="11" r="7" fill="currentColor"/></svg></button><span id="deck-more-position" class="deck-more-position"></span><div id="deck-more-playback" class="deck-more-playback"></div></div></div></div><button type="button" id="deck-next" class="praxity-nav-next" aria-label="${escapeHtml(t.next)}" title="${escapeHtml(t.next)}"><span class="deck-navigation-copy"><span class="deck-navigation-label">${escapeHtml(t.nextLabel)}</span><span class="deck-adjacent-title"></span></span>${nativeSlideArrow("right")}</button></div>
 <span id="deck-announcement" class="praxity-a11y-sr-only" role="status"></span></nav>
-<div class="deck-module-links">${first > 0 ? `<a data-deck-module${numberAttribute(first - 1)} href="${escapeHtml(pages[first - 1].slug)}.html">${escapeHtml(t.previousModule)}${DECK_LOCK}</a>` : ""}${last < pages.length - 1 ? `<a data-deck-module${numberAttribute(last + 1)} href="${escapeHtml(pages[last + 1].slug)}.html">${escapeHtml(t.nextModule)}${DECK_LOCK}</a>` : ""}</div></div>`;
+<div class="deck-module-links">${first > 0 ? `<a data-deck-module${numberAttribute(first - 1)} href="${escapeHtml(pages[first - 1].slug)}.html">${escapeHtml(lessonLinkLabel(config.sourceLocale, "previous", pages[first - 1]))}${DECK_LOCK}</a>` : ""}${last < pages.length - 1 ? `<a data-deck-module${numberAttribute(last + 1)} href="${escapeHtml(pages[last + 1].slug)}.html">${escapeHtml(lessonLinkLabel(config.sourceLocale, "next", pages[last + 1]))}${DECK_LOCK}</a>` : ""}</div></div>`;
 }

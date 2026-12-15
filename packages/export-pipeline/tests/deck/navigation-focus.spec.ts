@@ -99,8 +99,7 @@ for (const locale of ["en", "fr"]) {
 		await page.locator("#deck-next").click();
 		await page.locator("#deck-next").click();
 		await page.locator("#deck-next").click();
-		const name =
-			locale === "fr" ? "Module suivant : Destination lesson" : "Next module: Destination lesson";
+		const name = locale === "fr" ? "Suivant : Destination lesson" : "Next: Destination lesson";
 		await expect(page.locator("#deck-completion button")).toHaveCount(1);
 		await expect(page.locator("#deck-next")).toHaveAccessibleName(name);
 		await page.locator("#deck-next").click();

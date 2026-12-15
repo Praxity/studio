@@ -151,7 +151,9 @@ setting and leaves form controls and arrow-key widgets alone. Space toggles narr
 waits when focus is within the outgoing slide.
 
 At a module boundary, the same Previous and Next arrow buttons move to the adjacent
-module. Their labels and tooltips change to Previous module or Next module. Left
+module. Their accessible names and tooltips name that module by its title, for example
+"Next: Module two" or "Previous: Module one". The visible label reads Previous or Next,
+with the module title under it on wide screens. Left
 and right arrow keys do the same when keyboard navigation is enabled. Previous is
 disabled at the start of the course; Next is disabled at its end. Assessment gates
 still apply. Automatic narration stops at each module boundary, and the new module

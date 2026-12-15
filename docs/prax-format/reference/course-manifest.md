@@ -42,7 +42,7 @@ Identity is stored in [.praxity/identity/](content-identity.md), outside authore
 
 ## Lesson order and navigation
 
-List each .prax lesson filename in lessons. HTML and SCORM exports follow that order. Lesson links use frontmatter title and open the lesson's first page. Previous and Next cross lesson boundaries. SCORM exports remain one package with one SCO and one course completion record.
+List each .prax lesson filename in lessons. HTML and SCORM exports follow that order. Lesson links use frontmatter title and open the lesson's first page. Previous and Next cross lesson boundaries and name the destination lesson by its title, for example "Next: Week 2: Practice". Narrow screens show only Previous or Next; the accessible name keeps the title. SCORM exports remain one package with one SCO and one course completion record.
 
 The glossary collects terms across listed lessons. It opens separately and contributes no progress or completion. See [inline formatting](inline-formatting.md).
 

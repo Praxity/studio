@@ -2833,7 +2833,7 @@ test("deck footer Next remains actionable at retries and the final slide", async
 	await next.click();
 	await expect(page.locator(".praxity-deck")).toHaveAttribute("data-ready", "true");
 	await expect.soft(next).toBeEnabled();
-	await expect(next).toHaveAccessibleName("Module suivant : Module two");
+	await expect(next).toHaveAccessibleName("Suivant : Module two");
 	const completion = page.locator("#deck-completion");
 	await expect(completion).toBeVisible();
 	await expect(completion.locator("h1")).toHaveText("Module terminé");

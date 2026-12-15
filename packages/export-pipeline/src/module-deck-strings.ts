@@ -1,14 +1,15 @@
 import { interpolate } from "@praxity/shared-blocks/i18n/interpolate";
 import type { DeckPage } from "./module-deck";
 
-export function nextModuleLabel(
+export function lessonLinkLabel(
 	locale: string,
-	destination?: Pick<DeckPage, "lessonTitle" | "title">,
+	direction: "next" | "previous",
+	destination: Pick<DeckPage, "lessonTitle" | "title">,
 ): string {
 	const t = deckStrings(locale);
-	return destination
-		? interpolate(t.nextModuleTo, { title: destination.lessonTitle ?? destination.title })
-		: t.backToCourse;
+	return interpolate(direction === "next" ? t.nextLessonTo : t.previousLessonTo, {
+		title: destination.lessonTitle ?? destination.title,
+	});
 }
 
 export function deckStrings(locale: string) {
@@ -51,9 +52,8 @@ export function deckStrings(locale: string) {
 				visitEarlier: "Parcourez d’abord les diapositives précédentes pour accéder à celle-ci.",
 				failed: "La lecture s’est arrêtée. Sélectionnez Lire pour réessayer.",
 				stopped: "Pause. Continuez quand vous êtes prêt.",
-				nextModule: "Module suivant",
-				nextModuleTo: "Module suivant : {title}",
-				previousModule: "Module précédent",
+				nextLessonTo: "Suivant : {title}",
+				previousLessonTo: "Précédent : {title}",
 				position: "Diapositive",
 				of: "sur",
 				saved: "La progression n’a pas pu être enregistrée.",
@@ -96,9 +96,8 @@ export function deckStrings(locale: string) {
 				visitEarlier: "Continue through the earlier slides to reach this one.",
 				failed: "Playback stopped. Select Play to retry.",
 				stopped: "Paused. Continue when you are ready.",
-				nextModule: "Next module",
-				nextModuleTo: "Next module: {title}",
-				previousModule: "Previous module",
+				nextLessonTo: "Next: {title}",
+				previousLessonTo: "Previous: {title}",
 				position: "Slide",
 				of: "of",
 				saved: "Progress could not be saved.",

@@ -165,7 +165,7 @@ async function assessment(page: Page, mode: "pages" | "guided"): Promise<Frame> 
 			await frame.locator("#deck-next").click();
 			if (id === "page-3") {
 				await expect(frame.locator("#deck-completion")).toBeVisible();
-				await expect(frame.locator("#deck-next")).toHaveAccessibleName("Next module: Last module");
+				await expect(frame.locator("#deck-next")).toHaveAccessibleName("Next: Last module");
 				await frame.locator("#deck-next").click();
 			}
 			await expect
