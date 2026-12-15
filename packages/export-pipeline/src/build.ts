@@ -83,6 +83,8 @@ import {
 import { createZip } from "./zip.ts";
 
 export { buildSlugMap, pageSlug } from "@praxity/shared-blocks/viewer/page-slug";
+export { extractDesktopDesignFromFrontmatter } from "./desktop-design.ts";
+export { resolveCourseColorTokens } from "./html-gen.ts";
 export { DEPLOYED_ANSWER_KEY_SELECTOR } from "./patterns/choice/answer-key.ts";
 export { PracticeAdmissionError } from "./practice-admission.ts";
 export type { ExportFormat, Scorm2004Edition } from "./scorm/types.ts";

@@ -136,6 +136,14 @@ Multi-select responses join those identifiers with `[,]`. Internal option IDs
 still own scoring and saved answer state. No correct-response patterns are
 currently written. Free-text responses retain their existing handling.
 
+In SCORM 2004 reports, the adapter replaces hyphens in choice slugs with
+underscores for [Moodle's short identifier check](https://github.com/moodle/moodle/blob/MOODLE_503_STABLE/public/mod/scorm/datamodels/scorm_13.js#L80-L119).
+For matching, `1[.]3[,]2[.]1` means the learner paired the first prompt with
+the third option and the second prompt with the first option. Both lists use
+authored order before shuffling. Count each distinct option once, starting
+with the correct matches and then the distractors. Group summaries use type
+`other` and include a percentage only when the group has a score.
+
 SCORM 1.2 reports these readable choice strings as `performance`, within the
 255-character CMIFeedback limit, including separators. The renderer budgets tokens
 against all options in the question, preserving stable, unique identifiers as the

@@ -662,6 +662,17 @@ function ChoicePreview({
 	);
 }
 
+function matchingOptions(
+	pairs: MatchingResponse["pairs"],
+	distractors: MatchingResponse["distractors"],
+) {
+	const options = pairs.map((pair) => pair.correctMatch).filter(Boolean);
+	const extra = Array.isArray(distractors)
+		? distractors.filter((value): value is string => typeof value === "string")
+		: [];
+	return [...new Set([...options, ...extra])];
+}
+
 function MatchingPreview({
 	blockId,
 	response,
@@ -707,11 +718,7 @@ function MatchingPreview({
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: intentional — shuffle once per mount
 	const matchOptions = useMemo(() => {
-		const options = rawPairs.map((p) => p.correctMatch).filter(Boolean);
-		const distractors = Array.isArray(response.distractors)
-			? response.distractors.filter((value): value is string => typeof value === "string")
-			: [];
-		const deduped = [...new Set([...options, ...distractors])];
+		const deduped = matchingOptions(rawPairs, response.distractors);
 		const ordered = shuffle ? shuffleArray(deduped) : deduped;
 		return ordered;
 	}, [shuffle, rawPairs.length, response.distractors?.length]);
@@ -2404,6 +2411,13 @@ export function PreviewAssessmentBlock({
 			if (!current()) return;
 		}
 		if (responseText !== null && data.private !== true) {
+			let matchingTargets: number[] | undefined;
+			if (response?.type === "matching") {
+				const options = matchingOptions(response.pairs, response.distractors);
+				matchingTargets = response.pairs.map(
+					({ id }) => options.indexOf(matchingSelections[id] ?? "") + 1,
+				);
+			}
 			reportLearnerBlockResponse(
 				assessmentResponseDetail({
 					blockId,
@@ -2415,6 +2429,7 @@ export function PreviewAssessmentBlock({
 					assessmentType,
 					contentSignature: choiceFacts?.signature,
 					choiceDefinition: choiceReport()?.choiceDefinition,
+					matchingTargets,
 					correct: submittedCorrect,
 					score: submittedScore,
 					unknown: unknownAnswer,
