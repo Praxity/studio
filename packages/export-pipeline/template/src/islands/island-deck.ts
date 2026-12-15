@@ -28,7 +28,7 @@ import { showRequiredValidation } from "@praxity/shared-blocks/viewer/required-b
 import { DEFAULT_COURSE_HOME_URL } from "../../../src/course-home";
 import { readCourseSessionTime } from "../../../src/course-session-time";
 import type { DeckPage } from "../../../src/module-deck";
-import { deckStrings, lessonLabel } from "../../../src/module-deck-strings";
+import { deckStrings, lessonLabel, lessonTitle } from "../../../src/module-deck-strings";
 import type { SCORMRuntime } from "../../../src/scorm/types";
 import {
 	formatCourseSessionTime,
@@ -436,17 +436,17 @@ export function initDeck(): (() => void) | undefined {
 			[
 				"previous",
 				otherLesson.previous
-					? lessonLabel(config.sourceLocale, "previousLessonTo", otherLesson.previous)
+					? lessonLabel(config.sourceLocale, "previousLessonTo", pages, otherLesson.previous)
 					: t.previous,
 			],
 			[
 				"next",
 				otherLesson.next
-					? lessonLabel(config.sourceLocale, "nextLessonTo", otherLesson.next)
+					? lessonLabel(config.sourceLocale, "nextLessonTo", pages, otherLesson.next)
 					: completing
 						? t.backToCourse
 						: current === lastLocal
-							? lessonLabel(config.sourceLocale, "finishLessonTo", pages[firstLocal])
+							? lessonLabel(config.sourceLocale, "finishLessonTo", pages, pages[firstLocal])
 							: t.next,
 			],
 		] as const) {
@@ -469,7 +469,7 @@ export function initDeck(): (() => void) | undefined {
 			const adjacentTitle = button.querySelector<HTMLElement>(".deck-adjacent-title");
 			if (adjacentTitle)
 				adjacentTitle.textContent = destinationLesson
-					? (destinationLesson.lessonTitle ?? destinationLesson.title)
+					? lessonTitle(pages, destinationLesson)
 					: id === "next" && current === lastLocal
 						? ""
 						: (pages[current + (id === "previous" ? (completing ? 0 : -1) : 1)]?.title ?? "");
@@ -1055,7 +1055,12 @@ export function initDeck(): (() => void) | undefined {
 			find("next").removeAttribute("aria-describedby");
 			removeScormResumeCue(root);
 			completing = true;
-			document.title = lessonLabel(config.sourceLocale, "lessonCompleteTo", pages[firstLocal]);
+			document.title = lessonLabel(
+				config.sourceLocale,
+				"lessonCompleteTo",
+				pages,
+				pages[firstLocal],
+			);
 			for (const slide of slides) {
 				slide.hidden = true;
 				slide.inert = true;

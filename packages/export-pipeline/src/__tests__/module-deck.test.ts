@@ -10,6 +10,7 @@ import { readBlockFixture as readBlockSource } from "../../../grammar/__tests__/
 import { groupedDeckFixture, moduleDeckFixture } from "../../tests/fixtures/module-deck";
 import { generateHtmlPages } from "../html-pages";
 import { deckPageData, validateModuleDeck } from "../module-deck";
+import { lessonLabel } from "../module-deck-strings";
 
 const assets = {
 	loaderFilename: "loader.js",
@@ -565,7 +566,7 @@ it.each(["en", "fr"])(
 				locale === "fr" ? "Revoir les diapositives" : "Review slides",
 			);
 			expect(doc.querySelector(".deck-module-links a")?.textContent).toBe(
-				locale === "fr" ? "Suivant : Module two" : "Next: Module two",
+				locale === "fr" ? "Suivant\u00a0: Module two" : "Next: Module two",
 			);
 			expect(doc.querySelector("#deck-controls")?.textContent).not.toMatch(/module/i);
 			const practice = doc.querySelector(
@@ -954,4 +955,20 @@ it("shows escaped dialogue speaker names outside the transcript script in Englis
 	} finally {
 		await rm(dir, { recursive: true, force: true });
 	}
+});
+
+it("names a lesson by its first slide when untitled and keeps dollar signs literal", () => {
+	const page = (id: string, moduleSlug: string, lessonTitle?: string) =>
+		({ id, title: id, lessonTitle, moduleSlug }) as Parameters<typeof lessonLabel>[2][number];
+	const untitled = [page("Alpha", "first"), page("Omega", "first"), page("Next", "second")];
+	expect(lessonLabel("en", "previousLessonTo", untitled, untitled[1])).toBe("Previous: Alpha");
+	expect(lessonLabel("fr", "lessonCompleteTo", untitled, untitled[1])).toBe(
+		"Vous avez terminé Alpha",
+	);
+	const priced = [page("Alpha", "first", "The '$' sign"), page("Next", "second", "US$&CAD")];
+	expect(lessonLabel("en", "previousLessonTo", priced, priced[0])).toBe("Previous: The '$' sign");
+	expect(lessonLabel("fr", "nextLessonTo", priced, priced[1])).toBe("Suivant\u00a0: US$&CAD");
+	expect(lessonLabel("fr", "finishLessonTo", priced, priced[0])).toBe(
+		"Terminer\u00a0: The '$' sign",
+	);
 });

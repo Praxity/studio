@@ -161,7 +161,7 @@ function setup(audio = true, localCount = 3) {
 		.map((page) => `<article data-deck-slide="${page.id}">${page.title}</article>`)
 		.join(
 			"",
-		)}</div><section id="deck-completion" hidden><h1 tabindex="-1">Module complete</h1><p id="deck-completion-time"></p><p id="deck-completion-score" hidden></p><button id="deck-review">Review module</button></section></main></div>
+		)}</div><section id="deck-completion" hidden><h1 tabindex="-1">You've finished First module</h1><p id="deck-completion-time"></p><p id="deck-completion-score" hidden></p><button id="deck-review">Review slides</button></section></main></div>
 	<aside id="deck-outline-sidebar"><button id="deck-outline-close">Close</button><h2 id="deck-outline-title" tabindex="-1">Outline</h2><nav id="deck-outline">${pages.map((page) => `<a data-deck-page="${page.id}" href="${page.moduleSlug}.html#${page.id}">${page.title}</a>`).join("")}</nav></aside>
 	<aside id="deck-sidebar"><button id="deck-sidebar-close">Close</button><section id="deck-script"><h2 id="deck-script-title" tabindex="-1">Script</h2><div data-deck-enhanced hidden><button id="deck-follow" aria-pressed="true">Follow narration</button></div><div id="deck-resume-follow-row" hidden><button id="deck-resume-follow">Resume following</button></div><span id="deck-follow-status" role="status"></span><div id="deck-script-scroll" tabindex="0">${pages.map((page) => `<section data-deck-reading="${page.id}"><p data-deck-segment="${page.segments[0].id}" data-block-id="${page.segments[0].id}">${page.title}</p></section>`).join("")}</div></section></aside><button id="deck-script-toggle">Script</button><button id="deck-outline-toggle">Outline</button>
 	<span id="deck-more-position"></span><div id="deck-more-playback"></div><div id="deck-narration"></div><p id="deck-status"></p><p id="deck-position"></p><span id="deck-position-label"></span><span id="deck-announcement"></span>
@@ -1988,7 +1988,7 @@ it.each(["en", "fr"])("uses gated boundary controls and localized labels in %s",
 	next.click();
 	expect(next.disabled).toBe(false);
 	expect(next.getAttribute("aria-label")).toBe(
-		locale === "fr" ? "Terminer : Week 1: Safety" : "Finish: Week 1: Safety",
+		locale === "fr" ? "Terminer\u00a0: Week 1: Safety" : "Finish: Week 1: Safety",
 	);
 	expect(next.title).toBe(next.getAttribute("aria-label"));
 	next.click();
@@ -2002,13 +2002,12 @@ it.each(["en", "fr"])("uses gated boundary controls and localized labels in %s",
 	next.click();
 	expect(document.getElementById("deck-completion")?.hidden).toBe(false);
 	expect(next.getAttribute("aria-label")).toBe(
-		locale === "fr" ? "Suivant : Week 2: Practice" : "Next: Week 2: Practice",
+		locale === "fr" ? "Suivant\u00a0: Week 2: Practice" : "Next: Week 2: Practice",
 	);
 	expect(next.title).toBe(next.getAttribute("aria-label"));
 	expect(document.title).toBe(
 		locale === "fr" ? "Vous avez terminé Week 1: Safety" : "You've finished Week 1: Safety",
 	);
-	expect(document.getElementById("deck-controls")?.textContent).not.toMatch(/module/i);
 	next.click();
 	expect(window.__praxityNavigatePageHref).toHaveBeenCalledWith("second-module.html#slide-3");
 	expect(vi.mocked(mountDeckNarration).mock.results[0].value.pause).toHaveBeenCalled();
@@ -2036,7 +2035,7 @@ it.each(["en", "fr"])(
 		const previous = document.getElementById("deck-previous") as HTMLButtonElement;
 		expect(previous.disabled).toBe(false);
 		expect(previous.getAttribute("aria-label")).toBe(
-			locale === "fr" ? "Précédent : Week 1: Safety" : "Previous: Week 1: Safety",
+			locale === "fr" ? "Précédent\u00a0: Week 1: Safety" : "Previous: Week 1: Safety",
 		);
 		expect(previous.title).toBe(previous.getAttribute("aria-label"));
 		expect((document.getElementById("deck-next") as HTMLButtonElement).disabled).toBe(false);

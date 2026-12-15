@@ -1,12 +1,20 @@
 import { interpolate } from "@praxity/shared-blocks/i18n/interpolate";
 import type { DeckPage } from "./module-deck";
 
+type LessonPage = Pick<DeckPage, "lessonTitle" | "title" | "moduleSlug">;
+
+export function lessonTitle(pages: readonly LessonPage[], page: LessonPage): string {
+	const first = pages.find((entry) => entry.moduleSlug === page.moduleSlug) ?? page;
+	return first.lessonTitle ?? first.title;
+}
+
 export function lessonLabel(
 	locale: string,
 	key: "nextLessonTo" | "previousLessonTo" | "finishLessonTo" | "lessonCompleteTo",
-	lesson: Pick<DeckPage, "lessonTitle" | "title">,
+	pages: readonly LessonPage[],
+	page: LessonPage,
 ): string {
-	return interpolate(deckStrings(locale)[key], { title: lesson.lessonTitle ?? lesson.title });
+	return interpolate(deckStrings(locale)[key], { title: lessonTitle(pages, page) });
 }
 
 export function deckStrings(locale: string) {
@@ -20,7 +28,7 @@ export function deckStrings(locale: string) {
 				previousLabel: "Précédent",
 				nextLabel: "Suivant",
 				finishLabel: "Terminer",
-				finishLessonTo: "Terminer : {title}",
+				finishLessonTo: "Terminer : {title}",
 				lessonCompleteTo: "Vous avez terminé {title}",
 				reviewSlides: "Revoir les diapositives",
 				backToCourse: "Retour au cours",
@@ -50,8 +58,8 @@ export function deckStrings(locale: string) {
 				visitEarlier: "Parcourez d’abord les diapositives précédentes pour accéder à celle-ci.",
 				failed: "La lecture s’est arrêtée. Sélectionnez Lire pour réessayer.",
 				stopped: "Pause. Continuez quand vous êtes prêt.",
-				nextLessonTo: "Suivant : {title}",
-				previousLessonTo: "Précédent : {title}",
+				nextLessonTo: "Suivant : {title}",
+				previousLessonTo: "Précédent : {title}",
 				position: "Diapositive",
 				of: "sur",
 				saved: "La progression n’a pas pu être enregistrée.",

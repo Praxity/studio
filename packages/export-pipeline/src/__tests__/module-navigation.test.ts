@@ -101,39 +101,66 @@ describe("manifest module navigation", () => {
 		expect(render(2).querySelector(".praxity-nav-next")?.firstChild?.textContent).toBe("Next");
 		const frenchEnd = render(3, { sourceLocale: "fr" });
 		expect(frenchEnd.querySelector(".praxity-nav-next .praxity-nav-label-full")?.textContent).toBe(
-			"Suivant : Week 2: Practice",
+			"Suivant\u00a0: Week 2: Practice",
 		);
 		expect(frenchEnd.querySelector(".praxity-nav-next")?.getAttribute("aria-label")).toBe(
-			"Suivant : Week 2: Practice",
+			"Suivant\u00a0: Week 2: Practice",
 		);
 		expect(
 			render(4, { sourceLocale: "fr" }).querySelector(".praxity-nav-prev .praxity-nav-label-full")
 				?.textContent,
-		).toBe("Précédent : Week 1: Safety");
+		).toBe("Précédent\u00a0: Week 1: Safety");
 		expect(frenchEnd.querySelector(".praxity-pages-position")?.textContent).toBe("Page 2 sur 2");
 	});
 
-	it("names the current lesson instead of counting modules in the slides toolbar", () => {
+	it("keeps only the page position in the slides toolbar", () => {
 		const slides = render(3, { navigationStyle: "slides", navToggles: { navTopBar: true } });
-		expect(slides.querySelector(".praxity-toolbar-position")?.textContent).toBe(
-			"Week 1: Safety · Page 2 of 2",
-		);
-		expect(
-			render(3, {
-				navigationStyle: "slides",
-				navToggles: { navTopBar: true },
-				sourceLocale: "fr",
-			}).querySelector(".praxity-toolbar-position")?.textContent,
-		).toBe("Week 1: Safety · Page 2 sur 2");
+		expect(slides.querySelector(".praxity-toolbar-position")?.textContent).toBe("Page 2 of 2");
 	});
 
-	it("falls back to the first page title when a lesson has no title", () => {
+	it("names an untitled lesson by its first page in both directions", () => {
 		const untitled = pages.map((page) =>
-			page.lessonId === "lesson-2" ? { ...page, lessonTitle: undefined } : page,
+			page.lessonId === "lesson-1" || page.lessonId === "lesson-2"
+				? { ...page, lessonTitle: undefined }
+				: page,
 		);
+		expect(
+			render(4, { pages: untitled }).querySelector(".praxity-nav-prev")?.getAttribute("aria-label"),
+		).toBe("Previous: Page 1-0");
 		expect(
 			render(3, { pages: untitled }).querySelector(".praxity-nav-next")?.getAttribute("aria-label"),
 		).toBe("Next: Page 2-0");
+	});
+
+	it("keeps the numbered fallback title an export supplies", () => {
+		const numbered = pages.map((page) =>
+			page.lessonId === "lesson-2"
+				? { ...page, lessonTitle: "Lesson 3", lessonTitleIsFallback: true }
+				: page,
+		);
+		expect(
+			render(3, { pages: numbered }).querySelector(".praxity-nav-next")?.getAttribute("aria-label"),
+		).toBe("Next: Lesson 3");
+	});
+
+	it("keeps dollar signs in lesson titles literal", () => {
+		const priced = pages.map((page) =>
+			page.lessonId === "lesson-1"
+				? { ...page, lessonTitle: "The '$' sign" }
+				: page.lessonId === "lesson-2"
+					? { ...page, lessonTitle: "US$&CAD" }
+					: page,
+		);
+		const end = render(3, { pages: priced });
+		expect(end.querySelector(".praxity-nav-next")?.getAttribute("aria-label")).toBe(
+			"Next: US$&CAD",
+		);
+		expect(end.querySelector(".praxity-nav-next .praxity-nav-label-full")?.textContent).toBe(
+			"Next: US$&CAD",
+		);
+		expect(
+			render(4, { pages: priced }).querySelector(".praxity-nav-prev")?.getAttribute("aria-label"),
+		).toBe("Previous: The '$' sign");
 	});
 
 	it("keeps the Pages position when legacy slide counters are hidden", () => {

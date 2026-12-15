@@ -2833,7 +2833,7 @@ test("deck footer Next remains actionable at retries and the final slide", async
 	await next.click();
 	await expect(page.locator(".praxity-deck")).toHaveAttribute("data-ready", "true");
 	await expect.soft(next).toBeEnabled();
-	await expect(next).toHaveAccessibleName("Suivant : Module two");
+	await expect(next).toHaveAccessibleName("Suivant\u00a0: Module two");
 	const completion = page.locator("#deck-completion");
 	await expect(completion).toBeVisible();
 	await expect(completion.locator("h1")).toHaveText("Vous avez terminé Module one");
@@ -2855,7 +2855,7 @@ test("deck footer Next remains actionable at retries and the final slide", async
 	await next.click();
 	await expect(page.locator('[data-deck-slide="module-two"]')).toBeVisible();
 	await expect(page.locator(".praxity-deck")).toHaveAttribute("data-ready", "true");
-	await expect(next).toHaveAccessibleName("Terminer : Module two");
+	await expect(next).toHaveAccessibleName("Terminer\u00a0: Module two");
 	await next.click();
 	await expect(completion).toBeVisible();
 	await expect(completion.locator("h1")).toHaveText("Vous avez terminé Module two");

@@ -1202,34 +1202,47 @@ for (const locale of ["en", "fr"]) {
 		await page.goto(`${base}${locale === "fr" ? frenchEntry : entry}?praxity-inspect=1#slide-4`);
 		const next = page.locator("#deck-next");
 		const previous = page.locator("#deck-previous");
-		const nextModule = locale === "fr" ? "Suivant : Module two" : "Next: Module two";
-		const previousModule = locale === "fr" ? "Précédent : Module one" : "Previous: Module one";
+		const nextModule = locale === "fr" ? "Suivant\u00a0: Module two" : "Next: Module two";
+		const previousModule = locale === "fr" ? "Précédent\u00a0: Module one" : "Previous: Module one";
 		await expect(next).toHaveAccessibleName(
-			locale === "fr" ? "Terminer : Module one" : "Finish: Module one",
+			locale === "fr" ? "Terminer\u00a0: Module one" : "Finish: Module one",
 		);
 		await expect(next).toHaveAttribute(
 			"title",
-			locale === "fr" ? "Terminer : Module one" : "Finish: Module one",
+			locale === "fr" ? "Terminer\u00a0: Module one" : "Finish: Module one",
 		);
 		await expect(page.locator(".deck-module-links")).toBeHidden();
+		await expect(next.locator(".deck-navigation-label")).toHaveText(
+			locale === "fr" ? "Terminer" : "Finish",
+		);
 		await next.focus();
 		await page.keyboard.press("Enter");
 		await expect(page.locator("#deck-completion")).toBeVisible();
 		await expect(next).toHaveAccessibleName(nextModule);
 		await expect(next).toHaveAttribute("title", nextModule);
+		await expect(next.locator(".deck-navigation-label")).toHaveText(
+			locale === "fr" ? "Suivant" : "Next",
+		);
+		await expect(next.locator(".deck-adjacent-title")).toBeVisible();
+		await expect(next.locator(".deck-adjacent-title")).toHaveText("Module two");
 		await next.click();
 		await expect(page.locator('[data-deck-slide="module-two"]')).toBeVisible();
 		await expect(next).toBeEnabled();
 		await expect(next).toHaveAccessibleName(
-			locale === "fr" ? "Terminer : Module two" : "Finish: Module two",
+			locale === "fr" ? "Terminer\u00a0: Module two" : "Finish: Module two",
 		);
 		await expect(previous).toHaveAccessibleName(previousModule);
 		await expect(previous).toHaveAttribute("title", previousModule);
+		await expect(previous.locator(".deck-navigation-label")).toHaveText(
+			locale === "fr" ? "Précédent" : "Previous",
+		);
+		await expect(previous.locator(".deck-adjacent-title")).toBeVisible();
+		await expect(previous.locator(".deck-adjacent-title")).toHaveText("Module one");
 		await previous.focus();
 		await page.keyboard.press("Enter");
 		await expect(page.locator('[data-deck-slide="slide-4"]')).toBeVisible();
 		await expect(next).toHaveAccessibleName(
-			locale === "fr" ? "Terminer : Module one" : "Finish: Module one",
+			locale === "fr" ? "Terminer\u00a0: Module one" : "Finish: Module one",
 		);
 		await page.locator("#main-content").focus();
 		await page.keyboard.press("ArrowRight");
