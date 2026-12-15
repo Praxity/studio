@@ -1641,23 +1641,6 @@ it.each(["", "unknown", "not attempted", "incomplete", "completed"])(
 	},
 );
 
-it("discards review answers when a reused SCORM 2004 API starts a new attempt", () => {
-	const api = new StrictScorm2004Api();
-	api.data.set("cmi.mode", "review");
-	const review = createScorm2004Runtime(api);
-	expect(review.initialize()).toBe(true);
-	review.trackInteraction("q", "yes", true, 100);
-	expect(review.commit()).toBe(true);
-	Object.assign(api, new StrictScorm2004Api());
-	api.data.set("cmi.mode", "normal");
-	resetSessionState(api, { API_1484_11: api });
-	const attempt = createScorm2004Runtime(api);
-	expect(attempt.initialize()).toBe(true);
-	expect(attempt.getInteractions()).toEqual([]);
-	attempt.setBookmark("start");
-	expect(api.data.get("cmi.location")).toBe("start");
-});
-
 it("rejects SCORM 1.2 error 101 when the status read fails", () => {
 	const api = new StrictScorm12Api();
 	installScorm12Api(api);

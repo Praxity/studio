@@ -221,13 +221,6 @@ An index route with a mapped `praxity-page` target retains the session,
 including native GET forms. Internal navigation, bookmark resolution and page or
 slide alias redirects also retain it.
 
-When the LMS sets `cmi.mode` to `review`, the SCORM 2004 adapter keeps
-changes in memory for that session. The learner can navigate and answer
-questions without overwriting the completed attempt. Moodle can return
-`cmi.entry=ab-initio` and an empty suspend value for both a review and a new
-attempt. [Moodle sets normal mode for a new attempt](https://github.com/moodle/moodle/blob/MOODLE_503_STABLE/public/mod/scorm/lib.php#L1348-L1365),
-so the adapter resumes writing progress to the LMS on that launch.
-
 The record is content-owned bookkeeping, not an LMS requirement. An API-identity
 WeakMap on an accessible LMS parent or opener supplies the fallback when the API
 object rejects the record property. Document-local windows cannot own this store.

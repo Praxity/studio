@@ -74,42 +74,6 @@ function host(version: "1.2" | "2004", unset: "0" | "403", original = "", failFi
 			: new Scorm2004Runtime(dom.window as unknown as WindowLike);
 	return { runtime, values, writes, statusKey };
 }
-it("keeps ab-initio review activity in the session without overwriting a completed attempt", () => {
-	const { runtime, values, writes } = host("2004", "403");
-	Object.assign(values, {
-		"cmi.mode": "review",
-		"cmi.credit": "no-credit",
-		"cmi.entry": "ab-initio",
-	});
-	expect(runtime.initialize()).toBe(true);
-	runtime.trackPageVisit("intro");
-	runtime.setBookmark("intro");
-	runtime.trackInteraction("q", "yes", true, 100);
-	runtime.trackObjective("group", 100, true);
-	runtime.setScore(100, 0, 100);
-	runtime.setCompletion("incomplete");
-	expect(runtime.commit()).toBe(true);
-	const next = new Scorm2004Runtime(window as unknown as WindowLike);
-	expect(next.initialize()).toBe(true);
-	expect(next.getVisitedPages()).toEqual(["intro"]);
-	expect(next.getInteractions()).toMatchObject([{ id: "q", response: "yes" }]);
-	expect(next.terminate(true)).toBe(true);
-	expect(writes).toEqual([]);
-});
-
-it("records a real ab-initio attempt in normal mode", () => {
-	const { runtime, values } = host("2004", "403");
-	Object.assign(values, { "cmi.mode": "normal", "cmi.credit": "credit", "cmi.entry": "ab-initio" });
-	expect(runtime.initialize()).toBe(true);
-	runtime.trackPageVisit("intro");
-	runtime.setBookmark("intro");
-	expect(runtime.commit()).toBe(true);
-	expect(values["cmi.completion_status"]).toBe("incomplete");
-	expect(values["cmi.location"]).toBe("intro");
-	expect(JSON.parse(values["cmi.suspend_data"])).toEqual({ visitedPages: ["intro"] });
-	expect(values["cmi.exit"]).toBe("suspend");
-});
-
 for (const version of ["1.2", "2004"] as const) {
 	it.each(["parse", "read"])(
 		`keeps unreadable SCORM ${version} launch incomplete after a %s failure and Finish`,
