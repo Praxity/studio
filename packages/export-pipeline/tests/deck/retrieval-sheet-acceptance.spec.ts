@@ -15,7 +15,9 @@ import { persistFixtureIdentity } from "../../../../apps/cli/src/test-utils/iden
 import { compileCourse, deployCourse } from "../../src/build";
 import { bundleViewer, computeViewerSourceHash } from "../../src/bundle-viewer";
 import { prepareDesktopExportInputs } from "../../src/export-assets";
+import { pageProgressStorageKey } from "../../src/scorm/local-storage-runtime";
 import { readCachedViewer, VIEWER_CACHE_DIR } from "../../src/viewer-cache";
+import { expectPageProgressValue } from "../fixtures/page-progress-probe";
 
 const checkout = fileURLToPath(new URL("../../../../", import.meta.url));
 const fixture = fileURLToPath(new URL("./fixtures/retrieval-sheet-acceptance/", import.meta.url));
@@ -368,11 +370,18 @@ async function save(name: string, value: unknown) {
 type Effect = { kind: string; value: { method: string; args: string[]; store?: string } };
 function assertHostEffects(effects: unknown[], format: string) {
 	const courseId = format === "xapi" ? "retrieval-acceptance" : hostCourseId;
+	const progressKey = pageProgressStorageKey(
+		JSON.stringify([
+			courseId,
+			format === "html" ? null : format === "xapi" ? "mailto:acceptance@example.com" : "acceptance",
+		]),
+	);
 	const storageKeys = new Set([
 		"praxity-a11y",
 		"praxity:focus-page-content",
 		`praxity-course-session:${courseId}`,
 		...(format === "html" ? [`praxity:${courseId}:default:state`] : []),
+		progressKey,
 		...(format === "xapi"
 			? [
 					`praxity-xapi-actor:${courseId}`,
@@ -402,7 +411,8 @@ function assertHostEffects(effects: unknown[], format: string) {
 			expect(value.method).not.toBe("clear");
 			expect(storageKeys.has(value.args[0])).toBe(true);
 			if (value.method !== "setItem") continue;
-			if (value.args[0] === `praxity:${courseId}:default:state`) {
+			if (value.args[0] === progressKey) expectPageProgressValue(value.args[1]);
+			else if (value.args[0] === `praxity:${courseId}:default:state`) {
 				const state = JSON.parse(value.args[1]);
 				expect(Object.keys(state).sort()).toEqual(
 					[

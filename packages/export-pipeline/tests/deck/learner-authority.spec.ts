@@ -710,6 +710,7 @@ const returnActions: Record<string, ((page: Page) => Promise<void>) | "no learne
 			.toEqual({ revealedIds: ["pin"], activeId: "pin" });
 	},
 	"island-narration": "no learner writes",
+	"island-page-progress": "no learner writes",
 	"island-deck": async (page) => {
 		await page.locator("#deck-next").click();
 		expect(
@@ -776,7 +777,11 @@ for (const format of formats)
 				schedule = window.setTimeout;
 			view.cardTimers = [];
 			window.setTimeout = ((callback: TimerHandler, delay?: number, ...args: unknown[]) => {
-				if (delay === 1000 && typeof callback === "function") {
+				if (
+					delay === 1000 &&
+					typeof callback === "function" &&
+					!new Error().stack?.includes("island-page-progress")
+				) {
 					view.cardTimers.push(() => callback(...args));
 					return -view.cardTimers.length;
 				}

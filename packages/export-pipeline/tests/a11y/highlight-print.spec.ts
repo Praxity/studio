@@ -7,6 +7,7 @@ import { join, resolve, sep } from "node:path";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { build } from "esbuild";
 import { highlightSource } from "../fixtures/highlight-source";
+import { expectPageProgressValue, pageProgressKeyPrefix } from "../fixtures/page-progress-probe";
 import { highlightHarnessContent } from "./fixtures/highlight-harness";
 import { highlightPublisher } from "./fixtures/highlight-published";
 
@@ -243,19 +244,24 @@ for (const placement of placements)
 
 			const requests: string[] = [];
 			page.on("request", (request) => requests.push(request.url()));
-			await page.evaluate(() => {
+			await page.evaluate((progressPrefix) => {
 				const calls: string[] = [];
+				const progressWrites: unknown[] = [];
 				Reflect.set(window, "printCalls", calls);
+				Reflect.set(window, "printProgressWrites", progressWrites);
 				for (const name of ["getItem", "setItem", "removeItem", "clear"] as const) {
 					const original = Storage.prototype[name];
 					Storage.prototype[name] = function (...args: unknown[]) {
-						calls.push(name);
+						if (typeof args[0] === "string" && args[0].startsWith(progressPrefix)) {
+							if (name === "setItem") progressWrites.push(args[1]);
+							else if (name !== "getItem") calls.push(name);
+						} else calls.push(name);
 						return Reflect.apply(original, this, args);
 					};
 				}
 				window.addEventListener("beforeprint", () => calls.push("beforeprint"));
 				document.addEventListener("praxity:assessment-response", () => calls.push("response"));
-			});
+			}, pageProgressKeyPrefix);
 			await setPrintMedia("print");
 			const answer = root().locator("[data-highlight-print-answer]");
 			await expect(answer).toBeVisible();
@@ -331,6 +337,10 @@ for (const placement of placements)
 				await expect(root().locator("[data-highlight-restart]")).toBeVisible();
 			expect(requests).toEqual([]);
 			expect(await page.evaluate(() => Reflect.get(window, "printCalls"))).toEqual([]);
+			for (const value of await page.evaluate(
+				() => Reflect.get(window, "printProgressWrites") as unknown[],
+			))
+				expectPageProgressValue(value);
 			if (evidence && browserName === "chromium" && placement === "top" && lang === "en")
 				await page.screenshot({
 					path: join(evidence, "screen-after-print-cancel-en.png"),
