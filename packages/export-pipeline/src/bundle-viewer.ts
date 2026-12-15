@@ -101,6 +101,7 @@ const ISLAND_ENTRY_POINTS = {
 	"island-tooltip": path.resolve(ISLANDS_DIR, "island-tooltip.ts"),
 	"island-media": path.resolve(ISLANDS_DIR, "island-media.ts"),
 	"island-sequence": path.resolve(ISLANDS_DIR, "island-sequence.ts"),
+	"island-page-progress": path.resolve(ISLANDS_DIR, "island-page-progress.ts"),
 } as const;
 
 const HOST_ENTRY_POINTS = {
@@ -978,6 +979,11 @@ export async function bundleViewer(
 		entryPoints: { "island-highlight": ISLAND_ENTRY_POINTS["island-highlight"] },
 		splitting: false,
 	});
+	const pageProgressResult = await build({
+		...islandOptions,
+		entryPoints: { "island-page-progress": ISLAND_ENTRY_POINTS["island-page-progress"] },
+		splitting: false,
+	});
 	const distractorsResult = await build({
 		...islandOptions,
 		entryPoints: { "island-write-distractors": ISLAND_ENTRY_POINTS["island-write-distractors"] },
@@ -994,6 +1000,7 @@ export async function bundleViewer(
 					name !== "island-self-check" &&
 					name !== "island-logic" &&
 					name !== "island-nav" &&
+					name !== "island-page-progress" &&
 					name !== "island-assessment-group",
 			),
 		),
@@ -1003,6 +1010,7 @@ export async function bundleViewer(
 		...assessmentGroupResult.metafile.inputs,
 		...retrievalSheetResult.metafile.inputs,
 		...highlightResult.metafile.inputs,
+		...pageProgressResult.metafile.inputs,
 		...distractorsResult.metafile.inputs,
 		...distractorSupportResult.metafile.inputs,
 		...distractorDraftResult.metafile.inputs,
@@ -1019,6 +1027,7 @@ export async function bundleViewer(
 		...assessmentGroupResult.metafile.outputs,
 		...retrievalSheetResult.metafile.outputs,
 		...highlightResult.metafile.outputs,
+		...pageProgressResult.metafile.outputs,
 		...distractorsResult.metafile.outputs,
 		...distractorSupportResult.metafile.outputs,
 		...distractorDraftResult.metafile.outputs,

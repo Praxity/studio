@@ -71,8 +71,12 @@ export class Scorm2004Runtime implements SCORMRuntime {
 	setBlockStatePolicy(policy: Readonly<Record<string, "device" | "lms">>): void {
 		this.blockStatePolicy = { ...policy };
 	}
+	getLearnerId(): string | null {
+		return this.getValue("cmi.learner_id").trim() || null;
+	}
+
 	getLearnerIdentity(): { learnerId: string; attemptId: string; newAttempt: boolean } | null {
-		const learnerId = this.getValue("cmi.learner_id").trim();
+		const learnerId = this.getLearnerId();
 		return learnerId
 			? {
 					learnerId,

@@ -1,0 +1,697 @@
+/** @vitest-environment jsdom */
+import {
+	type ChoiceStateQuestion,
+	choiceQuestionSignature,
+} from "@praxity/shared-blocks/choice-state-facts";
+import { initDomLogicRuntime } from "@praxity/shared-blocks/logic";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { attachIsland, readPageProgress } from "../../template/src/islands/island-page-progress";
+import { Scorm12Runtime } from "../scorm/api/scorm12";
+import { Scorm2004Runtime } from "../scorm/api/scorm2004";
+import { XapiRuntime } from "../scorm/api/xapi";
+import { pageProgressStorageKey } from "../scorm/local-storage-runtime";
+
+const question: ChoiceStateQuestion = {
+	selectionMode: "single",
+	dontKnow: false,
+	canAutoScore: true,
+	graded: true,
+	gradingMode: "exact",
+	points: 100,
+	required: false,
+	maxAttempts: 2,
+	correctIds: ["a"],
+	content: { text: "Which colour is the sky?", images: [], icons: [] },
+	options: [
+		{ id: "a", content: { text: "Blue", images: [], icons: [] }, image: null },
+		{ id: "b", content: { text: "Green", images: [], icons: [] }, image: null },
+	],
+};
+
+const wrongAnswer = {
+	version: 1,
+	kind: "assessment",
+	assessmentType: "choice",
+	attemptCount: 1,
+	checked: true,
+	correct: false,
+	completed: false,
+	interacted: true,
+	answer: ["b"],
+	contentSignature: choiceQuestionSignature(question),
+};
+
+let states: Record<string, unknown>;
+let intersect: () => void;
+let learnerId: string | null | undefined;
+let release: () => void;
+let resize: () => void;
+
+function page(checkIds: string[], main: string, pageId = "page-1") {
+	document.body.innerHTML = `<div id="praxity-course-meta" hidden data-course-id="course-a"></div><script id="praxity-config" type="application/json">${JSON.stringify(
+		{
+			pageId,
+			blocks: checkIds.map((id) => ({
+				id,
+				type: "assessment",
+				data: { assessmentType: "choice" },
+			})),
+			pageProgress: { progressCheckIds: checkIds, requiredSeconds: 20 },
+		},
+	)}</script><main id="main-content">${main}</main>`;
+	Object.assign(window, {
+		__praxityBlockState: {
+			get: (id: string) => states[id],
+			getChoiceDependencyView: () => ({
+				rows: [],
+				questions: Object.fromEntries(checkIds.map((id) => [id, question])),
+				signatures: Object.fromEntries(
+					checkIds.map((id) => [id, choiceQuestionSignature(question)]),
+				),
+				readState: (id: string) => states[id],
+			}),
+		},
+	});
+}
+
+function visibility(state: "visible" | "hidden") {
+	Object.defineProperty(document, "visibilityState", { configurable: true, value: state });
+	document.dispatchEvent(new Event("visibilitychange"));
+}
+
+const record = () => readPageProgress(window)["page-1"];
+const frames = () => vi.advanceTimersByTime(40);
+const runtimeStub = () => ({ getLearnerId: () => learnerId });
+
+function box(element: Element | null | undefined, top: number, height = 40) {
+	if (element)
+		vi.spyOn(element, "getBoundingClientRect").mockReturnValue({ top, height } as DOMRect);
+}
+
+function scrollRoom(height: number) {
+	Object.defineProperty(document.documentElement, "scrollHeight", {
+		configurable: true,
+		value: height,
+	});
+}
+
+beforeEach(() => {
+	vi.useFakeTimers();
+	localStorage.clear();
+	states = {};
+	learnerId = undefined;
+	visibility("visible");
+	vi.stubGlobal(
+		"IntersectionObserver",
+		class {
+			constructor(callback: IntersectionObserverCallback) {
+				intersect = () =>
+					callback(
+						[{ isIntersecting: true } as IntersectionObserverEntry],
+						this as unknown as IntersectionObserver,
+					);
+			}
+			observe() {}
+			disconnect() {}
+		},
+	);
+	vi.stubGlobal(
+		"ResizeObserver",
+		class {
+			constructor(private readonly callback: ResizeObserverCallback) {}
+			observe() {
+				resize = () => this.callback([], this as unknown as ResizeObserver);
+			}
+			disconnect() {}
+		},
+	);
+	Object.assign(window, { __praxityRuntime: runtimeStub() });
+	release = () => {};
+	resize = () => {};
+	scrollRoom(0);
+});
+
+afterEach(() => {
+	release();
+	vi.useRealTimers();
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+	Reflect.deleteProperty(window, "__praxityRuntime");
+	Reflect.deleteProperty(window, "__praxityBlockState");
+	Reflect.deleteProperty(window, "API");
+	Reflect.deleteProperty(window, "API_1484_11");
+	Reflect.deleteProperty(window, "__praxitySelfCheckDocument");
+	delete document.documentElement.dataset.praxityIslands;
+	sessionStorage.clear();
+});
+
+function heldFrames() {
+	const queue: FrameRequestCallback[] = [];
+	vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+		queue.push(callback);
+		return queue.length;
+	});
+	return () => {
+		for (const callback of queue.splice(0)) callback(0);
+	};
+}
+
+function selfCheckOwner(settled: () => boolean) {
+	Object.assign(window, {
+		__praxitySelfCheckDocument: {
+			loadTicket: () => () => true,
+			lifetime: () => ({ current: () => true, reason: "start" }),
+			isAdmitted: () => true,
+			consumers: { finalize: () => {}, settled },
+		},
+	});
+}
+
+describe("page progress island", () => {
+	it("stores done after a wrong answer, the end of the content and the required time", () => {
+		page(["q1"], '<div data-block-id="q1"></div>');
+		release = attachIsland();
+		states.q1 = wrongAnswer;
+		intersect();
+		vi.advanceTimersByTime(19_000);
+		expect(record()).toEqual({ seconds: 19, end: true, done: false });
+		vi.advanceTimersByTime(1_000);
+		expect(record()).toEqual({ seconds: 20, end: true, done: true });
+	});
+
+	it("does not count time while the tab is hidden and caps a late tick", () => {
+		page(["q1"], '<div data-block-id="q1"></div>');
+		release = attachIsland();
+		visibility("hidden");
+		vi.advanceTimersByTime(60_000);
+		expect(record()).toEqual({ seconds: 0, end: false, done: false });
+		visibility("visible");
+		vi.advanceTimersByTime(3_000);
+		expect(record()?.seconds).toBe(3);
+		vi.setSystemTime(Date.now() + 60_000);
+		vi.advanceTimersByTime(1_000);
+		expect(record()?.seconds).toBe(8);
+	});
+
+	it("re-evaluates when a block is answered", () => {
+		page(["q1"], '<div data-block-id="q1"></div>');
+		release = attachIsland();
+		intersect();
+		vi.advanceTimersByTime(30_000);
+		expect(record()?.done).toBe(false);
+		states.q1 = wrongAnswer;
+		document.dispatchEvent(new Event("praxity:block-interaction"));
+		frames();
+		expect(record()?.done).toBe(true);
+	});
+
+	it("counts only the selected question of a oneOf group and skips checks hidden by logic", () => {
+		page(
+			["q1", "q2", "q3"],
+			'<div data-block-id="q1"></div><div data-block-id="q2" data-group-oneof-unselected></div><div data-block-id="hidden-parent" hidden><div data-block-id="q3"></div></div>',
+		);
+		release = attachIsland();
+		states.q1 = wrongAnswer;
+		intersect();
+		vi.advanceTimersByTime(20_000);
+		expect(record()?.done).toBe(true);
+	});
+
+	it("keeps checks in a hidden tab panel and checks a logic rule reveals", () => {
+		page(
+			["q1", "q2", "q3"],
+			'<div data-block-id="q1"></div><div role="tabpanel" hidden><div data-block-id="q2"></div></div><div data-block-id="q3" hidden></div>',
+		);
+		release = attachIsland();
+		states.q1 = wrongAnswer;
+		intersect();
+		vi.advanceTimersByTime(20_000);
+		expect(record()?.done).toBe(false);
+		states.q2 = wrongAnswer;
+		const revealed = document.querySelector<HTMLElement>('[data-block-id="q3"]');
+		if (revealed) revealed.hidden = false;
+		document.dispatchEvent(new Event("praxity:visibility-change"));
+		frames();
+		expect(record()?.done).toBe(false);
+		states.q3 = wrongAnswer;
+		document.dispatchEvent(new Event("praxity:self-check-completion"));
+		frames();
+		expect(record()?.done).toBe(true);
+	});
+
+	it("keeps done once reached", () => {
+		page(["q1"], '<div data-block-id="q1"></div>');
+		release = attachIsland();
+		states.q1 = wrongAnswer;
+		intersect();
+		vi.advanceTimersByTime(20_000);
+		release();
+		states = {};
+		release = attachIsland();
+		vi.advanceTimersByTime(5_000);
+		expect(record()).toEqual({ seconds: 20, end: true, done: true });
+	});
+
+	it("keeps each learner's record apart from the device record", () => {
+		page(["q1"], '<div data-block-id="q1"></div>');
+		release = attachIsland();
+		vi.advanceTimersByTime(4_000);
+		release();
+		learnerId = "learner-1";
+		expect(record()).toBeUndefined();
+		release = attachIsland();
+		vi.advanceTimersByTime(2_000);
+		expect(record()).toEqual({ seconds: 2, end: false, done: false });
+		learnerId = undefined;
+		expect(record()).toEqual({ seconds: 4, end: false, done: false });
+	});
+
+	it("waits for the runtime before it reads or writes a record", () => {
+		Reflect.deleteProperty(window, "__praxityRuntime");
+		page(["q1"], '<div data-block-id="q1"></div>');
+		const provider = Reflect.get(window, "__praxityBlockState");
+		Reflect.deleteProperty(window, "__praxityBlockState");
+		release = attachIsland();
+		vi.advanceTimersByTime(3_000);
+		expect(localStorage.length).toBe(0);
+		Object.assign(window, {
+			__praxityRuntime: runtimeStub(),
+			__praxityBlockState: provider,
+		});
+		window.dispatchEvent(new Event("praxity:runtime-ready"));
+		vi.advanceTimersByTime(2_000);
+		expect(record()).toEqual({ seconds: 2, end: false, done: false });
+	});
+
+	it("leaves no record and no error when storage throws", () => {
+		page(["q1"], '<div data-block-id="q1"></div>');
+		const fail = () => {
+			throw new DOMException("denied", "SecurityError");
+		};
+		const get = vi.spyOn(Storage.prototype, "getItem").mockImplementation(fail);
+		const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(fail);
+		expect(() => {
+			release = attachIsland();
+			states.q1 = wrongAnswer;
+			intersect();
+			vi.advanceTimersByTime(30_000);
+		}).not.toThrow();
+		expect(readPageProgress(window)).toEqual({});
+		get.mockRestore();
+		set.mockRestore();
+		expect(localStorage.length).toBe(0);
+	});
+
+	it.each(["scorm12", "scorm2004"] as const)(
+		"reads the %s learner without LMS writes and makes no LMS calls while idle or hidden",
+		(format) => {
+			const values = new Map([
+				["cmi.core.student_id", "learner-1"],
+				["cmi.learner_id", "learner-1"],
+				["cmi.suspend_data", '{"saved":true}'],
+			]);
+			const calls: string[] = [];
+			const get = (key: string) => {
+				calls.push(`get ${key}`);
+				return values.get(key) ?? (key.endsWith("entry") ? "resume" : "");
+			};
+			const set = (key: string, value: string) => {
+				calls.push(`set ${key}`);
+				values.set(key, value);
+				return "true";
+			};
+			const commit = () => {
+				calls.push("commit");
+				return "true";
+			};
+			Object.assign(window, {
+				API: {
+					LMSInitialize: () => "true",
+					LMSFinish: () => "true",
+					LMSCommit: commit,
+					LMSGetLastError: () => "0",
+					LMSGetValue: get,
+					LMSSetValue: set,
+				},
+				API_1484_11: {
+					Initialize: () => "true",
+					Terminate: () => "true",
+					Commit: commit,
+					GetLastError: () => "0",
+					GetValue: get,
+					SetValue: set,
+				},
+			});
+			const runtime =
+				format === "scorm12" ? new Scorm12Runtime("course-a") : new Scorm2004Runtime();
+			runtime.initialize();
+			const saved = JSON.stringify([...values]);
+			const writes = () => calls.filter((call) => !call.startsWith("get "));
+			const before = writes().length;
+			Object.assign(window, { __praxityRuntime: runtime });
+			page(["q1"], '<div data-block-id="q1"></div>');
+			release = attachIsland();
+			frames();
+			const attached = calls.length;
+			vi.advanceTimersByTime(10_000);
+			visibility("hidden");
+			vi.advanceTimersByTime(60_000);
+			expect(calls.length).toBe(attached);
+			expect(record()).toEqual({ seconds: 10, end: false, done: false });
+			expect(
+				localStorage.getItem(pageProgressStorageKey(JSON.stringify(["course-a", "learner-1"]))),
+			).not.toBeNull();
+			expect(writes()).toHaveLength(before);
+			expect(JSON.stringify([...values])).toBe(saved);
+		},
+	);
+
+	it("waits for logic to reveal a follow-up question before it decides", () => {
+		page(
+			["q1", "q2"],
+			'<div class="praxity-block" data-block-id="q1"></div><div class="praxity-block" data-block-id="q2" hidden></div>',
+		);
+		const logic = initDomLogicRuntime({
+			courseId: "course-a",
+			pageId: "page-1",
+			pageIdMap: {},
+			blocks: ["q1", "q2"].map((id) => ({
+				id,
+				type: "assessment",
+				data: { assessmentType: "choice" },
+			})),
+			logic: {
+				variables: [],
+				visibility: [
+					{
+						blockId: "q2",
+						conditions: {
+							operator: "and",
+							rules: [{ source: "block:q1", field: "isAttempted", comparison: "is", value: true }],
+						},
+					},
+				],
+				rules: [],
+			},
+		});
+		release = attachIsland();
+		intersect();
+		vi.advanceTimersByTime(20_000);
+		const q1 = document.querySelector<HTMLElement>('[data-block-id="q1"]');
+		const q2 = document.querySelector<HTMLElement>('[data-block-id="q2"]');
+		if (q1) q1.dataset.attempted = "true";
+		states.q1 = wrongAnswer;
+		document.dispatchEvent(
+			new CustomEvent("praxity:block-interaction", { detail: { blockId: "q1" } }),
+		);
+		expect(record()?.done).toBe(false);
+		frames();
+		expect(q2?.hidden).toBe(false);
+		expect(record()?.done).toBe(false);
+		states.q2 = wrongAnswer;
+		document.dispatchEvent(
+			new CustomEvent("praxity:block-interaction", { detail: { blockId: "q2" } }),
+		);
+		frames();
+		expect(record()?.done).toBe(true);
+		logic?.destroy();
+	});
+
+	it("keeps another tab's done record when this copy saves later", () => {
+		page(["q1"], '<div data-block-id="q1"></div>');
+		release = attachIsland();
+		vi.advanceTimersByTime(3_000);
+		const key = pageProgressStorageKey(JSON.stringify(["course-a", null]));
+		localStorage.setItem(key, JSON.stringify({ "page-1": { seconds: 30, end: true, done: true } }));
+		vi.advanceTimersByTime(5_000);
+		visibility("hidden");
+		expect(record()).toEqual({ seconds: 30, end: true, done: true });
+	});
+
+	it("reconciles with the stored record when the page comes back from the back-forward cache", () => {
+		page(["q1"], '<div data-block-id="q1"></div>');
+		release = attachIsland();
+		vi.advanceTimersByTime(2_000);
+		visibility("hidden");
+		window.dispatchEvent(new Event("pagehide"));
+		const key = pageProgressStorageKey(JSON.stringify(["course-a", null]));
+		localStorage.setItem(key, JSON.stringify({ "page-1": { seconds: 25, end: true, done: true } }));
+		visibility("visible");
+		window.dispatchEvent(new Event("pageshow"));
+		vi.advanceTimersByTime(3_000);
+		visibility("hidden");
+		expect(record()).toEqual({ seconds: 25, end: true, done: true });
+	});
+
+	it("counts the visible part of each interval when the tab is hidden, but not a long hidden gap", () => {
+		page([], "<p>Text</p>");
+		release = attachIsland();
+		for (let stretch = 0; stretch < 25; stretch++) {
+			visibility("visible");
+			vi.advanceTimersByTime(900);
+			visibility("hidden");
+			vi.advanceTimersByTime(1_100);
+		}
+		expect(record()?.seconds).toBe(22);
+		vi.advanceTimersByTime(3_600_000);
+		visibility("visible");
+		vi.advanceTimersByTime(1_000);
+		expect(record()?.seconds).toBe(23);
+	});
+
+	describe("end of content behind the sticky bar", () => {
+		function barPage(position: string, barTop: number) {
+			page([], "<p>Text</p>");
+			document.body.insertAdjacentHTML(
+				"beforeend",
+				`<nav id="praxity-page-nav" style="position: ${position}"></nav>`,
+			);
+			const bar = document.getElementById("praxity-page-nav");
+			box(bar, barTop);
+			scrollRoom(5_000);
+			release = attachIsland();
+			return { bar, end: document.querySelector("[data-page-progress-end]") };
+		}
+
+		it("waits for the end to clear the bar when the observer reports it, as in an LMS frame", () => {
+			const { end } = barPage("sticky", 640);
+			box(end, 700);
+			intersect();
+			frames();
+			expect(record()?.end).toBe(false);
+			box(end, 600);
+			document.dispatchEvent(new Event("scroll"));
+			expect(record()?.end).toBe(true);
+		});
+
+		it("rechecks the bar after a resize, as on rotation", () => {
+			const { bar, end } = barPage("fixed", 640);
+			box(end, 700);
+			intersect();
+			frames();
+			expect(record()?.end).toBe(false);
+			bar?.setAttribute("style", "position: static");
+			window.dispatchEvent(new Event("resize"));
+			expect(record()?.end).toBe(true);
+		});
+
+		it("rechecks the bar's top when the bar wraps or unwraps", () => {
+			const { bar, end } = barPage("sticky", 600);
+			box(end, 620);
+			intersect();
+			frames();
+			expect(record()?.end).toBe(false);
+			box(bar, 660);
+			resize();
+			expect(record()?.end).toBe(true);
+		});
+	});
+
+	it("keeps another page's record and raises no error when only the write fails", () => {
+		page(["q1"], '<div data-block-id="q1"></div>');
+		const key = pageProgressStorageKey(JSON.stringify(["course-a", null]));
+		const other = { "page-2": { seconds: 40, end: true, done: true } };
+		localStorage.setItem(key, JSON.stringify(other));
+		const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+			throw new DOMException("full", "QuotaExceededError");
+		});
+		expect(() => {
+			release = attachIsland();
+			states.q1 = wrongAnswer;
+			intersect();
+			vi.advanceTimersByTime(30_000);
+			visibility("hidden");
+		}).not.toThrow();
+		set.mockRestore();
+		expect(JSON.parse(localStorage.getItem(key) ?? "")).toEqual(other);
+	});
+
+	it("finishes a rating page whose lifetime consumers never settle, but waits on a real Self-check", () => {
+		selfCheckOwner(() => false);
+		document.documentElement.dataset.praxityIslands = "pageProgress,rating";
+		page([], "<p>Text</p>");
+		release = attachIsland();
+		intersect();
+		vi.advanceTimersByTime(20_000);
+		expect(record()?.done).toBe(true);
+		release();
+		localStorage.clear();
+		let settled = false;
+		selfCheckOwner(() => settled);
+		document.documentElement.dataset.praxityIslands = "pageProgress,selfCheck";
+		release = attachIsland();
+		intersect();
+		vi.advanceTimersByTime(20_000);
+		expect(record()?.done).toBe(false);
+		settled = true;
+		document.dispatchEvent(new Event("praxity:self-check-completion"));
+		frames();
+		expect(record()?.done).toBe(true);
+	});
+
+	it("lets only the latest event decide when a second interaction lands between the two frames", () => {
+		const flush = heldFrames();
+		page(
+			["q1", "q2"],
+			'<div class="praxity-block" data-block-id="q1"></div><div class="praxity-block" data-block-id="q2" hidden></div>',
+		);
+		const logic = initDomLogicRuntime({
+			courseId: "course-a",
+			pageId: "page-1",
+			pageIdMap: {},
+			blocks: ["q1", "q2"].map((id) => ({
+				id,
+				type: "assessment",
+				data: { assessmentType: "choice" },
+			})),
+			logic: {
+				variables: [],
+				visibility: [
+					{
+						blockId: "q2",
+						conditions: {
+							operator: "and",
+							rules: [{ source: "block:q1", field: "isAttempted", comparison: "is", value: true }],
+						},
+					},
+				],
+				rules: [],
+			},
+		});
+		flush();
+		release = attachIsland();
+		flush();
+		flush();
+		intersect();
+		vi.advanceTimersByTime(20_000);
+		const interact = () =>
+			document.dispatchEvent(
+				new CustomEvent("praxity:block-interaction", { detail: { blockId: "q1" } }),
+			);
+		interact();
+		flush();
+		const q1 = document.querySelector<HTMLElement>('[data-block-id="q1"]');
+		if (q1) q1.dataset.attempted = "true";
+		states.q1 = wrongAnswer;
+		interact();
+		flush();
+		flush();
+		flush();
+		expect(document.querySelector<HTMLElement>('[data-block-id="q2"]')?.hidden).toBe(false);
+		expect(record()?.done).toBe(false);
+		logic?.destroy();
+	});
+
+	it("does not let a tick decide on answers read before a pending refresh", () => {
+		const flush = heldFrames();
+		page(["q1", "q2"], '<div data-block-id="q1"></div><div data-block-id="q2" hidden></div>');
+		states.q1 = wrongAnswer;
+		release = attachIsland();
+		flush();
+		flush();
+		intersect();
+		vi.advanceTimersByTime(19_000);
+		expect(record()?.done).toBe(false);
+		const q2 = document.querySelector<HTMLElement>('[data-block-id="q2"]');
+		if (q2) q2.hidden = false;
+		document.dispatchEvent(new Event("praxity:visibility-change"));
+		vi.advanceTimersByTime(1_000);
+		expect(record()).toEqual({ seconds: 20, end: true, done: false });
+		flush();
+		flush();
+		expect(record()?.done).toBe(false);
+	});
+
+	it("ignores a bar with no rendered box, as in an embedded Steps page", () => {
+		page([], "<p>Text</p>");
+		document.body.insertAdjacentHTML(
+			"beforeend",
+			'<nav id="praxity-page-nav" style="position: sticky"></nav>',
+		);
+		box(document.getElementById("praxity-page-nav"), 0, 0);
+		scrollRoom(5_000);
+		release = attachIsland();
+		box(document.querySelector("[data-page-progress-end]"), 700);
+		intersect();
+		expect(record()?.end).toBe(true);
+	});
+
+	it("counts the end under a fixed floating bar once the page is scrolled to the bottom", () => {
+		page([], "<p>Text</p>");
+		document.body.insertAdjacentHTML(
+			"beforeend",
+			'<nav id="praxity-page-nav" style="position: fixed"></nav>',
+		);
+		box(document.getElementById("praxity-page-nav"), 700);
+		scrollRoom(5_000);
+		release = attachIsland();
+		box(document.querySelector("[data-page-progress-end]"), 720);
+		intersect();
+		frames();
+		expect(record()?.end).toBe(false);
+		scrollRoom(window.innerHeight);
+		document.dispatchEvent(new Event("scroll"));
+		expect(record()?.end).toBe(true);
+	});
+
+	it("skips progress for LMS launches without a learner and keeps identified launches apart", () => {
+		const deviceKey = pageProgressStorageKey(JSON.stringify(["course-a", null]));
+		const device = JSON.stringify({ "page-1": { seconds: 40, end: true, done: true } });
+		localStorage.setItem(deviceKey, device);
+		const launch = () =>
+			new XapiRuntime(
+				{ endpoint: "https://lrs.example/statements", auth: "test", actorMode: "lms" },
+				"course-a",
+				localStorage,
+			);
+		for (let attempt = 0; attempt < 2; attempt++) {
+			Object.assign(window, { __praxityRuntime: launch() });
+			page(["q1"], '<div data-block-id="q1"></div>');
+			release = attachIsland();
+			vi.advanceTimersByTime(5_000);
+			visibility("hidden");
+			expect(readPageProgress(window)).toEqual({});
+			release();
+			visibility("visible");
+		}
+		expect(Object.keys(localStorage).filter((key) => key.startsWith("praxity-progress:"))).toEqual([
+			deviceKey,
+		]);
+		expect(localStorage.getItem(deviceKey)).toBe(device);
+		sessionStorage.setItem(
+			"praxity-xapi-actor:course-a",
+			JSON.stringify({ mbox: "mailto:learner@example.com" }),
+		);
+		Object.assign(window, { __praxityRuntime: launch() });
+		page(["q1"], '<div data-block-id="q1"></div>');
+		release = attachIsland();
+		vi.advanceTimersByTime(3_000);
+		expect(record()).toEqual({ seconds: 3, end: false, done: false });
+		expect(
+			localStorage.getItem(
+				pageProgressStorageKey(JSON.stringify(["course-a", "mailto:learner@example.com"])),
+			),
+		).not.toBeNull();
+		expect(localStorage.getItem(deviceKey)).toBe(device);
+	});
+});

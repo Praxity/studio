@@ -160,6 +160,10 @@ if (!smallPreview) installEntranceMotionGlobal();
 		const owned = owner?.loadTicket() ?? (() => true);
 		var loading: Promise<unknown>[] = [];
 		needed.forEach((name) => {
+			if (name === "pageProgress") {
+				if (location.protocol !== "file:") void load(name, false, owned);
+				return;
+			}
 			var eagerMedia =
 				name === "media" &&
 				document.querySelector(

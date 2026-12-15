@@ -1,0 +1,314 @@
+import type { PraxityBlock } from "@praxity/content-model";
+import { learnerRuntime } from "@praxity/shared-blocks/learner-block-state";
+import { hiddenByLogic } from "@praxity/shared-blocks/logic/block-element";
+import {
+	flattenLogicBlocks,
+	type LogicBlockLike,
+} from "@praxity/shared-blocks/logic/flatten-blocks";
+import { checkAnswered, pageState } from "@praxity/shared-blocks/page-progress";
+import {
+	createSelfCheckIntersectionObserver,
+	createSelfCheckResizeObserver,
+	observeSelfCheckLifetime,
+	requestSelfCheckFrame,
+	selfCheckConsumers,
+	selfCheckEpochTicket,
+	setSelfCheckTimeout,
+	shouldAttachIslandAutomatically,
+} from "@praxity/shared-blocks/self-check-consumers";
+import { pageProgressStorageKey } from "../../../src/scorm/local-storage-runtime";
+import type { SCORMRuntime } from "../../../src/scorm/types";
+import { deviceStateScope } from "../hosts/private-block-state";
+
+export interface PageProgressRecord {
+	seconds: number;
+	end: boolean;
+	done: boolean;
+}
+
+interface PageFacts {
+	pageId: string;
+	checkIds: string[];
+	requiredSeconds: number;
+	blocks: Map<string, LogicBlockLike>;
+}
+
+const TICK_MS = 1000;
+const MAX_INTERVAL_SECONDS = 5;
+
+function storageKey(doc: Document, current: () => boolean): string | undefined {
+	const courseId = doc.getElementById("praxity-course-meta")?.dataset.courseId;
+	const runtime = learnerRuntime(current, doc) as Pick<SCORMRuntime, "getLearnerId"> | undefined;
+	const learnerId = runtime?.getLearnerId?.();
+	return courseId && runtime && learnerId !== null
+		? pageProgressStorageKey(deviceStateScope(courseId, learnerId))
+		: undefined;
+}
+
+function admitRecord(value: unknown): PageProgressRecord | undefined {
+	if (!value || typeof value !== "object") return undefined;
+	const { seconds, end, done } = value as Record<string, unknown>;
+	return typeof seconds === "number" &&
+		Number.isFinite(seconds) &&
+		seconds >= 0 &&
+		typeof end === "boolean" &&
+		typeof done === "boolean"
+		? { seconds, end, done }
+		: undefined;
+}
+
+function readAll(win: Window, key: string): Record<string, unknown> {
+	const parsed = JSON.parse(win.localStorage.getItem(key) ?? "{}") as unknown;
+	return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+		? (parsed as Record<string, unknown>)
+		: {};
+}
+
+function mergeRecords(
+	mine: PageProgressRecord,
+	stored: PageProgressRecord | undefined,
+): PageProgressRecord {
+	return stored
+		? {
+				seconds: Math.max(mine.seconds, stored.seconds),
+				end: mine.end || stored.end,
+				done: mine.done || stored.done,
+			}
+		: mine;
+}
+
+export function readPageProgress(
+	win: Window = window,
+): Readonly<Record<string, PageProgressRecord>> {
+	try {
+		const key = storageKey(win.document, selfCheckEpochTicket(win.document));
+		const records: Record<string, PageProgressRecord> = {};
+		for (const [pageId, value] of Object.entries(key ? readAll(win, key) : {})) {
+			const record = admitRecord(value);
+			if (record) records[pageId] = record;
+		}
+		return records;
+	} catch {
+		return {};
+	}
+}
+
+function readFacts(doc: Document): PageFacts | undefined {
+	try {
+		const config = JSON.parse(doc.getElementById("praxity-config")?.textContent ?? "") as {
+			pageId?: unknown;
+			blocks?: unknown;
+			pageProgress?: { progressCheckIds?: unknown; requiredSeconds?: unknown };
+		};
+		const facts = config.pageProgress;
+		if (
+			typeof config.pageId !== "string" ||
+			!Array.isArray(facts?.progressCheckIds) ||
+			typeof facts.requiredSeconds !== "number"
+		)
+			return undefined;
+		return {
+			pageId: config.pageId,
+			checkIds: facts.progressCheckIds.filter((id): id is string => typeof id === "string"),
+			requiredSeconds: facts.requiredSeconds,
+			blocks: new Map(
+				flattenLogicBlocks(
+					Array.isArray(config.blocks) ? (config.blocks as LogicBlockLike[]) : [],
+				).map((block) => [block.id, block]),
+			),
+		};
+	} catch {
+		return undefined;
+	}
+}
+
+function track(
+	win: Window,
+	facts: PageFacts,
+	main: HTMLElement,
+	lifetime: () => boolean,
+): () => void {
+	const doc = win.document;
+	const key = storageKey(doc, lifetime);
+	if (!key) return () => {};
+	const abort = new AbortController();
+	const signal = abort.signal;
+	const current = () => lifetime() && !signal.aborted;
+	let record: PageProgressRecord = { seconds: 0, end: false, done: false };
+	let answered = false;
+	let generation = 0;
+	let intersecting = false;
+	let visibleSince = doc.visibilityState === "visible" ? Date.now() : undefined;
+
+	const save = () => {
+		try {
+			const all = readAll(win, key);
+			const stored = admitRecord(all[facts.pageId]);
+			record = mergeRecords(record, stored);
+			const next = { ...record, seconds: Math.floor(record.seconds) };
+			if (
+				stored?.seconds !== next.seconds ||
+				stored.end !== next.end ||
+				stored.done !== next.done
+			) {
+				all[facts.pageId] = next;
+				win.localStorage.setItem(key, JSON.stringify(all));
+			}
+		} catch {}
+		if (record.done) abort.abort();
+	};
+	const selfCheck = doc.documentElement.dataset.praxityIslands?.split(",").includes("selfCheck");
+	const settled = () => !selfCheck || selfCheckConsumers(doc)?.settled() !== false;
+	const decide = () => {
+		if (!current()) return;
+		record.done =
+			record.done ||
+			(settled() &&
+				pageState({
+					visited: true,
+					endReached: record.end,
+					seconds: record.seconds,
+					requiredSeconds: facts.requiredSeconds,
+					checksAnswered: [answered],
+				}) === "done");
+		save();
+	};
+	const readAnswers = () => {
+		const candidates = facts.checkIds.filter((id) => {
+			const element = main.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(id)}"]`);
+			return (
+				element !== null &&
+				!element.closest("[data-group-oneof-unselected]") &&
+				!hiddenByLogic(element, main)
+			);
+		});
+		if (!candidates.length) return true;
+		const provider = win.__praxityBlockState;
+		const choices = provider?.getChoiceDependencyView?.() ?? {
+			rows: [],
+			questions: {},
+			signatures: {},
+			readState: (id: string) => provider?.get(id),
+		};
+		const selfChecks = selfCheckConsumers(doc);
+		return candidates.every((id) =>
+			checkAnswered(id, {
+				block: (blockId) => facts.blocks.get(blockId) as PraxityBlock | undefined,
+				choices,
+				selfChecks,
+			}),
+		);
+	};
+	const refresh = () => {
+		answered = false;
+		if (!current()) return;
+		const latest = ++generation;
+		requestSelfCheckFrame(
+			() =>
+				requestSelfCheckFrame(() => {
+					if (latest !== generation) return;
+					answered = readAnswers();
+					decide();
+				}, current),
+			current,
+		);
+	};
+	const accrue = () => {
+		if (visibleSince === undefined) return;
+		const now = Date.now();
+		record.seconds += Math.min(MAX_INTERVAL_SECONDS, Math.max(0, (now - visibleSince) / 1000));
+		visibleSince = now;
+	};
+	const tick = () => {
+		if (!current()) return;
+		if (visibleSince !== undefined) {
+			accrue();
+			decide();
+		}
+		if (current()) setSelfCheckTimeout(tick, TICK_MS, current);
+	};
+	const bar = doc.getElementById("praxity-page-nav");
+	const sentinel = doc.createElement("div");
+	sentinel.setAttribute("aria-hidden", "true");
+	sentinel.dataset.pageProgressEnd = "";
+	const checkEnd = () => {
+		if (record.end || !intersecting || !current()) return;
+		const edge = bar?.getBoundingClientRect();
+		const root = doc.documentElement;
+		if (
+			bar &&
+			edge &&
+			edge.height > 0 &&
+			["sticky", "fixed"].includes(win.getComputedStyle(bar).position) &&
+			sentinel.getBoundingClientRect().top > edge.top &&
+			(win.scrollY + win.innerHeight < root.scrollHeight - 1 ||
+				main.scrollTop + main.clientHeight < main.scrollHeight - 1)
+		)
+			return;
+		record.end = true;
+		decide();
+	};
+	const observer = createSelfCheckIntersectionObserver(current, (entries) => {
+		intersecting = entries.some((entry) => entry.isIntersecting);
+		checkEnd();
+	});
+	const barObserver = bar ? createSelfCheckResizeObserver(current, checkEnd) : undefined;
+
+	try {
+		record = mergeRecords(record, admitRecord(readAll(win, key)[facts.pageId]));
+	} catch {}
+	if (record.done) return () => {};
+	doc.addEventListener(
+		"visibilitychange",
+		() => {
+			if (doc.visibilityState === "visible") visibleSince ??= Date.now();
+			else {
+				accrue();
+				visibleSince = undefined;
+				save();
+			}
+		},
+		{ signal },
+	);
+	win.addEventListener(
+		"pageshow",
+		() => {
+			if (doc.visibilityState === "visible") visibleSince = Date.now();
+			save();
+			refresh();
+		},
+		{ signal },
+	);
+	for (const type of [
+		"praxity:block-interaction",
+		"praxity:self-check-completion",
+		"praxity:visibility-change",
+		"praxity:islands-ready",
+	])
+		(type === "praxity:islands-ready" ? win : doc).addEventListener(type, refresh, { signal });
+	doc.addEventListener("scroll", checkEnd, { capture: true, passive: true, signal });
+	win.addEventListener("resize", checkEnd, { signal });
+	main.append(sentinel);
+	signal.addEventListener("abort", () => {
+		observer.disconnect();
+		barObserver?.disconnect();
+		sentinel.remove();
+	});
+	if (record.end) decide();
+	else {
+		observer.observe(sentinel);
+		if (bar) barObserver?.observe(bar);
+	}
+	setSelfCheckTimeout(tick, TICK_MS, current);
+	refresh();
+	return () => abort.abort();
+}
+
+export function attachIsland(win: Window = window): () => void {
+	const facts = readFacts(win.document);
+	const main = win.document.getElementById("main-content");
+	if (!facts || !main) return () => {};
+	return observeSelfCheckLifetime((current) => track(win, facts, main, current), win.document);
+}
+
+if (shouldAttachIslandAutomatically()) attachIsland();

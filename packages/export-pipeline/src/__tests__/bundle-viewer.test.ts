@@ -101,6 +101,7 @@ const TEST_ISLAND_ENTRIES = [
 	"island-media",
 	"island-sequence",
 	"island-table",
+	"island-page-progress",
 	"island-loader",
 ] as const satisfies readonly IslandManifestEntryName[];
 const TEST_ISLAND_FILES = Object.fromEntries(
@@ -115,7 +116,7 @@ const HOST_GZIP_BUDGETS: Record<ViewerHostName, number> = {
 };
 
 const LOGIC_INITIAL_RAW_CEILING = 30_976;
-const NAV_INITIAL_GZIP_CEILING = 13 * 1024;
+const NAV_INITIAL_GZIP_CEILING = 13.25 * 1024;
 
 afterEach(async () => {
 	await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
@@ -1901,6 +1902,7 @@ describe("computeViewerSourceHash", () => {
 				"island-media",
 				"island-sequence",
 				"island-table",
+				"island-page-progress",
 			] as const) {
 				const islandFiles = islandFilesForEntries(result.manifest, [island]).filter(
 					(file) => island !== "island-assessment-group" || file !== downloadChunk,
@@ -1919,7 +1921,9 @@ describe("computeViewerSourceHash", () => {
 									? 26.75
 									: island === "island-rating"
 										? 18
-										: 16) * 1024,
+										: island === "island-page-progress"
+											? 19
+											: 16) * 1024,
 					);
 				for (const file of islandFiles) {
 					const source = await readFile(path.join(islandsDir, file), "utf-8");

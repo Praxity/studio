@@ -6,6 +6,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { build } from "esbuild";
 import type { SCORMRuntime } from "../../src/scorm/types";
 import { highlightSource } from "../fixtures/highlight-source";
+import { expectPageProgressValue, isPageProgressKey } from "../fixtures/page-progress-probe";
 import { highlightHarnessContent } from "./fixtures/highlight-harness";
 import { highlightPublisher } from "./fixtures/highlight-published";
 
@@ -177,7 +178,7 @@ async function instrument(page: Page, format: string) {
 	);
 }
 async function snapshot(page: Page) {
-	return page.evaluate(() => {
+	const raw = await page.evaluate(() => {
 		const runtime = window.__praxityRuntime as SCORMRuntime | undefined;
 		return {
 			...(Reflect.get(window, "highlightProbe") as Probe),
@@ -191,6 +192,17 @@ async function snapshot(page: Page) {
 			),
 		};
 	});
+	for (const [key, value] of raw.storage)
+		if (isPageProgressKey(key)) expectPageProgressValue(value);
+	for (const write of raw.writes as unknown[][])
+		if (write[1] === "setItem" && isPageProgressKey(write[2])) expectPageProgressValue(write[3]);
+	return {
+		...raw,
+		storage: raw.storage.filter(([key]) => !isPageProgressKey(key)),
+		writes: (raw.writes as unknown[][]).filter(
+			(write) => !(write[1] === "setItem" && isPageProgressKey(write[2])),
+		),
+	};
 }
 
 async function spyRuntime(page: Page) {

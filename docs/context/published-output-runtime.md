@@ -1005,6 +1005,53 @@ shared container and losing selection. Hover, checked and focus feedback remain.
 The published choice test checks row padding and an integer screen coordinate
 inside the empty control wrapper, outside the native input, after paint settles.
 
+## Page progress
+
+A content page that shows the course outline in its menu or sidebar carries
+`pageProgress` in `praxity-config`: its progress check IDs and required seconds.
+Guided slides, glossary, resources and pages without an outline carry none.
+`shared-blocks/src/page-progress.ts` owns the rule: a page is done when every
+counted check is answered, right or wrong, the end of `#main-content` has been on
+screen and the page has been visible for its required seconds.
+
+`island-page-progress` is planned on enhanced content pages that carry those
+facts, whether or not the page needs the navigation island; a page with no islands
+stays static. The loader starts its download outside the batch that decides
+readiness, so a slow or failed download never holds Self-check readiness, the
+deferred visit or `praxity:islands-ready`. File launches skip it.
+
+It counts visible time only: each one-second tick adds at most 5 seconds, and
+hiding the tab adds the visible part of the current interval before the count
+pauses. Ticks stay local and make no LMS calls. A sentinel at the end of
+`#main-content` counts as reached once it is on screen and either at or above the
+page bar's live top edge or with the page scrolled to the bottom. The bar only
+blocks it while it is sticky or fixed and has a rendered box, so the hidden bar
+of an embedded page and a fixed floating pill at full scroll don't. The island
+rechecks on scroll, resize and bar size changes, because an LMS frame ignores
+observer margins. A `oneOf` group counts only its selected question; a check inside a
+block or section hidden by logic (the narration island's rule, `hiddenByLogic`)
+does not count while hidden. Checks in inactive tabs and collapsed accordions
+still count. Block interaction, Self-check completion, logic visibility changes,
+readiness and a back-forward cache restore each discard the last answer reading
+and re-read answers two frames later, after logic has applied any reveal; only the
+latest event's reading decides. On a page that plans Self-check, the page is
+marked done only once Self-check consumers have settled.
+
+The island keeps a device-local record per page, `{ seconds, end, done }`, under
+the private block store's scope (course ID, plus the learner ID under an LMS). It
+reads the learner ID with `getLearnerId()`, which never creates an attempt or
+writes suspend data. It returns `null` when an LMS launch has no learner, such as
+an xAPI launch without an actor; the island then neither reads nor writes
+progress. Device-only runtimes and xAPI with an author-set actor give no learner
+ID, so they keep the device record. Each save merges with the stored record, keeping the larger
+seconds and either true flag, so a stale tab or restored copy never erases done,
+and skips unchanged writes. Done is sticky. A new LMS attempt clears that
+learner's records for the course in the same cleanup as the private block store
+(`removeOtherLocalAttempts`), which runs only for courses with device-policy
+blocks or on an unseen xAPI registration. Storage that throws leaves the stored
+records as they were and raises no error. The record is display-only:
+completion, LMS reporting and saved learner state ignore it.
+
 ## Activation and cross-island behavior
 
 Private, ungraded free responses with a long input are journals. The shared

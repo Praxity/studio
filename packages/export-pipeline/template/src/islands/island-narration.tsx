@@ -1,3 +1,4 @@
+import { hiddenByLogic } from "@praxity/shared-blocks/logic/block-element";
 import {
 	selfCheckEpochTicket,
 	shouldAttachIslandAutomatically,
@@ -100,14 +101,8 @@ export function isNarrationEligible(
 	ancestorBlockIds: readonly string[] = [],
 ): boolean {
 	for (const id of [blockId, ...ancestorBlockIds]) {
-		const block = root.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(id)}"]`);
-		for (
-			let node: HTMLElement | null = block;
-			node && root.contains(node);
-			node = node.parentElement
-		) {
-			if (node.hidden && node.matches("[data-block-id], .praxity-section")) return false;
-		}
+		if (hiddenByLogic(root.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(id)}"]`), root))
+			return false;
 	}
 	return true;
 }

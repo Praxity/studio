@@ -21,7 +21,11 @@ import { renderHighlight } from "../patterns/highlight/render";
 import { Scorm12Runtime } from "../scorm/api/scorm12";
 import { Scorm2004Runtime, type WindowLike } from "../scorm/api/scorm2004";
 import { XapiRuntime } from "../scorm/api/xapi";
-import { LocalStorageRuntime } from "../scorm/local-storage-runtime";
+import {
+	LocalStorageRuntime,
+	pageProgressStorageKey,
+	removeOtherLocalAttempts,
+} from "../scorm/local-storage-runtime";
 import type { SCORMRuntime } from "../scorm/types";
 
 const draft = {
@@ -74,6 +78,7 @@ function host(
 	const setSuspendData = vi.spyOn(runtime, "setSuspendData");
 	const trackInteraction = vi.spyOn(runtime, "trackInteraction");
 	const adapterRuntime = Object.assign(runtime, {
+		getLearnerId: () => options.learner ?? null,
 		getLearnerIdentity: () =>
 			options.learner
 				? {
@@ -373,6 +378,41 @@ describe("compiled block state privacy policy", () => {
 			instance.dom.window.close();
 	});
 
+	it("clears page progress for the same course and learner when a new attempt starts", () => {
+		const first = host({ learner: "a" });
+		const storage = first.dom.window.localStorage;
+		const progress = (course: string, learner: string | null) =>
+			pageProgressStorageKey(JSON.stringify([course, learner]));
+		const record = JSON.stringify({ "page-1": { seconds: 40, end: true, done: true } });
+		for (const key of [
+			progress("course", "a"),
+			progress("course", "b"),
+			progress("other", "a"),
+			progress("course", null),
+		])
+			storage.setItem(key, record);
+		const same = host({ learner: "a", attempt: "attempt-1", storage });
+		expect(storage.getItem(progress("course", "a"))).toBe(record);
+		const next = host({ learner: "a", attempt: "attempt-2", newAttempt: true, storage });
+		expect(storage.getItem(progress("course", "a"))).toBeNull();
+		expect(storage.getItem(progress("course", "b"))).toBe(record);
+		expect(storage.getItem(progress("other", "a"))).toBe(record);
+		expect(storage.getItem(progress("course", null))).toBe(record);
+		for (const instance of [first, same, next]) instance.dom.window.close();
+	});
+
+	it("clears page progress on an unseen xAPI registration and keeps it on a seen one", () => {
+		const storage = new JSDOM("", { url: "https://course.example/" }).window.localStorage;
+		const scope = JSON.stringify(["course", "mailto:learner@example.com"]);
+		const record = JSON.stringify({ "page-1": { seconds: 40, end: true, done: true } });
+		removeOtherLocalAttempts(storage, scope, "registration-1", true);
+		storage.setItem(pageProgressStorageKey(scope), record);
+		removeOtherLocalAttempts(storage, scope, "registration-1", true);
+		expect(storage.getItem(pageProgressStorageKey(scope))).toBe(record);
+		removeOtherLocalAttempts(storage, scope, "registration-2", true);
+		expect(storage.getItem(pageProgressStorageKey(scope))).toBeNull();
+	});
+
 	it("reports denied attempt cleanup and keeps the new draft usable", () => {
 		const first = host({ learner: "a" });
 		const storage = first.dom.window.localStorage;
@@ -667,6 +707,7 @@ describe.each(["choice", "write-distractors"] as const)(
 													storage,
 												)
 											: new LocalStorageRuntime(storage, "ordinary-course");
+							runtime.getLearnerId = () => (identified ? "learner" : null);
 							runtime.getLearnerIdentity = () =>
 								identified
 									? {
@@ -1220,6 +1261,7 @@ for (const format of Object.keys(highlightHostFormats) as CourseHostFormat[]) {
 												storage,
 											)
 										: new LocalStorageRuntime(storage, "reporting-proof");
+						runtime.getLearnerId = () => (identified ? "learner" : null);
 						runtime.getLearnerIdentity = () =>
 							identified ? { learnerId: "learner", attemptId: "attempt", newAttempt: false } : null;
 						for (const method of [

@@ -649,6 +649,34 @@ describe("page progress facts", () => {
 		).toBeUndefined();
 	});
 
+	it("plans the progress island on pages with progress facts", () => {
+		const render = (navigationStyle: CourseConfig["navigationStyle"], withAsset = true) =>
+			generateHtmlPage({
+				config: makeConfig({ navigationStyle, totalPages: 2, pages: twoPages([]) }),
+				page: twoPages([])[0],
+				index: 0,
+				currentSlug: "page-1",
+				slugList: makeSlugList(makeConfig({ totalPages: 2, pages: twoPages([]) })),
+				slugMap: makeSlugMap(makeConfig({ totalPages: 2, pages: twoPages([]) })),
+				islandAssets: withAsset
+					? {
+							...testIslandAssets,
+							islandFilenames: {
+								...testIslandAssets.islandFilenames,
+								pageProgress: "island-page-progress.js",
+							},
+						}
+					: testIslandAssets,
+			});
+		for (const style of ["steps", "sidebar", "slides"] as const) {
+			const html = render(style);
+			expect(html).toMatch(/data-praxity-islands="[^"]*\bpageProgress\b/);
+			expect(html).toContain('data-island-page-progress="island-page-progress.js"');
+		}
+		expect(render("scroll")).not.toContain("pageProgress");
+		expect(render("steps", false)).not.toMatch(/data-praxity-islands="[^"]*\bpageProgress\b/);
+	});
+
 	it("leaves Guided slides and utility pages without progress facts", async () => {
 		const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "page-progress-"));
 		try {
