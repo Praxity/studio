@@ -76,7 +76,7 @@ This differs from [free-response privacy](#free-response): free-response `privat
 
 Unsupported private-choice scoring, required, gate or group settings use `private-choice-practice-only`. Container `required` and `deckGate` spellings retain `unknown-setting`.
 
-Reporting uses the reserved `dont-know` response. SCORM 1.2 and 2004 record `neutral`, retaining the readable question description. SCORM 1.2 uses its existing performance interaction representation for readable choice identifiers. xAPI and cmi5 record `success: false` and a choice definition with an English/French `dont-know` entry. The course score still counts the answer as incorrect.
+Reporting uses the reserved `dont-know` response. SCORM 2004 sends it as `dont_know`, because Moodle rejects hyphens in short identifiers; SCORM 1.2 and xAPI keep `dont-know`. SCORM 1.2 and 2004 record `neutral`, retaining the readable question description. SCORM 1.2 uses its existing performance interaction representation for readable choice identifiers. xAPI records `success: false` and a choice definition with an English/French `dont-know` entry. The course score still counts the answer as incorrect.
 
 For the [private choice settings](#choice), omitted privacy and `private=false` add no state-policy entry. Quoted booleans use `bad-setting-value`. Privacy on multiple-answer choices uses `response-invariant` with `private-single-only`.
 

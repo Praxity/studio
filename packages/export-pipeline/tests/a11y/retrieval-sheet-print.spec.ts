@@ -227,7 +227,7 @@ for (const placement of [
 		if (placement === "details")
 			await expect(page.locator("#placement")).not.toHaveAttribute("open");
 		await expect(second()).toBeHidden();
-		await expect(page.getByRole("heading", { name: "Course complete", exact: true })).toBeHidden();
+		await expect(page.locator("#praxity-completion-heading")).toBeHidden();
 		expect(
 			await first()
 				.locator("[data-retrieval-side=back]")
@@ -297,7 +297,7 @@ test("next key after an ignored print restores ordinary whole-course printing", 
 	await expect(page.locator("[data-praxity-print-path]")).toHaveCount(0);
 	await enterPrint();
 	await expect(page.locator("[data-retrieval-side]:visible")).toHaveCount(4);
-	await expect(page.getByRole("heading", { name: "Course complete", exact: true })).toBeVisible();
+	await expect(page.locator("#praxity-completion-heading")).toBeVisible();
 });
 
 test("a second Print click works after print returned without a dialog", async () => {
@@ -331,7 +331,7 @@ test("nested instances select only themselves in either direction, then ordinary
 	await endPrint();
 	await enterPrint();
 	await expect(page.locator("[data-retrieval-side]:visible")).toHaveCount(4);
-	await expect(page.getByRole("heading", { name: "Course complete", exact: true })).toBeVisible();
+	await expect(page.locator("#praxity-completion-heading")).toBeVisible();
 });
 
 test("print-displaced focus returns, later focus stays, repeated requests recover", async () => {
@@ -452,7 +452,7 @@ test("ordinary print keeps two complete sheets and the course", async () => {
 	await open();
 	await enterPrint();
 	await expect(page.locator("[data-retrieval-side]:visible")).toHaveCount(4);
-	await expect(page.getByRole("heading", { name: "Course complete", exact: true })).toBeVisible();
+	await expect(page.locator("#praxity-completion-heading")).toBeVisible();
 	const captures = process.env.PRAXITY_RETRIEVAL_PRINT_CAPTURES;
 	if (captures)
 		await page.pdf({

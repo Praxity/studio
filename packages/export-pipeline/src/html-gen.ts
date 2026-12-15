@@ -64,6 +64,7 @@ import { isStatefulBlock } from "@praxity/shared-blocks/types";
 import {
 	COURSE_HOME_DECK_SLOT,
 	COURSE_HOME_LINK_SLOT,
+	courseHomeAction,
 	DEFAULT_COURSE_HOME_URL,
 } from "./course-home";
 import { fullyDecodeEntities } from "./html-entities";
@@ -2208,7 +2209,7 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	if (pagesPresentation && pageRole === "content" && currentPage === totalPages) {
 		const firstPage = slugList[0];
 		lines.push(
-			`<section class="praxity-pages-completion" aria-labelledby="praxity-completion-heading"><h2 id="praxity-completion-heading">${escapeHtml(localeStrings.courseComplete)}</h2><p data-course-time>${escapeHtml(localeStrings.courseTimeUnavailable)}</p><p data-course-score hidden></p>${config.passingScore === undefined ? "" : COURSE_COMPLETION_OUTCOME}<div class="praxity-pages-completion-actions">${firstPage ? `<a href="${escapeHtml(firstPage.slug)}.html">${escapeHtml(localeStrings.reviewCourse)}</a>` : ""}<a ${config.courseHomeUrl ? COURSE_HOME_LINK_SLOT : `href="${DEFAULT_COURSE_HOME_URL}"`}>${escapeHtml(localeStrings.backToCourse)}</a></div></section>`,
+			`<section class="praxity-pages-completion" aria-labelledby="praxity-completion-heading"><h2 id="praxity-completion-heading">${escapeHtml(localeStrings.endOfCourse)}</h2><p data-course-time>${escapeHtml(localeStrings.courseTimeUnavailable)}</p><p data-course-score hidden></p>${config.passingScore === undefined ? "" : COURSE_COMPLETION_OUTCOME}<div class="praxity-pages-completion-actions">${firstPage ? `<a href="${escapeHtml(firstPage.slug)}.html?praxity-resume=0">${escapeHtml(localeStrings.reviewCourse)}</a>` : ""}${config.courseHomeUrl ? courseHomeAction(escapeHtml(localeStrings.backToCourse)) : ""}</div></section>`,
 		);
 	}
 
