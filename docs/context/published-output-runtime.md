@@ -482,6 +482,8 @@ PraxityPage
 
 There is no full-viewer fallback. A supported block must have a complete server-rendered baseline and, when needed, a named island. Unsupported or retired capabilities and missing required island assets fail during compilation instead of changing renderers.
 
+Page progress is display only and never feeds LMS completion. `packages/shared-blocks/src/page-progress.ts` owns the rule: a page is done when every knowledge check on it is answered, right or wrong, the end of the content was on screen, and the page was visible for 35% of its computed reading time, between 20 seconds and 4 minutes. Knowledge checks are every assessment except free response, plus Self-checks. The `pageProgress` island loads on Pages content pages that load the navigation island; glossary, resources, the slides layout and Guided slides never load it. On those pages `praxity-config.pageProgress` lists the page's knowledge-check IDs and its required seconds.
+
 Every document loads the same small, fingerprinted `course-shell` before first paint. It may apply stored accessibility and color preferences, set query-driven minimal mode, route redirects/deep links, expose localized strings to deferred runtimes, and handle document-level arrow navigation. It must not render blocks, own learner state, infer capabilities, import React/Mantine, or grow feature-specific behavior. Course-specific shell data stays in the versioned inert `praxity-shell-config`; never restore executable inline templates.
 
 The shell's Larger text and Reading guide buttons keep stable localized names and

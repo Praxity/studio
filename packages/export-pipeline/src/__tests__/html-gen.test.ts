@@ -389,6 +389,7 @@ const testIslandAssets = {
 		tooltip: "island-tooltip.js",
 		media: "island-media.js",
 		sequence: "island-sequence.js",
+		pageProgress: "island-page-progress.js",
 	},
 };
 
@@ -534,7 +535,7 @@ function renderPageWithNav(configOverrides: Partial<CourseConfig> = {}) {
 		slugMap: makeSlugMap(config),
 		islandAssets: {
 			loaderFilename: "island-loader.js",
-			islandFilenames: { nav: "island-nav.js" },
+			islandFilenames: { nav: "island-nav.js", pageProgress: "island-page-progress.js" },
 		},
 	});
 }
@@ -546,6 +547,80 @@ function parseConfigFromHtml(html: string): Record<string, unknown> {
 	expect(match).not.toBeNull();
 	return JSON.parse(match?.[1] ?? "{}") as Record<string, unknown>;
 }
+
+describe("page progress facts", () => {
+	const choice = (id: string, gradingMode: "exact" | "none") => ({
+		id,
+		type: "assessment" as const,
+		data: {
+			assessmentType: "choice",
+			gradingMode,
+			response: {
+				type: "choice",
+				selectionMode: "single",
+				options: [
+					{ id: "yes", label: "Yes", isCorrect: true },
+					{ id: "no", label: "No", isCorrect: false },
+				],
+			},
+		},
+	});
+
+	it("lists the page's knowledge checks and the seconds it needs", () => {
+		const config = makeConfig({
+			pages: [
+				{
+					id: "page-1",
+					title: "Practice",
+					blocks: [
+						{
+							id: "reading",
+							type: "text",
+							data: { content: `<p>${"Plain reading text. ".repeat(400)}</p>` },
+						},
+						choice("scored", "exact"),
+						choice("unscored", "none"),
+						{
+							id: "self-check",
+							type: "selfCheck",
+							data: { content: { task: "Task", parts: [{ id: "part" }] } },
+						},
+						{
+							id: "reflection",
+							type: "assessment",
+							data: { assessmentType: "textResponse", gradingMode: "none", response: {} },
+						},
+						{
+							id: "tasks",
+							type: "checklist",
+							data: { items: [{ id: "item-1", text: "Done" }] },
+						},
+					],
+				},
+			],
+		});
+		const html = generateHtmlPage({
+			config,
+			page: config.pages[0],
+			index: 0,
+			currentSlug: "page-1",
+			slugList: makeSlugList(config),
+			slugMap: makeSlugMap(config),
+			islandAssets: {
+				...testIslandAssets,
+				islandFilenames: {
+					...testIslandAssets.islandFilenames,
+					selfCheck: "island-self-check.js",
+				},
+			},
+		});
+		expect(html).toContain('data-island-page-progress="island-page-progress.js"');
+		expect(parseConfigFromHtml(html).pageProgress).toEqual({
+			checkIds: ["scored", "unscored", "self-check"],
+			requiredSeconds: 210,
+		});
+	});
+});
 
 describe("outline visit status", () => {
 	for (const sourceLocale of ["en", "fr"] as const) {
@@ -727,7 +802,7 @@ describe("generateHtmlPage", () => {
 		expect(html).toContain("<!doctype html>");
 		expect(html).toContain('<meta name="description" content="Introduction — Test Course" />');
 		expect(html).toContain('<html lang="en" dir="ltr" data-praxity-root');
-		expect(html).toContain('data-praxity-islands="nav"');
+		expect(html).toContain('data-praxity-islands="nav,pageProgress"');
 		expect(html).toContain('data-praxity-mode="light"');
 		expect(html).toContain('data-praxity-image-hover="none"');
 		expect(html).toContain('data-praxity-highlight-style="none"');
@@ -848,7 +923,10 @@ describe("generateHtmlPage", () => {
 			currentSlug: "page-1",
 			slugList: makeSlugList(config),
 			slugMap: makeSlugMap(config),
-			islandAssets: { loaderFilename: "loader.js", islandFilenames: { nav: "nav.js" } },
+			islandAssets: {
+				loaderFilename: "loader.js",
+				islandFilenames: { nav: "nav.js", pageProgress: "island-page-progress.js" },
+			},
 			liteStylesheetFilename: "styles-lite.css",
 		});
 
@@ -891,7 +969,10 @@ describe("generateHtmlPage", () => {
 			currentSlug: "page-2",
 			slugList: makeSlugList(config),
 			slugMap: makeSlugMap(config),
-			islandAssets: { loaderFilename: "loader.js", islandFilenames: { nav: "nav.js" } },
+			islandAssets: {
+				loaderFilename: "loader.js",
+				islandFilenames: { nav: "nav.js", pageProgress: "island-page-progress.js" },
+			},
 		});
 
 		expect(html).toContain('<body class="praxity-layout-sidebar praxity-layout-steps">');
@@ -927,7 +1008,10 @@ describe("generateHtmlPage", () => {
 			currentSlug: "page-2",
 			slugList: makeSlugList(config),
 			slugMap: makeSlugMap(config),
-			islandAssets: { loaderFilename: "loader.js", islandFilenames: { nav: "nav.js" } },
+			islandAssets: {
+				loaderFilename: "loader.js",
+				islandFilenames: { nav: "nav.js", pageProgress: "island-page-progress.js" },
+			},
 		});
 
 		expect(html).toMatch(/<nav id="praxity-page-nav" [^>]*data-island="nav"/);
@@ -1036,7 +1120,10 @@ describe("generateHtmlPage", () => {
 			currentSlug: "page-1",
 			slugList: makeSlugList(config),
 			slugMap: makeSlugMap(config),
-			islandAssets: { loaderFilename: "loader.js", islandFilenames: { nav: "nav.js" } },
+			islandAssets: {
+				loaderFilename: "loader.js",
+				islandFilenames: { nav: "nav.js", pageProgress: "island-page-progress.js" },
+			},
 			liteStylesheetFilename: "styles-lite.css",
 		});
 
@@ -1072,11 +1159,14 @@ describe("generateHtmlPage", () => {
 			currentSlug: "page-1",
 			slugList: makeSlugList(config),
 			slugMap: makeSlugMap(config),
-			islandAssets: { loaderFilename: "loader.js", islandFilenames: { nav: "nav.js" } },
+			islandAssets: {
+				loaderFilename: "loader.js",
+				islandFilenames: { nav: "nav.js", pageProgress: "island-page-progress.js" },
+			},
 			liteStylesheetFilename: "styles-lite.css",
 		});
 
-		expect(html).toContain('data-praxity-islands="nav"');
+		expect(html).toContain('data-praxity-islands="nav,pageProgress"');
 		expect(html).toContain('data-action="goToPage" data-target-page="page-2"');
 		expect(html).toContain('<script defer src="loader.js"></script>');
 		expect(html).toContain('href="styles-lite.css"');
@@ -1094,7 +1184,10 @@ describe("generateHtmlPage", () => {
 			currentSlug: "page-1",
 			slugList: makeSlugList(config),
 			slugMap: makeSlugMap(config),
-			islandAssets: { loaderFilename: "loader.js", islandFilenames: { nav: "nav.js" } },
+			islandAssets: {
+				loaderFilename: "loader.js",
+				islandFilenames: { nav: "nav.js", pageProgress: "island-page-progress.js" },
+			},
 		});
 
 		expect(html).toContain("praxity-mobile-top-bar");
@@ -1684,7 +1777,11 @@ describe("generateHtmlPage", () => {
 			liteStylesheetFilename: "styles-lite.css",
 			islandAssets: {
 				loaderFilename: "island-loader.js",
-				islandFilenames: { logic: "island-logic.js", nav: "island-nav.js" },
+				islandFilenames: {
+					logic: "island-logic.js",
+					nav: "island-nav.js",
+					pageProgress: "island-page-progress.js",
+				},
 			},
 		});
 		const runtimeConfig = parseConfigFromHtml(html) as {
@@ -1693,7 +1790,7 @@ describe("generateHtmlPage", () => {
 			runtimeBlocks?: unknown;
 		};
 
-		expect(html).toContain('data-praxity-islands="logic,nav"');
+		expect(html).toContain('data-praxity-islands="logic,nav,pageProgress"');
 		expect(html).toContain('data-island-logic="island-logic.js"');
 		expect(html).toContain('href="styles-lite.css"');
 		expect(html).toMatch(/id="block-local-variable"[^>]*\shidden(?:\s|>)/u);
@@ -1756,7 +1853,11 @@ describe("generateHtmlPage", () => {
 			slugMap: makeSlugMap(config),
 			islandAssets: {
 				loaderFilename: "island-loader.js",
-				islandFilenames: { logic: "island-logic.js", nav: "island-nav.js" },
+				islandFilenames: {
+					logic: "island-logic.js",
+					nav: "island-nav.js",
+					pageProgress: "island-page-progress.js",
+				},
 			},
 		});
 		const runtimeConfig = parseConfigFromHtml(html) as {
@@ -1822,6 +1923,7 @@ describe("generateHtmlPage", () => {
 					accordion: "accordion.js",
 					logic: "logic.js",
 					nav: "nav.js",
+					pageProgress: "page-progress.js",
 				},
 			},
 		});
@@ -2118,7 +2220,7 @@ describe("generateHtmlPage", () => {
 			slugMap: makeSlugMap(config),
 			islandAssets: {
 				loaderFilename: "island-loader.js",
-				islandFilenames: { nav: "island-nav.js" },
+				islandFilenames: { nav: "island-nav.js", pageProgress: "island-page-progress.js" },
 			},
 		});
 
@@ -2214,7 +2316,11 @@ describe("generateHtmlPage", () => {
 			slugMap: makeSlugMap(config),
 			islandAssets: {
 				loaderFilename: "island-loader.js",
-				islandFilenames: { checklist: "island-checklist.js", nav: "island-nav.js" },
+				islandFilenames: {
+					checklist: "island-checklist.js",
+					nav: "island-nav.js",
+					pageProgress: "island-page-progress.js",
+				},
 			},
 		});
 
@@ -3187,7 +3293,7 @@ describe("generateHtmlPages", () => {
 		await generateHtmlPages(config, tmpDir, testIslandAssets);
 
 		const staticHtml = await fs.readFile(path.join(tmpDir, "static.html"), "utf-8");
-		expect(staticHtml).toContain('data-praxity-islands="nav"');
+		expect(staticHtml).toContain('data-praxity-islands="nav,pageProgress"');
 		expect(staticHtml).toContain('id="course-nav-sidebar"');
 		expect(staticHtml).toContain('<main id="main-content" class="praxity-page-content"');
 		for (const marker of [
@@ -3202,7 +3308,7 @@ describe("generateHtmlPages", () => {
 		}
 
 		const narratedHtml = await fs.readFile(path.join(tmpDir, "narrated.html"), "utf-8");
-		expect(narratedHtml).toContain('data-praxity-islands="narration,nav"');
+		expect(narratedHtml).toContain('data-praxity-islands="narration,nav,pageProgress"');
 		expect(narratedHtml).toContain('<div data-island="narration"></div>');
 		for (const marker of [
 			"data-sidebar-collapse",
@@ -3260,14 +3366,18 @@ describe("generateHtmlPages", () => {
 			tmpDir,
 			{
 				loaderFilename: "island-loader.js",
-				islandFilenames: { nav: "island-nav.js", narration: "island-narration.js" },
+				islandFilenames: {
+					nav: "island-nav.js",
+					pageProgress: "island-page-progress.js",
+					narration: "island-narration.js",
+				},
 			},
 			undefined,
 			"styles-lite.css",
 		);
 
 		const html = await fs.readFile(path.join(tmpDir, "narrated.html"), "utf-8");
-		expect(html).toContain('data-praxity-islands="narration,nav"');
+		expect(html).toContain('data-praxity-islands="narration,nav,pageProgress"');
 		expect(parseConfigFromHtml(html).narrationPlaylist).toEqual({
 			items: [
 				{
@@ -3447,7 +3557,11 @@ describe("generateHtmlPages", () => {
 		});
 		const islandAssets = {
 			loaderFilename: "island-loader.js",
-			islandFilenames: { nav: "nav.js", checklist: "checklist.js" },
+			islandFilenames: {
+				nav: "nav.js",
+				pageProgress: "island-page-progress.js",
+				checklist: "checklist.js",
+			},
 			selfCheckLifetime: "self-check-lifetime-AAAAAAAA.classic.js",
 		};
 
@@ -4014,7 +4128,7 @@ describe("nav archetype → body layout class", () => {
 			slugMap: makeSlugMap(config),
 			islandAssets: {
 				loaderFilename: "island-loader.js",
-				islandFilenames: { nav: "island-nav.js" },
+				islandFilenames: { nav: "island-nav.js", pageProgress: "island-page-progress.js" },
 			},
 		});
 
@@ -4056,7 +4170,7 @@ describe("nav archetype → body layout class", () => {
 			slugMap: makeSlugMap(config),
 			islandAssets: {
 				loaderFilename: "island-loader.js",
-				islandFilenames: { nav: "island-nav.js" },
+				islandFilenames: { nav: "island-nav.js", pageProgress: "island-page-progress.js" },
 			},
 		});
 		const counter = new JSDOM(html).window.document.querySelector(".praxity-slide-counter");
@@ -4094,7 +4208,7 @@ describe("nav archetype → body layout class", () => {
 			slugMap: makeSlugMap(config),
 			islandAssets: {
 				loaderFilename: "island-loader.js",
-				islandFilenames: { nav: "island-nav.js" },
+				islandFilenames: { nav: "island-nav.js", pageProgress: "island-page-progress.js" },
 			},
 		});
 

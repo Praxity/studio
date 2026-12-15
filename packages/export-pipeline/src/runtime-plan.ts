@@ -59,7 +59,8 @@ export type IslandName =
 	| "tooltip"
 	| "media"
 	| "sequence"
-	| "table";
+	| "table"
+	| "pageProgress";
 
 export const ISLAND_BLOCK_MAP: Partial<Record<PraxityBlock["type"], IslandName>> = {
 	accordion: "accordion",
@@ -339,6 +340,7 @@ export function planPageRuntime(
 	config: RuntimePlanningConfig,
 	page: PraxityPage,
 	availableIslands: boolean | ReadonlySet<IslandName>,
+	pageRole: "content" | "glossary" | "resources" | "deck" = "content",
 ): PageRuntimePlan {
 	page = { ...page, blocks: prepareInlineBlocks(page.blocks) };
 	const { pageNavToggles, effectiveLayoutArchetype } = resolvePageNavigation(config, page);
@@ -400,6 +402,8 @@ export function planPageRuntime(
 	) {
 		islands.add("nav");
 	}
+	if (islands.has("nav") && pageRole === "content" && effectiveLayoutArchetype !== "slides")
+		islands.add("pageProgress");
 
 	if (islands.size === 0) return { mode: "static", islands: [], legacyReasons: [] };
 	const missingIslands = [...islands].filter((island) => !hasIslandAsset(availableIslands, island));
@@ -430,7 +434,7 @@ export function planModuleRuntime(
 	)
 		islands.add("selfCheck");
 	for (const page of pages) {
-		for (const island of planPageRuntime(config, page, availableIslands).islands) {
+		for (const island of planPageRuntime(config, page, availableIslands, "deck").islands) {
 			if (island !== "nav" && island !== "narration") islands.add(island);
 		}
 	}

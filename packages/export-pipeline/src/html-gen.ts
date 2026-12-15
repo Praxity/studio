@@ -48,6 +48,7 @@ import {
 	renderNarrationScript,
 } from "@praxity/shared-blocks/narration";
 import { preparePageFootnotes } from "@praxity/shared-blocks/page-footnotes";
+import { isKnowledgeCheck, requiredSeconds } from "@praxity/shared-blocks/page-progress";
 import { sanitizeHtml, splitHeadingContent } from "@praxity/shared-blocks/sanitize";
 import {
 	groupBlocksIntoSections,
@@ -1699,6 +1700,14 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		pageRole,
 		sectionCount,
 		readingTimeMinutes,
+		pageProgress: islandsNeeded.has("pageProgress")
+			? {
+					checkIds: flattenLogicBlocks(page.blocks)
+						.filter(isKnowledgeCheck)
+						.map((block) => block.id),
+					requiredSeconds: requiredSeconds(readingTimeMinutes),
+				}
+			: undefined,
 		pageFocusDefault,
 		sectionRhythm,
 		dividerStyle: "none",
@@ -2769,7 +2778,7 @@ export function renderHtmlDocument(
 				stylesheetFilename,
 				liteStylesheetFilename,
 				usedStylesheets,
-				runtimePlan: planPageRuntime(config, glossaryPage, availableIslands),
+				runtimePlan: planPageRuntime(config, glossaryPage, availableIslands, "glossary"),
 				overrideBodyHtml: glossaryBody,
 			});
 			return glossaryHtml;
@@ -2824,7 +2833,7 @@ export function renderHtmlDocument(
 				stylesheetFilename,
 				liteStylesheetFilename,
 				usedStylesheets,
-				runtimePlan: planPageRuntime(config, resourcesPage, availableIslands),
+				runtimePlan: planPageRuntime(config, resourcesPage, availableIslands, "resources"),
 				overrideBodyHtml: resourcesBody,
 			});
 			return resourcesHtml;

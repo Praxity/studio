@@ -227,6 +227,7 @@ describe.each(["en", "fr"])("compiled new-tab links (%s)", (locale) => {
 								"media",
 								"tooltip",
 								"rating",
+								"pageProgress",
 							].map((name) => [name, `${name}.js`]),
 						),
 					},

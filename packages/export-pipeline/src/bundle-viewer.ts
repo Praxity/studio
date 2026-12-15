@@ -101,6 +101,7 @@ const ISLAND_ENTRY_POINTS = {
 	"island-tooltip": path.resolve(ISLANDS_DIR, "island-tooltip.ts"),
 	"island-media": path.resolve(ISLANDS_DIR, "island-media.ts"),
 	"island-sequence": path.resolve(ISLANDS_DIR, "island-sequence.ts"),
+	"island-page-progress": path.resolve(ISLANDS_DIR, "island-page-progress.ts"),
 } as const;
 
 const HOST_ENTRY_POINTS = {

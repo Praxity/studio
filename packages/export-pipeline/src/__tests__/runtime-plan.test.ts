@@ -268,7 +268,7 @@ describe("planPageRuntime", () => {
 
 		expect(planPageRuntime(config, page(blocks), true)).toEqual({
 			mode: "islands",
-			islands: ["nav"],
+			islands: ["nav", "pageProgress"],
 			legacyReasons: [],
 		});
 	});
@@ -418,7 +418,7 @@ describe("planPageRuntime", () => {
 
 			expect(planPageRuntime(staticConfig, page([container]), true)).toEqual({
 				mode: "islands",
-				islands: [type, "logic", "nav", "rating"].sort(),
+				islands: [type, "logic", "nav", "pageProgress", "rating"].sort(),
 				legacyReasons: [],
 			});
 		},
@@ -551,7 +551,7 @@ describe("planPageRuntime", () => {
 				]),
 				true,
 			),
-		).toEqual({ mode: "islands", islands: ["nav"], legacyReasons: [] });
+		).toEqual({ mode: "islands", islands: ["nav", "pageProgress"], legacyReasons: [] });
 	});
 
 	it("plans interactive keyboard-only navigation with the gate-aware island", () => {
@@ -565,7 +565,11 @@ describe("planPageRuntime", () => {
 				page([{ id: "checklist", type: "checklist", data: { items: [], required: true } }]),
 				true,
 			),
-		).toEqual({ mode: "islands", islands: ["checklist", "nav"], legacyReasons: [] });
+		).toEqual({
+			mode: "islands",
+			islands: ["checklist", "nav", "pageProgress"],
+			legacyReasons: [],
+		});
 	});
 
 	it("adds gate-aware navigation only for required interactions", () => {
@@ -575,7 +579,11 @@ describe("planPageRuntime", () => {
 				page([{ id: "checklist", type: "checklist", data: { items: [], required: true } }]),
 				true,
 			),
-		).toEqual({ mode: "islands", islands: ["checklist", "nav"], legacyReasons: [] });
+		).toEqual({
+			mode: "islands",
+			islands: ["checklist", "nav", "pageProgress"],
+			legacyReasons: [],
+		});
 		expect(
 			planPageRuntime(
 				staticConfig,
@@ -591,7 +599,7 @@ describe("planPageRuntime", () => {
 	])("loads page-scoped logic for $blocks.0.type blocks", (candidate) => {
 		expect(planPageRuntime(staticConfig, candidate, true)).toEqual({
 			mode: "islands",
-			islands: ["logic", "nav"],
+			islands: ["logic", "nav", "pageProgress"],
 			legacyReasons: [],
 		});
 	});
@@ -601,7 +609,7 @@ describe("planPageRuntime", () => {
 		(navigationStyle) => {
 			expect(planPageRuntime({ ...plainConfig, navigationStyle }, page(), true)).toEqual({
 				mode: "islands",
-				islands: ["nav"],
+				islands: ["nav", "pageProgress"],
 				legacyReasons: [],
 			});
 		},
@@ -627,7 +635,11 @@ describe("planPageRuntime", () => {
 				}),
 				true,
 			),
-		).toEqual({ mode: "islands", islands: ["narration", "nav"], legacyReasons: [] });
+		).toEqual({
+			mode: "islands",
+			islands: ["narration", "nav", "pageProgress"],
+			legacyReasons: [],
+		});
 	});
 
 	it("keeps default sidebar navigation native for plain and narrated pages", () => {
@@ -641,10 +653,10 @@ describe("planPageRuntime", () => {
 			true,
 		);
 
-		expect(plain).toEqual({ mode: "islands", islands: ["nav"], legacyReasons: [] });
+		expect(plain).toEqual({ mode: "islands", islands: ["nav", "pageProgress"], legacyReasons: [] });
 		expect(narrated).toEqual({
 			mode: "islands",
-			islands: ["narration", "nav"],
+			islands: ["narration", "nav", "pageProgress"],
 			legacyReasons: [],
 		});
 	});
@@ -664,7 +676,7 @@ describe("planPageRuntime", () => {
 	])("uses the native nav island for $navigationStyle outlines", (config) => {
 		expect(planPageRuntime({ ...plainConfig, ...config }, page(), true)).toEqual({
 			mode: "islands",
-			islands: ["nav"],
+			islands: config.navigationStyle === "slides" ? ["nav"] : ["nav", "pageProgress"],
 			legacyReasons: [],
 		});
 	});
@@ -678,7 +690,7 @@ describe("planPageRuntime", () => {
 	] as const)("plans %s with the native navigation island", (_feature, navToggles) => {
 		expect(
 			planPageRuntime({ ...plainConfig, navigationStyle: "sidebar", navToggles }, page(), true),
-		).toEqual({ mode: "islands", islands: ["nav"], legacyReasons: [] });
+		).toEqual({ mode: "islands", islands: ["nav", "pageProgress"], legacyReasons: [] });
 	});
 
 	it.each([
@@ -687,13 +699,13 @@ describe("planPageRuntime", () => {
 	] as const)("ignores stale %s legacy fields", (_field, navToggles) => {
 		expect(
 			planPageRuntime({ ...plainConfig, navigationStyle: "sidebar", navToggles }, page(), true),
-		).toEqual({ mode: "islands", islands: ["nav"], legacyReasons: [] });
+		).toEqual({ mode: "islands", islands: ["nav", "pageProgress"], legacyReasons: [] });
 	});
 
 	it("uses the native nav island for the implicit steps default", () => {
 		expect(planPageRuntime(plainConfig, page(), true)).toEqual({
 			mode: "islands",
-			islands: ["nav"],
+			islands: ["nav", "pageProgress"],
 			legacyReasons: [],
 		});
 	});
@@ -707,7 +719,7 @@ describe("planPageRuntime", () => {
 		const quiet = { navTopBar: false, showA11yPill: false };
 		expect(planPageRuntime({ ...plainConfig, navToggles: quiet }, page(), true)).toEqual({
 			mode: "islands",
-			islands: ["nav"],
+			islands: ["nav", "pageProgress"],
 			legacyReasons: [],
 		});
 	});
@@ -769,4 +781,30 @@ it("plans an options-only optional self-check gate in every dependent module", (
 			gates: { optional: "attempt" },
 		}).islands,
 	).toEqual(["deck", "selfCheck"]);
+});
+
+describe("page progress island", () => {
+	it.each(["steps", "sidebar", "bottomBar"] as const)(
+		"tracks progress on %s content pages",
+		(navigationStyle) => {
+			expect(planPageRuntime({ ...plainConfig, navigationStyle }, page(), true).islands).toContain(
+				"pageProgress",
+			);
+		},
+	);
+
+	it.each(["glossary", "resources"] as const)("leaves the %s page untracked", (role) => {
+		expect(planPageRuntime(plainConfig, page(), true, role).islands).not.toContain("pageProgress");
+	});
+
+	it("leaves slides and Guided slides untracked", () => {
+		expect(
+			planPageRuntime({ ...plainConfig, navigationStyle: "slides" }, page(), true).islands,
+		).not.toContain("pageProgress");
+		expect(planModuleRuntime(plainConfig, [page()], true).islands).not.toContain("pageProgress");
+	});
+
+	it("keeps a page without navigation static", () => {
+		expect(planPageRuntime(staticConfig, page(), true).mode).toBe("static");
+	});
 });

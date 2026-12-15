@@ -1,5 +1,6 @@
 import type { PraxityBlock } from "@praxity/content-model";
 import { hasSubmittedChoice } from "./choice-learner-state";
+import { selfCheckWasSubmitted } from "./self-check-state";
 
 export type PageProgress = "none" | "started" | "done";
 
@@ -17,14 +18,7 @@ export function isKnowledgeCheck(block: Pick<PraxityBlock, "type" | "data">): bo
 }
 
 export function checkAnswered(state: unknown): boolean {
-	if (hasSubmittedChoice(state)) return true;
-	if (!state || typeof state !== "object") return false;
-	const value = state as { kind?: unknown; submitted?: unknown };
-	return (
-		value.kind === "self-check" &&
-		typeof value.submitted === "object" &&
-		(value.submitted as { shown?: unknown } | null)?.shown === true
-	);
+	return hasSubmittedChoice(state) || selfCheckWasSubmitted(state);
 }
 
 export function requiredSeconds(minutes: number): number {
