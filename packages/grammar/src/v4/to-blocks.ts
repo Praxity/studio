@@ -211,7 +211,7 @@ export function toBlocks(
 			: { _inline: { [field]: inline(raw, false) } };
 	const checklistText = (raw: string, decoded: string) => {
 		const html = inline(raw, "links");
-		return html === escapeHtml(decoded) ? {} : { _inline: { text: html } };
+		return raw === decoded && html === escapeHtml(decoded) ? {} : { _inline: { text: html } };
 	};
 	const paragraphTrees = (raw: string) =>
 		displayText(raw)

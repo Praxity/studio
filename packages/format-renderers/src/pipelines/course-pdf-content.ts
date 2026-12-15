@@ -79,11 +79,18 @@ const hidden = (value: Data) =>
 const isLocalTarget = (url: string) =>
 	/^(?:praxity-asset:|asset:)/i.test(url) ||
 	(!/^[a-z][a-z\d+.-]*:/i.test(url) && !url.startsWith("#") && !url.startsWith("//"));
-const printLocalLinks = (html: string) =>
-	html.replace(
+const printLocalLinks = (html: string) => {
+	let local = false;
+	const printed = html.replace(
 		/<a\b[^>]*?\bhref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g,
-		(link, href: string, label: string) => (isLocalTarget(href.trim()) ? label : link),
+		(link, href: string, label: string) => {
+			if (!isLocalTarget(href.trim())) return link;
+			local = true;
+			return label;
+		},
 	);
+	return { printed, local };
+};
 
 export function renderPdfContent(block: PraxityBlock, ctx: PdfContentContext): string {
 	const { rich, field, fail, renderBlocks } = ctx;
@@ -524,9 +531,12 @@ export function renderPdfContent(block: PraxityBlock, ctx: PdfContentContext): s
 		case "checklist":
 			return join(
 				title(data),
-				...items(data.items).map(
-					(item) => `☐ ${rich(printLocalLinks(getInlineField(item, "text", "links")))}`,
-				),
+				...items(data.items).map((item) => {
+					const { printed, local } = printLocalLinks(getInlineField(item, "text", "links"));
+					if (!local) return `☐ ${rich(printed)}`;
+					ctx.warn(strings.local);
+					return `☐ ${rich(printed)} ${escapeTypst(strings.local)}`;
+				}),
 			);
 		case "signature":
 			return join(

@@ -178,10 +178,20 @@ describe("course PDF workbook", () => {
 	it("prints local checklist downloads as text and keeps web links live", () => {
 		const result = buildCoursePdfSource(
 			course(
-				"# Tasks {hideTitle}\n\n::: checklist\n- [ ] Read \\*this\\* [PACKLABEL](assets/x.zip).\n- [ ] Open the [WEBLABEL](https://example.com/guide) with your [PPE]{protective equipment}.\n:::\n",
+				"# Tasks {hideTitle}\n\n::: checklist\n- [ ] Read \\*this\\* [PACKLABEL](assets/x.zip).\n- [ ] Open the [WEBLABEL](https://example.com/guide) with your [PPE]{protective equipment}.\n- [ ] Enter \\[HELPLABEL](#section).\n:::\n",
 			),
 		);
-		expect(result.typstSource).toContain("PACKLABEL");
+		expect(result.typstSource).toContain(
+			"☐ Read \\*this\\* PACKLABEL\\. Available in the interactive course\\; its contents are not included in this PDF\\.",
+		);
+		expect(result.typstSource.match(/Available in the interactive course/g)).toHaveLength(1);
+		expect(result.diagnostics).toContainEqual(
+			expect.objectContaining({
+				message: "Available in the interactive course; its contents are not included in this PDF.",
+			}),
+		);
+		expect(result.typstSource).toContain("\\[HELPLABEL\\]");
+		expect(result.typstSource).not.toContain("#link(<");
 		expect(result.typstSource).not.toContain("assets/x.zip");
 		expect(result.typstSource).toContain('#link("https://example.com/guide")[WEBLABEL]');
 		expect(result.typstSource).toContain("PPE \\(protective equipment)");

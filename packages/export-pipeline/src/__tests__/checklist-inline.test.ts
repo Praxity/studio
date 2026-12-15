@@ -37,6 +37,9 @@ it("publishes checklist items with the same links and inline formatting as parag
 			'- [ ] Write `<a href="https://example.org/">go</a>` in the [guide](assets/x.zip).',
 			"- [ ] Read \\*this\\* [pack](assets/x.zip).",
 			"- [ ] Check your [PPE]{protective equipment} against the [list](https://example.com/list).",
+			"- [ ] Enter \\[help](#section).",
+			"- [ ] Read \\*this\\* now.",
+			"- [ ] \\@icon{mail}",
 			":::",
 			"",
 		].join("\n"),
@@ -50,6 +53,9 @@ it("publishes checklist items with the same links and inline formatting as parag
 		'Write <a href="https://example.org/">go</a> in the guide.',
 		"Read *this* pack.",
 		"Check your PPE (protective equipment) against the list.",
+		"Enter [help](#section).",
+		"Read *this* now.",
+		"@icon{mail}",
 	]);
 	expect(
 		labels.map((label) => Array.from(label.querySelectorAll("a"), (a) => a.getAttribute("href"))),
@@ -59,7 +65,13 @@ it("publishes checklist items with the same links and inline formatting as parag
 		["assets/x.zip"],
 		["assets/x.zip"],
 		["https://example.com/list"],
+		[],
+		[],
+		[],
 	]);
+	expect(
+		labels.slice(-3).map((label) => label.querySelector("em, svg, [data-praxity-inline-icon]")),
+	).toEqual([null, null, null]);
 	expect(labels[0].querySelector("a")?.outerHTML).toBe(paragraph?.querySelector("a")?.outerHTML);
 	for (const label of labels) {
 		expect(label.querySelector("input")?.labels?.[0]).toBe(label);
