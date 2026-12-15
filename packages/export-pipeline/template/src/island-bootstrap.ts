@@ -160,6 +160,7 @@ if (!smallPreview) installEntranceMotionGlobal();
 		const owned = owner?.loadTicket() ?? (() => true);
 		var loading: Promise<unknown>[] = [];
 		needed.forEach((name) => {
+			if (name === "pageProgress" && location.protocol === "file:") return;
 			var eagerMedia =
 				name === "media" &&
 				document.querySelector(
@@ -170,6 +171,7 @@ if (!smallPreview) installEntranceMotionGlobal();
 				smallPreview ||
 				name === "deck" ||
 				name === "nav" ||
+				name === "pageProgress" ||
 				name === "logic" ||
 				name === "selfCheck" ||
 				name === "code" ||
@@ -179,7 +181,11 @@ if (!smallPreview) installEntranceMotionGlobal();
 				typeof IntersectionObserver === "undefined"
 			) {
 				loading.push(
-					load(name, eager && !(location.protocol === "file:" && name === "nav"), owned),
+					load(
+						name,
+						eager && name !== "pageProgress" && !(location.protocol === "file:" && name === "nav"),
+						owned,
+					),
 				);
 				return;
 			}

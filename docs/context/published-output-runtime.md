@@ -1005,6 +1005,31 @@ shared container and losing selection. Hover, checked and focus feedback remain.
 The published choice test checks row padding and an integer screen coordinate
 inside the empty control wrapper, outside the native input, after paint settles.
 
+## Page progress
+
+A content page that shows the course outline in its menu or sidebar carries
+`pageProgress` in `praxity-config`: its progress check IDs and required seconds.
+Guided slides, glossary, resources and pages without an outline carry none.
+`shared-blocks/src/page-progress.ts` owns the rule: a page is done when every
+counted check is answered, right or wrong, the end of `#main-content` has been on
+screen and the page has been visible for its required seconds.
+
+`island-page-progress` loads eagerly wherever those facts and the navigation
+island exist. It is optional: a failed load leaves other islands and readiness
+unaffected, and file launches skip it, so pages opened from disk keep Self-check
+readiness, logic rules and the deferred visit. It counts visible time only, with
+at most 5 seconds per one-second tick, and watches a sentinel at the end of
+`#main-content` whose bottom margin excludes a sticky or fixed page bar. A page that
+fits the window reaches the end at once. A `oneOf` group counts only its selected
+question; a check inside a block or section hidden by logic does not count while
+hidden. Checks in inactive tabs and collapsed accordions still count. Block
+interaction, Self-check completion and logic visibility changes re-evaluate the page.
+
+The island keeps a device-local record per page, `{ seconds, end, done }`, under
+the private block store's scope (course ID, plus learner ID under an LMS). Done is
+sticky. Storage that throws leaves no record and raises no error. The record is
+display-only: completion, LMS reporting and saved learner state ignore it.
+
 ## Activation and cross-island behavior
 
 Private, ungraded free responses with a long input are journals. The shared

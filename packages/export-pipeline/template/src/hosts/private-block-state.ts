@@ -12,6 +12,11 @@ import type { CourseHostConfig, CourseHostFormat } from "./course-host";
 import { isRecord, parseJsonRecord } from "./host-json";
 
 const BLOCK_STATE_KEY = "blockState";
+
+export function deviceStateScope(courseId: string, learnerId: string | undefined): string {
+	return JSON.stringify([courseId, learnerId || null]);
+}
+
 export function blockReportingDestination(
 	runtime: SCORMRuntime,
 	policy: "device" | "lms",
@@ -36,9 +41,7 @@ export function createPrivateBlockStateRuntime(
 	if (!device && Object.values(page.blockStatePolicy ?? {}).includes("device")) {
 		try {
 			const identity = runtime.getLearnerIdentity?.();
-			const scope = identity?.learnerId
-				? JSON.stringify([page.courseId, identity.learnerId])
-				: JSON.stringify([page.courseId, null]);
+			const scope = deviceStateScope(page.courseId, identity?.learnerId);
 			const attempt = identity?.attemptId ?? "default";
 			const storage = win.localStorage;
 			if (identity?.learnerId && identity.attemptId && (identity.newAttempt || format === "xapi"))

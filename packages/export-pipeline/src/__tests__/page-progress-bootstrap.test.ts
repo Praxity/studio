@@ -1,0 +1,85 @@
+/** @vitest-environment jsdom */
+import { beforeEach, expect, it, vi } from "vitest";
+
+const { loadBrowserModule } = vi.hoisted(() => ({ loadBrowserModule: vi.fn() }));
+vi.mock("../../template/src/island-loader", () => ({
+	loadBrowserModule,
+	islandNamesForPreview: (names: Iterable<string>) => [...names],
+}));
+vi.mock("@praxity/shared-blocks/motion", () => ({ installEntranceMotionGlobal: vi.fn() }));
+
+beforeEach(() => {
+	vi.resetModules();
+	loadBrowserModule.mockReset();
+	delete window.__praxitySelfCheckDocument;
+	document.documentElement.dataset.praxityIslands = "nav,pageProgress";
+	delete document.documentElement.dataset.praxityLearnerState;
+	delete document.documentElement.dataset.praxityIslandsReady;
+	document.head.innerHTML = '<script src="https://course.test/island-loader.js"></script>';
+	document.body.innerHTML = `<div id="praxity-course-meta" hidden data-course-id="course-a"></div><script id="praxity-config" type="application/json">${JSON.stringify(
+		{ pageId: "page-1", blocks: [], pageProgress: { progressCheckIds: [], requiredSeconds: 20 } },
+	)}</script><main id="main-content"><p>Text</p></main>`;
+	Object.assign(window, { __praxityRuntime: {} });
+	vi.stubGlobal(
+		"IntersectionObserver",
+		class {
+			observe() {}
+			disconnect() {}
+		},
+	);
+});
+
+it("loads the progress module eagerly and attaches it once without an owner or a mount", async () => {
+	loadBrowserModule.mockImplementation((url: string) =>
+		url.includes("island-page-progress")
+			? import("../../template/src/islands/island-page-progress")
+			: Promise.resolve({}),
+	);
+	await import("../../template/src/island-bootstrap");
+	await vi.waitFor(() =>
+		expect(loadBrowserModule).toHaveBeenCalledWith(
+			"https://course.test/island-page-progress.js",
+			false,
+		),
+	);
+	await vi.waitFor(() =>
+		expect(document.querySelectorAll("[data-page-progress-end]")).toHaveLength(1),
+	);
+	expect(document.querySelectorAll("[data-island]")).toHaveLength(0);
+});
+
+it("attaches the progress module once under a Self-check owner", async () => {
+	const lifetime = { current: () => true, reason: "start" };
+	Object.assign(window, {
+		__praxitySelfCheckDocument: {
+			loadTicket: () => () => true,
+			lifetime: () => lifetime,
+			isAdmitted: () => true,
+			consumers: { finalize: vi.fn() },
+		},
+	});
+	loadBrowserModule.mockImplementation((url: string) =>
+		url.includes("island-page-progress")
+			? import("../../template/src/islands/island-page-progress")
+			: Promise.resolve({}),
+	);
+	await import("../../template/src/island-bootstrap");
+	await vi.waitFor(() => expect(document.documentElement.dataset.praxityIslandsReady).toBe("true"));
+	expect(document.querySelectorAll("[data-page-progress-end]")).toHaveLength(1);
+});
+
+it("a failed progress load leaves the other islands ready", async () => {
+	document.documentElement.dataset.praxityLearnerState = "pending";
+	loadBrowserModule.mockImplementation((url: string) =>
+		url.includes("island-page-progress")
+			? Promise.reject(new Error("denied"))
+			: Promise.resolve({}),
+	);
+	const failed = vi.fn();
+	window.addEventListener("praxity:islands-failed", failed, { once: true });
+	await import("../../template/src/island-bootstrap");
+	window.dispatchEvent(new CustomEvent("praxity:runtime-ready"));
+	await vi.waitFor(() => expect(document.documentElement.dataset.praxityIslandsReady).toBe("true"));
+	expect(failed).not.toHaveBeenCalled();
+	window.removeEventListener("praxity:islands-failed", failed);
+});

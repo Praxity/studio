@@ -59,7 +59,8 @@ export type IslandName =
 	| "tooltip"
 	| "media"
 	| "sequence"
-	| "table";
+	| "table"
+	| "pageProgress";
 
 export const ISLAND_BLOCK_MAP: Partial<Record<PraxityBlock["type"], IslandName>> = {
 	accordion: "accordion",

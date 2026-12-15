@@ -101,6 +101,7 @@ const TEST_ISLAND_ENTRIES = [
 	"island-media",
 	"island-sequence",
 	"island-table",
+	"island-page-progress",
 	"island-loader",
 ] as const satisfies readonly IslandManifestEntryName[];
 const TEST_ISLAND_FILES = Object.fromEntries(
@@ -1901,6 +1902,7 @@ describe("computeViewerSourceHash", () => {
 				"island-media",
 				"island-sequence",
 				"island-table",
+				"island-page-progress",
 			] as const) {
 				const islandFiles = islandFilesForEntries(result.manifest, [island]).filter(
 					(file) => island !== "island-assessment-group" || file !== downloadChunk,
@@ -1919,7 +1921,9 @@ describe("computeViewerSourceHash", () => {
 									? 26.75
 									: island === "island-rating"
 										? 18
-										: 16) * 1024,
+										: island === "island-page-progress"
+											? 17.5
+											: 16) * 1024,
 					);
 				for (const file of islandFiles) {
 					const source = await readFile(path.join(islandsDir, file), "utf-8");

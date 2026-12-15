@@ -1627,6 +1627,15 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		}
 		return sanitizeBlockForJson({ ...block, data });
 	});
+	const pageProgress =
+		durationInCourseOutline && !deckPresentation
+			? {
+					progressCheckIds: runtimeBlocks.filter(isProgressCheck).map((block) => block.id),
+					requiredSeconds: requiredSeconds(readingTimeMinutes),
+				}
+			: undefined;
+	if (pageProgress && nativeNav && opts.islandAssets?.islandFilenames.pageProgress)
+		islandsNeeded.add("pageProgress");
 	const configJson = JSON.stringify({
 		...publishedChoiceFacts,
 		deckPages: opts.deckPages,
@@ -1700,13 +1709,7 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		pageRole,
 		sectionCount,
 		readingTimeMinutes,
-		pageProgress:
-			durationInCourseOutline && !deckPresentation
-				? {
-						progressCheckIds: runtimeBlocks.filter(isProgressCheck).map((block) => block.id),
-						requiredSeconds: requiredSeconds(readingTimeMinutes),
-					}
-				: undefined,
+		pageProgress,
 		pageFocusDefault,
 		sectionRhythm,
 		dividerStyle: "none",
