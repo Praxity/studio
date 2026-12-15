@@ -704,16 +704,21 @@ describe("outline marks", () => {
 	const lesson = (ids: string[]) =>
 		`<li class="praxity-native-module"><a data-page-slug="${ids[0]}" data-module-pages='${JSON.stringify(ids)}' href="${ids[0]}.html"><span class="praxity-outline-label">${ids.join("+")}</span><span class="praxity-sr-only praxity-nav-progress-label" hidden></span></a></li>`;
 
-	function outlined(rows: string, pageId: string, visited: string[] = []) {
+	function outlined(
+		rows: string,
+		pageId: string,
+		visited: string[] = [],
+		pageProgress: unknown = { progressCheckIds: [], requiredSeconds: 20 },
+	) {
 		document.body.innerHTML = `<div id="praxity-course-meta" hidden data-course-id="course-a"></div><script id="praxity-config" type="application/json">${JSON.stringify(
 			{
 				pageId,
 				blocks: [],
 				pageIdMap: { "page-3": "three" },
 				strings,
-				pageProgress: { progressCheckIds: [], requiredSeconds: 20 },
+				pageProgress,
 			},
-		)}</script><nav class="praxity-native-outline"><ol>${rows}</ol></nav><main id="main-content"><p>Text</p></main>`;
+		)}</script><nav class="praxity-outline-fallback"><ol>${rows}</ol></nav><main id="main-content"><p>Text</p></main>`;
 		Object.assign(window, {
 			__praxityRuntime: { ...runtimeStub(), getVisitedPages: () => visited },
 		});
@@ -806,5 +811,53 @@ describe("outline marks", () => {
 		vi.advanceTimersByTime(20_000);
 		expect(record()).toEqual({ seconds: 20, end: true, done: true });
 		expect(mark('[data-page-id="page-1"]')).toEqual(["done", ", Done"]);
+	});
+
+	it("paints saved records and visits without tracking on pages with no progress facts", () => {
+		localStorage.setItem(
+			deviceKey,
+			JSON.stringify({ "page-2": { seconds: 40, end: true, done: true } }),
+		);
+		outlined(
+			["page-1", "page-2", "page-3"].map((id) => row(id)).join(""),
+			"resources",
+			["page-1"],
+			null,
+		);
+		release = attachIsland();
+		intersect?.();
+		vi.advanceTimersByTime(60_000);
+		expect(mark('[data-page-id="page-1"]')).toEqual(["started", ", In progress"]);
+		expect(mark('[data-page-id="page-2"]')).toEqual(["done", ", Done"]);
+		expect(mark('[data-page-id="page-3"]')).toEqual([undefined, undefined]);
+		expect(Object.keys(readPageProgress(window))).toEqual(["page-2"]);
+		expect(document.querySelector("[data-page-progress-end]")).toBeNull();
+	});
+
+	it("repaints from fresh records and visits when the page returns from the back-forward cache", () => {
+		localStorage.setItem(
+			deviceKey,
+			JSON.stringify({ "page-1": { seconds: 40, end: true, done: true } }),
+		);
+		let visited = ["page-1"];
+		outlined(["page-1", "page-2", "page-3"].map((id) => row(id)).join(""), "page-1");
+		Object.assign(window, {
+			__praxityRuntime: { ...runtimeStub(), getVisitedPages: () => visited },
+		});
+		release = attachIsland();
+		expect(mark('[data-page-id="page-1"]')).toEqual(["done", ", Done"]);
+		expect(mark('[data-page-id="page-2"]')).toEqual([undefined, undefined]);
+		window.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: true }));
+		localStorage.setItem(
+			deviceKey,
+			JSON.stringify({
+				"page-1": { seconds: 40, end: true, done: true },
+				"page-2": { seconds: 40, end: true, done: true },
+			}),
+		);
+		visited = ["page-1", "page-2", "page-3"];
+		window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+		expect(mark('[data-page-id="page-2"]')).toEqual(["done", ", Done"]);
+		expect(mark('[data-page-id="page-3"]')).toEqual(["started", ", In progress"]);
 	});
 });

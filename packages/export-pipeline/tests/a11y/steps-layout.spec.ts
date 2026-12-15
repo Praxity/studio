@@ -401,6 +401,7 @@ test.describe("folded steps outline at 1280x800", () => {
 		page,
 		browserName,
 	}) => {
+		await page.clock.setFixedTime(new Date("2026-01-01T00:00:00Z"));
 		await open(page, "short-page");
 		await seedPageProgress(page, { Welcome: "started", "Long page": "done" });
 		await page.reload();

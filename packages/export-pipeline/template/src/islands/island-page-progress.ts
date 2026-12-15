@@ -26,13 +26,17 @@ export interface PageProgressRecord {
 	done: boolean;
 }
 
+interface OutlineFacts {
+	pageId: string;
+	pageIdMap: Record<string, string>;
+	labels: Partial<Record<Progress, string>>;
+}
+
 interface PageFacts {
 	pageId: string;
 	checkIds: string[];
 	requiredSeconds: number;
 	blocks: Map<string, LogicBlockLike>;
-	pageIdMap: Record<string, string>;
-	labels: Partial<Record<Progress, string>>;
 }
 
 type Progress = "started" | "done";
@@ -107,7 +111,7 @@ export function readPageProgress(
 
 function paint(
 	doc: Document,
-	facts: PageFacts,
+	facts: OutlineFacts,
 	records: Readonly<Record<string, PageProgressRecord>>,
 	visited: ReadonlySet<string>,
 ): void {
@@ -121,7 +125,7 @@ function paint(
 				? "started"
 				: undefined;
 	for (const link of doc.querySelectorAll<HTMLElement>(
-		".praxity-native-outline a[data-page-id],.praxity-native-outline a[data-module-pages]",
+		".praxity-outline-fallback a[data-page-id],.praxity-outline-fallback a[data-module-pages]",
 	)) {
 		const pages = (
 			link.dataset.modulePages
@@ -144,7 +148,7 @@ function paint(
 	}
 }
 
-function readFacts(doc: Document): PageFacts | undefined {
+function readFacts(doc: Document): { outline?: OutlineFacts; tracking?: PageFacts } {
 	try {
 		const config = JSON.parse(doc.getElementById("praxity-config")?.textContent ?? "") as {
 			pageId?: unknown;
@@ -153,27 +157,32 @@ function readFacts(doc: Document): PageFacts | undefined {
 			strings?: { progressStarted?: string; progressDone?: string };
 			pageProgress?: { progressCheckIds?: unknown; requiredSeconds?: unknown };
 		};
+		const pageId = typeof config.pageId === "string" ? config.pageId : "";
 		const facts = config.pageProgress;
-		if (
-			typeof config.pageId !== "string" ||
-			!Array.isArray(facts?.progressCheckIds) ||
-			typeof facts.requiredSeconds !== "number"
-		)
-			return undefined;
 		return {
-			pageId: config.pageId,
-			checkIds: facts.progressCheckIds.filter((id): id is string => typeof id === "string"),
-			requiredSeconds: facts.requiredSeconds,
-			blocks: new Map(
-				flattenLogicBlocks(
-					Array.isArray(config.blocks) ? (config.blocks as LogicBlockLike[]) : [],
-				).map((block) => [block.id, block]),
-			),
-			pageIdMap: config.pageIdMap ?? {},
-			labels: { started: config.strings?.progressStarted, done: config.strings?.progressDone },
+			outline: {
+				pageId,
+				pageIdMap: config.pageIdMap ?? {},
+				labels: { started: config.strings?.progressStarted, done: config.strings?.progressDone },
+			},
+			tracking:
+				pageId &&
+				Array.isArray(facts?.progressCheckIds) &&
+				typeof facts.requiredSeconds === "number"
+					? {
+							pageId,
+							checkIds: facts.progressCheckIds.filter((id): id is string => typeof id === "string"),
+							requiredSeconds: facts.requiredSeconds,
+							blocks: new Map(
+								flattenLogicBlocks(
+									Array.isArray(config.blocks) ? (config.blocks as LogicBlockLike[]) : [],
+								).map((block) => [block.id, block]),
+							),
+						}
+					: undefined,
 		};
 	} catch {
-		return undefined;
+		return {};
 	}
 }
 
@@ -182,12 +191,10 @@ function track(
 	facts: PageFacts,
 	main: HTMLElement,
 	lifetime: () => boolean,
+	repaint: () => void,
 ): () => void {
 	const doc = win.document;
 	const key = storageKey(doc, lifetime);
-	const visited = new Set(learnerRuntime(lifetime, doc)?.getVisitedPages?.() ?? []);
-	const repaint = () => paint(doc, facts, readRecords(win, key), visited);
-	repaint();
 	if (!key) return () => {};
 	const abort = new AbortController();
 	const signal = abort.signal;
@@ -365,10 +372,33 @@ function track(
 }
 
 export function attachIsland(win: Window = window): () => void {
-	const facts = readFacts(win.document);
-	const main = win.document.getElementById("main-content");
-	if (!facts || !main) return () => {};
-	return observeSelfCheckLifetime((current) => track(win, facts, main, current), win.document);
+	const doc = win.document;
+	const { outline, tracking } = readFacts(doc);
+	const main = doc.getElementById("main-content");
+	if (!outline) return () => {};
+	return observeSelfCheckLifetime((current) => {
+		const repaint = () =>
+			paint(
+				doc,
+				outline,
+				readRecords(win, storageKey(doc, current)),
+				new Set(learnerRuntime(current, doc)?.getVisitedPages?.() ?? []),
+			);
+		repaint();
+		const abort = new AbortController();
+		win.addEventListener(
+			"pageshow",
+			(event) => {
+				if (event.persisted && current()) repaint();
+			},
+			{ signal: abort.signal },
+		);
+		const stop = tracking && main ? track(win, tracking, main, current, repaint) : () => {};
+		return () => {
+			abort.abort();
+			stop();
+		};
+	}, doc);
 }
 
 if (shouldAttachIslandAutomatically()) attachIsland();

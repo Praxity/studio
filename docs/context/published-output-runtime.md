@@ -1014,14 +1014,17 @@ Guided slides, glossary, resources and pages without an outline carry none.
 counted check is answered, right or wrong, the end of `#main-content` has been on
 screen and the page has been visible for its required seconds.
 
-`island-page-progress` is planned on enhanced content pages that carry those
-facts, whether or not the page needs the navigation island; a page with no islands
-stays static. The loader starts its download outside the batch that decides
+`island-page-progress` is planned on every page that shows the course outline
+(`paintsCourseOutline`: the outline or menu toggle is on and the page is not the
+glossary), whether or not the page needs another island, so a page that would
+otherwise be static loads the island loader too. Pages that carry the facts above
+track and paint; Resources pages and single-page courses only paint. The loader starts its download outside the batch that decides
 readiness, so a slow or failed download never holds Self-check readiness, the
 deferred visit or `praxity:islands-ready`. File launches load it as an optional
 module, like the navigation island, so a browser that refuses modules from disk
-shows no marks and nothing else fails. A page with no other island stays static
-and shows no marks; adding the loader there would cost about 10 KiB gzip.
+shows no marks and nothing else fails. On a page that would otherwise be static,
+islands mode adds the page config (about 15 KB raw, 4.4 KB gzip of HTML per page)
+plus the cached loader and island files.
 
 It counts visible time only: each one-second tick adds at most 5 seconds, and
 hiding the tab adds the visible part of the current interval before the count
@@ -1055,8 +1058,9 @@ blocks or on an unseen xAPI registration. Storage that throws leaves the stored
 records as they were and raises no error. The record is display-only:
 completion, LMS reporting and saved learner state ignore it.
 
-The island also owns the outline marks. On each attach it paints
-`data-progress="started|done"` on the native outline's page and lesson rows and
+The island also owns the outline marks. On each attach, and on every restore from
+the back-forward cache, it paints `data-progress="started|done"` on the page and
+lesson rows of `.praxity-outline-fallback` (native or enhanced outline) and
 fills each row's hidden `.praxity-nav-progress-label` with ", In progress" or
 ", Done" (`progressStarted`, `progressDone`) from the page's strings. A page is done
 when its record says so, and started when it has a record, appears in the

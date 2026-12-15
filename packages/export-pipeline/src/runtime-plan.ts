@@ -200,16 +200,16 @@ export interface RuntimePlanningConfig {
 
 export type PageRole = "content" | "glossary" | "resources";
 
+export function paintsCourseOutline(nav: Partial<NavToggleValues>, pageRole: PageRole): boolean {
+	return (nav.navOutline === true || nav.navHamburgerMenu === true) && pageRole !== "glossary";
+}
+
 export function showsCourseOutline(
 	nav: Partial<NavToggleValues>,
 	totalPages: number,
 	pageRole: PageRole,
 ): boolean {
-	return (
-		(nav.navOutline === true || nav.navHamburgerMenu === true) &&
-		totalPages > 1 &&
-		pageRole === "content"
-	);
+	return paintsCourseOutline(nav, pageRole) && totalPages > 1 && pageRole === "content";
 }
 
 export function getPageNarrationSegments(
@@ -418,8 +418,9 @@ export function planPageRuntime(
 		islands.add("nav");
 	}
 	if (
-		islands.size > 0 &&
-		showsCourseOutline(pageNavToggles, config.totalPages ?? 0, pageRole) &&
+		paintsCourseOutline(pageNavToggles, pageRole) &&
+		(config.totalPages ?? 0) > 0 &&
+		!navArchetypeSuppressesNav(effectiveLayoutArchetype) &&
 		hasIslandAsset(availableIslands, "pageProgress")
 	)
 		islands.add("pageProgress");

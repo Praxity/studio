@@ -61,6 +61,7 @@ test.describe("outline progress status", () => {
 				page,
 			}) => {
 				const baseUrl = `${readTestEnv().url}/${route}`;
+				await page.clock.setFixedTime(new Date("2026-01-01T00:00:00Z"));
 				await page.goto(`${baseUrl}/index.html`);
 				await waitForHydration(page);
 				const outline = page.locator("#course-nav-sidebar");

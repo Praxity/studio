@@ -721,6 +721,47 @@ describe("page progress facts", () => {
 });
 
 describe("outline progress status", () => {
+	it("gives enhanced sidebar rows without the navigation island page IDs, marks and labels", () => {
+		const config = makeConfig({
+			navigationStyle: "sidebar",
+			navToggles: { navTopBar: false, showA11yPill: false },
+			totalPages: 2,
+			pages: ["One", "Two"].map((title, index) => ({
+				id: `plain-page-${index}`,
+				title,
+				blocks: [{ id: `text-${index}`, type: "text", data: { content: "<p>Read this.</p>" } }],
+			})),
+		});
+		const html = generateHtmlPage({
+			config,
+			page: config.pages[1],
+			index: 1,
+			currentSlug: "page-2",
+			slugList: makeSlugList(config),
+			slugMap: makeSlugMap(config),
+			islandAssets: {
+				...testIslandAssets,
+				islandFilenames: {
+					...testIslandAssets.islandFilenames,
+					pageProgress: "island-page-progress.js",
+				},
+			},
+		});
+		const doc = new JSDOM(html).window.document;
+		expect(doc.documentElement.dataset.praxityIslands).toBe("pageProgress");
+		const outline = doc.querySelector("nav.praxity-outline-fallback");
+		expect(outline?.classList.contains("praxity-native-outline")).toBe(false);
+		const rows = [...(outline?.querySelectorAll("a") ?? [])];
+		expect(rows.map((row) => row.getAttribute("data-page-id"))).toEqual([
+			"plain-page-0",
+			"plain-page-1",
+		]);
+		for (const row of rows) {
+			expect(row.querySelector(".praxity-nav-partial")).not.toBeNull();
+			expect(row.querySelector(".praxity-nav-progress-label")?.hasAttribute("hidden")).toBe(true);
+		}
+	});
+
 	for (const sourceLocale of ["en", "fr"] as const) {
 		it.each([false, true])(
 			`leaves ${sourceLocale} progress status to the page runtime for flat/nested titles: %s`,
