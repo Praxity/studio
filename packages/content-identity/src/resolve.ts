@@ -1,6 +1,6 @@
 import { buildSlugMap, pageSlug } from "@praxity/content-model";
 import { isDisplayNodeId, isIdentityNodeId, isRuntimeNodeId } from "@praxity/content-model/types";
-import { describeDocument, serializeIdentity } from "./canonical.ts";
+import { describeDocument, type LexicalProfile, serializeIdentity } from "./canonical.ts";
 import {
 	assertHash,
 	assertId,
@@ -551,12 +551,12 @@ function resolve(
 	for (const snapshot of [...input.priorSnapshots, ...(input.mergeBase ?? [])])
 		assertLegacyIdentitySnapshot(snapshot);
 	const parseSnapshot = displayIds ? parseIdentityReadSnapshot : parseIdentitySnapshot;
+	const keys = retained?.keys ?? new WeakMap<IdentityNode | CanonicalDescriptor, string>();
 	const exactKey = (node: IdentityNode | CanonicalDescriptor) => {
-		if (!retained) return identityKey(node);
-		let key = retained.keys.get(node);
+		let key = keys.get(node);
 		if (key === undefined) {
 			key = identityKey(node);
-			retained.keys.set(node, key);
+			keys.set(node, key);
 		}
 		return key;
 	};
@@ -672,6 +672,55 @@ function resolve(
 			return describeDocument(document, { readerRoles: input.readerRoles, priorSnapshots: prior });
 		});
 	const byLocation = new Map(descriptors.map((d) => [location(d.file, d.path), d]));
+	const descriptorsByFile = new Map<string, CanonicalDescriptor[]>();
+	const descriptorsByParentLoc = new Map<string, CanonicalDescriptor[]>();
+	for (const d of descriptors) {
+		let byFile = descriptorsByFile.get(d.file);
+		if (!byFile) {
+			byFile = [];
+			descriptorsByFile.set(d.file, byFile);
+		}
+		byFile.push(d);
+		if (d.parentPath !== null) {
+			const pk = location(d.file, d.parentPath);
+			let siblings = descriptorsByParentLoc.get(pk);
+			if (!siblings) {
+				siblings = [];
+				descriptorsByParentLoc.set(pk, siblings);
+			}
+			siblings.push(d);
+		}
+	}
+	for (const siblings of descriptorsByParentLoc.values())
+		siblings.sort((a, b) => a.order - b.order);
+	const oldChildrenByParent = new Map<
+		string | null,
+		[string, { node: IdentityNode; snapshot: IdentitySnapshot }][]
+	>();
+	for (const entry of old) {
+		let children = oldChildrenByParent.get(entry[1].node.parent);
+		if (!children) {
+			children = [];
+			oldChildrenByParent.set(entry[1].node.parent, children);
+		}
+		children.push(entry);
+	}
+	const oldActiveChildrenByParent = new Map<
+		string | null,
+		[string, { node: IdentityNode; snapshot: IdentitySnapshot }][]
+	>();
+	for (const [parentId, children] of oldChildrenByParent) {
+		const active = children.filter(
+			([id, e]) => !provisional.has(id) && e.node.status !== "retired" && e.node.status !== "cut",
+		);
+		if (active.length) {
+			active.sort((a, b) => siblingOrder(a[1].node, b[1].node));
+			oldActiveChildrenByParent.set(parentId, active);
+		}
+	}
+	const fileByLessonId = new Map<string, string>();
+	for (const [file, snapshot] of priorByPath) fileByLessonId.set(snapshot.lessonId, file);
+	const lexicalCache = new Map<string, LexicalProfile>();
 	const bindings = new Map<CanonicalDescriptor, string>();
 	const ordinalBindings = new Set<CanonicalDescriptor>();
 	const equalCountBindings = new Set<CanonicalDescriptor>();
@@ -683,16 +732,27 @@ function resolve(
 	const maps: IdentityMapping[] = [];
 	const unresolved: UnresolvedIdentity[] = [];
 	const bind = (descriptor: CanonicalDescriptor, id: string) => {
-		if (bindings.has(descriptor) || [...bindings.values()].includes(id))
-			fail("duplicate identity claim");
+		if (bindings.has(descriptor) || consumed.has(id)) fail("duplicate identity claim");
 		bindings.set(descriptor, id);
 		consumed.add(id);
 	};
 	const descendants = (id: string): string[] => {
 		const result = [id];
-		for (let i = 0; i < result.length; i++)
-			for (const [childId, entry] of old) if (entry.node.parent === result[i]) result.push(childId);
+		for (let i = 0; i < result.length; i++) {
+			const children = oldChildrenByParent.get(result[i]);
+			if (!children) continue;
+			for (const [childId] of children) result.push(childId);
+		}
 		return result;
+	};
+	const markFreshSubtree = (root: CanonicalDescriptor) => {
+		const queue = [root];
+		for (let i = 0; i < queue.length; i++) {
+			const node = queue[i];
+			fresh.add(node);
+			const children = descriptorsByParentLoc.get(location(node.file, node.path));
+			if (children) for (const child of children) queue.push(child);
+		}
 	};
 	const claimedOld = new Set<string>();
 	for (const operation of input.operations ?? []) {
@@ -817,8 +877,7 @@ function resolve(
 							fail("duplicate or reused fresh ID");
 						usedIds.add(map.newId);
 					}
-					fresh.add(descriptor);
-					for (const child of descriptors.filter((d) => isBelow(d, descriptor))) fresh.add(child);
+					markFreshSubtree(descriptor);
 					if (map.fate === "copied") copiedFrom.set(descriptor, map.oldId as string);
 				}
 				if (!map.newId) fail("result fate requires an ID");
@@ -863,11 +922,14 @@ function resolve(
 			}
 		}
 	}
+	const keptExplicitOldIds = new Set<string>();
+	for (const map of explicit.values())
+		if (map.fate === "kept" && map.oldId) keptExplicitOldIds.add(map.oldId);
 	const resumesCut = (node: IdentityNode) => {
+		if (!keptExplicitOldIds.size) return false;
 		let parent = node.parent;
 		while (parent) {
-			if ([...explicit.values()].some((map) => map.oldId === parent && map.fate === "kept"))
-				return true;
+			if (keptExplicitOldIds.has(parent)) return true;
 			parent = old.get(parent)?.node.parent ?? null;
 		}
 		return false;
@@ -901,8 +963,7 @@ function resolve(
 		const sourceHash = hash((documents.get(root.file) as ParsedDocument).tree.stream.source);
 		if (![...priorByPath].some(([file, s]) => documents.has(file) && s.sourceHash === sourceHash))
 			continue;
-		fresh.add(root);
-		for (const child of descriptors.filter((d) => isBelow(d, root))) fresh.add(child);
+		markFreshSubtree(root);
 	}
 	const renameDonors = bucket(
 		[...priorByPath].filter(
@@ -966,12 +1027,20 @@ function resolve(
 			const id = bindings.get(roots[index]);
 			if (id) boundEvidence.set(d, id);
 		}
-		for (const [d, id] of matchSimilar(priorEvidence, evidence, boundEvidence, "lesson"))
+		for (const [d, id] of matchSimilar(
+			priorEvidence,
+			evidence,
+			boundEvidence,
+			"lesson",
+			undefined,
+			lexicalCache,
+		))
 			bind(roots[evidence.indexOf(d)], id);
 	}
 	for (const root of descriptors.filter((d) => d.kind === "lesson" && bindings.has(d))) {
 		if (retained && unchanged.has(root.file)) {
-			for (const d of descriptors.filter((d) => d.file === root.file && !bindings.has(d))) {
+			for (const d of descriptorsByFile.get(root.file) ?? []) {
+				if (bindings.has(d)) continue;
 				const id = retained.bindings.get(location(d.file, d.path));
 				if (!id) fail("retained source mapping missing");
 				bind(d, id);
@@ -984,23 +1053,30 @@ function resolve(
 			snapshot.sourceHash !== hash((documents.get(root.file) as ParsedDocument).tree.stream.source)
 		)
 			continue;
-		const children = descriptors.filter((d) => d.file === root.file);
+		const children = descriptorsByFile.get(root.file) ?? [];
 		if (children.some((d) => !d.valid || fresh.has(d))) continue;
-		if (
-			Object.values(snapshot.nodes).filter((n) => n.status === "active").length !== children.length
-		)
-			continue;
+		const activeByParent = new Map<string | null, [string, IdentityNode][]>();
+		let activeCount = 0;
+		for (const [id, n] of Object.entries(snapshot.nodes)) {
+			if (n.status !== "active") continue;
+			activeCount++;
+			let list = activeByParent.get(n.parent);
+			if (!list) {
+				list = [];
+				activeByParent.set(n.parent, list);
+			}
+			list.push([id, n]);
+		}
+		if (activeCount !== children.length) continue;
 		for (const d of children) {
 			if (bindings.has(d) || d.parentPath === null) continue;
 			const owner = bindings.get(
 				byLocation.get(location(d.file, d.parentPath)) as CanonicalDescriptor,
 			);
-			const candidates = Object.entries(snapshot.nodes).filter(
+			const candidates = (activeByParent.get(owner ?? null) ?? []).filter(
 				([id, n]) =>
 					!consumed.has(id) &&
 					!terminal.has(id) &&
-					n.status === "active" &&
-					n.parent === owner &&
 					n.order === d.order &&
 					exactKey(n) === exactKey(d),
 			);
@@ -1033,27 +1109,44 @@ function resolve(
 					progress = true;
 					continue;
 				}
-				for (const d of next) {
-					if (bindings.has(d) || !d.parentPath) continue;
-					const owner = bindings.get(
-						byLocation.get(location(d.file, d.parentPath)) as CanonicalDescriptor,
-					);
+				if (!previous.length) continue;
+				const previousByParent = new Map<
+					string | null,
+					[string, { node: IdentityNode; snapshot: IdentitySnapshot }][]
+				>();
+				for (const entry of previous) {
+					let list = previousByParent.get(entry[1].node.parent);
+					if (!list) {
+						list = [];
+						previousByParent.set(entry[1].node.parent, list);
+					}
+					list.push(entry);
+				}
+				const nextByParent = new Map<string, CanonicalDescriptor[]>();
+				for (const n of next) {
+					if (!n.parentPath) continue;
+					const pk = location(n.file, n.parentPath);
+					let list = nextByParent.get(pk);
+					if (!list) {
+						list = [];
+						nextByParent.set(pk, list);
+					}
+					list.push(n);
+				}
+				for (const [pk, ownedAll] of nextByParent) {
+					const ownerDescriptor = byLocation.get(pk);
+					const owner = ownerDescriptor ? bindings.get(ownerDescriptor) : undefined;
 					if (!owner) continue;
-					const ownedOld = previous.filter(
-						([id, entry]) => !consumed.has(id) && entry.node.parent === owner,
-					);
-					const ownedNew = next.filter(
-						(n) =>
-							!bindings.has(n) &&
-							n.file === d.file &&
-							serializeIdentity(n.parentPath) === serializeIdentity(d.parentPath),
-					);
+					const ownedNew = ownedAll.filter((n) => !bindings.has(n));
+					if (!ownedNew.length) continue;
+					const ownedOld = (previousByParent.get(owner) ?? []).filter(([id]) => !consumed.has(id));
+					const sample = ownedNew[0];
 					if (ownedOld.length === 1 && ownedNew.length === 1) {
-						bind(d, ownedOld[0][0]);
-						if (d.kind === "block" || d.kind === "part") equalCountBindings.add(d);
+						bind(sample, ownedOld[0][0]);
+						if (sample.kind === "block" || sample.kind === "part") equalCountBindings.add(sample);
 						progress = true;
 					} else if (
-						(d.kind === "block" || d.kind === "part") &&
+						(sample.kind === "block" || sample.kind === "part") &&
 						ownedOld.length > 1 &&
 						ownedOld.length === ownedNew.length
 					) {
@@ -1065,9 +1158,9 @@ function resolve(
 						)
 							continue;
 						ownedNew.sort((a, b) => a.span.start - b.span.start || a.order - b.order);
-						ownedNew.forEach((next, i) => {
-							bind(next, ownedOld[i][0]);
-							equalCountBindings.add(next);
+						ownedNew.forEach((item, i) => {
+							bind(item, ownedOld[i][0]);
+							equalCountBindings.add(item);
 						});
 						progress = true;
 					}
@@ -1075,24 +1168,13 @@ function resolve(
 			}
 			for (const [ownerDescriptor, ownerId] of bindings) {
 				if (unchanged.has(ownerDescriptor.file)) continue;
-				const children = descriptors
-					.filter(
-						(d) =>
-							d.file === ownerDescriptor.file &&
-							serializeIdentity(d.parentPath) === serializeIdentity(ownerDescriptor.path),
-					)
-					.sort((a, b) => a.order - b.order);
-				const previous = [...old]
-					.filter(
-						([id, e]) =>
-							!provisional.has(id) &&
-							e.node.parent === ownerId &&
-							e.node.status !== "retired" &&
-							e.node.status !== "cut",
-					)
-					.sort((a, b) => siblingOrder(a[1].node, b[1].node));
+				const children = descriptorsByParentLoc.get(
+					location(ownerDescriptor.file, ownerDescriptor.path),
+				);
+				if (!children?.length || children.every((d) => bindings.has(d))) continue;
+				const previous = oldActiveChildrenByParent.get(ownerId);
 				if (
-					!children.length ||
+					!previous ||
 					children.length !== previous.length ||
 					competingOrders(previous.map(([, entry]) => entry.node)) ||
 					children.some((d, i) => exactKey(d) !== exactKey(previous[i][1].node))
@@ -1125,7 +1207,7 @@ function resolve(
 			const previous = matchableOld().map(([id, entry]) => ({
 				id,
 				node: entry.node,
-				file: [...priorByPath].find(([, s]) => s.lessonId === entry.snapshot.lessonId)?.[0] ?? "",
+				file: fileByLessonId.get(entry.snapshot.lessonId) ?? "",
 			}));
 			const matches = matchSimilar(
 				previous,
@@ -1133,6 +1215,7 @@ function resolve(
 				bindings,
 				kind,
 				targets,
+				lexicalCache,
 			);
 			for (const [descriptor, id] of matches) bind(descriptor, id);
 			if (matches.length) matchExact();
@@ -1379,7 +1462,26 @@ function resolve(
 		bind(d, reusable?.[0] ?? allocate());
 	}
 	const snapshots: IdentitySnapshot[] = [];
+	const snapshotsByLessonId = new Map<string, IdentitySnapshot>();
+	const snapshotByNodeId = new Map<string, IdentitySnapshot>();
 	const nodesById = new Map<string, IdentityNode>();
+	const absorbedByNewId = new Map<string, string[]>();
+	const mappedOldIds = new Set<string>();
+	for (const m of maps) {
+		if (m.fate === "absorbed" && m.newId && m.oldId) {
+			let list = absorbedByNewId.get(m.newId);
+			if (!list) {
+				list = [];
+				absorbedByNewId.set(m.newId, list);
+			}
+			list.push(m.oldId);
+		}
+		if (m.oldId !== null && m.fate !== "copied") mappedOldIds.add(m.oldId);
+	}
+	const pushMap = (mapping: IdentityMapping) => {
+		maps.push(mapping);
+		if (mapping.oldId !== null && mapping.fate !== "copied") mappedOldIds.add(mapping.oldId);
+	};
 	const pages = descriptors.filter((d) => d.kind === "page");
 	const reserved = [...old.values()]
 		.filter((e) => e.node.kind === "page")
@@ -1405,30 +1507,35 @@ function resolve(
 			.map((d) => ({ id: bindings.get(d) as string, title: d.label })),
 		[...reserved, ...pageSlugs.values()],
 	);
+	const lessonFileByBoundId = new Map<string, string>();
 	for (const document of input.parsedDocuments) {
 		const root = byLocation.get(location(document.path, [])) as CanonicalDescriptor;
 		const lessonId = bindings.get(root) as string;
+		lessonFileByBoundId.set(lessonId, document.path);
 		const previous = lessonSnapshots.get(lessonId);
+		const fileDescriptors = descriptorsByFile.get(document.path) ?? [];
 		if (unchanged.has(document.path) && previous) {
-			snapshots.push(structuredClone(previous));
-			for (const d of descriptors.filter((d) => d.file === document.path)) {
+			const cloned = structuredClone(previous);
+			snapshots.push(cloned);
+			snapshotsByLessonId.set(lessonId, cloned);
+			for (const id of Object.keys(cloned.nodes)) snapshotByNodeId.set(id, cloned);
+			for (const d of fileDescriptors) {
 				const id = bindings.get(d);
 				if (!id || !previous.nodes[id]) fail("retained node missing");
 				nodesById.set(id, previous.nodes[id]);
-				maps.push(unchangedMapping(id));
+				pushMap(unchangedMapping(id));
 			}
 			continue;
 		}
 		const nodes: Record<string, IdentityNode> = {};
-		for (const d of descriptors.filter((d) => d.file === document.path)) {
+		for (const d of fileDescriptors) {
 			const id = bindings.get(d) as string;
 			const original = old.get(id)?.node;
 			const map = explicit.get(d);
 			const status = pendingDescriptors.has(d) ? "pending" : "active";
 			const lineage = new Set(original?.lineage ?? []);
 			if (copiedFrom.has(d)) lineage.add(copiedFrom.get(d) as string);
-			for (const m of maps)
-				if (m.fate === "absorbed" && m.newId === id && m.oldId) lineage.add(m.oldId);
+			for (const oldId of absorbedByNewId.get(id) ?? []) lineage.add(oldId);
 			const node: IdentityNode = {
 				kind: d.kind,
 				type: d.type,
@@ -1467,7 +1574,7 @@ function resolve(
 			if (map) {
 				if (status === "pending") map.fate = "pending";
 			} else
-				maps.push({
+				pushMap({
 					oldId: copiedFrom.get(d) ?? (original ? id : null),
 					newId: id,
 					fate:
@@ -1488,30 +1595,36 @@ function resolve(
 					reason: ambiguous.has(d) ? "duplicate" : "invalid",
 				});
 		}
-		snapshots.push({
+		const snapshot: IdentitySnapshot = {
 			schema: 1,
 			courseId: course.courseId,
 			lessonId,
 			parents: previous ? [snapshotHash(previous)] : [],
 			sourceHash: hash(document.tree.stream.source),
 			nodes,
-		});
+		};
+		snapshots.push(snapshot);
+		snapshotsByLessonId.set(lessonId, snapshot);
+		for (const id of Object.keys(nodes)) snapshotByNodeId.set(id, snapshot);
 	}
+	const invalidFiles = new Set<string>();
+	for (const d of descriptors) if (!d.valid) invalidFiles.add(d.file);
+	const hasAnyInvalid = invalidFiles.size > 0;
 	for (const [id, entry] of old) {
 		if (nodesById.has(id)) continue;
-		let snapshot = snapshots.find((s) => s.lessonId === entry.snapshot.lessonId);
+		let snapshot = snapshotsByLessonId.get(entry.snapshot.lessonId);
 		if (!snapshot) {
 			snapshot = structuredClone(entry.snapshot);
 			snapshot.parents = [snapshotHash(entry.snapshot)];
 			snapshot.nodes = {};
 			snapshots.push(snapshot);
+			snapshotsByLessonId.set(snapshot.lessonId, snapshot);
 		}
 		const file =
-			[...priorByPath].find(([, s]) => s.lessonId === entry.snapshot.lessonId)?.[0] ??
-			descriptors.find((d) => d.kind === "lesson" && bindings.get(d) === entry.snapshot.lessonId)
-				?.file ??
+			fileByLessonId.get(entry.snapshot.lessonId) ??
+			lessonFileByBoundId.get(entry.snapshot.lessonId) ??
 			"";
-		const invalid = descriptors.some((d) => !d.valid && (!file || d.file === file));
+		const invalid = !file ? hasAnyInvalid : invalidFiles.has(file);
 		const status =
 			terminal.get(id) ??
 			(provisional.has(id)
@@ -1524,11 +1637,12 @@ function resolve(
 		const node = { ...structuredClone(entry.node), status };
 		snapshot.nodes[id] = node;
 		nodesById.set(id, node);
+		snapshotByNodeId.set(id, snapshot);
 		if (
 			(status !== entry.node.status || (status !== "retired" && status !== "cut")) &&
-			!maps.some((m) => m.oldId === id && m.fate !== "copied")
+			!mappedOldIds.has(id)
 		)
-			maps.push({
+			pushMap({
 				oldId: id,
 				newId: status === "pending" ? id : null,
 				fate: status === "pending" ? "pending" : status === "cut" ? "cut" : "retired",
@@ -1545,9 +1659,10 @@ function resolve(
 	for (const snapshot of snapshots) {
 		for (const [id, node] of Object.entries(snapshot.nodes)) {
 			if (node.parent && !snapshot.nodes[node.parent]) {
-				const owner = snapshots.find((s) => s.nodes[node.parent as string]);
+				const owner = snapshotByNodeId.get(node.parent);
 				if (!owner) fail("resolved parent missing");
 				owner.nodes[id] = node;
+				snapshotByNodeId.set(id, owner);
 				delete snapshot.nodes[id];
 			}
 		}
@@ -1559,8 +1674,11 @@ function resolve(
 			previous &&
 			previous.sourceHash === snapshot.sourceHash &&
 			serializeIdentity(previous.nodes) === serializeIdentity(snapshot.nodes)
-		)
-			snapshots[index] = structuredClone(previous);
+		) {
+			const cloned = structuredClone(previous);
+			snapshots[index] = cloned;
+			snapshotsByLessonId.set(cloned.lessonId, cloned);
+		}
 	}
 	const finalRecords = new Map(
 		snapshots.map((snapshot) => {
@@ -1571,8 +1689,8 @@ function resolve(
 	const heads = input.parsedDocuments.map((document) => {
 		const lessonId = bindings.get(
 			byLocation.get(location(document.path, [])) as CanonicalDescriptor,
-		);
-		const snapshot = snapshots.find((s) => s.lessonId === lessonId) as IdentitySnapshot;
+		) as string;
+		const snapshot = snapshotsByLessonId.get(lessonId) as IdentitySnapshot;
 		const record = finalRecords.get(snapshot);
 		if (!record) fail("head snapshot hash unavailable");
 		return { schema: 1 as const, path: document.path, head: record.hash };

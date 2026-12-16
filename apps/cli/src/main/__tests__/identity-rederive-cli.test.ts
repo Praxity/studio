@@ -335,3 +335,36 @@ describe.each([
 		}
 	});
 });
+
+describe("unchanged rederive stability", () => {
+	it("does not grow the identity store when nothing has changed and preserves untouched lesson heads", async () => {
+		const root = await fixture("# First\n\nOriginal paragraph.\n");
+		const initialStore = await loadIdentityStore(root);
+		const untouchedBefore = initialStore.heads.find((head) => head.path === "second.prax");
+		const snapshotsBeforeEdit = await readdir(join(root, ".praxity/identity/snapshots"));
+		expect(snapshotsBeforeEdit).toHaveLength(2);
+
+		await writeFile(join(root, "first.prax"), "# First\n\nCompletely replaced block.\n");
+		const firstRederive = await init(root, "en", "--rederive", "--confirm-unpublished");
+		expect(firstRederive.exitCode, firstRederive.stderr).toBe(0);
+		expect(JSON.parse(firstRederive.stdout).changed).toBe(true);
+
+		const afterFirstStore = await loadIdentityStore(root);
+		const untouchedAfter = afterFirstStore.heads.find((head) => head.path === "second.prax");
+		expect(untouchedAfter).toEqual(untouchedBefore);
+		const snapshotsAfterFirst = await readdir(join(root, ".praxity/identity/snapshots"));
+		expect(snapshotsAfterFirst).toHaveLength(3);
+
+		const bytesBeforeNoop = await identityBytes(root);
+		const secondRederive = await init(root, "en", "--rederive", "--confirm-unpublished");
+		expect(secondRederive.exitCode, secondRederive.stderr).toBe(0);
+		expect(JSON.parse(secondRederive.stdout)).toMatchObject({
+			ok: true,
+			changed: false,
+			added: [],
+			retired: [],
+		});
+		expect(await readdir(join(root, ".praxity/identity/snapshots"))).toEqual(snapshotsAfterFirst);
+		expect(await identityBytes(root)).toEqual(bytesBeforeNoop);
+	});
+});

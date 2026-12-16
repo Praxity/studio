@@ -167,6 +167,19 @@ export function describeDocument(
 	options: { readerRoles?: boolean; priorSnapshots?: readonly IdentitySnapshot[] } = {},
 ): CanonicalDescriptor[] {
 	const output: CanonicalDescriptor[] = [];
+	const outputByPath = new Map<string, CanonicalDescriptor>();
+	const maxOrderByParent = new Map<string, number>();
+	const blanks: CanonicalDescriptor[] = [];
+	const recordDescriptor = (descriptor: CanonicalDescriptor) => {
+		output.push(descriptor);
+		outputByPath.set(descriptor.path.join("/"), descriptor);
+		if (descriptor.parentPath !== null) {
+			const key = descriptor.parentPath.join("/");
+			const current = maxOrderByParent.get(key) ?? -1;
+			if (descriptor.order > current) maxOrderByParent.set(key, descriptor.order);
+		}
+		if (descriptor.type === "blank") blanks.push(descriptor);
+	};
 	const paths = new Map<Readonly<TreeNode>, number[]>();
 	type SemanticSubtree = {
 		parent?: TreeNode;
@@ -205,7 +218,7 @@ export function describeDocument(
 							: {}),
 					})
 				: revisionContent;
-		output.push({
+		recordDescriptor({
 			file: document.path,
 			path,
 			parentPath,
@@ -255,7 +268,7 @@ export function describeDocument(
 								kind: "blank",
 								answers: parseFillBlankContent(part.text, style),
 							});
-							output.push({
+							recordDescriptor({
 								file: document.path,
 								path: [...path, index],
 								parentPath: path,
@@ -315,17 +328,14 @@ export function describeDocument(
 		for (const { node, role, id } of roles) {
 			const readerOwnerPath = paths.get(node) ?? [];
 			const ownerPath = node.kind === "frontmatter" ? [] : readerOwnerPath;
-			const owner = output.find(
-				(descriptor) => serializeIdentity(descriptor.path) === serializeIdentity(ownerPath),
-			);
+			const ownerKey = ownerPath.join("/");
+			const owner = outputByPath.get(ownerKey);
 			if (!owner) throw new Error("Identity: reader role owner missing");
 			if (role.startsWith("blank:")) {
-				const blank = output
+				const blank = blanks
 					.filter(
 						(descriptor) =>
-							descriptor.type === "blank" &&
-							descriptor.span.start >= node.span.start &&
-							descriptor.span.end <= node.span.end,
+							descriptor.span.start >= node.span.start && descriptor.span.end <= node.span.end,
 					)
 					.sort((a, b) => a.span.start - b.span.start)[Number(role.slice(6))];
 				if (!blank) throw new Error("Identity: reader blank descriptor missing");
@@ -346,17 +356,8 @@ export function describeDocument(
 								: { role };
 			const canonical = serializeIdentity({ type, content });
 			const range = adapted.nodes.get(id)?.range ?? node.span;
-			const index =
-				Math.max(
-					node.children.length - 1,
-					...output
-						.filter(
-							(descriptor) =>
-								serializeIdentity(descriptor.parentPath) === serializeIdentity(ownerPath),
-						)
-						.map((descriptor) => descriptor.order),
-				) + 1;
-			output.push({
+			const index = Math.max(node.children.length - 1, maxOrderByParent.get(ownerKey) ?? -1) + 1;
+			recordDescriptor({
 				file: document.path,
 				path: [...ownerPath, index],
 				parentPath: [...ownerPath],
@@ -376,32 +377,66 @@ export function describeDocument(
 	}
 	return output;
 }
+export interface LexicalProfile {
+	normalized: string;
+	tokens: string[];
+	tokenCounts: Map<string, number>;
+	trigrams?: { counts: Map<string, number>; length: number };
+}
 export const lexicalTokens = (text: string): string[] =>
 	normalizeText(text)
 		.toLowerCase()
 		.match(/[\p{L}\p{N}]+/gu) ?? [];
-function dice(a: string[], b: string[]): number {
-	if (a.length + b.length === 0) return 1;
+export function lexicalProfile(text: string): LexicalProfile {
+	const normalized = normalizeText(text).toLowerCase();
+	const tokens = normalized.match(/[\p{L}\p{N}]+/gu) ?? [];
+	const tokenCounts = new Map<string, number>();
+	for (const token of tokens) tokenCounts.set(token, (tokenCounts.get(token) ?? 0) + 1);
+	return { normalized, tokens, tokenCounts };
+}
+export function lexicalTrigrams(profile: LexicalProfile): {
+	counts: Map<string, number>;
+	length: number;
+} {
+	if (profile.trigrams) return profile.trigrams;
+	const chars = Array.from(profile.normalized);
 	const counts = new Map<string, number>();
-	for (const value of a) counts.set(value, (counts.get(value) ?? 0) + 1);
-	let shared = 0;
-	for (const value of b) {
-		const count = counts.get(value) ?? 0;
-		if (count) {
-			shared++;
-			counts.set(value, count - 1);
-		}
+	if (chars.length < 3) {
+		counts.set(profile.normalized, 1);
+		profile.trigrams = { counts, length: 1 };
+		return profile.trigrams;
 	}
-	return (2 * shared) / (a.length + b.length);
+	const length = chars.length - 2;
+	for (let i = 0; i < length; i++) {
+		const gram = chars[i] + chars[i + 1] + chars[i + 2];
+		counts.set(gram, (counts.get(gram) ?? 0) + 1);
+	}
+	profile.trigrams = { counts, length };
+	return profile.trigrams;
+}
+export function diceCounts(
+	a: ReadonlyMap<string, number>,
+	aLen: number,
+	b: ReadonlyMap<string, number>,
+	bLen: number,
+): number {
+	if (aLen + bLen === 0) return 1;
+	const [small, large] = a.size <= b.size ? [a, b] : [b, a];
+	let shared = 0;
+	for (const [value, count] of small) {
+		const other = large.get(value);
+		if (other !== undefined) shared += count < other ? count : other;
+	}
+	return (2 * shared) / (aLen + bLen);
+}
+export function lexicalProfileScore(a: LexicalProfile, b: LexicalProfile): number {
+	const aTrigrams = lexicalTrigrams(a);
+	const bTrigrams = lexicalTrigrams(b);
+	return (
+		0.5 * diceCounts(a.tokenCounts, a.tokens.length, b.tokenCounts, b.tokens.length) +
+		0.5 * diceCounts(aTrigrams.counts, aTrigrams.length, bTrigrams.counts, bTrigrams.length)
+	);
 }
 export function lexicalScore(a: string, b: string): number {
-	const x = normalizeText(a).toLowerCase();
-	const y = normalizeText(b).toLowerCase();
-	const trigrams = (text: string) => {
-		const chars = Array.from(text);
-		return chars.length < 3
-			? [text]
-			: chars.slice(0, -2).map((_, i) => chars.slice(i, i + 3).join(""));
-	};
-	return 0.5 * dice(lexicalTokens(x), lexicalTokens(y)) + 0.5 * dice(trigrams(x), trigrams(y));
+	return lexicalProfileScore(lexicalProfile(a), lexicalProfile(b));
 }
