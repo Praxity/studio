@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectForcedEmulationInert, forcedPalette } from "../focus-assertions";
 import { STEPS_LESSONS } from "./fixtures/steps-layout-fixture";
 import { readTestEnv, seedPageProgress, waitForHydration } from "./helpers";
+import { applyTextSpacing } from "./layout-overrides";
 
 const route = () => `${readTestEnv().url}/steps-layout`;
 
@@ -491,6 +492,37 @@ test.describe("folded steps outline at 1280x800", () => {
 		expect(geometry.loaded).toEqual([44, 44]);
 		expect(geometry.first).toEqual(geometry.loaded);
 	});
+});
+
+test("the outline header never covers the focused link in a short window", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 800 });
+	await open(page, "short-page");
+	await applyTextSpacing(page);
+	const header = page.locator(".praxity-native-sidebar-header");
+	await header.locator(".praxity-sidebar-title").evaluate((title) => {
+		title.textContent = "Preparing and running a community meeting with several partner groups";
+	});
+	await expect(header).toHaveCSS("position", "sticky");
+	await page.setViewportSize({ width: 320, height: 256 });
+	await page.locator("#praxity-page-nav [data-nav-menu-toggle]").click();
+	const current = page.locator('#course-nav-sidebar a[aria-current="page"]');
+	await expect(current).toBeFocused();
+	await expect
+		.poll(() =>
+			current.evaluate((link) => {
+				const { left, right, top, bottom } = link.getBoundingClientRect();
+				return [
+					[left + 2, top + 2],
+					[right - 2, top + 2],
+					[left + 2, bottom - 2],
+					[right - 2, bottom - 2],
+				].every(([x, y]) => link.contains(document.elementFromPoint(x, y)));
+			}),
+		)
+		.toBe(true);
+	const close = page.locator("[data-nav-menu-close]");
+	await close.focus();
+	await expect(close).toBeInViewport({ ratio: 1 });
 });
 
 test("the outline sits beside the page from 1024 pixels and opens as a panel below", async ({

@@ -461,7 +461,8 @@ html.praxity-js[data-praxity-reduced-motion] .praxity-layout-steps #praxity-page
 }
 
 @media (max-height: 30rem) {
-	html.praxity-js .praxity-layout-steps #praxity-page-nav {
+	html.praxity-js .praxity-layout-steps #praxity-page-nav,
+	html.praxity-js .praxity-native-sidebar-header {
 		position: static;
 	}
 
