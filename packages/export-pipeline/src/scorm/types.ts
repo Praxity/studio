@@ -49,6 +49,7 @@ export interface SCORMRuntime {
 	getLearnerIdentity?(): { learnerId: string; attemptId?: string; newAttempt?: boolean } | null;
 	setBlockStatePolicy?(policy: Readonly<Record<string, "device" | "lms">>): void;
 	hasPersistentStorage?(): boolean;
+	getViewOnlyMemory?(): Map<string, string> | undefined;
 	getBlockState?(blockId: string): LearnerStateValue | undefined;
 	setBlockState?(blockId: string, value: LearnerStateValue): boolean;
 	setCommitPreparation?(prepare: () => void): void;

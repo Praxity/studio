@@ -2092,7 +2092,8 @@ export function PreviewAssessmentBlock({
 		}
 
 		const nextAttempt = attemptCount + 1;
-		if (journal) setJournalSavedAt(new Date().toISOString());
+		if (journal && !(receipt?.status === "saved" && receipt.destination === "memory"))
+			setJournalSavedAt(new Date().toISOString());
 		if (assessmentType === "choice") setReviewedChoiceIds(new Set(savedAnswer as string[]));
 		for (let element = cardRef.current?.parentElement; element; element = element.parentElement) {
 			if (element.scrollHeight <= element.clientHeight && element !== document.scrollingElement)

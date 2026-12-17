@@ -443,7 +443,11 @@ for (const format of ["scorm12", "scorm2004"] as const) {
 				expect(await frame.evaluate(() => Date.now())).toBe(start + 602_349);
 				expect(await frame.evaluate(() => window.__praxityRuntime?.commit?.())).toBe(true);
 				const relaunched = await snapshot(page);
-				expect(relaunched.saved[timeKey]).toBe(format === "scorm12" ? "0000:00:02.34" : "PT2.34S");
+				const viewOnly = format === "scorm2004" && mode === "guided";
+				expect(relaunched.saved[timeKey]).toBe(
+					format === "scorm12" ? "0000:00:02.34" : viewOnly ? "PT1M13.45S" : "PT2.34S",
+				);
+				if (viewOnly) expect(relaunched.saved).toEqual(continued.saved);
 				expect(count(relaunched, "initialize")).toBe(2);
 				expect(
 					relaunched.calls.some(
@@ -549,4 +553,89 @@ for (const format of ["scorm12", "scorm2004"] as const) {
 			await harness.cleanup();
 		}
 	});
+}
+
+for (const mode of ["pages", "guided"] as const) {
+	for (const launch of ["review", "browse"] as const) {
+		test(`scorm2004 ${mode}: a ${launch} launch shows its notice and leaves the finished record alone`, async ({
+			page,
+		}, testInfo) => {
+			test.setTimeout(45_000);
+			const harness = await createLifecycleHarness(
+				packages.get(`${mode}-scorm2004`) as Buffer,
+				"scorm2004",
+			);
+			try {
+				await page.goto(harness.url);
+				await ready(page);
+				await page.getByRole("button", { name: "Return to LMS" }).click();
+				await page.frame({ url: /away/ })?.waitForLoadState();
+				const finished = await snapshot(page);
+				await page.evaluate(
+					(value) =>
+						(
+							window as unknown as { lifecycle: { reopenForReview: (mode: string) => void } }
+						).lifecycle.reopenForReview(value),
+					launch,
+				);
+				let frame = await ready(page);
+				const notice = () => frame.locator("[data-course-review-notice]");
+				const expectNotice = async (name: string) => {
+					await expect(notice()).toHaveText(
+						"You're reviewing this course. Your answers aren't being recorded.",
+					);
+					await expect(notice()).toBeInViewport({ ratio: 1 });
+					for (const width of [1280, 320]) {
+						await page.setViewportSize({ width, height: 720 });
+						await expect(notice()).toBeInViewport({ ratio: 1 });
+						expect(
+							await frame.evaluate(() => {
+								const notice = document.querySelector("[data-course-review-notice]");
+								const box = notice?.getBoundingClientRect();
+								if (!notice || !box) return false;
+								return [box.left + 1, box.left + box.width / 2].every((x) =>
+									[box.top + 1, box.bottom - 1].every((y) =>
+										notice.contains(document.elementFromPoint(x, y)),
+									),
+								);
+							}),
+						).toBe(true);
+						await page.screenshot({ path: testInfo.outputPath(`${name}-${width}.png`) });
+					}
+					await page.setViewportSize({ width: 1280, height: 720 });
+				};
+				await expectNotice("first");
+				if (mode === "pages") {
+					for (const slug of ["two", "three"]) {
+						await nativeLink(frame, `${slug}.html`);
+						await frame.waitForURL(`**/${slug}.html`);
+						frame = await ready(page);
+						await expectNotice(slug);
+					}
+					await expect(frame.locator("#praxity-completion-heading")).toHaveText("End of course");
+					await nativeLink(frame, "one.html");
+					await frame.waitForURL("**/one.html");
+					frame = await ready(page);
+					await finishButton(frame);
+					await expect.poll(async () => (await snapshot(page)).state).toBe("closed");
+				} else {
+					await frame.locator("#deck-next").click();
+					await expect(frame.locator('[data-deck-slide="page-2"]')).toBeVisible();
+					await expectNotice("second");
+					await page.getByRole("button", { name: "Return to LMS" }).click();
+					await frame.waitForURL("**/away.html");
+				}
+				const reviewed = await snapshot(page);
+				expect(count(reviewed, "initialize")).toBe(1);
+				expect(count(reviewed, "terminate")).toBe(mode === "pages" ? 1 : 0);
+				expect(count(reviewed, "set")).toBe(0);
+				expect(count(reviewed, "commit")).toBe(0);
+				expect(finished.saved["cmi.location"]).toBeTruthy();
+				if (mode === "guided") expect(reviewed.saved).toEqual(finished.saved);
+			} finally {
+				await page.close();
+				await harness.cleanup();
+			}
+		});
+	}
 }

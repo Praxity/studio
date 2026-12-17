@@ -85,6 +85,7 @@ Saved member and group evidence uses the same short signature in every format.
 - `cmi.objectives.N.*` — objective tracking
 
 ### SCORM 2004
+- `cmi.mode`, `cmi.credit`: read at launch to decide whether a course without a pass mark opens view-only
 - `cmi.completion_status` — completion state
 - `cmi.success_status` — pass/fail
 - `cmi.score.raw/min/max/scaled` — scoring with scaled [-1, 1]
@@ -202,7 +203,8 @@ section 3.4.4, core session_time and total_time, and the
 [SCORM 2004 4th Edition RTE](https://lms.technology/for/scorm/2004/4th_edition/standards/SCORM_2004_4ED_v1_1_RTE_20090814.pdf),
 sections 4.1.1.7, 4.2.21 and 4.2.25, define these formats and accumulation rules.
 The LMS uses the last cumulative value for the session, so intermediate writes
-must not send per-document deltas.
+must not send per-document deltas. A [view-only launch](#view-only-reopening-in-scorm-2004)
+writes no session time.
 
 ## Exit and resume
 
@@ -233,6 +235,47 @@ It transports these existing owners without changing the API-identity record.
 The initialization fallback accepts SCORM 2004 error 103. SCORM 1.2 error 101 is a general exception,
 so accepting it also requires a successful read of `cmi.core.lesson_status`.
 
+### View-only reopening in SCORM 2004
+
+A SCORM 2004 course without a pass mark opens view-only when any of these is true
+at launch:
+
+- `cmi.mode` is `review` or `browse`.
+- `cmi.credit` is `no-credit`.
+- `cmi.completion_status` is already `completed`.
+
+The runtime decides once per LMS launch, after Initialize and before its first write
+or any device cleanup. The launch record carries the decision to later documents. A
+launch that reaches `completed` partway stays a normal launch, so later answers, time
+and exit still save. A new Initialize decides again.
+
+A view-only launch sends no SetValue and no Commit, including on unload and authored
+Finish. Authored Finish still calls `Terminate` once. Navigation, answers and retries
+work from page memory until the launch ends. Suspend data supplied at launch is
+read and shown, never written back. Private self-checks show what the device already
+holds, then keep changes in the same page memory. The attempt identity, the saved
+private answers and the page progress record on the device stay unchanged. Display and
+accessibility preferences still save.
+
+Each content page shows one notice, in English or French, that this is a review and
+that answers aren't being recorded. Save confirmations, storage notices and truncation
+notices don't appear. The end page says "End of course", because completion reads as
+`unknown`.
+
+Courses with a pass mark, including legacy `completionMethod: "quiz"`, don't open
+view-only. SCORM 1.2, xAPI, HTML exports and local preview are unchanged.
+
+Packages without a pass mark declare `completionSetByContent="true"` in the item's
+`imsss:deliveryControls`. Otherwise a sequencing LMS marks the activity complete when
+a view-only launch ends without reporting a status. `objectiveSetByContent` is left
+out, because it would change the success status these courses get. Existing packages
+need a new export to receive this policy.
+
+References: SCORM 2004 4th Edition RTE sections 4.2.4, 4.2.6 and 4.2.16, and SCORM 2004
+4th Edition Sequencing and Navigation section 3.13.2 and End Attempt Process UP.4.
+Regression coverage: `scorm-finish-host.test.ts`, `manifest.test.ts`,
+`adl-conformance.test.ts` and the local LMS browser fixture in `tests/scorm-local/`.
+
 ### Explicit finish policy for 0.3.0
 
 The owner decided that content terminates communication only on explicit finish.
@@ -251,7 +294,7 @@ termination is attempted, all adapters in that launch stop LMS
 calls and cannot initialize again, even when the LMS rejects termination. Retained
 adapters keep their closed record when index starts another launch.
 
-Every `pagehide` and `beforeunload` commits only. Internal links, utility visits,
+Except in a view-only launch, every `pagehide` and `beforeunload` commits only. Internal links, utility visits,
 history, reload, forms, redirects, auxiliary windows and frame removal never
 authorize termination. The runtime does not infer departures from browser
 navigation APIs, link intent, frame connectivity or parent lifecycle events.
@@ -274,7 +317,8 @@ sections 3.1.3, 3.1.6 and 3.3.2.1, and the
 sections 3.3.2.1 and 3.3.2.2. These are archived ADL specifications. ADL remains
 the authority; the archive and SCORM Cloud do not supply normative requirements.
 
-SCORM adapters write the exit state before each commit and explicit termination. Unfinished
+Except in a view-only launch, SCORM adapters write the exit state before each commit and
+explicit termination. Unfinished
 attempts use `suspend`, allowing the LMS to return `entry=resume` on the next launch and
 preserve the bookmark and answer state. Completed attempts use the version's normal exit
 value: an empty string in SCORM 1.2 and `normal` in SCORM 2004. SCORM 1.2 also treats

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Records existing behaviour without changing executable code.
+Accepted. Records existing behaviour without changing executable code. The view-only decision below, added on 2026-12-17, is new behaviour.
 
 ## Context
 
@@ -65,6 +65,14 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 - String() guards against LMS implementations that return numbers. Governed code: `packages/export-pipeline/src/scorm/api/scorm12.ts`, `throwIfError`.
 
   Evidence: the code comment this replaced (commit bed54f6); not independently verified.
+
+- A finished SCORM 2004 course without a pass mark reopens view-only. An LMS can reopen a finished attempt with no saved data and still accept writes, so an ordinary launch would replace the finished record. Decide once per LMS launch, before the first write and before device cleanup: `cmi.mode` is `review` or `browse`, `cmi.credit` is `no-credit`, or `cmi.completion_status` is already `completed`. Keep the decision, true or false, on the shared launch record, so a launch that completes partway keeps saving. Every `cmi.*` write passes through `setLmsValue`, which holds it in page memory during a view-only launch. Commit is skipped. Terminate still runs once on authored Finish. Private self-check state reads the device record and writes to the same page memory, so that text is on the launch record until the launch ends. Page progress is not recorded. Courses with a pass mark, including `completionMethod: "quiz"`, keep their existing behaviour, because a view-only reopening could lose graded answers there. Governed code: `packages/export-pipeline/src/scorm/api/scorm2004.ts`, `decideViewOnly`; `packages/export-pipeline/template/src/hosts/scorm2004.ts`, `createScorm2004Runtime`.
+
+  Evidence: SCORM 2004 4th Edition RTE sections 4.2.4, 4.2.6 and 4.2.16; owner decision, 2026-12-16.
+
+- Declare `completionSetByContent="true"` for SCORM 2004 packages without a pass mark. Without it, a sequencing LMS marks an ended activity complete when the content reports no status, which a view-only launch never does. Leave `objectiveSetByContent` out, because it would change the success status these courses get. Governed code: `packages/export-pipeline/src/scorm/manifest.ts`, `buildScorm2004Manifest`.
+
+  Evidence: SCORM 2004 4th Edition Sequencing and Navigation section 3.13.2 and End Attempt Process UP.4.
 
 - Terminate failure leaves LMS state uncertain, so no caller may retry. Governed code: `packages/export-pipeline/src/scorm/api/scorm2004.ts`, `terminate`.
 

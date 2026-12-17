@@ -172,6 +172,29 @@ it("dates a journal only when saved, preserves its date at restore, and keeps it
 	}
 });
 
+it("keeps a journal entry without a saved date in a view-only launch", () => {
+	const { values } = installLearnerBlockState();
+	Object.assign(window.__praxityBlockState ?? {}, {
+		getSaveResult: () => ({ status: "saved", destination: "memory" }),
+	});
+	const data = {
+		assessmentType: "textResponse",
+		gradingMode: "none",
+		private: true,
+		feedback: {},
+		stem: [{ id: "stem", type: "text", data: { content: "Reflect" } }],
+		response: { type: "textResponse", inputType: "long" },
+	} as AssessmentBlockData;
+	const view = render(<PreviewAssessmentBlock blockId="review-journal" data={data} />, {
+		wrapper: Wrapper,
+	});
+	fireEvent.change(screen.getByRole("textbox"), { target: { value: "My reflection" } });
+	fireEvent.click(screen.getByRole("button", { name: /Save|Complete reflection/i }));
+	expect(values.get("review-journal")).toMatchObject({ checked: true, answer: "My reflection" });
+	expect(values.get("review-journal")).not.toHaveProperty("savedAt");
+	expect(view.container.querySelector("[data-journal-saved-date]")).toBeNull();
+});
+
 afterEach(() => {
 	cleanup();
 	delete window.__praxityBlockState;

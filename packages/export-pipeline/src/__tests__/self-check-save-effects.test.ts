@@ -10,6 +10,7 @@ import { JSDOM } from "jsdom";
 import { afterEach, expect, it, vi } from "vitest";
 import type { CourseHostConfig } from "../../template/src/hosts/course-host";
 import { createPrivateBlockStateRuntime } from "../../template/src/hosts/private-block-state";
+import { installSelfCheckControls } from "../../template/src/self-check-controls";
 import { disposeSelfCheckDocument, selfCheckRuntime } from "../../template/src/self-check-runtime";
 import { Scorm12Runtime } from "../scorm/api/scorm12";
 import { Scorm2004Runtime } from "../scorm/api/scorm2004";
@@ -160,3 +161,35 @@ it.each(
 		}
 	},
 );
+
+it.each(
+	(["en", "fr"] as const).flatMap((lang) => (["device", "lms"] as const).map((to) => [lang, to])),
+)("replaces the %s self-check %s storage text in a view-only launch", (lang, destination) => {
+	const doc = new JSDOM(
+		`<div data-self-check-id="check" lang="${lang}"><textarea id="answer"></textarea><p id="notice"></p><p data-self-check-error hidden></p></div>`,
+	).window.document;
+	vi.stubGlobal("document", doc);
+	const root = doc.querySelector("div") as HTMLElement;
+	const ticket = { revision: 1, current: () => true, call: <T>(effect: () => T) => effect() };
+	const controls = installSelfCheckControls(
+		root,
+		doc.querySelector("textarea") as HTMLTextAreaElement,
+		doc.getElementById("notice") as HTMLElement,
+		{
+			ticket: () => ticket,
+			provider: {
+				getReportingDestination: () => destination,
+				getSaveResult: () => ({ status: "saved", destination: "memory" }),
+			},
+		} as unknown as Parameters<typeof installSelfCheckControls>[3],
+	);
+	for (const pending of [true, false]) {
+		controls.saveStatus(ticket, pending);
+		expect(root.querySelector("[data-self-check-mode]")?.textContent).toBe(
+			lang === "en"
+				? "You're reviewing this course. Your answers aren't being recorded."
+				: "Vous revoyez ce cours. Vos réponses ne sont pas enregistrées.",
+		);
+		expect(root.querySelector("[data-self-check-save]")?.textContent).toBe("");
+	}
+});
