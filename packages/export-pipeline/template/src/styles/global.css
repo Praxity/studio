@@ -645,6 +645,7 @@ summary:focus-visible,
 }
 
 .praxity-resume-summary {
+	min-height: 1lh;
 	margin-block-end: var(--space-3);
 }
 

@@ -290,6 +290,7 @@ describe("SCORM 2004 view-only launch", () => {
 		expect(first.runtime.commit()).toBe(true);
 		unload(first.dom);
 
+		unload(lms.page("glossary", "two").dom);
 		const second = lms.page("content", "two");
 		expect(second.state.get("check")).toBe("first answer");
 		expect(second.runtime.getVisitedPages()).toEqual(["one", "two"]);

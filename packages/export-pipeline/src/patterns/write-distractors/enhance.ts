@@ -177,8 +177,9 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 			};
 			const projectScope = () => {
 				const captured = lifetime;
-				const { pending, identified } = privatePracticeState(captured?.provider, blockId);
+				const { pending, identified, viewOnly } = privatePracticeState(captured?.provider, blockId);
 				if (!activeLifetime(captured)) return false;
+				destination.hidden = viewOnly;
 				destination.textContent = pending
 					? host.practiceDeviceMode
 					: `${host.practiceDeviceMode} ${identified ? host.practiceIdentifiedScope : host.practiceSharedDeviceScope}`;

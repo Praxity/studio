@@ -252,15 +252,22 @@ and exit still save. A new Initialize decides again.
 A view-only launch sends no SetValue and no Commit, including on unload and authored
 Finish. Authored Finish still calls `Terminate` once. Navigation, answers and retries
 work from page memory until the launch ends. Suspend data supplied at launch is
-read and shown, never written back. Private self-checks show what the device already
-holds, then keep changes in the same page memory. The attempt identity, the saved
+read and shown, never written back. If that data includes the attempt ID, private
+self-checks show what the device already holds. Otherwise they open blank, as they do
+when Moodle reopens an attempt that ended normally. Either way, changes stay in page memory. The attempt identity, the saved
 private answers and the page progress record on the device stay unchanged. Display and
 accessibility preferences still save.
 
 Each content page shows one notice, in English or French, that this is a review and
 that answers aren't being recorded. Save confirmations, storage notices and truncation
 notices don't appear. The end page says "End of course", because completion reads as
-`unknown`.
+`unknown`, and a Guided lesson ends with "End of" and its title instead of "You've finished".
+
+Two limits are accepted. Without required knowledge checks, opening the last page
+completes the course. A learner who leaves before answering there gets a view-only
+course next time, so that answer isn't recorded. And on authored Finish, Moodle's own
+`Terminate` resets the stored total time of a reopened attempt, although the package
+sends nothing.
 
 Courses with a pass mark, including legacy `completionMethod: "quiz"`, don't open
 view-only. SCORM 1.2, xAPI, HTML exports and local preview are unchanged.
