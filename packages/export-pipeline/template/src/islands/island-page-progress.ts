@@ -26,12 +26,20 @@ export interface PageProgressRecord {
 	done: boolean;
 }
 
+interface OutlineFacts {
+	pageId: string;
+	pageIdMap: Record<string, string>;
+	labels: Partial<Record<Progress, string>>;
+}
+
 interface PageFacts {
 	pageId: string;
 	checkIds: string[];
 	requiredSeconds: number;
 	blocks: Map<string, LogicBlockLike>;
 }
+
+type Progress = "started" | "done";
 
 const TICK_MS = 1000;
 const MAX_INTERVAL_SECONDS = 5;
@@ -77,48 +85,104 @@ function mergeRecords(
 		: mine;
 }
 
-export function readPageProgress(
-	win: Window = window,
+function readRecords(
+	win: Window,
+	key: string | undefined,
 ): Readonly<Record<string, PageProgressRecord>> {
+	const records: Record<string, PageProgressRecord> = {};
 	try {
-		const key = storageKey(win.document, selfCheckEpochTicket(win.document));
-		const records: Record<string, PageProgressRecord> = {};
 		for (const [pageId, value] of Object.entries(key ? readAll(win, key) : {})) {
 			const record = admitRecord(value);
 			if (record) records[pageId] = record;
 		}
-		return records;
+	} catch {}
+	return records;
+}
+
+export function readPageProgress(
+	win: Window = window,
+): Readonly<Record<string, PageProgressRecord>> {
+	try {
+		return readRecords(win, storageKey(win.document, selfCheckEpochTicket(win.document)));
 	} catch {
 		return {};
 	}
 }
 
-function readFacts(doc: Document): PageFacts | undefined {
+function paint(
+	doc: Document,
+	facts: OutlineFacts,
+	records: Readonly<Record<string, PageProgressRecord>>,
+	visited: ReadonlySet<string>,
+): void {
+	const pageProgress = (id: string): Progress | undefined =>
+		records[id]?.done
+			? "done"
+			: id === facts.pageId ||
+					records[id] ||
+					visited.has(id) ||
+					visited.has(facts.pageIdMap[id] ?? "")
+				? "started"
+				: undefined;
+	for (const link of doc.querySelectorAll<HTMLElement>(
+		".praxity-outline-fallback a:is([data-page-id],[data-module-pages])",
+	)) {
+		const pages = (
+			link.dataset.modulePages
+				? (JSON.parse(link.dataset.modulePages) as string[])
+				: [link.dataset.pageId ?? ""]
+		).map(pageProgress);
+		const progress =
+			pages.length && pages.every((state) => state === "done")
+				? "done"
+				: pages.some(Boolean)
+					? "started"
+					: undefined;
+		if (progress) link.dataset.progress = progress;
+		else delete link.dataset.progress;
+		const label = link.querySelector<HTMLElement>(".praxity-nav-progress-label");
+		const text = progress && facts.labels[progress];
+		if (!label) continue;
+		label.textContent = text ? `, ${text}` : "";
+		label.hidden = !text;
+	}
+}
+
+function readFacts(doc: Document): { outline?: OutlineFacts; tracking?: PageFacts } {
 	try {
 		const config = JSON.parse(doc.getElementById("praxity-config")?.textContent ?? "") as {
 			pageId?: unknown;
 			blocks?: unknown;
+			pageIdMap?: Record<string, string>;
+			strings?: { progressStarted?: string; progressDone?: string };
 			pageProgress?: { progressCheckIds?: unknown; requiredSeconds?: unknown };
 		};
+		const pageId = typeof config.pageId === "string" ? config.pageId : "";
 		const facts = config.pageProgress;
-		if (
-			typeof config.pageId !== "string" ||
-			!Array.isArray(facts?.progressCheckIds) ||
-			typeof facts.requiredSeconds !== "number"
-		)
-			return undefined;
 		return {
-			pageId: config.pageId,
-			checkIds: facts.progressCheckIds.filter((id): id is string => typeof id === "string"),
-			requiredSeconds: facts.requiredSeconds,
-			blocks: new Map(
-				flattenLogicBlocks(
-					Array.isArray(config.blocks) ? (config.blocks as LogicBlockLike[]) : [],
-				).map((block) => [block.id, block]),
-			),
+			outline: {
+				pageId,
+				pageIdMap: config.pageIdMap ?? {},
+				labels: { started: config.strings?.progressStarted, done: config.strings?.progressDone },
+			},
+			tracking:
+				pageId &&
+				Array.isArray(facts?.progressCheckIds) &&
+				typeof facts.requiredSeconds === "number"
+					? {
+							pageId,
+							checkIds: facts.progressCheckIds.filter((id): id is string => typeof id === "string"),
+							requiredSeconds: facts.requiredSeconds,
+							blocks: new Map(
+								flattenLogicBlocks(
+									Array.isArray(config.blocks) ? (config.blocks as LogicBlockLike[]) : [],
+								).map((block) => [block.id, block]),
+							),
+						}
+					: undefined,
 		};
 	} catch {
-		return undefined;
+		return {};
 	}
 }
 
@@ -127,6 +191,7 @@ function track(
 	facts: PageFacts,
 	main: HTMLElement,
 	lifetime: () => boolean,
+	repaint: () => void,
 ): () => void {
 	const doc = win.document;
 	const key = storageKey(doc, lifetime);
@@ -156,7 +221,9 @@ function track(
 				win.localStorage.setItem(key, JSON.stringify(all));
 			}
 		} catch {}
-		if (record.done) abort.abort();
+		if (!record.done) return;
+		repaint();
+		abort.abort();
 	};
 	const selfCheck = doc.documentElement.dataset.praxityIslands?.split(",").includes("selfCheck");
 	const settled = () => !selfCheck || selfCheckConsumers(doc)?.settled() !== false;
@@ -306,10 +373,33 @@ function track(
 }
 
 export function attachIsland(win: Window = window): () => void {
-	const facts = readFacts(win.document);
-	const main = win.document.getElementById("main-content");
-	if (!facts || !main) return () => {};
-	return observeSelfCheckLifetime((current) => track(win, facts, main, current), win.document);
+	const doc = win.document;
+	const { outline, tracking } = readFacts(doc);
+	const main = doc.getElementById("main-content");
+	if (!outline) return () => {};
+	return observeSelfCheckLifetime((current) => {
+		const repaint = () =>
+			paint(
+				doc,
+				outline,
+				readRecords(win, storageKey(doc, current)),
+				new Set(learnerRuntime(current, doc)?.getVisitedPages?.() ?? []),
+			);
+		repaint();
+		const abort = new AbortController();
+		win.addEventListener(
+			"pageshow",
+			(event) => {
+				if (event.persisted && current()) repaint();
+			},
+			{ signal: abort.signal },
+		);
+		const stop = tracking && main ? track(win, tracking, main, current, repaint) : () => {};
+		return () => {
+			abort.abort();
+			stop();
+		};
+	}, doc);
 }
 
 if (shouldAttachIslandAutomatically()) attachIsland();

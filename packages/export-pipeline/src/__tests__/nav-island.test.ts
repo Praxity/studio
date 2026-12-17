@@ -169,7 +169,7 @@ describe("native navigation island", () => {
 			<script id="praxity-config" type="application/json">{"courseTitle":"Course","currentPage":2,"totalPages":3,"currentSlug":"two","pageTitle":"Two","pageFocusDefault":false,"basePath":"/course","pages":[{"slug":"one"},{"slug":"two"},{"slug":"three"}],"pageIdMap":{"page-one":"one","page-two":"two","page-three":"three"}}</script>
 			<div id="praxity-live-region"></div>
 			<nav id="course-nav-sidebar" data-island="nav" data-native-outline>
-				<button data-sidebar-collapse></button><button data-nav-menu-close></button><a data-page-id="page-two" data-page-slug="two" href="two.html" aria-current="page"><span class="praxity-nav-visited-label" hidden>Completed</span>Two</a>
+				<button data-sidebar-collapse></button><button data-nav-menu-close></button><a data-page-id="page-two" data-page-slug="two" href="two.html" aria-current="page"><span class="praxity-nav-progress-label" hidden></span>Two</a>
 			</nav>
 			<button data-sidebar-expand></button><div class="praxity-top-bar-fallback"><button data-nav-menu-toggle></button></div><button data-nav-backdrop></button>
 			<div class="praxity-page-nav-fallback" data-island="nav"><div data-a11y-toolbar role="toolbar"><button data-a11y-action="text"></button><button data-a11y-action="focus"></button></div></div>
@@ -500,7 +500,7 @@ describe("native navigation island", () => {
 		expect(fold?.getAttribute("title")).toBe("Expand sidebar ( [ )");
 		expect(fold?.getAttribute("aria-expanded")).toBe("false");
 		expect(current?.getAttribute("aria-current")).toBe("page");
-		expect(current?.textContent).toBe("CompletedTwo");
+		expect(current?.textContent).toBe("Two");
 		expect(localStorage.getItem("praxity-sidebar-Course")).toBe("collapsed");
 
 		fold?.click();
@@ -680,24 +680,24 @@ describe("native navigation island", () => {
 		});
 	});
 
-	it("marks visited links by stable page ID", async () => {
-		window.__praxityRuntime = { getVisitedPages: () => ["page-two"] };
+	it("leaves outline marks to the progress island and still marks visited position dots", async () => {
+		window.__praxityRuntime = { getVisitedPages: () => ["page-two", "page-three"] };
+		document.body.insertAdjacentHTML(
+			"beforeend",
+			'<div aria-hidden="true"><span class="praxity-progress-dot" data-page-id="page-three"></span><span class="praxity-progress-dot" data-page-id="page-four"></span></div>',
+		);
 
 		await import("../../template/src/islands/island-nav");
 
-		const link = document.querySelector<HTMLElement>('[data-page-id="page-two"]');
-		expect(link?.dataset.visited).toBe("true");
-		expect(link?.querySelector(".praxity-nav-visited-label")?.hasAttribute("hidden")).toBe(false);
-	});
-
-	it("accepts legacy slug-based visited state", async () => {
-		const link = document.querySelector<HTMLElement>('[data-page-id="page-two"]');
-		link?.removeAttribute("data-page-id");
-		window.__praxityRuntime = { getVisitedPages: () => ["two"] };
-
-		await import("../../template/src/islands/island-nav");
-
-		expect(link?.dataset.visited).toBe("true");
+		const link = document.querySelector<HTMLElement>('a[data-page-id="page-two"]');
+		expect(link?.hasAttribute("data-visited")).toBe(false);
+		expect(link?.hasAttribute("data-progress")).toBe(false);
+		expect(
+			document.querySelector('.praxity-progress-dot[data-page-id="page-three"]')?.className,
+		).toBe("praxity-progress-dot is-visited");
+		expect(
+			document.querySelector('.praxity-progress-dot[data-page-id="page-four"]')?.className,
+		).toBe("praxity-progress-dot");
 	});
 
 	it("routes horizontal slide swipes through the same native page control", async () => {

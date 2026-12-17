@@ -785,10 +785,12 @@ describe("page progress planning", () => {
 		).toContain("pageProgress");
 	});
 
-	it("leaves utility pages, single pages, outline-free layouts and decks without it", () => {
-		for (const role of ["glossary", "resources"] as const)
-			expect(planPageRuntime(outlined, page(), true, role).islands).not.toContain("pageProgress");
-		expect(planPageRuntime({ ...outlined, totalPages: 1 }, page(), true).islands).not.toContain(
+	it("plans it to paint the outline on Resources and single-page courses, but not the glossary, outline-free layouts or decks", () => {
+		expect(planPageRuntime(outlined, page(), true, "resources").islands).toContain("pageProgress");
+		expect(planPageRuntime({ ...outlined, totalPages: 1 }, page(), true).islands).toContain(
+			"pageProgress",
+		);
+		expect(planPageRuntime(outlined, page(), true, "glossary").islands).not.toContain(
 			"pageProgress",
 		);
 		expect(
@@ -797,7 +799,7 @@ describe("page progress planning", () => {
 		expect(planModuleRuntime(outlined, [page()], true).islands).not.toContain("pageProgress");
 	});
 
-	it("plans it on enhanced sidebar pages that need no navigation island, but not on static pages", () => {
+	it("plans it on outlined sidebar pages that need no other island, so every page records progress", () => {
 		const sidebar = { ...staticConfig, totalPages: 2 };
 		const choice = page([
 			{
@@ -808,8 +810,8 @@ describe("page progress planning", () => {
 		]);
 		expect(planPageRuntime(sidebar, choice, true).islands).toEqual(["assessment", "pageProgress"]);
 		expect(planPageRuntime(sidebar, page(), true)).toEqual({
-			mode: "static",
-			islands: [],
+			mode: "islands",
+			islands: ["pageProgress"],
 			legacyReasons: [],
 		});
 	});

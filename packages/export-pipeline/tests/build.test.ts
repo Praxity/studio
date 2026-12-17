@@ -217,7 +217,11 @@ describe("buildScormPackage", () => {
 		expect(result.format).toBe("html");
 		expect(result.zip.length).toBeGreaterThan(0);
 		expect(files.some((name) => name.startsWith("course-shell-"))).toBe(true);
-		expect(files.some((name) => name.startsWith("island-"))).toBe(false);
+		expect(
+			files
+				.filter((name) => name.startsWith("island-"))
+				.map((name) => name.replace(/-[A-Z0-9]+\.js$/, "")),
+		).toEqual(["island-loader", "island-page-progress"]);
 		expect(files.some((name) => name.startsWith("viewer"))).toBe(false);
 		expect(files.some((name) => name.startsWith("scorm-support-"))).toBe(false);
 		expect(zipText(result.zip, "page-1.html")).not.toContain("scorm-support-");
@@ -239,7 +243,7 @@ describe("buildScormPackage", () => {
 					id: "p1",
 					title: "Page 1",
 					slug: "page-1",
-					runtime: { mode: "static", islands: [], legacyReasons: [] },
+					runtime: { mode: "islands", islands: ["pageProgress"], legacyReasons: [] },
 					statefulBlockIds: [],
 				},
 			],
@@ -442,7 +446,7 @@ describe("buildScormPackage", () => {
 				title: "Checklist",
 				lessonId: "lesson-stable",
 				slug: "checklist",
-				runtime: { mode: "islands", islands: ["checklist"], legacyReasons: [] },
+				runtime: { mode: "islands", islands: ["checklist", "pageProgress"], legacyReasons: [] },
 				statefulBlockIds: ["checklist-stable"],
 			},
 		]);
@@ -539,7 +543,7 @@ describe("buildScormPackage", () => {
 		expect(files.some((file) => file.startsWith("viewer-legacy"))).toBe(false);
 		expect(html).toContain(`data-island-logic="${logicAsset}"`);
 		expect(html).toContain(`data-island-nav="${navAsset}"`);
-		expect(html).toContain('data-praxity-islands="logic,nav"');
+		expect(html).toContain('data-praxity-islands="logic,nav,pageProgress"');
 		expect(html).toMatch(/href="styles-lite\.[a-f0-9]{12}\.css"/);
 	});
 

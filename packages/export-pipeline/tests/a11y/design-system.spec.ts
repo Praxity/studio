@@ -272,9 +272,11 @@ for (const presentation of ["pages", "deck"] as const) {
 					await open();
 					if (width === 1280) {
 						for (const row of (await rows.all()).slice(1)) {
-							await expect(row).not.toHaveAttribute("data-visited", "true");
-							await expect(row.locator(".praxity-nav-marker-spacer > svg")).toHaveCount(1);
-							await expect(row.locator(".praxity-nav-marker-spacer > svg")).toBeHidden();
+							if (presentation === "pages") await expect(row).not.toHaveAttribute("data-progress");
+							else await expect(row).not.toHaveAttribute("data-visited", "true");
+							const marks = row.locator(".praxity-nav-marker-spacer > svg");
+							await expect(marks).toHaveCount(presentation === "pages" ? 2 : 1);
+							for (const mark of await marks.all()) await expect(mark).toBeHidden();
 						}
 					}
 					const secondUrl = await rows.nth(1).getAttribute("href");
@@ -404,7 +406,7 @@ for (const presentation of ["pages", "deck"] as const) {
 					}
 					await expect
 						.soft(rows.first(), "visited state announced in text")
-						.toHaveAccessibleName(/Consultée/);
+						.toHaveAccessibleName(presentation === "pages" ? /En cours/ : /Consultée/);
 					await expect
 						.soft(rows.nth(1), "full long title remains accessible")
 						.toHaveAccessibleName(
@@ -452,9 +454,15 @@ for (const presentation of ["pages", "deck"] as const) {
 					expect
 						.soft(await computedContrast(rows.first(), "outlineColor", true), "focus contrast")
 						.toBeGreaterThanOrEqual(3);
-					const visitedIcon = rows.first().locator(".praxity-nav-marker-spacer > svg");
-					await expect(visitedIcon, "visited row has a check SVG").toHaveCount(1);
-					await expect(visitedIcon, "visited check is painted").toBeVisible();
+					const visitedIcon = rows
+						.first()
+						.locator(
+							presentation === "pages"
+								? ".praxity-nav-marker-spacer > .praxity-nav-partial"
+								: ".praxity-nav-marker-spacer > svg",
+						);
+					await expect(visitedIcon, "visited row has one status SVG").toHaveCount(1);
+					await expect(visitedIcon, "visited status is painted").toBeVisible();
 					const checkBounds = await visitedIcon.boundingBox();
 					if (!checkBounds) throw new Error("Visited check has no bounding box");
 					expect(checkBounds.width).toBeGreaterThan(0);

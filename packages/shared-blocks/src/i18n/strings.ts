@@ -38,7 +38,8 @@ export interface LearnerStrings {
 	pageCount: string;
 	completed: string;
 	visitedPage: string;
-	visitedModule: string;
+	progressStarted: string;
+	progressDone: string;
 	glossaryHeading: string;
 	fullGlossary: string;
 	backToTheCourse: string;
@@ -360,7 +361,8 @@ const en: LearnerStrings = {
 	pageCount: "{count} pages",
 	completed: "Completed",
 	visitedPage: "Visited",
-	visitedModule: "Visited",
+	progressStarted: "In progress",
+	progressDone: "Done",
 	glossaryHeading: "Glossary",
 	fullGlossary: "Full glossary",
 	backToTheCourse: "Back to the course",
@@ -681,7 +683,8 @@ const fr: LearnerStrings = {
 	pageCount: "{count} pages",
 	completed: "Terminé",
 	visitedPage: "Consultée",
-	visitedModule: "Consulté",
+	progressStarted: "En cours",
+	progressDone: "Terminée",
 	glossaryHeading: "Glossaire",
 	fullGlossary: "Glossaire complet",
 	backToTheCourse: "Retour au cours",
