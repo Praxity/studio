@@ -1067,7 +1067,19 @@ when its record says so, and started when it has a record, appears in the
 runtime's visited pages (by ID or legacy slug) or is the current page. A lesson is
 done when every page is done and started when any page is started. When storage is
 unavailable or the launch has no learner, visited pages show started. The current
-page repaints when it becomes done. The sidebar shows the tick only for done and a
+page repaints when it becomes done.
+
+The same pass writes the course-wide count into the outline header: the
+`[data-pages-done]` span in `.praxity-native-sidebar-meta`, which the build fills
+with the static page count ("8 pages"). It becomes "5 of 8 pages done"
+(`pagesDone`, or `pagesDoneOne` when the language takes the singular). The total is
+the static one, and the count takes each listed page with a done record, so a
+record for a removed page is ignored. The Slides menu drawer has the same header.
+The span keeps or returns to the static count when the script does not run,
+storage is unavailable or the launch has no learner. It is ordinary text, not a
+live region.
+
+The sidebar shows the tick only for done and a
 half-filled circle for started; the folded Steps strip shows ✓ in place of the
 step number for done and a dashed tile border around the number for started. The navigation island marks only the position dots of the slides
 and minimal layouts, which stay visited marks; Guided slides keep their own.

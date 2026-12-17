@@ -573,6 +573,19 @@ test.describe("folded steps outline in a two-lesson course", () => {
 		await openLessonPage(page, "steps-lessons", 3);
 	});
 
+	test("the outline header counts done pages across both lessons", async ({ page }) => {
+		const meta = page.locator(".praxity-native-sidebar-meta");
+		await expect(meta).toHaveText("0 of 4 pages done · ~1 min");
+		await seedPageProgress(page, {
+			[`${STEPS_LESSONS[0]} step 1`]: "done",
+			[`${STEPS_LESSONS[0]} step 2`]: "started",
+			[`${STEPS_LESSONS[1]} step 1`]: "done",
+		});
+		await page.reload();
+		await waitForHydration(page);
+		await expect(meta).toHaveText("2 of 4 pages done · ~1 min");
+	});
+
 	test("numbers the current lesson's pages from 1, like the bar", async ({ page }) => {
 		await expect(page.locator(".praxity-pages-position")).toHaveText("Page 2 of 2");
 		await foldOutline(page);

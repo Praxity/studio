@@ -879,3 +879,144 @@ describe("outline marks", () => {
 		expect(mark('[data-page-id="page-3"]')).toEqual(["started", ", In progress"]);
 	});
 });
+
+describe("course-wide count", () => {
+	const deviceKey = pageProgressStorageKey(JSON.stringify(["course-a", null]));
+	const done = { seconds: 40, end: true, done: true };
+	const started = { seconds: 5, end: false, done: false };
+	const lessons = [
+		["page-1", "page-2", "page-3"],
+		["page-4", "page-5"],
+	];
+	const ids = lessons.flat();
+	const french = {
+		pageCount: "{count} pages",
+		pagesDone: "{count} pages terminées sur {total}",
+		pagesDoneOne: "{count} page terminée sur {total}",
+	};
+
+	function counted(records: Record<string, unknown>, config: Record<string, unknown> = {}) {
+		localStorage.setItem(deviceKey, JSON.stringify(records));
+		document.body.innerHTML = `<div id="praxity-course-meta" hidden data-course-id="course-a"></div><script id="praxity-config" type="application/json">${JSON.stringify(
+			{
+				pageId: "page-1",
+				blocks: [],
+				totalPages: ids.length,
+				pages: ids.map((id) => ({ id })),
+				sourceLocale: "en",
+				strings: {
+					pageCount: "{count} pages",
+					pagesDone: "{count} of {total} pages done",
+					pagesDoneOne: "{count} of {total} pages done",
+				},
+				pageProgress: { progressCheckIds: [], requiredSeconds: 20 },
+				...config,
+			},
+		)}</script><nav class="praxity-outline-fallback"><p class="praxity-native-sidebar-meta"><span data-pages-done>5 pages</span> · ~9 min</p><ol>${lessons
+			.map((pages) => `<li><a data-module-pages='${JSON.stringify(pages)}'></a></li>`)
+			.join("")}${lessons[0]
+			.map((id) => `<li><a data-page-id="${id}"></a></li>`)
+			.join("")}</ol></nav><main id="main-content"><p>Text</p></main>`;
+		Object.assign(window, { __praxityRuntime: runtimeStub() });
+	}
+
+	const header = () => document.querySelector(".praxity-native-sidebar-meta")?.textContent;
+
+	it("counts each done page once across lessons and ignores a record for a removed page", () => {
+		counted({
+			"page-1": started,
+			"page-2": done,
+			"page-3": done,
+			"page-5": done,
+			"removed-page": done,
+		});
+		release = attachIsland();
+		expect(header()).toBe("3 of 5 pages done · ~9 min");
+	});
+
+	it("leaves the Resources page out of the count", () => {
+		counted(
+			{ "page-2": done, resources: done },
+			{
+				pageId: "resources",
+				pages: [...ids, "resources"].map((id) => ({ id })),
+				pageProgress: undefined,
+			},
+		);
+		release = attachIsland();
+		expect(header()).toBe("1 of 5 pages done · ~9 min");
+	});
+
+	it.each([
+		[0, "0 page terminée sur 5 · ~9 min"],
+		[1, "1 page terminée sur 5 · ~9 min"],
+		[2, "2 pages terminées sur 5 · ~9 min"],
+	])("agrees in French with %s done", (count, expected) => {
+		counted(Object.fromEntries(ids.slice(0, count).map((id) => [id, done])), {
+			sourceLocale: "fr-CA",
+			strings: french,
+		});
+		release = attachIsland();
+		expect(header()).toBe(expected);
+	});
+
+	it("shows zero done before any page is finished", () => {
+		counted({});
+		release = attachIsland();
+		expect(header()).toBe("0 of 5 pages done · ~9 min");
+	});
+
+	it("keeps the page count when storage is blocked", () => {
+		counted({ "page-2": done });
+		vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+			throw new DOMException("denied", "SecurityError");
+		});
+		release = attachIsland();
+		expect(header()).toBe("5 pages · ~9 min");
+	});
+
+	it("keeps the page count when the launch has no learner", () => {
+		learnerId = null;
+		counted({ "page-2": done });
+		release = attachIsland();
+		expect(header()).toBe("5 pages · ~9 min");
+	});
+
+	it("shows the saved count in a view-only launch", () => {
+		counted({ "page-2": done });
+		Object.assign(window, {
+			__praxityRuntime: { ...runtimeStub(), getViewOnlyMemory: () => ({}) },
+		});
+		release = attachIsland();
+		expect(header()).toBe("1 of 5 pages done · ~9 min");
+	});
+
+	it("updates when the current page finishes", () => {
+		counted({ "page-2": done });
+		Object.assign(window, { __praxityBlockState: { get: () => undefined } });
+		release = attachIsland();
+		expect(header()).toBe("1 of 5 pages done · ~9 min");
+		intersect();
+		vi.advanceTimersByTime(20_000);
+		expect(record()).toEqual({ seconds: 20, end: true, done: true });
+		expect(header()).toBe("2 of 5 pages done · ~9 min");
+	});
+
+	it("follows a back-forward cache restore, and returns to the page count if storage is gone", () => {
+		counted({ "page-1": done });
+		release = attachIsland();
+		expect(header()).toBe("1 of 5 pages done · ~9 min");
+		const restore = () => {
+			window.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: true }));
+			window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+		};
+		localStorage.setItem(deviceKey, JSON.stringify({ "page-1": done, "page-4": done }));
+		restore();
+		expect(header()).toBe("2 of 5 pages done · ~9 min");
+		vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+			throw new DOMException("denied", "SecurityError");
+		});
+		restore();
+		expect(header()).toBe("5 pages · ~9 min");
+	});
+});

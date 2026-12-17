@@ -36,6 +36,15 @@ describe("shared-blocks i18n strings", () => {
 		expect(fr.completed).toBe("Terminé");
 	});
 
+	it("counts done pages with a French singular and plural", () => {
+		const en = getStrings("en");
+		const fr = getStrings("fr");
+		expect(en.pagesDone).toBe("{count} of {total} pages done");
+		expect(en.pagesDoneOne).toBe("{count} of {total} pages done");
+		expect(fr.pagesDone).toBe("{count} pages terminées sur {total}");
+		expect(fr.pagesDoneOne).toBe("{count} page terminée sur {total}");
+	});
+
 	it.each(supportedLocales)("ends %s resume prefixes with a non-breaking space", (locale) => {
 		const s = getStrings(locale);
 		for (const prefix of [s.scormResumePositionPrefix, s.deckResumePositionPrefix]) {

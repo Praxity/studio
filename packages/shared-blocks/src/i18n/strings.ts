@@ -36,6 +36,8 @@ export interface LearnerStrings {
 	courseNavigation: string;
 	courseProgressPageOf: string;
 	pageCount: string;
+	pagesDone: string;
+	pagesDoneOne: string;
 	completed: string;
 	visitedPage: string;
 	progressStarted: string;
@@ -359,6 +361,8 @@ const en: LearnerStrings = {
 	courseNavigation: "Course",
 	courseProgressPageOf: "Course progress: page {current} of {total}",
 	pageCount: "{count} pages",
+	pagesDone: "{count} of {total} pages done",
+	pagesDoneOne: "{count} of {total} pages done",
 	completed: "Completed",
 	visitedPage: "Visited",
 	progressStarted: "In progress",
@@ -681,6 +685,8 @@ const fr: LearnerStrings = {
 	courseNavigation: "Cours",
 	courseProgressPageOf: "Progression dans le cours : page {current} sur {total}",
 	pageCount: "{count} pages",
+	pagesDone: "{count} pages terminées sur {total}",
+	pagesDoneOne: "{count} page terminée sur {total}",
 	completed: "Terminé",
 	visitedPage: "Consultée",
 	progressStarted: "En cours",
