@@ -587,6 +587,8 @@ for (const mode of ["pages", "guided"] as const) {
 					await expect(notice()).toBeInViewport({ ratio: 1 });
 					for (const width of [1280, 320]) {
 						await page.setViewportSize({ width, height: 720 });
+						if (mode === "pages" && width === 320)
+							await expect(frame.locator(".praxity-native-outline")).not.toBeInViewport();
 						await expect(notice()).toBeInViewport({ ratio: 1 });
 						expect(
 							await frame.evaluate(() => {
