@@ -58,7 +58,7 @@
 			"esbuild"
 		],
 		"overrides": {
-			"vitest>vite": "7.3.7 || 8.2.4",
+			"vitest>vite": "7.3.8 || 8.2.6",
 			"@ungap/structured-clone": "1.3.3",
 			"@xmldom/xmldom": "0.9.12",
 			"svgo@>=4.0.0 <4.0.2": "4.0.2",
