@@ -720,10 +720,51 @@ describe("page progress facts", () => {
 	});
 });
 
-describe("outline visit status", () => {
+describe("outline progress status", () => {
+	it("gives enhanced sidebar rows without the navigation island page IDs, marks and labels", () => {
+		const config = makeConfig({
+			navigationStyle: "sidebar",
+			navToggles: { navTopBar: false, showA11yPill: false },
+			totalPages: 2,
+			pages: ["One", "Two"].map((title, index) => ({
+				id: `plain-page-${index}`,
+				title,
+				blocks: [{ id: `text-${index}`, type: "text", data: { content: "<p>Read this.</p>" } }],
+			})),
+		});
+		const html = generateHtmlPage({
+			config,
+			page: config.pages[1],
+			index: 1,
+			currentSlug: "page-2",
+			slugList: makeSlugList(config),
+			slugMap: makeSlugMap(config),
+			islandAssets: {
+				...testIslandAssets,
+				islandFilenames: {
+					...testIslandAssets.islandFilenames,
+					pageProgress: "island-page-progress.js",
+				},
+			},
+		});
+		const doc = new JSDOM(html).window.document;
+		expect(doc.documentElement.dataset.praxityIslands).toBe("pageProgress");
+		const outline = doc.querySelector("nav.praxity-outline-fallback");
+		expect(outline?.classList.contains("praxity-native-outline")).toBe(false);
+		const rows = [...(outline?.querySelectorAll("a") ?? [])];
+		expect(rows.map((row) => row.getAttribute("data-page-id"))).toEqual([
+			"plain-page-0",
+			"plain-page-1",
+		]);
+		for (const row of rows) {
+			expect(row.querySelector(".praxity-nav-partial")).not.toBeNull();
+			expect(row.querySelector(".praxity-nav-progress-label")?.hasAttribute("hidden")).toBe(true);
+		}
+	});
+
 	for (const sourceLocale of ["en", "fr"] as const) {
 		it.each([false, true])(
-			`separates ${sourceLocale} visit status from flat/nested titles: %s`,
+			`leaves ${sourceLocale} progress status to the page runtime for flat/nested titles: %s`,
 			(nested) => {
 				const config = makeConfig({
 					sourceLocale,
@@ -757,11 +798,16 @@ describe("outline visit status", () => {
 				expect(link?.getAttribute("href")).toBe("page-2.html");
 				expect(link?.getAttribute("data-page-slug")).toBe("page-2");
 				expect(link?.getAttribute("aria-current")).toBe("page");
-				const label = link?.querySelector(".praxity-nav-visited-label");
+				const label = link?.querySelector(".praxity-nav-progress-label");
 				expect(label?.hasAttribute("hidden")).toBe(true);
-				expect(label?.textContent).toBe(sourceLocale === "fr" ? ", Consultée" : ", Visited");
-				expect(link?.textContent).toBe(
-					`Check your understanding${sourceLocale === "fr" ? ", Consultée" : ", Visited"}`,
+				expect(label?.textContent).toBe("");
+				expect(link?.textContent).toBe("Check your understanding");
+				expect(link?.querySelectorAll(".praxity-nav-marker-spacer > svg")).toHaveLength(2);
+				expect(link?.querySelector(".praxity-nav-partial")).not.toBeNull();
+				expect(parseConfigFromHtml(html).strings).toMatchObject(
+					sourceLocale === "fr"
+						? { progressStarted: "En cours", progressDone: "Terminée" }
+						: { progressStarted: "In progress", progressDone: "Done" },
 				);
 				if (nested) {
 					const module = doc.querySelector("a[data-module-pages]");
@@ -769,9 +815,8 @@ describe("outline visit status", () => {
 						'["stable-page-0","stable-page-1"]',
 					);
 					expect(module?.getAttribute("aria-current")).toBe("true");
-					expect(module?.querySelector(".praxity-nav-visited-label")?.textContent).toBe(
-						sourceLocale === "fr" ? ", Consulté" : ", Visited",
-					);
+					expect(module?.querySelector(".praxity-nav-progress-label")?.textContent).toBe("");
+					expect(module?.querySelector(".praxity-nav-partial")).not.toBeNull();
 				}
 			},
 		);
@@ -4403,7 +4448,7 @@ describe("authored page headings", () => {
 		const html = renderPage();
 		expect(html).toContain("<title>Introduction</title>");
 		const doc = new JSDOM(html).window.document;
-		expect(doc.querySelector('a[aria-current="page"]')?.textContent).toBe("Introduction, Visited");
+		expect(doc.querySelector('a[aria-current="page"]')?.textContent).toBe("Introduction");
 	});
 
 	it("leaves the heading alone when the first block already repeats the title", () => {

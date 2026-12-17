@@ -317,3 +317,27 @@ export function normalizeHeadingText(value: string): string {
 
 export const WEBKIT_TAB_ORDER_SKIP =
 	"Sequential Tab order is a macOS/Safari user setting Playwright's WebKit cannot represent";
+
+export async function seedPageProgress(
+	page: Page,
+	states: Record<string, "started" | "done">,
+): Promise<void> {
+	await page.evaluate((states) => {
+		const config = JSON.parse(document.getElementById("praxity-config")?.textContent ?? "{}") as {
+			courseId: string;
+			pages: Array<{ id: string; slug: string; title: string }>;
+		};
+		const records = Object.fromEntries(
+			config.pages
+				.filter((entry) => states[entry.id] ?? states[entry.slug] ?? states[entry.title])
+				.map((entry) => {
+					const done = (states[entry.id] ?? states[entry.slug] ?? states[entry.title]) === "done";
+					return [entry.id, { seconds: done ? 600 : 3, end: done, done }];
+				}),
+		);
+		localStorage.setItem(
+			`praxity-progress:${JSON.stringify([config.courseId, null])}`,
+			JSON.stringify(records),
+		);
+	}, states);
+}

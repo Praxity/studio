@@ -121,7 +121,9 @@ for (const palette of ["ink", "forest", "plum", "clay", "clear"] as const)
 				document.documentElement.classList.add("praxity-js");
 				document
 					.querySelectorAll(".praxity-native-outline a[data-page-id]")
-					.forEach((link) => link.setAttribute("data-visited", "true"));
+					.forEach((link, index) =>
+						link.setAttribute("data-progress", index % 2 ? "started" : "done"),
+					);
 			}, mode);
 			await page.addScriptTag({ content: disclosureScript });
 			const accordion = page.locator(".praxity-accordion-static");
@@ -143,7 +145,7 @@ for (const palette of ["ink", "forest", "plum", "clay", "clear"] as const)
 				".praxity-sidebar-title",
 				".praxity-native-sidebar-meta",
 				".praxity-native-outline a[data-page-id]",
-				".praxity-native-outline a[data-visited] svg",
+				".praxity-native-outline a[data-progress] svg",
 			];
 			const measurements: unknown[] = [];
 			for (const selector of selectors)

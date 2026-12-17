@@ -161,7 +161,7 @@ if (!smallPreview) installEntranceMotionGlobal();
 		var loading: Promise<unknown>[] = [];
 		needed.forEach((name) => {
 			if (name === "pageProgress") {
-				if (location.protocol !== "file:") void load(name, false, owned);
+				void load(name, false, owned);
 				return;
 			}
 			var eagerMedia =

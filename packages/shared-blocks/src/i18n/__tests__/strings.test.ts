@@ -23,13 +23,15 @@ describe("shared-blocks i18n strings", () => {
 		expect(getStrings(locale)).not.toHaveProperty("mediaOpenInNewTab");
 	});
 
-	it("distinguishes page and module visits from actual completion in both locales", () => {
+	it("distinguishes started and done outline pages from course completion in both locales", () => {
 		const en = getStrings("en");
 		const fr = getStrings("fr");
-		expect(en.visitedPage).toBe("Visited");
-		expect(en.visitedModule).toBe("Visited");
-		expect(fr.visitedPage).toBe("Consultée");
-		expect(fr.visitedModule).toBe("Consulté");
+		expect(en.progressStarted).toBe("In progress");
+		expect(en.progressDone).toBe("Done");
+		expect(fr.progressStarted).toBe("En cours");
+		expect(fr.progressDone).toBe("Terminée");
+		expect(en).not.toHaveProperty("visitedModule");
+		expect(fr).not.toHaveProperty("visitedModule");
 		expect(en.completed).toBe("Completed");
 		expect(fr.completed).toBe("Terminé");
 	});

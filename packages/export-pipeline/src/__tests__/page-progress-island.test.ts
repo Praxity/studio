@@ -713,3 +713,169 @@ describe("page progress island", () => {
 		expect(localStorage.getItem(deviceKey)).toBe(device);
 	});
 });
+
+describe("outline marks", () => {
+	const deviceKey = pageProgressStorageKey(JSON.stringify(["course-a", null]));
+	const strings = { progressStarted: "In progress", progressDone: "Done" };
+	const row = (id: string, slug = id) =>
+		`<li><a data-page-id="${id}" data-page-slug="${slug}" href="${slug}.html"><span class="praxity-outline-label">${id}</span><span class="praxity-sr-only praxity-nav-progress-label" hidden></span></a></li>`;
+	const lesson = (ids: string[]) =>
+		`<li class="praxity-native-module"><a data-page-slug="${ids[0]}" data-module-pages='${JSON.stringify(ids)}' href="${ids[0]}.html"><span class="praxity-outline-label">${ids.join("+")}</span><span class="praxity-sr-only praxity-nav-progress-label" hidden></span></a></li>`;
+
+	function outlined(
+		rows: string,
+		pageId: string,
+		visited: string[] = [],
+		pageProgress: unknown = { progressCheckIds: [], requiredSeconds: 20 },
+	) {
+		document.body.innerHTML = `<div id="praxity-course-meta" hidden data-course-id="course-a"></div><script id="praxity-config" type="application/json">${JSON.stringify(
+			{
+				pageId,
+				blocks: [],
+				pageIdMap: { "page-3": "three" },
+				strings,
+				pageProgress,
+			},
+		)}</script><nav class="praxity-outline-fallback"><ol>${rows}</ol></nav><main id="main-content"><p>Text</p></main>`;
+		Object.assign(window, {
+			__praxityRuntime: { ...runtimeStub(), getVisitedPages: () => visited },
+		});
+	}
+
+	const mark = (selector: string) => {
+		const link = document.querySelector<HTMLElement>(selector);
+		const label = link?.querySelector(".praxity-nav-progress-label");
+		return [link?.dataset.progress, label?.hasAttribute("hidden") ? undefined : label?.textContent];
+	};
+
+	it("marks a visited page with no record as started, a done record as done and leaves unvisited pages bare", () => {
+		localStorage.setItem(
+			deviceKey,
+			JSON.stringify({
+				"page-3": { seconds: 40, end: true, done: true },
+				"page-4": { seconds: 5, end: false, done: false },
+			}),
+		);
+		outlined(
+			["page-1", "page-2", "page-3", "page-4", "page-5"].map((id) => row(id)).join(""),
+			"page-1",
+			["page-2", "page-3"],
+		);
+		release = attachIsland();
+		expect(mark('[data-page-id="page-1"]')).toEqual(["started", ", In progress"]);
+		expect(mark('[data-page-id="page-2"]')).toEqual(["started", ", In progress"]);
+		expect(mark('[data-page-id="page-3"]')).toEqual(["done", ", Done"]);
+		expect(mark('[data-page-id="page-4"]')).toEqual(["started", ", In progress"]);
+		expect(mark('[data-page-id="page-5"]')).toEqual([undefined, undefined]);
+	});
+
+	it("rolls lessons up: done when every page is done, started when any page is started", () => {
+		localStorage.setItem(
+			deviceKey,
+			JSON.stringify({
+				"page-1": { seconds: 40, end: true, done: true },
+				"page-2": { seconds: 40, end: true, done: true },
+				"page-4": { seconds: 40, end: true, done: true },
+			}),
+		);
+		outlined(
+			[
+				lesson(["page-1", "page-2"]),
+				lesson(["page-3", "page-4"]),
+				lesson(["page-5", "page-6"]),
+				lesson(["page-7", "page-8"]),
+			].join(""),
+			"page-8",
+			["three"],
+		);
+		release = attachIsland();
+		expect(mark('[data-module-pages*="page-1"]')).toEqual(["done", ", Done"]);
+		expect(mark('[data-module-pages*="page-3"]')).toEqual(["started", ", In progress"]);
+		expect(mark('[data-module-pages*="page-5"]')).toEqual([undefined, undefined]);
+		expect(mark('[data-module-pages*="page-7"]')).toEqual(["started", ", In progress"]);
+	});
+
+	it("falls back to visited pages as started when storage is unavailable", () => {
+		localStorage.setItem(
+			deviceKey,
+			JSON.stringify({ "page-2": { seconds: 40, end: true, done: true } }),
+		);
+		vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+			throw new DOMException("denied", "SecurityError");
+		});
+		outlined(["page-1", "page-2", "page-3"].map((id) => row(id)).join(""), "page-1", ["page-2"]);
+		expect(() => {
+			release = attachIsland();
+		}).not.toThrow();
+		expect(mark('[data-page-id="page-1"]')).toEqual(["started", ", In progress"]);
+		expect(mark('[data-page-id="page-2"]')).toEqual(["started", ", In progress"]);
+		expect(mark('[data-page-id="page-3"]')).toEqual([undefined, undefined]);
+	});
+
+	it("marks visited pages once the runtime arrives and the current page done when it finishes", () => {
+		outlined(["page-1", "page-2", "page-3"].map((id) => row(id)).join(""), "page-1");
+		const runtime = Reflect.get(window, "__praxityRuntime");
+		Reflect.deleteProperty(window, "__praxityRuntime");
+		release = attachIsland();
+		expect(mark('[data-page-id="page-1"]')).toEqual(["started", ", In progress"]);
+		expect(mark('[data-page-id="page-2"]')).toEqual([undefined, undefined]);
+		Object.assign(window, {
+			__praxityRuntime: { ...runtime, getVisitedPages: () => ["page-1", "page-2"] },
+			__praxityBlockState: { get: () => undefined },
+		});
+		window.dispatchEvent(new Event("praxity:runtime-ready"));
+		expect(mark('[data-page-id="page-2"]')).toEqual(["started", ", In progress"]);
+		intersect();
+		vi.advanceTimersByTime(20_000);
+		expect(record()).toEqual({ seconds: 20, end: true, done: true });
+		expect(mark('[data-page-id="page-1"]')).toEqual(["done", ", Done"]);
+	});
+
+	it("paints saved records and visits without tracking on pages with no progress facts", () => {
+		localStorage.setItem(
+			deviceKey,
+			JSON.stringify({ "page-2": { seconds: 40, end: true, done: true } }),
+		);
+		outlined(
+			["page-1", "page-2", "page-3"].map((id) => row(id)).join(""),
+			"resources",
+			["page-1"],
+			null,
+		);
+		release = attachIsland();
+		intersect?.();
+		vi.advanceTimersByTime(60_000);
+		expect(mark('[data-page-id="page-1"]')).toEqual(["started", ", In progress"]);
+		expect(mark('[data-page-id="page-2"]')).toEqual(["done", ", Done"]);
+		expect(mark('[data-page-id="page-3"]')).toEqual([undefined, undefined]);
+		expect(Object.keys(readPageProgress(window))).toEqual(["page-2"]);
+		expect(document.querySelector("[data-page-progress-end]")).toBeNull();
+	});
+
+	it("repaints from fresh records and visits when the page returns from the back-forward cache", () => {
+		localStorage.setItem(
+			deviceKey,
+			JSON.stringify({ "page-1": { seconds: 40, end: true, done: true } }),
+		);
+		let visited = ["page-1"];
+		outlined(["page-1", "page-2", "page-3"].map((id) => row(id)).join(""), "page-1");
+		Object.assign(window, {
+			__praxityRuntime: { ...runtimeStub(), getVisitedPages: () => visited },
+		});
+		release = attachIsland();
+		expect(mark('[data-page-id="page-1"]')).toEqual(["done", ", Done"]);
+		expect(mark('[data-page-id="page-2"]')).toEqual([undefined, undefined]);
+		window.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: true }));
+		localStorage.setItem(
+			deviceKey,
+			JSON.stringify({
+				"page-1": { seconds: 40, end: true, done: true },
+				"page-2": { seconds: 40, end: true, done: true },
+			}),
+		);
+		visited = ["page-1", "page-2", "page-3"];
+		window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+		expect(mark('[data-page-id="page-2"]')).toEqual(["done", ", Done"]);
+		expect(mark('[data-page-id="page-3"]')).toEqual(["started", ", In progress"]);
+	});
+});

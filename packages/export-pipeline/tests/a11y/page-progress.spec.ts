@@ -252,7 +252,9 @@ test("a long sidebar page under the floating bottom pill reaches its end when sc
 
 test("a page opened from disk with a required Self-check and a logic rule still settles", async ({
 	page,
+	browserName,
 }) => {
+	await page.clock.setFixedTime(new Date("2026-01-01T00:00:00Z"));
 	const errors: string[] = [];
 	page.on("pageerror", (error) => errors.push(error.message));
 	const progressRequests: string[] = [];
@@ -269,8 +271,14 @@ test("a page opened from disk with a required Self-check and a logic rule still 
 	await page.locator("label.praxity-rating-option", { hasText: "High" }).click();
 	await expect(page.getByText("Thanks for rating.")).toBeVisible();
 	await expectVisited(page);
-	expect(progressRequests).toEqual([]);
+	expect(progressRequests.length).toBeLessThanOrEqual(1);
 	expect(errors).toEqual([]);
+	const current = page.locator('#course-nav-sidebar a[aria-current="page"]');
+	if (browserName === "firefox") {
+		await expect(current).toHaveAttribute("data-progress", "started");
+		await expect(current).toHaveAccessibleName(/^Practice ?, In progress$/);
+	}
+	if (browserName === "chromium") await expect(current).not.toHaveAttribute("data-progress");
 });
 
 test("a stalled progress download does not hold Self-check or the page visit", async ({ page }) => {

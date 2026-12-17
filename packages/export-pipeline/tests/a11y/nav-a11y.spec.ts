@@ -7,6 +7,7 @@ import {
 	getCoursePages,
 	readNavVariantUrl,
 	readTestEnv,
+	seedPageProgress,
 	waitForHydration,
 } from "./helpers";
 
@@ -45,19 +46,22 @@ const WINDOWS_WEBKIT_LINK_TRAVERSAL = [
 	"steps",
 ];
 
-test.describe("outline visit status", () => {
+test.describe("outline progress status", () => {
 	for (const locale of ["en", "fr"] as const) {
 		for (const nested of [false, true]) {
 			const french = locale === "fr";
 			const route = `visited-status-${locale}-${nested ? "modules" : "flat"}`;
 			const activityTitle = french ? "Vérifiez votre compréhension" : "Check your understanding";
-			const visitedName = `${activityTitle}, ${french ? "Consultée" : "Visited"}`;
-			const moduleName = french ? "Module de pratique, Consulté" : "Practice module, Visited";
+			const visitedName = `${activityTitle}, ${french ? "En cours" : "In progress"}`;
+			const doneName = `${activityTitle}, ${french ? "Terminée" : "Done"}`;
+			const moduleName = french ? "Module de pratique, En cours" : "Practice module, In progress";
+			const moduleDoneName = french ? "Module de pratique, Terminée" : "Practice module, Done";
 			const spokenAs = (name: string) => new RegExp(`^${name.replace(", ", " ?, ")}$`);
-			test(`${route}: unanswered, wrong, retry and right retain visit meaning on HTML return`, async ({
+			test(`${route}: unanswered, wrong, retry and right stay in progress until the page is done`, async ({
 				page,
 			}) => {
 				const baseUrl = `${readTestEnv().url}/${route}`;
+				await page.clock.setFixedTime(new Date("2026-01-01T00:00:00Z"));
 				await page.goto(`${baseUrl}/index.html`);
 				await waitForHydration(page);
 				const outline = page.locator("#course-nav-sidebar");
@@ -109,6 +113,15 @@ test.describe("outline visit status", () => {
 				if (nested)
 					await expect(outline.locator("a[data-module-pages]").first()).toHaveAccessibleName(
 						spokenAs(moduleName),
+					);
+				await seedPageProgress(page, { "stable-page-0": "done", "stable-page-1": "done" });
+				await page.reload();
+				await waitForHydration(page);
+				await expect(activityLink).toHaveAccessibleName(spokenAs(doneName));
+				await expect(activityLink).toHaveAttribute("data-progress", "done");
+				if (nested)
+					await expect(outline.locator("a[data-module-pages]").first()).toHaveAccessibleName(
+						spokenAs(moduleDoneName),
 					);
 				await test.info().attach("hydrated-landmarks", {
 					body: JSON.stringify(
