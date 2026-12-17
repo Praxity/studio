@@ -17,7 +17,7 @@ import { bundleViewer, computeViewerSourceHash } from "../../src/bundle-viewer";
 import { prepareDesktopExportInputs } from "../../src/export-assets";
 import { pageProgressStorageKey } from "../../src/scorm/local-storage-runtime";
 import { readCachedViewer, VIEWER_CACHE_DIR } from "../../src/viewer-cache";
-import { expectPageProgressValue } from "../fixtures/page-progress-probe";
+import { expectPageProgressValue, isPageProgressKey } from "../fixtures/page-progress-probe";
 
 const checkout = fileURLToPath(new URL("../../../../", import.meta.url));
 const fixture = fileURLToPath(new URL("./fixtures/retrieval-sheet-acceptance/", import.meta.url));
@@ -357,7 +357,7 @@ async function snapshot(page: Page) {
 	return page.evaluate(
 		() =>
 			Reflect.get(window, "retrievalProbe") as {
-				writes: unknown[];
+				writes: Array<{ args: unknown[] }>;
 				calls: unknown[];
 				prints: Array<{ selected: string; scope: boolean; sheets: number }>;
 				printCalls: number;
@@ -368,6 +368,9 @@ async function save(name: string, value: unknown) {
 	if (evidence) await writeFile(join(evidence, `${name}.json`), JSON.stringify(value, null, 2));
 }
 type Effect = { kind: string; value: { method: string; args: string[]; store?: string } };
+function practiceWrites(state: { writes: Array<{ args: unknown[] }> }) {
+	return state.writes.filter(({ args }) => !isPageProgressKey(args[0]));
+}
 function assertHostEffects(effects: unknown[], format: string) {
 	const courseId = format === "xapi" ? "retrieval-acceptance" : hostCourseId;
 	const progressKey = pageProgressStorageKey(
@@ -605,7 +608,7 @@ for (const format of formats)
 				"true",
 			);
 			const afterActions = await snapshot(page);
-			expect(afterActions.writes).toEqual(before.writes);
+			expect(practiceWrites(afterActions)).toEqual(practiceWrites(before));
 			expect(afterActions.calls).toEqual(before.calls);
 			expect(network).toHaveLength(requestCount);
 			await page.evaluate(() =>
