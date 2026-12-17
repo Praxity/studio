@@ -1055,12 +1055,15 @@ export function initDeck(): (() => void) | undefined {
 			find("next").removeAttribute("aria-describedby");
 			removeScormResumeCue(root);
 			completing = true;
+			const viewOnly = !!(learnerRuntime(mount) as SCORMRuntime | undefined)?.getViewOnlyMemory?.();
 			document.title = lessonLabel(
 				config.sourceLocale,
-				"lessonCompleteTo",
+				viewOnly ? "lessonEndTo" : "lessonCompleteTo",
 				pages,
 				pages[firstLocal],
 			);
+			const heading = completion.querySelector<HTMLElement>("h1");
+			if (heading && viewOnly) heading.textContent = document.title;
 			for (const slide of slides) {
 				slide.hidden = true;
 				slide.inert = true;
@@ -1086,7 +1089,7 @@ export function initDeck(): (() => void) | undefined {
 					learnerRuntime(mount)?.getScore?.(),
 				);
 			refresh();
-			completion.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
+			heading?.focus({ preventScroll: true });
 			scheduleStage();
 		} else move(current + 1, MoveReason.Navigation);
 	};

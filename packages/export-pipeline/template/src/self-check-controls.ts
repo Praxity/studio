@@ -1,3 +1,4 @@
+import { getCourseReviewNotice } from "@praxity/shared-blocks/i18n/course-review-notice";
 import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
 import {
 	getSelfCheckActivationStrings,
@@ -46,10 +47,15 @@ export function installSelfCheckControls(
 				runtime.provider?.getPolicy?.(blockId),
 		);
 		if (!ticket.current()) return;
-		const saved = pending
-			? { status: "not-saved" as const }
-			: ticket.call(() => runtime.provider?.getSaveResult?.(blockId));
+		const receipt = ticket.call(() => runtime.provider?.getSaveResult?.(blockId));
 		if (!ticket.current()) return;
+		if (receipt?.status === "saved" && receipt.destination === "memory") {
+			mode.textContent = getCourseReviewNotice(locale);
+			saveNotice.textContent = "";
+			describeAnswer();
+			return;
+		}
+		const saved = pending ? { status: "not-saved" as const } : receipt;
 		mode.textContent =
 			destination === "lms"
 				? host.selfCheckLmsNotice

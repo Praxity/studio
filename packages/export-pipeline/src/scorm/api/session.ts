@@ -11,6 +11,7 @@ export interface ScormSessionState extends RuntimeCommitPreparation {
 	courseFailure?: boolean;
 	pendingCompletion?: "incomplete" | "completed" | "passed" | "failed";
 	attemptId?: string;
+	viewOnlyMemory?: Map<string, string> | null;
 }
 
 interface SessionApi {
@@ -89,6 +90,7 @@ export function writeSessionState(
 	};
 	if (initialized && !state.initialized) {
 		state.startedAt = state.pendingCompletion = state.courseFailure = undefined;
+		state.viewOnlyMemory = undefined;
 	}
 	state.initialized = initialized && !state.closed;
 	storeSessionState(api, state, win);

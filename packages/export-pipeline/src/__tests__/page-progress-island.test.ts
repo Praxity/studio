@@ -366,6 +366,24 @@ describe("page progress island", () => {
 		},
 	);
 
+	it("keeps the saved record readable and unchanged in a view-only launch", () => {
+		learnerId = "learner-1";
+		const key = pageProgressStorageKey(JSON.stringify(["course-a", "learner-1"]));
+		const saved = '{"page-1":{"seconds":4,"end":false,"done":false}}';
+		localStorage.setItem(key, saved);
+		Object.assign(window, {
+			__praxityRuntime: { ...runtimeStub(), getViewOnlyMemory: () => new Map() },
+		});
+		page([], "");
+		release = attachIsland();
+		intersect();
+		vi.advanceTimersByTime(60_000);
+		visibility("hidden");
+		window.dispatchEvent(new Event("pageshow"));
+		expect(localStorage.getItem(key)).toBe(saved);
+		expect(record()).toEqual({ seconds: 4, end: false, done: false });
+	});
+
 	it("waits for logic to reveal a follow-up question before it decides", () => {
 		page(
 			["q1", "q2"],

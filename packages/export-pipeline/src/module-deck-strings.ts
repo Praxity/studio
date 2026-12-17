@@ -10,7 +10,7 @@ export function lessonTitle(pages: readonly LessonPage[], page: LessonPage): str
 
 export function lessonLabel(
 	locale: string,
-	key: "nextLessonTo" | "previousLessonTo" | "finishLessonTo" | "lessonCompleteTo",
+	key: "nextLessonTo" | "previousLessonTo" | "finishLessonTo" | "lessonCompleteTo" | "lessonEndTo",
 	pages: readonly LessonPage[],
 	page: LessonPage,
 ): string {
@@ -30,6 +30,7 @@ export function deckStrings(locale: string) {
 				finishLabel: "Terminer",
 				finishLessonTo: "Terminer : {title}",
 				lessonCompleteTo: "Vous avez terminé {title}",
+				lessonEndTo: "Fin : {title}",
 				reviewSlides: "Revoir les diapositives",
 				backToCourse: "Retour au cours",
 				closeSidebar: "Fermer le panneau latéral",
@@ -75,6 +76,7 @@ export function deckStrings(locale: string) {
 				finishLabel: "Finish",
 				finishLessonTo: "Finish: {title}",
 				lessonCompleteTo: "You've finished {title}",
+				lessonEndTo: "End of {title}",
 				reviewSlides: "Review slides",
 				backToCourse: "Back to course",
 				closeSidebar: "Close sidebar",

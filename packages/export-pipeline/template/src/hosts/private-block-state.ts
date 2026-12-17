@@ -5,6 +5,7 @@ import type {
 import type { LearnerStateValue } from "@praxity/shared-blocks/learner-state";
 import {
 	LocalStorageRuntime,
+	readOnlyStorage,
 	removeOtherLocalAttempts,
 } from "../../../src/scorm/local-storage-runtime";
 import type { SCORMRuntime } from "../../../src/scorm/types";
@@ -37,6 +38,7 @@ export function createPrivateBlockStateRuntime(
 	const results = new Map<string, LearnerBlockSaveResult>();
 	let device = deviceStateRuntime;
 	const reportDestination = runtime.destinations.state;
+	const viewOnly = runtime.getViewOnlyMemory?.();
 	let unavailable: LearnerBlockSaveResult = { status: "not-saved", code: "storage-unavailable" };
 	if (!device && Object.values(page.blockStatePolicy ?? {}).includes("device")) {
 		try {
@@ -44,9 +46,18 @@ export function createPrivateBlockStateRuntime(
 			const scope = deviceStateScope(page.courseId, runtime.getLearnerId?.());
 			const attempt = identity?.attemptId ?? "default";
 			const storage = win.localStorage;
-			if (identity?.learnerId && identity.attemptId && (identity.newAttempt || format === "xapi"))
+			if (
+				!viewOnly &&
+				identity?.learnerId &&
+				identity.attemptId &&
+				(identity.newAttempt || format === "xapi")
+			)
 				removeOtherLocalAttempts(storage, scope, attempt, format === "xapi");
-			device = new LocalStorageRuntime(storage, scope, attempt);
+			device = new LocalStorageRuntime(
+				viewOnly ? readOnlyStorage(storage, viewOnly) : storage,
+				scope,
+				attempt,
+			);
 		} catch {
 			unavailable = { status: "not-saved", code: "storage-unavailable" };
 		}
@@ -70,7 +81,7 @@ export function createPrivateBlockStateRuntime(
 			runtime.getBlockSaveResult || hasPolicy
 				? (blockId) => {
 						const held = runtime.getBlockSaveResult?.(blockId);
-						if (held?.status === "not-saved") return held;
+						if (held?.status === "not-saved" || viewOnly) return held;
 						const local = results.get(blockId);
 						if (local?.status === "not-saved") return local;
 						if (policy(blockId) === "lms") return held ?? local;

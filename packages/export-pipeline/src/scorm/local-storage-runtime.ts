@@ -31,7 +31,12 @@ export class LocalStorageRuntime implements SCORMRuntime {
 	private lastWriteSaved = false;
 	private commitPreparation: RuntimeCommitPreparation = {};
 
-	constructor(storage?: Storage, courseId?: string, attemptId = "default", revision?: string) {
+	constructor(
+		storage?: RuntimeStorage,
+		courseId?: string,
+		attemptId = "default",
+		revision?: string,
+	) {
 		try {
 			storage ??= globalThis.localStorage;
 		} catch (error) {
@@ -343,6 +348,14 @@ function readScore(raw: string | null): { raw: number; min: number; max: number 
 	} catch {
 		return null;
 	}
+}
+
+export function readOnlyStorage(storage: Storage, memory: Map<string, string>): RuntimeStorage {
+	return {
+		getItem: (key) => memory.get(key) ?? storage.getItem(key),
+		setItem: (key, value) => void memory.set(key, value),
+		removeItem: () => {},
+	};
 }
 
 function createNoopStorage(): RuntimeStorage {
