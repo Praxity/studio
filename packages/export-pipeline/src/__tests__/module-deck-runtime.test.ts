@@ -2013,6 +2013,28 @@ it.each(["en", "fr"])("uses gated boundary controls and localized labels in %s",
 	expect(vi.mocked(mountDeckNarration).mock.results[0].value.pause).toHaveBeenCalled();
 });
 
+it.each([
+	["en", "End of Week 1: Safety"],
+	["fr", "Fin\u00a0: Week 1: Safety"],
+])("ends a view-only lesson without saying it was finished in %s", (locale, expected) => {
+	const { pages, runtime } = setup(true, 2);
+	for (const page of pages) {
+		page.gates = [];
+		page.lessonTitle = "Week 1: Safety";
+	}
+	Object.assign(runtime, { getViewOnlyMemory: () => new Map() });
+	const config = document.getElementById("praxity-config") as HTMLScriptElement;
+	config.textContent = JSON.stringify({ deckPages: pages, sourceLocale: locale });
+	cleanup = initDeck();
+	const next = document.getElementById("deck-next") as HTMLButtonElement;
+	next.click();
+	next.click();
+	expect(document.getElementById("deck-completion")?.hidden).toBe(false);
+	expect(document.title).toBe(expected);
+	expect(document.querySelector("#deck-completion h1")?.textContent).toBe(expected);
+	expect(document.activeElement).toBe(document.querySelector("#deck-completion h1"));
+});
+
 it.each(["en", "fr"])(
 	"returns to the previous module through the toolbar and keyboard in %s",
 	(locale) => {

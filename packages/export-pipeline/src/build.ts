@@ -506,6 +506,7 @@ interface CompiledCourseArtifact {
 		| "sourceLocale"
 		| "moduleDeck"
 		| "passingScore"
+		| "completionMethod"
 		| "courseHomeUrl"
 	>;
 	pageCount: number;
@@ -1257,6 +1258,7 @@ async function compileCourseArtifact(
 				description: normalizedCourse.description,
 				sourceLocale: normalizedCourse.sourceLocale,
 				passingScore: normalizedCourse.passingScore,
+				completionMethod: normalizedCourse.completionMethod,
 			},
 			pageCount,
 			options: { ...options },
@@ -1448,6 +1450,7 @@ async function deployCourseArtifact(
 				},
 				target.scorm2004Edition,
 				course.passingScore,
+				course.completionMethod,
 			);
 		}
 		reportProgress("Generating manifest", 90);

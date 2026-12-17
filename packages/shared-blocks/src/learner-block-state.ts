@@ -7,7 +7,7 @@ export { type CourseOutcome, writeCourseOutcome } from "./tracking";
 
 export type LearnerBlockSaveResult =
 	| { status: "pending" }
-	| { status: "saved"; destination: "device" | "lms" }
+	| { status: "saved"; destination: "device" | "lms" | "memory" }
 	| {
 			status: "not-saved";
 			code:

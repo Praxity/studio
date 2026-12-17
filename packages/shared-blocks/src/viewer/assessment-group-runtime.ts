@@ -1,6 +1,7 @@
 import { assessmentGroupRequirements } from "@praxity/content-model";
 import type { ChoiceGroupSubmission } from "../choice-learner-state";
 import { assessmentSessionEndedNotices } from "../i18n/assessment-session-ended-notice";
+import { getCourseReviewNotice } from "../i18n/course-review-notice";
 import { journalDownloadLabels } from "../i18n/journal-download-labels";
 import { resolveLocale } from "../i18n/locale";
 import {
@@ -1161,8 +1162,13 @@ function initAssessmentGroupLifetime(
 							learnerRuntime(current)?.commit?.();
 							if (refuseEndedSession()) return;
 							if (current() && !results.querySelector(".praxity-ag-results-score")) {
-								results.textContent = labels.assessmentGroupSaved;
-								status.textContent = labels.assessmentGroupSaved;
+								const receipt = window.__praxityBlockState?.getSaveResult?.(group.id);
+								const message =
+									receipt?.status === "saved" && receipt.destination === "memory"
+										? getCourseReviewNotice(root.ownerDocument.documentElement.lang)
+										: labels.assessmentGroupSaved;
+								results.textContent = message;
+								status.textContent = message;
 							}
 						}
 					},

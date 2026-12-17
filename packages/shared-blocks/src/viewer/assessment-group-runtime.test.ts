@@ -72,6 +72,43 @@ it.each([
 	}
 });
 
+it.each([
+	["en", "device", "Responses saved"],
+	["fr", "device", "Réponses enregistrées"],
+	["en", "memory", "You're reviewing this course. Your answers aren't being recorded."],
+	["fr", "memory", "Vous revoyez ce cours. Vos réponses ne sont pas enregistrées."],
+] as const)("confirms a partly answered %s group kept in %s", async (lang, destination, text) => {
+	document.documentElement.lang = lang;
+	installLearnerBlockState();
+	Object.assign(window.__praxityBlockState ?? {}, {
+		getSaveResult: () => ({ status: "saved", destination }),
+	});
+	document.body.innerHTML = assessmentMember("q1", true) + assessmentMember("q2");
+	const dispose = initAssessmentGroups({
+		blocks: [
+			{ id: "group", type: "assessmentGroup", data: { memberBlockIds: ["q1", "q2"] } },
+			...["q1", "q2"].map((id) => ({
+				id,
+				type: "assessment",
+				data: { gradingMode: "none", required: false },
+			})),
+		] as PraxityBlock[],
+		labels: getStrings(lang),
+		root: document.body,
+	});
+	try {
+		await vi.waitFor(() => expect(document.querySelector(".praxity-ag-submit-btn")).not.toBeNull());
+		document.querySelector<HTMLButtonElement>(".praxity-ag-submit-btn")?.click();
+		await vi.waitFor(() =>
+			expect(document.querySelector("[data-assessment-group-status]")?.textContent).toBe(text),
+		);
+		expect(document.querySelector("[data-assessment-group-results]")?.textContent).toBe(text);
+	} finally {
+		dispose();
+		document.documentElement.lang = "en";
+	}
+});
+
 it("cancels setup when the group is unmounted before its first frame", () => {
 	vi.useFakeTimers();
 	document.body.innerHTML = assessmentMember("q1");

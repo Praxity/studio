@@ -119,6 +119,20 @@ for (const locale of ["en", "fr"] as const)
 				}
 			},
 		);
+		it("makes no storage claim when the answer is only in page memory", () => {
+			const f = fixture(locale);
+			try {
+				const update = installPrivateChoiceNotices(f.win.document);
+				expect(f.node("mode").hidden).toBe(false);
+				f.result({ status: "saved", destination: "memory" });
+				update("q", true);
+				expect(f.node("mode").hidden).toBe(true);
+				expect(f.node("save").hidden).toBe(true);
+				expect(f.node("status").textContent).toBe("");
+			} finally {
+				f.close();
+			}
+		});
 		it("announces the first deliberate failure after passive failure, then once per recovery", () => {
 			const f = fixture(locale);
 			try {

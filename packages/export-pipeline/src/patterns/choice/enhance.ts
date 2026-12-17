@@ -54,7 +54,13 @@ export function installPrivateChoiceNotices(doc: Document) {
 				failure.nextElementSibling !== status
 			)
 				actions.after(mode, restoring, failure, status);
-			const { pending, failed, identified: scoped } = privatePracticeState(provider, activity.id);
+			const {
+				pending,
+				failed,
+				identified: scoped,
+				viewOnly,
+			} = privatePracticeState(provider, activity.id);
+			mode.hidden = viewOnly;
 			shared.hidden = pending || scoped;
 			identified.hidden = pending || !scoped;
 			restoring.hidden = !pending;

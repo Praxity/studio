@@ -84,7 +84,13 @@ const api = is12
  ? { LMSInitialize: initialize, LMSGetValue: get, LMSSetValue: set, LMSCommit: commit, LMSFinish: terminate, LMSGetLastError: getLastError, LMSGetErrorString: code => code, LMSGetDiagnostic: code => code }
  : { Initialize: initialize, GetValue: get, SetValue: set, Commit: commit, Terminate: terminate, GetLastError: getLastError, GetErrorString: code => code, GetDiagnostic: code => code };
 window[is12 ? 'API' : 'API_1484_11'] = api;
-window.lifecycle = { calls, errors, failNextCommit: mode => { commitFailure = mode; }, snapshot: () => ({state, entry, errorReads, saved: {...saved}, values: {...values}}) };
+const reopenForReview = mode => {
+ for (const key of Object.keys(values)) delete values[key];
+ Object.assign(values, {'cmi.mode': mode, 'cmi.credit': 'no-credit', 'cmi.completion_status': 'unknown', 'cmi.success_status': 'unknown', 'cmi.learner_id': 'learner'});
+ entry = 'ab-initio'; state = 'new'; error = '0'; calls.length = 0;
+ frame.src = '/course/index.html';
+};
+window.lifecycle = { calls, errors, reopenForReview, failNextCommit: mode => { commitFailure = mode; }, snapshot: () => ({state, entry, errorReads, saved: {...saved}, values: {...values}}) };
 const frame = document.querySelector('iframe');
 const launch = () => {
  const exit = saved[is12 ? 'cmi.core.exit' : 'cmi.exit'];

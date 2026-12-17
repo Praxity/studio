@@ -195,7 +195,8 @@ function track(
 ): () => void {
 	const doc = win.document;
 	const key = storageKey(doc, lifetime);
-	if (!key) return () => {};
+	if (!key || (learnerRuntime(lifetime, doc) as SCORMRuntime | undefined)?.getViewOnlyMemory?.())
+		return () => {};
 	const abort = new AbortController();
 	const signal = abort.signal;
 	const current = () => lifetime() && !signal.aborted;

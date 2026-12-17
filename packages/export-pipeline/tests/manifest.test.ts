@@ -336,10 +336,28 @@ describe("course pass mark in the manifest", () => {
 		expect(xml).toContain("<imsss:minNormalizedMeasure>0.665</imsss:minNormalizedMeasure>");
 	});
 
-	it("adds nothing for completion-only courses", () => {
-		for (const format of ["scorm12", "scorm2004"] as const) {
-			const xml = generateManifest(format, "c", "Course", files);
-			expect(xml).not.toMatch(/masteryscore|imsss:sequencing/);
-		}
+	it("adds nothing for completion-only SCORM 1.2 courses", () => {
+		const xml = generateManifest("scorm12", "c", "Course", files);
+		expect(xml).not.toMatch(/masteryscore|imsss:sequencing/);
+	});
+
+	it.each(["3rd", "4th"] as const)(
+		"tells a SCORM 2004 %s Edition LMS that a course without a pass mark sets its own completion",
+		(edition) => {
+			const xml = generateManifest("scorm2004", "c", "Course", files, undefined, edition);
+			expect(xml).toMatch(
+				/<\/adlcp:timeLimitAction>\s*<imsss:sequencing>\s*<imsss:deliveryControls completionSetByContent="true"\/>\s*<\/imsss:sequencing>\s*<\/item>/,
+			);
+			expect(xml).not.toContain("objectiveSetByContent");
+		},
+	);
+
+	it("leaves delivery controls out of pass-mark, legacy quiz and xAPI packages", () => {
+		for (const xml of [
+			generateManifest("scorm2004", "c", "Course", files, undefined, "4th", 80),
+			generateManifest("scorm2004", "c", "Course", files, undefined, "4th", undefined, "quiz"),
+			generateManifest("xapi", "c", "Course", files),
+		])
+			expect(xml).not.toContain("deliveryControls");
 	});
 });

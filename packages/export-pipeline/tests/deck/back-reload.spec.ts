@@ -5,6 +5,7 @@ import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages"
 import AdmZip from "adm-zip";
 import { compileCourse, deployCourse } from "../../src/build";
 import { serveFixtureBytes } from "../fixtures/http-bytes";
+import { openFromLms } from "../fixtures/lms-popup";
 
 let server: Server;
 let base: string;
@@ -137,8 +138,10 @@ for (const mode of ["pages", "deck"] as const) {
 				await atPage(page, "Second page");
 			}
 
-			test("Next, reload, Back returns to page one without a resume cue", async ({ page }) => {
-				await page.goto(`${base}/${mode}-${format}/index.html`);
+			test("Next, reload, Back returns to page one without a resume cue", async ({ page: lms }) => {
+				const url = `${base}/${mode}-${format}/index.html`;
+				await lms.goto(format === "scorm2004" ? `${base}/outside.html` : url);
+				const page = format === "scorm2004" ? await openFromLms(lms, url) : lms;
 				await atPage(page, "First page");
 				await next(page);
 				await Promise.all([page.waitForNavigation(), page.evaluate(() => location.reload())]);
@@ -164,8 +167,13 @@ for (const mode of ["pages", "deck"] as const) {
 				const fresh = await context.newPage();
 				await fresh.goto(`${base}/${mode}-${format}/index.html`);
 				await atPage(fresh, "Second page");
-				await expect(fresh.locator(".praxity-resume-prefix,.praxity-resume-summary")).toHaveCount(
-					1,
+				await expect(
+					fresh.locator(
+						".praxity-resume-prefix,.praxity-resume-summary:not([data-course-review-notice])",
+					),
+				).toHaveCount(1);
+				await expect(fresh.locator("[data-course-review-notice]")).toHaveCount(
+					format === "scorm2004" ? 1 : 0,
 				);
 			});
 

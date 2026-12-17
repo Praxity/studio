@@ -448,6 +448,10 @@ describe("ADL-derived SCORM package conformance checks", () => {
 								? /<adlcp:masteryscore>50<\/adlcp:masteryscore>/
 								: /<imsss:minNormalizedMeasure>0\.5<\/imsss:minNormalizedMeasure>/,
 						);
+					else if (testCase.format === "scorm2004")
+						expect(zip.readAsText("imsmanifest.xml")).toContain(
+							'<imsss:deliveryControls completionSetByContent="true"/>',
+						);
 					zip.extractAllTo(tempDir, true);
 					if (testCase.format === "scorm12") {
 						await applyScorm12XmllintShim(tempDir);

@@ -42,6 +42,7 @@ export function generateManifest(
 	frontmatter?: ManifestFrontmatter,
 	scorm2004Edition: Scorm2004Edition = "3rd",
 	passingScore?: number,
+	completionMethod?: "allPages" | "percentage" | "quiz",
 ): string {
 	const safeTitle = escapeXml(courseTitle);
 	const fileElements = files.map((f) => `      <file href="${escapeXml(f)}"/>`).join("\n");
@@ -62,6 +63,7 @@ export function generateManifest(
 		lomXml,
 		scorm2004Edition,
 		passMark,
+		format === "scorm2004" && passMark === undefined && completionMethod !== "quiz",
 	);
 }
 
@@ -139,7 +141,8 @@ function buildScorm2004Manifest(
 	fileElements: string,
 	lomXml: string,
 	scorm2004Edition: Scorm2004Edition,
-	passMark?: number,
+	passMark: number | undefined,
+	completionSetByContent: boolean,
 ): string {
 	const safeId = escapeXml(courseId);
 	return `<?xml version="1.0" encoding="UTF-8"?>
@@ -161,6 +164,13 @@ ${lomXml}
       <item identifier="praxity-item" identifierref="praxity-resource">
         <title>${safeTitle}</title>
         <adlcp:timeLimitAction>continue,no message</adlcp:timeLimitAction>${
+					completionSetByContent
+						? `
+        <imsss:sequencing>
+          <imsss:deliveryControls completionSetByContent="true"/>
+        </imsss:sequencing>`
+						: ""
+				}${
 					passMark === undefined
 						? ""
 						: `

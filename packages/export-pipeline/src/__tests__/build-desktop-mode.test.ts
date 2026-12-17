@@ -136,11 +136,11 @@ describe("buildScormPackage desktop mode", () => {
 			const baseline: Record<string, string> = {
 				"pages/html": "d58aa767038c20dfd2293ada19c06c94eacdc8057f6c8e83c7b48d5901cb519d",
 				"pages/scorm12": "8bdecb37aa2fcbe3651c49a0deedfce470571e245d5c260fe24d0e528b446acf",
-				"pages/scorm2004": "9b1d77b7ac55d871872eb5c9749b49284b5e65af2f9d4c23c8d013a34309a9d0",
+				"pages/scorm2004": "b25dbdf63cfbc2a0ea74e2a8f063a5488589c6e529b0e863c494a574e027dddf",
 				"pages/xapi": "9f5b27e6f83aeca63fbad03d9b72dad7df331b805eb51102afe29e8867affd1b",
 				"guided/html": "c80dac20fa8d6991a058952452fc90ce37148c5014ccab14b5cfa60297d7aab9",
 				"guided/scorm12": "0d9a47d458f2c4a1594318bead9b59b3758086b591e694a10bc7bf11b917c90e",
-				"guided/scorm2004": "a3d1a00ac23ff33e6aa0099fe25384f184aa96edd8db2748d7fdf82371569433",
+				"guided/scorm2004": "83b7840406f34a8ac1c266fcaa44e3b85bd8814660f9b041171e649d3ca31b93",
 				"guided/xapi": "7316b0ce62336ac03cf92a2235db71335e1c29ca886965a50567ea9e48092a58",
 			};
 			const input = createDesktopHtmlInput();

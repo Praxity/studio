@@ -103,7 +103,10 @@ export class Scorm2004Runtime implements SCORMRuntime {
 	private win: WindowLike;
 	private blockStatePolicy: Readonly<Record<string, "device" | "lms">> = {};
 
-	constructor(win?: WindowLike) {
+	constructor(
+		win?: WindowLike,
+		private readonly reopensViewOnly = false,
+	) {
 		this.win =
 			win ??
 			(typeof window !== "undefined"
@@ -139,6 +142,7 @@ export class Scorm2004Runtime implements SCORMRuntime {
 		if (!this.session) return false;
 		this.session.startedAt ??= startedAt;
 		this.loadSuspendDataObject();
+		this.decideViewOnly();
 		const completion = this.getLmsValue("cmi.completion_status") || "unknown";
 		if (["unknown", "not attempted"].includes(completion)) {
 			if (!this.setLmsValue("cmi.completion_status", "incomplete")) return false;
@@ -147,6 +151,25 @@ export class Scorm2004Runtime implements SCORMRuntime {
 			Number.parseInt(this.getLmsValue("cmi.interactions._count") || "0", 10) || 0;
 		this.initialized = true;
 		return true;
+	}
+
+	getViewOnlyMemory(): Map<string, string> | undefined {
+		return this.session?.viewOnlyMemory ?? undefined;
+	}
+
+	private decideViewOnly(): void {
+		if (!this.reopensViewOnly || !this.session || this.session.viewOnlyMemory !== undefined) return;
+		const viewOnly =
+			["review", "browse"].includes(this.getLmsValue("cmi.mode")) ||
+			this.getLmsValue("cmi.credit") === "no-credit" ||
+			this.getLmsValue("cmi.completion_status") === "completed";
+		if (!viewOnly) {
+			this.session.viewOnlyMemory = null;
+			return;
+		}
+		const suspended = this.readSuspendData() ?? "";
+		this.suspendData.unreadable = false;
+		this.session.viewOnlyMemory = new Map([["cmi.suspend_data", suspended]]);
 	}
 
 	terminate(explicitFinish = false): boolean {
@@ -183,6 +206,7 @@ export class Scorm2004Runtime implements SCORMRuntime {
 
 	getBlockSaveResult(blockId: string): LearnerBlockSaveResult | undefined {
 		if (this.session?.commitRefused) return { status: "not-saved", code: "commit-refused" };
+		if (this.getViewOnlyMemory()) return { status: "saved", destination: "memory" };
 		if (this.blockStatePolicy[blockId] === "device") return undefined;
 		this.loadSuspendDataObject();
 		return this.suspendData.unreadable
@@ -210,6 +234,7 @@ export class Scorm2004Runtime implements SCORMRuntime {
 			!this.setLmsValue("cmi.session_time", sessionTime(this.session, "2004"))
 		)
 			return false;
+		if (this.getViewOnlyMemory()) return true;
 		return commitScormSession(this.session, () => this.api?.Commit(""), this.win);
 	}
 
@@ -235,6 +260,8 @@ export class Scorm2004Runtime implements SCORMRuntime {
 
 	private getLmsValue(element: string): string {
 		if (element === "cmi.suspend_data") return this.readSuspendData() ?? "";
+		const held = this.getViewOnlyMemory()?.get(element);
+		if (held !== undefined) return held;
 		const value = this.api?.GetValue(element) ?? "";
 		this.checkError(element);
 		return value;
@@ -244,6 +271,11 @@ export class Scorm2004Runtime implements SCORMRuntime {
 		if (element === "cmi.suspend_data") {
 			this.loadSuspendDataObject();
 			if (this.suspendData.unreadable) return false;
+		}
+		const memory = this.getViewOnlyMemory();
+		if (memory) {
+			memory.set(element, value);
+			return true;
 		}
 		const result = this.api?.SetValue(element, value);
 		this.checkError(element);
@@ -337,7 +369,7 @@ export class Scorm2004Runtime implements SCORMRuntime {
 
 			this.report(`cmi.interactions.${n}.timestamp`, new Date().toISOString().replace(/\dZ$/, "Z"));
 		}
-		if (storedResponse.length < response.length)
+		if (storedResponse.length < response.length && !this.getViewOnlyMemory())
 			options?.onResponseTruncated?.(storedResponse.length);
 	}
 
@@ -398,7 +430,7 @@ export class Scorm2004Runtime implements SCORMRuntime {
 	}
 
 	getCompletion(): string {
-		if (!this.initialized || !this.canCallLms()) return "unknown";
+		if (!this.initialized || !this.canCallLms() || this.getViewOnlyMemory()) return "unknown";
 		return this.session?.pendingCompletion ?? (this.getValue("cmi.completion_status") || "unknown");
 	}
 
@@ -463,6 +495,8 @@ export class Scorm2004Runtime implements SCORMRuntime {
 
 	private readSuspendData(): string | undefined {
 		if (!this.canCallLms()) return undefined;
+		const held = this.getViewOnlyMemory()?.get("cmi.suspend_data");
+		if (held !== undefined) return held;
 		return this.suspendData.read(
 			() => this.api?.GetValue("cmi.suspend_data") ?? "",
 			() => this.api?.GetLastError() ?? "0",

@@ -12,9 +12,10 @@ export function privatePracticeState(
 	const pending =
 		!provider || (result?.status === "not-saved" && result.code === "runtime-loading");
 	const failed = !pending && result?.status === "not-saved";
+	const viewOnly = result?.status === "saved" && result.destination === "memory";
 	const identified =
 		!pending &&
 		provider?.getPolicy?.(blockId) === "device" &&
 		provider.getDeviceScope?.(blockId) === "identified";
-	return { pending, failed, identified };
+	return { pending, failed, identified, viewOnly };
 }
