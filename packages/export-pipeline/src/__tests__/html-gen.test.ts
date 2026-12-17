@@ -789,7 +789,11 @@ describe("outline progress status", () => {
 		});
 		const doc = new JSDOM(html).window.document;
 		expect(doc.documentElement.dataset.praxityIslands?.split(",")).toContain("pageProgress");
-		expect(doc.querySelector("[data-nav-drawer] [data-pages-done]")?.textContent).toBe("2 pages");
+		expect(
+			[...doc.querySelectorAll("[data-nav-drawer] .praxity-native-sidebar-meta")].map(
+				(line) => line.textContent,
+			),
+		).toEqual(["2 pages", "~1 min"]);
 	});
 
 	for (const sourceLocale of ["en", "fr"] as const) {
@@ -840,11 +844,14 @@ describe("outline progress status", () => {
 						: { progressStarted: "In progress", progressDone: "Done" },
 				);
 				expect(
-					doc.querySelector(".praxity-native-sidebar-meta [data-pages-done]")?.textContent,
-				).toBe("3 pages");
-				expect(doc.querySelector(".praxity-native-sidebar-meta")?.textContent).toBe(
-					"3 pages · ~1 min",
-				);
+					[...doc.querySelectorAll(".praxity-native-sidebar-header > p")].map((line) => [
+						line.hasAttribute("data-pages-done"),
+						line.textContent,
+					]),
+				).toEqual([
+					[true, "3 pages"],
+					[false, "~1 min"],
+				]);
 				if (nested) {
 					const module = doc.querySelector("a[data-module-pages]");
 					expect(module?.getAttribute("data-module-pages")).toBe(

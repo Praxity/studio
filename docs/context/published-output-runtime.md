@@ -1070,12 +1070,13 @@ unavailable or the launch has no learner, visited pages show started. The curren
 page repaints when it becomes done.
 
 The same pass writes the course-wide count into the outline header: the
-`[data-pages-done]` span in `.praxity-native-sidebar-meta`, which the build fills
-with the static page count ("8 pages"). It becomes "5 of 8 pages done"
+`[data-pages-done]` paragraph, which the build fills with the static page count
+("8 pages"). The estimated time is a separate paragraph below it, so the longer
+text does not move the page list. It becomes "5 of 8 pages done"
 (`pagesDone`, or `pagesDoneOne` when the language takes the singular). The total is
 the static one, and the count takes each listed page with a done record, so a
 record for a removed page is ignored. The Slides menu drawer has the same header.
-The span keeps or returns to the static count when the script does not run,
+The paragraph keeps or returns to the static count when the script does not run,
 storage is unavailable or the launch has no learner. It is ordinary text, not a
 live region.
 

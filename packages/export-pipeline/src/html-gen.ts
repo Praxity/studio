@@ -1980,14 +1980,6 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 						: showCourseTitle
 							? fullyDecodeEntities(config.title)
 							: "";
-	const sidebarMeta = [
-		totalPages > 1
-			? `<span data-pages-done>${escapeHtml(interpolate(localeStrings.pageCount, { count: totalPages }))}</span>`
-			: "",
-		escapeHtml(estimatedDuration),
-	]
-		.filter(Boolean)
-		.join(" · ");
 	const toolbarContext = pagesPresentation
 		? showCourseTitle
 			? fullyDecodeEntities(config.title)
@@ -2039,8 +2031,13 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 				);
 				if (logoHtml && logoPlacement === "sidebar") lines.push("</div>");
 			}
-			if (sidebarMeta) {
-				lines.push(`<p class="praxity-native-sidebar-meta">${sidebarMeta}</p>`);
+			if (totalPages > 1) {
+				lines.push(
+					`<p class="praxity-native-sidebar-meta" data-pages-done>${escapeHtml(interpolate(localeStrings.pageCount, { count: totalPages }))}</p>`,
+				);
+			}
+			if (estimatedDuration) {
+				lines.push(`<p class="praxity-native-sidebar-meta">${escapeHtml(estimatedDuration)}</p>`);
 			}
 			lines.push("</div>");
 			lines.push(`<div role="group" aria-label="${escapeHtml(localeStrings.coursePages)}">`);
