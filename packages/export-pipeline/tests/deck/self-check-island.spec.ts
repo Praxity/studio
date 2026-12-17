@@ -11,6 +11,7 @@ import { buildSync } from "esbuild";
 import { compileCourse, deployCourse, selfCheckContentInput } from "../../src/build";
 import type { SCORMRuntime } from "../../src/scorm/types";
 import { analyzeAxe } from "../a11y/helpers";
+import { openFromLms } from "../fixtures/lms-popup";
 import { releaseSource } from "../fixtures/self-check-release";
 import { attachSelfCheckEdit, instrumentSelfCheckEdit } from "./self-check-edit-evidence";
 
@@ -1321,9 +1322,9 @@ test("drafts resume before Check without labels; reporting uses only the neutral
 for (const format of ["scorm12", "scorm2004"] as const) {
 	for (const locale of ["en", "fr"]) {
 		test(`${format} ${locale} discloses a truncated answer once, preserves state and restores silently`, async ({
-			page,
+			page: lms,
 		}) => {
-			await page.addInitScript(
+			await lms.addInitScript(
 				({ format }) => {
 					const data: Record<string, string> = JSON.parse(
 						sessionStorage.getItem("lms-data") ?? "{}",
@@ -1358,7 +1359,13 @@ for (const format of ["scorm12", "scorm2004"] as const) {
 				},
 				{ format },
 			);
-			await page.goto(base + entries[`${format}-${locale}`]);
+			const url = base + entries[`${format}-${locale}`];
+			if (format === "scorm2004")
+				await lms.route(base, (route) =>
+					route.fulfill({ contentType: "text/html", body: "<title>LMS</title>" }),
+				);
+			await lms.goto(format === "scorm2004" ? base : url);
+			const page = format === "scorm2004" ? await openFromLms(lms, url) : lms;
 			const privacy =
 				locale === "en"
 					? "Your answer stays in this browser on this device. It is not sent to the LMS."
@@ -1403,7 +1410,7 @@ for (const format of ["scorm12", "scorm2004"] as const) {
 			await expect(sibling.locator("[data-self-check-comparison]")).toContainText(answer);
 			expect(await page.evaluate(() => Reflect.get(window, "summaryWrites"))).toBe(1);
 			const reportWrites = () =>
-				page.evaluate(() =>
+				lms.evaluate(() =>
 					JSON.parse(sessionStorage.getItem("lms-writes") ?? "[]").filter(
 						([key]: [string, string]) => key.startsWith("cmi.interactions."),
 					),
