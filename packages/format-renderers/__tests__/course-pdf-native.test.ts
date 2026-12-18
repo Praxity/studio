@@ -184,7 +184,10 @@ it.skipIf(!process.env.PRAXITY_TEST_TYPST)(
 		try {
 			const file = path.join(root, "workbook.pdf");
 			await writeFile(file, pdf);
-			const text = execFileSync("pdftotext", ["-raw", file, "-"], { encoding: "utf8" });
+			const text = execFileSync("pdftotext", ["-raw", file, "-"], { encoding: "utf8" }).replace(
+				/\s+/g,
+				"",
+			);
 			const markers = [
 				"Panel A",
 				"One.",
@@ -212,7 +215,7 @@ it.skipIf(!process.env.PRAXITY_TEST_TYPST)(
 			];
 			let previous = -1;
 			for (const marker of markers) {
-				const position = text.indexOf(marker, previous + 1);
+				const position = text.indexOf(marker.replace(/\s+/g, ""), previous + 1);
 				expect(position, `${marker} follows the preceding authored item`).toBeGreaterThan(previous);
 				previous = position;
 			}
