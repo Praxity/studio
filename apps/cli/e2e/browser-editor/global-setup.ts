@@ -19,6 +19,7 @@ export async function startJourney(
 		);
 	}
 	const scratch = process.env.PRAXITY_TEST_ARTIFACTS ?? join(tmpdir(), "studio-browser-editor");
+	await mkdir(scratch, { recursive: true });
 	const root = await mkdtemp(join(scratch, "journey-"));
 	const artifact = process.env.PRAXITY_BROWSER_ARTIFACT;
 	const projectDir = join(root, "project");
