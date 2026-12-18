@@ -1,4 +1,8 @@
+import { mkdirSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
+
+if (process.env.PRAXITY_TEST_ARTIFACTS)
+	mkdirSync(process.env.PRAXITY_TEST_ARTIFACTS, { recursive: true });
 
 export default defineConfig({
 	testDir: ".",
