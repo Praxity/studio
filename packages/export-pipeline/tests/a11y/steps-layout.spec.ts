@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectForcedEmulationInert, forcedPalette } from "../focus-assertions";
 import { STEPS_LESSONS } from "./fixtures/steps-layout-fixture";
 import { readTestEnv, seedPageProgress, waitForHydration } from "./helpers";
+import { applyTextSpacing } from "./layout-overrides";
 
 const route = () => `${readTestEnv().url}/steps-layout`;
 
@@ -493,6 +494,37 @@ test.describe("folded steps outline at 1280x800", () => {
 	});
 });
 
+test("the outline header never covers the focused link in a short window", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 800 });
+	await open(page, "short-page");
+	await applyTextSpacing(page);
+	const header = page.locator(".praxity-native-sidebar-header");
+	await header.locator(".praxity-sidebar-title").evaluate((title) => {
+		title.textContent = "Preparing and running a community meeting with several partner groups";
+	});
+	await expect(header).toHaveCSS("position", "sticky");
+	await page.setViewportSize({ width: 320, height: 256 });
+	await page.locator("#praxity-page-nav [data-nav-menu-toggle]").click();
+	const current = page.locator('#course-nav-sidebar a[aria-current="page"]');
+	await expect(current).toBeFocused();
+	await expect
+		.poll(() =>
+			current.evaluate((link) => {
+				const { left, right, top, bottom } = link.getBoundingClientRect();
+				return [
+					[left + 2, top + 2],
+					[right - 2, top + 2],
+					[left + 2, bottom - 2],
+					[right - 2, bottom - 2],
+				].every(([x, y]) => link.contains(document.elementFromPoint(x, y)));
+			}),
+		)
+		.toBe(true);
+	const close = page.locator("[data-nav-menu-close]");
+	await close.focus();
+	await expect(close).toBeInViewport({ ratio: 1 });
+});
+
 test("the outline sits beside the page from 1024 pixels and opens as a panel below", async ({
 	page,
 }) => {
@@ -571,6 +603,19 @@ test.describe("folded steps outline in a two-lesson course", () => {
 	test.beforeEach(async ({ page }) => {
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await openLessonPage(page, "steps-lessons", 3);
+	});
+
+	test("the outline header counts done pages across both lessons", async ({ page }) => {
+		const meta = page.locator(".praxity-native-sidebar-meta");
+		await expect(meta).toHaveText(["0 of 4 pages done", "~1 min"]);
+		await seedPageProgress(page, {
+			[`${STEPS_LESSONS[0]} step 1`]: "done",
+			[`${STEPS_LESSONS[0]} step 2`]: "started",
+			[`${STEPS_LESSONS[1]} step 1`]: "done",
+		});
+		await page.reload();
+		await waitForHydration(page);
+		await expect(meta).toHaveText(["2 of 4 pages done", "~1 min"]);
 	});
 
 	test("numbers the current lesson's pages from 1, like the bar", async ({ page }) => {

@@ -1,4 +1,6 @@
 import type { PraxityBlock } from "@praxity/content-model";
+import { interpolate } from "@praxity/shared-blocks/i18n/interpolate";
+import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
 import { learnerRuntime } from "@praxity/shared-blocks/learner-block-state";
 import { hiddenByLogic } from "@praxity/shared-blocks/logic/block-element";
 import {
@@ -29,7 +31,17 @@ export interface PageProgressRecord {
 interface OutlineFacts {
 	pageId: string;
 	pageIdMap: Record<string, string>;
-	labels: Partial<Record<Progress, string>>;
+	pageIds: string[];
+	locale: string;
+	strings: OutlineStrings;
+}
+
+interface OutlineStrings {
+	progressStarted?: string;
+	progressDone?: string;
+	pageCount?: string;
+	pagesDone?: string;
+	pagesDoneOne?: string;
 }
 
 interface PageFacts {
@@ -88,14 +100,17 @@ function mergeRecords(
 function readRecords(
 	win: Window,
 	key: string | undefined,
-): Readonly<Record<string, PageProgressRecord>> {
+): Readonly<Record<string, PageProgressRecord>> | undefined {
+	if (!key) return undefined;
 	const records: Record<string, PageProgressRecord> = {};
 	try {
-		for (const [pageId, value] of Object.entries(key ? readAll(win, key) : {})) {
+		for (const [pageId, value] of Object.entries(readAll(win, key))) {
 			const record = admitRecord(value);
 			if (record) records[pageId] = record;
 		}
-	} catch {}
+	} catch {
+		return undefined;
+	}
 	return records;
 }
 
@@ -103,18 +118,36 @@ export function readPageProgress(
 	win: Window = window,
 ): Readonly<Record<string, PageProgressRecord>> {
 	try {
-		return readRecords(win, storageKey(win.document, selfCheckEpochTicket(win.document)));
+		return readRecords(win, storageKey(win.document, selfCheckEpochTicket(win.document))) ?? {};
 	} catch {
 		return {};
 	}
 }
 
+function paintCount(
+	doc: Document,
+	{ pageIds, locale, strings }: OutlineFacts,
+	records: Readonly<Record<string, PageProgressRecord>> | undefined,
+): void {
+	const header = doc.querySelector("[data-pages-done]");
+	const total = pageIds.length;
+	const count = records ? pageIds.filter((id) => records[id]?.done).length : total;
+	const template = !records
+		? strings.pageCount
+		: new Intl.PluralRules(locale).select(count) === "one"
+			? strings.pagesDoneOne
+			: strings.pagesDone;
+	if (header && template) header.textContent = interpolate(template, { count, total });
+}
+
 function paint(
 	doc: Document,
 	facts: OutlineFacts,
-	records: Readonly<Record<string, PageProgressRecord>>,
+	saved: Readonly<Record<string, PageProgressRecord>> | undefined,
 	visited: ReadonlySet<string>,
 ): void {
+	paintCount(doc, facts, saved);
+	const records = saved ?? {};
 	const pageProgress = (id: string): Progress | undefined =>
 		records[id]?.done
 			? "done"
@@ -141,7 +174,8 @@ function paint(
 		if (progress) link.dataset.progress = progress;
 		else delete link.dataset.progress;
 		const label = link.querySelector<HTMLElement>(".praxity-nav-progress-label");
-		const text = progress && facts.labels[progress];
+		const text =
+			progress && facts.strings[progress === "done" ? "progressDone" : "progressStarted"];
 		if (!label) continue;
 		label.textContent = text ? `, ${text}` : "";
 		label.hidden = !text;
@@ -154,7 +188,10 @@ function readFacts(doc: Document): { outline?: OutlineFacts; tracking?: PageFact
 			pageId?: unknown;
 			blocks?: unknown;
 			pageIdMap?: Record<string, string>;
-			strings?: { progressStarted?: string; progressDone?: string };
+			pages?: Array<{ id: string }>;
+			totalPages?: number;
+			sourceLocale?: string;
+			strings?: OutlineStrings;
 			pageProgress?: { progressCheckIds?: unknown; requiredSeconds?: unknown };
 		};
 		const pageId = typeof config.pageId === "string" ? config.pageId : "";
@@ -163,7 +200,9 @@ function readFacts(doc: Document): { outline?: OutlineFacts; tracking?: PageFact
 			outline: {
 				pageId,
 				pageIdMap: config.pageIdMap ?? {},
-				labels: { started: config.strings?.progressStarted, done: config.strings?.progressDone },
+				pageIds: (config.pages ?? []).slice(0, config.totalPages).map(({ id }) => id),
+				locale: resolveLocale(config.sourceLocale ?? "en"),
+				strings: config.strings ?? {},
 			},
 			tracking:
 				pageId &&

@@ -91,6 +91,10 @@ function document(pages: PraxityPage[], index: number, overrides: Partial<Course
 	).window.document;
 }
 
+function sidebarLines(doc: Document) {
+	return [...doc.querySelectorAll(".praxity-native-sidebar-meta")].map((line) => line.textContent);
+}
+
 describe("lesson heading metadata", () => {
 	it("prefers the marked page title over an earlier level-one body heading", async () => {
 		const input = desktopInput([
@@ -218,8 +222,8 @@ describe("lesson heading metadata", () => {
 		},
 	);
 	it.each([
-		["single", "About 12 minutes"],
-		["multiple", "2 pages · ~1 min"],
+		["single", ["About 12 minutes"]],
+		["multiple", ["2 pages", "~1 min"]],
 	] as const)(
 		"keeps the correct sidebar duration for %s lessons after hiding a first page",
 		async (kind, expected) => {
@@ -235,32 +239,31 @@ describe("lesson heading metadata", () => {
 			expect(context.pages[0].isFirstPageOfLesson).toBe(false);
 			for (const document of context.documents) {
 				const doc = new JSDOM(compileDocument(context, document.slug).html).window.document;
-				expect(doc.querySelector(".praxity-native-sidebar-meta")?.textContent).toBe(expected);
+				expect(sidebarLines(doc)).toEqual(expected);
 			}
 		},
 	);
 	it.each([0, 1])("shows authored single-lesson time in the sidebar on page %s", (index) => {
 		const pages = lessonPages({ lessonTime: "About 12 minutes, including the lab" });
-		expect(document(pages, index).querySelector(".praxity-native-sidebar-meta")?.textContent).toBe(
-			"2 pages · About 12 minutes, including the lab",
-		);
+		expect(sidebarLines(document(pages, index))).toEqual([
+			"2 pages",
+			"About 12 minutes, including the lab",
+		]);
 	});
 	it("keeps an explicit course duration ahead of authored lesson time", () => {
 		expect(
-			document(lessonPages({ lessonTime: "About 12 minutes" }), 0, {
-				estimatedDuration: "About 20 minutes",
-			}).querySelector(".praxity-native-sidebar-meta")?.textContent,
-		).toBe("2 pages · About 20 minutes");
+			sidebarLines(
+				document(lessonPages({ lessonTime: "About 12 minutes" }), 0, {
+					estimatedDuration: "About 20 minutes",
+				}),
+			),
+		).toEqual(["2 pages", "About 20 minutes"]);
 	});
 	it("keeps computed duration without authored time or across multiple lessons", () => {
-		expect(
-			document(lessonPages(), 0).querySelector(".praxity-native-sidebar-meta")?.textContent,
-		).toBe("2 pages · ~1 min");
+		expect(sidebarLines(document(lessonPages(), 0))).toEqual(["2 pages", "~1 min"]);
 		const pages = lessonPages({ lessonTime: "About 12 minutes" });
 		pages[1] = { ...pages[1], lessonId: "lesson-2", isFirstPageOfLesson: true };
-		expect(document(pages, 0).querySelector(".praxity-native-sidebar-meta")?.textContent).toBe(
-			"2 pages · ~1 min",
-		);
+		expect(sidebarLines(document(pages, 0))).toEqual(["2 pages", "~1 min"]);
 	});
 	it("uses the shared spacing wrapper when time is the only lesson line", () => {
 		expect(
@@ -316,9 +319,10 @@ describe("lesson heading metadata", () => {
 		expect(main.querySelector(".praxity-kicker")?.textContent).toBe(text);
 		expect(main.querySelector(".praxity-lesson-time")?.textContent).toBe(text);
 		expect(main.querySelector("img")).toBeNull();
-		expect(doc.querySelector(".praxity-native-sidebar-meta")?.textContent).toBe(
-			'2 pages · MODULE <img src=x onerror="alert(1)"> & "time"',
-		);
+		expect(sidebarLines(doc)).toEqual([
+			"2 pages",
+			'MODULE <img src=x onerror="alert(1)"> & "time"',
+		]);
 		expect(doc.querySelector(".praxity-native-sidebar-meta img")).toBeNull();
 	});
 	it.each([

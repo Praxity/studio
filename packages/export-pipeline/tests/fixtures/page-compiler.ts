@@ -29,6 +29,7 @@ export const compilerIslandAssets = {
 			"media",
 			"sequence",
 			"table",
+			"pageProgress",
 		].map((name) => [name, `${name}.js`]),
 	) as Record<IslandName, string>,
 };

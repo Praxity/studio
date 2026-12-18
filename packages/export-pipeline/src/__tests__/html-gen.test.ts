@@ -762,6 +762,40 @@ describe("outline progress status", () => {
 		}
 	});
 
+	it("gives the Slides menu drawer the page count that the progress island replaces", () => {
+		const config = makeConfig({
+			navigationStyle: "slides",
+			totalPages: 2,
+			pages: [0, 1].map((index) => ({
+				id: `slide-page-${index}`,
+				title: `Slide ${index + 1}`,
+				blocks: [],
+			})),
+		});
+		const html = generateHtmlPage({
+			config,
+			page: config.pages[0],
+			index: 0,
+			currentSlug: "slide-1",
+			slugList: makeSlugList(config),
+			slugMap: makeSlugMap(config),
+			islandAssets: {
+				...testIslandAssets,
+				islandFilenames: {
+					...testIslandAssets.islandFilenames,
+					pageProgress: "island-page-progress.js",
+				},
+			},
+		});
+		const doc = new JSDOM(html).window.document;
+		expect(doc.documentElement.dataset.praxityIslands?.split(",")).toContain("pageProgress");
+		expect(
+			[...doc.querySelectorAll("[data-nav-drawer] .praxity-native-sidebar-meta")].map(
+				(line) => line.textContent,
+			),
+		).toEqual(["2 pages", "~1 min"]);
+	});
+
 	for (const sourceLocale of ["en", "fr"] as const) {
 		it.each([false, true])(
 			`leaves ${sourceLocale} progress status to the page runtime for flat/nested titles: %s`,
@@ -809,6 +843,15 @@ describe("outline progress status", () => {
 						? { progressStarted: "En cours", progressDone: "Terminée" }
 						: { progressStarted: "In progress", progressDone: "Done" },
 				);
+				expect(
+					[...doc.querySelectorAll(".praxity-native-sidebar-header > p")].map((line) => [
+						line.hasAttribute("data-pages-done"),
+						line.textContent,
+					]),
+				).toEqual([
+					[true, "3 pages"],
+					[false, "~1 min"],
+				]);
 				if (nested) {
 					const module = doc.querySelector("a[data-module-pages]");
 					expect(module?.getAttribute("data-module-pages")).toBe(
