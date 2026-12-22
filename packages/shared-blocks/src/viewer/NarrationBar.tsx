@@ -601,7 +601,18 @@ export function NarrationBar({
 		applyPendingMediaStateRef.current = applyPendingMediaState;
 	}, [applyPendingMediaState]);
 
-	useEffect(() => () => clearTimeout(silenceTimerRef.current), []);
+	useEffect(() => {
+		const endSilenceWhenHidden = () => {
+			if (!document.hidden || !audioRef.current) return;
+			playNotBeforeRef.current = 0;
+			applyPendingMediaStateRef.current(audioRef.current);
+		};
+		document.addEventListener("visibilitychange", endSilenceWhenHidden);
+		return () => {
+			document.removeEventListener("visibilitychange", endSilenceWhenHidden);
+			clearTimeout(silenceTimerRef.current);
+		};
+	}, []);
 
 	const selectSegment = useCallback(
 		(
@@ -642,7 +653,10 @@ export function NarrationBar({
 			if (nextIndex === currentIndex) {
 				if (audioRef.current) audioRef.current.currentTime = nextLocal;
 				setLocalTime(nextLocal);
-				if (shouldPlay && !playingRef.current) play();
+				if (shouldPlay && pendingPlayRef.current && audioRef.current) {
+					pendingSeekRef.current = nextLocal;
+					applyPendingMediaState(audioRef.current);
+				} else if (shouldPlay && !playingRef.current) play();
 				if (!shouldPlay) pause();
 				onActiveSegment?.(nextIndex);
 				return true;
@@ -660,7 +674,18 @@ export function NarrationBar({
 			onActiveSegment?.(nextIndex);
 			return true;
 		},
-		[beforeSelect, currentIndex, eligible, items, mediaRoot, root, onActiveSegment, pause, play],
+		[
+			applyPendingMediaState,
+			beforeSelect,
+			currentIndex,
+			eligible,
+			items,
+			mediaRoot,
+			root,
+			onActiveSegment,
+			pause,
+			play,
+		],
 	);
 
 	const requestPlay = useCallback(() => {

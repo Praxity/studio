@@ -1441,6 +1441,29 @@ describe("NarrationBar", () => {
 			expect(plays()).toBe(2);
 		});
 
+		it("plays at once from a sentence chosen in the next clip during the silence", async () => {
+			const controllerRef = createRef<NarrationController>();
+			const audio = await endHeading(headingItems, controllerRef);
+			await act(async () => {
+				controllerRef.current?.selectSegment(1);
+			});
+			expect(plays()).toBe(2);
+			expect(audio).toHaveAttribute("src", "audio/body.mp3");
+			await act(() => vi.advanceTimersByTimeAsync(1000));
+			expect(plays()).toBe(2);
+		});
+
+		it("ends the silence when the page is hidden during it", async () => {
+			await endHeading();
+			vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+			await act(async () => {
+				document.dispatchEvent(new Event("visibilitychange"));
+			});
+			expect(plays()).toBe(2);
+			await act(() => vi.advanceTimersByTimeAsync(1000));
+			expect(plays()).toBe(2);
+		});
+
 		it("adds no silence after other clips", async () => {
 			await endHeading(headingItems.map((item) => ({ ...item, heading: undefined })));
 			expect(plays()).toBe(2);
