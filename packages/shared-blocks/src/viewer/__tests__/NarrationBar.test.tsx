@@ -1387,9 +1387,12 @@ describe("NarrationBar", () => {
 		];
 		const plays = () => vi.mocked(HTMLMediaElement.prototype.play).mock.calls.length;
 
-		async function endHeading(list = headingItems) {
+		async function endHeading(
+			list = headingItems,
+			controllerRef = createRef<NarrationController>(),
+		) {
 			vi.useFakeTimers();
-			render(<NarrationBar items={list} strings={strings} />);
+			render(<NarrationBar items={list} strings={strings} controllerRef={controllerRef} />);
 			fireEvent.click(screen.getByRole("button", { name: strings.listen }));
 			await act(async () => {
 				fireEvent.click(screen.getByRole("button", { name: strings.play }));
@@ -1423,6 +1426,19 @@ describe("NarrationBar", () => {
 			await act(() => vi.advanceTimersByTimeAsync(1000));
 			expect(plays()).toBe(1);
 			expect(screen.getByRole("button", { name: strings.play })).toBeInTheDocument();
+		});
+
+		it("plays another passage at once when the learner chooses it during the silence", async () => {
+			const controllerRef = createRef<NarrationController>();
+			const audio = await endHeading(headingItems, controllerRef);
+			act(() => {
+				controllerRef.current?.selectSegment(2);
+			});
+			expect(audio).toHaveAttribute("src", "audio/more.mp3");
+			await act(async () => loadPlayerMetadata(audio));
+			expect(plays()).toBe(2);
+			await act(() => vi.advanceTimersByTimeAsync(1000));
+			expect(plays()).toBe(2);
 		});
 
 		it("adds no silence after other clips", async () => {
