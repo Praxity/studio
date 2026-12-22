@@ -1,6 +1,6 @@
 name: Standalone CLI proof
 
-# Verify the shipped Intel CLI on hosted macOS nightly and on demand.
+# Verify the shipped Intel CLI and macOS path handling on hosted macOS nightly and on demand.
 on:
   schedule:
     - cron: "0 12 * * *"
@@ -28,7 +28,18 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24.22.1
-      - run: pnpm install --frozen-lockfile
+      - id: install
+        run: pnpm install --frozen-lockfile
       - run: pnpm --filter @praxity/cli prepare:typst
       - run: pnpm build:cli
       - run: pnpm test:cli
+      - name: macOS path tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          SLOW_TESTS_REPORT_ONLY: "true"
+        run: >-
+          pnpm exec vitest run --config vitest.workspace.ts --project=desktop
+          src/main/__tests__/identity-recovery.test.ts
+          src/main/__tests__/identity-scope.test.ts
+          src/main/__tests__/project-journal-paths.test.ts
+          src/main/__tests__/project-recovery-evidence.test.ts
