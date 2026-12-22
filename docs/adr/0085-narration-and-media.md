@@ -91,6 +91,11 @@ Narration must retain authored identity and privacy while media adapters respect
 
 - `narrationScriptText`: Speak escaped bracketed cues as words before Markdown consumes the escape.
 
+- `narrationFullStopOffsets`: Without final punctuation, the voice reads a heading as an unfinished
+  sentence and runs on. `expandPronunciation` adds a full stop after a heading, or at the end of a
+  recording, only in the text sent to the voice. The script, its hash and the captions stay as
+  written, so existing recordings remain current and change only when they are recorded again.
+
 - `assertHighlightNarrationInputs`: Validate before visibility, container scripts or v2 cleanup can
   hide an explicit input.
 

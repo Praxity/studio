@@ -532,20 +532,40 @@ export function renderNarrationScript(value: string): string {
 	return html.join("\n");
 }
 
-export function narrationScriptText(value: string): string {
-	return narrationScriptBlocks(value)
-		.map((block) =>
-			narrationInline(
-				block.text.replace(
-					/(\\+)\[([^\\\]\r\n]*)\\?\]/gu,
-					(match, slashes: string, words: string) =>
-						slashes.length % 2 === 0 ? match : `${slashes.slice(0, -1)}${words}`,
-				),
-			)
-				.replace(/<\/?(?:strong|em)>/gu, "")
-				.replace(/&(amp|apos|gt|lt|quot|#39);/gu, (_match, entity: string) => decodeEntity(entity)),
+function narrationSpokenBlocks(value: string): Array<{ text: string; heading: boolean }> {
+	return narrationScriptBlocks(value).map((block) => ({
+		heading: /^h\d$/u.test(block.tag),
+		text: narrationInline(
+			block.text.replace(/(\\+)\[([^\\\]\r\n]*)\\?\]/gu, (match, slashes: string, words: string) =>
+				slashes.length % 2 === 0 ? match : `${slashes.slice(0, -1)}${words}`,
+			),
 		)
+			.replace(/<\/?(?:strong|em)>/gu, "")
+			.replace(/&(amp|apos|gt|lt|quot|#39);/gu, (_match, entity: string) => decodeEntity(entity)),
+	}));
+}
+
+export function narrationScriptText(value: string): string {
+	return narrationSpokenBlocks(value)
+		.map((block) => block.text)
 		.join("\n\n");
+}
+
+export function narrationFullStopOffsets(value: string): Set<number> {
+	const offsets = new Set<number>();
+	const blocks = narrationSpokenBlocks(value);
+	let start = 0;
+	for (const [index, { text, heading }] of blocks.entries()) {
+		const words = text.replace(/(?:\s*\[[^\]]*\])+\s*$/u, "").trimEnd();
+		if (
+			(heading || index === blocks.length - 1 || /\[pause\]\s*$/u.test(text)) &&
+			words &&
+			!/[\p{Terminal_Punctuation}…]["'\p{Pe}\p{Pf}]*$/u.test(words)
+		)
+			offsets.add(start + words.length);
+		start += text.length + 2;
+	}
+	return offsets;
 }
 
 function listNarrationText(value: string): string {

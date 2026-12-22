@@ -1,6 +1,7 @@
 import type { PronunciationLexeme } from "@praxity/grammar";
 import {
 	narrationDisplayText,
+	narrationFullStopOffsets,
 	narrationScriptText,
 	normalizeNarrationScript,
 	plainNarrationText,
@@ -108,6 +109,7 @@ export function expandPronunciation(
 	language: string,
 ): ExpandedNarration {
 	const script = narrationScriptText(originalScript);
+	const fullStops = narrationFullStopOffsets(originalScript);
 	const candidates = validLexemes(lexemes)
 		.filter((entry) => entry.lang === language)
 		.map((entry, index) => ({ entry, index }))
@@ -117,6 +119,13 @@ export function expandPronunciation(
 	let synthesisText = "";
 	let synthesisCharacters = 0;
 	let index = 0;
+	const finishUnit = () => {
+		if (fullStops.has(index)) {
+			synthesisText += ".";
+			synthesisCharacters += 1;
+		}
+		offsetMap[index] = synthesisCharacters;
+	};
 
 	while (index < script.length) {
 		const match = candidates.find(({ entry }) => script.startsWith(entry.grapheme, index));
@@ -125,9 +134,9 @@ export function expandPronunciation(
 			for (let cursor = index; cursor < end; cursor += 1) offsetMap[cursor] = synthesisCharacters;
 			synthesisText += match.entry.alias;
 			synthesisCharacters += [...match.entry.alias].length;
-			offsetMap[end] = synthesisCharacters;
 			matches.push({ ...match.entry });
 			index = end;
+			finishUnit();
 			continue;
 		}
 
@@ -139,7 +148,7 @@ export function expandPronunciation(
 		synthesisText += character;
 		synthesisCharacters += 1;
 		index += character.length;
-		offsetMap[index] = synthesisCharacters;
+		finishUnit();
 	}
 
 	return {
