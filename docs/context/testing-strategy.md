@@ -98,7 +98,7 @@ Cleanup covers the Vitest step's process group; a process that detaches itself w
 Outside CI the workspace does not install the slow-test reporter, as before.
 An explicitly installed local reporter, including `CI=true` outside GitHub
 Actions, and macOS report-only mode keep their in-reporter confirmation.
-The macOS nightly runs packages with three workers, then one desktop job
+The macOS nightly, switched off on 2026-12-21, runs packages with three workers, then one desktop job
 that inherits the single-worker Darwin rule. The first split nightly measured
 17.3 and 19.7 minutes of desktop Vitest, both below the agreed 25-minute
 threshold for folding the shards back together. Desktop allows 66 minutes,
@@ -131,8 +131,8 @@ the timeout. On POSIX platforms the child owns a process group, killed together
 on timeout. A process timeout leaves later files unconfirmed. Gate mode fails
 every unconfirmed test and names its cause; the report-only timeout warning
 policy below remains.
-The owner decision of 2026-10-12 sets `SLOW_TESTS_REPORT_ONLY=true` only in
-`macos-nightly.yml`: every test over 2 seconds is reported, including allowlisted
+The owner decision of 2026-10-12 sets `SLOW_TESTS_REPORT_ONLY=true` only on macOS,
+in `macos-nightly.yml` and the macOS path tests in `cli-proof.yml`: every test over 2 seconds is reported, including allowlisted
 tests, and confirmed timing overruns are advisory. Original failures and
 confirmation correctness or infrastructure failures still fail, except that a
 confirmation process timeout or exhausted confirmation deadline warns and names
@@ -284,10 +284,11 @@ cancellation, including an unselected check. Maintainers must verify candidate
 acceptance when repository protection APIs are unavailable.
 
 `cli-proof.yml` builds the standalone CLI and runs `pnpm test:cli` nightly on
-main, and on demand, on the self-hosted Intel MacBook Pro. The CLI builds only on macOS
-and Windows, hosted Windows runners are unavailable to this account, and PR code
-must not run on the MacBook Pro. A change that breaks the proof shows up within a
-day instead of at the next `cli-candidate.yml` build.
+main, and on demand, on GitHub's hosted Intel macOS runner. It then runs the four
+Vitest files whose cases depend on macOS paths, such as `/var` aliases and
+case-insensitive folder names. Linux CI skips those cases or runs them with Linux
+paths. Add any new test file with macOS-only cases to that step. A change that
+breaks the proof shows up within a day.
 
 ## Vitest workspace
 

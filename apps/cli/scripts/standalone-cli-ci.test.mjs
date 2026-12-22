@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { test } from "node:test";
 import picomatch from "picomatch";
 import { parse } from "yaml";
@@ -21,6 +21,21 @@ test("standalone CLI proof runs nightly on hosted Intel macOS, never on PR code"
 	assert.ok(commands.includes("pnpm install --frozen-lockfile"));
 	assert.ok(commands.indexOf("pnpm build:cli") < commands.indexOf("pnpm test:cli"));
 	assert.ok(commands.includes("pnpm test:cli"));
+	const macos = workflow.jobs.proof.steps.find((step) => step.name === "macOS path tests");
+	assert.ok(macos, "Tests with macOS-only cases must run on the macOS proof");
+	assert.equal(macos.if, "${{ !cancelled() && steps.install.outcome == 'success' }}");
+	assert.deepEqual(macos.env, { SLOW_TESTS_REPORT_ONLY: "true" });
+	const files = macos.run.match(/\S+\.test\.ts/g);
+	assert.deepEqual(
+		files.map((file) => file.split("/").at(-1)),
+		[
+			"identity-recovery.test.ts",
+			"identity-scope.test.ts",
+			"project-journal-paths.test.ts",
+			"project-recovery-evidence.test.ts",
+		],
+	);
+	for (const file of files) await access(new URL(`../${file}`, import.meta.url));
 	const ci = parse(
 		await readFile(new URL("../../../.github/workflows/ci.yml", import.meta.url), "utf8"),
 	);
