@@ -7,6 +7,7 @@ import { flattenLogicBlocks } from "@praxity/shared-blocks/logic/flatten-blocks"
 import {
 	extractNarrationSegments,
 	hasNarrationContent,
+	isNarrationHeading,
 	type NarrationSegment,
 	plainNarrationText,
 } from "@praxity/shared-blocks/narration";
@@ -215,6 +216,9 @@ export function deckPageData(
 				timings: page.narrationEnabled === true ? segment.timingsUrl : undefined,
 				duration: page.narrationEnabled === true ? segment.duration : undefined,
 				pauseAfter: segment.pauseAfter,
+				...(page.narrationEnabled === true && segment.audioUrl && isNarrationHeading(segment)
+					? { heading: true }
+					: {}),
 				...(itemTitle ? { itemTitle } : {}),
 				...(quoteAttribution ? { quoteAttribution } : {}),
 			};

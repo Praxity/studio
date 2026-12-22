@@ -62,10 +62,13 @@ export interface NarrationPlaylistItem {
 	turnIndex?: number;
 	duration?: number;
 	pauseAfter?: boolean;
+	heading?: boolean;
 	authoredIndex?: number;
 	conditionalBlockId?: string;
 	cardTargets?: NarrationCardTarget[];
 }
+
+const HEADING_SILENCE_MS = 600;
 
 export type NarrationSelectionReason = "select" | "seek" | "advance" | "play";
 
@@ -356,6 +359,9 @@ export function NarrationBar({
 	const pendingPlayRef = useRef(false);
 	const pendingSeekRef = useRef<number | null>(null);
 	const playRequestRef = useRef(0);
+	const playNotBeforeRef = useRef(0);
+	const silenceTimerRef = useRef<ReturnType<typeof setSelfCheckTimeout>>(undefined);
+	const applyPendingMediaStateRef = useRef<(audio: HTMLAudioElement) => void>(() => {});
 	const programmaticScrollRef = useRef(false);
 	const browseUntilRef = useRef(0);
 	const mediaBrowseUntilRef = useRef(0);
@@ -574,12 +580,28 @@ export function NarrationBar({
 				pendingSeekRef.current = null;
 			}
 			if (pendingPlayRef.current) {
+				const silence = playNotBeforeRef.current - performance.now();
+				clearTimeout(silenceTimerRef.current);
+				if (silence > 0) {
+					silenceTimerRef.current = setSelfCheckTimeout(
+						() => applyPendingMediaStateRef.current(audio),
+						silence,
+						() => pendingPlayRef.current,
+					);
+					return;
+				}
 				pendingPlayRef.current = false;
 				play();
 			}
 		},
 		[play],
 	);
+
+	useEffect(() => {
+		applyPendingMediaStateRef.current = applyPendingMediaState;
+	}, [applyPendingMediaState]);
+
+	useEffect(() => () => clearTimeout(silenceTimerRef.current), []);
 
 	const selectSegment = useCallback(
 		(
@@ -605,6 +627,10 @@ export function NarrationBar({
 				return false;
 			}
 			stoppedAtEndRef.current = false;
+			playNotBeforeRef.current =
+				reason === "advance" && items[currentIndex]?.heading && !document.hidden
+					? performance.now() + HEADING_SILENCE_MS
+					: 0;
 			if (reason !== "advance") {
 				setFollowSuspended(false);
 				setRevealRequest((value) => value + 1);
@@ -1739,7 +1765,8 @@ export function NarrationBar({
 					playingRef.current = true;
 					setIsPlaying(true);
 				}}
-				onPause={() => {
+				onPause={(event) => {
+					if (event.currentTarget.ended && currentItem?.heading) return;
 					playingRef.current = false;
 					setIsPlaying(false);
 				}}

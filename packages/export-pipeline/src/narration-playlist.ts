@@ -1,6 +1,7 @@
 import {
 	extractNarrationSegments,
 	hasNarrationContent,
+	isNarrationHeading,
 	type NarrationSegment,
 } from "@praxity/shared-blocks/narration";
 import { BLOCK_TYPES, type PraxityBlock } from "@praxity/shared-blocks/types";
@@ -86,6 +87,7 @@ function audioItem(segment: NarrationSegment): NarrationPlaylistItem {
 		...(segment.cardTargets ? { cardTargets: segment.cardTargets } : {}),
 		...(segment.duration !== undefined ? { duration: segment.duration } : {}),
 		pauseAfter: segment.pauseAfter,
+		...(isNarrationHeading(segment) ? { heading: true } : {}),
 	};
 }
 

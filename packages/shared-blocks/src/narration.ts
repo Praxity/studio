@@ -403,6 +403,10 @@ export interface NarrationVttCue {
 	text: string;
 }
 
+export function isNarrationHeading(segment: NarrationSegment): boolean {
+	return segment.kind === "pageTitle" || segment.blockType === "heading";
+}
+
 export function hasNarrationContent(segment: NarrationSegment): boolean {
 	return Boolean(segment.script || segment.audioUrl);
 }
