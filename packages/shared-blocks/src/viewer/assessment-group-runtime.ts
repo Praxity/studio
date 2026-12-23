@@ -335,6 +335,19 @@ function needsAnswer(member: GroupMember): boolean {
 	return isMissing(member) && !member.el.closest("[hidden]");
 }
 
+function watchLearnerFocus(doc: Document, members: GroupMember[]): () => boolean {
+	const focusedAtSubmit = doc.activeElement;
+	return () => {
+		const focused = doc.activeElement;
+		return (
+			focused !== null &&
+			focused !== doc.body &&
+			focused !== focusedAtSubmit &&
+			!members.some((member) => isSubmitted(member) && member.el.contains(focused))
+		);
+	};
+}
+
 function memberResult(member: GroupMember, labels: AssessmentGroupLabels) {
 	const card = getCommittedResult(member.el);
 	const result = card.getAttribute("data-result");
@@ -365,6 +378,7 @@ function showResults(
 	requiredIds = new Set(members.map((member) => member.id)),
 	scoreRequiredIds = requiredIds,
 	current = selfCheckEpochTicket(root.ownerDocument),
+	learnerMovedFocus = () => false,
 ): boolean | null {
 	if (!current()) return false;
 	let totalScore = 0;
@@ -636,11 +650,13 @@ function showResults(
 		if (action) {
 			score.removeAttribute("tabindex");
 			action.setAttribute("aria-describedby", scoreText.id);
-			action.focus({ preventScroll: true });
 		} else {
 			score.tabIndex = -1;
-			score.focus({ preventScroll: true });
 		}
+		if (learnerMovedFocus()) {
+			const status = container.querySelector<HTMLElement>("[data-assessment-group-status]");
+			if (status) status.textContent = scoreText.textContent;
+		} else (action ?? score).focus({ preventScroll: true });
 	}
 	if (!current()) return false;
 	if (completed && allMembersFinished) container.querySelector(".praxity-ag-submit-btn")?.remove();
@@ -1140,6 +1156,7 @@ function initAssessmentGroupLifetime(
 					status.textContent = "";
 					status.classList.add("praxity-sr-only");
 					clearMissing();
+					const learnerMovedFocus = watchLearnerFocus(root.ownerDocument, [member]);
 					lockPicker(true);
 					clickHiddenSubmit(member.el, current, group.showResultsSummary);
 					if (!current()) return;
@@ -1148,13 +1165,23 @@ function initAssessmentGroupLifetime(
 							if (!current() || refuseEndedSession()) return;
 							if (!root.isConnected || !root.contains(member.el)) return;
 							if (
-								showResults(group, [member], root, labels, true, undefined, undefined, current) &&
+								showResults(
+									group,
+									[member],
+									root,
+									labels,
+									true,
+									undefined,
+									undefined,
+									current,
+									learnerMovedFocus,
+								) &&
 								current()
 							) {
 								writeAssessmentGroupState(group, selectedId, true, current);
 							} else if (current() && !isSubmitted(member)) {
 								lockPicker(false);
-								if (needsAnswer(member)) showMissing([member]);
+								if (needsAnswer(member)) showMissing([member], !learnerMovedFocus());
 							}
 						},
 						100,
@@ -1190,6 +1217,7 @@ function initAssessmentGroupLifetime(
 					return;
 				}
 
+				const learnerMovedFocus = watchLearnerFocus(root.ownerDocument, members);
 				const focusGroupResults =
 					group.showResultsSummary &&
 					members.every((member) => !requiredIds.has(member.id) || !isMissing(member));
@@ -1216,6 +1244,7 @@ function initAssessmentGroupLifetime(
 							requiredIds,
 							scoreRequiredIds,
 							current,
+							learnerMovedFocus,
 						);
 						if (completed) {
 							writeAssessmentGroupState(group, null, true, current);
@@ -1278,14 +1307,15 @@ function initAssessmentGroupLifetime(
 							const message = messages.join(" · ");
 							if (hasScore) status.classList.toggle("praxity-sr-only", !message);
 							else results.textContent = message;
-							status.textContent = message;
+							if (message) status.textContent = message;
 							if (missing.length > 0 && scoreRequiredIds.size > 0)
 								showMissing(
 									missing,
-									!members.some(
-										(member) =>
-											isSubmitted(member) && member.el.contains(root.ownerDocument.activeElement),
-									),
+									!learnerMovedFocus() &&
+										!members.some(
+											(member) =>
+												isSubmitted(member) && member.el.contains(root.ownerDocument.activeElement),
+										),
 								);
 						}
 					},

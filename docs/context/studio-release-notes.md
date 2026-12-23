@@ -17,6 +17,8 @@ Save open edits before upgrading. Durable drafts from the retired editor remain 
 
 Long lines of code inside list items, notes and quotes now wrap, and code blocks in cards scroll in their own box, so the page no longer scrolls sideways on phones or at high zoom. Screen readers and voice control now use the words shown on the Previous and Next buttons. Export a published course again to get both fixes.
 
+Submitting a question group no longer takes focus away from a control the learner moves to right after submitting. Screen readers still hear the result or the missing-answer message. Export a published course again to get the fix.
+
 ## Owner steps before the first public release
 
 The owner does these three once, before the first public Rubato pack:
