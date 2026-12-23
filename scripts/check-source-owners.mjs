@@ -43,30 +43,6 @@ export const sourceOwnerAllowlist = [
 			"The ownership lint recognizes detection expressions in program ASTs; it does not parse authored Prax source.",
 	})),
 	{
-		path: "packages/editor-core/src/components/extensions/focus-mode-extension.ts",
-		expression: "/^---(?:\\s+.+)?$/",
-		reason:
-			"Legacy ProseMirror focus dimming only classifies display lines; it neither edits bytes nor supplies page positions. Retire with the legacy source editor.",
-	},
-	{
-		path: "packages/editor-core/src/components/extensions/desktop-grammar-decoration-extension.ts",
-		expression: 'trimmed === "---"',
-		reason:
-			"Legacy source decorations recognize metadata and divider display lines; page badges use reader spans. Retire with the legacy source editor.",
-	},
-	{
-		path: "packages/editor-core/src/components/extensions/grammar-highlight-extension.ts",
-		expression: 'trimmed === "---"',
-		reason:
-			"Legacy ProseMirror metadata folding uses paragraph positions, not source offsets, and performs no save. Retire with the legacy source editor.",
-	},
-	{
-		path: "packages/editor-core/src/components/extensions/grammar-highlight-extension.ts",
-		expression: "/^\\s*---\\s*$/",
-		reason:
-			"Legacy ProseMirror metadata folding uses paragraph positions, not source offsets, and performs no save. Retire with the legacy source editor.",
-	},
-	{
 		path: "packages/shared-blocks/src/narration.ts",
 		expression: "/^\\uFEFF/u",
 		reason:

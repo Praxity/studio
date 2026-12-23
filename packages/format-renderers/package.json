@@ -17,7 +17,7 @@
 		"@praxity/grammar": "workspace:*",
 		"@praxity/shared-blocks": "workspace:*",
 		"learning-patterns": "catalog:",
-		"parse5": "^7.3.0"
+		"parse5": "^8.1.1"
 	},
 	"devDependencies": {
 		"@types/node": "^22.0.0",

@@ -172,7 +172,6 @@
 		"packages/content-identity/__tests__/snapshot-record.test.ts": 74,
 		"packages/content-identity/__tests__/versioned-resolution.test.ts": 387,
 		"packages/content-identity/__tests__/write-distractors-reader.test.ts": 87,
-		"packages/editor-core/src/__tests__/parse-debounce.test.tsx": 469,
 		"packages/editor-core/src/frame-bridge/control-lifetime.test.ts": 2411,
 		"packages/editor-core/src/frame-bridge/escape.test.ts": 53,
 		"packages/editor-core/src/frame-bridge/frame-bridge.test.ts": 12863,
