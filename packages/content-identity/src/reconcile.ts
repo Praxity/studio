@@ -1,4 +1,10 @@
-import { lexicalScore, lexicalTokens, normalizeText, serializeIdentity } from "./canonical.ts";
+import {
+	type LexicalProfile,
+	lexicalProfile,
+	normalizeText,
+	profileScore,
+	serializeIdentity,
+} from "./canonical.ts";
 import type { CanonicalDescriptor, IdentityNode } from "./types.ts";
 
 export interface PriorDescriptor {
@@ -12,28 +18,51 @@ const parentKey = (d: CanonicalDescriptor) => serializeIdentity([d.file, d.paren
 const compatible = (a: IdentityNode, b: CanonicalDescriptor) =>
 	a.kind === b.kind && a.type === b.type;
 
+function groupBy<K, V>(values: Iterable<V>, key: (value: V) => K): Map<K, V[]> {
+	const groups = new Map<K, V[]>();
+	for (const value of values) {
+		const group = groups.get(key(value));
+		if (group) group.push(value);
+		else groups.set(key(value), [value]);
+	}
+	return groups;
+}
+function memo<K, V>(compute: (key: K) => V): (key: K) => V {
+	const values = new Map<K, V>();
+	return (key) => {
+		let value = values.get(key);
+		if (value === undefined) {
+			value = compute(key);
+			values.set(key, value);
+		}
+		return value;
+	};
+}
+
+const RELEVANT_SCORE = 0.74;
+
 function fragments<D, P>(
 	donors: readonly D[],
 	parts: readonly P[],
-	donorText: (donor: D) => string,
-	partText: (part: P) => string,
+	donorTokens: (donor: D) => readonly string[],
+	partTokens: (part: P) => readonly string[],
 	sameType: (donor: D, part: P) => boolean,
 	adjacent: (a: P, b: P) => boolean,
 	order: (part: P) => number,
 ): { donors: Set<D>; parts: Set<P> } {
 	const blocked = { donors: new Set<D>(), parts: new Set<P>() };
 	for (const donor of donors) {
-		const x = lexicalTokens(donorText(donor));
+		const x = donorTokens(donor);
 		if (x.length < 2) continue;
+		const positions = groupBy(x.keys(), (i) => x[i]);
 		const chunks: { start: number; end: number; part: P }[] = [];
 		for (const part of parts) {
 			if (!sameType(donor, part)) continue;
-			const y = lexicalTokens(partText(part));
+			const y = partTokens(part);
 			if (!y.length || y.length >= x.length) continue;
-			const starts: number[] = [];
-			for (let i = 0; i <= x.length - y.length; i++)
-				if (y.every((word, j) => word === x[i + j])) starts.push(i);
-			for (const start of starts) chunks.push({ start, end: start + y.length, part });
+			for (const start of positions.get(y[0]) ?? [])
+				if (y.every((word, j) => word === x[start + j]))
+					chunks.push({ start, end: start + y.length, part });
 		}
 		chunks.sort((a, b) => a.start - b.start || a.end - b.end);
 		const paths = new Map<string, Set<P> | null>();
@@ -80,20 +109,24 @@ export function matchSimilar(
 	const used = new Set(bindings.values());
 	const previous = old.filter((a) => a.node.kind === kind && !used.has(a.id));
 	const next = current.filter((b) => b.kind === kind && !bindings.has(b) && b.valid);
+	const profile = memo<string, LexicalProfile>(lexicalProfile);
+	const parentOf = memo(parentKey);
+	const oldIdentity = memo((a: PriorDescriptor) => identityKey(a.node));
+	const newIdentity = memo((b: CanonicalDescriptor) => identityKey(b));
 	const split = fragments(
 		previous,
 		next,
-		(a) => a.node.matchText,
-		(b) => b.matchText,
+		(a) => profile(a.node.matchText).tokens,
+		(b) => profile(b.matchText).tokens,
 		(a, b) => compatible(a.node, b),
-		(a, b) => parentKey(a) === parentKey(b) && Math.abs(a.order - b.order) === 1,
+		(a, b) => parentOf(a) === parentOf(b) && Math.abs(a.order - b.order) === 1,
 		(b) => b.order,
 	);
 	const merge = fragments(
 		next,
 		previous,
-		(b) => b.matchText,
-		(a) => a.node.matchText,
+		(b) => profile(b.matchText).tokens,
+		(a) => profile(a.node.matchText).tokens,
 		(b, a) => compatible(a.node, b),
 		(a, b) => a.node.parent === b.node.parent && Math.abs(a.node.order - b.node.order) === 1,
 		(a) => a.node.order,
@@ -101,16 +134,42 @@ export function matchSimilar(
 	const oldCounts = new Map<string, number>();
 	const newCounts = new Map<string, number>();
 	for (const a of old) {
-		const key = identityKey(a.node);
+		const key = oldIdentity(a);
 		oldCounts.set(key, (oldCounts.get(key) ?? 0) + 1);
 	}
 	for (const b of current) {
-		const key = identityKey(b);
+		const key = newIdentity(b);
 		newCounts.set(key, (newCounts.get(key) ?? 0) + 1);
 	}
 	const owners = new Map(
 		current.map((b) => [serializeIdentity([b.file, b.path]), bindings.get(b)]),
 	);
+	const oldSiblingsByParent = groupBy(
+		old.filter((x) => x.node.kind === kind),
+		(x) => x.node.parent,
+	);
+	for (const siblings of oldSiblingsByParent.values())
+		siblings.sort(
+			(x, y) =>
+				x.node.order - y.node.order ||
+				x.node.span.start - y.node.span.start ||
+				x.file.localeCompare(y.file) ||
+				y.node.span.end - x.node.span.end ||
+				x.node.canonical.localeCompare(y.node.canonical),
+		);
+	const newSiblingsByParent = groupBy(
+		current.filter((x) => x.kind === kind),
+		parentOf,
+	);
+	for (const siblings of newSiblingsByParent.values()) siblings.sort((x, y) => x.order - y.order);
+	const oldIndex = new Map(
+		[...oldSiblingsByParent.values()].flatMap((s) => [...s.entries()].map(([i, x]) => [x, i])),
+	);
+	const newIndex = new Map(
+		[...newSiblingsByParent.values()].flatMap((s) => [...s.entries()].map(([i, x]) => [x, i])),
+	);
+	const oldLabels = groupBy(previous, (x) => normalizeText(x.node.label));
+	const newLabels = groupBy(next, (x) => normalizeText(x.label));
 	const scores: {
 		a: PriorDescriptor;
 		b: CanonicalDescriptor;
@@ -119,36 +178,30 @@ export function matchSimilar(
 		owner: boolean;
 	}[] = [];
 	for (const b of next) {
-		if (split.parts.has(b) || merge.donors.has(b) || (newCounts.get(identityKey(b)) ?? 0) > 1)
+		if (split.parts.has(b) || merge.donors.has(b) || (newCounts.get(newIdentity(b)) ?? 0) > 1)
 			continue;
 		for (const a of previous) {
 			if (
 				split.donors.has(a) ||
 				merge.parts.has(a) ||
 				!compatible(a.node, b) ||
-				(oldCounts.get(identityKey(a.node)) ?? 0) > 1
+				(oldCounts.get(oldIdentity(a)) ?? 0) > 1
 			)
 				continue;
-			const l = lexicalScore(a.node.matchText, b.matchText);
 			const owner =
 				kind === "lesson"
 					? a.file === b.file
-					: a.node.parent !== null && owners.get(parentKey(b)) === a.node.parent;
-			const oldSiblings = old
-				.filter((x) => x.node.kind === kind && x.node.parent === a.node.parent)
-				.sort(
-					(x, y) =>
-						x.node.order - y.node.order ||
-						x.node.span.start - y.node.span.start ||
-						x.file.localeCompare(y.file) ||
-						y.node.span.end - x.node.span.end ||
-						x.node.canonical.localeCompare(y.node.canonical),
-				);
-			const newSiblings = current
-				.filter((x) => x.kind === kind && parentKey(x) === parentKey(b))
-				.sort((x, y) => x.order - y.order);
-			const oi = oldSiblings.indexOf(a);
-			const ni = newSiblings.indexOf(b);
+					: a.node.parent !== null && owners.get(parentOf(b)) === a.node.parent;
+			const l = profileScore(
+				profile(a.node.matchText),
+				profile(b.matchText),
+				(100 * RELEVANT_SCORE - 20 * Number(owner) - 10) / 70,
+			);
+			if (l === null) continue;
+			const oldSiblings = oldSiblingsByParent.get(a.node.parent) as PriorDescriptor[];
+			const newSiblings = newSiblingsByParent.get(parentOf(b)) as CanonicalDescriptor[];
+			const oi = oldIndex.get(a) as number;
+			const ni = newIndex.get(b) as number;
 			let anchors = 0;
 			if (owner && oi === 0 && ni === 0) anchors++;
 			if (owner && oi + 1 === oldSiblings.length && ni + 1 === newSiblings.length) anchors++;
@@ -165,24 +218,26 @@ export function matchSimilar(
 				(kind === "lesson" || kind === "page") &&
 				label &&
 				label === normalizeText(b.label) &&
-				previous.filter((x) => normalizeText(x.node.label) === label).length === 1 &&
-				next.filter((x) => normalizeText(x.label) === label).length === 1
+				oldLabels.get(label)?.length === 1 &&
+				newLabels.get(label)?.length === 1
 			)
 				anchors = Math.max(anchors, 2);
 			let score = (70 * l + 20 * Number(owner) + 10 * (anchors / 2)) / 100;
 			if (!owner && l >= 0.96) score = Math.max(score, l);
-			scores.push({ a, b, lexical: l, score, owner });
+			if (score >= RELEVANT_SCORE) scores.push({ a, b, lexical: l, score, owner });
 		}
 	}
+	const byNew = groupBy(scores, (s) => s.b);
+	const byOld = groupBy(scores, (s) => s.a);
 	const result: [CanonicalDescriptor, string][] = [];
 	for (const b of next) {
 		if (targets && !targets.has(b)) continue;
-		const ranked = scores.filter((s) => s.b === b).sort((a, b) => b.score - a.score);
+		const ranked = (byNew.get(b) ?? []).sort((a, b) => b.score - a.score);
 		const best = ranked[0];
 		if (!best || best.score < 0.9 || best.lexical < 0.8 || (!best.owner && best.lexical < 0.96))
 			continue;
 		const otherOld = ranked.slice(1).map((s) => s.score);
-		const otherNew = scores.filter((s) => s.a === best.a && s.b !== b).map((s) => s.score);
+		const otherNew = (byOld.get(best.a) ?? []).filter((s) => s.b !== b).map((s) => s.score);
 		if (
 			best.score - Math.max(0, ...otherOld) + Number.EPSILON < 0.15 ||
 			best.score - Math.max(0, ...otherNew) + Number.EPSILON < 0.15
