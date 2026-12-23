@@ -25,7 +25,7 @@ then: disableCompletion because "Submit a correct answer before continuing."
 :::
 ```
 
-Conditions accept is, isNot, >, <, >=, <=, contains, isEmpty, isNotEmpty and isAnyOf. Block fields use `block:name.field`. Variable names start with an ASCII letter and continue with letters, digits or hyphens. Names are case-sensitive. Values can be strings, numbers or booleans.
+Conditions accept is, isNot, >, <, >=, <=, contains, isEmpty, isNotEmpty and isAnyOf. Block fields use `block:name.field`. A condition reads blocks on its own page, plus self-checks on any page. A rule with `add` or `subtract` that reads a self-check must be on the self-check's own page; on a later page it doesn't count. To use another question's result on a later page, add a rule on the question's page that sets a variable, then test that variable on the later page. Variable names start with an ASCII letter and continue with letters, digits or hyphens. Names are case-sensitive. Values can be strings, numbers or booleans.
 
 | Action | Form |
 |---|---|
@@ -36,8 +36,14 @@ Conditions accept is, isNot, >, <, >=, <=, contains, isEmpty, isNotEmpty and isA
 | Change a number | add attempts + 1; subtract attempts - 1 |
 | Gate forward navigation | disableCompletion because "Complete the check before continuing." |
 
+`add` and `subtract` run once each time the rule's condition becomes true. While the condition stays true, other answers on the page, Next and reopening the page don't run them again. If the condition turns false and then true again, they run again. For example, with `if: block:safetyCheck.result is "incorrect"` and `then: add attempts + 1`, each wrong answer counts once, because Try again clears the result. The other actions apply for as long as the condition is true.
+
+To calculate a total from the current answers instead, put a rule that sets the variable above the rules that add to it. Each time `set` runs, the `add` and `subtract` rules below it whose conditions are true apply again to the new value.
+
+While its rule is true, `jump @name` makes Next open the page that holds the block or heading with that name. The target can be in another lesson of the exported course, but it must be on a different page from the rule, and that page must be published. Otherwise Next opens the following page.
+
 The optional because clause is a JSON double-quoted string. Escape quotes, backslashes and control characters with JSON escapes. The reason explains the unavailable Continue control. Without a reason, a localized fallback cannot describe your prerequisite.
 
 Conditional visibility uses braces, as in `::: note Hint {visible="attempts >= 3"}`. Put learner text in the body. Use hide for initially hidden content shown by rules.
 
-Course validation checks referenced variables, block names and fields. Unknown actions fail visibly. Use the [Continue gate pattern](../examples/patterns/continue-gate.prax) and [scenario feedback pattern](../examples/patterns/scenario-feedback.prax) for complete examples. Guided module decks and static PDF workbooks refuse unsupported dynamic logic.
+Course validation checks referenced variables, block names and fields. Unknown actions fail visibly. Export and `praxity inspect` still succeed, with a warning, when a rule names a block that isn't published, a jump finds no other page to open, or a condition reads a block on another page. Use the [Continue gate pattern](../examples/patterns/continue-gate.prax) and [scenario feedback pattern](../examples/patterns/scenario-feedback.prax) for complete examples. Guided module decks and static PDF workbooks refuse unsupported dynamic logic.

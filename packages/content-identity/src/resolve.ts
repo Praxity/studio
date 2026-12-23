@@ -1542,13 +1542,17 @@ function resolve(
 				reason: pendingOld.has(id) ? "duplicate" : "invalid",
 			});
 	}
-	for (const snapshot of snapshots) {
-		for (const [id, node] of Object.entries(snapshot.nodes)) {
-			if (node.parent && !snapshot.nodes[node.parent]) {
-				const owner = snapshots.find((s) => s.nodes[node.parent as string]);
-				if (!owner) fail("resolved parent missing");
-				owner.nodes[id] = node;
-				delete snapshot.nodes[id];
+	for (let moved = true; moved; ) {
+		moved = false;
+		for (const snapshot of snapshots) {
+			for (const [id, node] of Object.entries(snapshot.nodes)) {
+				if (node.parent && !snapshot.nodes[node.parent]) {
+					const owner = snapshots.find((s) => s.nodes[node.parent as string]);
+					if (!owner) fail("resolved parent missing");
+					owner.nodes[id] = node;
+					delete snapshot.nodes[id];
+					moved = true;
+				}
 			}
 		}
 	}

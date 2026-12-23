@@ -1,6 +1,5 @@
 import { platform } from "node:os";
 import { defineConfig } from "vitest/config";
-import SlowTestsReporter from "./scripts/slow-tests-reporter.mjs";
 import DurationSequencer, { FileTimingReporter } from "./scripts/vitest-sequencer";
 
 export const workspaceProjects = [
@@ -18,10 +17,7 @@ export const workspaceProjects = [
 
 export default defineConfig({
 	test: {
-		reporters:
-			process.env.CI === "true"
-				? ["default", new SlowTestsReporter(), new FileTimingReporter()]
-				: ["default"],
+		reporters: process.env.CI === "true" ? ["default", new FileTimingReporter()] : ["default"],
 		sequence: { sequencer: DurationSequencer },
 		maxWorkers:
 			platform() === "darwin"
