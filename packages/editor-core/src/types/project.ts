@@ -8,9 +8,6 @@ export interface ProjectConfig {
 		requireKnowledgeChecks?: boolean;
 		passingScore?: number;
 	};
-	cloud?: {
-		projectId: string;
-	};
 }
 
 export const DEFAULT_PROJECT_CONFIG: ProjectConfig = {

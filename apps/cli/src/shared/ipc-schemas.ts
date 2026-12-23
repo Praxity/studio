@@ -16,11 +16,6 @@ export const projectConfigSchema = z.object({
 			passingScore: z.number().gt(0).max(1).optional(),
 		})
 		.optional(),
-	cloud: z
-		.object({
-			projectId: z.string(),
-		})
-		.optional(),
 });
 
 export const sampleCourseCreateSchema = z.object({

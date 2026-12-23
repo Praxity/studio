@@ -327,10 +327,13 @@
 			"format": "\"scorm-1.2\", \"scorm-2004\" or \"html\"",
 			"completionThreshold": "a fraction from 0 through 1, such as 0.8",
 			"requireKnowledgeChecks": "true or false, without quotation marks",
-			"passingScore": "a fraction above 0 through 1, such as 0.8",
-			"cloud": "an object that holds projectId",
-			"projectId": "text in quotation marks"
-		}
+			"passingScore": "a fraction above 0 through 1, such as 0.8"
+		},
+		"unknownField": "Studio doesn't know the field {field}, so it has no effect",
+		"useField": "Use {field} instead.",
+		"useSetting": "Use {field} inside export instead.",
+		"checkField": "Check the spelling, or remove the field.",
+		"passMarkQuestion": "praxity.json sets a pass mark in export.passingScore, but the course has no required question that is scored automatically. Add one marked as scored, or remove export.passingScore."
 	},
 	"sessionRefusals": {
 		"root": "Project root must be a directory",

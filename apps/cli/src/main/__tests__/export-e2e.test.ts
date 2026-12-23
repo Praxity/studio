@@ -29,6 +29,7 @@ import { buildExportInputFromProject } from "../export/build-export-input-from-p
 import { exportProject } from "../export/export-project";
 import { loadIdentityStore } from "../identity-store";
 import { createStudioProjectSession } from "../studio/project-session";
+import { startStudioServer } from "../studio/server";
 import { killJournalWriter } from "./fixtures/kill-journal-writer";
 
 const HOST_FILENAMES = {
@@ -1699,12 +1700,16 @@ describe("SCORM export end-to-end", () => {
 		expect(html.match(/<img[^>]*alt=""[^>]*role="presentation"/g)).toHaveLength(2);
 	}, 20_000);
 
-	const exportWithConfig = async (config: string, format: string, locale = "en") => {
+	const scoredChoice =
+		"# Check {hideTitle}\n\n## Check\n\n::: choice Which exit is closest? {scored attempts=1}\n(x) North\n( ) South\n:::\n";
+	const exportWithConfig = async (
+		config: string,
+		format: string,
+		locale = "en",
+		lesson = scoredChoice,
+	) => {
 		const runtime = { appVersion: "1.0.0", exportAssetsDir };
-		await writeFile(
-			path.join(projectDir, "lesson-1.prax"),
-			"# Check {hideTitle}\n\n## Check\n\n::: choice Which exit is closest? {scored attempts=1}\n(x) North\n( ) South\n:::\n",
-		);
+		await writeFile(path.join(projectDir, "lesson-1.prax"), lesson);
 		await persistFixtureIdentity(projectDir);
 		await writeFile(path.join(projectDir, "praxity.json"), config);
 		const output = path.join(projectDir, `${format}.zip`);
@@ -1768,6 +1773,79 @@ describe("SCORM export end-to-end", () => {
 			await expect(stat(output)).rejects.toMatchObject({ code: "ENOENT" });
 		},
 	);
+
+	it.each([
+		[
+			"en",
+			"praxity.json sets a pass mark in export.passingScore, but the course has no required question that is scored automatically. Add one marked as scored, or remove export.passingScore.",
+		],
+		[
+			"fr",
+			"praxity.json définit un seuil de réussite dans export.passingScore, mais le cours ne contient aucune question obligatoire notée automatiquement. Ajoutez une question notée, ou retirez export.passingScore.",
+		],
+	])("stops a pass mark without a scored question at export, in %s", async (locale, message) => {
+		for (const format of ["html", "scorm-1.2", "scorm-2004"]) {
+			const { execution, output } = await exportWithConfig(
+				'{ "export": { "passingScore": 0.8 } }',
+				format,
+				locale,
+				"# Draft {hideTitle}\n\n## Draft\n\nQuestions come later.\n",
+			);
+			expect(execution.exitCode).toBe(1);
+			expect(JSON.parse(execution.stdout).error.message).toBe(message);
+			await expect(stat(output)).rejects.toMatchObject({ code: "ENOENT" });
+		}
+	});
+
+	it("warns about a pass mark Studio can't find and still exports", async () => {
+		const { execution } = await exportWithConfig('{ "passingScore": 0.8 }', "scorm-2004");
+		expect(execution.exitCode, execution.stderr).toBe(0);
+		expect(JSON.parse(execution.stdout).warnings).toContainEqual({
+			code: "praxity-json-unknown-field",
+			severity: "warning",
+			file: "praxity.json",
+			message: `Studio doesn't know the field "passingScore", so it has no effect`,
+			hint: "Use passingScore inside export instead.",
+		});
+		expect(execution.stderr).toContain(
+			`praxity.json: Studio doesn't know the field "passingScore", so it has no effect. Use passingScore inside export instead.`,
+		);
+	});
+
+	it("previews a pass mark before the first question, then names a field that becomes unusable", async () => {
+		await writeFile(
+			path.join(projectDir, "lesson-1.prax"),
+			"# Draft {hideTitle}\n\n## Draft\n\nQuestions come later.\n",
+		);
+		await writeFile(path.join(projectDir, "praxity.json"), '{ "export": { "passingScore": 0.8 } }');
+		const server = await startStudioServer({
+			projectDir,
+			appVersion: "1.0.0",
+			exportAssetsDir,
+			locale: "fr",
+		});
+		try {
+			const page = await fetch(`${server.origin}/launch?canvas=read`);
+			expect(page.status).toBe(200);
+			expect(await page.text()).toContain("Questions come later.");
+			await writeFile(
+				path.join(projectDir, "praxity.json"),
+				'{ "export": { "passingScore": 80 } }',
+			);
+			const refused = await fetch(`${server.origin}/launch?canvas=read`);
+			expect(refused.status).toBe(422);
+			expect(await refused.json()).toEqual({
+				ok: false,
+				error: {
+					code: "project_invalid",
+					message:
+						"Dans praxity.json, export.passingScore doit être une fraction supérieure à 0 et d’au plus 1, par exemple 0.8. Corrigez ou retirez cette valeur.",
+				},
+			});
+		} finally {
+			await server.close();
+		}
+	});
 
 	it("SCORM 1.2: produces a valid package with required files", async () => {
 		const exportInput = await buildExportInputFromProject({

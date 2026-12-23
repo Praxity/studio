@@ -4,6 +4,7 @@ import { createTranslator } from "use-intl/core";
 import { projectConfigSchema } from "../shared/ipc-schemas";
 import cliEn from "./cli-messages/en.json" with { type: "json" };
 import cliFr from "./cli-messages/fr.json" with { type: "json" };
+import type { AuthorWarning } from "./export/accessibility-enforcement";
 import { readFileWithin } from "./path-security";
 import { withProjectFileTransaction } from "./project-file-transactions";
 
@@ -50,32 +51,83 @@ export async function resolveCompletionSettings(
 	};
 }
 
-async function readSavedConfig(projectDir: string, locale: "en" | "fr" = "en") {
-	let source: string;
-	try {
-		source = (await readFileWithin(
-			projectDir,
-			join(projectDir, "praxity.json"),
-			"utf-8",
-		)) as string;
-	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === "ENOENT") return projectConfigSchema.parse({});
-		throw error;
-	}
-	const t = createTranslator({
+const RETIRED_FIELDS = ["badge", "cloud"];
+
+export async function projectConfigWarnings(
+	projectDir: string,
+	adviceLocale?: "en" | "fr",
+): Promise<AuthorWarning[]> {
+	const config = await withProjectFileTransaction(
+		projectDir,
+		() => readConfigFile(projectDir, adviceLocale),
+		"read",
+	);
+	const t = configTranslator(adviceLocale);
+	const fields = Object.keys(projectConfigSchema.shape);
+	const settings = Object.keys(projectConfigSchema.shape.export.unwrap().shape);
+	const unknown = [
+		...Object.keys(config).filter((name) => ![...fields, ...RETIRED_FIELDS].includes(name)),
+		...Object.keys((config as { export?: object }).export ?? {})
+			.filter((name) => !settings.includes(name))
+			.map((name) => `export.${name}`),
+	];
+	return unknown.map((name) => {
+		const intended = (field: string) =>
+			field.toLowerCase() === name.split(".").at(-1)?.toLowerCase();
+		const setting = settings.find(intended);
+		const field = fields.find(intended);
+		return {
+			code: "praxity-json-unknown-field",
+			severity: "warning",
+			file: "praxity.json",
+			message: t("unknownField", { field: JSON.stringify(name) }),
+			hint: setting
+				? t("useSetting", { field: setting })
+				: field
+					? t("useField", { field })
+					: t("checkField"),
+		};
+	});
+}
+
+export class ProjectConfigError extends Error {}
+
+export function passMarkQuestionMessage(adviceLocale?: "en" | "fr") {
+	return configTranslator(adviceLocale)("passMarkQuestion");
+}
+
+function configTranslator(locale: "en" | "fr" = "en") {
+	return createTranslator({
 		locale,
 		messages: locale === "fr" ? cliFr : cliEn,
 		namespace: "projectConfig",
 	});
+}
+
+async function readSavedConfig(projectDir: string, adviceLocale?: "en" | "fr") {
+	return projectConfigSchema.parse(await readConfigFile(projectDir, adviceLocale));
+}
+
+async function readConfigFile(projectDir: string, adviceLocale?: "en" | "fr"): Promise<object> {
+	let bytes: Buffer;
+	try {
+		bytes = (await readFileWithin(projectDir, join(projectDir, "praxity.json"))) as Buffer;
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
+		throw error;
+	}
+	const t = configTranslator(adviceLocale);
 	let config: unknown;
 	try {
-		config = JSON.parse(source.startsWith("\uFEFF") ? source.slice(1) : source);
+		config = JSON.parse(new TextDecoder().decode(bytes));
 	} catch (error) {
-		throw new Error(t("invalidJson", { reason: (error as SyntaxError).message }), { cause: error });
+		throw new ProjectConfigError(t("invalidJson", { reason: (error as SyntaxError).message }), {
+			cause: error,
+		});
 	}
 	const parsed = projectConfigSchema.safeParse(config);
-	if (parsed.success) return parsed.data;
-	throw new Error(
+	if (parsed.success) return config as object;
+	throw new ProjectConfigError(
 		parsed.error.issues
 			.map(({ path }) =>
 				path.length

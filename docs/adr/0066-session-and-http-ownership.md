@@ -132,7 +132,7 @@ The browser identity confirmation form and session-only draft receipts are retir
 
 ### src/main/project-config.ts
 
-- `readSavedConfig`: Every reader of `praxity.json` passes through here. A pass mark decides
+- `readConfigFile`: Every reader of `praxity.json` passes through here. A pass mark decides
   pass/fail, so an unusable value must not silently fall back to a completion-only package (or drop
   the other saved completion rules with it). Any unusable known field, or invalid JSON, refuses the
   read, even when the caller overrides that field. Left-out fields take their defaults, and an

@@ -126,9 +126,7 @@ it("self-checks never enter scored assessments or automatic knowledge checks", (
 	dom.window.close();
 	pages[1].blocks.pop();
 	expect(collectRequiredAssessmentIds(pages)).toEqual([]);
-	expect(() => collectRequiredAssessmentIds(pages, "passingScore")).toThrow(
-		"A course passing score needs at least one required, automatically scored question. Add one or remove the passing score.",
-	);
+	expect(collectRequiredAssessmentIds(pages, "passingScore")).toEqual([]);
 });
 
 it.each(["en", "fr", "fr-CA"])(

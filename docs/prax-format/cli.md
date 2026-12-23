@@ -829,13 +829,18 @@ mark:
 
 With a pass mark, SCORM and xAPI exports report passed or failed from the learner's score
 on required questions marked `scored: true`, once every one has been answered. An HTML
-export shows the result to the learner. A pass mark in a course without such a question
-stops the export.
+export shows the result to the learner. You can set the pass mark before you write the
+questions: Studio opens the course, and the export stops until the course has at least one
+such question.
 
 If `praxity.json` isn't valid JSON, or one of these fields has an unusable value, HTML and
 SCORM exports stop and Studio doesn't open the course. The message names each field and
-what to write. PDF exports don't read the file. Fields that aren't in the table have no
-effect, so check the spelling and that each setting is inside `export`.
+what to write. PDF exports don't read the file.
+
+A field that isn't in the table has no effect. HTML and SCORM exports still finish, with a
+warning that names the field and, when only its place or its capital letters are wrong, the
+name to use. There is no warning for `badge` and `cloud`, which earlier versions of Studio
+wrote.
 
 Earlier versions ignored the whole file, without a message, when it left out `version`,
 `export.format` or `export.completionThreshold`, or when one value was unusable. If your

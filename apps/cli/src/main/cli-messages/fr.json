@@ -327,10 +327,13 @@
 			"format": "\"scorm-1.2\", \"scorm-2004\" ou \"html\"",
 			"completionThreshold": "une fraction de 0 à 1, par exemple 0.8",
 			"requireKnowledgeChecks": "true ou false, sans guillemets",
-			"passingScore": "une fraction supérieure à 0 et d’au plus 1, par exemple 0.8",
-			"cloud": "un objet qui contient projectId",
-			"projectId": "un texte entre guillemets"
-		}
+			"passingScore": "une fraction supérieure à 0 et d’au plus 1, par exemple 0.8"
+		},
+		"unknownField": "Studio ne connaît pas le champ {field}, qui n’a donc aucun effet",
+		"useField": "Utilisez plutôt {field}.",
+		"useSetting": "Utilisez plutôt {field} à l’intérieur de export.",
+		"checkField": "Vérifiez l’orthographe ou retirez ce champ.",
+		"passMarkQuestion": "praxity.json définit un seuil de réussite dans export.passingScore, mais le cours ne contient aucune question obligatoire notée automatiquement. Ajoutez une question notée, ou retirez export.passingScore."
 	},
 	"sessionRefusals": {
 		"root": "La racine du projet doit être un dossier",

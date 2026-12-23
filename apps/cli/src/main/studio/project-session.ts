@@ -66,7 +66,11 @@ import {
 	resolveExistingPathWithin,
 } from "../path-security";
 import { listProjectAssets } from "../project-assets";
-import { readProjectConfig, resolveCompletionSettings } from "../project-config";
+import {
+	ProjectConfigError,
+	readProjectConfig,
+	resolveCompletionSettings,
+} from "../project-config";
 import { projectRecoveryArchives, withProjectFileTransaction } from "../project-file-transactions";
 import { readProjectTree } from "../project-tree";
 import { browserExportSchema, StudioExportService } from "./export-service";
@@ -687,6 +691,8 @@ export async function createStudioProjectSession(
 					throw new StudioSessionError(422, error.code, sourceErrorMessage(locale, error));
 				if (error instanceof EmptyCourseError)
 					throw new StudioSessionError(422, error.code, error.message);
+				if (error instanceof ProjectConfigError)
+					throw new StudioSessionError(422, "project_invalid", error.message);
 				throw error;
 			}
 		},

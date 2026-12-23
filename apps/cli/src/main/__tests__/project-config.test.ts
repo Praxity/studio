@@ -2,7 +2,11 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { readProjectConfig, resolveCompletionSettings } from "../project-config";
+import {
+	projectConfigWarnings,
+	readProjectConfig,
+	resolveCompletionSettings,
+} from "../project-config";
 
 let root: string;
 beforeEach(async () => {
@@ -38,6 +42,7 @@ it.each([
 	['{"export":{"completionThreshold":0.9}}', { completionThreshold: 0.9 }],
 	['{"export":{"requireKnowledgeChecks":true}}', { requireKnowledgeChecks: true }],
 	['{"export":{"format":"html"}}', {}],
+	['{"cloud":[]}', {}],
 	['\uFEFF{"export":{"passingScore":0.8}}', { passingScore: 0.8 }],
 ])("reads %s and defaults every field it leaves out", async (source, saved) => {
 	await writeFile(join(root, "praxity.json"), source);
@@ -76,8 +81,6 @@ it.each([
 		"export.passingScore must be a fraction above 0",
 		"export.passingScore doit être une fraction supérieure à 0",
 	],
-	['{"cloud":[]}', "cloud must be an object", "cloud doit être un objet"],
-	['{"cloud":{}}', "cloud.projectId must be text", "cloud.projectId doit être un texte"],
 ])("refuses %s for every reader and names what to write", async (source, english, french) => {
 	await writeFile(join(root, "praxity.json"), source);
 	for (const [locale, message] of [
@@ -94,6 +97,51 @@ it.each([
 		).rejects.toThrow(message);
 	}
 	expect(await readFile(join(root, "praxity.json"), "utf8")).toBe(source);
+});
+
+it.each([
+	['{"export.passingScore":0.8}', "export.passingScore", "passingScore", true],
+	['{"passingScore":0.8}', "passingScore", "passingScore", true],
+	['{"requireknowledgechecks":true}', "requireknowledgechecks", "requireKnowledgeChecks", true],
+	['{"Export":{"passingScore":0.8}}', "Export", "export", false],
+	['{"export":{"passingscore":0.8}}', "export.passingscore", "passingScore", true],
+	['{"export":{"Version":1}}', "export.Version", "version", false],
+	['{"export":{"passMark":0.8}}', "export.passMark", undefined, false],
+	['{"title":"Safety"}', "title", undefined, false],
+])("warns about the unknown field in %s", async (source, field, suggestion, insideExport) => {
+	await writeFile(join(root, "praxity.json"), source);
+	expect(await completion()).toEqual(fallback);
+	expect(await projectConfigWarnings(root, "en")).toEqual([
+		{
+			code: "praxity-json-unknown-field",
+			severity: "warning",
+			file: "praxity.json",
+			message: `Studio doesn't know the field "${field}", so it has no effect`,
+			hint: !suggestion
+				? "Check the spelling, or remove the field."
+				: insideExport
+					? `Use ${suggestion} inside export instead.`
+					: `Use ${suggestion} instead.`,
+		},
+	]);
+	expect((await projectConfigWarnings(root, "fr"))[0].hint).toBe(
+		!suggestion
+			? "Vérifiez l’orthographe ou retirez ce champ."
+			: insideExport
+				? `Utilisez plutôt ${suggestion} à l’intérieur de export.`
+				: `Utilisez plutôt ${suggestion}.`,
+	);
+});
+
+it.each([
+	undefined,
+	"{}",
+	'{"version":1,"export":{"format":"html","completionThreshold":1,"requireKnowledgeChecks":true,"passingScore":0.8}}',
+	'{"version":1,"badge":true,"cloud":{"projectId":"p"}}',
+	'{"cloud":[]}',
+])("gives no warning for %s", async (source) => {
+	if (source !== undefined) await writeFile(join(root, "praxity.json"), source);
+	expect(await projectConfigWarnings(root, "en")).toEqual([]);
 });
 
 it("names every unusable field at once", async () => {
