@@ -78,6 +78,32 @@ it("waits longer after each failure, up to ten minutes", async () => {
 	expect(sent).toHaveLength(11);
 });
 
+it("sends the waiting answers as soon as another one succeeds", async () => {
+	status = 503;
+	answer({ blockId: "first", selectedOptionIds: ["b"] });
+	await vi.advanceTimersByTimeAsync(40_000);
+	status = 204;
+	answer({ blockId: "second", selectedOptionIds: ["c"] });
+	await settle();
+	expect(sent.map(({ questionId, age }) => [questionId, age])).toEqual([
+		["first", 0],
+		["first", 30_000],
+		["second", 0],
+		["first", 40_000],
+	]);
+	await vi.advanceTimersByTimeAsync(600_000);
+	expect(sent).toHaveLength(4);
+});
+
+it("sends an answer from a plain http address, where the browser has no randomUUID", async () => {
+	vi.stubGlobal("crypto", {
+		getRandomValues: (bytes: Uint8Array) => bytes.fill(255),
+	});
+	answer({ blockId: "question", selectedOptionIds: ["b"] });
+	await settle();
+	expect(sent.map(({ attemptId }) => attemptId)).toEqual(["ffffffff-ffff-4fff-bfff-ffffffffffff"]);
+});
+
 it.each([400, 401, 403, 409])("doesn't send again after %i", async (refusal) => {
 	status = refusal;
 	answer({ blockId: "question", selectedOptionIds: ["b"] });

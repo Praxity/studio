@@ -1,4 +1,5 @@
 import { selfCheckEpochTicket } from "@praxity/shared-blocks/self-check-consumers";
+import { runtimeUuid } from "../../../src/scorm/api/runtime-uuid";
 
 const FIRST_RETRY_DELAY = 30_000;
 const LONGEST_RETRY_DELAY = 600_000;
@@ -23,6 +24,7 @@ export function sendRuntimeAnswers(win: Window & typeof globalThis, contentVersi
 			);
 		if (status !== 0 && status !== 429 && status < 500) {
 			delay = FIRST_RETRY_DELAY;
+			if (status < 400) resend();
 			return;
 		}
 		waiting.set(answer, answeredAt);
@@ -45,7 +47,7 @@ export function sendRuntimeAnswers(win: Window & typeof globalThis, contentVersi
 		if (!current() || event.defaultPrevented || !Array.isArray(selectedOptionIds)) return;
 		void send(
 			{
-				attemptId: win.crypto.randomUUID(),
+				attemptId: runtimeUuid(),
 				kind: "choice-attempt",
 				contentVersion,
 				questionId: detail.blockId,

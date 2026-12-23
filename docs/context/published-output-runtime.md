@@ -692,8 +692,9 @@ Self-check publication remains refused until its output capability is enabled.
 The shell retains its direct session-reset implementation for launch redirects.
 
 The `runtime` package holds the HTML pages in `site/` with the `runtime` host,
-which behaves like the standalone host and sends nothing over the network. The
-private answer key, `course.json`, sits beside `site/`. See
+which behaves like the standalone host and also sends each checked choice answer
+to the server that serves the pages. It never sends private choices or written
+answers. The private answer key, `course.json`, sits beside `site/`. See
 [ADR 0020](../adr/0020-export-bundle-boundaries.md) and the
 [CLI reference](../prax-format/cli.md#export-a-course).
 

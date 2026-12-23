@@ -56,7 +56,7 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
 - Each `runtime` page carries `course.json`'s `version` in its deployment settings, so an answer from a page opened before a new version is installed names the wording the learner saw. It is written after the hash is taken, since a file cannot hold its own hash. Governed code: `packages/export-pipeline/src/build.ts`, `versionRuntimeSite`.
 
-- The `runtime` host keeps unsent answers in memory and never in browser storage, because the next learner to sign in on a shared device would send them as their own. Answers still unsent when the page closes get one last attempt. Governed code: `packages/export-pipeline/template/src/hosts/runtime-answers.ts`, `sendRuntimeAnswers`.
+- The `runtime` host keeps unsent answers in memory and never in browser storage, so closing the page ends any chance that the next learner on a shared device sends them as their own. While the page stays open that can still happen: the host takes the learner from its sign-in, and the page can't tell when someone else signs in from another tab. Only the host can refuse such an answer. Answers still unsent when the page closes get one last attempt. Governed code: `packages/export-pipeline/template/src/hosts/runtime-answers.ts`, `sendRuntimeAnswers`.
 
 ## Consequences
 
