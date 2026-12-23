@@ -1191,7 +1191,8 @@ assessments include `blankStyle`, a shared `wordBank`, and `blanks` with `answer
 Each answer rule declares `match: "literal"`
 or `"wildcard"`; a wildcard also retains its authored pattern after the leading `~`,
 including escapes for literal `*` or `?`. Typed comparisons normalize Unicode, case
-and whitespace; selectable choices compare literal values. These records use deterministic snapshot
+and whitespace, and treat curly and straight apostrophes and quotation marks as the
+same; selectable choices compare literal values. These records use deterministic snapshot
 refs. Answer values are evidence only and must not be added to visible prose.
 Matrix statements/scale points and open response types do not imply correctness.
 

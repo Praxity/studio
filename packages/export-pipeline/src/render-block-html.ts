@@ -141,6 +141,7 @@ export type RenderBlockHtmlStrings = Pick<
 	| "moveDown"
 	| "hotspotLabel"
 	| "hotspotSelectionPrompt"
+	| "hotspotMultipleSelectionPrompt"
 	| "typeYourAnswer"
 	| "questionLabel"
 	| "optionLabel"
@@ -247,6 +248,7 @@ const DEFAULT_RENDER_STRINGS: RenderBlockHtmlStrings = {
 	moveDown: "Move {label} down",
 	hotspotLabel: "Hotspot {index}",
 	hotspotSelectionPrompt: getStrings("en").hotspotSelectionPrompt,
+	hotspotMultipleSelectionPrompt: getStrings("en").hotspotMultipleSelectionPrompt,
 	typeYourAnswer: "Type your answer...",
 	questionLabel: "Question",
 	optionLabel: "Option {index}",
@@ -1574,7 +1576,7 @@ function renderAssessment(
 		} else if (response.type === "hotspot") {
 			const image = sanitizeUrl(typeof response.image === "string" ? response.image : "");
 			const hotspots = Array.isArray(response.hotspots) ? response.hotspots : [];
-			controls = `<div role="group" class="praxity-hotspot-scroll" aria-label="${escapeHtml(interpolate(strings.hotspotSelectionPrompt, { total: hotspots.length }))}" tabindex="0"><div class="praxity-hotspot-image" style="position:relative;display:inline-block;max-width:100%">${image && image !== "#" ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(response.imageAlt ?? "")}" style="display:block;max-width:100%" />` : ""}${hotspots
+			controls = `<div role="group" class="praxity-hotspot-scroll" aria-label="${escapeHtml(interpolate(response.selectionMode === "multiple" ? strings.hotspotMultipleSelectionPrompt : strings.hotspotSelectionPrompt, { total: hotspots.length }))}" tabindex="0"><div class="praxity-hotspot-image" style="position:relative;display:inline-block;max-width:100%">${image && image !== "#" ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(response.imageAlt ?? "")}" style="display:block;max-width:100%" />` : ""}${hotspots
 				.map((spot, index) => {
 					const shape = spot.shape ?? "ellipse";
 					const geometry = hotspotGeometry(shape, spot.coords);
