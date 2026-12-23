@@ -56,6 +56,8 @@ These settings and parts apply to choice, match, order, categorize, fill-blank, 
 | `incorrect:` | Feedback after an incorrect answer. |
 | `feedback:` | General question feedback when no result-specific or option feedback applies. |
 
+Text between the question and its answers can hold paragraphs, `$$` math and code fences in choice, match, order, categorize, rating, matrix and hotspot questions. Code keeps its line breaks and long lines wrap; it has no line numbers, colours or Copy button. Choice, match, order and categorize also accept images, and order and rating accept bulleted lists. A fill-blank body and a free-response description have their own rules in their sections.
+
 Question parts precede response entries. See [choice feedback](blocks-assessments.md#choice) for option feedback and precedence. Omitted booleans without a schema default retain the renderer's default; omission does not always mean false.
 
 For choice, an invalid `attempts` setting, including `2.5` or the string `'2'`,

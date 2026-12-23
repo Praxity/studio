@@ -20,6 +20,13 @@ export function renderMath(latex: string, displayMode = false): string {
 	}
 }
 
+export function mathBlockHtml(latex: string, label: string): string {
+	const html = renderMath(latex, true);
+	return html
+		? `<div class="praxity-math-block" role="group" tabindex="0" aria-label="${escapeHtml(label)}" data-math-latex="${escapeHtml(latex)}"><div>${html}</div></div>`
+		: "";
+}
+
 function renderMathSpeech(latex: string): string | null {
 	try {
 		return renderA11yString(latex);

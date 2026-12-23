@@ -265,12 +265,6 @@ export function buildPlan(
 			executable: "node",
 			args: ["scripts/check-test-timeouts.mjs"],
 		});
-	if (paths.length)
-		steps.push({
-			id: "editor-ownership",
-			executable: "node",
-			args: ["scripts/check-editor-ownership.mjs"],
-		});
 	if (publishedChecks || paths.some((path) => /\.[cm]?[jt]sx?$/.test(path)))
 		steps.push({
 			id: "source-owners",

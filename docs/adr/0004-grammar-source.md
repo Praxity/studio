@@ -87,11 +87,6 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 - `preserveLineEndings`: Keep the existing file's newline style when an editor or serializer emits LF.
 - `displayText`: Two spaces are the part/continuation dialect, not learner indentation. The tree retains them.
 
-### `packages/grammar/src/manifest.ts`
-
-- `ManifestParameter.implemented` and `INERT_PARAMETERS`: Preserve parsing of inert authored settings, but mark them unavailable in authoring controls. A syntactically accepted setting must not be presented as a working output capability. Update the exhaustive manifest test when implementing or retiring one.
-- `ASSESSMENT_SHARED_PARAMETERS`: `pass` is deliberately absent: it duplicated `passingScore`, and it was the inert half of the pair. `passingScore` is the canonical group pass threshold.
-
 ### `packages/grammar/src/nav-archetype-layout.ts`
 
 - `LAYOUT_CLASS_BY_ARCHETYPE`: The single mapping from an author's chosen navigation archetype to the layout class the viewer and the exporter both use. There used to be two resolvers that disagreed. The runtime mapped `navigationStyle` directly, while the exporter reverse-inferred a layout from individual nav toggles (`navEdgeArrows && !navOutline` → slides, and so on). That inference could not express `minimal` (its preset turns off outline, prev/next and edge arrows, so the `none` branch claimed it first) or `embedded` (absent from the chain entirely), and it silently downgraded a course to `sidebar` whenever an author adjusted a toggle. A new project scaffolded as `slides` exported as `sidebar`. Keep this the only place the mapping lives. Toggles still customise a layout; they no longer decide which one it is.
@@ -155,8 +150,8 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 
 ### `packages/grammar/src/practice-diagnostics.ts`
 
-- `messages`: Compiler/reader diagnostic copy. Kept outside learner bundles and content-free. The editor's op.diagnostic entries use the same frozen EN/FR messages.
-- `practiceFieldMessages`: Default-English field diagnostics for grammar/CLI. Runtime refusal copy lives in the bilingual catalogue in this file; localized author UI uses op.diagnostic.
+- `messages`: Compiler/reader diagnostic copy. Kept outside learner bundles and content-free. The `op.diagnostic` entries in `packages/editor-core/src/messages/` use the same frozen EN/FR messages.
+- `practiceFieldMessages`: Default-English field diagnostics for grammar/CLI. Runtime refusal copy lives in the bilingual catalogue in this file; `op.diagnostic` holds the French copy.
 
 ### `packages/grammar/src/read-lesson.ts`
 
@@ -274,6 +269,7 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 - `toBlocks.block.resolved`: Schema defaults remain available to semantic decisions in the schema. Runtime metadata contains authored settings only, under the existing renderer names.
 - `toBlocks.block`: For a choice node, retain the `private` setting only when it is `true`. Otherwise delete `rest.private` so a false or omitted setting adds neither a new renderer-data key nor privacy-policy membership.
 - `toBlocks.bodyHtml`: HTML-valued prose containers keep Markdown's native block elements. Their current renderer interface is a string, so retain each source wrapper here.
+- `toBlocks.proseChildren`: A bulleted list in an order or rating question is prose, because their answers are numbered. In a matrix, bullets are the statements.
 - `toBlocks.assessment.common`: Retain the source of compatibility-promoted option feedback so the activity renderer can place it beside that option without repetition.
 - `toBlocks.assessment.safeTemplate`: Escape protected braces in the legacy template so its blank scanner agrees with the schema. Raw spelling remains in the lossless tree.
 - `toBlocks.table`: Preserve grammar 4 inline semantics beside the raw cell values used by sorting and charts. The display preparer still accepts legacy Markdown.

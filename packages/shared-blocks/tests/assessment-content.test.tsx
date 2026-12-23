@@ -48,7 +48,7 @@ function assertRendered(value: AssessmentBlockData) {
 	const content = prepareAssessmentContent(value, "Question");
 	const prepared = {
 		...content,
-		descriptionContent: prepareAssessmentDescriptionHtml(content.descriptionHtml),
+		descriptionContent: prepareAssessmentDescriptionHtml(content.descriptionHtml, "Equation"),
 	};
 	const html = render(value);
 	if (prepared.stemHtml) {

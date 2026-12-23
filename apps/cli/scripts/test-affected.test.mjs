@@ -315,8 +315,8 @@ test("CSS always selects both budget files and theme contrast", () => {
 	assert.equal(command(steps, "deck").includes("--project=firefox"), false);
 });
 
-test("any CSS, including theme CSS, selects budgets and contrast", () => {
-	const steps = plan(["apps/cli/src/renderer/themes/default.css"]);
+test("any CSS selects budgets and contrast", () => {
+	const steps = plan(["apps/cli/src/future.css"]);
 	assert.ok(
 		command(steps, "vitest-direct").includes(
 			"packages/export-pipeline/src/__tests__/html-gen.test.ts",

@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { getManifest, getOptionValue, isOptionImplemented } from "../src/manifest";
 import { tokenizeLesson } from "../src/v4/lex";
 import {
 	BLOCK_SCHEMA,
@@ -136,13 +135,13 @@ describe("G4 schema public interface", () => {
 			"caption \u202f: Attention!\n",
 		);
 	});
-	it("uses the manifest layout vocabulary and exposes helper metadata", () => {
-		const layout = getManifest({ include: "all" })
-			.get("card")
-			?.variants.find((v) => v.name === "layout");
-		expect(BLOCK_SCHEMA.cards.settings.layout.values).toEqual(
-			layout?.options?.filter(isOptionImplemented).map(getOptionValue),
-		);
+	it("offers the four card layouts and exposes helper metadata", () => {
+		expect(BLOCK_SCHEMA.cards.settings.layout.values).toEqual([
+			"grid",
+			"masonry",
+			"slides",
+			"rows",
+		]);
 		expect(BLOCK_SCHEMA.note.settings.tone.helper?.kind).toBe("enum");
 		expect(
 			BLOCK_SCHEMA.note.settings.tone.helper?.options?.every((o) => o.icon && o.labelKey),

@@ -1,8 +1,49 @@
+import { readFileSync } from "node:fs";
 import { createTranslator } from "use-intl";
 import { describe, expect, it } from "vitest";
 import { RULE_METADATA } from "../../lib/a11y/rule-metadata";
 import en from "../en.json";
 import fr from "../fr.json";
+
+const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+const unionCodes = (path: string, name: string) => {
+	const body = source(path).match(new RegExp(`export type ${name} =([^;]+);`))?.[1] ?? "";
+	return [...body.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+};
+const messageAt = (messages: unknown, path: string[]) =>
+	path.reduce<unknown>(
+		(node, key) => (node as Record<string, unknown> | undefined)?.[key],
+		messages,
+	);
+
+describe("messages looked up by code", () => {
+	const lexer = unionCodes("../../../../grammar/src/v4/lex/types.ts", "DiagnosticCode");
+	const tree = unionCodes("../../../../grammar/src/v4/tree/types.ts", "TreeDiagnosticCode");
+	const analysis = unionCodes("../../../../grammar/src/v4/tree/types.ts", "AnalysisDiagnosticCode");
+	const rules = [
+		...Object.keys(RULE_METADATA),
+		"ignored-lesson-layout-setting",
+		"block-setting-without-effect",
+		"block-setting-pdf-only",
+	];
+
+	it.each([
+		["en", en],
+		["fr", fr],
+	] as const)("has %s text for every grammar code and accessibility rule", (_locale, messages) => {
+		for (const [codes, known] of [
+			[lexer, "duplicate-setting"],
+			[tree, "unclosed-block"],
+			[analysis, "unknown-type"],
+		] as const)
+			expect(codes).toContain(known);
+		const missing = [
+			...[...lexer, ...tree, ...analysis].map((code) => ["op", "diagnostic", code]),
+			...rules.map((rule) => ["a11yAudit", "rules", rule, "title"]),
+		].filter((path) => !messageAt(messages, path));
+		expect(missing).toEqual([]);
+	});
+});
 
 describe("accessibility rule messages", () => {
 	it("keeps the English and French rule catalogs aligned", () => {
