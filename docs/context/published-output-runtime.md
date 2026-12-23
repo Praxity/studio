@@ -46,7 +46,7 @@ limit. Every course uses lossless JSON when it fits and a bounded,
 versioned compact envelope otherwise. Every destination saves the same short
 signature without an option proof. The export estimate uses that
 same encoding decision with its allowance reserved first. Written answers and other block state must leave room
-for the pages, required results, Guided gates and counting rules still to be recorded (ADR 0022).
+for the pages, required results, Guided gates and counting rules still to be recorded, and for number and true/false variables (ADR 0022).
 Every question type shows the storage notice when its answer is refused. Privacy filtering runs
 before compression. Compressed saves require canonical Base64 and must match their
 declared decoded length and checksums. Every replacement passes exact-payload
