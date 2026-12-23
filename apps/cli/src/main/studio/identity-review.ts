@@ -1,5 +1,5 @@
-import editorEn from "@praxity/editor-core/messages/en" with { type: "json" };
-import editorFr from "@praxity/editor-core/messages/fr" with { type: "json" };
+import editorEn from "../../shared/messages/en.json" with { type: "json" };
+import editorFr from "../../shared/messages/fr.json" with { type: "json" };
 
 export const identityReviewMessages = {
 	en: {

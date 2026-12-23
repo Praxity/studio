@@ -143,7 +143,8 @@ export function createPrivateBlockStateRuntime(
 							),
 						);
 						suspendData[BLOCK_STATE_KEY] = { ...reportable, [blockId]: value };
-						if (runtime.setSuspendData(JSON.stringify(suspendData)) === false)
+						const draftId = isRecord(value) && value.checked === false ? blockId : undefined;
+						if (runtime.setSuspendData(JSON.stringify(suspendData), draftId) === false)
 							throw new Error("EBLOCKSAVE");
 					}
 					result = { status: "saved", destination: reportDestination };

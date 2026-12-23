@@ -2,19 +2,19 @@ import { crc32 } from "node:zlib";
 import { strToU8, zlibSync } from "fflate";
 import { expect, it } from "vitest";
 import {
-	fitScorm12SuspendData,
 	parseScorm12SuspendData,
-	serializeScorm12SuspendData,
+	serializeScorm12CompactSuspendData,
 } from "../src/scorm/scorm12-suspend-data";
+import { zlibSave } from "./fixtures/scorm12-zlib-save";
 
 it("reads legacy JSON and leaves small payloads byte-identical", () => {
 	const data = { visitedPages: ["page"], interactions: [], custom: '{"answer":"kept"}' };
 	const raw = '{"visitedPages":["page"],"interactions":[],"custom":"{\\"answer\\":\\"kept\\"}"}';
-	expect(serializeScorm12SuspendData(data)).toBe(raw);
+	expect(serializeScorm12CompactSuspendData(data)).toBe(raw);
 	expect(parseScorm12SuspendData(raw)).toEqual(data);
 });
 
-it("compresses repeated choice state losslessly, including Unicode and unrelated data", () => {
+it("still reads progress an earlier version compressed, including Unicode and unrelated data", () => {
 	const data = {
 		visitedPages: ["page"],
 		interactions: [{ id: "q", response: "arrêt", timestamp: 1800000000000 }],
@@ -24,36 +24,24 @@ it("compresses repeated choice state losslessly, including Unicode and unrelated
 			variables: { count: 3 },
 		}),
 	};
-	const wire = fitScorm12SuspendData(data);
-	expect(JSON.parse(wire).encoding).toBe("praxity-zlib-1");
+	expect(parseScorm12SuspendData(zlibSave(data))).toEqual(data);
+});
+
+it.each([
+	[4096, /^\{"visitedPages"/],
+	[4097, /^\["praxity-evidence-1"/],
+])("saves %i characters of progress in a course with no choice questions", (length, stored) => {
+	const save = (answer: string) => ({
+		visitedPages: ["page"],
+		interactions: [],
+		custom: JSON.stringify({ blockState: { q: { assessmentType: "textResponse", answer } } }),
+	});
+	const data = save("x".repeat(length - JSON.stringify(save("")).length));
+	expect(JSON.stringify(data)).toHaveLength(length);
+	const wire = serializeScorm12CompactSuspendData(data);
+	expect(wire).toMatch(stored);
 	expect(wire.length).toBeLessThanOrEqual(4096);
 	expect(parseScorm12SuspendData(wire)).toEqual(data);
-});
-
-it("selects compression before an estimate's reserved room crosses the cap", () => {
-	const data = {
-		visitedPages: [],
-		interactions: [],
-		custom: JSON.stringify({
-			blockState: { q: { assessmentType: "choice", answer: ["stop"] } },
-			padding: "x".repeat(3650),
-		}),
-	};
-	expect(serializeScorm12SuspendData(data).length).toBeLessThan(4096);
-	expect(JSON.parse(serializeScorm12SuspendData(data, 512)).encoding).toBe("praxity-zlib-1");
-});
-
-it.each(["opaque", "self-check"])("retains the existing %s size contract", (kind) => {
-	const data = {
-		visitedPages: [],
-		interactions: [],
-		custom:
-			kind === "opaque"
-				? "x".repeat(5000)
-				: JSON.stringify({ blockState: { q: { kind, answer: "x".repeat(5000) } } }),
-	};
-	expect(serializeScorm12SuspendData(data)).toBe(JSON.stringify(data));
-	expect(() => fitScorm12SuspendData(data)).toThrow(/ESCORM12STORAGE/);
 });
 
 it.each([
@@ -115,7 +103,7 @@ it("stores independent CRC-32 and byte-length checks for decoded and compressed 
 			padding: "x".repeat(5000),
 		}),
 	};
-	const envelope = JSON.parse(serializeScorm12SuspendData(data));
+	const envelope = JSON.parse(zlibSave(data));
 	const bytes = strToU8(JSON.stringify(data));
 	expect(envelope.size).toBe(bytes.length);
 	expect(envelope.crc32).toBe(crc32(bytes));

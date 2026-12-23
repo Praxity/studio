@@ -73,6 +73,7 @@ describe.each(["1.2", "2004"] as const)("SCORM %s interaction indices", (version
 			vi.spyOn(Date, "now").mockReturnValue(1000);
 			const runtime = version === "2004" ? new Scorm2004Runtime(win) : new Scorm12Runtime();
 			expect(runtime.initialize()).toBe(true);
+			const kept = (response: string) => (version === "2004" ? response : "");
 
 			runtime.trackInteraction("refused", "first-answer", true, 100);
 			expect(count).toBe(0);
@@ -80,12 +81,24 @@ describe.each(["1.2", "2004"] as const)("SCORM %s interaction indices", (version
 				["cmi.interactions.0.id", "refused"],
 			]);
 			expect(JSON.parse(values.get("cmi.suspend_data") ?? "{}").interactions).toEqual([
-				{ id: "refused", response: "first-answer", correct: true, score: 100, timestamp: 1000 },
+				{
+					id: "refused",
+					response: kept("first-answer"),
+					correct: true,
+					score: 100,
+					timestamp: 1000,
+				},
 			]);
 			const next = version === "2004" ? new Scorm2004Runtime(win) : new Scorm12Runtime();
 			expect(next.initialize()).toBe(true);
 			expect(next.getInteractions()).toEqual([
-				{ id: "refused", response: "first-answer", correct: true, score: 100, timestamp: 1000 },
+				{
+					id: "refused",
+					response: kept("first-answer"),
+					correct: true,
+					score: 100,
+					timestamp: 1000,
+				},
 			]);
 			expect(
 				new CourseTracker(next, { totalPages: 1, completionMethod: "quiz" }).calculateScore(),
@@ -185,7 +198,7 @@ describe.each(["1.2", "2004"] as const)("SCORM %s refused reporting ID", (versio
 			requiredAssessmentIds: ["bad id"],
 		});
 		expect(runtime.getInteractions()).toMatchObject([
-			{ id: "bad id", response: "answer", score: 1 },
+			{ id: "bad id", response: version === "2004" ? "answer" : "", score: 1 },
 		]);
 		expect(tracker.outcome("check")).toMatchObject({ result: { score: 1, passed: true } });
 		if (version === "2004") expect(tracker.outcome("check")).toMatchObject({ success: "passed" });
@@ -201,7 +214,7 @@ describe.each(["1.2", "2004"] as const)("SCORM %s refused reporting ID", (versio
 		const limit = version === "2004" ? 3900 : 250;
 		expect(onResponseTruncated).toHaveBeenCalledExactlyOnceWith(limit);
 		expect(runtime.getInteractions()).toMatchObject([
-			{ id: "question", response: "x".repeat(limit) },
+			{ id: "question", response: version === "2004" ? "x".repeat(limit) : "" },
 		]);
 	});
 });

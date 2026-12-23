@@ -1,10 +1,10 @@
 import { readFile } from "node:fs/promises";
-import { RULE_METADATA } from "@praxity/editor-core/lib/a11y/rule-metadata.ts";
 import type { DesktopExportInput } from "@praxity/export-pipeline";
 import { readLesson } from "@praxity/grammar";
 import type { PraxityBlock } from "@praxity/shared-blocks/types";
 import { describe, expect, it, vi } from "vitest";
 import { signalGif } from "../../test-utils/signal-gif";
+import { RULE_METADATA } from "../accessibility/rule-metadata";
 import { type AuthorWarning, assertExportAccessibility } from "../export/accessibility-enforcement";
 
 const source = (question = "Question", right = "Answer", label = "Label", option = "Option") =>
@@ -115,7 +115,7 @@ describe("export accessibility contract", () => {
 		course.resolvedAssets.set(
 			"assets/signal.gif",
 			await readFile(
-				"packages/editor-core/src/lib/a11y/__tests__/fixtures/gif-flash/oversized-canvas.gif",
+				"apps/cli/src/main/accessibility/__tests__/fixtures/gif-flash/oversized-canvas.gif",
 			),
 		);
 		const warnings: AuthorWarning[] = [];
@@ -132,7 +132,7 @@ describe("export accessibility contract", () => {
 	});
 	it("gives each course GIF its own live-memory budget", async () => {
 		const bytes = await readFile(
-			"packages/editor-core/src/lib/a11y/__tests__/fixtures/gif-flash/benign-medium.gif",
+			"apps/cli/src/main/accessibility/__tests__/fixtures/gif-flash/benign-medium.gif",
 		);
 		const course = input([
 			block("image", { src: "/assets/first.gif", altText: "First" }),
@@ -164,7 +164,7 @@ describe("export accessibility contract", () => {
 	it.each(["benign-medium.gif", "benign-large.gif"])(
 		"still refuses a strobe after %s",
 		async (name) => {
-			const prefix = "packages/editor-core/src/lib/a11y/__tests__/fixtures/gif-flash/";
+			const prefix = "apps/cli/src/main/accessibility/__tests__/fixtures/gif-flash/";
 			const course = input([
 				block("image", { src: "/assets/intro.gif", altText: "Intro" }),
 				{ ...block("image", { src: "/assets/strobe.gif", altText: "Strobe" }), id: "strobe" },

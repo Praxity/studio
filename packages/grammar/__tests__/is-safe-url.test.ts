@@ -100,7 +100,7 @@ describe("URLs in lesson source", () => {
 			locale,
 			JSON.parse(
 				readFileSync(
-					new URL(`../../editor-core/src/messages/${locale}.json`, import.meta.url),
+					new URL(`../../../apps/cli/src/shared/messages/${locale}.json`, import.meta.url),
 					"utf8",
 				),
 			).op.diagnostic as Record<string, string>,

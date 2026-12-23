@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import type { DesignVariants } from "@praxity/grammar";
 import { getStrings } from "@praxity/shared-blocks/i18n/strings";
 import { resolveDesignTokens } from "@praxity/shared-blocks/themes/resolve-design-tokens";
 import type { PraxityBlock } from "@praxity/shared-blocks/types";
-import { DEFAULT_DESIGN_VARIANTS } from "../../../editor-core/src/lib/themes/design-variant-defaults";
 import { renderBlockHtml } from "../../src/render-block-html";
 import { inlineIslandImports } from "../fixtures/inline-island";
 
@@ -31,7 +31,7 @@ const block = {
 
 async function renderGraphic(page: Page, locale: "en" | "fr" = "en") {
 	const css =
-		`html:root{${Object.entries(resolveDesignTokens(DEFAULT_DESIGN_VARIANTS, "light"))
+		`html:root{${Object.entries(resolveDesignTokens({ palette: "ink" } as DesignVariants, "light"))
 			.map(([key, value]) => `${key}:${value}`)
 			.join(";")}}` +
 		readFileSync(

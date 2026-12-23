@@ -13,8 +13,8 @@ import {
 import { readBlockInventory } from "../../../apps/cli/src/main/operations/block-inspection.ts";
 import { OperationService } from "../../../apps/cli/src/main/operations/operation-service.ts";
 import { editCliOutputSchema } from "../../../apps/cli/src/shared/edit-cli-schema.ts";
+import editorFr from "../../../apps/cli/src/shared/messages/fr.json";
 import { persistFixtureIdentity } from "../../../apps/cli/src/test-utils/identity-fixture.ts";
-import editorFr from "../../editor-core/src/messages/fr.json";
 import { operationRefusalCodes } from "../../grammar/src/operations/contract.ts";
 import { operationRegistry } from "../src/index.ts";
 
