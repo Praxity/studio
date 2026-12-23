@@ -239,7 +239,11 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 						announce(host.practiceNotSaved);
 					},
 					LOADING_NOTICE_MS,
-					() => !session && unsaved && activeLifetime(captured),
+					() =>
+						!session &&
+						answer.value !== "" &&
+						(unsaved || acceptRefill) &&
+						activeLifetime(captured),
 				);
 			};
 			let acceptRefill = true;
@@ -569,6 +573,7 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 				},
 				replay() {
 					unsaved = false;
+					announce("");
 				},
 				needsSession() {
 					return replayRefusal || rebindView;

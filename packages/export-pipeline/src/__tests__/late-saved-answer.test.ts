@@ -644,6 +644,82 @@ describe("write the wrong options, when the script that keeps drafts is late", (
 			await vi.advanceTimersByTimeAsync(5_000);
 			expect(f.warned()).toEqual(["", ""]);
 		});
+
+		it("stops saying it in the status text once the words are stored", async () => {
+			const f = await writing();
+			await vi.advanceTimersByTimeAsync(1_300);
+			expect(f.warned()).toEqual([warning, warning]);
+			await f.loads.draft.deliver();
+			await vi.advanceTimersByTimeAsync(5_000);
+			expect(f.storage()).toContain("First words");
+			expect(f.warned()).toEqual(["", ""]);
+		});
+
+		it("doesn't say it to a learner who comes back to the tab after the words were stored", async () => {
+			const f = await writing();
+			const frames: Array<() => void> = [];
+			vi.stubGlobal("requestAnimationFrame", (effect: () => void) => frames.push(effect));
+			await vi.advanceTimersByTimeAsync(1_300);
+			await f.loads.draft.deliver();
+			expect(f.storage()).toContain("First words");
+			for (const frame of frames) frame();
+			expect(f.warned()).toEqual(["", ""]);
+		});
+
+		it("says nothing when the learner deleted the words", async () => {
+			const f = await writing();
+			await f.type("writeDistractors", "");
+			await vi.advanceTimersByTimeAsync(5_000);
+			expect(f.warned()).toEqual(["", ""]);
+		});
+
+		it("says a refused save once when that script arrived promptly", async () => {
+			const f = await writing();
+			vi.spyOn(Object.getPrototypeOf(f.win.localStorage), "setItem").mockImplementation(() => {
+				throw new f.win.DOMException("Full", "QuotaExceededError");
+			});
+			const heard: string[] = [];
+			const status = f.doc.querySelector("[data-distractor-status]") as HTMLElement;
+			new f.win.MutationObserver(() => {
+				if (status.textContent) heard.push(status.textContent);
+			}).observe(status, { childList: true });
+			await vi.advanceTimersByTimeAsync(500);
+			await f.loads.draft.deliver();
+			await vi.advanceTimersByTimeAsync(100);
+			await f.type("writeDistractors", "First words and more");
+			await vi.advanceTimersByTimeAsync(5_000);
+			expect(f.warned()).toEqual([warning, warning]);
+			expect(heard).toEqual([warning]);
+		});
+
+		it("changes nothing after the activity is gone", async () => {
+			const f = await writing();
+			const status = f.doc.querySelector("[data-distractor-status]") as HTMLElement;
+			disposeSelfCheckDocument(f.doc);
+			await vi.advanceTimersByTimeAsync(5_000);
+			expect([f.line.hidden, status.textContent]).toEqual([true, ""]);
+		});
+
+		it.each([
+			{ stored: false, line: warning },
+			{ stored: true, line: "" },
+		])(
+			"warns about words the browser put back only when no answer is stored (stored: $stored)",
+			async ({ stored, line }) => {
+				const f = open(["writeDistractors"], { lang });
+				const provider = f.device();
+				if (stored)
+					provider.set("writeDistractors", saved.writeDistractors("Words put back") as never);
+				f.answer("writeDistractors").value = "Words put back";
+				await f.start();
+				await f.admit(provider);
+				await f.loads.writeDistractors.deliver();
+				await vi.advanceTimersByTimeAsync(5_000);
+				const shown = f.doc.querySelector("[data-distractor-save]") as HTMLElement;
+				expect(shown.hidden ? "" : shown.textContent).toBe(line);
+				expect(f.doc.querySelector("[data-distractor-status]")?.textContent).toBe(line);
+			},
+		);
 	});
 
 	it("lets the learner go on after Back when that script had failed", async () => {
