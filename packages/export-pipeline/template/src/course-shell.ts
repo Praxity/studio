@@ -11,6 +11,7 @@ import { navigateFallbackPageHref } from "@praxity/shared-blocks/viewer/navigate
 import { scrollElementIntoView } from "@praxity/shared-blocks/viewer/scroll-into-view";
 
 import { resetScormSessions } from "../../src/scorm/api/session";
+import { keepsArrowKeys } from "./components/arrow-keys";
 import type { ScormResumeCueOptions } from "./components/scorm-resume-focus";
 import type { CourseHostConfig } from "./hosts/course-host";
 
@@ -458,16 +459,7 @@ function installKeyboardNavigation(config: PageShellConfig): void {
 				: document.activeElement instanceof Element
 					? document.activeElement
 					: null;
-		const tag = active?.tagName.toLowerCase();
-		if (active?.closest('nav,form,a,button,summary,audio,video,[role="button"]')) return;
-		if (tag === "input" || tag === "textarea" || tag === "select") return;
-		if (
-			active?.closest(
-				'[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="slider"],[role="spinbutton"],[role="radiogroup"],[role="radio"],[role="listbox"],[role="combobox"],[role="menu"],[role="menubar"],[role="tablist"],[role="tree"],[role="treegrid"],[role="grid"],[role="scrollbar"],[role="toolbar"],[data-praxity-swipe-ignore]',
-			)
-		) {
-			return;
-		}
+		if (active && keepsArrowKeys(active)) return;
 		if (active?.closest(".praxity-block[data-block-type]")) return;
 		const rtl = document.documentElement.dir === "rtl";
 		const previous = rtl ? event.key === "ArrowRight" : event.key === "ArrowLeft";

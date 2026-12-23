@@ -60,6 +60,8 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
   Evidence: the code comment this replaced (commit bed54f6); not independently verified.
 
+- One rule decides which focused elements keep their arrow keys. Pages, Guided decks and slides card sets all read it, so a question inside a card keeps its native arrow keys in each. A card set overrides it for its own controls. When a card change hides the focused element, focus moves to the card set; left on the page body, the next arrow key would leave the page or slide. Governed code: `packages/export-pipeline/template/src/components/arrow-keys.ts`, `keepsArrowKeys`; `packages/export-pipeline/template/src/islands/island-card.ts`, `goTo`.
+
 - WebKit does not focus a pressed button; it focuses the nearest focusable ancestor, here the controls landmark. pointerdown owns pointer dismissal. Governed code: `packages/export-pipeline/template/src/islands/island-deck.ts`, `initDeck`.
 
   Evidence: the code comment this replaced (commit bed54f6); not independently verified.
