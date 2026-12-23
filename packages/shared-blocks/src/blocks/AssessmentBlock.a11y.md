@@ -70,6 +70,8 @@ Group submissions now focus an available Retry, Continue or next action describe
 by the score. The summary is plain and nonfocusable unless no action exists;
 terminal groups then focus it with tabindex=-1. Summary refreshes retain the node,
 and partial saves retain score and review without a second live announcement.
+If the learner moves focus to another control before the group result is ready,
+focus stays there and the group's status region announces the score.
 Individual submissions yield focus when their group's required responses are ready;
 incomplete groups retain member feedback focus. Group speech needs its own
 NVDA recheck; browser assertions establish focus and description only. Keep the existing retry
