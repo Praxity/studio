@@ -12,7 +12,7 @@ lang: en
 
 Every worker deserves to go home safe.
 
-::: note Check your gear {tone=warning icon=alert-triangle}
+::: note Check your gear {tone=warning}
 Inspect your hard hat before each shift.
 :::
 

@@ -39,7 +39,6 @@ test.beforeAll(async () => {
 					assessmentType: "fillBlank",
 					gradingMode: "none",
 					attempts: 0,
-					feedbackEnabled: false,
 					stem: [{ id: "blank-stem", type: "text", data: { content: "Complete the response" } }],
 					response: { type: "fillBlank", blanks: [{ id: "answer", answer: "listen" }] },
 				},
@@ -124,19 +123,19 @@ for (const locale of ["en", "fr"] as const) {
 			if (grouped) await page.locator('[data-assessment-group-submit="group"] button').click();
 			else
 				for (const card of [choice, blank]) await card.locator("[data-assessment-submit]").click();
-			for (const [card, selector] of [
-				[choice, "[data-assessment-status]"],
-				[blank, ".praxity-assessment-result"],
+			for (const [card, selector, text] of [
+				[
+					choice,
+					"[data-assessment-status]",
+					locale === "en"
+						? "Answer checked. Review the results above."
+						: "Réponse vérifiée. Consultez les résultats ci-dessus.",
+				],
+				[blank, ".praxity-assessment-result", "Incorrect"],
 			] as const) {
 				const summary = card.locator(`[data-assessment-feedback] ${selector}`);
 				await expect(summary).toBeVisible();
-				expect
-					.soft(await summary.textContent())
-					.toBe(
-						locale === "en"
-							? "Answer checked. Review the results above."
-							: "Réponse vérifiée. Consultez les résultats ci-dessus.",
-					);
+				expect.soft(await summary.textContent()).toBe(text);
 				for (const attribute of ["role", "aria-live"])
 					await expect(summary).not.toHaveAttribute(attribute);
 				expect(

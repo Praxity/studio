@@ -629,7 +629,7 @@ describe.each(["deleteBlocks", "editSource"])("donor settlement through %s", (op
 			expect(discarded).toHaveLength(2);
 			const copy = current.identity.sourceMappings.find((m) => m.path.join() === "0,2");
 			if (!copy) throw new Error("Missing stored copy target");
-			service = new OperationService(root, session, async () => undefined);
+			service = new OperationService(root, session);
 			const changed = await service.apply({
 				transactionId: randomUUID(),
 				operation,

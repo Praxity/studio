@@ -177,9 +177,6 @@ importers:
 
   packages/editor-core:
     dependencies:
-      '@praxity/content-identity':
-        specifier: workspace:*
-        version: link:../content-identity
       '@praxity/content-model':
         specifier: workspace:*
         version: link:../content-model

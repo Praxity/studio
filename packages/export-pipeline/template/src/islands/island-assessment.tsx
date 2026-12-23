@@ -11,8 +11,9 @@ const config = {
 	...viewerConfig,
 	...admitChoiceStateFacts(viewerConfig as Record<string, unknown>),
 };
-const choiceResponseLimit =
-	readBasicCourseDeploymentConfig(document)?.format === "scorm12" ? 255 : undefined;
+const format = readBasicCourseDeploymentConfig(document)?.format;
+const choiceResponseLimit = format === "scorm12" ? 255 : undefined;
+const privateAnswerOnDevice = format !== "scorm12" && format !== "scorm2004";
 
 export function attachIsland() {
 	const cleanups: (() => void)[] = [];
@@ -40,6 +41,7 @@ export function attachIsland() {
 									: undefined
 							}
 							choiceResponseLimit={choiceResponseLimit}
+							privateAnswerOnDevice={privateAnswerOnDevice}
 							reportTitle={el.getAttribute("data-assessment-report-title") ?? undefined}
 							groupedDownloadSubmit={el.hasAttribute("data-assessment-group-download-submit")}
 						/>

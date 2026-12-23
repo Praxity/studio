@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { runNarrationCli } from "../main/narration-cli";
 import { LocalEditorStore } from "../main/operations/local-editor-store";
 import { editCliOutputSchema } from "./edit-cli-schema";
-import { clipboardSchema, draftSchema, insertionRefSchema, nodeRefSchema } from "./editor-session";
+import { draftSchema, insertionRefSchema, nodeRefSchema } from "./editor-session";
 import { parseNarrationSidecarV2 } from "./narration-sidecar";
 import { parseReviewRun } from "./review/model";
 
@@ -59,10 +59,6 @@ describe("durable runtime-ID refusal table", () => {
 					[field]: id,
 				}),
 		]),
-		[
-			"clipboard nodeIds",
-			(id) => clipboardSchema.parse({ file: "a.prax", text: "Text", nodeIds: [id] }),
-		],
 		["draft target", (id) => draftSchema.parse(draft(id))],
 		[
 			"draft outside target",
@@ -165,10 +161,16 @@ describe("durable runtime-ID refusal table", () => {
 			const file = join(folder, `${lessonId}.json`);
 			const document = { schema: 1, lessonId, file: "a.prax", drafts: [] };
 			await writeFile(file, JSON.stringify(document));
-			expect(await new LocalEditorStore(root).draftList()).toEqual([]);
+			expect(await new LocalEditorStore(root).draftInventory()).toEqual({
+				drafts: [],
+				skippedDraftFiles: [],
+			});
 			const forged = JSON.stringify({ ...document, lessonId: runtimeId });
 			await writeFile(file, forged);
-			await expect(new LocalEditorStore(root).draftList()).rejects.toThrow();
+			expect(await new LocalEditorStore(root).draftInventory()).toEqual({
+				drafts: [],
+				skippedDraftFiles: [{ file: `${lessonId}.json`, reason: "invalid-draft" }],
+			});
 			expect(await readFile(file, "utf8")).toBe(forged);
 		} finally {
 			await rm(root, { recursive: true });

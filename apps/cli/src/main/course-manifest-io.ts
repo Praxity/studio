@@ -26,6 +26,7 @@ export interface CourseManifestData {
 	manifestSource: string | undefined;
 	lessonFilesOnDisk: string[];
 	orderedLessons: string[];
+	missingLessons: string[];
 	unlistedLessons: string[];
 }
 
@@ -145,6 +146,7 @@ async function readManifestSnapshot(
 		manifestSource: identifiedManifest.manifestSource,
 		lessonFilesOnDisk,
 		orderedLessons,
+		missingLessons: [...new Set(validation.missingFiles)],
 		unlistedLessons: validation.unlistedFiles,
 	};
 }

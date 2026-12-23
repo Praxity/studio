@@ -2436,7 +2436,7 @@ for (const width of [1280, 390]) {
 		).toBeFocused();
 		await expect(
 			block.locator("[data-assessment-retry], [data-assessment-continue]").first(),
-		).toHaveAccessibleDescription("Not quite Consider how the other person feels.");
+		).toHaveAccessibleDescription("Incorrect Consider how the other person feels.");
 		await expect.soft(summary).toHaveCSS("outline-style", "none");
 		await expect(summary).toHaveCSS("border-top-width", "1px");
 		for (const side of ["left", "right", "bottom"])
@@ -2452,18 +2452,18 @@ for (const width of [1280, 390]) {
 		page,
 	}) => {
 		const block = await openFeedbackQuestion(page, width);
-		await expect.soft(block.locator("[data-assessment-feedback]")).not.toContainText("Not quite");
+		await expect.soft(block.locator("[data-assessment-feedback]")).not.toContainText("Incorrect");
 		await expect(block.locator("[data-feedback-details]")).toHaveText(
 			"Feedback: Consider how the other person feels.",
 		);
-		await expect(block.locator("[data-option-feedback]")).toContainText("Not quite");
+		await expect(block.locator("[data-option-feedback]")).toContainText("Incorrect");
 	});
 	test(`feedback summary uses one attempt status without authored feedback at ${width}px`, async ({
 		page,
 	}) => {
 		const block = await openFeedbackQuestion(page, width, false);
 		const summary = block.locator("[data-assessment-feedback]");
-		await expect.soft(summary).not.toContainText("Not quite");
+		await expect.soft(summary).not.toContainText("Incorrect");
 		await expect(summary).toHaveText("1 of 2 attempts usedTry again");
 	});
 	for (const required of [true, false]) {
@@ -2937,7 +2937,7 @@ test("correct and incorrect feedback differ in words and icons", async ({ page }
 			.filter({ has: page.getByRole("radio", { name: answer, exact: true }) })
 			.locator(".praxity-choice-status");
 		await expect(feedback).toBeVisible();
-		await expect(feedback).toContainText(answer === "4.5:1" ? "Correct" : "Not quite");
+		await expect(feedback).toContainText(answer === "4.5:1" ? "Correct" : "Incorrect");
 		marks.push(
 			await feedback.evaluate((e) => ({
 				text: e.textContent?.trim(),

@@ -7,6 +7,7 @@ import {
 	readFile,
 	rm,
 	stat,
+	symlink,
 	writeFile,
 } from "node:fs/promises";
 import os from "node:os";
@@ -15,16 +16,20 @@ import type { IdentityNode } from "@praxity/content-identity";
 import { buildScormPackage } from "@praxity/export-pipeline";
 import { ISLAND_MANIFEST_ENTRY_NAMES } from "@praxity/export-pipeline/bundle-viewer";
 import { contrastRatio } from "@praxity/shared-blocks/color-math";
+import { narrationRecordingInputs } from "@praxity/shared-blocks/narration";
 import AdmZip from "adm-zip";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { serializeNarrationSidecarV2 } from "../../shared/narration-sidecar";
 import {
 	persistFixtureIdentity,
 	persistLegacyPendingFixture,
 	readIdentityFixture,
 } from "../../test-utils/identity-fixture";
 import { projectDiskSnapshot } from "../../test-utils/interrupted-project-write";
+import { narrationFixture } from "../../test-utils/narration-fixture";
 import { signalGif } from "../../test-utils/signal-gif";
 import { runPraxityCli } from "../cli";
+import type { AuthorWarning } from "../export/accessibility-enforcement";
 import { buildExportInputFromProject } from "../export/build-export-input-from-project";
 import { exportProject } from "../export/export-project";
 import { loadIdentityStore } from "../identity-store";
@@ -127,6 +132,7 @@ describe("SCORM export end-to-end", () => {
 					"@tabler/icons",
 					"@fontsource/source-sans-3",
 					"@fontsource/source-serif-4",
+					"prism-react-renderer",
 				].map(async (name) => {
 					const directory = new URL(`node_modules/${name}/`, pipelineRoot);
 					const { version } = JSON.parse(
@@ -1810,6 +1816,448 @@ describe("SCORM export end-to-end", () => {
 		expect(execution.stderr).toContain(
 			`praxity.json: Studio doesn't know the field "passingScore", so it has no effect. Use passingScore inside export instead.`,
 		);
+	});
+
+	const exportCourse = async (format: string, locale = "en") => {
+		const output = path.join(projectDir, `${format}.zip`);
+		const execution = await runPraxityCli(
+			["export", projectDir, "--format", format, "--output", output, "--lang", locale],
+			{ appVersion: "1.0.0", exportAssetsDir },
+		);
+		return { execution, output, result: JSON.parse(execution.stdout) };
+	};
+	const listLessons = (...lessons: string[]) =>
+		writeFile(
+			path.join(projectDir, "course.yaml"),
+			`title: Safety\nlocale: en\nlessons: ${JSON.stringify(lessons)}\n`,
+		);
+
+	describe("files a lesson uses are missing", () => {
+		const missing: readonly (readonly [asset: string, source: string, start?: string])[] = [
+			["assets/route map.png", "![Route](assets/route%20map.png)"],
+			["assets/intro.mp4", "::: video /assets/intro.mp4\ntranscript: Words\n:::"],
+			["assets/talk.mp3", "::: audio assets/talk.mp3\ntranscript: Words\n:::"],
+			["assets/a&b.pdf", "Read [the pack](assets/a&b.pdf) first."],
+			["files/policy.pdf", "Read [the policy](files/policy.pdf) first."],
+			["../assets/safety.webp", "See [the poster](../assets/safety.webp)."],
+			["assets/./safety.webp", "See [the poster](assets/./safety.webp)."],
+			["assets//safety.webp", "See [the poster](assets//safety.webp)."],
+			["assets/x/../safety.webp", "See [the poster](assets/x/../safety.webp)."],
+			["assets/list.png", "- One\n\n  ![Listed](assets/list.png)", "- One"],
+			["assets/button.zip", "::: button [Download](assets/button.zip)\n:::"],
+			["assets/bookmark.docx", "::: bookmark [Form](assets/bookmark.docx)\n:::"],
+			[
+				"assets/diagram.png",
+				"::: hotspot Find it\n![Diagram](assets/diagram.png)\n- Exit {x=50 y=50 correct}\n:::",
+				"::: hotspot",
+			],
+			["assets/sheet.xlsx", "| Form |\n| --- |\n| [Sheet](assets/sheet.xlsx) |", "| Form |"],
+			[
+				"assets/pair.pdf",
+				"::: match Which?\n- [One](assets/pair.pdf) -> Two\n- Three -> Four\n:::",
+			],
+			["assets/step.pdf", "::: order Which?\n1. [One](assets/step.pdf)\n2. Two\n:::"],
+			[
+				"assets/entry.pdf",
+				"::: categorize Which?\n:: First\n- [One](assets/entry.pdf)\n:: Second\n- Two\n:::",
+				":: First\n- [One]",
+			],
+			["assets/quote.pdf", "::: quote\n[Words](assets/quote.pdf)\nspeaker: Ada\n:::", "::: quote"],
+			["assets/tab.png", "::: tabs\n:: First\n![In a tab](assets/tab.png)\n:: Second\nText\n:::"],
+			["assets/card.png", "::: cards\n:: Card\n![On a card](assets/card.png)\n:::"],
+			[
+				"assets/feedback.png",
+				"::: choice Which?\n(x) North\nfeedback:\n![Feedback](assets/feedback.png)\n( ) South\n:::",
+			],
+		];
+		const heading = "---\ntitle: Safety\n---\n\n";
+		const quiet =
+			"![Kept](assets/safety.webp)\n\nSee [site](https://example.org/a.pdf), [mail](mailto:a@example.org), [page](#check), [another page](check.html) and [the pack](assets/my%20file.zip).\n\n![Dot](data:image/png;base64,iVBORw0KGgo=)\n";
+		const hint =
+			"Add the file to the assets folder, or correct its path in the lesson, as in assets/guide.pdf. Capital letters and accents must match.";
+		const writeLessons = async (body: string) => {
+			await writeFile(path.join(projectDir, "lesson-1.prax"), `${heading}# Start\n\nWelcome.\n`);
+			await writeFile(path.join(projectDir, "02-media.prax"), body);
+			await writeFile(path.join(projectDir, "assets/my file.zip"), "zip bytes");
+			await writeFile(path.join(projectDir, "assets/unused.png"), "unused");
+			await listLessons("lesson-1.prax", "02-media.prax");
+			await persistFixtureIdentity(projectDir);
+		};
+		const lineOf = (source: string, text: string) =>
+			source.slice(0, source.indexOf(text)).split("\n").length;
+
+		it.each(["html", "scorm-2004"])(
+			"names each one in a %s export that still succeeds",
+			async (format) => {
+				const body = `${heading}# Media\n\n${missing.map(([, source]) => source).join("\n\n")}\n\n${quiet}`;
+				await writeLessons(body);
+				const { execution, output, result } = await exportCourse(format);
+				expect(execution.exitCode, execution.stdout).toBe(0);
+				expect(result.accessibility).toEqual({ status: "passed" });
+				const warnings = missing.map(([asset, source, start]) => {
+					const reference = source.match(/(?:\.\.\/)?(?:assets|files)\/[^\s)]+/)?.[0] ?? "";
+					const line = lineOf(body, start ?? reference);
+					return {
+						code: "asset-missing",
+						severity: "warning",
+						file: "02-media.prax",
+						line,
+						message: `The content starting on line ${line} uses ${asset}, but no file in the assets folder has that exact path`,
+						hint,
+					};
+				});
+				expect(result.warnings).toEqual(warnings);
+				for (const { file, message } of warnings)
+					expect(execution.stderr).toContain(`${file}: ${message}. ${hint}`);
+				const entries = new AdmZip(output).getEntries().map(({ entryName }) => entryName);
+				expect(entries.some((name) => name.endsWith("assets/my file.zip"))).toBe(true);
+				expect(entries.some((name) => name.endsWith("assets/unused.png"))).toBe(false);
+			},
+		);
+
+		it("says so in French, and once for a file used twice on a line", async () => {
+			await writeLessons(
+				`${heading}# Media\n\n[One](assets/a.pdf) and [two](./assets/a.pdf#page=2).\n`,
+			);
+			const { execution, result } = await exportCourse("scorm-1.2", "fr");
+			expect(execution.exitCode, execution.stdout).toBe(0);
+			expect(result.warnings).toEqual([
+				{
+					code: "asset-missing",
+					severity: "warning",
+					file: "02-media.prax",
+					line: 7,
+					message:
+						"Le contenu qui commence à la ligne 7 utilise assets/a.pdf, mais aucun fichier du dossier assets n’a exactement ce chemin",
+					hint: "Ajoutez le fichier au dossier assets, ou corrigez son chemin dans la leçon, comme dans assets/guide.pdf. Les majuscules et les accents doivent correspondre.",
+				},
+			]);
+		});
+
+		it("names a page style's missing corner image", async () => {
+			await writeLessons(
+				"---\ntitle: Safety\npageStyles:\n  leaf:\n    cornerImage: assets/leaf.png\n  plain:\n    cornerImage: none\n  unused:\n    cornerImage: assets/unused-style.png\n---\n\n# Media {style=leaf}\n\nText.\n\n# Plain {style=plain}\n\nText.\n",
+			);
+			const { result } = await exportCourse("html");
+			expect(result.warnings.map(({ file, message }: AuthorWarning) => [file, message])).toEqual([
+				["02-media.prax", expect.stringContaining("uses assets/leaf.png,")],
+			]);
+		});
+
+		const code = '`<a href="assets/none.pdf">` and `<img src="assets/none.png">`';
+		it.each([
+			["a paragraph", `Write ${code} here.`],
+			["a heading", `## ${code}`],
+			["a list", `- ${code}`],
+			["a table", `| Tag |\n| --- |\n| ${code} |`],
+			["a note title", `::: note ${code}\nText\n:::`],
+			["a tab", `::: tabs\n:: ${code}\n${code}\n:: Second\nText\n:::`],
+			["a transcript", `::: video https://example.org/a.mp4\ntranscript: ${code}\n:::`],
+			["an image description", `![${code}](assets/safety.webp)`],
+			[
+				"a question",
+				`::: choice Which is ${code}?\n(x) ${code}\nfeedback: ${code}\n( ) \`<img src="assets/none.png">\`\n:::`,
+			],
+			["a code block", '```\n<p><a href="assets/none.pdf">Form</a></p>\n```'],
+			["a code block in a list", '- One\n\n  ```html\n  <img src="assets/none.png">\n  ```'],
+		])("doesn't take code in %s for a file the lesson uses", async (_place, body) => {
+			await writeLessons(`${heading}# Media\n\n${body}\n`);
+			const { execution, result } = await exportCourse("html");
+			expect(execution.exitCode, execution.stdout).toBe(0);
+			expect(result).not.toHaveProperty("warnings");
+		});
+
+		it("still finds a link next to code", async () => {
+			await writeLessons(
+				`${heading}# Media\n\n| Tag |\n| --- |\n| \`<img src="none.png">\` [form](assets/form.pdf) |\n`,
+			);
+			const { result } = await exportCourse("scorm-2004");
+			expect(result.warnings.map(({ message }: AuthorWarning) => message)).toEqual([
+				expect.stringContaining("uses assets/form.pdf,"),
+			]);
+		});
+
+		it("prints nothing when every file is there", async () => {
+			await writeLessons(`${heading}# Media\n\n${quiet}`);
+			const { execution, result } = await exportCourse("html");
+			expect(result).not.toHaveProperty("warnings");
+			expect(execution.stderr).toBe("");
+		});
+	});
+
+	describe("recordings no longer match the lesson", () => {
+		const recordings = async (enabled: boolean) => {
+			const file = path.join(projectDir, "lesson-1.prax");
+			await writeFile(
+				file,
+				"---\ntitle: Start\n---\n\n# Start\n\nFirst.\n\nSecond.\n\nThird.\n\nFourth.\n",
+			);
+			await writeFile(
+				path.join(projectDir, "02-quiet.prax"),
+				"---\ntitle: Quiet\n---\n\n# Quiet\n\nFifth.\n",
+			);
+			await writeFile(path.join(projectDir, "assets/clip.mp3"), Buffer.from([0x49, 0x44, 0x33, 1]));
+			await listLessons("lesson-1.prax", "02-quiet.prax");
+			await narrationFixture(projectDir, "02-quiet.prax");
+			const { items, read, update } = await narrationFixture(projectDir, "lesson-1.prax");
+			const recorded = {
+				First: { reviewedRevision: "0".repeat(64), audio: "assets/clip.mp3" },
+				Second: { audio: "assets/clip.mp3" },
+				Third: { audio: "assets/clip.mp3", current: true },
+				Fourth: { reviewedRevision: "0".repeat(64) },
+			};
+			let sidecar: ReturnType<typeof update> | undefined;
+			for (const [label, { current, ...patch }] of Object.entries<{
+				audio?: string;
+				reviewedRevision?: string;
+				current?: boolean;
+			}>(recorded)) {
+				const segment = items.find((item) => item.segment.script.startsWith(label))?.segment;
+				if (!segment) throw new Error(`Missing segment: ${label}`);
+				sidecar = update(segment.target, {
+					reviewedRevision: segment.revision,
+					...patch,
+					...(current
+						? { audioFor: narrationRecordingInputs(segment.script, segment.settings, "en") }
+						: {}),
+				});
+			}
+			if (!sidecar) throw new Error("Missing narration");
+			sidecar.lessons[read.lessonId].enabled = enabled;
+			await writeFile(
+				path.join(projectDir, "narration.yaml"),
+				serializeNarrationSidecarV2(sidecar),
+			);
+		};
+
+		it.each([
+			{
+				format: "html",
+				locale: "en",
+				message: "2 recordings may no longer match their text, and the export still uses them",
+				hint: "Run praxity narration status on the course to list them. Make new recordings, or keep the old ones with praxity narration accept.",
+			},
+			{
+				format: "scorm-2004",
+				locale: "fr",
+				message:
+					"2 enregistrements ne correspondent peut-être plus à leur texte, et l’exportation les utilise quand même",
+				hint: "Exécutez praxity narration status sur le cours pour en voir la liste. Faites de nouveaux enregistrements, ou conservez les anciens avec praxity narration accept.",
+			},
+		])(
+			"counts them per lesson in a $format export and keeps them",
+			async ({ format, locale, message, hint }) => {
+				await recordings(true);
+				const { execution, output, result } = await exportCourse(format, locale);
+				expect(execution.exitCode, execution.stdout).toBe(0);
+				expect(result.accessibility).toEqual({ status: "passed" });
+				expect(result.warnings).toEqual([
+					{ code: "narration-outdated", severity: "warning", file: "lesson-1.prax", message, hint },
+				]);
+				expect(execution.stderr).toContain(`lesson-1.prax: ${message}. ${hint}`);
+				expect(
+					new AdmZip(output)
+						.getEntries()
+						.some(({ entryName }) => entryName.endsWith("assets/clip.mp3")),
+				).toBe(true);
+			},
+		);
+
+		it("prints nothing when the lesson's narration is off", async () => {
+			await recordings(false);
+			const { execution, result } = await exportCourse("html");
+			expect(execution.exitCode, execution.stdout).toBe(0);
+			expect(result).not.toHaveProperty("warnings");
+			expect(execution.stderr).toBe("");
+		});
+	});
+
+	describe("a lesson listed in course.yaml has no matching file", () => {
+		const accented = "02-s\u00e9curit\u00e9.prax";
+		const decomposed = accented.normalize("NFD");
+		const cases = [
+			{
+				name: "absent",
+				listed: "03-quiz.prax",
+				en: "course.yaml lists 03-quiz.prax, but the course folder has no file with that name. Add the file, or remove it from the lessons in course.yaml.",
+				fr: "course.yaml mentionne 03-quiz.prax, mais le dossier du cours ne contient aucun fichier de ce nom. Ajoutez le fichier, ou retirez-le des leçons dans course.yaml.",
+			},
+			{
+				name: "capital letters",
+				listed: "03-quiz.prax",
+				found: "03-Quiz.prax",
+				en: "course.yaml lists 03-quiz.prax, but the file is 03-Quiz.prax. Change the entry in course.yaml to 03-Quiz.prax.",
+				fr: "course.yaml mentionne 03-quiz.prax, mais le fichier est 03-Quiz.prax. Remplacez l’entrée dans course.yaml par 03-Quiz.prax.",
+			},
+			{
+				name: "stored accents",
+				listed: accented,
+				found: decomposed,
+				en: `course.yaml lists ${accented}, and the file ${decomposed} looks the same, but its accents are stored differently. Rename the file without accents, and use the same name in course.yaml.`,
+				fr: `course.yaml mentionne ${accented}, et le fichier ${decomposed} semble identique, mais ses accents sont enregistrés autrement. Renommez le fichier sans accents, et utilisez le même nom dans course.yaml.`,
+			},
+			{
+				name: "file in a folder",
+				listed: "03-quiz.prax",
+				found: "lessons/03-quiz.prax",
+				en: "course.yaml lists 03-quiz.prax, but the file is lessons/03-quiz.prax. Lesson files belong next to course.yaml. Move the file there, and list it as 03-quiz.prax.",
+				fr: "course.yaml mentionne 03-quiz.prax, mais le fichier est lessons/03-quiz.prax. Les leçons doivent se trouver à côté de course.yaml. Déplacez-y le fichier, et inscrivez 03-quiz.prax dans la liste.",
+			},
+			{
+				name: "capital letters in .prax",
+				listed: "03-quiz.prax",
+				found: "03-quiz.PRAX",
+				en: "course.yaml lists 03-quiz.prax, but the file is 03-quiz.PRAX. Lesson files must end in .prax, in small letters. Rename the file to 03-quiz.prax, keep it next to course.yaml, and list it as 03-quiz.prax.",
+				fr: "course.yaml mentionne 03-quiz.prax, mais le fichier est 03-quiz.PRAX. Le nom d’une leçon doit se terminer par .prax, en minuscules. Renommez le fichier en 03-quiz.prax, gardez-le à côté de course.yaml, et inscrivez 03-quiz.prax dans la liste.",
+			},
+			{
+				name: "entry with a folder",
+				listed: "lessons/03-quiz.prax",
+				found: "03-quiz.prax",
+				en: "course.yaml lists lessons/03-quiz.prax, but the file is 03-quiz.prax. Change the entry in course.yaml to 03-quiz.prax.",
+				fr: "course.yaml mentionne lessons/03-quiz.prax, mais le fichier est 03-quiz.prax. Remplacez l’entrée dans course.yaml par 03-quiz.prax.",
+			},
+		];
+
+		it.each(
+			cases.flatMap((entry) => [
+				{ ...entry, format: "html", locale: "en", message: entry.en },
+				{ ...entry, format: "scorm-2004", locale: "fr", message: entry.fr },
+			]),
+		)(
+			"stops the $format export: $name, in $locale",
+			async ({ listed, found, format, locale, message }) => {
+				await persistFixtureIdentity(projectDir);
+				if (found) {
+					await mkdir(path.dirname(path.join(projectDir, found)), { recursive: true });
+					await writeFile(path.join(projectDir, found), "# Quiz\n\nQuiz body.\n");
+				}
+				await listLessons("lesson-1.prax", listed);
+				const { execution, output, result } = await exportCourse(format, locale);
+				expect(execution.exitCode).toBe(1);
+				expect(result).toEqual({ ok: false, error: { code: "project_invalid", message } });
+				expect(execution.stderr).toContain(message);
+				await expect(stat(output)).rejects.toMatchObject({ code: "ENOENT" });
+			},
+		);
+
+		it.skipIf(process.platform === "win32")("names a lesson that is a symbolic link", async () => {
+			await mkdir(path.join(projectDir, "drafts"));
+			await writeFile(path.join(projectDir, "drafts/quiz.txt"), "# Quiz\n\nQuiz body.\n");
+			await symlink("drafts/quiz.txt", path.join(projectDir, "03-quiz.prax"));
+			await listLessons("lesson-1.prax", "03-quiz.prax");
+			const { result } = await exportCourse("html");
+			expect(result.error.message).toBe(
+				"course.yaml lists 03-quiz.prax, but that is a symbolic link. Replace the link with the lesson file itself.",
+			);
+		});
+
+		it.each([
+			["identity", "init", "<course>"],
+			["narration", "status", "<course>"],
+			["inspect", "<course>", "--blocks"],
+			["comments", "list", "<course>"],
+		])("leaves %s %s working", async (...args) => {
+			await persistFixtureIdentity(projectDir);
+			await listLessons("lesson-1.prax", "03-quiz.prax");
+			const execution = await runPraxityCli(
+				args.map((arg) => (arg === "<course>" ? projectDir : arg)),
+				{ appVersion: "1.0.0", exportAssetsDir },
+			);
+			expect(execution.exitCode, execution.stdout + execution.stderr).toBe(0);
+		});
+
+		it("names every missing lesson, including one with saved identity", async () => {
+			await writeFile(path.join(projectDir, "02-second.prax"), "# Second\n\nSecond body.\n");
+			await listLessons("lesson-1.prax", "02-second.prax", "03-third.prax");
+			await persistFixtureIdentity(projectDir);
+			await rm(path.join(projectDir, "02-second.prax"));
+			const { result } = await exportCourse("scorm-1.2");
+			expect(result.error.message.split("\n")).toEqual([
+				expect.stringContaining("course.yaml lists 02-second.prax,"),
+				expect.stringContaining("course.yaml lists 03-third.prax,"),
+			]);
+		});
+
+		it.each([
+			["export", "--format", "html", "--output", "out.zip"],
+			["export", "--format", "scorm-2004", "--output", "out.zip"],
+			["inspect", "--schema", "0"],
+			["inspect", "--schema", "1"],
+			["inspect", "--design", "--json"],
+		])("ignores another course in a subfolder: %s %s %s", async (command, ...options) => {
+			const message =
+				"course.yaml lists 03-quiz.prax, but the course folder has no file with that name";
+			await mkdir(path.join(projectDir, "old"));
+			await writeFile(path.join(projectDir, "old/course.yaml"), "title: Old\n");
+			await writeFile(path.join(projectDir, "old/03-quiz.prax"), "# Quiz\n\nQuiz body.\n");
+			await persistFixtureIdentity(projectDir);
+			await listLessons("lesson-1.prax", "03-quiz.prax");
+			const execution = await runPraxityCli(
+				[
+					command,
+					projectDir,
+					...options.map((option) =>
+						option === "out.zip" ? path.join(projectDir, option) : option,
+					),
+				],
+				{ appVersion: "1.0.0", exportAssetsDir },
+			);
+			expect(execution.exitCode, execution.stdout).toBe(command === "export" ? 1 : 0);
+			const result = JSON.parse(execution.stdout);
+			expect(result.error?.message ?? result.warnings[0].message).toContain(message);
+		});
+
+		it("refuses to start Studio, then names a lesson that goes missing while it runs", async () => {
+			const message =
+				"course.yaml lists 02-second.prax, but the course folder has no file with that name. Add the file, or remove it from the lessons in course.yaml.";
+			await mkdir(path.join(projectDir, "old"));
+			await writeFile(path.join(projectDir, "old/course.yaml"), "title: Old\n");
+			await listLessons("lesson-1.prax", "02-second.prax");
+			const start = () => startStudioServer({ projectDir, exportAssetsDir, locale: "en" });
+			await expect(start()).rejects.toThrow(message);
+			await writeFile(path.join(projectDir, "02-second.prax"), "# Second\n\nSecond body.\n");
+			const server = await start();
+			try {
+				expect((await fetch(`${server.origin}/launch?canvas=read`)).status).toBe(200);
+				await rm(path.join(projectDir, "02-second.prax"));
+				const refused = await fetch(`${server.origin}/launch?canvas=read`);
+				expect(refused.status).toBe(422);
+				expect(await refused.json()).toEqual({
+					ok: false,
+					error: { code: "project_invalid", message },
+				});
+				await writeFile(path.join(projectDir, "02-second.prax"), "# Second\n\nSecond body.\n");
+				expect((await fetch(`${server.origin}/launch?canvas=read`)).status).toBe(200);
+			} finally {
+				await server.close();
+			}
+		});
+
+		it.each([
+			["--schema", "0"],
+			["--schema", "1"],
+			["--design", "--json"],
+		])("still inspects the course with %s %s and warns", async (...options) => {
+			const message = "course.yaml lists 03-quiz.prax, but the file is 03-Quiz.prax";
+			const hint = "Change the entry in course.yaml to 03-Quiz.prax.";
+			await writeFile(path.join(projectDir, "03-Quiz.prax"), "# Quiz\n\nQuiz body.\n");
+			await listLessons("lesson-1.prax", "03-quiz.prax");
+			const execution = await runPraxityCli(["inspect", projectDir, ...options], {
+				appVersion: "1.0.0",
+				exportAssetsDir,
+			});
+			expect(execution.exitCode, execution.stdout).toBe(0);
+			expect(JSON.parse(execution.stdout).warnings).toContainEqual({
+				code: "lesson-missing",
+				severity: "warning",
+				file: "course.yaml",
+				message,
+				hint,
+			});
+			if (options[0] === "--schema")
+				expect(execution.stderr).toContain(`course.yaml: ${message}. ${hint}`);
+		});
 	});
 
 	it("previews a pass mark before the first question, then names a field that becomes unusable", async () => {

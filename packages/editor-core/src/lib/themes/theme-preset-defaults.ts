@@ -14,9 +14,6 @@ export const THEME_PRESET_ALIASES = COURSE_PRESET_ALIASES as Record<
 	string,
 	(typeof COURSE_PRESET_IDS)[number]
 >;
-export const THEME_PRESET_ACCENT_COUNT = Object.fromEntries(
-	Object.keys(COURSE_PRESET_ALIASES).map((id) => [id, 1]),
-) as Record<ThemePresetId, 1>;
 
 const shared = {
 	...DEFAULT_DESIGN_VARIANTS,

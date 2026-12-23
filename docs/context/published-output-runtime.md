@@ -930,16 +930,15 @@ The existing response eligibility still controls when the button appears. Group
 questions leave submission space to their shared action. The focused result comes
 before attempt counts and Try again in both DOM and visual order. Empty feedback
 adds no spacing. Overall results use the same bordered surface with or without an
-authored explanation. Inline-only fill-blank results put a localized review summary
-in the existing feedback surface. Submission focuses Try again if available,
+authored explanation. When Studio can check the answer, the result shows even if the
+question is unscored and has no explanation. With `feedbackEnabled: false`, every mark on
+the answers is hidden too, and the result says Completed. Submission focuses Try again if available,
 otherwise the card's Continue action. The button retains its visible name and
 uses `aria-describedby` for the result followed by the authored explanation,
 as separate ids in reading order. Choice uses the selected answer's result and
 its inline explanation when no overall explanation exists. Row activities use
 their count summary; free responses use Completed. Without an explanation, the
 visible result alone describes the action. The generic review status never does.
-Inline-only fill-blank review has no question-level result or explanation, so its
-action has no feedback description; individual blank marks remain beside their inputs.
 Ids derive from block identity. Retry removes feedback descriptions from inputs
 and buttons while keeping the visible answer review. The container is plain, unnamed and non-focusable;
 no live region is added. Without a next action, the first nonempty feedback text
