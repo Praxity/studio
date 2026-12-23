@@ -693,6 +693,37 @@ for (const width of [360, 390])
 		expect((await page.locator("#praxity-page-nav").boundingBox())?.height).toBeLessThanOrEqual(75);
 	});
 
+for (const width of [360, 480])
+	test(`French labels and the page number fit with Larger text and wide spacing at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 844 });
+		await open(page, "short-page");
+		await page.getByRole("button", { name: "Larger text" }).click();
+		await applyTextSpacing(page);
+		const spilled = await page.locator("#praxity-page-nav").evaluate((bar) => {
+			const parts = [
+				[".praxity-nav-prev", "Précédent "],
+				[".praxity-steps-outline-toggle", "Page 10 sur 12"],
+				[".praxity-nav-next", "Suivant "],
+			].map(([selector, text]) => {
+				const element = bar.querySelector<HTMLElement>(selector);
+				if (!element?.firstChild) throw new Error(`No ${selector}`);
+				if (selector === ".praxity-steps-outline-toggle") element.textContent = text;
+				else element.firstChild.textContent = text;
+				return element;
+			});
+			return parts
+				.filter(
+					(element) =>
+						element.scrollWidth > element.clientWidth + 1 ||
+						element.scrollHeight > element.clientHeight + 1,
+				)
+				.map((element) => element.className);
+		});
+		expect(spilled).toEqual([]);
+	});
+
 test.describe("folded steps outline in a two-lesson course", () => {
 	test.beforeEach(async ({ page }) => {
 		await page.setViewportSize({ width: 1280, height: 800 });

@@ -1221,6 +1221,8 @@ body.praxity-layout-steps .praxity-top-bar .praxity-sidebar-expand {
 	justify-self: start;
 	width: auto;
 	min-width: 44px;
+	height: auto;
+	min-height: 44px;
 	padding-inline: var(--space-3);
 	border-color: var(--praxity-color-border);
 	border-radius: var(--radius-control);
@@ -2013,10 +2015,15 @@ body.praxity-layout-none .praxity-navigation-proxy {
 .praxity-pages-pagination .praxity-nav-label-full,
 .praxity-pagination-title {
 	min-width: 0;
-	max-width: 100%;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+.praxity-pages-pagination .praxity-nav-label-full,
+.praxity-pagination-title {
+	width: 0;
+	min-width: 100%;
 }
 
 .praxity-toolbar-tools {
@@ -2401,7 +2408,7 @@ textarea:focus-visible,
 
 .praxity-native-page-nav.praxity-pages-pagination .praxity-native-page-nav-inner,
 .praxity-pages-pagination:not(.praxity-native-page-nav) {
-	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+	grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
 	width: calc(100% - 2 * var(--page-gutter));
 	max-width: var(--measure);
 	padding: var(--space-1) 0 max(var(--space-1), env(safe-area-inset-bottom));
@@ -3635,13 +3642,11 @@ body.praxity-layout-slides:has(.praxity-slide[data-slide-chrome="minimal"])
 }
 
 @container course-shell (width < 480px) {
-	.praxity-native-page-nav.praxity-pages-pagination .praxity-native-page-nav-inner,
-	.praxity-pages-pagination:not(.praxity-native-page-nav) {
-		grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
-	}
 	.praxity-pagination-title {
 		position: absolute;
 		width: 1px;
+		min-width: 0;
+		height: 1px;
 		clip-path: inset(50%);
 	}
 }
