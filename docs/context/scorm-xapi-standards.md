@@ -133,11 +133,12 @@ Interaction IDs remain the block IDs.
 
 The assessment renderer reports choices as lowercase label slugs, at most 250
 characters each, with numeric suffixes for collisions within the question.
-Multi-select responses join those identifiers with `[,]`. Internal option IDs
+Multi-select responses join those identifiers with `[,]`. Hotspot responses join
+the selected spot IDs the same way. Internal option IDs
 still own scoring and saved answer state. No correct-response patterns are
 currently written. Free-text responses retain their existing handling.
 
-In SCORM 2004 reports, the adapter replaces hyphens in choice slugs with
+In SCORM 2004 reports, the adapter replaces hyphens in choice slugs and spot IDs with
 underscores for [Moodle's short identifier check](https://github.com/moodle/moodle/blob/MOODLE_503_STABLE/public/mod/scorm/datamodels/scorm_13.js#L80-L119).
 For matching, `1[.]3[,]2[.]1` means the learner paired the first prompt with
 the third option and the second prompt with the first option. Both lists use
@@ -482,8 +483,13 @@ has a finite score. Courses without a pass mark keep their existing completion b
   optional questions are excluded. Groups with every question required keep the same score.
 - The tracker and manifest use the same pass mark, rounded to two decimal places in
   percent, so the SCO and an LMS agree at the boundary.
-- Standalone HTML ignores a saved pass mark: it has no LMS to report to. An invalid
-  `passingScore` in `praxity.json` stops the export instead of silently dropping it.
+- Standalone HTML shows the result to the learner: it has no LMS to report to.
+- Every field in `praxity.json` is optional and has a default. Invalid JSON or an unusable
+  value in any known field stops HTML, SCORM and xAPI exports, and the Studio preview,
+  with a message that names the field. An unknown field only adds an export warning. The
+  field list is in `docs/prax-format/cli.md`, "Export settings".
+- The Studio preview accepts a pass mark in a course without a counted question and shows no
+  result. `deployCourse` refuses it for packaged exports.
 
 Regression coverage: `tests/tracking.test.ts` (decision timing, groups, retries, SCORM 1.2
 status), `build-desktop-mode.test.ts` (host config and both manifests from a real package),

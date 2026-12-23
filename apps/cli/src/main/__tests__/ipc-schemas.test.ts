@@ -26,12 +26,12 @@ describe("IPC Zod schemas", () => {
 
 		it("accepts old projects and validates the persisted completion rule", () => {
 			const config = { version: 1, export: { format: "scorm-1.2", completionThreshold: 0.8 } };
-			expect(projectConfigSchema.parse(config).export.requireKnowledgeChecks ?? false).toBe(false);
+			expect(projectConfigSchema.parse(config).export?.requireKnowledgeChecks ?? false).toBe(false);
 			expect(
 				projectConfigSchema.parse({
 					...config,
 					export: { ...config.export, requireKnowledgeChecks: true },
-				}).export.requireKnowledgeChecks,
+				}).export?.requireKnowledgeChecks,
 			).toBe(true);
 			expect(
 				projectConfigSchema.safeParse({
@@ -43,10 +43,10 @@ describe("IPC Zod schemas", () => {
 
 		it("validates the optional fractional passing score", () => {
 			const config = { version: 1, export: { format: "scorm-1.2", completionThreshold: 0.8 } };
-			expect(projectConfigSchema.parse(config).export.passingScore).toBeUndefined();
+			expect(projectConfigSchema.parse(config).export?.passingScore).toBeUndefined();
 			expect(
 				projectConfigSchema.parse({ ...config, export: { ...config.export, passingScore: 0.5 } })
-					.export.passingScore,
+					.export?.passingScore,
 			).toBe(0.5);
 			for (const passingScore of [0, 1.5]) {
 				expect(
