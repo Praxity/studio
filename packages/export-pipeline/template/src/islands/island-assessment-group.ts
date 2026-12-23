@@ -3,7 +3,6 @@ import {
 	observeSelfCheckLifetime,
 	shouldAttachIslandAutomatically,
 } from "@praxity/shared-blocks/self-check-consumers";
-import { isSmallPreviewDocument } from "@praxity/shared-blocks/small-preview-document";
 import type { PraxityBlock } from "@praxity/shared-blocks/types";
 import { initAssessmentGroups } from "@praxity/shared-blocks/viewer/assessment-group-runtime";
 
@@ -30,7 +29,6 @@ export function initPublishedAssessmentGroups(doc: Document = document): () => v
 	const root = doc.getElementById("main-content");
 	if (!(root instanceof HTMLElement)) return () => {};
 	const blocks = readBlocks(doc);
-	const readOnly = isSmallPreviewDocument(doc.defaultView?.location.search ?? "");
 	const memberIds = new Set(
 		blocks
 			.filter((block) => block.type === "assessmentGroup")
@@ -50,12 +48,12 @@ export function initPublishedAssessmentGroups(doc: Document = document): () => v
 			const id = element.dataset.blockId;
 			if (id && memberIds.has(id) && !members.has(id)) members.set(id, element);
 		});
-		if (!readOnly && [...members.values()].some((member) => !memberIsReady(member))) return false;
+		if ([...members.values()].some((member) => !memberIsReady(member))) return false;
 		observer?.disconnect();
 		const labels = (
 			doc.defaultView as (Window & { __PRAXITY_STRINGS__?: Record<string, string> }) | null
 		)?.__PRAXITY_STRINGS__;
-		disposeRuntime = initAssessmentGroups({ blocks, root, labels, readOnly });
+		disposeRuntime = initAssessmentGroups({ blocks, root, labels });
 		return true;
 	};
 

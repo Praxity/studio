@@ -34,16 +34,13 @@ for (const legacy of [false, true]) {
 }
 
 test.describe("legacy stemless hotspot", () => {
-	for (const mode of ["full", "small", "no-js"] as const) {
+	for (const mode of ["full", "no-js"] as const) {
 		test.describe(mode, () => {
 			test.use({ javaScriptEnabled: mode !== "no-js" });
 			test("uses the image description without losing required or scored behavior", async ({
 				page,
 			}) => {
-				const query = mode === "small" ? "?minimal=1&praxity-small-preview=1" : "";
-				await page.goto(
-					`${readTestEnv().url}/authoring-catalog/catalog-legacy-hotspot.html${query}`,
-				);
+				await page.goto(`${readTestEnv().url}/authoring-catalog/catalog-legacy-hotspot.html`);
 				const block = page.locator('[data-block-type="assessment"]');
 				if (mode === "full") await expect(block).toHaveAttribute("data-hydrated", "");
 				await expect(

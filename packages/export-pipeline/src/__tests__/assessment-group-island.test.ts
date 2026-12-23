@@ -5,44 +5,9 @@ import { initPublishedAssessmentGroups } from "../../template/src/islands/island
 
 afterEach(() => {
 	document.body.replaceChildren();
-	history.replaceState(null, "", "/");
-	delete window.__praxityBlockState;
 });
 
 describe("assessment group island", () => {
-	it("presents an inert choose-one group without hydration or learner state", async () => {
-		history.replaceState(null, "", "/?praxity-small-preview=1");
-		const get = vi.fn();
-		const set = vi.fn();
-		window.__praxityBlockState = { get, set };
-		const blocks = [
-			{
-				id: "group",
-				type: "assessmentGroup",
-				data: { mode: "oneOf", memberBlockIds: ["first", "second"] },
-			},
-			{ id: "first", type: "assessment", data: { scored: true } },
-			{ id: "second", type: "assessment", data: { scored: false } },
-		];
-		document.body.innerHTML = `<script id="praxity-config" type="application/json">${JSON.stringify({ blocks })}</script><main id="main-content" inert><div data-assessment-group-header="group"></div>${["first", "second"].map((id) => `<div class="praxity-block" data-island="assessment" data-block-id="${id}"><p class="praxity-assessment-stem">${id} question</p></div>`).join("")}</main>`;
-		const dispose = initPublishedAssessmentGroups();
-		await vi.waitFor(() => expect(document.querySelectorAll(".praxity-ag-radio")).toHaveLength(2));
-		const radios = [...document.querySelectorAll<HTMLInputElement>(".praxity-ag-radio")];
-		expect(radios.map((radio) => radio.checked)).toEqual([true, false]);
-		expect(radios.every((radio) => radio.disabled)).toBe(true);
-		expect(document.querySelector<HTMLElement>('[data-block-id="second"]')?.style.display).toBe(
-			"none",
-		);
-		const submit = document.querySelector<HTMLButtonElement>(".praxity-ag-submit-btn");
-		expect(submit?.disabled).toBe(true);
-		expect(submit?.textContent).toBe("Submit selected");
-		radios[1].dispatchEvent(new Event("change"));
-		submit?.dispatchEvent(new Event("click"));
-		expect(get).not.toHaveBeenCalled();
-		expect(set).not.toHaveBeenCalled();
-		expect(radios[0].checked).toBe(true);
-		dispose();
-	});
 	it("waits for member assessment hydration without polling", async () => {
 		const blocks = [
 			{

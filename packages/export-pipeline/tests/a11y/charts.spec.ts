@@ -3,62 +3,50 @@ import { findPageWithSelector, getCoursePages, readTestEnv, waitForHydration } f
 
 test.describe("chart rendering", () => {
 	for (const width of [360, 1024]) {
-		for (const small of [true, false]) {
-			test(`annual labels stay readable at ${width}px in ${small ? "small" : "full"} preview`, async ({
-				page,
-			}) => {
-				await page.setViewportSize({ width, height: 900 });
-				const url = `${readTestEnv().url}/authoring-catalog/catalog-annual-chart.html`;
-				await page.goto(`${url}${small ? "?minimal=1&praxity-small-preview=1" : ""}`);
-				if (small) {
-					await expect(page.locator("html")).toHaveAttribute(
-						"data-praxity-small-preview-ready",
-						"true",
-					);
-				} else {
-					await waitForHydration(page);
-				}
-				await page.evaluate(() => document.fonts.ready);
-				const chart = page.locator("[data-block-type='chart']");
-				const visual = chart.locator("svg.praxity-chart-visual:visible");
-				await expect(visual).toHaveCount(1);
-				await expect(chart.locator("[data-chart-enhanced], svg[tabindex]")).toHaveCount(0);
-				await expect(chart.locator(".praxity-chart-title")).toHaveCSS("text-align", "center");
-				const labels = await visual.locator("text").evaluateAll((nodes) =>
-					nodes
-						.filter((node) => /^\d{4}$/.test(node.textContent ?? ""))
-						.map((node) => {
-							const bounds = node.getBoundingClientRect();
-							const transform = (node as SVGGraphicsElement).getScreenCTM();
-							const scale = Math.hypot(transform?.a ?? 0, transform?.b ?? 0);
-							return {
-								year: Number(node.textContent),
-								left: bounds.left,
-								right: bounds.right,
-								fontSize: Number.parseFloat(getComputedStyle(node).fontSize) * scale,
-							};
-						}),
-				);
-				expect(labels[0]?.year).toBe(1961);
-				expect(labels.at(-1)?.year).toBe(2021);
-				expect(labels.length).toBeLessThanOrEqual(16);
-				for (const label of labels) {
-					expect(label.fontSize).toBeGreaterThanOrEqual(11.95);
-				}
-				for (let index = 1; index < labels.length; index++) {
-					expect(
-						labels[index].left,
-						`year ${labels[index].year} must not overlap its neighbor`,
-					).toBeGreaterThan(labels[index - 1].right);
-				}
-				const ticks = await visual.locator(".praxity-chart-category-ticks").getAttribute("d");
-				expect(ticks?.match(/\bM /g)).toHaveLength(61);
-				await expect(visual.locator("circle title, rect title, path title")).toHaveCount(61);
-				await expect(chart.locator("table.praxity-chart-data tbody tr")).toHaveCount(61);
-				await expect(chart.locator("table.praxity-chart-data tbody th").first()).toHaveText("1961");
-				await expect(chart.locator("table.praxity-chart-data tbody th").last()).toHaveText("2021");
-			});
-		}
+		test(`annual labels stay readable at ${width}px`, async ({ page }) => {
+			await page.setViewportSize({ width, height: 900 });
+			await page.goto(`${readTestEnv().url}/authoring-catalog/catalog-annual-chart.html`);
+			await waitForHydration(page);
+			await page.evaluate(() => document.fonts.ready);
+			const chart = page.locator("[data-block-type='chart']");
+			const visual = chart.locator("svg.praxity-chart-visual:visible");
+			await expect(visual).toHaveCount(1);
+			await expect(chart.locator("[data-chart-enhanced], svg[tabindex]")).toHaveCount(0);
+			await expect(chart.locator(".praxity-chart-title")).toHaveCSS("text-align", "center");
+			const labels = await visual.locator("text").evaluateAll((nodes) =>
+				nodes
+					.filter((node) => /^\d{4}$/.test(node.textContent ?? ""))
+					.map((node) => {
+						const bounds = node.getBoundingClientRect();
+						const transform = (node as SVGGraphicsElement).getScreenCTM();
+						const scale = Math.hypot(transform?.a ?? 0, transform?.b ?? 0);
+						return {
+							year: Number(node.textContent),
+							left: bounds.left,
+							right: bounds.right,
+							fontSize: Number.parseFloat(getComputedStyle(node).fontSize) * scale,
+						};
+					}),
+			);
+			expect(labels[0]?.year).toBe(1961);
+			expect(labels.at(-1)?.year).toBe(2021);
+			expect(labels.length).toBeLessThanOrEqual(16);
+			for (const label of labels) {
+				expect(label.fontSize).toBeGreaterThanOrEqual(11.95);
+			}
+			for (let index = 1; index < labels.length; index++) {
+				expect(
+					labels[index].left,
+					`year ${labels[index].year} must not overlap its neighbor`,
+				).toBeGreaterThan(labels[index - 1].right);
+			}
+			const ticks = await visual.locator(".praxity-chart-category-ticks").getAttribute("d");
+			expect(ticks?.match(/\bM /g)).toHaveLength(61);
+			await expect(visual.locator("circle title, rect title, path title")).toHaveCount(61);
+			await expect(chart.locator("table.praxity-chart-data tbody tr")).toHaveCount(61);
+			await expect(chart.locator("table.praxity-chart-data tbody th").first()).toHaveText("1961");
+			await expect(chart.locator("table.praxity-chart-data tbody th").last()).toHaveText("2021");
+		});
 	}
 
 	test("annual chart responds to its own width and prints a single visual", async ({ page }) => {

@@ -1,26 +1,24 @@
 import { expect, test } from "@playwright/test";
 import { readTestEnv } from "./helpers";
 
-for (const [name, index, small] of [
-	["published page", 0, false],
-	["small preview", 0, true],
-	["module deck", 1, false],
+for (const [name, index] of [
+	["published page", 0],
+	["module deck", 1],
 ] as const) {
 	test(`${name} keeps French assessment headers whole and gives them room`, async ({ page }) => {
 		const url = readTestEnv().frenchMatrixUrls?.[index];
 		if (!url) throw new Error("Missing French matrix fixture");
 		await page.setViewportSize({ width: 1280, height: 900 });
-		await page.goto(`${url}${small ? "?minimal=1&praxity-small-preview=1" : ""}`);
+		await page.goto(url);
 		for (const [type, rows] of [
 			["categorize", 5],
 			["matrix", 2],
 		] as const) {
 			const table = page.locator(`.praxity-${type}-table`);
-			if (!small)
-				await expect(table.locator('xpath=ancestor::*[@data-island="assessment"]')).toHaveAttribute(
-					"data-hydrated",
-					"",
-				);
+			await expect(table.locator('xpath=ancestor::*[@data-island="assessment"]')).toHaveAttribute(
+				"data-hydrated",
+				"",
+			);
 			await expect(table).toBeVisible();
 			await table.evaluate((node) => {
 				const assessment = node.closest<HTMLElement>(".praxity-block-assessment");

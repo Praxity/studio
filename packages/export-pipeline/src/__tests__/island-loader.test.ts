@@ -31,19 +31,6 @@ it("reports a required Electron island failure instead of announcing readiness",
 	expect(document.documentElement.dataset.praxityIslandsReady).toBeUndefined();
 });
 
-it("loads decoration and read-only group presentation islands for small previews", async () => {
-	history.replaceState(null, "", "/course/page-1.html?praxity-small-preview=1");
-	document.documentElement.dataset.praxityIslands = "nav,media,code,assessment";
-	document.body.innerHTML = "";
-
-	const { islandNamesForPreview } = await import("../../template/src/island-loader");
-
-	expect(
-		islandNamesForPreview(["nav", "media", "code", "table", "assessmentGroup", "assessment"], true),
-	).toEqual(["code", "table", "assessmentGroup"]);
-	expect(islandNamesForPreview(["nav", "code", "nav"], false)).toEqual(["nav", "code"]);
-});
-
 it("a failed retrieval chunk only marks unenhanced sheets unavailable", async () => {
 	document.documentElement.dataset.praxityIslands = "retrievalSheet";
 	document.body.innerHTML = ["working", "baseline"]

@@ -938,16 +938,8 @@ Consistency beats speed when safety is involved.
 	new AdmZip(sidebarNarrationResult.zip).extractAllTo(resolve(distDir, "sidebar-narration"), true);
 
 	const hiddenBlocksDir = resolve(distDir, "hidden-blocks");
-	const smallPreviewGeometry = buildLightweightCourse();
-	smallPreviewGeometry.sectionRhythm = "alternate";
-	for (const block of smallPreviewGeometry.content[0].blocks) {
-		if (block.type !== "image") continue;
-		delete block.data.width;
-		delete block.data.float;
-	}
 	for (const [route, input] of [
 		["activity-typography", activityTypographyFixture()],
-		["small-preview-geometry", smallPreviewGeometry],
 		["reveal-answers", buildRevealCourse()],
 		["inline-features", buildInlineFeaturesCourse()],
 		["fill-blank-variants", buildFillBlankVariantsCourse()],

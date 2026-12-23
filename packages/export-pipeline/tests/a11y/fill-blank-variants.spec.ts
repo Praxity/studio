@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { catalogSlug } from "../fixtures/authoring-catalog";
 import { analyzeAxe, readTestEnv } from "./helpers";
 
-async function openVariant(page: Page, title: string, small = false) {
+async function openVariant(page: Page, title: string) {
 	const base = `${readTestEnv().url}/fill-blank-variants`;
 	await page.goto(`${base}/index.html`);
 	const slug = await page.evaluate((title) => {
@@ -11,14 +11,10 @@ async function openVariant(page: Page, title: string, small = false) {
 		return config.pages.find((entry: { title: string }) => entry.title === title)?.slug;
 	}, title);
 	expect(slug).toBeTruthy();
-	await page.goto(`${base}/${slug}.html${small ? "?minimal=1&praxity-small-preview=1" : ""}`);
+	await page.goto(`${base}/${slug}.html`);
 	const block = page.locator('[data-island="assessment"]');
 	await block.scrollIntoViewIfNeeded();
-	if (small) {
-		await expect(page.locator("html")).toHaveAttribute("data-praxity-small-preview-ready", "true");
-	} else {
-		await expect(block).toHaveAttribute("data-hydrated", "");
-	}
+	await expect(block).toHaveAttribute("data-hydrated", "");
 	return block;
 }
 
@@ -147,129 +143,117 @@ test("reveal locks the submitted dropdown and restores its correction", async ({
 	}
 });
 
-for (const small of [true, false]) {
-	test(`${small ? "small" : "full"} blank variants preserve escaped text and answer values`, async ({
-		page,
-	}) => {
-		for (const [title, answers] of [
-			["Escaped dropdown", ["a|b", "*star"]],
-			["Escaped word bank", ["a|b", "{value}", String.raw`C:\temp`]],
-		] as const) {
-			const block = await openVariant(page, title, small);
-			const fields = block.getByRole("combobox");
-			await expect(fields).toHaveCount(answers.length);
-			if (title === "Escaped dropdown") {
-				await expect(
-					page.getByText("Literal *stars*, {{name}}, and @icon{check}.", { exact: true }),
-				).toBeVisible();
-				await expect(block.locator(".praxity-fill-blank-template")).toContainText(
-					"Keep {literal} and ____ as text.",
-				);
-				await expect(fields.first().locator("option")).toHaveText([
-					"Select an answer",
-					"a|b",
-					"other",
-				]);
-				await expect(fields.nth(1).locator("option")).toHaveText([
-					"Select an answer",
-					"*star",
-					"plain",
-				]);
-			} else {
-				await expect(fields.first().locator("option")).toHaveText([
-					"Select an answer",
-					...answers,
-					"spare",
-				]);
-			}
-			for (const [index, answer] of answers.entries()) {
-				if (small) await expect(fields.nth(index)).toBeDisabled();
-				else await fields.nth(index).selectOption(answer);
-			}
-			if (!small) {
-				await block.locator("[data-assessment-submit]").click();
-				await expect(
-					block.locator(".praxity-block-assessment[data-assessment-display]"),
-				).toHaveAttribute("data-score", "100");
-				await page.reload();
-				await expect(block).toHaveAttribute("data-hydrated", "");
-				for (const [index, answer] of answers.entries()) {
-					await expect(fields.nth(index)).toHaveValue(answer);
-					await expect(fields.nth(index)).toBeDisabled();
-				}
-			}
+test("blank variants preserve escaped text and answer values", async ({ page }) => {
+	for (const [title, answers] of [
+		["Escaped dropdown", ["a|b", "*star"]],
+		["Escaped word bank", ["a|b", "{value}", String.raw`C:\temp`]],
+	] as const) {
+		const block = await openVariant(page, title);
+		const fields = block.getByRole("combobox");
+		await expect(fields).toHaveCount(answers.length);
+		if (title === "Escaped dropdown") {
+			await expect(
+				page.getByText("Literal *stars*, {{name}}, and @icon{check}.", { exact: true }),
+			).toBeVisible();
+			await expect(block.locator(".praxity-fill-blank-template")).toContainText(
+				"Keep {literal} and ____ as text.",
+			);
+			await expect(fields.first().locator("option")).toHaveText([
+				"Select an answer",
+				"a|b",
+				"other",
+			]);
+			await expect(fields.nth(1).locator("option")).toHaveText([
+				"Select an answer",
+				"*star",
+				"plain",
+			]);
+		} else {
+			await expect(fields.first().locator("option")).toHaveText([
+				"Select an answer",
+				...answers,
+				"spare",
+			]);
 		}
-	});
+		for (const [index, answer] of answers.entries()) {
+			await fields.nth(index).selectOption(answer);
+		}
+		await block.locator("[data-assessment-submit]").click();
+		await expect(
+			block.locator(".praxity-block-assessment[data-assessment-display]"),
+		).toHaveAttribute("data-score", "100");
+		await page.reload();
+		await expect(block).toHaveAttribute("data-hydrated", "");
+		for (const [index, answer] of answers.entries()) {
+			await expect(fields.nth(index)).toHaveValue(answer);
+			await expect(fields.nth(index)).toBeDisabled();
+		}
+	}
+});
 
-	test(`${small ? "small" : "full"} blank variants keep labelled controls at narrow widths`, async ({
-		page,
-	}, testInfo) => {
-		for (const title of ["Dropdown blanks", "Word bank"]) {
-			const block = await openVariant(page, title, small);
-			for (const field of await block.getByRole("combobox").all()) {
-				await expect(field).toHaveAccessibleName(/blank \d/i);
-				if (small) await expect(field).toBeDisabled();
-			}
-			for (const width of [1280, 320]) {
-				await page.setViewportSize({ width, height: 900 });
-				expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-					true,
-				);
-			}
-			const originalSize = await block
-				.getByRole("combobox")
-				.first()
-				.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
-			await block.locator(".praxity-fill-blank-template").evaluate((element) => {
-				const size = Number.parseFloat(getComputedStyle(element).fontSize);
-				(element as HTMLElement).style.fontSize = `${size * 2}px`;
-			});
-			expect(
-				await block
-					.getByRole("combobox")
-					.first()
-					.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize)),
-			).toBeGreaterThanOrEqual(originalSize * 2);
+test("blank variants keep labelled controls at narrow widths", async ({ page }, testInfo) => {
+	for (const title of ["Dropdown blanks", "Word bank"]) {
+		const block = await openVariant(page, title);
+		for (const field of await block.getByRole("combobox").all()) {
+			await expect(field).toHaveAccessibleName(/blank \d/i);
+		}
+		for (const width of [1280, 320]) {
+			await page.setViewportSize({ width, height: 900 });
 			expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
 				true,
 			);
-			const assertBounds = async () => {
-				const geometry = await block
-					.locator("select, .praxity-fill-blank-status")
-					.evaluateAll((controls) =>
-						controls.map((control) => {
-							const template = control.closest(".praxity-fill-blank-template");
-							if (!template) throw new Error("Missing blank template");
-							const field = control.getBoundingClientRect();
-							const content = template.getBoundingClientRect();
-							return { left: field.left - content.left, right: field.right - content.right };
-						}),
-					);
-				for (const field of geometry) {
-					expect(field.left).toBeGreaterThanOrEqual(-1);
-					expect(field.right).toBeLessThanOrEqual(1);
-				}
-			};
-			await assertBounds();
-			if (!small) {
-				const answers = title === "Dropdown blanks" ? ["red", "open"] : ["green", "red", "red"];
-				for (const [index, answer] of answers.entries()) {
-					await block.getByRole("combobox").nth(index).selectOption(answer);
-				}
-				await block.locator("[data-assessment-submit]").click();
-				await expect(block.locator(".praxity-fill-blank-status")).toHaveCount(answers.length);
-				await assertBounds();
-			}
-			const results = await analyzeAxe(
-				page,
-				new AxeBuilder({ page })
-					.include('[data-island="assessment"]')
-					.withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]),
-			);
-			expect(results.violations).toEqual([]);
-			await block.screenshot({
-				path: testInfo.outputPath(`${title}-${small ? "small" : "full"}.png`),
-			});
 		}
-	});
-}
+		const originalSize = await block
+			.getByRole("combobox")
+			.first()
+			.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+		await block.locator(".praxity-fill-blank-template").evaluate((element) => {
+			const size = Number.parseFloat(getComputedStyle(element).fontSize);
+			(element as HTMLElement).style.fontSize = `${size * 2}px`;
+		});
+		expect(
+			await block
+				.getByRole("combobox")
+				.first()
+				.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize)),
+		).toBeGreaterThanOrEqual(originalSize * 2);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+			true,
+		);
+		const assertBounds = async () => {
+			const geometry = await block
+				.locator("select, .praxity-fill-blank-status")
+				.evaluateAll((controls) =>
+					controls.map((control) => {
+						const template = control.closest(".praxity-fill-blank-template");
+						if (!template) throw new Error("Missing blank template");
+						const field = control.getBoundingClientRect();
+						const content = template.getBoundingClientRect();
+						return { left: field.left - content.left, right: field.right - content.right };
+					}),
+				);
+			for (const field of geometry) {
+				expect(field.left).toBeGreaterThanOrEqual(-1);
+				expect(field.right).toBeLessThanOrEqual(1);
+			}
+		};
+		await assertBounds();
+		const answers = title === "Dropdown blanks" ? ["red", "open"] : ["green", "red", "red"];
+		for (const [index, answer] of answers.entries()) {
+			await block.getByRole("combobox").nth(index).selectOption(answer);
+		}
+		await block.locator("[data-assessment-submit]").click();
+		await expect(block.locator(".praxity-fill-blank-status")).toHaveCount(answers.length);
+		await assertBounds();
+		const results = await analyzeAxe(
+			page,
+			new AxeBuilder({ page })
+				.include('[data-island="assessment"]')
+				.withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]),
+		);
+		expect(results.violations).toEqual([]);
+		await block.screenshot({
+			path: testInfo.outputPath(`${title}.png`),
+		});
+	}
+});

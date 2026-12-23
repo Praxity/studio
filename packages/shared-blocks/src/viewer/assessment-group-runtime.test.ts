@@ -654,7 +654,7 @@ describe("initAssessmentGroups", () => {
 					return slots ? `<div class="praxity-block-slot">${html}</div>` : html;
 				})
 				.join("");
-			const dispose = initAssessmentGroups({ blocks, root: document.body, readOnly: true });
+			const dispose = initAssessmentGroups({ blocks, root: document.body });
 			await vi.waitFor(() =>
 				expect(document.querySelectorAll("[data-assessment-group-context]")).toHaveLength(2),
 			);
@@ -695,7 +695,7 @@ describe("initAssessmentGroups", () => {
 				})
 				.join("");
 			document.body.innerHTML = `<div class="praxity-block" data-block-id="group"></div><div class="praxity-float-region">${context}</div>${assessmentMember("q1")}`;
-			const dispose = initAssessmentGroups({ blocks, root: document.body, readOnly: true });
+			const dispose = initAssessmentGroups({ blocks, root: document.body });
 			await vi.waitFor(() =>
 				expect(document.querySelectorAll("[data-assessment-group-context]")).toHaveLength(1),
 			);

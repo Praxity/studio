@@ -22,7 +22,6 @@ beforeEach(() => {
 	document.documentElement.removeAttribute("data-praxity-text-size");
 	document.documentElement.removeAttribute("data-praxity-focus-mode");
 	document.documentElement.removeAttribute("data-praxity-reduced-motion");
-	document.documentElement.removeAttribute("data-praxity-small-preview");
 	document.documentElement.removeAttribute("data-praxity-fallback");
 	document.head.innerHTML = "";
 	document.body.className = "praxity-layout-sidebar";
@@ -341,73 +340,6 @@ it("focuses and centers a block deep link in server-rendered content", () => {
 	expect(document.activeElement).toBe(target);
 	expect(target?.tabIndex).toBe(-1);
 	expect(target?.scrollIntoView).toHaveBeenCalledWith({ block: "center", behavior: "instant" });
-});
-
-it("keeps small preview pages content-only and media-inert", () => {
-	history.replaceState(null, "", "/course/page-1.html?minimal=1&praxity-small-preview=1");
-	document.head.innerHTML = `
-		<script id="praxity-config" type="application/json">{"strings":{"next":"Continue"}}</script>
-		<script id="praxity-shell-config" type="application/json">{"version":1,"kind":"page","colorMode":"light","pageFocusDefault":true,"enableJsNav":true,"entrance":"fade","stagger":"sequential","keyboardArrows":true,"nextHref":"./page-2.html","currentPage":1,"slugs":["page-1","page-2"],"sidebarPreferenceKey":"praxity-sidebar-course"}</script>
-	`;
-	document.body.innerHTML = `
-		<nav id="praxity-page-nav"><a href="./page-2.html">Next</a></nav>
-		<nav id="praxity-embed-nav"><a href="./page-2.html">Next</a></nav>
-		<main id="main-content">
-			<a id="content-link" href="https://example.com">Link</a>
-			<button id="content-button" type="button">Button</button>
-			<audio id="audio" autoplay></audio>
-		</main>
-	`;
-	const audio = document.getElementById("audio") as HTMLAudioElement;
-	const pause = vi.fn();
-	Object.defineProperty(audio, "pause", { configurable: true, value: pause });
-	const link = document.getElementById("content-link");
-	const click = new MouseEvent("click", { bubbles: true, cancelable: true });
-
-	initializeCourseShell();
-
-	expect(document.documentElement.dataset.praxitySmallPreview).toBe("true");
-	expect(document.documentElement.classList.contains("praxity-shell-ready")).toBe(true);
-	expect(document.documentElement.classList.contains("praxity-js")).toBe(false);
-	expect(document.documentElement.dataset.praxityMotionEntrance).toBeUndefined();
-	expect(document.body.classList.contains("praxity-minimal")).toBe(true);
-	expect(document.body.classList.contains("praxity-small-preview")).toBe(true);
-	expect(document.body.classList.contains("praxity-sidebar-collapsed")).toBe(false);
-	expect(audio.autoplay).toBe(false);
-	expect(audio.hasAttribute("autoplay")).toBe(false);
-	expect(audio.preload).toBe("none");
-	expect(pause).toHaveBeenCalledOnce();
-
-	link?.dispatchEvent(click);
-	expect(click.defaultPrevented).toBe(true);
-
-	const button = document.getElementById("content-button");
-	const buttonClick = vi.fn();
-	button?.addEventListener("click", buttonClick);
-	button?.click();
-	expect(buttonClick).not.toHaveBeenCalled();
-
-	document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
-	expect(window.__praxityNavigatePageHref).toBeUndefined();
-});
-
-it("projects only the requested module slide without transcript or transport", () => {
-	history.replaceState(null, "", "/course/module.html?praxity-small-preview=1#slide-2");
-	document.head.innerHTML =
-		'<script id="praxity-shell-config" type="application/json">{"version":1,"kind":"page"}</script>';
-	document.body.innerHTML =
-		'<main><article data-deck-slide="slide-1">One</article><article data-deck-slide="slide-2">Two</article><div class="deck-panels"><details id="deck-outline">Outline</details><details id="deck-script" open>Script</details></div><nav data-deck-enhanced>Transport</nav><div class="deck-utilities">Tools</div><div class="deck-module-links">Modules</div></main>';
-	const writes = vi.spyOn(Storage.prototype, "setItem");
-	initializeCourseShell();
-	document.dispatchEvent(new Event("DOMContentLoaded"));
-	expect(
-		[...document.querySelectorAll<HTMLElement>("[data-deck-slide]")].map((slide) => slide.hidden),
-	).toEqual([true, false]);
-	for (const node of document.querySelectorAll<HTMLElement>(
-		"#deck-script,.deck-panels,[data-deck-enhanced],.deck-utilities,.deck-module-links",
-	))
-		expect(node.hidden).toBe(true);
-	expect(writes).not.toHaveBeenCalled();
 });
 
 it.each(["API", "API_1484_11"])(

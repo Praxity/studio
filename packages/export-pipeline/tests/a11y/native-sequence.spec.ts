@@ -218,81 +218,69 @@ test.describe("native sequence layout", () => {
 	});
 });
 
-for (const small of [false, true]) {
-	test(`${small ? "small" : "full"} saved narrow notes, quotes and cards center within the reading width`, async ({
-		page,
-	}, testInfo) => {
-		await page.goto(
-			`${readTestEnv().url}/container-layouts/narrow-reading.html${small ? "?minimal=1&praxity-small-preview=1" : ""}`,
+test("saved narrow notes, quotes and cards center within the reading width", async ({
+	page,
+}, testInfo) => {
+	await page.goto(`${readTestEnv().url}/container-layouts/narrow-reading.html`);
+	await page.evaluate(() => document.fonts.ready);
+	await expect(page.locator(".praxity-layout-narrow")).toHaveCount(3);
+	await expect(page.getByRole("heading", { name: "A narrow card", exact: true })).toBeVisible();
+	for (const width of [320, 768, 1280]) {
+		await page.setViewportSize({ width, height: 900 });
+		const geometry = await page.locator(".praxity-layout-narrow").evaluateAll((elements) =>
+			elements.map((element) => {
+				const bounds = element.getBoundingClientRect();
+				const parentElement = element.parentElement;
+				if (!parentElement) throw new Error("Missing parent");
+				const parent = parentElement.getBoundingClientRect();
+				const style = getComputedStyle(parentElement);
+				const contentLeft =
+					parent.left +
+					Number.parseFloat(style.borderLeftWidth) +
+					Number.parseFloat(style.paddingLeft);
+				const parentWidth =
+					parent.width -
+					Number.parseFloat(style.borderLeftWidth) -
+					Number.parseFloat(style.borderRightWidth) -
+					Number.parseFloat(style.paddingLeft) -
+					Number.parseFloat(style.paddingRight);
+				const probe = document.createElement("div");
+				probe.style.cssText =
+					"position:absolute;visibility:hidden;width:45ch;max-width:none;padding:0;border:0;font:inherit";
+				parentElement.append(probe);
+				const measure = probe.getBoundingClientRect().width;
+				probe.remove();
+				const wrapperStyle = getComputedStyle(element);
+				return {
+					width: bounds.width,
+					parentWidth,
+					expectedWidth: Math.min(parentWidth, measure),
+					bodyFont: [style.fontFamily, style.fontSize, style.fontWeight, style.fontStyle],
+					wrapperFont: [
+						wrapperStyle.fontFamily,
+						wrapperStyle.fontSize,
+						wrapperStyle.fontWeight,
+						wrapperStyle.fontStyle,
+					],
+					offset: Math.abs(bounds.left - contentLeft - (parentWidth - bounds.width) / 2),
+				};
+			}),
 		);
-		await page.evaluate(() => document.fonts.ready);
-		if (small) {
-			await expect(page.locator("html")).toHaveAttribute(
-				"data-praxity-small-preview-ready",
-				"true",
-			);
+		for (const box of geometry) {
+			expect(box.offset).toBeLessThan(1);
+			expect(box.wrapperFont).toEqual(box.bodyFont);
+			expect(box.width).toBeCloseTo(box.expectedWidth, 0);
+			expect(box.width).toBeLessThanOrEqual(box.parentWidth);
+			if (width === 320) expect(box.width).toBeCloseTo(box.parentWidth, 0);
 		}
-		await expect(page.locator(".praxity-layout-narrow")).toHaveCount(3);
-		await expect(page.getByRole("heading", { name: "A narrow card", exact: true })).toBeVisible();
-		for (const width of [320, 768, 1280]) {
-			await page.setViewportSize({ width, height: 900 });
-			const geometry = await page.locator(".praxity-layout-narrow").evaluateAll((elements) =>
-				elements.map((element) => {
-					const bounds = element.getBoundingClientRect();
-					const parentElement = element.parentElement;
-					if (!parentElement) throw new Error("Missing parent");
-					const parent = parentElement.getBoundingClientRect();
-					const style = getComputedStyle(parentElement);
-					const contentLeft =
-						parent.left +
-						Number.parseFloat(style.borderLeftWidth) +
-						Number.parseFloat(style.paddingLeft);
-					const parentWidth =
-						parent.width -
-						Number.parseFloat(style.borderLeftWidth) -
-						Number.parseFloat(style.borderRightWidth) -
-						Number.parseFloat(style.paddingLeft) -
-						Number.parseFloat(style.paddingRight);
-					const probe = document.createElement("div");
-					probe.style.cssText =
-						"position:absolute;visibility:hidden;width:45ch;max-width:none;padding:0;border:0;font:inherit";
-					parentElement.append(probe);
-					const measure = probe.getBoundingClientRect().width;
-					probe.remove();
-					const wrapperStyle = getComputedStyle(element);
-					return {
-						width: bounds.width,
-						parentWidth,
-						expectedWidth: Math.min(parentWidth, measure),
-						bodyFont: [style.fontFamily, style.fontSize, style.fontWeight, style.fontStyle],
-						wrapperFont: [
-							wrapperStyle.fontFamily,
-							wrapperStyle.fontSize,
-							wrapperStyle.fontWeight,
-							wrapperStyle.fontStyle,
-						],
-						offset: Math.abs(bounds.left - contentLeft - (parentWidth - bounds.width) / 2),
-					};
-				}),
-			);
-			for (const box of geometry) {
-				expect(box.offset).toBeLessThan(1);
-				expect(box.wrapperFont).toEqual(box.bodyFont);
-				expect(box.width).toBeCloseTo(box.expectedWidth, 0);
-				expect(box.width).toBeLessThanOrEqual(box.parentWidth);
-				if (width === 320) expect(box.width).toBeCloseTo(box.parentWidth, 0);
-			}
-			expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-				true,
-			);
-			await page.screenshot({ path: testInfo.outputPath(`narrow-${width}.png`), fullPage: true });
-		}
-		await page.setViewportSize({ width: 320, height: 900 });
-		await page.locator("main").evaluate((element) => {
-			element.style.fontSize = "36px";
-		});
 		expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
 			true,
 		);
+		await page.screenshot({ path: testInfo.outputPath(`narrow-${width}.png`), fullPage: true });
+	}
+	await page.setViewportSize({ width: 320, height: 900 });
+	await page.locator("main").evaluate((element) => {
+		element.style.fontSize = "36px";
 	});
-}
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

@@ -149,44 +149,37 @@ for (const theme of ["light", "dark"]) {
 	});
 }
 
-test("French deck and inert baseline stack all four choices at phone and tablet widths", async ({
-	page,
-}) => {
+test("French page and deck stack all four choices at phone and tablet widths", async ({ page }) => {
 	const urls = readTestEnv().frenchMatrixUrls;
 	if (!urls?.length) throw new Error("Missing French matrix fixtures");
 	for (const [index, url] of urls.entries()) {
-		for (const small of index === 0 ? [false, true] : [false]) {
-			await page.goto(`${url}${small ? "?minimal=1&praxity-small-preview=1" : ""}`);
-			for (const width of [390, 320, 768]) {
-				await page.setViewportSize({ width, height: 900 });
-				const table = page.locator(".praxity-categorize-table");
-				const island = table.locator('xpath=ancestor::*[@data-island="assessment"]');
-				await island.scrollIntoViewIfNeeded();
-				if (!small) await expect(island).toHaveAttribute("data-hydrated", "");
-				await table.scrollIntoViewIfNeeded();
-				await screenshot(
-					page,
-					`french-${index === 1 ? "deck" : small ? "baseline" : "page"}-categorize-${width}`,
-				);
-				if (process.env.COURSE_AUDIT_SCREENSHOTS)
-					await island.screenshot({
-						path: `${process.env.COURSE_AUDIT_SCREENSHOTS}/categorize-${index}-${small ? "preview" : "published"}-${width}-${test.info().project.name}.png`,
-					});
-				const statements = table.locator("tbody th");
-				expect(await statements.count()).toBeGreaterThan(0);
-				for (const statement of await statements.all()) {
-					await expect(statement).toHaveCSS("border-inline-start-width", "0px");
-					await expect(statement).toHaveCSS("border-inline-end-width", "0px");
-				}
-				for (const type of ["categorize", "matrix"]) {
-					const wrap = page.locator(`.praxity-${type}-table-wrap`);
-					expect(await wrap.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
-					for (const cell of await wrap.locator("tbody td").all()) {
-						expect(await cell.getAttribute("data-category")).toBeTruthy();
-						const bounds = await cell.locator("input").boundingBox();
-						if (!bounds) throw new Error("Answer control has no bounds");
-						expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
-					}
+		await page.goto(url);
+		for (const width of [390, 320, 768]) {
+			await page.setViewportSize({ width, height: 900 });
+			const table = page.locator(".praxity-categorize-table");
+			const island = table.locator('xpath=ancestor::*[@data-island="assessment"]');
+			await island.scrollIntoViewIfNeeded();
+			await expect(island).toHaveAttribute("data-hydrated", "");
+			await table.scrollIntoViewIfNeeded();
+			await screenshot(page, `french-${index === 1 ? "deck" : "page"}-categorize-${width}`);
+			if (process.env.COURSE_AUDIT_SCREENSHOTS)
+				await island.screenshot({
+					path: `${process.env.COURSE_AUDIT_SCREENSHOTS}/categorize-${index}-published-${width}-${test.info().project.name}.png`,
+				});
+			const statements = table.locator("tbody th");
+			expect(await statements.count()).toBeGreaterThan(0);
+			for (const statement of await statements.all()) {
+				await expect(statement).toHaveCSS("border-inline-start-width", "0px");
+				await expect(statement).toHaveCSS("border-inline-end-width", "0px");
+			}
+			for (const type of ["categorize", "matrix"]) {
+				const wrap = page.locator(`.praxity-${type}-table-wrap`);
+				expect(await wrap.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+				for (const cell of await wrap.locator("tbody td").all()) {
+					expect(await cell.getAttribute("data-category")).toBeTruthy();
+					const bounds = await cell.locator("input").boundingBox();
+					if (!bounds) throw new Error("Answer control has no bounds");
+					expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
 				}
 			}
 		}
