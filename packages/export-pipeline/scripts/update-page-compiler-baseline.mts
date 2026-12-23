@@ -95,7 +95,7 @@ export async function recordBaseline(fixtures?: readonly CourseExportInput[]) {
 		});
 		const artifact = await compileCourse(input);
 		try {
-			const deployment = await deployCourse(artifact, { format: "electron-preview" });
+			const deployment = await deployCourse(artifact, { format: "standalone" });
 			try {
 				const bodies: Record<string, string> = {};
 				const documents: Record<string, string> = {};
@@ -107,7 +107,7 @@ export async function recordBaseline(fixtures?: readonly CourseExportInput[]) {
 					for await (const chunk of stream) html += chunk.toString();
 					html = html
 						.replace(
-							/<script id="praxity-deployment-config"[^\n]+\n<script defer src="host-electron-preview-[A-Z0-9]{8}\.js"><\/script>/g,
+							/<script id="praxity-deployment-config"[^\n]+\n<script defer src="host-standalone-[A-Z0-9]{8}\.js"><\/script>/g,
 							DEPLOYMENT_HEAD_MARKER,
 						)
 						.replace(/^<link rel="preload" href="fonts\/[^\n]+\n/gm, "")

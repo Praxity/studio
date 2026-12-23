@@ -831,23 +831,8 @@ describe("course host", () => {
 		dom.window.close();
 	});
 
-	it("requires a core revision for Electron preview configuration", () => {
-		const { dom } = createEnvironment({
-			format: "electron-preview",
-			revision: "a".repeat(64),
-		});
-		expect(readCourseDeploymentConfig(dom.window.document)).toEqual({
-			format: "electron-preview",
-			revision: "a".repeat(64),
-		});
-		const config = dom.window.document.getElementById("praxity-deployment-config");
-		expect(config).not.toBeNull();
-		if (config) {
-			config.textContent = JSON.stringify({
-				format: "electron-preview",
-				revision: "short",
-			});
-		}
+	it("refuses a deployment configuration no shipped host reads", () => {
+		const { dom } = createEnvironment({ format: "electron-preview", revision: "a".repeat(64) });
 		expect(readCourseDeploymentConfig(dom.window.document)).toBeNull();
 		dom.window.close();
 	});

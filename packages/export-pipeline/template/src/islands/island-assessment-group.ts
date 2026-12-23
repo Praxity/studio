@@ -1,9 +1,9 @@
-import { isSmallPreviewDocument } from "@praxity/shared-blocks/course-preview-protocol";
 import {
 	createSelfCheckMutationObserver,
 	observeSelfCheckLifetime,
 	shouldAttachIslandAutomatically,
 } from "@praxity/shared-blocks/self-check-consumers";
+import { isSmallPreviewDocument } from "@praxity/shared-blocks/small-preview-document";
 import type { PraxityBlock } from "@praxity/shared-blocks/types";
 import { initAssessmentGroups } from "@praxity/shared-blocks/viewer/assessment-group-runtime";
 

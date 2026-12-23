@@ -125,7 +125,6 @@ const highlightHostFormats = {
 	scorm2004: true,
 	xapi: true,
 	standalone: true,
-	"electron-preview": true,
 } satisfies Record<CourseHostFormat, true>;
 for (const format of Object.keys(highlightHostFormats) as CourseHostFormat[])
 	for (const identified of [false, true]) {

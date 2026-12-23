@@ -6,7 +6,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createChoiceDependencyView } from "../../shared-blocks/src/choice-learner-state";
 import { LocalStorageRuntime } from "../src/scorm/local-storage-runtime";
 import type { CourseHostConfig } from "../template/src/hosts/course-host";
-import { createPrivateBlockStateRuntime } from "../template/src/hosts/private-block-state";
+import {
+	createPrivateBlockStateRuntime,
+	deviceStateScope,
+} from "../template/src/hosts/private-block-state";
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
@@ -18,20 +21,20 @@ function save(courseId = "course", revision = "saved-build", blockId = "a", answ
 	const state = createLearnerState({ courseId, attemptId: "attempt", revision });
 	state.blockState[blockId] = { answer: [answer], checked: true };
 	const bytes = serializeLearnerState(state);
-	localStorage.setItem(`praxity:${courseId}:attempt:state`, bytes);
+	localStorage.setItem(`praxity:${encodeURIComponent(courseId)}:attempt:state`, bytes);
 	return bytes;
 }
 
 it("constructs one evidence view from private and LMS state", () => {
 	save("reporting", "reporting-old");
-	save("private", "private-old", "b", "private");
+	save(deviceStateScope("private", null), "private-old", "b", "private");
 	const runtime = new LocalStorageRuntime(localStorage, "reporting", "attempt", "reporting-new");
-	const device = new LocalStorageRuntime(localStorage, "private", "attempt", "private-new");
 	const provider = createPrivateBlockStateRuntime(
-		runtime,
-		{ blockStatePolicy: { b: "device" } } as unknown as CourseHostConfig,
+		Object.assign(runtime, {
+			getLearnerIdentity: () => ({ learnerId: "", attemptId: "attempt", newAttempt: false }),
+		}),
+		{ courseId: "private", blockStatePolicy: { b: "device" } } as unknown as CourseHostConfig,
 		window,
-		device,
 	);
 	const write = vi.spyOn(Storage.prototype, "setItem");
 	const input = createChoiceDependencyView(
