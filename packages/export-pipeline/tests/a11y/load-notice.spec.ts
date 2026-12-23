@@ -4,9 +4,9 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { readLesson } from "@praxity/grammar";
+import { readLesson, readSelfCheckContent } from "@praxity/grammar";
 import AdmZip from "adm-zip";
-import { compileCourse, deployCourse } from "../../src/build";
+import { compileCourse, deployCourse, selfCheckContentInput } from "../../src/build";
 
 const copy = {
 	en: "Part of this page didn't load. Your answers here may not be saved, and you may not be able to continue. Copy any text you want to keep, then reload the page.",
@@ -95,6 +95,9 @@ test.beforeAll(async () => {
 				lessonId: "practice",
 				lessonTitle: "Practice",
 			})),
+			selfCheckContents: read.blocks
+				.filter((block) => block.type === "selfCheck")
+				.map((block) => selfCheckContentInput(block.id, readSelfCheckContent(read, block.id))),
 			...(["deck", "columns", "tabsDeck"].includes(name)
 				? { navigationStyle: "slides" as const, moduleDeck: {} }
 				: {}),
