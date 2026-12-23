@@ -153,7 +153,11 @@ describe("exportProject", () => {
 			});
 			mocks.assertExportAccessibility.mockReturnValue([]);
 			mocks.getMetricsFromBlocks.mockReturnValue({ pageCount: 1, blockCount: 1 });
-			mocks.compileCourse.mockResolvedValue({ manifest: { revision: "r" }, dispose: vi.fn() });
+			mocks.compileCourse.mockResolvedValue({
+				manifest: { revision: "r" },
+				missingAssets: [],
+				dispose: vi.fn(),
+			});
 			mocks.deployCourse.mockResolvedValue({
 				zip: Buffer.from("zip"),
 				pageCount: 1,
@@ -346,7 +350,11 @@ describe("exportProject", () => {
 		mocks.buildCourseExportInput.mockResolvedValue(input);
 		mocks.assertExportAccessibility.mockReturnValue([]);
 		mocks.getMetricsFromBlocks.mockReturnValue({ pageCount: 1, blockCount: 1 });
-		mocks.compileCourse.mockResolvedValue({ manifest: { revision: "r" }, dispose: vi.fn() });
+		mocks.compileCourse.mockResolvedValue({
+			manifest: { revision: "r" },
+			missingAssets: [],
+			dispose: vi.fn(),
+		});
 		mocks.deployCourse.mockResolvedValue({ zip: Buffer.from("zip"), pageCount: 1, format: "html" });
 		for (const [format, expected] of [
 			["scorm-2004", 0.7],
@@ -387,7 +395,11 @@ describe("exportProject", () => {
 		mocks.buildCourseExportInput.mockResolvedValue(input);
 		mocks.assertExportAccessibility.mockReturnValue([]);
 		mocks.getMetricsFromBlocks.mockReturnValue({ pageCount: 1, blockCount: 1 });
-		mocks.compileCourse.mockResolvedValue({ manifest: { revision: "r" }, dispose: vi.fn() });
+		mocks.compileCourse.mockResolvedValue({
+			manifest: { revision: "r" },
+			missingAssets: [],
+			dispose: vi.fn(),
+		});
 		mocks.deployCourse.mockResolvedValue({
 			zip: Buffer.from("zip"),
 			pageCount: 1,

@@ -108,8 +108,8 @@ const TEST_ISLAND_FILES = Object.fromEntries(
 	TEST_ISLAND_ENTRIES.map((entry) => [entry, `${entry}-TEST.js`]),
 ) as Record<IslandManifestEntryName, string>;
 const HOST_GZIP_BUDGETS: Record<ViewerHostName, number> = {
-	standalone: 14336,
-	electronPreview: 17664,
+	standalone: 15616,
+	electronPreview: 18944,
 	xapi: 18176,
 	scorm12: 26368,
 	scorm2004: 18176,
@@ -1918,7 +1918,7 @@ describe("computeViewerSourceHash", () => {
 						island === "island-self-check"
 							? SELF_CHECK_INITIAL_RAW_CEILING
 							: (island === "island-assessment-group"
-									? 26.75
+									? 29.25
 									: island === "island-rating"
 										? 21.25
 										: island === "island-page-progress"

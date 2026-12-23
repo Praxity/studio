@@ -846,6 +846,10 @@ function renderTable(
 		: ` aria-label="${escapeHtml(strings.dataTable)}"`;
 	const headerRow = data.highlightHeaderRow !== false;
 	const headerCol = data.highlightHeaderCol === true;
+	const isNumeric = (field: (string | number)[]) =>
+		/^[+\-−]?(?:\d+(?:[, \u00a0\u202f]\d{3})*(?:\.\d+)?|\d+(?:\.\d{3})*(?:,\d+)?)(?:%)?$/u.test(
+			htmlToPlainText(renderInlineField(data, field)).trim(),
+		);
 	const renderCells = (cells: string[], rowIndex?: number) =>
 		cells
 			.map((_cell, index) => {
@@ -856,14 +860,15 @@ function renderTable(
 				const alignment = data.columnAlignments?.[index];
 				const field = rowIndex === undefined ? ["headers", index] : ["rows", rowIndex, index];
 				const content = renderInlineField(data, field);
-				const numeric =
-					/^[+\-−]?(?:\d+(?:[, \u00a0\u202f]\d{3})*(?:\.\d+)?|\d+(?:\.\d{3})*(?:,\d+)?)(?:%)?$/u.test(
-						htmlToPlainText(content).trim(),
-					);
+				const numeric = isNumeric(field);
+				const headsNumbers =
+					isColumnHeader &&
+					rows.length > 0 &&
+					rows.every((_row, row) => isNumeric(["rows", row, index]));
 				const align =
 					alignment === "center" || alignment === "right" || alignment === "left"
 						? alignment
-						: numeric
+						: numeric || headsNumbers
 							? "end"
 							: "left";
 				return `<${tag}${scope}${numeric ? ' data-numeric="true"' : ""} style="text-align:${align}">${content}</${tag}>`;
@@ -1717,7 +1722,7 @@ function renderAssessmentGroup(
 	const count = Array.isArray(data.memberBlockIds)
 		? data.memberBlockIds.filter((id) => typeof id === "string").length
 		: 0;
-	const title = renderInlineField(data, "groupName") || escapeHtml(strings.untitledGroup);
+	const title = renderInlineField(data, "groupName");
 	const headingLevel = normalizeHeadingLevel(
 		normalizeHeadingLevel(data._headingLevel, 2) +
 			Math.max(0, Math.trunc(Number(data.headingOffset ?? 0)) || 0),
@@ -1763,10 +1768,13 @@ function renderAssessmentGroup(
 			: "";
 
 	const heading = renderHeadingLabels(
-		`<h${headingLevel} id="${escapeHtml(titleId)}" class="praxity-assessment-group-title">${title}</h${headingLevel}>`,
+		title
+			? `<h${headingLevel} id="${escapeHtml(titleId)}" class="praxity-assessment-group-title">${title}</h${headingLevel}>`
+			: `<span id="${escapeHtml(titleId)}" class="praxity-assessment-group-title praxity-sr-only">${escapeHtml(strings.untitledGroup)}</span>`,
 		lessonHeading,
 	);
-	return `<div class="praxity-assessment-group-card" role="group" aria-labelledby="${escapeHtml(labelledBy)}" data-assessment-group-header="${escapeHtml(block.id)}"><div class="praxity-assessment-group-header-content">${heading}<div class="praxity-assessment-group-metadata">${showProgress ? `<span id="${escapeHtml(progressId)}" data-assessment-group-progress>${escapeHtml(progress)}</span>` : ""}${passingScore ? `<span id="${escapeHtml(passingScoreId)}">${escapeHtml(passingScore)}</span>` : ""}${points ? `<span id="${escapeHtml(pointsId)}">${escapeHtml(points)}</span>` : ""}</div></div>${picker}</div>`;
+	const empty = !title && !showProgress && !passingScore && !points && !picker;
+	return `<div class="praxity-assessment-group-card${empty ? " praxity-sr-only" : ""}" role="group" aria-labelledby="${escapeHtml(labelledBy)}" data-assessment-group-header="${escapeHtml(block.id)}"><div class="praxity-assessment-group-header-content">${heading}<div class="praxity-assessment-group-metadata">${showProgress ? `<span id="${escapeHtml(progressId)}" data-assessment-group-progress>${escapeHtml(progress)}</span>` : ""}${passingScore ? `<span id="${escapeHtml(passingScoreId)}">${escapeHtml(passingScore)}</span>` : ""}${points ? `<span id="${escapeHtml(pointsId)}">${escapeHtml(points)}</span>` : ""}</div></div>${picker}</div>`;
 }
 
 function renderChecklist(block: PraxityBlock, strings: RenderBlockHtmlStrings): string {

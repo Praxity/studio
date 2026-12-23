@@ -386,7 +386,7 @@ jobs:
         run: pnpm test:affected --vitest-only --affected-only --base "$AFFECTED_BASE"
 
   test:
-    name: Test ${{ matrix.shard }}/4
+    name: Test ${{ matrix.shard }}/3
     needs: changes
     if: ${{ github.repository == (vars.STUDIO_SOURCE_REPO || github.repository) && (!cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.vitest == 'full') && needs.changes.result == 'success' && needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-24.04
@@ -394,7 +394,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: needs.changes.outputs.code == 'true'
@@ -441,7 +441,7 @@ jobs:
           fi
           df -h "${directory:-$RUNNER_TEMP}"
           free -m
-      - run: pnpm exec vitest run --config vitest.workspace.ts --shard=${{ matrix.shard }}/4
+      - run: pnpm exec vitest run --config vitest.workspace.ts --shard=${{ matrix.shard }}/3
         if: needs.changes.outputs.code == 'true'
       - name: Clean Test tmpfs
         # Ephemeral runner VMs discard the mount, including GitHub-hosted fork PRs.

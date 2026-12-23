@@ -229,9 +229,7 @@ for (const locale of ["en", "fr"] as const) {
 		await page.locator('[data-assessment-group-submit="partial-group"] button').click();
 		const retry = first.locator("[data-assessment-retry]");
 		await expect(retry).toBeFocused();
-		await expect(retry).toHaveAccessibleDescription(
-			`${locale === "en" ? "Not quite" : "Pas tout à fait"} ${explanation}`,
-		);
+		await expect(retry).toHaveAccessibleDescription(`Incorrect ${explanation}`);
 		await expect(page.locator(".praxity-ag-results-score")).toHaveCount(0);
 	});
 	test(`N11 description ${locale} inline authored explanation beats generic status`, async ({
@@ -243,9 +241,7 @@ for (const locale of ["en", "fr"] as const) {
 		await card.locator("[data-assessment-submit]").click();
 		const retry = card.locator("[data-assessment-retry]");
 		await expect(retry).toBeFocused();
-		await expect(retry).toHaveAccessibleDescription(
-			`${locale === "en" ? "Not quite" : "Pas tout à fait"} ${explanation}`,
-		);
+		await expect(retry).toHaveAccessibleDescription(`Incorrect ${explanation}`);
 		await expect(card.locator("[data-assessment-status]")).toHaveText(
 			locale === "en" ? "1 of 2 attempts used" : "Tentatives utilisées : 1 sur 2",
 		);
@@ -274,9 +270,7 @@ for (const locale of ["en", "fr"] as const) {
 						? 'You chose "I don\'t know"'
 						: "Vous avez choisi « Je ne sais pas »"
 					: answer === "wrong"
-						? locale === "en"
-							? "Not quite"
-							: "Pas tout à fait"
+						? "Incorrect"
 						: "Correct";
 			await expect(button).toHaveAccessibleDescription(`${result} ${explanation}`);
 			const ids = (await button.getAttribute("aria-describedby"))?.split(/\s+/);

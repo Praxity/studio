@@ -1459,6 +1459,16 @@ it("uses the assessment question for the gate action without its required marker
 	);
 });
 
+it("leaves the hidden name of an untitled group out of the gate action", () => {
+	setup();
+	const slide = document.querySelector('[data-deck-slide="slide-1"]');
+	assert(slide);
+	slide.innerHTML = `<div data-block-id="check"><span class="praxity-assessment-group-title praxity-sr-only">Untitled Group</span></div>`;
+	cleanup = initDeck();
+	(document.getElementById("deck-next") as HTMLButtonElement).click();
+	expect(document.querySelector(".deck-gate-notice")?.textContent).toBe("Go to required activity");
+});
+
 it("keeps generic guidance visible when a locked outline target has no current activity", () => {
 	const { pages } = setup();
 	pages[0].gates = [];

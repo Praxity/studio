@@ -74,7 +74,7 @@ Consistency beats speed when risk is high.
 speaker: Safety Lead
 :::
 
-::: note {tone=note style=outline}
+::: note {tone=note}
 Use controls before relying on memory.
 :::
 
@@ -106,7 +106,7 @@ $$
 
 ## Flow Blocks
 
-::: accordion {style=outline}
+::: accordion
 :: Identification
 Document what happened, where, and who is exposed.
 

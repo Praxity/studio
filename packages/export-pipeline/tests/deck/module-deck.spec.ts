@@ -645,7 +645,7 @@ test("script-only reading, attempt gate, pass gate, resume and module boundary",
 	const wrongOption = page
 		.locator('[data-deck-slide="slide-3"] .praxity-assessment-choice-option')
 		.filter({ has: page.getByRole("radio", { name: "Decide for someone", exact: true }) });
-	await expect(wrongOption.locator(".praxity-choice-status")).toHaveText("Not quite");
+	await expect(wrongOption.locator(".praxity-choice-status")).toHaveText("Incorrect");
 	await expect(wrongOption.locator(".praxity-choice-feedback")).toContainText("Try again.");
 	expect((await feedback.boundingBox())?.height).toBeGreaterThan(0);
 	await page.locator("#deck-next").click();

@@ -13,7 +13,7 @@ design:
 
 This module combines explainers, interaction, and quick decision points.
 
-::: accordion {style=shaded}
+::: accordion
 :: Hazard Types
 Physical hazards include slips, noise, and moving machinery.
 
@@ -24,7 +24,7 @@ Procedural hazards include skipped checks and unclear handoffs.
 Report hazards immediately and include location plus severity.
 :::
 
-::: tabs {style=pills orientation=vertical}
+::: tabs
 :: Before Shift
 Review overnight incidents and pending actions.
 
@@ -52,11 +52,11 @@ Use the checklist and escalate unresolved hazards.
 caption: Lab safety walkthrough
 :::
 
-::: note {tone=note style=shaded}
+::: note {tone=note}
 Use the buddy system for high-risk tasks.
 :::
 
-::: note {tone=warning style=outline}
+::: note {tone=warning}
 Stop work immediately when controls fail.
 :::
 

@@ -259,9 +259,7 @@ for (const locale of ["en", "fr"] as const) {
 			await island.locator("[data-assessment-submit]").click();
 			const wrong = rows.nth(1);
 			await expect(wrong).toHaveAttribute("data-choice-result", "incorrect");
-			await expect(wrong.locator(".praxity-choice-status")).toHaveText(
-				locale === "fr" ? "Pas tout à fait" : "Not quite",
-			);
+			await expect(wrong.locator(".praxity-choice-status")).toHaveText("Incorrect");
 			await expect(wrong.locator(".praxity-choice-status svg")).toHaveCount(1);
 			await expect(wrong.locator(".praxity-choice-status")).toHaveCSS(
 				"color",
