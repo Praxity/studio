@@ -30,7 +30,7 @@ for (const [lang, whole, long, [split, phrase]] of [
 		"en",
 		["Wednesday", "deliberately"],
 		"Internationalization",
-		["deliberately", "A deliberately long answer"],
+		["communication", "A communication answer"],
 	],
 	[
 		"fr",

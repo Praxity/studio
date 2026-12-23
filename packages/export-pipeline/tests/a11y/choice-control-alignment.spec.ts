@@ -828,11 +828,7 @@ for (const width of [1280, 390]) {
 }
 
 for (const [lang, whole, [split, phrase]] of [
-	[
-		"en",
-		["maintenance", "environment", "Management"],
-		["deliberately", "A deliberately long answer"],
-	],
+	["en", ["maintenance", "environment", "Management"], ["communication", "A communication answer"]],
 	["fr", ["équipements", "Apprentissage"], ["communication", "À communication longue"]],
 ] as const)
 	test(`${lang} checklist words stay whole beside the larger boxes on a small phone`, async ({
