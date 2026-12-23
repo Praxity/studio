@@ -6,7 +6,7 @@ separate ESM chunk so DOM runtime initialization cannot delay the handlers.
 
 The first INT, TERM, HUP or QUIT owns the exit status, using 128 plus the signal
 number. Repeated signals do not restart the ten-second shutdown allowance. That
-allowance includes startup. Shutdown stops request admission, cancels exports,
+allowance includes startup. Shutdown stops request admission,
 drains admitted operations, and attempts session and preview cleanup independently
 of HTTP close callbacks. Errors are reported after the cleanup attempts settle.
 A genuinely hung operation can exceed the deadline and leave temporary files.

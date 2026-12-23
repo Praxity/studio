@@ -699,7 +699,7 @@ The retained `standalone` target serves the same host and HTML bytes as the
 published HTML package without making a ZIP. Studio's top-level Read mode uses
 this target on its read-only learner origin. Its runtime and tracker persist
 course-scoped state only in that origin's browser local storage, independently
-of Studio's preview-state store and author project. Iframe preview continues to
+of the author project. Iframe preview continues to
 use `electron-preview` and its authenticated parent handshake.
 
 ## Selection rules

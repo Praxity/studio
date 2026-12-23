@@ -896,15 +896,10 @@ Stable error codes are:
 
 Course practice admission failures include the source file, line, column and
 diagnostic code in the message. `--lang en|fr` selects the author advice language
-independently of the course language. The retained internal Studio export service accepts an optional
-`locale: "en" | "fr"` for the same advice, defaulting to English.
+independently of the course language.
 
-For write-distractors tracking or gating refusals, the internal Studio service returns error
-code `practice-no-tracking`; the CLI returns `export_failed`. Private-choice
-practice-only refusals retain `export_failed` in both hosts. The difference comes
-from the internal service's explicit mapping of `practice-no-tracking` to a structured export
-error; the other cases use the generic export failure handler. Their messages
-retain the admission diagnostic code and source location.
+Practice-only refusals, including write-distractors tracking or gating, return
+`export_failed`. Their messages retain the admission diagnostic code and source location.
 
 `write-distractors` exports as optional, device-private practice. Native PDF creates a prompt-only workbook; `--include-answer-sheet` adds the author answers and labelled options. Course logic, required/gated containers, assessment groups and unsupported settings remain refused.
 

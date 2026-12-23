@@ -207,28 +207,12 @@ source. Shutdown drains admitted builds and releases their files.
 
 The legacy React browser shell and Electron application have been removed. No shell HTML, browser bridge, preload, desktop IPC, auto-updater or desktop build ships. Share for review retired with desktop IPC. Use CLI commands for structural authoring, export, `inspect --schema 1`, narration and identity operations. Tag `v0.3.0` preserves the previous desktop release; it predates durable editor drafts. `praxity recovery list <course>` lists retained drafts, and `praxity recovery export-drafts <course> <new-directory>` exports each as exact plain text without deleting it or changing source. Studio prints a count and that command when drafts exist; `--lang fr` selects French notices. Existing author records are untouched.
 
-## Retained export services
+## Isolated preview
 
-`StudioExportService` owns the session's accessibility policy and one cancellable
-HTML ZIP or native Typst PDF job. It calls `exportProject()` with read-only
-manifest handling and no workspace inheritance, saves atomically beneath the
-authorized project's `exports/`, and registers a distinct read-only download
-capability for that file. Downloads validate the captured path and size and send
-an attachment response with exact MIME, nosniff and no-referrer. They expose no RPC.
-The CLI exports saved source. The session service remains available internally;
-browser RPC and event-stream routes are removed.
-Cancellation leaves no new output. Internal session commands cannot persist or bypass the policy.
-Narration status reports environment credential availability and region only;
-no key is returned and synthesis remains deferred.
-
-## Isolated preview and media
-
-The second loopback listener serves only capability-authorized `assets/` files
-and captured compiled artifact manifests. Media and preview capabilities differ
-from each other. It accepts GET/HEAD, rejects bearer
+The second loopback listener serves only the files of captured compiled artifacts,
+under a preview capability. It accepts GET/HEAD, rejects bearer
 headers and RPC, validates Host/Origin, and sends nosniff, no-store, no-referrer,
-exact MIME and single byte ranges. Raw authored assets receive a sandbox CSP
-without script permission. Only media reads grant CORS to the exact launch origin.
+exact MIME and single byte ranges.
 
 An optional `review: { store, capability }` server option enables comments-only
 HTTP routes on this learner listener. It is absent by default; `--review` enables it and the Read-page bootstrap. The caller mints a fresh
@@ -285,9 +269,9 @@ Hidden-target mutations, including successful create retries whose target is now
 hidden, return 404 without disclosing a receipt. The HTTP adapter explicitly
 admits `principalFor("reviewer", "local-preview")`; requests never choose either grant.
 
-`CoursePreviewService` accepts hosting, state and host preferences as dependencies.
-Browser sessions use HTTP hosting and session-local state, and prepare input with
-`inheritWorkspaceSettings: false` and `manifestPolicy: "read-only"`. The internal lesson-preview API can compile unsaved source; Read launches compile disk.
+`CoursePreviewService` accepts hosting and host preferences as dependencies. It
+compiles saved source, hosts it over HTTP and prepares input with
+`inheritWorkspaceSettings: false` and `manifestPolicy: "read-only"`.
 The shared MessageChannel retains learner state and writer fencing. Glossary
 actions open a retained in-page frame and return focus to the course link.
 
