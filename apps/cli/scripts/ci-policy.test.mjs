@@ -283,7 +283,7 @@ test("PR Vitest invokes the existing selector alone against the pinned PR base",
 	assert.equal(step.env.AFFECTED_BASE, "${{ github.event.pull_request.base.sha }}");
 	assert.equal(
 		step.run,
-		'bash scripts/run-vitest-isolated.sh pnpm test:affected --vitest-only --affected-only --base "$AFFECTED_BASE"',
+		'pnpm test:affected --vitest-only --affected-only --base "$AFFECTED_BASE"',
 	);
 	assert.ok(!job.steps.some((step) => /playwright|node --test/.test(step.run ?? "")));
 	const context = await loadContext(fileURLToPath(new URL("../../../", import.meta.url)));

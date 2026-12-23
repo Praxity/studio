@@ -234,7 +234,7 @@ it.each([false, true])(
 			firstCount: 1,
 			secondCount: indirect ? 2 : 1,
 			restoredOnly: 7,
-			ordinary: 2,
+			ordinary: 1,
 			carried: 1,
 			forbidden: 0,
 		});
@@ -255,14 +255,14 @@ it.each([false, true])(
 			firstCount: 1,
 			secondCount: indirect ? 2 : 1,
 			restoredOnly: 7,
-			ordinary: 2,
+			ordinary: 1,
 			carried: 1,
 			forbidden: 0,
 		});
 	},
 );
 
-it("repeated origins use final values once and a separate frame acts again", () => {
+it("repeated origins use final values once and a later change to true acts again", () => {
 	const session = fixture();
 	session.first.dataset.ratingValue = "2";
 	session.interact("first");
@@ -275,12 +275,18 @@ it("repeated origins use final values once and a separate frame acts again", () 
 	expect(session.read()).toMatchObject({
 		firstCount: 1,
 		secondCount: 0,
-		ordinary: 2,
+		ordinary: 1,
 		restoredOnly: 7,
 	});
 	session.interact("first");
 	session.flush();
-	expect(session.read()).toMatchObject({ firstCount: 2, secondCount: 0, ordinary: 3 });
+	expect(session.read()).toMatchObject({ firstCount: 1, secondCount: 0, ordinary: 1 });
+	for (const value of ["1", "2"]) {
+		session.first.dataset.ratingValue = value;
+		session.interact("first");
+		session.flush();
+	}
+	expect(session.read()).toMatchObject({ firstCount: 2, secondCount: 0, ordinary: 1 });
 });
 
 it("detaches the batch before a reentrant input from an injected write", () => {
@@ -292,10 +298,10 @@ it("detaches the batch before a reentrant input from an injected write", () => {
 	session.interact("first");
 	session.interact("second");
 	session.flush();
-	expect(session.read()).toMatchObject({ firstCount: 1, secondCount: 1, ordinary: 2 });
+	expect(session.read()).toMatchObject({ firstCount: 1, secondCount: 1, ordinary: 1 });
 	expect(session.readThird()).toBe(0);
 	session.flush();
-	expect(session.read()).toMatchObject({ firstCount: 1, secondCount: 1, ordinary: 3 });
+	expect(session.read()).toMatchObject({ firstCount: 1, secondCount: 1, ordinary: 1 });
 	expect(session.readThird()).toBe(1);
 });
 
@@ -311,7 +317,7 @@ it.each([undefined, "", 123, {}, "unknown"])(
 			firstCount: 0,
 			secondCount: 0,
 			restoredOnly: 7,
-			ordinary: 2,
+			ordinary: 1,
 		});
 		expect(runtime?.getJumpTarget()).toBeNull();
 	},
@@ -347,16 +353,16 @@ it.each(["provider", "pagehide", "retry", "reset", "ready", "destroy"] as const)
 				firstCount: 0,
 				secondCount: 1,
 				restoredOnly: 7,
-				ordinary: 2,
+				ordinary: 1,
 			});
 			session.interact("first");
 			session.interact("second");
 			session.flush();
 			expect(session.read()).toMatchObject({
 				firstCount: 1,
-				secondCount: 2,
+				secondCount: 1,
 				restoredOnly: 7,
-				ordinary: 3,
+				ordinary: 1,
 			});
 		} else {
 			const successor = fixture();
@@ -368,7 +374,7 @@ it.each(["provider", "pagehide", "retry", "reset", "ready", "destroy"] as const)
 			expect(successor.read()).toMatchObject({
 				firstCount: 1,
 				secondCount: 1,
-				ordinary: 2,
+				ordinary: 1,
 				restoredOnly: 7,
 			});
 		}
@@ -384,7 +390,7 @@ it("Show feedback keeps its broad pass and hydration preserves its jump", () => 
 		firstCount: 1,
 		secondCount: 1,
 		restoredOnly: 8,
-		ordinary: 2,
+		ordinary: 1,
 	});
 	expect(runtime?.getJumpTarget()).toBe("forbidden");
 	session.finalize();
@@ -392,7 +398,7 @@ it("Show feedback keeps its broad pass and hydration preserves its jump", () => 
 		firstCount: 1,
 		secondCount: 1,
 		restoredOnly: 8,
-		ordinary: 2,
+		ordinary: 1,
 	});
 	expect(runtime?.getJumpTarget()).toBe("forbidden");
 });

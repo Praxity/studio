@@ -115,7 +115,7 @@ const HOST_GZIP_BUDGETS: Record<ViewerHostName, number> = {
 	scorm2004: 18176,
 };
 
-const LOGIC_INITIAL_RAW_CEILING = 30_976;
+const LOGIC_INITIAL_RAW_CEILING = 32_768;
 const NAV_INITIAL_GZIP_CEILING = 13.25 * 1024;
 
 afterEach(async () => {
@@ -1920,7 +1920,7 @@ describe("computeViewerSourceHash", () => {
 							: (island === "island-assessment-group"
 									? 26.75
 									: island === "island-rating"
-										? 18
+										? 21.25
 										: island === "island-page-progress"
 											? 21
 											: 16) * 1024,

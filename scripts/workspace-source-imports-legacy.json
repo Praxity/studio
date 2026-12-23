@@ -1,16 +1,6 @@
 {
-	"apps/cli/scripts/benchmark-compile-scheduler.mts": [
-		"@praxity/grammar/src/operations/contract.ts"
-	],
 	"apps/cli/src/main/__tests__/desktop-export-input.test.ts": [
 		"@praxity/grammar/src/v4/lex/index.ts"
-	],
-	"apps/cli/src/main/__tests__/editor-snapshot.test.ts": ["@praxity/grammar/src/v4/schema.ts"],
-	"apps/cli/src/main/__tests__/fixtures/editor-snapshot.ts": [
-		"@praxity/grammar/src/v4/lex/index.ts",
-		"@praxity/grammar/src/v4/schema.ts",
-		"@praxity/grammar/src/v4/tree/index.ts",
-		"@praxity/operations/src/ranges.ts"
 	],
 	"apps/cli/src/main/__tests__/identity-store.test.ts": ["@praxity/grammar/src/read-lesson.ts"],
 	"apps/cli/src/main/__tests__/operation-service.test.ts": [

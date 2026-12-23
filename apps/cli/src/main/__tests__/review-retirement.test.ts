@@ -103,9 +103,7 @@ it.each(
 	const before = await hashes(root);
 	const service = new OperationService(root);
 	const session =
-		scenario.transport === "canvas RPC"
-			? await createStudioProjectSession(root, "test")
-			: undefined;
+		scenario.transport === "canvas RPC" ? await createStudioProjectSession(root) : undefined;
 	if (session) sessions.push(session);
 	expect(await hashes(root)).toEqual(before);
 	const snapshot = await service.canvasTextSnapshot();

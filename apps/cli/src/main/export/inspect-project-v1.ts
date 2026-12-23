@@ -25,7 +25,7 @@ import { loadIdentityStore } from "../identity-store";
 import { parseLessonSource, resolveLessonSources } from "../lesson-source";
 import { readFileWithin } from "../path-security";
 import { withProjectFileTransaction } from "../project-file-transactions";
-import { lessonTitleWarnings } from "./accessibility-enforcement";
+import { lessonTitleWarnings, logicWarnings } from "./accessibility-enforcement";
 import type { CourseInspection } from "./inspect-project";
 import {
 	type AssessmentEvidence,
@@ -894,6 +894,7 @@ async function inspectProjectSnapshot(
 			unlinkedNarrationCount: narration.unlinked.length,
 		});
 	}
+	warnings.push(...logicWarnings(orderedLessons, identity.lessons, manifest.locale ?? "en"));
 	await assets.finish();
 	const course: CourseInspectionV1["course"] = {
 		id: identity.identity.course.courseId,

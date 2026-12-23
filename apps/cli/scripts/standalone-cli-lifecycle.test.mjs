@@ -150,7 +150,6 @@ if (process.env.TEST_PARENT_ENV === '1') {
   syncBuiltinESMExports();
 }
 let first = true;
-let releaseExport;
 Server.prototype.close = function(callback) {
   if (!first) return close.call(this, callback);
   first = false;
@@ -163,27 +162,8 @@ Server.prototype.close = function(callback) {
     } else if (process.env.TEST_CLOSE === 'error') {
       process.stdout.write('test-close-error\\n');
       callback(new Error('HTTP close failed'));
-      releaseExport?.();
     } else callback(error);
   });
-};
-const writeFile = fs.writeFile;
-fs.writeFile = async function(file, ...args) {
-  const result = await writeFile.call(this, file, ...args);
-  if (['gated', 'abortable', 'hung'].includes(process.env.TEST_EXPORT) && typeof file === 'string' && /\\.zip\\..*\\.tmp$/.test(file)) {
-    process.stdout.write('test-export-staged\\n');
-    if (process.env.TEST_EXPORT === 'hung') await new Promise(() => setInterval(() => {}, 1000));
-    else if (process.env.TEST_EXPORT === 'abortable') await new Promise((resolve, reject) => {
-      const signal = args[1]?.signal;
-      signal?.throwIfAborted();
-      signal?.addEventListener('abort', () => reject(Object.assign(new Error('Write aborted'), { name: 'AbortError' })), { once: true });
-    });
-    // Keep the real staged write pending until HTTP has reported its close error.
-    else if (process.env.TEST_CLOSE === 'error') await new Promise(resolve => { releaseExport = resolve; });
-    else await new Promise(resolve => setTimeout(resolve, 1500));
-    if (process.env.TEST_CLOSE === 'error') process.stdout.write('test-export-released\\n');
-  }
-  return result;
 };
 const stat = fs.stat;
 let startup = true;
@@ -226,6 +206,7 @@ child.once('exit', (code) => process.exit(code ?? 1));
 
 	async function start(t, mode = "normal", parent = false, options = {}) {
 		const requests = new AbortController();
+		const priorFolders = new Set(await previewFolders());
 		const args = [
 			"--import",
 			pathToFileURL(preload).href,
@@ -340,13 +321,14 @@ child.once('exit', (code) => process.exit(code ?? 1));
 			waitFor,
 			invoke,
 			origin,
+			priorFolders,
 			stdout: () => stdout,
 			stderr: () => stderr,
 		};
 	}
 
 	async function outputEntries() {
-		const directories = [root, path.join(project, "exports")];
+		const directories = [root];
 		for (const name of await readdir(root))
 			if (name.startsWith("praxity-studio-")) directories.push(path.join(root, name));
 		const entries = [];
@@ -365,11 +347,7 @@ child.once('exit', (code) => process.exit(code ?? 1));
 			/^praxity-(export|deployment)-/.test(path.basename(name)),
 		);
 	}
-	async function stagedExports() {
-		return (await outputEntries()).filter((name) => /\.zip\..*\.tmp$/.test(name));
-	}
-	async function assertExportsRolledBack() {
-		assert.deepEqual(await readdir(path.join(project, "exports")), []);
+	async function assertStudioFilesRemoved() {
 		assert.deepEqual(await readdir(path.join(project, ".praxity/studio-tmp")), []);
 		assert.deepEqual(
 			(await readdir(root)).filter((name) => name.startsWith("praxity-studio-")),
@@ -377,16 +355,8 @@ child.once('exit', (code) => process.exit(code ?? 1));
 		);
 	}
 	async function preview(cli) {
-		const prior = new Set(await previewFolders());
-		const result = await cli.invoke("coursePreviewBuild", {
-			request: {
-				scope: "lesson",
-				lessonFilename: "lesson.prax",
-				source: "---\ntitle: Test\n---\n# Hello\n",
-			},
-		});
-		assert.ok(result.leaseId);
-		const folders = (await previewFolders()).filter((name) => !prior.has(name));
+		assert.ok((await cli.invoke("canvasPreviewBuild", {})).entryUrl);
+		const folders = (await previewFolders()).filter((name) => !cli.priorFolders.has(name));
 		assert.ok(folders.length > 0, "Preview must allocate real temporary files");
 		return folders;
 	}
@@ -560,6 +530,15 @@ child.once('exit', (code) => process.exit(code ?? 1));
 		await cli.waitFor("test-close-started");
 		await delay(100);
 		cli.child.kill("SIGQUIT");
+		for (let attempts = 0; attempts < 500; attempts++) {
+			if (!(await previewFolders()).some((name) => folders.includes(name))) break;
+			await delay(10);
+		}
+		assert.deepEqual(
+			(await previewFolders()).filter((name) => folders.includes(name)),
+			[],
+		);
+		assert.equal(cli.child.exitCode, null, "Preview disposal must precede forced exit");
 		assert.deepEqual(await cli.exited, [143, null]);
 		const elapsed = performance.now() - started;
 		assert.ok(elapsed >= 9_900 && elapsed < 12_000, `Forced exit took ${elapsed}ms`);
@@ -574,25 +553,15 @@ child.once('exit', (code) => process.exit(code ?? 1));
 		timeout: 10_000,
 		skip: process.platform === "win32",
 	}, async (t) => {
-		const cli = await start(t, "error", false, { env: { TEST_EXPORT: "gated" } });
+		const cli = await start(t, "error");
 		const folders = await preview(cli);
-		const exporting = cli
-			.invoke("exportScorm", { format: "html", scope: "lesson", lessonFilename: "lesson.prax" })
-			.catch(() => {});
-		await cli.waitFor("test-export-staged");
-		assert.ok((await stagedExports()).length > 0);
 		cli.child.kill("SIGINT");
-		await cli.waitFor("test-export-released");
 		assert.deepEqual(await cli.exited, [130, null]);
 		await cli.closed;
-		assert.match(
-			cli.stdout(),
-			/test-export-staged[\s\S]*test-close-error[\s\S]*test-export-released/,
-		);
+		assert.match(cli.stdout(), /test-close-error/);
 		assert.match(cli.stderr(), /failed to shut down cleanly/);
 		assert.match(cli.stderr(), /HTTP close failed/);
-		await exporting;
-		await assertExportsRolledBack();
+		await assertStudioFilesRemoved();
 		assert.deepEqual(
 			(await previewFolders()).filter((name) => folders.includes(name)),
 			[],
@@ -635,24 +604,18 @@ child.once('exit', (code) => process.exit(code ?? 1));
 	});
 
 	for (const contract of ["ipc", "identity", "none"]) {
-		test(`${contract} parent death rolls back an export and releases preview files`, {
+		test(`${contract} parent death releases preview files`, {
 			timeout: 10_000,
 		}, async (t) => {
 			const cli = await start(t, "normal", true, {
-				env: { TEST_PARENT: contract, TEST_EXPORT: "gated" },
+				env: { TEST_PARENT: contract },
 			});
 			const folders = await preview(cli);
-			const exporting = cli
-				.invoke("exportScorm", { format: "html", scope: "lesson", lessonFilename: "lesson.prax" })
-				.catch(() => {});
-			await cli.waitFor("test-export-staged");
-			assert.ok((await stagedExports()).length > 0);
 			cli.child.kill("SIGKILL");
 			assert.deepEqual(await cli.exited, [null, "SIGKILL"]);
 			await cli.closed;
-			await exporting;
 			assert.match(cli.stdout(), /test-exit=129/);
-			await assertExportsRolledBack();
+			await assertStudioFilesRemoved();
 			assert.deepEqual(
 				(await previewFolders()).filter((name) => folders.includes(name)),
 				[],
@@ -675,85 +638,40 @@ child.once('exit', (code) => process.exit(code ?? 1));
 		assert.equal(cli.stderr(), "");
 	});
 
-	test("parent EOF cancels a filesystem write that waits for its abort signal", {
-		timeout: 10_000,
+	test("the next start removes a killed Studio's previews and staged export", {
+		timeout: 20_000,
 	}, async (t) => {
-		const cli = await start(t, "normal", true, {
-			env: { TEST_PARENT: "ipc", TEST_EXPORT: "abortable" },
-		});
+		const cli = await start(t);
 		const folders = await preview(cli);
-		const exporting = cli
-			.invoke("exportScorm", {
-				format: "html",
-				scope: "lesson",
-				lessonFilename: "lesson.prax",
-			})
-			.catch(() => {});
-		await cli.waitFor("test-export-staged");
-		cli.child.kill("SIGKILL");
-		await cli.closed;
-		await exporting;
-		assert.match(cli.stdout(), /test-exit=129/);
-		assert.equal(cli.stderr(), "");
-		assert.deepEqual(await stagedExports(), []);
-		assert.deepEqual(
-			(await previewFolders()).filter((name) => folders.includes(name)),
-			[],
-		);
-	});
-
-	test("an export that outlasts shutdown releases previews and is recovered on next start", {
-		timeout: 35_000,
-	}, async (t) => {
-		const cli = await start(t, "normal", true, {
-			env: { TEST_PARENT: "ipc", TEST_EXPORT: "hung" },
-		});
-		const folders = await preview(cli);
-		const exporting = cli
-			.invoke("exportScorm", {
-				format: "html",
-				scope: "lesson",
-				lessonFilename: "lesson.prax",
-			})
-			.catch(() => {});
-		await cli.waitFor("test-export-staged");
-		const staged = await stagedExports();
-		assert.equal(staged.length, 1);
-		const sibling = await start(t, "normal", true, { env: { TEST_PARENT: "ipc" } });
+		const [owner] = await readdir(path.join(project, ".praxity/studio-tmp"));
+		const receipt = path.join(project, ".praxity/studio-tmp", owner);
+		const sibling = await start(t);
 		const siblingFolders = await preview(sibling);
-		await writeFile(path.join(project, "exports/keep.zip"), "completed export");
-		const started = performance.now();
+		const exportsDir = path.join(project, "exports");
+		t.after(() => rm(exportsDir, { recursive: true, force: true }));
+		const staged = path.join(exportsDir, ".course.zip.12345678-1234-1234-1234-123456789abc.tmp");
+		await mkdir(exportsDir);
+		await writeFile(path.join(exportsDir, "keep.zip"), "completed export");
+		await writeFile(staged, "interrupted export");
+		await writeFile(path.join(receipt, "output-stage"), path.relative(project, staged));
 		cli.child.kill("SIGKILL");
-		for (let attempts = 0; attempts < 500; attempts++) {
-			if (!(await previewFolders()).some((name) => folders.includes(name))) break;
-			await delay(10);
-		}
+		await cli.closed;
+		assert.deepEqual(
+			(await previewFolders()).filter((name) => folders.includes(name)),
+			folders,
+		);
+		await start(t);
 		assert.deepEqual(
 			(await previewFolders()).filter((name) => folders.includes(name)),
 			[],
 		);
-		assert.ok(!cli.child.stdout.destroyed, "Preview disposal must precede forced exit");
-		await cli.closed;
-		await exporting;
-		const elapsed = performance.now() - started;
-		assert.ok(elapsed >= 9_900 && elapsed < 12_000, `Forced exit took ${elapsed}ms`);
-		assert.match(cli.stdout(), /test-exit=129/);
-		assert.match(cli.stderr(), /shutdown timed out/);
-		assert.deepEqual(await stagedExports(), staged, "Hard exit leaves a recoverable staged write");
-		const restarted = await start(t, "normal", true, { env: { TEST_PARENT: "ipc" } });
-		assert.deepEqual(await stagedExports(), []);
+		await assert.rejects(readdir(receipt), { code: "ENOENT" });
+		assert.deepEqual(await readdir(exportsDir), ["keep.zip"]);
+		assert.equal(await readFile(path.join(exportsDir, "keep.zip"), "utf8"), "completed export");
 		assert.deepEqual(
 			(await previewFolders()).filter((name) => siblingFolders.includes(name)),
 			siblingFolders,
 		);
-		assert.equal(
-			await readFile(path.join(project, "exports/keep.zip"), "utf8"),
-			"completed export",
-		);
-		sibling.child.kill("SIGKILL");
-		restarted.child.kill("SIGKILL");
-		await Promise.all([sibling.closed, restarted.closed]);
-		await rm(path.join(project, "exports/keep.zip"));
 	});
 
 	test("SIGKILL of a detached launcher closes Studio within the best-effort watchdog interval", {

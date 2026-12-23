@@ -81,7 +81,6 @@ export async function servedReview(locale: string, deck = false) {
 	const store = await openReviewStore(root);
 	let head: CanvasPreviewDescriptor | undefined;
 	const server = await startStudioReadOnlyServer({
-		projectDir: root,
 		getEditorOrigin: () => "http://127.0.0.1:9000",
 		getCanvasHead: () => head,
 		review: { store, capability: "A".repeat(43), assetsDir },

@@ -66,7 +66,6 @@ beforeAll(async () => {
 		if (!closed.ok) throw new Error(JSON.stringify(closed));
 	}
 	server = await startStudioReadOnlyServer({
-		projectDir: root,
 		getEditorOrigin: () => "http://127.0.0.1:1",
 		review: { store, capability },
 	});

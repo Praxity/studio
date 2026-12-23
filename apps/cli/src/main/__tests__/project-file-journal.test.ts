@@ -13,7 +13,6 @@ import {
 	writeProjectFiles,
 	writeProjectTextFile,
 } from "../project-file-transactions";
-import { readProjectTree } from "../project-tree";
 
 const roots: string[] = [];
 const children: ChildProcess[] = [];
@@ -21,7 +20,7 @@ const original = ["# Café 😀\r\nOld words.\nKeep this.\rLast line", "second o
 const edited = ["# Café 😀\r\nNew words.\nKeep this.\rLast line", "second new", "head new"];
 const paths = ["lesson.prax", "second.prax", "head.json"];
 
-it("T1 excludes course recovery artifacts from git add and the file tree", async () => {
+it("T1 excludes course recovery artifacts from git add and refuses reads until recovery", async () => {
 	const root = await project();
 	const git = promisify(execFile);
 	await git("git", ["-C", root, "init"]);
@@ -34,9 +33,15 @@ it("T1 excludes course recovery artifacts from git add and the file tree", async
 	const tracked = (await git("git", ["-C", root, "ls-files"])).stdout;
 	expect(tracked).not.toContain(".praxity-transaction");
 	expect(tracked).not.toContain(".praxity-write-");
-	await expect(readProjectTree(root)).rejects.toMatchObject({ code: "ERECOVERYREQUIRED" });
+	const names = () =>
+		withProjectFileTransaction(
+			root,
+			async () => (await readdir(root)).filter((name) => !name.startsWith(".git")).sort(),
+			"read",
+		);
+	await expect(names()).rejects.toMatchObject({ code: "ERECOVERYREQUIRED" });
 	await withProjectFileTransaction(root, async () => {}, "write");
-	expect((await readProjectTree(root)).map((node) => node.name)).toEqual(paths.slice().sort());
+	expect(await names()).toEqual(paths.slice().sort());
 });
 
 for (const layout of ["nested [course]", "linked worktree"]) {
