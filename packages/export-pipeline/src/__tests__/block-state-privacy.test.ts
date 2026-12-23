@@ -14,7 +14,15 @@ import {
 } from "../../template/src/hosts/course-host";
 import { bufferPrivateBlockState } from "../../template/src/hosts/privacy-bootstrap";
 import { privacySupport } from "../../template/src/hosts/privacy-support";
-import { createPrivateBlockStateRuntime } from "../../template/src/hosts/private-block-state";
+import {
+	createPrivateBlockStateRuntime,
+	deviceStateScope,
+} from "../../template/src/hosts/private-block-state";
+import { attachIsland as attachHighlightIsland } from "../../template/src/islands/island-highlight";
+import {
+	exerciseHighlightPrivacy,
+	highlightPrivacyPreview,
+} from "../../tests/fixtures/highlight-privacy";
 import { type CourseConfig, prepareHtmlCourse } from "../html-gen";
 import { enhanceHighlight } from "../patterns/highlight/enhance";
 import { renderHighlight } from "../patterns/highlight/render";
@@ -267,17 +275,19 @@ describe("compiled block state privacy policy", () => {
 				throw new Error("LMS read refused");
 			},
 		} as unknown as SCORMRuntime;
-		const device = {
-			getBlockState() {
-				throw new Error("Device read refused");
+		let refused = false;
+		const localStorage = {
+			getItem() {
+				if (refused) throw new Error("Device read refused");
+				return null;
 			},
-		} as unknown as SCORMRuntime;
+		};
 		const provider = createPrivateBlockStateRuntime(
 			runtime,
 			{ courseId: "course", strings: {}, blockStatePolicy: policy } as CourseHostConfig,
-			{} as Window,
-			device,
+			{ localStorage } as unknown as Window,
 		);
+		refused = true;
 		expect(provider.get(id)).toBeUndefined();
 		expect(provider.getSaveResult?.(id)).toEqual(expected);
 	});
@@ -802,7 +812,6 @@ describe.each(["choice", "write-distractors"] as const)(
 									runtime,
 									page as CourseHostConfig,
 									dom.window as unknown as Window,
-									undefined,
 									format,
 								);
 								expect(restored.get(id)).toEqual(stages[stages.length - 1]);
@@ -955,9 +964,8 @@ it("buffers two private choice edits while support is held and keeps ordinary wr
 	}
 });
 
-it("preview reset uses its supplied device owner and never writes a transport record", () => {
+it("a device reset clears a private answer and never writes a transport record", () => {
 	const { dom } = host();
-	const device = new LocalStorageRuntime(dom.window.localStorage, "preview-owner");
 	const runtime = new LocalStorageRuntime(dom.window.localStorage, "transport-owner");
 	const write = vi.spyOn(runtime, "setBlockState");
 	const page = JSON.parse(
@@ -967,12 +975,12 @@ it("preview reset uses its supplied device owner and never writes a transport re
 		runtime,
 		page,
 		dom.window as unknown as Window,
-		device,
-		"electron-preview",
+		"standalone",
 	);
 	try {
 		state.set("check", { attemptCount: 2, answer: ["PRIVATE-PICK"], checked: true });
-		device.resetState();
+		expect(state.get("check")).toMatchObject({ answer: ["PRIVATE-PICK"] });
+		new LocalStorageRuntime(dom.window.localStorage, deviceStateScope("course", null)).resetState();
 		expect(state.get("check")).toBeUndefined();
 		expect(write).not.toHaveBeenCalled();
 	} finally {
@@ -1050,7 +1058,7 @@ it("distractors have named device policy members even with private=false, includ
 });
 
 it.each([false, true])(
-	"preview distractors, identified=%s: device saves, silent restore, two attempts and reset never write transport",
+	"distractors, identified=%s: device saves, silent restore, two attempts and reset never write transport",
 	(identified) => {
 		const { dom } = host();
 		const policy = compileBlockStatePolicy(
@@ -1065,39 +1073,39 @@ it.each([false, true])(
 		page.blockStatePolicy = policy;
 		try {
 			for (const attempt of ["one", "two"]) {
-				const device = new LocalStorageRuntime(
-					dom.window.localStorage,
-					identified ? "learner" : "shared",
-					attempt,
-				);
-				const save = vi.spyOn(device, "setBlockState");
-				const state = createPrivateBlockStateRuntime(
-					runtime,
-					page,
-					dom.window as unknown as Window,
-					device,
-					"electron-preview",
-				);
-				for (const id of ["PRIVATE-ONE", "PRIVATE-TWO"]) {
-					expect(state.get(id)).toBeUndefined();
-					state.set(id, {
-						version: 1,
-						kind: "write-distractors",
-						value: { answer: "PRIVATE-ANSWER", options: ["PRIVATE-OPTION"] },
-					});
-					const count = save.mock.calls.length;
-					const restored = createPrivateBlockStateRuntime(
+				Object.assign(runtime, {
+					getLearnerId: () => (identified ? "learner" : null),
+					getLearnerIdentity: () =>
+						identified ? { learnerId: "learner", attemptId: attempt, newAttempt: false } : null,
+				});
+				const provider = () =>
+					createPrivateBlockStateRuntime(
 						runtime,
 						page,
 						dom.window as unknown as Window,
-						device,
-						"electron-preview",
+						"standalone",
 					);
-					expect(restored.get(id)).toMatchObject({ value: { answer: "PRIVATE-ANSWER" } });
-					expect(save).toHaveBeenCalledTimes(count);
+				const stored = () => JSON.stringify({ ...dom.window.localStorage });
+				const state = provider();
+				for (const id of ["PRIVATE-ONE", "PRIVATE-TWO"]) {
+					expect(state.get(id)).toBeUndefined();
+					expect(
+						state.set(id, {
+							version: 1,
+							kind: "write-distractors",
+							value: { answer: "PRIVATE-ANSWER", options: ["PRIVATE-OPTION"] },
+						}),
+					).toEqual({ status: "saved", destination: "device" });
+					const saved = stored();
+					expect(saved).toContain(id);
+					expect(provider().get(id)).toMatchObject({ value: { answer: "PRIVATE-ANSWER" } });
+					expect(stored()).toBe(saved);
 				}
-				expect(save).toHaveBeenCalledTimes(2);
-				device.resetState();
+				new LocalStorageRuntime(
+					dom.window.localStorage,
+					deviceStateScope("course", identified ? "learner" : null),
+					identified ? attempt : "default",
+				).resetState();
 				expect(state.get("PRIVATE-ONE")).toBeUndefined();
 			}
 			expect(write).not.toHaveBeenCalled();
@@ -1113,7 +1121,6 @@ const highlightHostFormats = {
 	scorm2004: true,
 	xapi: true,
 	standalone: true,
-	"electron-preview": true,
 } satisfies Record<CourseHostFormat, true>;
 for (const format of Object.keys(highlightHostFormats) as CourseHostFormat[]) {
 	for (const identified of [false, true]) {
@@ -1233,7 +1240,7 @@ for (const format of Object.keys(highlightHostFormats) as CourseHostFormat[]) {
 							)
 							.join("");
 						const dom = new JSDOM(
-							`<script id="praxity-host-config" type="application/json">${JSON.stringify(page)}</script><script id="praxity-deployment-config" type="application/json">${JSON.stringify({ format, ...(format === "electron-preview" ? { revision: "a".repeat(64) } : {}) })}</script>${markup}`,
+							`<script id="praxity-host-config" type="application/json">${JSON.stringify(page)}</script><script id="praxity-deployment-config" type="application/json">${JSON.stringify({ format })}</script>${markup}`,
 							{
 								url: `https://course.example/page.html${identified ? `?actor=${encodeURIComponent(JSON.stringify(actor))}&registration=attempt` : ""}`,
 								pretendToBeVisual: true,
@@ -1289,7 +1296,6 @@ for (const format of Object.keys(highlightHostFormats) as CourseHostFormat[]) {
 									format,
 									createRuntime: () => runtime!,
 									readDeploymentConfig: () => ({ format }),
-									...(format === "electron-preview" ? { deviceStateRuntime: runtime } : {}),
 								},
 								{
 									win: win as unknown as Window,
@@ -1415,3 +1421,160 @@ for (const format of Object.keys(highlightHostFormats) as CourseHostFormat[]) {
 		);
 	}
 }
+
+it.each(["en", "fr"] as const)(
+	"keeps compiled %s highlight bytes out of standalone learner state through reset and reload",
+	async (locale) => {
+		const secrets = /HL-PRIVATE|HL-one|HL-two|HL-wrong|data-highlight|marked|shown/;
+		const html = await highlightPrivacyPreview("course", "page", locale);
+		const page: CourseHostConfig = {
+			version: 1,
+			courseId: "course",
+			pageId: "page",
+			pageTitle: "Reading",
+			currentPage: 1,
+			totalPages: 1,
+			currentSlug: "page",
+			availableSlugs: ["page"],
+			pageIdMap: { page: "page" },
+			completionMethod: "allPages",
+			pageRole: "content",
+			strings: {},
+		};
+		const storageOwner = new JSDOM("", { url: "https://course.example/" });
+		const storage = storageOwner.window.localStorage;
+		const stored = () => JSON.stringify({ ...storage });
+		try {
+			for (const reload of [false, true]) {
+				const dom = new JSDOM(
+					`<script id="praxity-host-config" type="application/json">${JSON.stringify(page)}</script><script id="praxity-deployment-config" type="application/json">{"format":"standalone"}</script>${html}`,
+					{ url: "https://course.example/page.html" },
+				);
+				const instances: (() => void)[] = [];
+				try {
+					const doc = dom.window.document;
+					Object.defineProperty(dom.window, "localStorage", { value: storage });
+					Object.defineProperty(doc, "readyState", { value: "complete" });
+					vi.stubGlobal("window", dom.window);
+					vi.stubGlobal("document", doc);
+					const active = new LocalStorageRuntime(storage, page.courseId);
+					expect(
+						initializeCourseHost(
+							{ format: "standalone", createRuntime: () => active },
+							{
+								win: dom.window as unknown as Window,
+								doc,
+								location: dom.window.location,
+								history: dom.window.history,
+							},
+						),
+					).toBe(true);
+					if (reload)
+						expect(active.getInteractions()).toContainEqual(
+							expect.objectContaining({ id: "check", response: "ordinary-answer" }),
+						);
+					const calls: unknown[] = [];
+					const provider = dom.window.__praxityBlockState!;
+					for (const name of ["get", "set"] as const) {
+						const original = provider[name];
+						vi.spyOn(provider, name).mockImplementation((...args: unknown[]) => {
+							calls.push([name, ...args]);
+							return Reflect.apply(original, provider, args);
+						});
+					}
+					for (const name of [
+						"getBlockState",
+						"setBlockState",
+						"trackInteraction",
+						"setSuspendData",
+						"setCompletion",
+						"commit",
+					] as const) {
+						const original = active[name];
+						vi.spyOn(active, name).mockImplementation((...args: unknown[]) => {
+							calls.push([name, ...args]);
+							return Reflect.apply(original, active, args);
+						});
+					}
+					doc.addEventListener("praxity:assessment-response", (event) =>
+						calls.push(["response", (event as CustomEvent).detail]),
+					);
+					const check = () => {
+						expect(calls).toEqual([]);
+						expect(
+							doc.querySelectorAll(
+								"[data-highlight][data-completed], [data-highlight][data-attempted], [data-highlight] [data-completed], [data-highlight] [data-attempted]",
+							),
+						).toHaveLength(0);
+					};
+					const localAttempt = () => {
+						for (const root of doc.querySelectorAll<HTMLElement>("[data-highlight]")) {
+							root.querySelector<HTMLElement>("[data-highlight-chunk]")!.click();
+							root.querySelector<HTMLButtonElement>("[data-highlight-check]")!.click();
+							check();
+							root.querySelector<HTMLButtonElement>("[data-highlight-restart]")!.click();
+							check();
+						}
+					};
+					const mount = () => {
+						instances.push(attachHighlightIsland());
+						expect(
+							doc.querySelectorAll('[data-island="highlight"] [data-highlight-enhanced]'),
+						).toHaveLength(2);
+					};
+					const screens = () =>
+						[...doc.querySelectorAll("[data-highlight]")].map((root) => root.outerHTML);
+					mount();
+					check();
+					exerciseHighlightPrivacy(doc, check, mount);
+					const screen = screens();
+					active.resetState();
+					expect(JSON.stringify(calls)).not.toMatch(secrets);
+					calls.length = 0;
+					expect(screens()).toEqual(screen);
+					instances.splice(0).forEach((destroy) => destroy());
+					mount();
+					check();
+					expect(doc.querySelectorAll('[data-highlight-chunk][aria-pressed="true"]')).toHaveLength(
+						0,
+					);
+					localAttempt();
+					provider.set("check", { answer: ["ordinary-answer"], checked: true });
+					doc.dispatchEvent(
+						new dom.window.CustomEvent("praxity:assessment-response", {
+							detail: {
+								blockId: "check",
+								responseText: "ordinary-answer",
+								assessmentType: "choice",
+								correct: true,
+								completed: true,
+								submitted: true,
+							},
+						}),
+					);
+					new VariableStore(
+						[{ name: "publicFlag", dataType: "boolean", defaultValue: false }],
+						active,
+					).set("publicFlag", true);
+					expect(stored()).toContain("ordinary-answer");
+					expect(active.getSuspendData()).toContain('"publicFlag":true');
+					expect(JSON.stringify(calls)).not.toMatch(secrets);
+					calls.length = 0;
+					const saved = stored();
+					localAttempt();
+					dom.window.dispatchEvent(new dom.window.Event("pagehide"));
+					expect(stored()).toBe(saved);
+					expect(saved).not.toMatch(secrets);
+					expect(JSON.stringify(calls)).not.toMatch(secrets);
+				} finally {
+					instances.forEach((destroy) => destroy());
+					vi.restoreAllMocks();
+					vi.unstubAllGlobals();
+					dom.window.close();
+				}
+			}
+		} finally {
+			storageOwner.window.close();
+		}
+	},
+);

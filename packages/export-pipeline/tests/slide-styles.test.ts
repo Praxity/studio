@@ -10,7 +10,6 @@ import { fixtureCourseRuntimeLicense, fixtureRuntimeNotices } from "./fixtures/r
 
 const HOST_FILENAMES = {
 	standalone: "host-standalone-TEST1234.js",
-	electronPreview: "host-electron-preview-TEST1234.js",
 	scorm12: "host-scorm12-TEST1234.js",
 	scorm2004: "host-scorm2004-TEST1234.js",
 	xapi: "host-xapi-TEST1234.js",

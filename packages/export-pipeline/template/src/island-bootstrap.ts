@@ -1,14 +1,12 @@
-import { isSmallPreviewDocument } from "@praxity/shared-blocks/course-preview-protocol";
 import { installEntranceMotionGlobal } from "@praxity/shared-blocks/motion";
-import { islandNamesForPreview, loadBrowserModule } from "./island-loader";
+import { loadBrowserModule } from "./island-loader";
 import type {} from "./islands/island-highlight";
 import type {} from "./islands/island-logic";
 import type {} from "./self-check-runtime";
 
 let owner = window.__praxitySelfCheckDocument;
-const smallPreview = typeof location !== "undefined" && isSmallPreviewDocument(location.search);
 
-if (!smallPreview) installEntranceMotionGlobal();
+installEntranceMotionGlobal();
 
 (() => {
 	var islands = document.querySelectorAll<HTMLElement>("[data-island]");
@@ -22,7 +20,6 @@ if (!smallPreview) installEntranceMotionGlobal();
 		var type = islandEl.dataset ? islandEl.dataset.island : null;
 		if (type) needed.add(type);
 	});
-	needed = new Set(islandNamesForPreview(needed, smallPreview));
 	if (!needed.size) return;
 
 	document.documentElement.classList.add("praxity-js-loaded");
@@ -171,7 +168,6 @@ if (!smallPreview) installEntranceMotionGlobal();
 				) !== null;
 			if (
 				eager ||
-				smallPreview ||
 				name === "deck" ||
 				name === "nav" ||
 				name === "logic" ||
@@ -233,11 +229,8 @@ if (!smallPreview) installEntranceMotionGlobal();
 		if (owner?.isAdmitted()) ready();
 	} else {
 		const owned = () => true;
-		const loading = loadNeeded(false);
-		if (smallPreview) window.__praxitySmallPreviewDecorations = loading;
-		else
-			void loading.then(() => {
-				if (owned()) window.__praxitySelfCheckDocument?.consumers.finalize();
-			});
+		void loadNeeded(false).then(() => {
+			if (owned()) window.__praxitySelfCheckDocument?.consumers.finalize();
+		});
 	}
 })();

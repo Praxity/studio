@@ -29,18 +29,17 @@ export function createPrivateBlockStateRuntime(
 	runtime: SCORMRuntime,
 	page: CourseHostConfig,
 	win: Window,
-	deviceStateRuntime?: SCORMRuntime,
 	format?: CourseHostFormat,
 ): LearnerBlockStateRuntime {
 	const memory = new Map<string, LearnerStateValue>();
 	const blockStatePolicy = { ...page.blockStatePolicy };
 	const hasPolicy = Object.keys(blockStatePolicy).length > 0;
 	const results = new Map<string, LearnerBlockSaveResult>();
-	let device = deviceStateRuntime;
+	let device: SCORMRuntime | undefined;
 	const reportDestination = runtime.destinations.state;
 	const viewOnly = runtime.getViewOnlyMemory?.();
 	let unavailable: LearnerBlockSaveResult = { status: "not-saved", code: "storage-unavailable" };
-	if (!device && Object.values(page.blockStatePolicy ?? {}).includes("device")) {
+	if (Object.values(page.blockStatePolicy ?? {}).includes("device")) {
 		try {
 			const identity = runtime.getLearnerIdentity?.();
 			const scope = deviceStateScope(page.courseId, runtime.getLearnerId?.());

@@ -42,8 +42,8 @@ it.each(["standalone", "scorm12", "scorm2004", "xapi"] as const)(
 				load = resolve;
 			});
 			const win = dom.window as unknown as Window;
-			const buffer = bufferPrivateBlockState([runtime, page, win, local, format], loaded);
-			const provider = createPrivateBlockStateRuntime(runtime, page, win, local, format);
+			const buffer = bufferPrivateBlockState([runtime, page, win, format], loaded);
+			const provider = createPrivateBlockStateRuntime(runtime, page, win, format);
 			for (const state of [buffer, provider]) {
 				expect(state.getPolicy?.("reporting")).toBe("lms");
 				expect(state.getReportingDestination?.("private")).toBe("device");
@@ -63,7 +63,7 @@ it.each(["standalone", "scorm12", "scorm2004", "xapi"] as const)(
 					destination: "device",
 				});
 				expect(
-					createPrivateBlockStateRuntime(local, page, win, local, format).getReportingDestination?.(
+					createPrivateBlockStateRuntime(local, page, win, format).getReportingDestination?.(
 						"reporting",
 					),
 				).toBe("device");
@@ -86,7 +86,6 @@ it.each([true, false])("exposes the resolved xAPI actor capability (%s)", async 
 			"course",
 			dom.window.localStorage,
 		);
-		const local = new LocalStorageRuntime(dom.window.localStorage, "private-course");
 		const page = {
 			courseId: "course",
 			strings: {},
@@ -97,8 +96,8 @@ it.each([true, false])("exposes the resolved xAPI actor capability (%s)", async 
 			load = resolve;
 		});
 		const win = dom.window as unknown as Window;
-		const buffer = bufferPrivateBlockState([runtime, page, win, local, "xapi"], loaded);
-		const provider = createPrivateBlockStateRuntime(runtime, page, win, local, "xapi");
+		const buffer = bufferPrivateBlockState([runtime, page, win, "xapi"], loaded);
+		const provider = createPrivateBlockStateRuntime(runtime, page, win, "xapi");
 		const check = (state: typeof provider) => {
 			expect(state.getReportingDestination?.("private")).toBe("device");
 			expect(state.getReportingDestination?.("reporting")).toBe(actor ? "lms" : "device");

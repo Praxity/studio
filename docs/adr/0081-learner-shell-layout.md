@@ -12,19 +12,6 @@ Published shells must fit their workspace and preserve focus without adding dupl
 
 ### `packages/shared-blocks/src/viewer/viewer-shell.css`
 
-- `[data-praxity-root][data-praxity-small-preview="true"] .praxity-layout-wrapper`: Content-only
-  previews keep the canonical document. Main's siblings are shell chrome, regardless of resolved
-  course/page navigation options. Hide wrappers too, and release their grid tracks; hiding only the
-  sidebar leaves 260px empty. Keep authored navigation inside main. The desktop frame supplies
-  `inert`.
-
-- `html[data-praxity-root][data-praxity-preview-expand="true"] :is(body, .praxity-layout-wrapper,
-  #main-content, .praxity-slide)`: One-page authoring previews measure natural content, not the
-  iframe viewport. Otherwise expanding the iframe can keep expanding a viewport-sized slide.
-
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-
 - `.praxity-outline-fallback[data-hydrated]`: Once the nav island owns this mount, CourseMenu
   supplies its own spacing and borders. Keeping the fallback padding made compact top bars narrower
   than the page and made the desktop sidebar overflow its 260px grid track.

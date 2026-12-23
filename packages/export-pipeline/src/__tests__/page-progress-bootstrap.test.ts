@@ -4,7 +4,6 @@ import { beforeEach, expect, it, vi } from "vitest";
 const { loadBrowserModule } = vi.hoisted(() => ({ loadBrowserModule: vi.fn() }));
 vi.mock("../../template/src/island-loader", () => ({
 	loadBrowserModule,
-	islandNamesForPreview: (names: Iterable<string>) => [...names],
 }));
 vi.mock("@praxity/shared-blocks/motion", () => ({ installEntranceMotionGlobal: vi.fn() }));
 

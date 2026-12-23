@@ -3,7 +3,6 @@ import type { LearnerBlockStateRuntime } from "@praxity/shared-blocks/learner-bl
 import type { LearnerStateValue } from "@praxity/shared-blocks/learner-state";
 import { loadBrowserModule } from "../island-loader";
 import { readCourseHostConfig } from "./course-config";
-import { readJsonElement } from "./host-json";
 import type { privacySupport } from "./privacy-support";
 import { blockReportingDestination, createPrivateBlockStateRuntime } from "./private-block-state";
 
@@ -113,8 +112,7 @@ if (script) {
 			if (!support) throw new Error("EPRIVACYLOAD");
 			return support;
 		});
-		if (readJsonElement(document, "praxity-deployment-config")?.format !== "electron-preview")
-			document.documentElement.dataset.praxityLearnerState = "pending";
+		document.documentElement.dataset.praxityLearnerState = "pending";
 		window.addEventListener(
 			"praxity:runtime-ready",
 			() => delete document.documentElement.dataset.praxityLearnerState,

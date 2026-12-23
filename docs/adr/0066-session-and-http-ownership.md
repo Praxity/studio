@@ -56,8 +56,7 @@ advances the preview sequence and invalidates cached identities and assets.
 
 ### src/main/course-preview-service.ts
 
-- `compile`: Guided slides share the lesson's first HTML document. Small previews select a slide by
-  its ID fragment instead of loading redirect aliases.
+- `compile`: Guided slides share the lesson's first HTML document.
 - `compile`: Hosting owns the build even if the requester never receives its reply.
 
 ### src/main/edit-cli.ts

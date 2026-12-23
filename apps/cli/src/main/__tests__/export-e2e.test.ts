@@ -39,7 +39,6 @@ import { killJournalWriter } from "./fixtures/kill-journal-writer";
 
 const HOST_FILENAMES = {
 	standalone: "host-standalone-TEST1234.js",
-	electronPreview: "host-electron-preview-TEST1234.js",
 	scorm12: "host-scorm12-TEST1234.js",
 	scorm2004: "host-scorm2004-TEST1234.js",
 	xapi: "host-xapi-TEST1234.js",
@@ -2323,7 +2322,6 @@ describe("SCORM export end-to-end", () => {
 		expect(entries).toContain(SHELL_FILENAME);
 		expect(entries).toContain(RESUME_FILENAME);
 		expect(entries).toContain(HOST_FILENAMES.scorm12);
-		expect(entries).not.toContain(HOST_FILENAMES.electronPreview);
 		expect(entries).not.toContain(HOST_FILENAMES.scorm2004);
 		expect(entries).not.toContain(HOST_FILENAMES.xapi);
 		expect(entries).not.toContain("scorm-runtime.js");

@@ -67,7 +67,7 @@ async function previewFileBytes(
 
 function withoutDeploymentHead(html: string): string {
 	return html.replace(
-		/<script id="praxity-deployment-config" type="application\/json">[\s\S]*?<\/script>\s*<script defer src="host-(?:standalone|electron-preview)-[A-Z0-9]{8}\.js"><\/script>/u,
+		/<script id="praxity-deployment-config" type="application\/json">[\s\S]*?<\/script>\s*<script defer src="host-standalone-[A-Z0-9]{8}\.js"><\/script>/u,
 		"",
 	);
 }
@@ -303,14 +303,14 @@ describe("buildScormPackage", () => {
 		expect(artifact.manifest).toEqual(repeated.manifest);
 
 		const previewDirs = await previewTempDirectories();
-		const preview = await deployCourse(artifact, { format: "electron-preview" });
+		const preview = await deployCourse(artifact, { format: "standalone" });
 		expect(await previewTempDirectories()).toEqual(previewDirs);
 		expect(preview.courseToken).toMatch(/^[a-f0-9]{32}$/);
 		expect(preview.manifest.revision).not.toBe(artifact.manifest.revision);
 		expect(preview.manifest.pages).toEqual(artifact.manifest.pages);
-		expect(
-			preview.manifest.files.some((file) => file.path.startsWith("host-electron-preview-")),
-		).toBe(true);
+		expect(preview.manifest.files.some((file) => file.path.startsWith("host-standalone-"))).toBe(
+			true,
+		);
 		expect(preview.manifest.files.some((file) => file.path.startsWith("scorm-support-"))).toBe(
 			false,
 		);
@@ -319,7 +319,7 @@ describe("buildScormPackage", () => {
 			const previewBytes = await previewFileBytes(preview, file.path);
 			expect(sha256(previewBytes), file.path).toBe(file.sha256);
 			const htmlEntry = htmlArchive.getEntry(file.path);
-			if (!htmlEntry || file.path.startsWith("host-electron-preview-")) continue;
+			if (!htmlEntry || file.path.startsWith("host-standalone-")) continue;
 			if (file.path.endsWith(".html")) {
 				const normalizedPreview = withoutDeploymentHead(previewBytes.toString("utf8"));
 				const normalizedHtml = withoutDeploymentHead(htmlEntry.getData().toString("utf8"));
@@ -332,11 +332,11 @@ describe("buildScormPackage", () => {
 				);
 			}
 		}
-		const repeatedPreview = await deployCourse(repeated, { format: "electron-preview" });
+		const repeatedPreview = await deployCourse(repeated, { format: "standalone" });
 		expect(repeatedPreview.courseToken).toBe(preview.courseToken);
 		expect(repeatedPreview.manifest).toEqual(preview.manifest);
 		await repeatedPreview.dispose();
-		const racingPreview = await deployCourse(repeated, { format: "electron-preview" });
+		const racingPreview = await deployCourse(repeated, { format: "standalone" });
 		const racingOpen = racingPreview.openFile("index.html");
 		const racingDispose = racingPreview.dispose();
 		await expect(racingOpen).rejects.toThrow("disposed");
@@ -351,7 +351,7 @@ describe("buildScormPackage", () => {
 		);
 		await expect(artifact.dispose()).rejects.toThrow("deployment is active");
 		const retainedFile = preview.manifest.files.find(
-			(file) => !file.path.endsWith(".html") && !file.path.startsWith("host-electron-preview-"),
+			(file) => !file.path.endsWith(".html") && !file.path.startsWith("host-standalone-"),
 		);
 		expect(retainedFile).toBeDefined();
 		const retainedStream = await preview.openFile(retainedFile?.path ?? "");

@@ -25,7 +25,6 @@ import { IMAGE_CODEC_ASSETS } from "../optimize-image.ts";
 
 const HOST_FILENAMES = {
 	standalone: "host-standalone-TEST1234.js",
-	electronPreview: "host-electron-preview-TEST1234.js",
 	scorm12: "host-scorm12-TEST1234.js",
 	scorm2004: "host-scorm2004-TEST1234.js",
 	xapi: "host-xapi-TEST1234.js",
@@ -667,7 +666,7 @@ describe("buildScormPackage desktop mode", () => {
 					html.getEntry(derivative?.path ?? "")?.getData(),
 				);
 			}
-			preview = await deployCourse(artifact, { format: "electron-preview" });
+			preview = await deployCourse(artifact, { format: "standalone" });
 			expect(preview.manifest.files.find((file) => file.path === derivative?.path)?.sha256).toBe(
 				derivative?.sha256,
 			);
@@ -831,7 +830,7 @@ describe("buildScormPackage desktop mode", () => {
 		});
 		let preview: CoursePreviewDeployment | undefined;
 		try {
-			preview = await deployCourse(artifact, { format: "electron-preview" });
+			preview = await deployCourse(artifact, { format: "standalone" });
 			const zip = new AdmZip((await deployCourse(artifact, { format: "html" })).zip);
 			const page = artifact.manifest.pages[1];
 			expect(page.slug).toBe("authored-closing");
@@ -886,7 +885,7 @@ describe("buildScormPackage desktop mode", () => {
 		});
 		let preview: CoursePreviewDeployment | undefined;
 		try {
-			preview = await deployCourse(artifact, { format: "electron-preview" });
+			preview = await deployCourse(artifact, { format: "standalone" });
 			const slug = artifact.manifest.pages[0].slug;
 			const chunks: Buffer[] = [];
 			for await (const chunk of await preview.openFile(`${slug}.html`))
@@ -913,7 +912,7 @@ describe("buildScormPackage desktop mode", () => {
 		}
 	});
 
-	it("serves captured standalone HTML with the published host and no iframe host", async () => {
+	it("serves captured standalone HTML with the published host and no other host", async () => {
 		const artifact = await compileCourse(createDesktopHtmlInput(), {
 			mode: "desktop",
 			prebuiltAssetsDir,
@@ -929,7 +928,6 @@ describe("buildScormPackage desktop mode", () => {
 			const html = Buffer.concat(chunks).toString("utf8");
 			expect(html).toContain('"format":"standalone"');
 			expect(html).toContain(`src="${HOST_FILENAMES.standalone}"`);
-			expect(html).not.toContain(HOST_FILENAMES.electronPreview);
 			expect(standalone.format).toBe("standalone");
 			const published = new AdmZip((await deployCourse(artifact, { format: "html" })).zip);
 			expect(html).toBe(published.readAsText(`${slug}.html`));
@@ -937,8 +935,8 @@ describe("buildScormPackage desktop mode", () => {
 				standalone.manifest.files.some((file) => file.path === HOST_FILENAMES.standalone),
 			).toBe(true);
 			expect(
-				standalone.manifest.files.some((file) => file.path === HOST_FILENAMES.electronPreview),
-			).toBe(false);
+				standalone.manifest.files.filter((file) => file.path.startsWith("host-")),
+			).toHaveLength(1);
 		} finally {
 			await standalone?.dispose();
 			await artifact.dispose();

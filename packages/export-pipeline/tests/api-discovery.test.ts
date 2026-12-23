@@ -1,10 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-	findScormApi,
-	readScormEntry,
-	resolveScormResumeTarget,
-	type WindowLike,
-} from "../src/scorm/api-discovery";
+import { findScormApi, readScormEntry, type WindowLike } from "../src/scorm/api-discovery";
 
 function selfParent<T extends WindowLike>(win: T): T {
 	win.parent = win;
@@ -61,21 +56,5 @@ describe("shared SCORM API discovery", () => {
 		const lms = selfParent({ [expectedName]: api });
 		const sco = { [wrongName]: {}, parent: selfParent({}), opener: { parent: lms } };
 		expect(findScormApi(sco, version)).toEqual({ version, api });
-	});
-});
-
-describe("SCORM resume target resolution", () => {
-	const slugs = ["welcome", "safety", "summary"];
-
-	it("restores a recorded page that still exists", () => {
-		expect(resolveScormResumeTarget("safety", "welcome", slugs)).toBe("safety");
-	});
-
-	it("does not redirect when the recorded page no longer exists", () => {
-		expect(resolveScormResumeTarget("deleted-lesson", "welcome", slugs)).toBeNull();
-	});
-
-	it("does not redirect when the learner is already on the recorded page", () => {
-		expect(resolveScormResumeTarget("welcome", "welcome", slugs)).toBeNull();
 	});
 });

@@ -103,7 +103,6 @@ function start() {
 		format,
 		createRuntime: () => runtime,
 		readDeploymentConfig: () => ({ format }),
-		...(format === "electron-preview" ? { deviceStateRuntime: runtime } : {}),
 	};
 	const environment = { win: window, doc: document, location, history };
 	const started =

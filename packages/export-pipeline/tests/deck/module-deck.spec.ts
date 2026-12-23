@@ -1785,14 +1785,6 @@ test("authored cross-module fragment links retain the selected slide and inspect
 	expect(await page.evaluate(() => window.__praxityRuntime?.getVisitedPages?.())).toEqual([]);
 });
 
-test("small preview projects only its requested slide", async ({ page }) => {
-	await page.goto(`${base}${entry}?praxity-small-preview=1#slide-3`);
-	await expect(page.locator("[data-deck-slide]:visible")).toHaveCount(1);
-	await expect(page.locator('[data-deck-slide="slide-3"]')).toBeVisible();
-	await expect(page.locator("#deck-script")).toBeHidden();
-	await expect(page.locator("#deck-controls")).toBeHidden();
-});
-
 test("transcript follows the current slide and resets only when the slide changes", async ({
 	page,
 }) => {

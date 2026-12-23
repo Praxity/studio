@@ -77,7 +77,7 @@ Export tests include platform observations, fixture admission rules and measured
 
 ### packages/export-pipeline/tests/a11y/design-navigation.spec.ts
 
-- `'${mode} card transition default reaches the active slide deck'`: The global reduced-motion guard permits 0.01ms to preserve transition events.
+- `card transition default reaches the active slide deck`: The global reduced-motion guard permits 0.01ms to preserve transition events.
 
 ### packages/export-pipeline/tests/a11y/design-system.config.ts
 
@@ -376,12 +376,6 @@ Export tests include platform observations, fixture admission rules and measured
 ### packages/export-pipeline/tests/a11y/sidebar-feedback-visibility.spec.ts
 
 - `expectControlPainted`: Forced colours paint the user's Highlight colour, which can be below 3:1.
-
-### packages/export-pipeline/tests/a11y/small-previews.spec.ts
-
-- `'${name}: expanding preview reports natural height and shrinks after long content'`: Advance rendering callbacks across a declared window. A feedback loop can resend height without changing the iframe's final geometry.
-- `image`: Read the rendered rectangle directly to avoid protocol quad subtraction.
-- `halfDevicePixel`: Centring a ch-sized reading column produces fractional layout positions. Compare its breakout origin within half a physical pixel on every engine.
 
 ### packages/export-pipeline/tests/a11y/small-widths.spec.ts
 

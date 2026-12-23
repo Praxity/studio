@@ -432,7 +432,7 @@ The viewer manifest lists `selfCheckSupport` separately from the initial island
 dependency closure. The compiler packages both support variants only for courses
 using self-check, with their existing runtime notices. Activation uses
 `loadBrowserModule()` on the first valid Check, or immediately when this block
-has saved state. HTTP and Electron use ESM; `file://` uses the fingerprint-matched
+has saved state. HTTP uses ESM; `file://` uses the fingerprint-matched
 classic support. The support bundle owns S5 validation, content loading,
 criterion rendering and comparisons. A support load failure keeps the draft
 field usable, shows comparison-unavailable copy and reveals no authored content.
@@ -501,12 +501,10 @@ The relevant entry points are:
 - `packages/export-pipeline/template/src/island-loader.ts` and `islands/`: activate page-scoped behavior.
 - `packages/shared-blocks/`: owns shared behavior, resolvers, strings, styles, and authoring-projection components.
 
-Electron full-course preview renders the same compiled artifact as published output. Desktop page-list and sidebar small previews use the same compiler, retained artifact lease, and `praxity-course` frame with a query-driven content-only presentation; they do not mount a separate React renderer or learner hosts. Assessment groups reuse their presentation runtime in read-only mode, without loading or saving learner state; response controls remain inert. A block behavior change is incomplete until server HTML, any selected island, and the relevant authoring projection have matching semantics, state, visuals, and accessibility.
+Studio's Read preview renders the same compiled artifact as published output. A block behavior change is incomplete until server HTML, any selected island, and the relevant authoring projection have matching semantics, state, visuals, and accessibility.
 
-The canonical artifact owns learner markup, CSS, assets, navigation, runtime planning, and block behavior. Full-course preview exercises the selected static or islands path exactly as compiled. Page-list cards and the sidebar one-page preview reuse that artifact path but request an inert, content-only presentation; theme specimens remain decorative authoring projections.
+The canonical artifact owns learner markup, CSS, assets, navigation, runtime planning, and block behavior. Full-course preview exercises the selected static or islands path exactly as compiled. Theme specimens remain decorative authoring projections.
 
-Both small-preview modes use natural content height. Page-list cards crop that content
-to their visible viewport; they must not centre a taller slide canvas behind the crop.
 Full-course preview and published module decks top-align content at 48px below
 the stage top, or 24px on phones. Only the stage scrolls; its bottom padding tracks
 the footer height. Unseen content reserves a 40px bottom band, or 32px on phones,
@@ -669,18 +667,14 @@ For package targets, `deployCourse()` works from a private copy of captured arti
 
 It must not reparse source, render learner content, change CSS or navigation, select UI runtimes, or read mutable desktop resources. Normalize the deployment slot when comparing core hashes across targets. Repeated and concurrent deployments from one artifact must remain isolated; dispose the artifact explicitly when its owner is finished.
 
-The `electron-preview` target is a retained read-only lease over those same captured bytes. It exposes the immutable manifest, a stable non-sensitive course-origin token, manifest-checked streaming reads, and disposal—never a temporary directory. Electron registers `praxity-course` once before app readiness as a standard, secure, fetchable, streaming scheme. Its URLs include both the stable course token and immutable revision; the handler accepts only the exact retained pair and a manifest-listed relative path. Keep `HEAD`, single byte ranges, MIME types, strong ETags, immutable revision caching, and the course-specific CSP intact. Never add `bypassCSP`, service workers, `file://` access, a localhost server, or a raw filesystem path to make preview hosting easier.
-
-Course frame navigation may start only from Studio chrome, then remain within the same retained course and revision. Query strings and fragments are allowed; path changes still require a manifest entry. Unknown courses, revisions, files, permission requests, and navigation from learner content to another origin stay blocked. A live course frame may open only its retained artifact's `glossary.html` in a separate sandboxed window without a preload or Node access. That window blocks further popups and navigation. All other popup requests remain blocked. Third-party media frames remain subject to the explicit CSP allowlist and do not gain course-file access.
-
 Every learner and utility page carries the same inert `praxity-host-config`. SCORM 1.2, SCORM 2004, and xAPI are separate tree-shaken host bundles selected only by deployment. Do not restore an ambient format detector, umbrella SCORM runtime, or target checks inside islands. Review comments are also a deployment host, with their own CSS and JavaScript rather than rules appended to learner CSS.
 
 SCORM hosts declare their shared support asset in the viewer manifest's host
 dependencies. The package loads that classic script before its SCORM host. It
 exposes the existing session, API discovery and CourseTracker owners to the host
 while the shared records remain keyed by LMS API identity. Validate and copy the
-complete dependency list in source and desktop builds. HTML, xAPI and Electron
-hosts load no SCORM support dependency.
+complete dependency list in source and desktop builds. HTML and xAPI hosts load
+no SCORM support dependency.
 Every format ships one host bundle and uses the same block-state provider, including
 courses with an empty policy. A nonempty course-wide self-check policy still selects
 `privacy` assets. The deferred classic privacy bootstrap supplies the EN/FR
@@ -696,11 +690,12 @@ Self-check publication remains refused until its output capability is enabled.
 The shell retains its direct session-reset implementation for launch redirects.
 
 The retained `standalone` target serves the same host and HTML bytes as the
-published HTML package without making a ZIP. Studio's top-level Read mode uses
+published HTML package without making a ZIP. It exposes the immutable manifest, a
+stable non-sensitive course token, manifest-checked streaming reads and disposal,
+never a temporary directory. Studio's top-level Read mode uses
 this target on its read-only learner origin. Its runtime and tracker persist
 course-scoped state only in that origin's browser local storage, independently
-of the author project. Iframe preview continues to
-use `electron-preview` and its authenticated parent handshake.
+of the author project.
 
 ## Selection rules
 
@@ -857,9 +852,9 @@ Only those manifest-listed files may contain model, label, hint or evidence byte
 Asset dependency revisions reuse `selfCheckContentRevision`; manifest hashes cover
 the emitted bytes. Page dependencies and asset closures include them, so hidden
 edits invalidate the owning page while retained contexts and sibling assets stay intact.
-The dormant loader uses packaged classic activity scripts on HTTP, file launches
-and the Electron course scheme. The island loader selects the classic self-check core on file launches; HTTP
-and Electron import its ESM bridge. Both request the build-bound canonical
+The dormant loader uses packaged classic activity scripts on HTTP and file
+launches. The island loader selects the classic self-check core on file launches; HTTP
+imports its ESM bridge. Both request the build-bound canonical
 adapter, which exposes `PraxitySelfCheckIsland` without mounting on evaluation. Activity
 payloads escape non-ASCII code units, so a host's Latin-1 script charset cannot
 alter authored content. Unresolved nodes receive no authored runtime asset.
@@ -1309,7 +1304,7 @@ Starting constraints:
 
 - Shared course shell: at most 4.75 KiB gzip and no React or Mantine closure. Clearing the SCORM session marker at launch brought it to 4,093 bytes in September 2026, so the budget rose from 4 KiB to keep headroom. On 2026-10-09, restoring BODY focus after a new-tab glossary return measured 4,570 bytes. The shared focus-return owner and DOM-ready outline activation binding exceed 4.25 KiB by 218 bytes; the smallest 0.25 KiB step leaves 38 bytes of headroom. On 2026-10-10, Ariel Harlap's Firefox return fix measured 14,046 raw / 4,695 gzip bytes. Coalescing return events and rechecking BODY after the browser settles exceeds 4.5 KiB by 87 bytes; the smallest 0.25 KiB increase leaves 169 bytes of headroom.
 - Earlier target host adapter ceilings were 6 KiB gzip for standalone, 6.75 KiB for SCORM 1.2, 7 KiB for SCORM 2004, 7.75 KiB for xAPI, and 8.75 KiB for Electron preview. The September 2026 required-check completion and latest-attempt scoring changes measured 6202 bytes for SCORM 2004 and 6252 bytes for xAPI. The course pass mark then measured 8545 bytes for Electron preview, 6503 for SCORM 1.2 and 6657 for SCORM 2004, about 350 bytes each; xAPI, which also started persisting course state across page loads, measured 7111 bytes. Declaring one course activity ID for tincan.xml and statements, with the launch `activity_id` carried across pages, brought xAPI to 7648 bytes. Neutral uncertainty reporting raised SCORM 1.2 from 6639 to 6668 bytes, SCORM 2004 from 6911 to 6940, and Electron preview from 8675 to 8708; each ceiling increased by 0.25 KiB to carry the neutral result and island-built choice definition through the reporting options. Standalone measured 5575 to 5611 bytes and xAPI 7683 to 7719, within their existing ceilings. Choice labels and identifier allocation remain in the assessment island. Hosts still exclude React and Mantine.
-- PR #42 measured gzip bytes as standalone 14,070, Electron preview 17,361, xAPI 16,891, SCORM 1.2 24,121 and SCORM 2004 15,968. The current host caps are 14,336, 17,664, 16,896, 26,368 and 18,176 bytes respectively. The owner size-limits rule of 2026-10-24 raises an exceeded cap to `ceil((measured + 2048) / 256) * 256`; size work comes last. The highlight full deck closure measured 142,663 bytes and uses the same rule for its 144,896-byte cap. Its page closure measured 49,638 bytes and keeps its 49,664-byte cap.
+- PR #42 measured gzip bytes as standalone 14,070, xAPI 16,891, SCORM 1.2 24,121 and SCORM 2004 15,968. The current host caps are 15,616, 18,176, 26,368 and 18,176 bytes respectively. The owner size-limits rule of 2026-10-24 raises an exceeded cap to `ceil((measured + 2048) / 256) * 256`; size work comes last. The highlight full deck closure measured 142,663 bytes and uses the same rule for its 144,896-byte cap. Its page closure measured 49,638 bytes and keeps its 49,664-byte cap.
 - Static page: no initial JavaScript beyond the shared course shell and target host adapters with their declared dependencies. The shared SCORM support asset is capped at 3.5 KiB gzip. On 2026-10-19, the outcome owner refactor measured 2,480 bytes; the owner set the cap to that measurement plus 1 KiB, rounded up to 256 bytes. Size caps do not block working features; tighten during final size work. Report its bytes and the combined host payload. Only confirmed LMS Pages resume requests the packaged classic cue script.
 - Lightweight island page: keep initial gzip JavaScript at or below 10 KiB unless a measured feature requires more.
 - Rating's selected asset closure is capped at 21,760 bytes raw. Reporting ratings to the LMS measured 19,580 bytes on 2026-12-23, above the former 18 KiB cap, and the owner size-limits rule of 2026-10-24 set the new one. Measured 2026-10-18: the document owner adds 4,217 bytes to the previous 12,419, measuring 16,636 total, with 1,796 bytes of margin. Owner, 2026-10-17: allow the startup feature with margin and defer size optimisation.
@@ -1353,8 +1348,8 @@ and readable label; expressions unsupported by the speech helper, including matr
 retain the native MathML fallback.
 The generated KaTeX HTML tree is omitted because its required stylesheet does not ship.
 Invalid input remains escaped source, including the exceptional render-error fallback,
-so this path adds no English-only error copy. Static output, activated pages and inert
-small previews use the same markup. Three-engine browser checks cover fractions,
+so this path adds no English-only error copy. Static output and activated pages
+use the same markup. Three-engine browser checks cover fractions,
 matrices and narrow Larger text rendering; real assistive-technology math listening
 remains a separate acceptance check.
 
@@ -1477,7 +1472,7 @@ cue on browser history return. Guided also removes it before orienting a later s
 never insert it. Print hides only the inserted cue. Outline labels and document
 titles continue to use canonical compiler data, without the temporary prefix.
 
-`CourseExportInput.moduleDeck` and `DesktopExportInput.config.moduleDeck` opt into the first module-per-document runtime slice. Studio persists `course.yaml moduleDeck: true`, authored `deckStop: true` and assessment `deckGate: attempt|pass`; the shared input builders resolve their stable IDs after the identity overlay. `runtime-plan.ts` unions module capabilities; `html-gen.ts` reuses the semantic content renderer and emits stable slide aliases. `island-deck.ts` owns active slides, access and panel state; the shared `NarrationBar` owns media, cues and bounded transcript following. Small previews project one inert slide. Author inspection bypasses learner locks without writing progress. Logical slide identity is reported separately from the immutable preview handshake identity. The host defers visits to slide activation; deck initialization begins with the tracker available before runtime-ready is dispatched. Host deployment counts module documents separately from the logical slide count.
+`CourseExportInput.moduleDeck` and `DesktopExportInput.config.moduleDeck` opt into the first module-per-document runtime slice. Studio persists `course.yaml moduleDeck: true`, authored `deckStop: true` and assessment `deckGate: attempt|pass`; the shared input builders resolve their stable IDs after the identity overlay. `runtime-plan.ts` unions module capabilities; `html-gen.ts` reuses the semantic content renderer and emits stable slide aliases. `island-deck.ts` owns active slides, access and panel state; the shared `NarrationBar` owns media, cues and bounded transcript following. Author inspection bypasses learner locks without writing progress. Logical slide identity is reported separately from the immutable preview handshake identity. The host defers visits to slide activation; deck initialization begins with the tracker available before runtime-ready is dispatched. Host deployment counts module documents separately from the logical slide count.
 
 No existing layout opts in implicitly. Unsupported branching/conditional combinations fail compilation. See [the compiler contract](../prax-format/reference/module-deck.md). Run the dedicated compiled browser journey with `pnpm --filter @praxity/export-pipeline exec playwright test --config=tests/deck/playwright.config.ts`.
 
@@ -1518,7 +1513,7 @@ Module-deck navigation is shell-owned: optional matching outline-left and transc
 
 Fresh arrival in the replacing layout starts with the lesson visible and both panels closed, including when the author selects an initial transcript or outline. Resolve this through the existing drawer media query, `(max-width: 949.99px), (max-height: 35.99rem)`. A valid explicit learner panel choice in local storage takes precedence over this default and the authored initial panel. A stored open choice receives focus at the panel heading when it replaces the lesson; a stored closed choice keeps the lesson visible. Wide arrival retains the authored or stored panel without taking focus. Initial resolution does not save a learner preference, so a subsequent wide visit still uses the authored panel until the learner makes a choice. Close and the panel toggles return to visible lesson content and their trigger. Resizing an open side panel into the replacing layout recovers focus from the hidden/inert lesson to that panel's heading. Footer controls stay usable outside these nonmodal panels, and transcript text remains scoped to the active slide.
 
-While the deck runtime resolves bookmarks and access, the synchronous shell enables a pending presentation that keeps the module header visible without painting the full reading fallback. The shell does not select slides or resolve learner state. Script errors, failed deck imports, and host initialization failures restore the readable fallback. Missing JavaScript, printing, and inert small previews retain their normal content presentation. Cover delayed and failed scripts in Chromium, WebKit and Firefox when changing this boundary.
+While the deck runtime resolves bookmarks and access, the synchronous shell enables a pending presentation that keeps the module header visible without painting the full reading fallback. The shell does not select slides or resolve learner state. Script errors, failed deck imports, and host initialization failures restore the readable fallback. Missing JavaScript and printing retain their normal content presentation. Cover delayed and failed scripts in Chromium, WebKit and Firefox when changing this boundary.
 
 
 Authored `disableCompletion` gates block forward progress, including Next, shortcuts, swipes, outline/module jumps and end-of-lesson actions. Continue stays visible and focusable with `aria-disabled="true"`; links lose their live destinations while blocked. One visible reason within the primary page-navigation band describes every blocked forward control. Minimal mode uses its visible embed-navigation band for the reason. Keyboard-only navigation shows its proxy controls and explanation while blocked, then returns to the authored hidden navigation on release. Reasons use plain text, are deduplicated in authored order, and fall back to the learner locale for older documents. Gate transitions keep focus in place and restore exact href, role, tabindex and description attributes on release. Restored input hydration refreshes gate predicates without replaying authored variable mutations or jumps. DomLogicRuntime owns this presentation; LogicEngine owns the gate state, and the shared navigation action guards forward progression before jumps or completion. The early shell fallback uses the same evaluated gate without importing required-block presentation; the logic island imports only its small fallback catalog. The main accessibility setup builds these fixtures under `/continue-gate/`. Verify with `pnpm --filter @praxity/export-pipeline exec playwright test --config=tests/a11y/playwright.config.ts continue-gate.spec.ts`, which runs the published journeys in Chromium, WebKit and Firefox and is included in `test:a11y` and CI.
