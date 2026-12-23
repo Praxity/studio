@@ -599,6 +599,25 @@ describe("container labels", () => {
 		expect(html).toContain('aria-labelledby="assessment-group-title-journal"');
 	});
 
+	it.each(["Untitled Group", "Groupe sans titre"])(
+		"names an untitled group %s without showing a heading",
+		(untitledGroup) => {
+			const html = renderBlockHtml(
+				{
+					id: "quiz",
+					type: "assessmentGroup",
+					data: { memberBlockIds: ["q1"] },
+				} as unknown as PraxityBlock,
+				{ strings: { untitledGroup } },
+			);
+			expect(html).not.toMatch(/<h[1-6]/);
+			expect(html).toContain('aria-labelledby="assessment-group-title-quiz');
+			expect(html).toContain(
+				`<span id="assessment-group-title-quiz" class="praxity-assessment-group-title praxity-sr-only">${untitledGroup}</span>`,
+			);
+		},
+	);
+
 	it("renders readable accordion fallback with heading-wrapped disclosure buttons and tab shells", () => {
 		const accordion = renderBlockHtml({
 			id: "accordion-1",

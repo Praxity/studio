@@ -1718,7 +1718,7 @@ function renderAssessmentGroup(
 	const count = Array.isArray(data.memberBlockIds)
 		? data.memberBlockIds.filter((id) => typeof id === "string").length
 		: 0;
-	const title = renderInlineField(data, "groupName") || escapeHtml(strings.untitledGroup);
+	const title = renderInlineField(data, "groupName");
 	const headingLevel = normalizeHeadingLevel(
 		normalizeHeadingLevel(data._headingLevel, 2) +
 			Math.max(0, Math.trunc(Number(data.headingOffset ?? 0)) || 0),
@@ -1764,7 +1764,9 @@ function renderAssessmentGroup(
 			: "";
 
 	const heading = renderHeadingLabels(
-		`<h${headingLevel} id="${escapeHtml(titleId)}" class="praxity-assessment-group-title">${title}</h${headingLevel}>`,
+		title
+			? `<h${headingLevel} id="${escapeHtml(titleId)}" class="praxity-assessment-group-title">${title}</h${headingLevel}>`
+			: `<span id="${escapeHtml(titleId)}" class="praxity-assessment-group-title praxity-sr-only">${escapeHtml(strings.untitledGroup)}</span>`,
 		lessonHeading,
 	);
 	return `<div class="praxity-assessment-group-card" role="group" aria-labelledby="${escapeHtml(labelledBy)}" data-assessment-group-header="${escapeHtml(block.id)}"><div class="praxity-assessment-group-header-content">${heading}<div class="praxity-assessment-group-metadata">${showProgress ? `<span id="${escapeHtml(progressId)}" data-assessment-group-progress>${escapeHtml(progress)}</span>` : ""}${passingScore ? `<span id="${escapeHtml(passingScoreId)}">${escapeHtml(passingScore)}</span>` : ""}${points ? `<span id="${escapeHtml(pointsId)}">${escapeHtml(points)}</span>` : ""}</div></div>${picker}</div>`;
