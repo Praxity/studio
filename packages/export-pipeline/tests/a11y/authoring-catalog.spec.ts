@@ -92,20 +92,121 @@ test("matching starter opens its choices after hydration", async ({ page }) => {
 });
 
 for (const entry of AUTHORING_CATALOG.filter((entry) => entry.type === "assessment")) {
-	test(`${entry.keyword} assessment keeps its border, background and padding`, async ({ page }) => {
-		await page.goto(`${readTestEnv().url}/authoring-catalog/${catalogSlug(entry.keyword)}.html`);
-		const block = page.locator('[data-island="assessment"]');
-		await block.scrollIntoViewIfNeeded();
-		await expect(block).toHaveAttribute("data-hydrated", "");
-		const card = block.locator(".praxity-block-assessment:not(.praxity-block)");
-		await expect(card).toBeVisible();
-		const appearance = await card.evaluate((node) => {
-			const { border, backgroundColor, padding } = getComputedStyle(node);
-			return { border, backgroundColor, padding };
+	test(`${entry.keyword}: assessment looks the same before and after its script loads`, async ({
+		page,
+	}) => {
+		const url = `${readTestEnv().url}/authoring-catalog/${catalogSlug(entry.keyword)}.html`;
+		const appearances = [];
+		const bodies = [];
+		let releaseLoader = () => {};
+		const loaderGate = new Promise<void>((resolve) => {
+			releaseLoader = resolve;
 		});
-		expect(appearance.border).toMatch(/^1px solid /);
-		expect(appearance.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
-		expect(Number.parseFloat(appearance.padding)).toBeGreaterThan(0);
+		await page.route("**/island-loader-*.js", async (route) => {
+			await loaderGate;
+			await route.continue();
+		});
+		for (const beforeLoad of [true, false]) {
+			if (!beforeLoad) releaseLoader();
+			await page.goto(url, { waitUntil: beforeLoad ? "commit" : "load" });
+			const block = page.locator('[data-island="assessment"]');
+			await expect(block).toBeVisible();
+			await block.scrollIntoViewIfNeeded();
+			if (beforeLoad) {
+				await page.waitForFunction(
+					() =>
+						document.readyState !== "loading" &&
+						Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')).every(
+							(link) => link.sheet !== null,
+						),
+				);
+			} else {
+				await expect(block).toHaveAttribute("data-hydrated", "");
+			}
+			const card = block.locator(".praxity-block-assessment:not(.praxity-block)");
+			await expect(card).toBeVisible();
+			appearances.push(
+				await card.evaluate((node) => {
+					const style = getComputedStyle(node);
+					const stem = node.querySelector(".praxity-assessment-stem");
+					if (!stem) throw new Error("Assessment heading missing");
+					const headingStyle = getComputedStyle(stem);
+					const input = node.querySelector('textarea, input[type="text"], input[type="number"]');
+					const inputStyle = input ? getComputedStyle(input) : null;
+					const points = node.querySelector(".praxity-assessment-points");
+					const pointsStyle = points ? getComputedStyle(points) : null;
+					return {
+						border: style.border,
+						borderRadius: style.borderRadius,
+						background: style.backgroundColor,
+						padding: style.padding,
+						fontFamily: style.fontFamily,
+						points: pointsStyle ? [pointsStyle.fontSize, pointsStyle.lineHeight] : null,
+						heading: {
+							tag: stem.tagName,
+							fontSize: headingStyle.fontSize,
+							fontWeight: headingStyle.fontWeight,
+							lineHeight: headingStyle.lineHeight,
+						},
+						required: node.querySelectorAll(".praxity-required-indicator").length,
+						input: inputStyle
+							? {
+									border: inputStyle.border,
+									borderRadius: inputStyle.borderRadius,
+									padding: inputStyle.padding,
+									fontSize: inputStyle.fontSize,
+									lineHeight: inputStyle.lineHeight,
+								}
+							: null,
+					};
+				}),
+			);
+			if (["matrix", "categorize", "order"].includes(entry.keyword)) {
+				await page.evaluate(() => document.fonts.ready);
+				bodies.push(
+					await card.evaluate((node) => {
+						(node as HTMLElement).style.width = "700px";
+						(node as HTMLElement).style.maxWidth = "none";
+						return Array.from(
+							node.querySelectorAll(
+								"table, thead th, tbody th, tbody td, .praxity-order-item, .praxity-order-position, .praxity-order-controls",
+							),
+						).map((element) => {
+							const style = getComputedStyle(element);
+							const bounds = element.getBoundingClientRect();
+							return {
+								width: Math.round(bounds.width),
+								height: Math.round(bounds.height),
+								padding: style.padding,
+								borderInline: element.matches("th, td")
+									? [
+											style.borderInlineStartWidth,
+											style.borderInlineStartStyle,
+											style.borderInlineStartColor,
+											style.borderInlineEndWidth,
+											style.borderInlineEndStyle,
+											style.borderInlineEndColor,
+										]
+									: null,
+								background: style.backgroundColor,
+								fontSize: style.fontSize,
+								fontFamily: style.fontFamily,
+								fontWeight: style.fontWeight,
+							};
+						});
+					}),
+				);
+			}
+			if (beforeLoad) await expect(block).not.toHaveAttribute("data-hydrated");
+		}
+		expect(appearances[0]).toEqual(appearances[1]);
+		if (bodies.length) {
+			expect(bodies[0].length).toBeGreaterThan(0);
+			expect(bodies[0]).toEqual(bodies[1]);
+		}
+		expect(appearances[0].border).toMatch(/^1px solid /);
+		expect(appearances[0].background).not.toBe("rgba(0, 0, 0, 0)");
+		expect(Number.parseFloat(appearances[0].padding)).toBeGreaterThan(0);
 	});
 }
 
