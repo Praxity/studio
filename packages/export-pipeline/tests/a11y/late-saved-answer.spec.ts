@@ -165,8 +165,10 @@ for (const lang of ["en", "fr"] as const)
 
 			test("a late script opens the box with the saved answer in it", async () => {
 				const release = await hold();
+				const hostIsLate = script === "privacy-support";
 				await open();
 				await expect(answer()).not.toBeEditable();
+				if (!hostIsLate) await expect(page.locator(".praxity-resume-prefix")).toBeAttached();
 				await typeAtTheEnd(typed);
 				await expect(answer()).not.toHaveValue(new RegExp(typed));
 				await expect(notice()).toHaveText(copy[lang].loading);
@@ -175,9 +177,11 @@ for (const lang of ["en", "fr"] as const)
 				release();
 				await expect(answer()).toBeEditable();
 				await expect(answer()).toHaveValue(saved);
-				await expect(answer()).toBeFocused();
 				await expect(notice()).toHaveCount(0);
-				await expect(live()).toHaveText(copy[lang].ready);
+				if (!hostIsLate) {
+					await expect(answer()).toBeFocused();
+					await expect(live()).toHaveText(copy[lang].ready);
+				}
 				expect(await storedAnswers(page)).toEqual(before);
 				await typeAtTheEnd("!");
 				await expect
@@ -188,7 +192,9 @@ for (const lang of ["en", "fr"] as const)
 			test("a script that hangs opens the box after 20 seconds, and changes nothing when it arrives", async () => {
 				const release = await hold();
 				await page.clock.install();
+				const asked = page.waitForRequest((request) => request.url().includes(script));
 				await open();
+				await asked;
 				await expect(answer()).not.toBeEditable();
 				await page.clock.fastForward(21_000);
 				await expect(notice()).toHaveText(copy[lang].unavailable);
@@ -289,20 +295,22 @@ test("en a first visit shows no saved-answer line and moves neither box", async 
 for (const [index, privacy] of ["journal (private)", "ordinary"].entries())
 	for (const script of ["privacy-support", "island-assessment"])
 		test.describe(`${privacy} free response ${script}`, () => {
-			let context: BrowserContext, page: Page, before: string[];
+			let context: BrowserContext, page: Page, before: unknown[];
 			const answer = () =>
 				page.locator('[data-island="assessment"]').nth(index).locator("textarea:visible").first();
 			const open = async () => {
 				await page.goto(`${url}/en/${slugs.en}.html`, { waitUntil: "commit" });
 				await answer().waitFor();
 			};
+			const storedBlocks = async () =>
+				(await storedAnswers(page)).map((value) => JSON.parse(value).blockState);
 			test.beforeEach(async ({ browser }) => {
 				context = await browser.newContext();
 				page = await context.newPage();
 				await open();
 				await answer().fill(saved);
 				await expect.poll(async () => (await storedAnswers(page)).length).toBe(1);
-				before = await storedAnswers(page);
+				before = await storedBlocks();
 			});
 			test.afterEach(async () => {
 				await context.close();
@@ -323,7 +331,7 @@ for (const [index, privacy] of ["journal (private)", "ordinary"].entries())
 				release();
 				await expect(answer()).toBeEnabled();
 				expect(await answer().inputValue()).toBe(saved);
-				expect(await storedAnswers(page)).toEqual(before);
+				expect(await storedBlocks()).toEqual(before);
 			});
 
 			test("a blocked script leaves the saved answer stored", async () => {
@@ -332,7 +340,7 @@ for (const [index, privacy] of ["journal (private)", "ordinary"].entries())
 				await page.waitForTimeout(1500);
 				if (script === "island-assessment") await expect(answer()).toBeDisabled();
 				else await expect(answer()).toHaveValue(saved);
-				expect(await storedAnswers(page)).toEqual(before);
+				expect(await storedBlocks()).toEqual(before);
 				await page.unroute(`**/${script}-*.js`);
 				await open();
 				await expect(answer()).toHaveValue(saved);

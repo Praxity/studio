@@ -191,11 +191,12 @@ for (const [lang, theme, width] of [
 		test.afterEach(async () => {
 			await page?.close();
 		});
-		test("baseline: prompt and unsaved editable answer", async () => {
+		test("baseline: prompt and closed answer box", async () => {
 			await expect(check()).toHaveCount(0);
+			await expect(answer()).not.toBeEditable();
 			await evidence("baseline");
 		});
-		test("ready: preactivation input saves silently on a fresh page", async () => {
+		test("ready: the box opens with its script and the first answer saves silently", async () => {
 			await page.evaluate(() => {
 				const status = document.querySelector("[data-distractor-status]");
 				if (!status) throw new Error("Missing status");
@@ -207,10 +208,11 @@ for (const [lang, theme, width] of [
 					characterData: true,
 				});
 			});
-			await answer().fill("My first answer");
+			await expect(answer()).not.toBeEditable();
 			if (!startup) throw new Error("No held island request");
 			await startup.continue();
 			await expect(check()).toBeVisible();
+			await answer().fill("My first answer");
 			await expect(answer()).toHaveValue("My first answer");
 			await expect(answer()).not.toHaveAttribute("aria-describedby");
 			await expect
