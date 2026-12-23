@@ -145,13 +145,6 @@
 		"@praxity/grammar/src/v4/schema.ts",
 		"@praxity/grammar/src/v4/tree/index.ts"
 	],
-	"packages/operations/src/inverse.ts": [
-		"@praxity/grammar/src/operations/contract.ts",
-		"@praxity/grammar/src/source-edit.ts",
-		"@praxity/grammar/src/v4/lex/index.ts",
-		"@praxity/grammar/src/v4/schema.ts",
-		"@praxity/grammar/src/v4/tree/index.ts"
-	],
 	"packages/operations/src/ranges.ts": [
 		"@praxity/grammar/src/line-endings.ts",
 		"@praxity/grammar/src/source-edit.ts",

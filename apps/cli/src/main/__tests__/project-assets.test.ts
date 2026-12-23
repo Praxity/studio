@@ -5,7 +5,11 @@ import { afterEach, beforeEach, expect, it, type TestContext, vi } from "vitest"
 import { assetInspector } from "../export/inspection-evidence";
 import { ProjectAssetInventory } from "../export/project-asset-inventory";
 import { resolvePdfAssets } from "../export/resolve-pdf-assets";
-import { listProjectAssets, openProjectAsset, resolveProjectAsset } from "../project-assets";
+import {
+	createProjectAssetAdmission,
+	listProjectAssets,
+	resolveProjectAsset,
+} from "../project-assets";
 
 let root: string;
 const fsProbe = vi.hoisted(() => ({
@@ -68,7 +72,7 @@ it.each([".git", "node_modules"])(
 			await expect(resolveProjectAsset(root, asset)).rejects.toMatchObject({
 				code: "asset-internal-refused",
 			});
-			await expect(openProjectAsset(root, asset)).rejects.toMatchObject({
+			await expect(createProjectAssetAdmission(root).open(asset)).rejects.toMatchObject({
 				code: "asset-internal-refused",
 			});
 		}
@@ -87,7 +91,7 @@ it.each([".git", "node_modules"])("refuses canonical assets under root %s", asyn
 		code: "asset-internal-refused",
 		message: "asset-internal-refused: assets/alias/private.txt",
 	});
-	await expect(openProjectAsset(root, asset)).rejects.toMatchObject({
+	await expect(createProjectAssetAdmission(root).open(asset)).rejects.toMatchObject({
 		code: "asset-internal-refused",
 	});
 });
@@ -113,7 +117,7 @@ for (const name of ["node_modules", ".git", ".praxity-write-optional"]) {
 				expect(await resolveProjectAsset(root, join(root, "assets/public.png"))).toBe(
 					join(root, "assets/public.png"),
 				);
-				const file = await openProjectAsset(root, join(root, "assets/public.png"));
+				const file = await createProjectAssetAdmission(root).open(join(root, "assets/public.png"));
 				try {
 					expect((await file.readFile()).toString()).toBe("abc");
 				} finally {
@@ -380,7 +384,7 @@ it("refuses asset-changed when the path is replaced after opening", async () => 
 		await rename(asset, join(root, "original.png"));
 		await writeFile(asset, "replacement image");
 	};
-	await expect(openProjectAsset(root, asset)).rejects.toMatchObject({
+	await expect(createProjectAssetAdmission(root).open(asset)).rejects.toMatchObject({
 		code: "asset-changed",
 		message: "asset-changed: assets/image.png",
 	});
@@ -417,7 +421,7 @@ for (const kind of ["symlink", "hardlink"] as const) {
 			await makeLink(kind, source, asset, context);
 			const refusal = { code, message: `${code}: assets/disguised.txt` };
 			await expect(resolveProjectAsset(root, asset)).rejects.toMatchObject(refusal);
-			await expect(openProjectAsset(root, asset)).rejects.toMatchObject(refusal);
+			await expect(createProjectAssetAdmission(root).open(asset)).rejects.toMatchObject(refusal);
 			await expect(listProjectAssets(root)).rejects.toMatchObject(
 				file === ".praxity-transaction.json" ? { code: "ERECOVERYREQUIRED" } : refusal,
 			);

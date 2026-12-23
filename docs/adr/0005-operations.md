@@ -1,4 +1,4 @@
-# 0005: Atomic source operations and undo
+# 0005: Atomic source operations
 
 ## Status
 
@@ -29,16 +29,12 @@ Operation plans and their inverses bind exact source revisions and identity evid
 - `canvasTextRefusal`: Only rendered question feedback treats timing words as settings. CLI setText retains timing edits; option feedback always treats these words as prose.
 - `canvasTextRefusal.shape`: Headers, markers and settings lie outside the field; its exact field range rejects text that reparses into any of them. Paths retain ownership. Continuation bounds need no separate guard: the exact field bounds and unchanged outside bytes already contain their parsed children.
 - `AppliedOperation`: Hosts persist these snapshots atomically with the planned source edits.
-- `InverseGroupRequest`: Host-owned records in their original application order, never client-supplied inverses.
-- `InverseGroupPlan`: No member may be installed alone. Persist every member snapshot and the final files together.
-- `InverseGroupPlan.members`: Inverse records in application order; pass this list back to plan the whole redo.
-- `InverseGroupIdentityBinding`: The store binds every intermediate inverse to its server-owned forward record.
 - `consumeOperationIdentity`: The host supplies its admitted inventory, never a client-provided resolution.
 - `RootPlacement.insert`: An inserted root's offset inside its base-revision insertion edit.
 - `RootPlacement.preserveDescendants`: A reparented root keeps its descendants even when the transaction also retires wrappers.
 - `boundaryAt`: Pages own separator trivia. Within an explicit parent, a gap can fall before the preceding page's span ends, so classify it by child starts.
 - `boundaryAt.before`: Without an explicit parent, an interior offset anchors before its child so the boundary stays adjacent even when the edit starts inside a node.
-- `applyOperation`: Pure all-or-none planning. Hosts own writes, rebasing and history application.
+- `applyOperation`: Pure all-or-none planning. Hosts own writes and rebasing.
 - `apply`: Lookup names are vocabulary, unlike free author text. Validate even when a supplied text replacement means this adapter would otherwise ignore type.
 - `apply`: Glossary scope is the complete course, with a base guard for every lesson.
 - `apply.push.targets.state`: A page break authorizes the following siblings' new owner, without editing their bytes.
@@ -58,22 +54,6 @@ Operation plans and their inverses bind exact source revisions and identity evid
 ### `packages/operations/src/inline.ts`
 
 - `planInlineEdits.glossaryErrors`: Grammar owns glossary validity. Compare its course checks before and after the complete plan.
-
-### `packages/operations/src/inverse.ts`
-
-- `MAX_INVERSE_GROUP_MEMBERS`: Review timings: five saves took 25 ms for one lesson; twenty took 1,671 ms for twenty lessons. A refusal backstop that bounds synchronous work and record cloning. A source session remains one history entry; the history owner coalesces its records per node rather than splitting history at this limit.
-- `consumeInverseGroupIdentity`: Single-use registry evidence, checked against the store-admitted base and server-owned records.
-- `planInverseGroup`: Plan newest-first against private intermediate states; hosts install the whole plan atomically.
-- `applyRecordedInverse`: Recorded source and ID anchors let unrelated edits move the protected inverse slices.
-- `applyRecordedInverse`: Clipboard changes are history conflicts just as written source changes are.
-- `applyRecordedInverse.currentDocuments`: Identity also maps virtual reader parts, such as page titles. Only parsed children participate in structural insertion boundaries.
-- `applyRecordedInverse`: Discarded placements never return; a durable donor can be pending without a placement.
-- `applyRecordedInverse.keepCurrent`: Only an outside cross-file move follows the current location. A move by the recorded operation itself must still return to its original file.
-- `applyRecordedInverse.root`: A compact edit can retire a descendant without covering its whole span. Its exact written ancestor guards the recorded relative position.
-- `applyRecordedInverse`: Preserve current unrelated nodes using exact translated locations, without old fingerprints.
-- `applyRecordedInverse`: Redo retains the forward operation's written scope, even for compact edits.
-- `applyRecordedInverse`: An empty inline value belongs to its written node, not to a sibling insertion boundary.
-- `applyRecordedInverse.removed`: Reinserting a deleted node uses its surviving structural parent. At a page's end, containment alone would guard the last block instead of the neighbouring page.
 
 ### `packages/operations/src/ranges.ts`
 

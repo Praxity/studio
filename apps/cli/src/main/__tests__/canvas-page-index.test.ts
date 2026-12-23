@@ -137,6 +137,26 @@ it.each([
 	},
 );
 
+it.each([
+	[0, "middle.html"],
+	[1, "first.html"],
+	[2, "first.html"],
+])(
+	"removing page %s opens the first surviving page, never its ordinal replacement",
+	async (index, expected) => {
+		const { server, host } = await fixture();
+		const pages = ["first", "middle", "last"].map((id) => ({ id, lessonId: "one", slug: id }));
+		const old = await host(1, pages);
+		await old.release();
+		const newest = await host(
+			2,
+			pages.filter((_, i) => i !== index),
+		);
+		const removed = new URL(`${pages[index].slug}.html`, old.entryUrl).pathname;
+		expect(server.currentCanvasDocument(removed)).toBe(new URL(expected, newest.entryUrl).pathname);
+	},
+);
+
 it("keeps at most 256 recorded revisions and touches a recorded lookup", async () => {
 	const { server, host } = await fixture();
 	const paths: string[] = [];

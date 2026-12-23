@@ -62,11 +62,6 @@ Identity resolution must preserve history when identical source, moved content a
 - `mergeIdentity.documentHashes`: This pool combines records from different source revisions. It cannot claim unchanged-file evidence from either branch, especially for duplicate siblings.
 - `mergeIdentity`: Merge commits point at both real branch heads, never at the synthetic reconciliation input.
 
-### `packages/content-identity/src/metadata.ts`
-
-- `canRestoreIdentityMetadata`: Guard precisely the metadata fields the inverse will restore, before parsing inverse edits.
-- `restoreIdentityMetadata`: Inverses restore only metadata fields changed by their forward operation.
-
 ### `packages/content-identity/src/reconcile.ts`
 
 - `fragments`: Block fuzzy continuation when ordered adjacent fragments of the same type jointly cover at least 95% of a donor, start before its 5% boundary and reach its 95% boundary. Include one-word tails and short donors in split/merge detection; no fragment may be reused. Verification: `packages/content-identity/__tests__/reconciliation.test.ts`, tests "short donors also reject exact contiguous split/merge coverage", "a repeated one-word tail still proves contiguous split/merge coverage" and "small fragments %j require a recorded survivor in both directions".

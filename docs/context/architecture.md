@@ -63,7 +63,7 @@ unissued evidence for that call. Operation resolution
 and CLI dry runs project mapping, focus, inverse guards and refusal members onto
 the same display bindings. Their read evidence grants no write authority. CLI
 output validation accepts runtime tokens only for dry runs; write requests and
-durable outputs retain UUID checks. Refused applies and history writes project
+durable outputs retain UUID checks. Refused applies project
 their members through I4's display bindings; unknown members are omitted.
 `resolveLessonSourcesForWrite()` discovers the manifest inside its write admission.
 Non-strict `resolveCourseIdentity()` also requires a write admission, so both
@@ -141,11 +141,11 @@ retained state. Watcher errors and session close invalidate it explicitly. An
 unproven baseline or inventory change uses full admission. After persistence, the
 session seeds an unchanged admission from verified installed store bytes and its
 private lesson reads. Recorded operations can adopt the registry's single-use
-plan only against a store-issued base, exact source inventory and revisions,
-operation evidence and inverse metadata. Client-supplied resolutions cannot
-qualify. Forward plans also supply private reader descriptors from that same
+plan only against a store-issued base, exact source inventory, revisions
+and operation evidence. Client-supplied resolutions cannot
+qualify. Plans also supply private reader descriptors from that same
 parsed inventory. Admission copies them after checking the plan, so binding
-reader IDs does not describe the source again. Inverses retain fresh description.
+reader IDs does not describe the source again.
 Slug and alias reservations still cover the complete stored history.
 
 Validated store graphs remain private to I4; public store and resolution results
@@ -286,15 +286,11 @@ live evidence keeps its recovery archive. This check never writes review files.
 
 ### Operation service
 
-`apps/cli/src/main/operations/operation-service.ts` owns session operations.
-An optional captured page scope still filters internal field bindings to a
-compiler-admitted page and refuses cross-page writes. Deck scope includes every
-page in its lesson. Read uses captured scope for review and revision fallback;
-no browser request can invoke a text write.
+`apps/cli/src/main/operations/operation-service.ts` owns the source operations
+behind `praxity edit`. No browser request can invoke a text write.
 
-The internal session retains `canvasTextSnapshot` with empty arguments and `canvasTextApply`
-with `{transactionId, operation: "setText", file, nodeId, baseRevision, expectedText, field, text}`.
-The snapshot returns raw inline text, its exact UTF-16 range, the whole-file
+`canvasTextApply` takes `{transactionId, operation: "setText", file, nodeId, baseRevision, expectedText, field, text}`.
+Its field bindings, from `canvasTextBindings`, carry raw inline text, its exact UTF-16 range, the whole-file
 SHA-256, and rendered and owning node IDs. The operation package's descriptor
 policy admits authored headings and generated page titles, subject only, plain
 paragraph body runs, list-entry text, authored choice option labels as `text`,
@@ -307,13 +303,12 @@ record, allocated after learner projection to preserve existing IDs and output.
 The grammar owns `AUTHOR_ONLY_READER_ROLES`. Strict export accepts an older
 snapshot missing only these records, with every persisted fact unchanged.
 Caption IDs occur in learner HTML and still require persistence.
-Snapshot part fields carry optional `feedback` presentation with sanitized learner
+Part fields carry optional `feedback` presentation with sanitized learner
 HTML and an option or question placement, on exactly one binding per source owner.
 The learner and bindings use `optionFeedbackHtml` to choose promoted grammar HTML
 or inline option feedback before sanitizing. Promoted feedback keeps its paragraph
 wrapper. Promoted option feedback is presented under its option; shared question feedback
-uses the `any` result. Successful `canvasTextApply` replies return the page-scoped
-`fields` after committing, including updated feedback HTML and source revisions.
+uses the `any` result.
 Figure captions retain a separate body ID and `text` binding per authored
 run. Their renderer projections carry those IDs beside the image, never the
 figure's ID as a combined text field. Missing, empty and duplicate media caption
@@ -375,9 +370,8 @@ A store-issued `operationBase` binds recorded evidence to a reconciled outside
 revision. Its immutable snapshots enter the same plan as the operation, so every
 parent remains readable after restart. Registry evidence contains the allocated
 descendant UUIDs, and the host enables reader roles even in an empty lesson.
-Successful applies return `historyId` and `writeResult`; cleanup warnings still
-acknowledge committed bytes. Executable history records stay inside the service. History
-checks current written slices and boundaries before applying all files together.
+Successful applies return `writeResult`; cleanup warnings still acknowledge
+committed bytes. The service keeps no undo history.
 
 This first service slice accepts lesson node and insertion targets. Clipboard
 operations refuse with `not-allowed`. Stale insertion boundaries and absolute inline
@@ -868,8 +862,8 @@ Grammar's `to-blocks.ts` marks HTML-valued fields with `_htmlFields` on their ow
 Local browser media uses the read-only listener's admitted assets route. Export resolves local references into packaged files and rewrites URLs for published output. The Electron asset protocol is retired.
 
 `resolveProjectAsset()` admits public resources for asset listing, preview/export
-inventory and PDF reads. Browser editor media and inspection evidence hashing use the same admission
-through `openProjectAsset()`. Inspection marks refused assets as blocked with no
+inventory and PDF reads. Inspection evidence hashing uses the same admission
+through `createProjectAssetAdmission(root).open()`. Inspection marks refused assets as blocked with no
 digest. Admission refuses `.prax` files, the project's lesson source format, and
 Studio's `.praxity` storage, including
 identity snapshots, legacy identity metadata, accepted review sources, review
@@ -889,7 +883,7 @@ a source or internal file. Ordinary files need neither identity scan.
 Hardlinked files with unavailable file IDs refuse.
 An unresolvable source link or unreadable directory during that scan refuses with
 `asset-identity-unavailable`, naming only the requested asset and carrying no cause.
-`openProjectAsset()` also checks the opened inode before reading bytes.
+`open()` also checks the opened inode before reading bytes.
 Escaping or dangling root `.git`, `node_modules` and recovery-name links supply
 no internal canonical path and do not block contained public assets. An
 unresolvable `.praxity` store instead refuses with `asset-store-unavailable`,

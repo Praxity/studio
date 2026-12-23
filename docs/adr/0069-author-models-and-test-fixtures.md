@@ -137,7 +137,7 @@ Author transports, source editing and test adapters preserve ownership rather th
 
 ### src/shared/edit-cli-schema.ts
 
-- `editCliOutputSchema`: Schema 1 omits session transaction/history IDs and executable inverses.
+- `editCliOutputSchema`: Schema 1 omits transaction IDs and inverse records.
   Operation vocabulary and eligibility still belong to grammar's contract and the registry.
 
 ### src/shared/editor-session.ts

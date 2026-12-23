@@ -24,7 +24,10 @@ import { runPraxityCli } from "../../../apps/cli/src/main/cli";
 import { buildCourseExportInput } from "../../../apps/cli/src/main/export/build-export-input-from-project";
 import { ProjectAssetInventory } from "../../../apps/cli/src/main/export/project-asset-inventory";
 import { resolveLessonSources } from "../../../apps/cli/src/main/lesson-source";
-import { openProjectAsset, resolveProjectAsset } from "../../../apps/cli/src/main/project-assets";
+import {
+	createProjectAssetAdmission,
+	resolveProjectAsset,
+} from "../../../apps/cli/src/main/project-assets";
 import {
 	type NarrationSidecarV2,
 	resolveLessonNarration,
@@ -399,7 +402,7 @@ beforeAll(async () => {
 				try {
 					for (const admit of [
 						() => resolveProjectAsset(root, alias),
-						() => openProjectAsset(root, alias),
+						() => createProjectAssetAdmission(root).open(alias),
 						() => new ProjectAssetInventory(root).read(),
 						() => buildCourseExportInput(previewOptions),
 					]) {

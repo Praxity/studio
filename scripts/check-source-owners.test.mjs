@@ -484,63 +484,6 @@ test("source-owner command rejects a relative T1 content-identity import", () =>
 	assert.match(result.stderr, /T1 must not import identity-/u);
 });
 
-for (const name of ["planInverseGroup", "consumeInverseGroupIdentity"]) {
-	for (const path of [
-		"apps/cli/src/renderer/planted.ts",
-		"apps/cli/src/shared/editor-session.ts",
-		"apps/cli/src/main/identity-store.ts",
-	]) {
-		for (const source of [
-			`import { ${name} as candidate } from "@praxity/operations";`,
-			`export { ${name} } from "@praxity/operations";`,
-			`import * as operations from "@praxity/operations"; operations.${name}();`,
-			`import { ${name} } from "../../packages/operations/src/inverse.ts";`,
-		]) {
-			test(`group history ownership refuses ${name} in ${path}: ${source}`, () => {
-				assert.match(checkIdentityWriterImports(path, source).join("\n"), /group|belongs only/u);
-			});
-		}
-	}
-	test(`group history ownership permits named service import of ${name}`, () => {
-		assert.deepEqual(
-			checkIdentityWriterImports(
-				"apps/cli/src/main/operations/operation-service.ts",
-				`import { ${name} } from "@praxity/operations";`,
-			),
-			[],
-		);
-	});
-}
-
-for (const source of [
-	'import * as operations from "@praxity/operations";',
-	'export * from "@praxity/operations";',
-	'const operations = await import("@praxity/operations");',
-	'const operations = await import("@praxity/operations/src/inverse.ts");',
-]) {
-	for (const path of [
-		"apps/cli/src/renderer/planted.ts",
-		"apps/cli/src/main/operations/operation-service.ts",
-	]) {
-		test(`group history ownership refuses whole-module access in ${path}: ${source}`, () => {
-			assert.match(
-				checkIdentityWriterImports(path, source).join("\n"),
-				/import group history capabilities by name/u,
-			);
-		});
-	}
-}
-
-test("group history ownership permits ordinary operations imports", () => {
-	assert.deepEqual(
-		checkIdentityWriterImports(
-			"apps/cli/src/shared/editor-session.ts",
-			'import { applyOperation, type OperationSourceFile } from "@praxity/operations";',
-		),
-		[],
-	);
-});
-
 for (const writer of [
 	"resolveCourseIdentity",
 	"persistCourseIdentity",

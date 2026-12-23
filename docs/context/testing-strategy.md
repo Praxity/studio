@@ -298,7 +298,7 @@ breaks the proof shows up within a day.
 |---|---|
 | `grammar` | Grammar 4 tokenization, tree, reader projection, schema and validation |
 | `content-identity` | Durable identity resolution, snapshots and sidecars |
-| `operations` | Exact source edits, identity mappings and undo, including the 1,000-seed byte gate |
+| `operations` | Exact source edits, identity mappings and inverse edits, including the 1,000-seed byte gate |
 | `shared-blocks` | Block renderers, navigation, grammar adaptation, and logic |
 | `export-pipeline` | HTML generation, package structure, SCORM runtime contracts, and published output |
 | `editor-core` | Themes and accessibility checker |
