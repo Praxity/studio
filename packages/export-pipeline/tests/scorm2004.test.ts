@@ -215,6 +215,17 @@ describe("Scorm2004Runtime", () => {
 			expect(runtime.getInteractions()[0].response).toBe(response);
 		});
 
+		it("reports each selected hotspot as a short identifier", () => {
+			runtime.trackInteraction("map", "spot-a[,]spot-b", true, 100, {
+				assessmentType: "hotspot",
+			});
+			expect(mockAPI.SetValue).toHaveBeenCalledWith("cmi.interactions.0.type", "choice");
+			expect(mockAPI.SetValue).toHaveBeenCalledWith(
+				"cmi.interactions.0.learner_response",
+				"spot_a[,]spot_b",
+			);
+		});
+
 		it("reports matching source and target identifiers in authored order", () => {
 			const options = assessmentReportingOptions(
 				{ assessmentType: "matching", matchingTargets: [3, 1] },

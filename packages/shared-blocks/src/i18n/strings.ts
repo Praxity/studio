@@ -151,6 +151,7 @@ export interface LearnerStrings {
 	tabbedContentSections: string;
 	copyCodeToClipboard: string;
 	codeRegion: string;
+	equationRegion: string;
 	copyLabel: string;
 	copiedToClipboard: string;
 	codeExample: string;
@@ -243,6 +244,7 @@ export interface LearnerStrings {
 	hotspotLabel: string;
 	hotspotSelectionCount: string;
 	hotspotSelectionPrompt: string;
+	hotspotMultipleSelectionPrompt: string;
 	labeledGraphicClickToReveal: string;
 	labeledGraphicSequentialInstruction: string;
 	labeledGraphicProgress: string;
@@ -475,6 +477,7 @@ const en: LearnerStrings = {
 	tabbedContentSections: "Tabbed content sections",
 	copyCodeToClipboard: "Copy code to clipboard",
 	codeRegion: "Code",
+	equationRegion: "Equation",
 	copyLabel: "Copy",
 	copiedToClipboard: "Copied to clipboard",
 	codeExample: "Code example: {title}",
@@ -568,6 +571,7 @@ const en: LearnerStrings = {
 	hotspotLabel: "Hotspot {index}",
 	hotspotSelectionCount: "{selected} of {total} regions selected",
 	hotspotSelectionPrompt: "{total} regions. Select a region.",
+	hotspotMultipleSelectionPrompt: "{total} regions. Select all that apply.",
 	labeledGraphicClickToReveal: "Select the numbered pins to explore",
 	labeledGraphicSequentialInstruction:
 		"Explore the numbered pins in order. Later pins become available after the preceding pin.",
@@ -799,6 +803,7 @@ const fr: LearnerStrings = {
 	tabbedContentSections: "Sections de contenu à onglets",
 	copyCodeToClipboard: "Copier le code dans le presse-papiers",
 	codeRegion: "Code",
+	equationRegion: "Équation",
 	copyLabel: "Copier",
 	copiedToClipboard: "Copié dans le presse-papiers",
 	codeExample: "Exemple de code : {title}",
@@ -892,6 +897,7 @@ const fr: LearnerStrings = {
 	hotspotLabel: "Zone sensible {index}",
 	hotspotSelectionCount: "{selected} zones sélectionnées sur {total}",
 	hotspotSelectionPrompt: "{total} zones. Sélectionnez une zone.",
+	hotspotMultipleSelectionPrompt: "{total} zones. Sélectionnez toutes les zones applicables.",
 	labeledGraphicClickToReveal: "Sélectionnez les épingles numérotées pour explorer",
 	labeledGraphicSequentialInstruction:
 		"Explorez les épingles numérotées dans l'ordre. Les épingles suivantes deviennent disponibles après la précédente.",

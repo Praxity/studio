@@ -986,10 +986,6 @@ export function collectRequiredAssessmentIds(
 			requiredIds.add(id);
 		}
 	}
-	if (purpose === "passingScore" && !requiredIds.size)
-		throw new Error(
-			"A course passing score needs at least one required, automatically scored question. Add one or remove the passing score.",
-		);
 	return [...requiredIds];
 }
 

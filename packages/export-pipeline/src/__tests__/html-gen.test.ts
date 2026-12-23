@@ -13,6 +13,7 @@ import {
 	replayLesson,
 } from "../../../grammar/__tests__/helpers/lesson-fixture.ts";
 import { readLesson } from "../../../grammar/src/read-lesson";
+import { writeRawAttributeBrackets } from "../../../shared-blocks/tests/fixtures/raw-attribute-brackets";
 import { bufferPrivateBlockState } from "../../template/src/hosts/privacy-bootstrap";
 import type { CourseConfig } from "../html-gen";
 import {
@@ -126,9 +127,7 @@ it("self-checks never enter scored assessments or automatic knowledge checks", (
 	dom.window.close();
 	pages[1].blocks.pop();
 	expect(collectRequiredAssessmentIds(pages)).toEqual([]);
-	expect(() => collectRequiredAssessmentIds(pages, "passingScore")).toThrow(
-		"A course passing score needs at least one required, automatically scored question. Add one or remove the passing score.",
-	);
+	expect(collectRequiredAssessmentIds(pages, "passingScore")).toEqual([]);
 });
 
 it.each(["en", "fr", "fr-CA"])(
@@ -407,6 +406,30 @@ function renderPage(configOverrides: Partial<CourseConfig> = {}) {
 		},
 	});
 }
+
+it("keeps the math in note titles and table cells when a title contains `>`", () => {
+	const field = '<span title="a > b" class="praxity-math-inline" data-math-latex="x">x</span>';
+	const restore = writeRawAttributeBrackets();
+	try {
+		const { document } = new JSDOM(
+			renderPage({
+				pages: [
+					{
+						id: "page-1",
+						title: "Page",
+						blocks: [
+							{ id: "note", type: "note", data: { title: field, content: "Body" } },
+							{ id: "table", type: "table", data: { headers: ["Column"], rows: [[field]] } },
+						],
+					},
+				],
+			}),
+		).window;
+		expect(document.querySelectorAll("math")).toHaveLength(2);
+	} finally {
+		restore();
+	}
+});
 
 it("prepares a decorative completion icon and empty status label in graded Pages output", () => {
 	const dom = new JSDOM(

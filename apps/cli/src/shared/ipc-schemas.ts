@@ -7,16 +7,13 @@ export const grammarSourceSchema = z
 	.max(5_000_000, "String must contain at most 5000000 character(s)");
 
 export const projectConfigSchema = z.object({
-	version: z.number().int().positive(),
-	export: z.object({
-		format: z.enum(["scorm-1.2", "scorm-2004", "html"]),
-		completionThreshold: z.number().min(0).max(1),
-		requireKnowledgeChecks: z.boolean().optional(),
-		passingScore: z.number().gt(0).max(1).optional(),
-	}),
-	cloud: z
+	version: z.number().int().positive().optional(),
+	export: z
 		.object({
-			projectId: z.string(),
+			format: z.enum(["scorm-1.2", "scorm-2004", "html"]).optional(),
+			completionThreshold: z.number().min(0).max(1).optional(),
+			requireKnowledgeChecks: z.boolean().optional(),
+			passingScore: z.number().gt(0).max(1).optional(),
 		})
 		.optional(),
 });

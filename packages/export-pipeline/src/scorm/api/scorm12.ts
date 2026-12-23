@@ -350,6 +350,10 @@ export class Scorm12Runtime implements SCORMRuntime {
 		if (!this.suspendData.unreadable && this.session) this.session.pendingCompletion = status;
 	}
 
+	hasUnsavedCompletion(): boolean {
+		return this.session?.completionUnsaved === true;
+	}
+
 	getCompletion(): string {
 		this.ensureInitialized();
 		return this.session?.pendingCompletion ?? this.lmsGetValue("cmi.core.lesson_status");
@@ -426,9 +430,10 @@ export class Scorm12Runtime implements SCORMRuntime {
 	private flushCompletion(): boolean {
 		if (this.suspendData.unreadable) return true;
 		const pending = this.session?.pendingCompletion;
-		if (pending === undefined) return true;
+		if (pending === undefined || !this.session) return true;
+		this.session.completionUnsaved = true;
 		if (!this.lmsSetValue("cmi.core.lesson_status", pending)) return false;
-		if (this.session?.pendingCompletion === pending) delete this.session.pendingCompletion;
+		if (this.session.pendingCompletion === pending) delete this.session.pendingCompletion;
 		return true;
 	}
 

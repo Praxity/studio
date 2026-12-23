@@ -945,7 +945,7 @@ for (const version of ["1.2", "2004"] as const) {
 					expect(runtime.getCompletion()).toBe(
 						passMark && version === "1.2" ? "incomplete" : "completed",
 					);
-					expect(api.calls.some(([name]) => name === commit)).toBe(false);
+					expect(api.calls.some(([name]) => name === commit)).toBe(!passMark);
 					dom.window.document.dispatchEvent(
 						new dom.window.CustomEvent("praxity:assessment-response", {
 							detail: {
