@@ -185,10 +185,6 @@ export async function resolveProjectAsset(root: string, path: string): Promise<s
 	return createProjectAssetAdmission(root).resolve(path);
 }
 
-export async function openProjectAsset(root: string, path: string): Promise<FileHandle> {
-	return createProjectAssetAdmission(root).open(path);
-}
-
 async function inventory(root: string): Promise<string[]> {
 	const admission = createProjectAssetAdmission(root);
 	const assets = join(root, "assets");

@@ -25,11 +25,10 @@ The retired browser editor's controls and author transport are historical in [AD
 - [ ] Every edit preserves bytes outside its requested range, including BOM, CRLF, CR, mixed endings and a missing final newline.
 - [ ] YAML edits retain unrelated comments, flow syntax and line endings; a BOM stays before existing or inserted frontmatter.
 - [ ] Unclosed frontmatter and unapplied edits return a coded refusal with zero writes.
-- [ ] Undo checks its written slices and preserves unrelated edits, aliases and moves between lessons.
 
 - [ ] Inline parses reused within a plan match the final bytes after structural cleanup.
 - [ ] Interleaved plans keep descriptors, snapshot hashes and executable history independent.
-- [ ] Shared move candidates cover both lessons through forward and inverse planning.
+- [ ] Shared move candidates cover both lessons through planning.
 
 ## Caches and the file system
 
@@ -103,10 +102,9 @@ The draft-rendering, commit-refresh and subscription-epoch requirements below de
 - [ ] With no live course record, I4 admits verified ordinary recovery archives and protected first-write rollbacks with no protected original, including writes rolled back after an installation. Unknown, conflicting, protected originals and committed protected installation evidence refuse with zero writes, including a committed first write missing installed markers. Host and conversion guards remain unchanged.
 
 - [ ] Repeated blocks retain their IDs and active status after an unrelated edit in another lesson.
-- [ ] A canvas field opened before another tab's first durable write resolves only through installed I4 correspondence, including captured lesson/page scope. Cover absent and established identity, both save orders, duplicate wording, stale bytes, deleted nodes and revoked evidence. Whole-file revision and expected-text guards still refuse with zero writes.
-- [ ] Retained canvas aliases reserve runtime tokens until session invalidation or close, including deleted fields. Test held and fresh fields after attempted token reuse, real cross-file node forgeries, translated captured sibling IDs after page deletion and collection, and a changed course namespace that preserves durable node IDs followed by another promotion. Plant each surviving guard independently.
+- [ ] A canvas field opened before another tab's first durable write resolves only through installed I4 correspondence. Cover absent and established identity, both save orders, duplicate wording, stale bytes, deleted nodes and revoked evidence. Whole-file revision and expected-text guards still refuse with zero writes.
+- [ ] Retained canvas aliases reserve runtime tokens until session invalidation or close, including deleted fields. Test held and fresh fields after attempted token reuse, real cross-file node forgeries, and a changed course namespace that preserves durable node IDs followed by another promotion. Plant each surviving guard independently.
 - [ ] A canvas request during another tab's launch rebuild may temporarily lose document admission but never revokes held runtime locators. After identical rehosting, another page's first durable write and collection, the held field still saves exact bytes. Fresh source-revision metadata remains available after rehosting.
-- [ ] Identity rebasing preserves current aliases, slugs and unrelated placements during undo.
 - [ ] Scoped identity admission equals full admission under delayed or multi-file watcher batches, case-only renames and `course.yaml` changes, proven by a randomized differential over IDs, readers and slugs.
 - [ ] Retained identity state is invalidated by its owner on every store, inventory or watcher error, and a fixed-size session shows no retained heap growth under forced GC.
 

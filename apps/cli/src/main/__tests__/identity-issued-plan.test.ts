@@ -774,14 +774,7 @@ it("adopts the registry plan exactly once and issues durable readers only after 
 		false,
 	);
 }, 15_000);
-for (const mutation of [
-	"clone",
-	"identity",
-	"after",
-	"evidence",
-	"inventory",
-	"restoration",
-] as const) {
+for (const mutation of ["clone", "identity", "after", "evidence", "inventory"] as const) {
 	it(`refuses an unissued or mutated ${mutation} plan with zero writes`, async () => {
 		const { root, current } = await fixture();
 		let planned = plan(current);
@@ -791,17 +784,7 @@ for (const mutation of [
 		if (mutation === "evidence") planned.evidence[0].inverse = true;
 		const input = options(current, planned);
 		if (mutation === "inventory") input.lessonPaths = ["a.prax"];
-		const restore =
-			mutation === "restoration"
-				? {
-						restore: {
-							identity: current.identity,
-							written: planned.identity,
-							mapping: planned.inverse.mapping,
-						},
-					}
-				: {};
-		await expect(resolveCourseIdentity(root, { ...input, ...restore })).rejects.toThrow();
+		await expect(resolveCourseIdentity(root, input)).rejects.toThrow();
 		expect(await readFile(join(root, "a.prax"), "utf8")).toBe(sources[0]);
 	});
 }

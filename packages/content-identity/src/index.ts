@@ -9,7 +9,6 @@ export {
 } from "./files.ts";
 export { invertIdentityMapping } from "./mappings.ts";
 export { mergeIdentity } from "./merge.ts";
-export { canRestoreIdentityMetadata, restoreIdentityMetadata } from "./metadata.ts";
 export { identityKey } from "./reconcile.ts";
 export {
 	assertDurableCandidate,

@@ -85,12 +85,13 @@ function fixture(a: string, b = "# B\nUnchanged\n") {
 		return r;
 	};
 	const roundtrip = (r: AppliedOperation, before: typeof files, ids: string[]) => {
-		const allocations = serial;
-		const undone = commit(run([], { operation: r }, "applyInverse"));
-		expect(files).toEqual(before);
 		expect(identity.sourceMappings.map((m) => m.id)).toEqual(ids);
-		expect(serial).toBe(allocations);
-		commit(run([], { operation: undone }, "applyInverse"));
+		expect(
+			files.map((f) => ({
+				...f,
+				source: applyEdits(f.source, r.inverse.files.find((e) => e.path === f.path)?.edits ?? []),
+			})),
+		).toEqual(before);
 	};
 	return {
 		target,
@@ -158,7 +159,7 @@ it.each(["tel:+15551234567", "mailto:a@example.org", "#page", "https://example.o
 		expect(f.files[0].source).toBe(`# A\n::: button [Label](${target}) {newTab}\n:::\n`);
 	},
 );
-it("E7 edit a mention's definition in another lesson, two files and one undo", () => {
+it("E7 edit a mention's definition in another lesson, two files and exact inverse edits", () => {
 	const f = fixture("# A\n[**PPE**]{}! [PPE]{}\n", "# B\n[**PPE**]{Old definition}\n");
 	const before = f.files;
 	const ids = f.identity.sourceMappings.map((m) => m.id);
@@ -266,17 +267,6 @@ it("G9 stale token spelling and node fingerprint identify the failing member", (
 		member: b.ref.nodeId,
 	});
 });
-it("G9 undo refuses the complete two-file rename after one occurrence changes", () => {
-	const f = fixture("# A\n[PPE]{}\n", "# B\n[PPE]{Equipment}\n");
-	const r = f.commit(f.run([f.target("[PPE]{}")], { text: "Gear", rename: "all" }));
-	f.commit(f.run([f.target("[Gear]{Equipment}", 0, "b.prax")], { definition: "Changed" }));
-	const before = f.files;
-	expect(f.run([], { operation: r }, "applyInverse")).toMatchObject({
-		ok: false,
-		code: "conflict",
-	});
-	expect(f.files).toBe(before);
-});
 it("rename cannot orphan old mentions or create conflicting definitions", () => {
 	const f = fixture("# A\n[PPE]{Equipment} [PPE]{} [Hat]{Headwear}\n");
 	expect(f.run([f.target("[PPE]{Equipment}")], { text: "Gear", rename: "one" })).toMatchObject({
@@ -322,7 +312,7 @@ it("one mention can join an existing term and edit that term's remote definer", 
 	expect(f.files[0].source).toBe("# A\n[Gear]{} [PPE]{}\n");
 	expect(f.files[1].source).toBe("# B\n[PPE]{Equipment} [Gear]{New protection}\n");
 });
-it("definition accepts contained multiline plain text and exact undo", () => {
+it("definition accepts contained multiline plain text and exact inverse edits", () => {
 	const f = fixture("# A\r\n[**PPE**]{Equipment}\r\n");
 	const before = f.files;
 	const ids = f.identity.sourceMappings.map((m) => m.id);

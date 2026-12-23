@@ -11,8 +11,6 @@ import { blocksToText, optionFeedbackHtml } from "@praxity/shared-blocks/assessm
 import { flattenLogicBlocks } from "@praxity/shared-blocks/logic/flatten-blocks";
 import { sanitizeHtml } from "@praxity/shared-blocks/sanitize";
 import type { AssessmentBlockData, ChoiceResponse } from "@praxity/shared-blocks/types";
-import { selectCanvasPage } from "../../shared/canvas-page-selection";
-import type { CanvasPageScope } from "../../shared/editor-session";
 import { type ResolvedCourseIdentity, resolveReadIdentityId } from "../identity-store";
 
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -140,34 +138,6 @@ export function canvasTextBindings(current: ResolvedCourseIdentity) {
 	});
 }
 
-export function canvasPageAdmission(
-	current: ResolvedCourseIdentity,
-	fields: readonly CanvasPageScope[],
-	captured: CanvasPageScope,
-) {
-	const scope = {
-		...captured,
-		lessonId: resolveReadIdentityId(current, captured.lessonId),
-		pageId: resolveReadIdentityId(current, captured.pageId),
-		pageIds: captured.pageIds?.map((id) => resolveReadIdentityId(current, id)),
-	};
-	const selected =
-		selectCanvasPage(
-			fields.filter((field) => field.lessonId === scope.lessonId),
-			scope,
-		)?.pageIndex ?? 0;
-	return (field: CanvasPageScope) =>
-		field.lessonId === scope.lessonId && (scope.allLessonPages || field.pageIndex === selected);
-}
-
-export function canvasTextSnapshotFields(current: ResolvedCourseIdentity, scope?: CanvasPageScope) {
-	const fields = canvasTextBindings(current);
-	const admits = scope ? canvasPageAdmission(current, fields, scope) : () => true;
-	return fields
-		.filter(admits)
-		.map(({ node: _node, role: _role, target: _target, ...field }) => field);
-}
-
 export function admitCanvasText(
 	current: ResolvedCourseIdentity,
 	input: {
@@ -180,7 +150,6 @@ export function admitCanvasText(
 		field: string;
 		text: string;
 	},
-	scope?: CanvasPageScope,
 ): OperationRequest | OperationRefusal {
 	const refuse = (code: OperationRefusal["code"]): OperationRefusal => ({
 		ok: false,
@@ -193,7 +162,6 @@ export function admitCanvasText(
 	const matches = fields.filter((field) => field.file === input.file && field.nodeId === nodeId);
 	const binding = matches[0];
 	if (!binding || matches.length !== 1) return refuse(matches.length ? "ambiguous" : "orphaned");
-	if (scope && !canvasPageAdmission(current, fields, scope)(binding)) return refuse("not-allowed");
 	const lesson = current.lessons.get(binding.file);
 	if (!lesson || input.field !== binding.field) return refuse("not-allowed");
 	if (binding.baseRevision !== input.baseRevision || binding.text !== input.expectedText)

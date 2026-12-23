@@ -10,7 +10,6 @@ import {
 	assertLegacyIdentitySnapshot,
 	type CanonicalDescriptor,
 	type CourseIdentity,
-	canRestoreIdentityMetadata,
 	committedIdentityView,
 	createIdentityReadSession,
 	createIdentityResolver,
@@ -34,7 +33,6 @@ import {
 	parseLessonHead,
 	type ResolveIdentityInput,
 	resolveIdentity,
-	restoreIdentityMetadata,
 	serializeIdentity,
 } from "@praxity/content-identity";
 import { parseFrontmatter } from "@praxity/grammar";
@@ -362,11 +360,6 @@ export interface ResolveCourseIdentityOptions {
 	operations?: readonly IdentityOperation[];
 	operationBase?: ResolvedCourseIdentity;
 	operationPlan?: AppliedOperation;
-	restore?: {
-		identity: IdentityResolution;
-		written: IdentityResolution;
-		mapping: readonly IdentityMapping[];
-	};
 	expectedCourseId?: string;
 	established?: boolean;
 	slugRenames?: Readonly<Record<string, string>>;
@@ -2008,7 +2001,6 @@ async function resolveAdmittedCourseIdentity(
 				!options.operations?.length &&
 				!options.operationBase &&
 				!options.operationPlan &&
-				!options.restore &&
 				!options.removedPaths?.length &&
 				!options.approvedConversion &&
 				!options.slugRenames;
@@ -2192,7 +2184,6 @@ async function resolveAdmittedCourseIdentity(
 							after: operationParsed.map(({ path, source }) => ({ path, source })),
 							operations: options.operations ?? [],
 							readerRoles: true,
-							...(options.restore ? { restore: options.restore } : {}),
 						})
 					: undefined;
 			const readResolution = readSession?.resolve(input);
@@ -2205,7 +2196,7 @@ async function resolveAdmittedCourseIdentity(
 					...input,
 					parsedDocuments: parsed.map(({ path, read }) => ({ path, tree: read.tree })),
 				});
-			let identity =
+			const identity =
 				readResolution?.candidate ??
 				adopted?.identity ??
 				(committed
@@ -2213,26 +2204,6 @@ async function resolveAdmittedCourseIdentity(
 					: retained?.resolver
 						? retained.resolver.resolve(input.parsedDocuments)
 						: (resolver?.initial ?? resolveIdentity(input, dependencies)));
-			if (options.restore && !options.operationPlan) {
-				if (!base || !options.operations?.every((operation) => operation.inverse))
-					throw new Error("Identity: metadata restoration requires a guarded inverse");
-				if (
-					!canRestoreIdentityMetadata(
-						base.identity,
-						options.restore.identity,
-						options.restore.written,
-						options.restore.mapping,
-					)
-				)
-					throw new ProjectFileConflictError("Identity: inverse metadata changed");
-				identity = restoreIdentityMetadata(
-					identity,
-					options.restore.identity,
-					options.restore.written,
-					options.restore.mapping,
-					dependencies,
-				);
-			}
 			const preservedRecords: LoadedIdentityStore["snapshotRecords"] = new Map();
 			for (const file of preservedLessons) {
 				const candidateHead = identity.heads.find((head) => head.path === file);

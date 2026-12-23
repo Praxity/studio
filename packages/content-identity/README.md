@@ -370,17 +370,13 @@ inverse and guards, then calls resolution with `inverse:true`, the inverse map,
 result placements and the current revisions. A pending newly allocated entity
 retires on undo; a pending continuing entity keeps its prior ID. An unplaced
 durable donor returns to pending without reviving discarded provisional IDs.
-Source edit guards and durable undo belong to the
-operation service, outside this package.
+Source edit guards belong to the operations package. No host currently applies
+an inverse to a saved course.
 Resolution supplies prior pending IDs to `invertIdentityMapping` so undo restores
 pre-existing ambiguity, including donors absent from source. Without that prior
 status, a continuing pending mapping undoes to `kept`, as for a newly invalid draft.
 
 Page resolution assigns unique slugs through content-model's shared formatter.
 Existing slugs remain stable; a changed title adds an alias. New pages and aliases
-reserve every prior page URL, including retired records. `restoreIdentityMetadata`
-compares the prior and written resolutions and restores only changed metadata
-fields after an inverse. `canRestoreIdentityMetadata` guards those same fields
-against the current resolution. Unchanged metadata keeps its current values;
-the new parse supplies current spans and ownership. Cut resumes invert to cut;
+reserve every prior page URL, including retired records. Cut resumes invert to cut;
 undo of retirement from an existing cut also restores cut status.

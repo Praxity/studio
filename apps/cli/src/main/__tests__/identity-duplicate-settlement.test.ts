@@ -597,85 +597,61 @@ it.each([false, true])(
 describe.each(["deleteBlocks", "editSource"])("donor settlement through %s", (operation) => {
 	const templates: string[] = [];
 	let template: Awaited<ReturnType<typeof fixture>>;
+	let root: string;
+	let discarded: string[];
 	beforeAll(async () => {
 		template = await fixture(templates);
 		const opened = await createStudioProjectSession(template.root);
 		await opened.close();
+		root = await mkdtemp(join(tmpdir(), "identity-duplicate-operation-"));
+		templates.push(root);
+		await cp(template.root, root, { recursive: true });
+		const session = new CourseIdentitySession(root);
+		const current = await resolveCourseIdentity(root, {
+			lessonPaths: ["one.prax"],
+			identitySession: session,
+		});
+		discarded = Object.entries(await nodes(root))
+			.filter(
+				([id, node]) =>
+					node.status === "pending" && !isDurableIdentity(id, node, current.activeHistoryIds),
+			)
+			.map(([id]) => id);
+		expect(discarded).toHaveLength(2);
+		const copy = current.identity.sourceMappings.find((m) => m.path.join() === "0,2");
+		if (!copy) throw new Error("Missing stored copy target");
+		const changed = await new OperationService(root, session).apply({
+			transactionId: randomUUID(),
+			operation,
+			files: [{ path: "one.prax", baseRevision: digest(duplicate) }],
+			targets: [
+				{
+					file: "one.prax",
+					ref: { kind: "node", nodeId: copy.id, path: copy.path, fingerprint: copy.fingerprint },
+					expectedText: duplicate.slice(copy.span.start, copy.span.end),
+				},
+			],
+			args: operation === "editSource" ? { text: "Distinct copy.\n" } : {},
+		});
+		expect(changed).toMatchObject({ ok: true });
 	});
 	afterAll(async () => {
 		await Promise.all(templates.map((path) => rm(path, { recursive: true, force: true })));
 	});
-	describe.each([false, true])("replay history=%s", (replay) => {
-		let root: string;
-		let discarded: string[];
-		let service: OperationService;
-		let historyId: string;
-		let settledSource: string;
-		beforeAll(async () => {
-			root = await mkdtemp(join(tmpdir(), "identity-duplicate-operation-"));
-			templates.push(root);
-			await cp(template.root, root, { recursive: true });
-			const session = new CourseIdentitySession(root);
-			const current = await resolveCourseIdentity(root, {
-				lessonPaths: ["one.prax"],
-				identitySession: session,
-			});
-			discarded = Object.entries(await nodes(root))
-				.filter(
-					([id, node]) =>
-						node.status === "pending" && !isDurableIdentity(id, node, current.activeHistoryIds),
-				)
-				.map(([id]) => id);
-			expect(discarded).toHaveLength(2);
-			const copy = current.identity.sourceMappings.find((m) => m.path.join() === "0,2");
-			if (!copy) throw new Error("Missing stored copy target");
-			service = new OperationService(root, session);
-			const changed = await service.apply({
-				transactionId: randomUUID(),
-				operation,
-				files: [{ path: "one.prax", baseRevision: digest(duplicate) }],
-				targets: [
-					{
-						file: "one.prax",
-						ref: { kind: "node", nodeId: copy.id, path: copy.path, fingerprint: copy.fingerprint },
-						expectedText: duplicate.slice(copy.span.start, copy.span.end),
-					},
-				],
-				args: operation === "editSource" ? { text: "Distinct copy.\n" } : {},
-			});
-			expect(changed).toMatchObject({ ok: true });
-			if (!changed.ok) throw new Error("Operation refused");
-			historyId = changed.historyId;
-			settledSource = await readFile(join(root, "one.prax"), "utf8");
-		});
-		it("preserves the donor through init", async () => {
-			const { donor } = template;
-			const assertState = async (status: "active" | "pending") => {
-				const stored = await nodes(root);
-				const admitted = await resolveCourseIdentity(root, { lessonPaths: ["one.prax"] });
-				expect(stored[donor].status).toBe(status);
-				expect(discarded.map((id) => stored[id].status)).toEqual(["retired", "retired"]);
-				expect(
-					discarded.map((id) => isDurableIdentity(id, stored[id], admitted.activeHistoryIds)),
-				).toEqual([false, false]);
-			};
-			await assertState("active");
-			for (const direction of replay ? (["undo", "redo"] as const) : []) {
-				expect(
-					await service.historyApply({
-						transactionId: randomUUID(),
-						historyId,
-						direction,
-					}),
-				).toMatchObject({ ok: true });
-				await assertState(direction === "undo" ? "pending" : "active");
-				expect(await readFile(join(root, "one.prax"), "utf8")).toBe(
-					direction === "undo" ? duplicate : settledSource,
-				);
-			}
-			expect((await init(root)).exitCode).toBe(0);
-			await assertState("active");
-		});
+	it("preserves the donor through init", async () => {
+		const { donor } = template;
+		const assertState = async () => {
+			const stored = await nodes(root);
+			const admitted = await resolveCourseIdentity(root, { lessonPaths: ["one.prax"] });
+			expect(stored[donor].status).toBe("active");
+			expect(discarded.map((id) => stored[id].status)).toEqual(["retired", "retired"]);
+			expect(
+				discarded.map((id) => isDurableIdentity(id, stored[id], admitted.activeHistoryIds)),
+			).toEqual([false, false]);
+		};
+		await assertState();
+		expect((await init(root)).exitCode).toBe(0);
+		await assertState();
 	});
 });
 

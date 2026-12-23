@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
 import { afterEach, expect, it } from "vitest";
 import { buildCourseExportInput } from "../export/build-export-input-from-project";
-import { CourseIdentitySession } from "../identity-store";
+import { CourseIdentitySession, identitySourceError } from "../identity-store";
 import { resolveLessonSources, resolveLessonSourcesForWrite } from "../lesson-source";
-import { canvasTextSnapshotFields } from "../operations/canvas-text-bindings";
+import { canvasTextBindings } from "../operations/canvas-text-bindings";
 import { OperationService } from "../operations/operation-service";
 
 const roots: string[] = [];
@@ -14,7 +14,7 @@ afterEach(async () => {
 	for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
 });
 
-it("admits the repro lesson's text fields with the compiler's transient lesson and page scope", async () => {
+it("admits the repro lesson's text fields with the compiler's transient lesson identity", async () => {
 	const root = await mkdtemp(join(tmpdir(), "canvas-source-error-"));
 	roots.push(root);
 	const source = await readFile(
@@ -40,12 +40,11 @@ it("admits the repro lesson's text fields with the compiler's transient lesson a
 	});
 	const page = splitBlocksIntoPages(input.blocks, "Example")[0];
 	if (!page.lessonId) throw new Error("Missing compiled lesson identity");
-	const scope = { lessonId: page.lessonId, pageId: page.id, pageIndex: 0 };
 	await resolveLessonSourcesForWrite(root, {}, { identitySession });
 	const current = await resolveLessonSources(root, {}, { identitySession });
 	expect(current.transientIds).toBe(true);
-	expect(input.lessonFiles?.[scope.lessonId]).toBe("lesson.prax");
-	expect(current.identity.snapshots[0].lessonId).toBe(scope.lessonId);
+	expect(input.lessonFiles?.[page.lessonId]).toBe("lesson.prax");
+	expect(current.identity.snapshots[0].lessonId).toBe(page.lessonId);
 	expect(
 		current.lessons
 			.get("lesson.prax")
@@ -54,67 +53,28 @@ it("admits the repro lesson's text fields with the compiler's transient lesson a
 		["grammar.v4.detached-option-feedback", 23, 1],
 		["grammar.v4.detached-option-feedback", 24, 1],
 	]);
-	expect(canvasTextSnapshotFields(current)).toHaveLength(14);
-	expect(canvasTextSnapshotFields(current, scope)).toHaveLength(14);
-	expect(
-		canvasTextSnapshotFields(current, {
-			...scope,
-			file: "lesson.prax",
-			lessonId: "rt-00000000000000000000000000000000",
-		}),
-	).toEqual([]);
+	const fields = canvasTextBindings(current);
+	expect(fields).toHaveLength(14);
+	expect(identitySourceError(current)).toMatchObject({ file: "lesson.prax", line: 23 });
 	const service = new OperationService(root, identitySession);
-	const refused = await service.canvasTextSnapshot(scope);
-	expect(refused.fields).toEqual([]);
-	expect(refused.sourceError).toEqual({
-		file: "lesson.prax",
-		line: 23,
-		column: 1,
-		code: "detached-feedback",
-	});
-	const field = canvasTextSnapshotFields(current)[0];
+	const field = fields[0];
 	expect(
-		await service.canvasTextApply(
-			{
-				transactionId: "12345678-1234-4234-8234-123456789abc",
-				operation: "setText",
-				file: field.file,
-				nodeId: field.nodeId,
-				baseRevision: field.baseRevision,
-				expectedText: field.text,
-				field: field.field,
-				text: "Revised intro.",
-			},
-			scope,
-		),
+		await service.canvasTextApply({
+			transactionId: "12345678-1234-4234-8234-123456789abc",
+			operation: "setText",
+			file: field.file,
+			nodeId: field.nodeId,
+			baseRevision: field.baseRevision,
+			expectedText: field.text,
+			field: field.field,
+			text: "Revised intro.",
+		}),
 	).toMatchObject({ ok: false, code: "source-invalid" });
 	const repaired = source.replace(/^(correct:.*|incorrect:.*)\r?\n/gmu, "");
 	await writeFile(join(root, "lesson.prax"), repaired);
-	const recovered = await service.canvasTextSnapshot(scope);
-	expect(recovered.sourceError).toBeUndefined();
-	expect(recovered.fields.map((field) => field.text)).toContain("Page d-c1.prax");
-	expect(recovered.fields.every((field) => field.file === "lesson.prax")).toBe(true);
-});
-
-it("leaves practice admission to its existing course-wide build refusal", async () => {
-	const root = await mkdtemp(join(tmpdir(), "canvas-practice-snapshot-"));
-	roots.push(root);
-	await writeFile(join(root, "course.yaml"), "title: Example\nlessons: [lesson.prax]\n");
-	await writeFile(
-		join(root, "lesson.prax"),
-		"# Practice\n\n::: choice Question {private required}\n(x) A\n( ) B\n:::\n",
-	);
-	const identitySession = new CourseIdentitySession(root);
-	const current = await resolveLessonSources(root, {}, { identitySession });
-	const page = current.lessons.get("lesson.prax")?.pages[0];
-	if (!page) throw new Error("Missing practice page");
-	expect(current.lessons.get("lesson.prax")?.hasErrors).toBe(true);
-	const snapshot = await new OperationService(root, identitySession).canvasTextSnapshot({
-		lessonId: current.identity.snapshots[0].lessonId,
-		pageId: page.id,
-		pageIndex: 0,
-	});
-	expect(snapshot.sourceError).toBeUndefined();
+	const recovered = await resolveLessonSources(root, {}, { identitySession });
+	expect(identitySourceError(recovered)).toBeUndefined();
+	expect(canvasTextBindings(recovered).map((field) => field.text)).toContain("Page d-c1.prax");
 });
 
 it("returns only the source location for other source errors", async () => {
@@ -127,19 +87,7 @@ it("returns only the source location for other source errors", async () => {
 	);
 	const identitySession = new CourseIdentitySession(root);
 	const current = await resolveLessonSources(root, {}, { identitySession });
-	const page = current.lessons.get("lesson.prax")?.pages[0];
-	if (!page) throw new Error("Missing page");
-	const snapshot = await new OperationService(root, identitySession).canvasTextSnapshot({
-		lessonId: current.identity.snapshots[0].lessonId,
-		pageId: page.id,
-		pageIndex: 0,
-	});
-	expect(snapshot.fields).toEqual([]);
-	expect(snapshot.sourceError).toEqual({
-		file: "lesson.prax",
-		line: 3,
-		column: 1,
-		code: "source-error",
-	});
-	expect(JSON.stringify(snapshot)).not.toMatch(/unknown-secret-type|Hidden|grammar\.v4/);
+	const error = identitySourceError(current);
+	expect(error).toMatchObject({ file: "lesson.prax", line: 3 });
+	expect(String(error)).not.toMatch(/unknown-secret-type|Hidden|grammar\.v4/);
 });

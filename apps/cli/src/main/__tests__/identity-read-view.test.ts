@@ -5,10 +5,12 @@ import { join } from "node:path";
 import { compilePage, createCourseContext } from "@praxity/export-pipeline";
 import { applyOperation } from "@praxity/operations";
 import { afterEach, expect, it, vi } from "vitest";
+import { canvasTextFields } from "../../test-utils/canvas-text-fields";
 import { inspectProjectV1 } from "../export/inspect-project-v1";
 import {
 	assertIdentityExportable,
 	CourseIdentitySession,
+	identitySourceError,
 	persistCourseIdentity,
 	readCourseIdentity,
 	resolveCourseIdentity,
@@ -270,14 +272,11 @@ it.each([false, true])(
 		}
 		const identitySession = new CourseIdentitySession(root);
 		const service = new OperationService(root, identitySession);
-		const captured = await service.canvasTextSnapshot();
-		const original = captured.fields.filter((field) => field.file === "broken.prax");
-		const scope = { ...original[0], pageIndex: 0 };
+		const captured = await canvasTextFields(root, identitySession);
+		const original = captured.filter((field) => field.file === "broken.prax");
 		let current = captured;
 		for (const text of ["Changed body.", "Changed again."]) {
-			const field = current.fields.find(
-				(field) => field.file === "valid.prax" && field.kind === "body",
-			);
+			const field = current.find((field) => field.file === "valid.prax" && field.kind === "body");
 			if (!field) throw new Error("Missing valid paragraph");
 			expect(
 				await service.canvasTextApply({
@@ -291,15 +290,21 @@ it.each([false, true])(
 					text,
 				}),
 			).toMatchObject({ ok: true });
-			current = await service.canvasTextSnapshot();
-			expect(current.fields.filter((field) => field.file === "broken.prax")).toEqual(original);
-			expect((await service.canvasTextSnapshot(scope)).sourceError?.code).toBe("detached-feedback");
+			current = await canvasTextFields(root, identitySession);
+			expect(current.filter((field) => field.file === "broken.prax")).toEqual(original);
+			expect(
+				identitySourceError(await resolveLessonSources(root, {}, { identitySession })),
+			).toMatchObject({ file: "broken.prax" });
 		}
 		await writeFile(join(root, "broken.prax"), broken.replace("correct: Feedback\n", ""));
-		const repaired = await service.canvasTextSnapshot(scope);
-		expect(repaired.lessonMissing).toBe(false);
-		expect(repaired.sourceError).toBeUndefined();
-		expect(repaired.fields).toHaveLength(4);
+		expect(
+			identitySourceError(await resolveLessonSources(root, {}, { identitySession })),
+		).toBeUndefined();
+		expect(
+			(await canvasTextFields(root, identitySession)).filter(
+				(field) => field.file === "broken.prax",
+			),
+		).toHaveLength(4);
 		expect(await readFile(join(root, "valid.prax"), "utf8")).toBe("# Valid\n\nChanged again.\n");
 	},
 );
