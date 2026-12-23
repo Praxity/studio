@@ -72,14 +72,3 @@ export function readScormEntry(discovered: DiscoveredScormApi): string | null {
 		return null;
 	}
 }
-
-export function resolveScormResumeTarget(
-	bookmark: string | null,
-	currentSlug: string,
-	availableSlugs: readonly string[],
-): string | null {
-	if (!bookmark || bookmark === currentSlug || !availableSlugs.includes(bookmark)) {
-		return null;
-	}
-	return bookmark;
-}

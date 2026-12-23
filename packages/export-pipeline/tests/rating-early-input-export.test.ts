@@ -73,7 +73,7 @@ describe.each([false, true])("rating-only export (deck=%s)", (deck) => {
 		},
 	);
 
-	test("Electron preview starts and packages capture before the host", async () => {
+	test("Studio preview starts and packages capture before the host", async () => {
 		const artifact = await compileCourse({
 			id: "rating-preview",
 			title: "Rating",
@@ -94,7 +94,7 @@ describe.each([false, true])("rating-only export (deck=%s)", (deck) => {
 			],
 		});
 		try {
-			const preview = await deployCourse(artifact, { format: "electron-preview" });
+			const preview = await deployCourse(artifact, { format: "standalone" });
 			try {
 				let ratings = 0;
 				for (const file of preview.manifest.files.filter((file) => file.path.endsWith(".html"))) {

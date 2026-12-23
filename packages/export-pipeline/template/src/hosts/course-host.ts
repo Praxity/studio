@@ -3,13 +3,13 @@ import {
 	createChoiceDependencyView,
 } from "@praxity/shared-blocks/choice-learner-state";
 import type { AdmittedChoiceStateFacts } from "@praxity/shared-blocks/choice-state-facts";
-import { isSmallPreviewDocument } from "@praxity/shared-blocks/course-preview-protocol";
 import type { LearnerBlockResponseTruncated } from "@praxity/shared-blocks/learner-block-response";
 import {
 	type LearnerBlockStateRuntime,
 	withLearnerStateAuthority,
 } from "@praxity/shared-blocks/learner-block-state";
 import { selfCheckEpochTicket } from "@praxity/shared-blocks/self-check-consumers";
+import { isSmallPreviewDocument } from "@praxity/shared-blocks/small-preview-document";
 import { isAbsoluteIri } from "../../../src/scorm/activity-id";
 import { getSessionState, readSessionState } from "../../../src/scorm/api/session";
 import type { XapiConfig } from "../../../src/scorm/api/xapi";
@@ -29,7 +29,7 @@ export { readCourseHostConfig } from "./course-config";
 import { isRecord, readJsonElement } from "./host-json";
 import { createPrivateBlockStateRuntime } from "./private-block-state";
 
-export type CourseHostFormat = "electron-preview" | "standalone" | "scorm12" | "scorm2004" | "xapi";
+export type CourseHostFormat = "standalone" | "scorm12" | "scorm2004" | "xapi";
 
 export interface CourseHostConfig extends Partial<AdmittedChoiceStateFacts> {
 	version: 1;
@@ -55,14 +55,12 @@ export interface CourseHostConfig extends Partial<AdmittedChoiceStateFacts> {
 
 export interface CourseDeploymentConfig {
 	format: CourseHostFormat;
-	revision?: string;
 	xapiConfig?: XapiConfig;
 	courseActivityId?: string;
 }
 
 export interface CourseHostAdapter {
 	format: CourseHostFormat;
-	deviceStateRuntime?: SCORMRuntime;
 	readDeploymentConfig?: (doc: Document) => CourseDeploymentConfig | null;
 	createRuntime: (
 		page: CourseHostConfig,
@@ -256,7 +254,7 @@ export function initializeCourseHost(
 			hostWindow.__praxityRuntime = runtime;
 			const requestedProvider = (
 				hostView.__praxityPrivacyBootstrap ?? createPrivateBlockStateRuntime
-			)(runtime, page, hostView, adapter.deviceStateRuntime, adapter.format);
+			)(runtime, page, hostView, adapter.format);
 			if (!discovered()) {
 				preparing = false;
 				return;
@@ -535,11 +533,6 @@ function installScormLifecycle(
 export function readBasicCourseDeploymentConfig(doc: Document): CourseDeploymentConfig | null {
 	const value = readJsonElement(doc, "praxity-deployment-config");
 	if (!value) return null;
-	if (value.format === "electron-preview") {
-		return isSha256(value.revision)
-			? { format: "electron-preview", revision: value.revision }
-			: null;
-	}
 	if (value.format === "standalone" || value.format === "scorm12" || value.format === "scorm2004") {
 		return { format: value.format };
 	}
@@ -657,7 +650,7 @@ function handleCourseResume(
 	return "redirect";
 }
 
-export function resolveBookmarkSlug(
+function resolveBookmarkSlug(
 	bookmark: string | null,
 	pageIdMap: Record<string, string>,
 ): string | null {
@@ -699,8 +692,4 @@ function readXapiConfig(value: unknown): XapiConfig | null {
 		...(value.activityBase ? { activityBase: value.activityBase } : {}),
 		...(actor ? { actor: { name: actor.name as string, mbox: actor.mbox as string } } : {}),
 	};
-}
-
-function isSha256(value: unknown): value is string {
-	return typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 }

@@ -1,11 +1,10 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { createLearnerState } from "@praxity/shared-blocks/learner-state";
 import AdmZip from "adm-zip";
 import { runPraxityCli } from "../../../../apps/cli/src/main/cli";
 import { persistFixtureIdentity } from "../../../../apps/cli/src/test-utils/identity-fixture";
@@ -61,46 +60,6 @@ test.beforeAll(async () => {
 					join(folder, target),
 				);
 			}
-			const preview = await deployCourse(artifact, { format: "electron-preview" });
-			try {
-				entries[`preview-${locale}`] = `preview-${locale}/${artifact.manifest.pages[0].slug}.html`;
-				for (const file of preview.manifest.files) {
-					const chunks: Buffer[] = [];
-					for await (const chunk of await preview.openFile(file.path))
-						chunks.push(Buffer.from(chunk));
-					const target = join(folder, `preview-${locale}`, file.path);
-					await mkdir(dirname(target), { recursive: true });
-					await writeFile(target, Buffer.concat(chunks));
-				}
-				const identity = {
-					channel: "self_check_release_preview_channel",
-					courseId: artifact.manifest.courseId,
-					revision: artifact.manifest.revision,
-					pageId: artifact.manifest.pages[0].id,
-				};
-				const initial = JSON.stringify(
-					createLearnerState({ courseId: identity.courseId, attemptId: "studio-preview" }),
-				);
-				await writeFile(
-					join(folder, `preview-${locale}.html`),
-					`<!doctype html><html lang="${locale}"><title>Preview host fixture</title><body><button id="before">Before preview</button><iframe name="learner" title="Course preview" style="width:100%;height:95vh"></iframe><button id="after">After preview</button><script>
-				const identity = ${JSON.stringify(identity)}, frame = document.querySelector('iframe');
-				frame.onload = () => {
-					const channel = new MessageChannel();
-					channel.port1.onmessage = ({data}) => {
-						if (data.event === 'connected') channel.port1.postMessage({...identity,source:'praxity-studio',version:1,action:'restore',state:sessionStorage.getItem(identity.courseId) || ${JSON.stringify(initial)},writable:true});
-						if (data.event === 'persist') sessionStorage.setItem(identity.courseId,data.state);
-						if (data.event === 'focus-boundary') document.getElementById(data.direction === 'forward' ? 'after' : 'before').focus();
-					};
-					frame.contentWindow.postMessage({...identity,source:'praxity-studio',version:1,action:'connect'},location.origin,[channel.port2]);
-				};
-				frame.src = ${JSON.stringify(entries[`preview-${locale}`])} + '?praxity-channel=' + identity.channel + '&praxity-parent-origin=' + encodeURIComponent(location.origin);
-				</script></body></html>`,
-				);
-				entries[`preview-${locale}`] = `preview-${locale}.html`;
-			} finally {
-				await preview.dispose();
-			}
 		} finally {
 			await artifact.dispose();
 		}
@@ -138,8 +97,7 @@ test.afterAll(async () => {
 	if (folder) await rm(folder, { recursive: true });
 });
 
-const learner = (page: Page) => page.frame({ name: "learner" }) ?? page;
-const activity = (page: Page) => learner(page).locator("[data-self-check]");
+const activity = (page: Page) => page.locator("[data-self-check]");
 const action = (root: Locator, name: string) => root.locator(`[data-self-check-action="${name}"]`);
 async function tabTo(page: Page, target: Locator, key = "Tab") {
 	if (await target.evaluate((node) => node === document.activeElement && document.hasFocus()))
@@ -186,7 +144,7 @@ async function compare(page: Page, locale: "en" | "fr") {
 	);
 	for (const hint of expected.hints)
 		await expect(root.getByText(hint, { exact: true })).toBeVisible();
-	await expect(learner(page).locator('[data-block-type="selfCheck"]')).toHaveAttribute(
+	await expect(page.locator('[data-block-type="selfCheck"]')).toHaveAttribute(
 		"data-completed",
 		"true",
 	);
@@ -211,17 +169,13 @@ async function reflows(page: Page) {
 	}
 }
 async function axe(page: Page) {
-	await waitForSettledStyles(learner(page));
-	const builder = new AxeBuilder({ page });
-	const result = await builder
-		.include(page.frame({ name: "learner" }) ? ["iframe", "html"] : "html")
-		.analyze();
+	await waitForSettledStyles(page);
+	const result = await new AxeBuilder({ page }).include("html").analyze();
 	expect(result.violations).toEqual([]);
 }
 
 for (const locale of ["en", "fr"] as const) {
 	for (const format of [
-		"preview",
 		"html",
 		"scorm12",
 		"scorm2004",
@@ -286,7 +240,7 @@ for (const locale of ["en", "fr"] as const) {
 				...releaseExpected[locale].labels,
 				...releaseExpected[locale].hints,
 			])
-				expect(await learner(page).content()).not.toContain(text);
+				expect(await page.content()).not.toContain(text);
 			await compare(page, locale);
 			await privateInLms();
 			await tabTo(page, activity(page).locator("textarea"), "Shift+Tab");
@@ -296,10 +250,6 @@ for (const locale of ["en", "fr"] as const) {
 				releaseExpected[locale].answer,
 			);
 			await privateInLms();
-			if (format === "preview")
-				await expect
-					.poll(() => page.evaluate(() => Object.values(sessionStorage).join("\n")))
-					.toContain("Revised answer");
 			await page.reload();
 			await expect(activity(page).locator("textarea")).toHaveValue(
 				"Revised answer\n<script>literal</script> & final",
@@ -307,7 +257,7 @@ for (const locale of ["en", "fr"] as const) {
 			await expect(activity(page).locator("[data-self-check-comparison] ol li")).toHaveCount(3);
 			await expect(activity(page).getByRole("status")).toHaveText("");
 			await privateInLms();
-			await learner(page).evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+			await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
 			await page.emulateMedia({ media: "print" });
 			await expect(activity(page).locator("[data-self-check-print-answer]")).toHaveText(
 				"Revised answer\n<script>literal</script> & final",
@@ -316,14 +266,14 @@ for (const locale of ["en", "fr"] as const) {
 				activity(page).locator("button:visible, input:visible, textarea:visible"),
 			).toHaveCount(0);
 			await page.emulateMedia({ media: "screen" });
-			await learner(page).evaluate(() => window.dispatchEvent(new Event("afterprint")));
+			await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
 			await tabTo(page, action(activity(page), "start-over"));
 			await page.keyboard.press("Enter");
 			await expect(activity(page).locator("textarea")).toBeFocused();
 			await expect(activity(page).locator("textarea")).toHaveValue("");
 			await expect(activity(page).locator("[data-self-check-comparison]")).toBeEmpty();
 			await privateInLms();
-			await expect(learner(page).locator('[data-block-type="selfCheck"]')).not.toHaveAttribute(
+			await expect(page.locator('[data-block-type="selfCheck"]')).not.toHaveAttribute(
 				"data-completed",
 				"true",
 			);

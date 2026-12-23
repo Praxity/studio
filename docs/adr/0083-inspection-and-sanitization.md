@@ -6,27 +6,9 @@ Accepted. Records existing behavior, except `escapeAttributeBrackets`, which was
 
 ## Context
 
-The course preview frame and sanitized learner HTML have different admission rules.
+Sanitized learner HTML and write-distractors prompts have different admission rules.
 
 ## Decision
-
-### `packages/shared-blocks/src/course-preview-frame.ts`
-
-- `frameEdgeFocus`: The host asks for an edge whenever Tab enters the frame. A stop the browser
-  chose for this entry stays. WebKit chooses none when Tab skips links: it focuses the document
-  instead.
-
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified. `packages/shared-blocks/src/__tests__/course-preview-frame.test.ts`,
-  "focuses a frame edge only when the entry left no element focused", models the recovery rule
-  rather than reproducing WebKit keyboard entry.
-
-### `packages/shared-blocks/src/course-preview-diagnostics.ts`
-
-- `PreviewCompileDiagnostic`: Keep author source metadata in this type-only extension of the frame
-  transport. Putting it in course-preview-protocol.ts changes the learner runtime's parsed
-  declarations and bundled bytes. The protocol's corresponding type-only import must preserve that
-  separation.
 
 ### `packages/shared-blocks/src/sanitize.ts`
 

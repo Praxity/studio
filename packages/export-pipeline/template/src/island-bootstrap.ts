@@ -1,5 +1,5 @@
-import { isSmallPreviewDocument } from "@praxity/shared-blocks/course-preview-protocol";
 import { installEntranceMotionGlobal } from "@praxity/shared-blocks/motion";
+import { isSmallPreviewDocument } from "@praxity/shared-blocks/small-preview-document";
 import { islandNamesForPreview, loadBrowserModule } from "./island-loader";
 import type {} from "./islands/island-highlight";
 import type {} from "./islands/island-logic";

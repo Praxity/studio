@@ -70,7 +70,6 @@ it("keeps AssessmentBlock's client directive as the first statement", async () =
 const tempDirs: string[] = [];
 const TEST_HOST_FILES = {
 	standalone: "host-standalone-TEST.js",
-	electronPreview: "host-electron-preview-TEST.js",
 	scorm12: "host-scorm12-TEST.js",
 	scorm2004: "host-scorm2004-TEST.js",
 	xapi: "host-xapi-TEST.js",
@@ -109,7 +108,6 @@ const TEST_ISLAND_FILES = Object.fromEntries(
 ) as Record<IslandManifestEntryName, string>;
 const HOST_GZIP_BUDGETS: Record<ViewerHostName, number> = {
 	standalone: 15616,
-	electronPreview: 18944,
 	xapi: 18176,
 	scorm12: 26368,
 	scorm2004: 18176,
@@ -939,7 +937,7 @@ describe("computeViewerSourceHash", () => {
 		const outDir = await mkdtemp(path.join(os.tmpdir(), "viewer-assets-"));
 		tempDirs.push(outDir);
 		expect(requiredViewerAssetPaths("html")).toContain("styles-lite.css");
-		expect(requiredViewerAssetPaths("electron-preview")).not.toContain("schemas/scorm2004");
+		expect(requiredViewerAssetPaths("html")).not.toContain("schemas/scorm2004");
 		expect(requiredViewerAssetPaths("scorm-1.2")).not.toContain("scorm-runtime.js");
 		await writeAssetPaths(
 			outDir,
@@ -950,10 +948,9 @@ describe("computeViewerSourceHash", () => {
 		);
 
 		await expect(assertViewerAssetsReady(outDir, "html")).resolves.toBeUndefined();
-		await expect(assertViewerAssetsReady(outDir, "electron-preview")).resolves.toBeUndefined();
-		await rm(path.join(outDir, TEST_HOST_FILES.electronPreview));
-		await expect(assertViewerAssetsReady(outDir, "electron-preview")).rejects.toThrow(
-			`Missing export asset: ${TEST_HOST_FILES.electronPreview}`,
+		await rm(path.join(outDir, TEST_HOST_FILES.standalone));
+		await expect(assertViewerAssetsReady(outDir, "html")).rejects.toThrow(
+			`Missing export asset: ${TEST_HOST_FILES.standalone}`,
 		);
 		await rm(path.join(outDir, TEST_HOST_FILES.scorm2004));
 		await expect(assertViewerAssetsReady(outDir, "scorm-1.2")).resolves.toBeUndefined();
@@ -1141,7 +1138,7 @@ describe("computeViewerSourceHash", () => {
 			);
 		},
 	);
-	it.each(["electron-preview", "html", "scorm-1.2", "scorm-2004", "xapi"] as const)(
+	it.each(["html", "scorm-1.2", "scorm-2004", "xapi"] as const)(
 		"requires highlight build assets in %s inventory",
 		async (format) => {
 			const outDir = await mkdtemp(path.join(os.tmpdir(), "viewer-highlight-inventory-"));
@@ -1229,19 +1226,10 @@ describe("computeViewerSourceHash", () => {
 			await writeFile(path.join(outDir, "viewer-legacy.css"), "/* retired */");
 			await writeFile(path.join(outDir, "course-bootstrap-AAAAAAAA.js"), "// stale");
 			await writeFile(path.join(outDir, "scorm-support-AAAAAAAA.js"), "// stale");
-			for (const hostName of Object.keys(TEST_HOST_FILES) as ViewerHostName[]) {
+			for (const hostName of [...Object.keys(TEST_HOST_FILES), "electron-preview"]) {
+				await writeFile(path.join(outDir, `host-${hostName}-AAAAAAAA.js`), "// stale");
 				await writeFile(
-					path.join(
-						outDir,
-						`host-${hostName === "electronPreview" ? "electron-preview" : hostName}-AAAAAAAA.js`,
-					),
-					"// stale",
-				);
-				await writeFile(
-					path.join(
-						outDir,
-						`host-${hostName === "electronPreview" ? "electron-preview" : hostName}-private-AAAAAAAA.js`,
-					),
+					path.join(outDir, `host-${hostName}-private-AAAAAAAA.js`),
 					"// retired split",
 				);
 			}
@@ -1688,15 +1676,8 @@ describe("computeViewerSourceHash", () => {
 			await expect(readFile(path.join(outDir, "viewer.js"))).rejects.toThrow();
 			await expect(readFile(path.join(outDir, "viewer-legacy.js"))).rejects.toThrow();
 			await expect(readFile(path.join(outDir, "viewer-legacy.css"))).rejects.toThrow();
-			for (const hostName of Object.keys(TEST_HOST_FILES) as ViewerHostName[]) {
-				await expect(
-					readFile(
-						path.join(
-							outDir,
-							`host-${hostName === "electronPreview" ? "electron-preview" : hostName}-AAAAAAAA.js`,
-						),
-					),
-				).rejects.toThrow();
+			for (const hostName of [...Object.keys(TEST_HOST_FILES), "electron-preview"]) {
+				await expect(readFile(path.join(outDir, `host-${hostName}-AAAAAAAA.js`))).rejects.toThrow();
 			}
 			expect(result.manifest.islandFiles.length).toBeGreaterThan(0);
 			const classicDeck = result.manifest.islandDependencies["island-deck"].find((file) =>
@@ -1763,7 +1744,6 @@ describe("computeViewerSourceHash", () => {
 			}
 			expect(result.manifest.hosts).toEqual({
 				standalone: expect.stringMatching(/^host-standalone-[A-Z0-9]{8}\.js$/u),
-				electronPreview: expect.stringMatching(/^host-electron-preview-[A-Z0-9]{8}\.js$/u),
 				scorm12: expect.stringMatching(/^host-scorm12-[A-Z0-9]{8}\.js$/u),
 				scorm2004: expect.stringMatching(/^host-scorm2004-[A-Z0-9]{8}\.js$/u),
 				xapi: expect.stringMatching(/^host-xapi-[A-Z0-9]{8}\.js$/u),

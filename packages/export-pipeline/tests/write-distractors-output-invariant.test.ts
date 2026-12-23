@@ -550,7 +550,7 @@ beforeAll(async () => {
 				});
 				published.push({ name: `${layout}/${format}`, bytes: result.zip, owned });
 			}
-			const preview = await deployCourse(artifact, { format: "electron-preview" });
+			const preview = await deployCourse(artifact, { format: "standalone" });
 			try {
 				for (const file of preview.manifest.files) {
 					const stream = await preview.openFile(file.path);

@@ -369,7 +369,7 @@ beforeAll(async () => {
 					(await deployCourse(artifact, { format: "html", reviewMode: true })).zip,
 					ownedFiles,
 				);
-				preview = await deployCourse(artifact, { format: "electron-preview" });
+				preview = await deployCourse(artifact, { format: "standalone" });
 				scan(`${layout}/preview/manifest`, JSON.stringify(preview.manifest));
 				for (const file of preview.manifest.files) {
 					const stream = await preview.openFile(file.path);
