@@ -1896,7 +1896,7 @@ describe("computeViewerSourceHash", () => {
 				);
 				const bytes = files.reduce((total, file) => total + file.byteLength, 0);
 				if (island === "island-highlight") {
-					expect(bytes, `${island} initial raw bytes`).toBeLessThanOrEqual(28_928);
+					expect(bytes, `${island} initial raw bytes`).toBeLessThanOrEqual(33_536);
 				} else
 					expect(bytes, `${island} initial raw bytes`).toBeLessThan(
 						island === "island-self-check"

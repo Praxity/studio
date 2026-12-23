@@ -1332,7 +1332,9 @@ for (const format of Object.keys(highlightHostFormats) as CourseHostFormat[]) {
 									expect(button("limit").hidden).toBe(false);
 								}
 								button("check").click();
-								expect(root.querySelector<HTMLDetailsElement>("details")!.open).toBe(true);
+								expect(root.querySelector<HTMLDetailsElement>("details")!.open).toBe(
+									selection.length > 0,
+								);
 								expect(enhanceHighlight(root)).toBe(instance);
 								expect(snapshot()).toBe(before);
 								expect(stateCalls).toEqual([]);

@@ -22,6 +22,7 @@ let entries: Record<string, string>;
 const copy = {
 	en: {
 		check: "Check",
+		empty: "Mark a passage first.",
 		restart: "Start over",
 		answer: "Answer",
 		counts: ["0 of 2 marked", "1 of 2 marked", "2 of 2 marked"],
@@ -40,6 +41,7 @@ const copy = {
 	},
 	fr: {
 		check: "Vérifier",
+		empty: "Marquez d’abord un passage.",
 		restart: "Recommencer",
 		answer: "Réponse",
 		counts: [
@@ -548,7 +550,15 @@ for (const locale of locales)
 			await page.keyboard.press("End");
 			await expect(passages.last()).toBeFocused();
 			await page.keyboard.press(tab);
-			await expect(activity.getByRole("button", { name: text.check, exact: true })).toBeFocused();
+			const submit = activity.getByRole("button", { name: text.check, exact: true });
+			await expect(submit).toBeFocused();
+			await page.keyboard.press("Enter");
+			await expect(activity.getByText(text.empty, { exact: true }).first()).toBeVisible();
+			await expect(submit).toBeFocused();
+			await page.keyboard.press(backTab);
+			await expect(passages.last()).toBeFocused();
+			await page.keyboard.press("Space");
+			await page.keyboard.press(tab);
 			await page.keyboard.press("Enter");
 			const restart = activity.getByRole("button", { name: text.restart, exact: true });
 			await expect(restart).toBeFocused();
