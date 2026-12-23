@@ -53,20 +53,92 @@ it("attaches once, preserves literal text and mounted memory, and isolates two r
 	expect(node(first, "passage").getAttribute("aria-describedby")).toBe("hl-instructions");
 });
 
-it("locks a zero-mark Check, focuses Start over once, opens all notes, and resets silently", () => {
+it.each([
+	["en", "Mark a passage first."],
+	["fr", "Marquez d’abord un passage."],
+])("asks for a mark in %s before it checks", (lang, message) => {
+	const checked = vi.fn();
+	document.addEventListener("praxity:highlight-checked", checked);
+	const root = fixture(content, "hl", lang);
+	attach(root);
+	node(root, "check").focus();
+	node(root, "check").click();
+	expect(node(root, "status").textContent).toBe(message);
+	expect(node(root, "limit").textContent).toBe(message);
+	expect(node(root, "limit").hidden).toBe(false);
+	expect(node(root, "fallback").hidden).toBe(true);
+	expect(node(root, "summary").hidden).toBe(true);
+	expect(root.querySelector("[data-highlight-outcome]")).toBeNull();
+	expect(document.activeElement).toBe(node(root, "check"));
+	node(root, "chunk").click();
+	expect(node(root, "limit").hidden).toBe(true);
+	expect(node(root, "status").textContent).toBe("");
+	node(root, "check").click();
+	expect(node(root, "fallback").hidden).toBe(false);
+	expect(checked).toHaveBeenCalledOnce();
+	document.removeEventListener("praxity:highlight-checked", checked);
+});
+
+it("reports the marked passages in reading order, once for each Check", () => {
+	const details: unknown[] = [];
+	const checked = (event: Event) => details.push((event as CustomEvent).detail);
+	document.addEventListener("praxity:highlight-checked", checked);
+	const root = fixture({ ...content, maxMarks: 2 });
+	root.dataset.blockId = "question";
+	attach(root);
+	const chunks = [...root.querySelectorAll<HTMLElement>("[data-highlight-chunk]")];
+	chunks[2].click();
+	chunks[0].click();
+	expect(details).toEqual([]);
+	node(root, "check").click();
+	node(root, "check").click();
+	node(root, "restart").click();
+	chunks[1].click();
+	node(root, "check").click();
+	expect(details).toEqual([
+		{ blockId: "question", selectedOptionIds: ["a", "c"] },
+		{ blockId: "question", selectedOptionIds: ["b"] },
+	]);
+	document.removeEventListener("praxity:highlight-checked", checked);
+});
+
+it.each([
+	[
+		"en",
+		"When you select Check, the passages you marked are sent to this course. If the course records answers, the course team may see them. Your marks on this page reset when it reloads.",
+		"Your marks reset when this page reloads.",
+	],
+	[
+		"fr",
+		"Lorsque vous sélectionnez Vérifier, les passages que vous avez marqués sont envoyés à ce cours. Si le cours enregistre les réponses, l’équipe du cours pourrait les voir. Vos marques sur cette page s’effacent quand elle se recharge.",
+		"Vos marques sont effacées au rechargement de cette page.",
+	],
+])("says in %s that marks are sent, only on a page served to a learner", (lang, sent, local) => {
+	const unserved = fixture(content, "local", lang);
+	attach(unserved);
+	expect(node(unserved, "memory-notice").textContent).toBe(local);
+	document.head.insertAdjacentHTML("beforeend", '<meta name="praxity-learner" content="robin-0">');
+	const served = fixture(content, "served", lang);
+	attach(served);
+	expect(node(served, "memory-notice").textContent).toBe(sent);
+	document.head.querySelector('meta[name="praxity-learner"]')?.remove();
+});
+
+it("locks after Check, focuses Start over once, opens all notes, and resets silently", () => {
 	const root = fixture();
 	attach(root);
+	node(root, "chunk").click();
 	node(root, "chunk").focus();
 	node(root, "check").click();
 	expect(document.activeElement).toBe(node(root, "restart"));
 	expect(node(root, "restart").getAttribute("aria-describedby")).toBe("hl-summary");
-	expect(node(root, "summary").textContent).toBe("You found 0 of 1 key ideas.");
+	expect(node(root, "summary").textContent).toBe("You found 1 of 1 key ideas.");
 	expect(node(root, "status").textContent).toBe("");
 	expect(node<HTMLDetailsElement>(root, "fallback").open).toBe(true);
 	expect(node(root, "fallback").textContent).toContain("Target note");
 	expect(node(root, "fallback").textContent).toContain("Other note");
 	node(root, "chunk").click();
-	expect(node(root, "chunk").getAttribute("aria-pressed")).toBe("false");
+	expect(node(root, "chunk").getAttribute("aria-pressed")).toBe("true");
 	node(root, "chunk").focus();
 	node(root, "check").click();
 	expect(document.activeElement).toBe(node(root, "chunk"));
@@ -238,6 +310,7 @@ it("preserves a learner's newer focus during result projection", () => {
 		setter.call(summary, value);
 		outside.focus();
 	});
+	node(root, "chunk").click();
 	node(root, "chunk").focus();
 	node(root, "check").click();
 	expect(document.activeElement).toBe(outside);
@@ -308,6 +381,7 @@ it.each([
 	try {
 		const root = fixture();
 		attach(root);
+		node(root, "chunk").click();
 		node(root, "check").click();
 		const restart = node(root, "restart");
 		expect(document.activeElement).toBe(restart);
@@ -342,6 +416,7 @@ it.each(["later-focus", "input", "destroy"])("does not restore print focus after
 	try {
 		const root = fixture();
 		const instance = attach(root);
+		node(root, "chunk").click();
 		node(root, "check").click();
 		const restart = node(root, "restart");
 		window.dispatchEvent(new Event("beforeprint"));

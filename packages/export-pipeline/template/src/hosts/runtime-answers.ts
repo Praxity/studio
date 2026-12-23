@@ -74,27 +74,31 @@ export function sendRuntimeAnswers(win: Window & typeof globalThis, page: Runtim
 	win.document.addEventListener("visibilitychange", () => {
 		if (win.document.visibilityState === "visible") resend();
 	});
+	const record = (answer: Record<string, unknown>) => {
+		if (!page.isCurrent()) return notice.show("ended");
+		const id = runtimeUuid();
+		const waiting = {
+			answer: { attemptId: id, kind: "choice-attempt", contentVersion: page.version, ...answer },
+			answeredAt: Date.now(),
+		};
+		store.add(id, waiting);
+		void send(id, waiting, true);
+	};
 	win.document.addEventListener("praxity:assessment-response", (event) => {
 		const current = selfCheckEpochTicket(win.document, event);
 		const detail = (event as CustomEvent<Record<string, unknown>>).detail;
 		const selectedOptionIds = detail?.selectedOptionIds;
 		if (!current() || event.defaultPrevented || !Array.isArray(selectedOptionIds)) return;
-		if (!page.isCurrent()) return notice.show("ended");
-		const id = runtimeUuid();
-		const waiting = {
-			answer: {
-				attemptId: id,
-				kind: "choice-attempt",
-				contentVersion: page.version,
-				questionId: detail.blockId,
-				selectedOptionIds,
-				response: detail.result === "neutral" ? "dont-know" : "selected",
-				try: detail.attemptsUsed,
-			},
-			answeredAt: Date.now(),
-		};
-		store.add(id, waiting);
-		void send(id, waiting, true);
+		record({
+			questionId: detail.blockId,
+			selectedOptionIds,
+			response: detail.result === "neutral" ? "dont-know" : "selected",
+			try: detail.attemptsUsed,
+		});
+	});
+	win.document.addEventListener("praxity:highlight-checked", (event) => {
+		const { blockId, selectedOptionIds } = (event as CustomEvent).detail;
+		record({ questionId: blockId, selectedOptionIds, response: "selected", try: 1 });
 	});
 	resend();
 }

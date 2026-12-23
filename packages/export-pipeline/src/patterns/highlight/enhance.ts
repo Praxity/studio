@@ -1,6 +1,7 @@
 import { getHighlightStrings } from "@praxity/shared-blocks/i18n/highlight-strings";
 import { labelWithSeparator } from "@praxity/shared-blocks/i18n/label-separator";
 import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
+import { dispatchSelfCheckEvent } from "@praxity/shared-blocks/self-check-consumers";
 import type { HighlightContent } from "@praxity/shared-blocks/types";
 import { preservePrintFocus } from "@praxity/shared-blocks/viewer/print-focus-return";
 import { check, markLimit, validateContent } from "learning-patterns/patterns/highlight/logic.js";
@@ -20,6 +21,7 @@ export function enhanceHighlight(root: HTMLElement): Instance {
 	);
 	validateContent(content);
 	const copy = strings[resolveLocale(root.lang)];
+	const host = getHighlightStrings(root.lang);
 	function required<T extends HTMLElement>(selector: string): T {
 		const nodes = root.querySelectorAll<T>(selector);
 		if (nodes.length !== 1) throw new Error(`Invalid highlight markup: ${selector}`);
@@ -89,7 +91,9 @@ export function enhanceHighlight(root: HTMLElement): Instance {
 	const memory = doc.createElement("p");
 	memory.className = "praxity-assessment-choice-hint";
 	memory.setAttribute("data-highlight-memory-notice", "");
-	memory.textContent = getHighlightStrings(root.lang).highlightMemoryNotice;
+	memory.textContent = doc.querySelector('meta[name="praxity-learner"]')
+		? host.highlightSentNotice
+		: host.highlightMemoryNotice;
 	const current = () => !destroyed && root.isConnected && instances.get(root) === instance;
 	function listen(target: HTMLElement, type: string, handler: (event: Event) => void) {
 		const guarded = (event: Event) => {
@@ -112,6 +116,11 @@ export function enhanceHighlight(root: HTMLElement): Instance {
 		limit.textContent = "";
 		limit.hidden = true;
 		status.textContent = "";
+	}
+	function say(message: string) {
+		limit.textContent = message;
+		limit.hidden = false;
+		status.textContent = message;
 	}
 	function clearResult() {
 		clearLimit();
@@ -136,23 +145,21 @@ export function enhanceHighlight(root: HTMLElement): Instance {
 			marked.delete(id);
 			clearLimit();
 		} else if (marked.size >= max) {
-			if (limit.hidden) {
-				const message = (max === 1 ? copy.limitOne : copy.limitMany).replaceAll("{n}", String(max));
-				limit.textContent = message;
-				limit.hidden = false;
-				status.textContent = message;
-			}
+			if (limit.hidden)
+				say((max === 1 ? copy.limitOne : copy.limitMany).replaceAll("{n}", String(max)));
 			return;
-		} else marked.add(id);
+		} else {
+			marked.add(id);
+			clearLimit();
+		}
 		paintMarks();
 	}
 	function show() {
 		if (shown) return;
+		if (!marked.size) return say(host.highlightEmpty);
 		const focused = doc.activeElement;
-		const result = check(
-			content,
-			authored.filter((item) => marked.has(item.id)).map((item) => item.id),
-		);
+		const selectedOptionIds = authored.filter(({ id }) => marked.has(id)).map(({ id }) => id);
+		const result = check(content, selectedOptionIds);
 		clearLimit();
 		result.items.forEach((item, i) => {
 			const chunk = chunks[i],
@@ -203,6 +210,16 @@ export function enhanceHighlight(root: HTMLElement): Instance {
 			(doc.activeElement === focused || (focused === submit && doc.activeElement === doc.body))
 		)
 			restart.focus();
+		dispatchSelfCheckEvent(
+			new CustomEvent("praxity:highlight-checked", {
+				detail: {
+					blockId: root.closest<HTMLElement>("[data-block-id]")?.dataset.blockId,
+					selectedOptionIds,
+				},
+			}),
+			current,
+			doc,
+		);
 	}
 	const instance: Instance = {
 		destroy() {

@@ -66,6 +66,14 @@ function openPage(learner = "robin", { signedInFor = HOUR, lang = "en", store = 
 			win.document.dispatchEvent(event);
 			return settle();
 		},
+		highlight(blockId: string, selectedOptionIds: string[]) {
+			win.document.dispatchEvent(
+				new win.CustomEvent("praxity:highlight-checked", {
+					detail: { blockId, selectedOptionIds },
+				}),
+			);
+			return settle();
+		},
 		fire(name: string, target: EventTarget = win) {
 			target.dispatchEvent(new win.Event(name));
 			return settle();
@@ -114,6 +122,27 @@ it.each([
 			},
 		},
 	]);
+	expect(waiting()).toBe(0);
+});
+
+it("sends the passages marked in a highlight, and starts again after Start over", async () => {
+	const page = openPage();
+	await page.highlight("passage-question", ["a", "c"]);
+	await page.highlight("passage-question", ["b"]);
+	const answer = (selectedOptionIds: string[]) => ({
+		learner: "robin",
+		body: {
+			attemptId: expect.any(String),
+			kind: "choice-attempt",
+			contentVersion: "version-1",
+			questionId: "passage-question",
+			selectedOptionIds,
+			response: "selected",
+			try: 1,
+			age: 0,
+		},
+	});
+	expect(sent).toEqual([answer(["a", "c"]), answer(["b"])]);
 	expect(waiting()).toBe(0);
 });
 
