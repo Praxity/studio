@@ -230,20 +230,25 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 			let currentView: WriteDistractorsView | undefined;
 			let unsaved = false;
 			let unsavedTimer: number | undefined;
+			let late = false;
+			let warned = false;
+			const warnIfLate = () => {
+				const next = late && answer.value !== "" && (unsaved || acceptRefill);
+				if (next === warned) return;
+				warned = next;
+				notSaved.hidden = !next;
+				announce(next ? host.practiceNotSaved : "");
+			};
 			const warnWhenSlow = () => {
 				const captured = lifetime;
 				window.clearTimeout(unsavedTimer);
 				unsavedTimer = setSelfCheckTimeout(
 					() => {
-						notSaved.hidden = false;
-						announce(host.practiceNotSaved);
+						late = true;
+						warnIfLate();
 					},
 					LOADING_NOTICE_MS,
-					() =>
-						!session &&
-						answer.value !== "" &&
-						(unsaved || acceptRefill) &&
-						activeLifetime(captured),
+					() => !session && activeLifetime(captured),
 				);
 			};
 			let acceptRefill = true;
@@ -286,8 +291,8 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 				const captured = lifetime,
 					active = session,
 					value = answer.value;
-				if (!active && !unsaved) warnWhenSlow();
 				unsaved = !active;
+				warnIfLate();
 				void dispatch({ type: "edit-answer", blockId, answer: value }).then(() => {
 					if (
 						activeLifetime(captured) &&
@@ -374,6 +379,8 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 				acceptRefill = false;
 				const mount = view.mount;
 				if (!projectScope()) return;
+				if (warned && !mount.notSaved) announce("");
+				warned = false;
 				notSaved.hidden = !mount.notSaved;
 				if (view.announcement === "practiceNotSaved" && resultGesture === lifetime)
 					suppressedFailure = true;
@@ -532,6 +539,8 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 			return {
 				ready() {
 					if (!projectScope()) return;
+					window.clearTimeout(unsavedTimer);
+					late = warned = false;
 					owner.answers.open("writeDistractors", [root]);
 					answer.readOnly = false;
 					baseline.hidden = true;
@@ -573,7 +582,6 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 				},
 				replay() {
 					unsaved = false;
-					announce("");
 				},
 				needsSession() {
 					return replayRefusal || rebindView;

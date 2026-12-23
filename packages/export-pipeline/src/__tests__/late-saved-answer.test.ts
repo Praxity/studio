@@ -666,11 +666,48 @@ describe("write the wrong options, when the script that keeps drafts is late", (
 			expect(f.warned()).toEqual(["", ""]);
 		});
 
-		it("says nothing when the learner deleted the words", async () => {
+		it("says it only while there are words in the box", async () => {
 			const f = await writing();
 			await f.type("writeDistractors", "");
 			await vi.advanceTimersByTimeAsync(5_000);
 			expect(f.warned()).toEqual(["", ""]);
+			await f.type("writeDistractors", "Other words");
+			await vi.advanceTimersByTimeAsync(1_300);
+			expect(f.warned()).toEqual([warning, warning]);
+			await f.type("writeDistractors", "");
+			await vi.advanceTimersByTimeAsync(100);
+			expect(f.warned()).toEqual(["", ""]);
+		});
+
+		it("still says that storage refused the words after Back", async () => {
+			const f = await writing();
+			await f.loads.draft.deliver();
+			vi.spyOn(Object.getPrototypeOf(f.win.localStorage), "setItem").mockImplementation(() => {
+				throw new f.win.DOMException("Full", "QuotaExceededError");
+			});
+			await f.type("writeDistractors", "First words and more");
+			await vi.advanceTimersByTimeAsync(100);
+			f.win.dispatchEvent(new f.win.Event("pagehide"));
+			const event = new f.win.Event("pageshow");
+			Object.defineProperty(event, "persisted", { value: true });
+			f.win.dispatchEvent(event);
+			await f.admit(f.provider);
+			await vi.advanceTimersByTimeAsync(3_000);
+			expect(f.warned()).toEqual([warning, warning]);
+		});
+
+		it("doesn't say it at once when no script is being loaded", async () => {
+			const f = open(["writeDistractors"], { lang });
+			await f.start();
+			await f.admit(f.device());
+			await f.loads.writeDistractors.deliver();
+			await vi.advanceTimersByTimeAsync(5_000);
+			await f.type("writeDistractors", "First words");
+			await vi.advanceTimersByTimeAsync(1_000);
+			const line = f.doc.querySelector("[data-distractor-save]") as HTMLElement;
+			expect(line.hidden).toBe(true);
+			await vi.advanceTimersByTimeAsync(300);
+			expect(line.hidden).toBe(false);
 		});
 
 		it("says a refused save once when that script arrived promptly", async () => {
