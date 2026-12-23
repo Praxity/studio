@@ -995,7 +995,7 @@
 
 .praxity-block-text :is(ul, ol) {
 	margin: var(--praxity-spacing-xs, var(--space-2)) 0;
-	padding-left: var(--praxity-spacing-md, var(--space-6));
+	padding-left: min(var(--space-6), var(--page-gutter));
 }
 
 .praxity-block-text li + li {
@@ -2129,7 +2129,7 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 
 .praxity-table-scroll-region > .praxity-data-table {
 	width: 100%;
-	min-inline-size: calc(var(--praxity-table-columns, 2) * (12ch + var(--space-8)));
+	min-inline-size: calc(var(--praxity-table-columns, 2) * (12ch + 32px));
 	border-collapse: collapse;
 	font: inherit;
 	color: inherit;
@@ -2137,7 +2137,7 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 
 .praxity-data-table :is(th, td) {
 	min-inline-size: 12ch;
-	padding: var(--space-3) var(--space-4);
+	padding: var(--space-3) 16px;
 	vertical-align: top;
 	border: 0;
 	border-bottom: 1px solid var(--line);

@@ -66,7 +66,7 @@ export const SLIDE_ARTWORK_CSS = `
 		flex: 0 0 auto;
 		width: 140px;
 		height: 100px;
-		margin: var(--space-8) calc(-1 * var(--space-6)) 0 auto;
+		margin: var(--space-8) calc(-1 * min(var(--space-6), var(--page-gutter))) 0 auto;
 		background-size: 400px auto;
 		background-position: right bottom;
 		-webkit-mask-image:
