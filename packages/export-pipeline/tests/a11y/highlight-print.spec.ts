@@ -263,6 +263,12 @@ for (const placement of placements)
 				document.addEventListener("praxity:assessment-response", () => calls.push("response"));
 			}, pageProgressKeyPrefix);
 			await setPrintMedia("print");
+			for (const [property, value] of [
+				["border-top-width", "0px"],
+				["padding-left", "0px"],
+				["box-shadow", "none"],
+			])
+				await expect(root(), "no card on paper").toHaveCSS(property, value);
 			const answer = root().locator("[data-highlight-print-answer]");
 			await expect(answer).toBeVisible();
 			await expect(root().locator("[data-highlight-fallback]")).toBeHidden();
