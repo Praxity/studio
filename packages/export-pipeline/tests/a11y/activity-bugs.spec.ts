@@ -90,16 +90,17 @@ for (const locale of ["en", "fr"])
 		});
 	}
 
-test("tables center 44px answer targets at 600px and stack below it", async ({ page }) => {
+test("tables center 44px answer targets at 600px, and stack below it or with too many columns", async ({
+	page,
+}) => {
 	await open(page);
 	for (const type of ["categorize", "matrix"]) {
 		const table = page.locator(`.praxity-${type}-table`);
 		for (const width of [600, 599]) {
 			await table.evaluate((node, width) => {
-				const block = node.closest<HTMLElement>(".praxity-block-assessment");
+				const block = node.closest<HTMLElement>(".praxity-block");
 				if (!block) throw new Error("Missing assessment");
 				block.style.width = `${width}px`;
-				block.style.boxSizing = "content-box";
 			}, width);
 			await expect(table.locator("thead")).toHaveCSS(
 				"position",
@@ -133,9 +134,21 @@ test("tables center 44px answer targets at 600px and stack below it", async ({ p
 				}
 			}
 		}
-		await table.evaluate((node) =>
-			node.closest<HTMLElement>(".praxity-block-assessment")?.removeAttribute("style"),
+		await table.evaluate(
+			(node, columns) => {
+				const block = node.closest<HTMLElement>(".praxity-block");
+				const row = node.querySelector("thead tr");
+				if (!block || !row) throw new Error("Missing answer table");
+				block.style.width = "600px";
+				while (row.children.length < columns) row.append(document.createElement("th"));
+			},
+			type === "categorize" ? 5 : 7,
 		);
+		await expect(table.locator("thead")).toHaveCSS("position", "absolute");
+		await table.evaluate((node) => {
+			for (const cell of node.querySelectorAll("thead th:empty:not(:first-child)")) cell.remove();
+			node.closest<HTMLElement>(".praxity-block")?.removeAttribute("style");
+		});
 		for (const width of [1440, 390]) {
 			await page.setViewportSize({ width, height: 900 });
 			await table.scrollIntoViewIfNeeded();
