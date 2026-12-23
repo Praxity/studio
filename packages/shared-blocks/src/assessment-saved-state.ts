@@ -48,6 +48,37 @@ export function categorizeItems(categories: CategorizeResponse["categories"]): C
 	);
 }
 
+export function assessmentPartKeys(
+	assessmentType: string,
+	response: AssessmentBlockData["response"],
+): Set<string> {
+	switch (assessmentType) {
+		case "matching":
+			return new Set(((response as MatchingResponse | undefined)?.pairs ?? []).map(({ id }) => id));
+		case "categorize":
+			return new Set(
+				categorizeItems((response as CategorizeResponse | undefined)?.categories ?? []).map(
+					({ key }) => key,
+				),
+			);
+		case "fillBlank": {
+			const blanks = (response as FillBlankResponse | undefined)?.blanks;
+			return new Set(
+				Array.isArray(blanks)
+					? blanks.flatMap((blank) => (typeof blank?.id === "string" ? [blank.id] : []))
+					: [],
+			);
+		}
+		case "matrix":
+		case "likert":
+			return new Set(
+				((response as MatrixResponse | undefined)?.statements ?? []).map(({ id }) => id),
+			);
+		default:
+			return new Set();
+	}
+}
+
 export function admitSavedAssessmentState(
 	value: unknown,
 	assessmentType: string,
@@ -69,6 +100,10 @@ export function admitSavedAssessmentState(
 	}
 
 	const answer = value.answer;
+	const validKeys = assessmentPartKeys(assessmentType, response);
+	const partsChanged =
+		value.checked &&
+		(value.parts ?? (isRecord(answer) ? Object.keys(answer).length : 0)) !== validKeys.size;
 	switch (assessmentType) {
 		case "hotspot": {
 			const hotspotResponse = response as HotspotResponse | undefined;
@@ -92,7 +127,6 @@ export function admitSavedAssessmentState(
 		case "matching": {
 			const matching = response as MatchingResponse | undefined;
 			const pairs = matching?.pairs ?? [];
-			const validKeys = new Set(pairs.map(({ id }) => id));
 			const validValues = new Set([
 				...pairs.map(({ correctMatch }) => correctMatch),
 				...(matching?.distractors ?? []),
@@ -100,7 +134,7 @@ export function admitSavedAssessmentState(
 			if (
 				!isStringRecord(answer, validKeys) ||
 				!Object.values(answer).every((item) => validValues.has(item)) ||
-				(value.checked && Object.keys(answer).length !== validKeys.size)
+				partsChanged
 			) {
 				return null;
 			}
@@ -120,12 +154,11 @@ export function admitSavedAssessmentState(
 		}
 		case "categorize": {
 			const categories = (response as CategorizeResponse | undefined)?.categories ?? [];
-			const validKeys = new Set(categorizeItems(categories).map(({ key }) => key));
 			const validValues = new Set(categories.map(({ id }) => id));
 			if (
 				!isStringRecord(answer, validKeys) ||
 				!Object.values(answer).every((item) => validValues.has(item)) ||
-				(value.checked && Object.keys(answer).length !== validKeys.size)
+				partsChanged
 			) {
 				return null;
 			}
@@ -134,13 +167,10 @@ export function admitSavedAssessmentState(
 		case "fillBlank": {
 			const config = response as FillBlankResponse | undefined;
 			if (!config || !validFillBlankSelections(config, {})) return null;
-			const validKeys = new Set(config.blanks.map(({ id }) => id));
 			if (
 				!isStringRecord(answer, validKeys) ||
 				!validFillBlankSelections(response as FillBlankResponse, answer) ||
-				(value.checked &&
-					(Object.keys(answer).length !== validKeys.size ||
-						Object.values(answer).some((item) => !item.trim())))
+				partsChanged
 			) {
 				return null;
 			}
@@ -159,13 +189,12 @@ export function admitSavedAssessmentState(
 		case "matrix":
 		case "likert": {
 			const matrix = response as MatrixResponse | undefined;
-			const validKeys = new Set((matrix?.statements ?? []).map(({ id }) => id));
 			const validValues = new Set((matrix?.scalePoints ?? []).map(({ value: item }) => item));
 			const entries = isRecord(answer) ? Object.entries(answer) : [];
 			if (
 				!isRecord(answer) ||
 				validKeys.size === 0 ||
-				(value.checked && entries.length !== validKeys.size) ||
+				partsChanged ||
 				!entries.every(
 					([key, values]) =>
 						validKeys.has(key) &&

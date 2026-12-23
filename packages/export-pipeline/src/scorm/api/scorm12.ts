@@ -237,17 +237,20 @@ export class Scorm12Runtime implements SCORMRuntime {
 		}
 		const storedResponse =
 			options?.assessmentType === "choice" ? response : truncateInteractionResponse(response, 250);
-		data.interactions = recordInteraction(data.interactions, {
-			id,
-			response: storedResponse,
-			correct,
-			score,
-			...assessmentEvidenceMetadata(options),
-			timestamp: Date.now(),
-		});
+		const isRating = options?.assessmentType === "rating";
+		if (isRating && this.suspendData.unreadable) return;
+		if (!isRating)
+			data.interactions = recordInteraction(data.interactions, {
+				id,
+				response: storedResponse,
+				correct,
+				score,
+				...assessmentEvidenceMetadata(options),
+				timestamp: Date.now(),
+			});
 		this.reportingSubmission = true;
 		try {
-			if (!this.saveSuspendPayload(data)) throw new Error("ESCORM12STORAGE");
+			if (!isRating && !this.saveSuspendPayload(data)) throw new Error("ESCORM12STORAGE");
 			this.blockSaveResults.delete(id);
 		} catch (error) {
 			this.blockSaveResults.set(id, { status: "not-saved", code: "runtime-write-failed" });
@@ -258,6 +261,9 @@ export class Scorm12Runtime implements SCORMRuntime {
 		}
 
 		try {
+			const count = this.api?.LMSGetValue("cmi.interactions._count") ?? "";
+			const hasCount = /^\d+$/.test(count) && Number.isSafeInteger(Number(count));
+			if (isRating && !hasCount) return;
 			const privateAppend = Object.values(this.blockStatePolicy).includes("device");
 			let idx: number | undefined;
 			if (privateAppend) {
@@ -269,11 +275,7 @@ export class Scorm12Runtime implements SCORMRuntime {
 					data.interactions.length - 1,
 				);
 			} else {
-				const raw = this.api?.LMSGetValue("cmi.interactions._count") ?? "";
-				idx =
-					/^\d+$/.test(raw) && Number.isSafeInteger(Number(raw))
-						? Number(raw)
-						: data.interactions.length - 1;
+				idx = hasCount ? Number(count) : data.interactions.length - 1;
 			}
 			if (
 				idx !== undefined &&
@@ -285,7 +287,9 @@ export class Scorm12Runtime implements SCORMRuntime {
 						? "performance"
 						: options?.assessmentType === "textResponse" || options?.assessmentType === "fillBlank"
 							? "fill-in"
-							: "choice",
+							: isRating
+								? "numeric"
+								: "choice",
 				);
 				this.setReportValue(
 					`cmi.interactions.${idx}.result`,
@@ -348,6 +352,10 @@ export class Scorm12Runtime implements SCORMRuntime {
 		this.ensureInitialized();
 		this.loadSuspendPayload();
 		if (!this.suspendData.unreadable && this.session) this.session.pendingCompletion = status;
+	}
+
+	hasUnsavedCompletion(): boolean {
+		return this.session?.completionUnsaved === true;
 	}
 
 	getCompletion(): string {
@@ -426,9 +434,10 @@ export class Scorm12Runtime implements SCORMRuntime {
 	private flushCompletion(): boolean {
 		if (this.suspendData.unreadable) return true;
 		const pending = this.session?.pendingCompletion;
-		if (pending === undefined) return true;
+		if (pending === undefined || !this.session) return true;
+		this.session.completionUnsaved = true;
 		if (!this.lmsSetValue("cmi.core.lesson_status", pending)) return false;
-		if (this.session?.pendingCompletion === pending) delete this.session.pendingCompletion;
+		if (this.session.pendingCompletion === pending) delete this.session.pendingCompletion;
 		return true;
 	}
 

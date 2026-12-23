@@ -11,6 +11,7 @@ export interface VariableDefinition {
 }
 
 export class VariableStore {
+	counted: Record<string, 0 | 1> = {};
 	private variables: Map<string, string | number | boolean> = new Map();
 	private definitions: Map<string, VariableDefinition> = new Map();
 	private persistKey: string;
@@ -112,7 +113,7 @@ export class VariableStore {
 		}
 	}
 
-	private persist(): boolean {
+	persist(): boolean {
 		try {
 			const compactVariables = this.getPersistableVariables();
 			const existing = JSON.parse(this.runtime.getSuspendData() || "{}");
@@ -123,6 +124,7 @@ export class VariableStore {
 				existing[this.persistKey] = compactVariables;
 				delete existing[this.legacyPersistKey];
 			}
+			if (Object.keys(this.counted).length) existing.r = { ...existing.r, ...this.counted };
 			const serialized = JSON.stringify(existing);
 			if (serialized.length > 3800) {
 				console.warn(
@@ -140,6 +142,7 @@ export class VariableStore {
 	private restore(): void {
 		try {
 			const data = JSON.parse(this.runtime.getSuspendData() || "{}");
+			this.counted = { ...data.r };
 			const saved = data[this.persistKey] ?? data[this.legacyPersistKey];
 			if (saved && typeof saved === "object") {
 				for (const [key, val] of Object.entries(saved)) {

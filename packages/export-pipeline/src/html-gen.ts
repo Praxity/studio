@@ -986,10 +986,6 @@ export function collectRequiredAssessmentIds(
 			requiredIds.add(id);
 		}
 	}
-	if (purpose === "passingScore" && !requiredIds.size)
-		throw new Error(
-			"A course passing score needs at least one required, automatically scored question. Add one or remove the passing score.",
-		);
 	return [...requiredIds];
 }
 
@@ -1375,6 +1371,25 @@ function compileChoiceStateFacts(config: CourseConfig): ChoiceStateFacts {
 	return facts;
 }
 
+function resolveJumpPages(
+	actions: unknown,
+	page: PraxityPage,
+	pages: readonly PraxityPage[],
+): unknown {
+	if (!Array.isArray(actions)) return actions;
+	return actions.map((action: { type?: unknown; targets?: unknown }) => {
+		if (action?.type !== "jumpToPage" || !Array.isArray(action.targets)) return action;
+		const target = String(action.targets[0]);
+		const holdsTarget = (candidate: PraxityPage) => {
+			const blocks = flattenLogicBlocks(candidate.blocks);
+			const id = resolveBlockRef(blocks, target);
+			return blocks.some((block) => block.id === id);
+		};
+		const destination = holdsTarget(page) ? undefined : pages.find(holdsTarget);
+		return destination ? { ...action, targets: [destination.id] } : action;
+	});
+}
+
 export function generateHtmlPage(opts: PageGenOptions): string {
 	assertPracticePublication([opts.page], opts.page.locale ?? opts.config.sourceLocale);
 	const choiceFacts = opts.choiceFacts ?? compileChoiceStateFacts(opts.config);
@@ -1435,10 +1450,14 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	const runtimeBlocks = flattenLogicBlocks(page.blocks);
 	const logicBlocks = runtimeBlocks
 		.filter((b) => b.type === "logic")
-		.map((b) => ({
-			...(b.data as { conditions: unknown; actions: unknown }),
-			blockId: b.id,
-		}));
+		.map((b) => {
+			const data = b.data as { conditions: unknown; actions: unknown };
+			return {
+				...data,
+				actions: resolveJumpPages(data.actions, page, config.pages),
+				blockId: b.id,
+			};
+		});
 	const variables = courseVariables(config);
 	const visibility = runtimeBlocks.flatMap((block) => {
 		const visible = (block.data as Record<string, unknown>).visible;

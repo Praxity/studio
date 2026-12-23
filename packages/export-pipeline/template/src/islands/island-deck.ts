@@ -30,6 +30,7 @@ import { readCourseSessionTime } from "../../../src/course-session-time";
 import type { DeckPage } from "../../../src/module-deck";
 import { deckStrings, lessonLabel, lessonTitle } from "../../../src/module-deck-strings";
 import type { SCORMRuntime } from "../../../src/scorm/types";
+import { isKeyboardControl, keepsArrowKeys } from "../components/arrow-keys";
 import {
 	formatCourseSessionTime,
 	renderCourseCompletionResult,
@@ -1171,16 +1172,14 @@ export function initDeck(): (() => void) | undefined {
 			key.metaKey ||
 			key.shiftKey ||
 			!(key.target instanceof Element) ||
-			key.target.closest(
-				'nav,form,input,textarea,select,button,a,summary,audio,video,[contenteditable]:not([contenteditable="false"]),[role="button"],[role="textbox"],[role="slider"],[role="spinbutton"],[role="radiogroup"],[role="radio"],[role="listbox"],[role="combobox"],[role="menu"],[role="menubar"],[role="tablist"],[role="tree"],[role="treegrid"],[role="grid"],[role="scrollbar"],[role="toolbar"],[data-praxity-swipe-ignore]',
-			)
+			isKeyboardControl(key.target)
 		)
 			return;
 		if (key.key === " ") {
 			if (!completing && !key.repeat && player?.togglePlayback()) key.preventDefault();
 			return;
 		}
-		if (config.navKeyboardArrows === false) return;
+		if (config.navKeyboardArrows === false || keepsArrowKeys(key.target)) return;
 		const rtl = document.documentElement.dir === "rtl";
 		if (key.key === (rtl ? "ArrowLeft" : "ArrowRight")) {
 			key.preventDefault();
@@ -1209,6 +1208,7 @@ export function initDeck(): (() => void) | undefined {
 		if (!owned()) return;
 		if (inspection) return;
 		const detail = (event as CustomEvent).detail;
+		if (detail?.assessmentType === "rating") return;
 		player?.pause();
 		if (event.defaultPrevented) return;
 		const gate = pages[current].gates.find((item) => item.id === detail?.blockId);

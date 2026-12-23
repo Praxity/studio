@@ -23393,6 +23393,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: End 1`] = `
     ],
     [
       "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
+    ],
+    [
+      "set",
       "cmi.suspend_data",
       "{\\"visitedPages\\":[\\"one\\",\\"two\\"],\\"interactions\\":[]}"
     ],
@@ -23463,6 +23481,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: End 1`] = `
       "set",
       "cmi.core.lesson_location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -23632,6 +23668,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: End 1`] = `
       "set",
       "cmi.core.lesson_location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -23852,6 +23906,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: End 1`] = `
     ],
     [
       "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
+    ],
+    [
+      "set",
       "cmi.suspend_data",
       "{\\"visitedPages\\":[\\"one\\"],\\"interactions\\":[{\\"id\\":\\"a\\",\\"response\\":\\"no\\",\\"correct\\":false,\\"score\\":0,\\"attemptsUsed\\":2,\\"maxAttempts\\":2,\\"timestamp\\":1767225600000}]}"
     ],
@@ -24018,6 +24090,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: End 1`] = `
       "set",
       "cmi.core.lesson_location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -24195,6 +24285,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: Finish 1`] = `
     ],
     [
       "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
+    ],
+    [
+      "set",
       "cmi.suspend_data",
       "{\\"visitedPages\\":[\\"one\\",\\"two\\"],\\"interactions\\":[]}"
     ],
@@ -24265,6 +24373,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: Finish 1`] = `
       "set",
       "cmi.core.lesson_location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -24434,6 +24560,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: Finish 1`] = `
       "set",
       "cmi.core.lesson_location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -24654,6 +24798,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: Finish 1`] = `
     ],
     [
       "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
+    ],
+    [
+      "set",
       "cmi.suspend_data",
       "{\\"visitedPages\\":[\\"one\\"],\\"interactions\\":[{\\"id\\":\\"a\\",\\"response\\":\\"no\\",\\"correct\\":false,\\"score\\":0,\\"attemptsUsed\\":2,\\"maxAttempts\\":2,\\"timestamp\\":1767225600000}]}"
     ],
@@ -24820,6 +24982,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: Finish 1`] = `
       "set",
       "cmi.core.lesson_location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -24994,6 +25174,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: answer 1`] = `
       "set",
       "cmi.core.lesson_location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -25190,6 +25388,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: answer 1`] = `
       "set",
       "cmi.core.lesson_location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -25482,6 +25698,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: answer 1`] = `
       "set",
       "cmi.core.lesson_location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -25825,6 +26059,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: answer 1`] = `
     ],
     [
       "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
+    ],
+    [
+      "set",
       "cmi.suspend_data",
       "{\\"visitedPages\\":[\\"one\\"],\\"interactions\\":[{\\"id\\":\\"a\\",\\"response\\":\\"no\\",\\"correct\\":false,\\"score\\":0,\\"attemptsUsed\\":2,\\"maxAttempts\\":2,\\"timestamp\\":1767225600000}]}"
     ],
@@ -26114,6 +26366,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: answer 1`] = `
       "set",
       "cmi.core.lesson_location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -26414,6 +26684,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: group objectiv
     ],
     [
       "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
+    ],
+    [
+      "set",
       "cmi.suspend_data",
       "{\\"visitedPages\\":[\\"one\\",\\"two\\"],\\"interactions\\":[]}"
     ],
@@ -26526,6 +26814,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: group objectiv
       "set",
       "cmi.core.lesson_location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -26737,6 +27043,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: group objectiv
       "set",
       "cmi.core.lesson_location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -26999,6 +27323,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: group objectiv
     ],
     [
       "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
+    ],
+    [
+      "set",
       "cmi.suspend_data",
       "{\\"visitedPages\\":[\\"one\\"],\\"interactions\\":[{\\"id\\":\\"a\\",\\"response\\":\\"no\\",\\"correct\\":false,\\"score\\":0,\\"attemptsUsed\\":2,\\"maxAttempts\\":2,\\"timestamp\\":1767225600000}]}"
     ],
@@ -27207,6 +27549,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: group objectiv
       "set",
       "cmi.core.lesson_location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -27426,6 +27786,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: termination 1`
     ],
     [
       "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
+    ],
+    [
+      "set",
       "cmi.suspend_data",
       "{\\"visitedPages\\":[\\"one\\",\\"two\\"],\\"interactions\\":[]}"
     ],
@@ -27491,6 +27869,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: termination 1`
       "set",
       "cmi.core.lesson_location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -27655,6 +28051,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: termination 1`
       "set",
       "cmi.core.lesson_location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -27870,6 +28284,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: termination 1`
     ],
     [
       "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
+    ],
+    [
+      "set",
       "cmi.suspend_data",
       "{\\"visitedPages\\":[\\"one\\"],\\"interactions\\":[{\\"id\\":\\"a\\",\\"response\\":\\"no\\",\\"correct\\":false,\\"score\\":0,\\"attemptsUsed\\":2,\\"maxAttempts\\":2,\\"timestamp\\":1767225600000}]}"
     ],
@@ -28031,6 +28463,24 @@ exports[`scorm12 LMS write log on unchanged content > percentage: termination 1`
       "set",
       "cmi.core.lesson_location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.core.lesson_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.core.exit",
+      ""
+    ],
+    [
+      "set",
+      "cmi.core.session_time",
+      "0000:00:00.00"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -67729,6 +68179,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: End 1`] = `
     ],
     [
       "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
+    ],
+    [
+      "set",
       "cmi.suspend_data",
       "{\\"visitedPages\\":[\\"one\\",\\"two\\"]}"
     ],
@@ -67799,6 +68267,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: End 1`] = `
       "set",
       "cmi.location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -67988,6 +68474,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: End 1`] = `
       "set",
       "cmi.location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -68238,6 +68742,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: End 1`] = `
     ],
     [
       "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
+    ],
+    [
+      "set",
       "cmi.interactions.0.id",
       "a"
     ],
@@ -68424,6 +68946,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: End 1`] = `
       "set",
       "cmi.location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -68621,6 +69161,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: Finish 1`] =
     ],
     [
       "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
+    ],
+    [
+      "set",
       "cmi.suspend_data",
       "{\\"visitedPages\\":[\\"one\\",\\"two\\"]}"
     ],
@@ -68691,6 +69249,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: Finish 1`] =
       "set",
       "cmi.location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -68880,6 +69456,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: Finish 1`] =
       "set",
       "cmi.location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -69130,6 +69724,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: Finish 1`] =
     ],
     [
       "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
+    ],
+    [
+      "set",
       "cmi.interactions.0.id",
       "a"
     ],
@@ -69316,6 +69928,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: Finish 1`] =
       "set",
       "cmi.location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -69510,6 +70140,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: answer 1`] =
       "set",
       "cmi.location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -69736,6 +70384,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: answer 1`] =
       "set",
       "cmi.location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -70078,6 +70744,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: answer 1`] =
       "set",
       "cmi.location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -70481,6 +71165,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: answer 1`] =
     ],
     [
       "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
+    ],
+    [
+      "set",
       "cmi.interactions.0.id",
       "a"
     ],
@@ -70820,6 +71522,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: answer 1`] =
       "set",
       "cmi.location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -71170,6 +71890,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: group object
     ],
     [
       "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
+    ],
+    [
+      "set",
       "cmi.suspend_data",
       "{\\"visitedPages\\":[\\"one\\",\\"two\\"]}"
     ],
@@ -71292,6 +72030,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: group object
       "set",
       "cmi.location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -71533,6 +72289,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: group object
       "set",
       "cmi.location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -71835,6 +72609,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: group object
     ],
     [
       "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
+    ],
+    [
+      "set",
       "cmi.interactions.0.id",
       "a"
     ],
@@ -72073,6 +72865,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: group object
       "set",
       "cmi.location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -72322,6 +73132,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: termination 
     ],
     [
       "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
+    ],
+    [
+      "set",
       "cmi.suspend_data",
       "{\\"visitedPages\\":[\\"one\\",\\"two\\"]}"
     ],
@@ -72387,6 +73215,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: termination 
       "set",
       "cmi.location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -72571,6 +73417,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: termination 
       "set",
       "cmi.location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
     ],
     [
       "set",
@@ -72816,6 +73680,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: termination 
     ],
     [
       "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
+    ],
+    [
+      "set",
       "cmi.interactions.0.id",
       "a"
     ],
@@ -72997,6 +73879,24 @@ exports[`scorm2004 LMS write log on unchanged content > percentage: termination 
       "set",
       "cmi.location",
       "index.html?praxity-page=one"
+    ],
+    [
+      "set",
+      "cmi.completion_status",
+      "completed"
+    ],
+    [
+      "set",
+      "cmi.exit",
+      "normal"
+    ],
+    [
+      "set",
+      "cmi.session_time",
+      "PT0S"
+    ],
+    [
+      "commit"
     ],
     [
       "set",

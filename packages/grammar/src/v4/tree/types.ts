@@ -194,6 +194,7 @@ export type AnalysisDiagnosticCode =
 	| "unknown-cast-speaker"
 	| "unknown-logic-name"
 	| "duplicate-logic-name"
+	| "logic-block-other-page"
 	| "unknown-page-style"
 	| "invalid-course-metadata";
 

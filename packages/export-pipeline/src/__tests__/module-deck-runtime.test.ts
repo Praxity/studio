@@ -2,6 +2,7 @@
 import { readLesson as readSource } from "@praxity/grammar";
 import { createChoiceDependencyView } from "@praxity/shared-blocks/choice-learner-state";
 import { admitChoiceStateFacts } from "@praxity/shared-blocks/choice-state-facts";
+import type { PraxityBlock } from "@praxity/shared-blocks/types";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
 import { createElement, useState } from "react";
 import { flushSync } from "react-dom";
@@ -21,6 +22,7 @@ import {
 import { moduleDeckFixture } from "../../tests/fixtures/module-deck";
 import { type DeckPage, deckPageData } from "../module-deck";
 import { enhanceHighlight } from "../patterns/highlight/enhance";
+import { renderBlockHtml } from "../render-block-html";
 import { Scorm12Runtime } from "../scorm/api/scorm12";
 import { LocalStorageRuntime } from "../scorm/local-storage-runtime";
 import { CourseTracker } from "../scorm/tracking";
@@ -1057,6 +1059,12 @@ it.each([false, true])(
 			});
 			expect(locked()).toBe(unreadable ? "true" : "false");
 			expect(pause).toHaveBeenCalledOnce();
+			reportLearnerBlockResponse({
+				blockId: "rating",
+				assessmentType: "rating",
+				responseText: "3",
+			});
+			expect(pause).toHaveBeenCalledOnce();
 			if (unreadable) expect(values.get("cmi.suspend_data")).toBe(original);
 		} finally {
 			docSpy.mockRestore();
@@ -1981,6 +1989,55 @@ it("respects authored keyboard opt-out and leaves widget or handled arrow keys a
 	document.body.dispatchEvent(arrow());
 	expect(location.hash).toBe("#slide-2");
 });
+
+it.each(["ltr", "rtl"])(
+	"leaves arrow keys to a focused table, code block or equation in %s",
+	(dir) => {
+		const { runtime } = setup();
+		runtime.getInteractions.mockReturnValue([{ id: "check", correct: true }]);
+		document.documentElement.dir = dir;
+		cleanup = initDeck();
+		const press = (target: Element | null, key: string) => {
+			assert(target);
+			const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+			target.dispatchEvent(event);
+			return event.defaultPrevented;
+		};
+		const [next, previous] =
+			dir === "rtl" ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
+		try {
+			press(document.body, next);
+			expect(location.hash).toBe("#slide-2");
+			const slide = document.querySelector('[data-deck-slide="slide-2"]');
+			assert(slide);
+			slide.innerHTML = `<h2 tabindex="-1">Heading</h2>${[
+				{ id: "table", type: "table", data: { headers: ["A", "B"], rows: [["1", "2"]] } },
+				{ id: "code", type: "code", data: { code: "const value = 1;", language: "js" } },
+				{ id: "equation", type: "equation", data: { latex: "a + b = c" } },
+			]
+				.map((block) => renderBlockHtml(block as PraxityBlock))
+				.join("")}`;
+			for (const selector of [
+				'[role="region"]:has(table)',
+				'pre[role="region"]',
+				"[data-math-latex]",
+			]) {
+				for (const key of [next, previous]) {
+					expect(press(slide.querySelector(selector), key), `${selector} ${key}`).toBe(false);
+					expect(location.hash).toBe("#slide-2");
+				}
+				expect(press(slide.querySelector(selector), " ")).toBe(true);
+			}
+			expect(press(document.getElementById("deck-script-scroll"), previous)).toBe(true);
+			expect(location.hash).toBe("#slide-1");
+			press(document.body, next);
+			expect(press(slide.querySelector("h2"), previous)).toBe(true);
+			expect(location.hash).toBe("#slide-1");
+		} finally {
+			document.documentElement.removeAttribute("dir");
+		}
+	},
+);
 
 it("resets slide and transcript scroll on a logical move, preserving same-slide seeks", () => {
 	const { runtime } = setup();

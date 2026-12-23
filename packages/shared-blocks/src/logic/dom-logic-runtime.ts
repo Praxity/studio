@@ -214,14 +214,16 @@ export function initDomLogicRuntime(rawConfig: unknown): DomLogicRuntime | null 
 		evaluate();
 	};
 	const releaseHydration = observeSelfCheckLifetime((owned) => {
-		const observer = createSelfCheckMutationObserver(owned, () => {
+		const observer = createSelfCheckMutationObserver(owned, (entries) => {
 			if (!owned() || (hasDependencies && !selfCheckConsumers()?.settled())) return;
-			apply("hydrate");
+			if (entries.length && entries.every((entry) => entry.attributeName === "data-result"))
+				state?.engine.evaluate("retry", current);
+			else apply("hydrate");
 		});
 		observer.observe(document.body, {
 			subtree: true,
 			attributes: true,
-			attributeFilter: ["data-hydrated"],
+			attributeFilter: ["data-hydrated", "data-result"],
 		});
 		return () => observer.disconnect();
 	});
@@ -331,7 +333,6 @@ function createState(
 	);
 	const variables = new VariableStore(config.logic.variables, runtime);
 	const learner = new LearnerTracker({ pageId: config.pageId, runtime });
-	if (!deferredVisit) learner.recordPageVisit();
 	const engine = new LogicEngine(
 		variables,
 		engineBlocks,
@@ -341,6 +342,7 @@ function createState(
 		config.logic.dependencyRules,
 	);
 
+	if (!deferredVisit) learner.recordPageVisit();
 	for (const rule of config.logic.rules) engine.registerLogicBlock(rule);
 	for (const visibility of config.logic.visibility) {
 		engine.registerLogicBlock({
