@@ -523,7 +523,7 @@ describe("Studio startup admission", () => {
 			join(files.projectDir, "praxity.json"),
 			'{ "export": { "completionThreshold": 80 } }',
 		);
-		await expect(startStudioServer({ ...files, appVersion: "test" })).rejects.toThrow(
+		await expect(startStudioServer(files)).rejects.toThrow(
 			"praxity.json export.completionThreshold must be a fraction from 0 through 1",
 		);
 	});
