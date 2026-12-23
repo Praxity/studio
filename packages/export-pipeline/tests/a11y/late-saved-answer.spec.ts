@@ -44,7 +44,7 @@ test.beforeAll(async () => {
 	directory = await mkdtemp(join(tmpdir(), "late-saved-answer-"));
 	for (const locale of ["en", "fr"]) {
 		const read = readLesson(
-			"# Practice\n::: self-check Explain A.\nmodel: Model A.\n:: Reason\nmissed: Hint A.\n:::\n\n::: write-distractors When do access needs matter?\nanswer: Throughout.\n:: Access comes last\noption: At the end.\n:: Everyone has the same needs\noption: Never.\n:::\n\n::: free-response Describe your plan. {private}\n:::\n\n::: free-response Describe one risk.\n:::\n\n::: choice Which comes first? {private scored=false required=false}\n(x) Stop and check\n( ) Carry on\n:::\n",
+			"# Practice\n::: self-check Explain A.\nmodel: Model A.\n:: Reason\nmissed: Hint A.\n:::\n\n::: write-distractors When do access needs matter?\nanswer: Throughout.\n:: Access comes last\noption: At the end.\n:: Everyone has the same needs\noption: Never.\n:::\n\n::: write-distractors Who tests a course?\nanswer: Learners.\n:: Only the author\noption: The author.\n:: Nobody needs to\noption: No one.\n:::\n\n::: free-response Describe your plan. {private}\n:::\n\n::: free-response Describe one risk.\n:::\n\n::: choice Which comes first? {private scored=false required=false}\n(x) Stop and check\n( ) Carry on\n:::\n",
 		);
 		const ids = (type: string) =>
 			read.blocks.filter((block) => block.type === type).map((block) => block.id);
@@ -263,6 +263,62 @@ for (const lang of ["en", "fr"] as const)
 				await expect(notice()).toHaveCount(0);
 			});
 		});
+
+for (const ends of ["arrives late", "is blocked", "hangs"] as const)
+	test(`en a compared answer keeps its own box closed, and not the next one, while its script ${ends}`, async ({
+		page,
+	}) => {
+		const activities = page.locator("[data-write-distractors]");
+		const compared = activities.nth(0);
+		const draft = activities.nth(1);
+		const box = (activity: typeof compared) => activity.locator("[data-distractor-answer]");
+		const address = `${url}/en/${slugs.en}.html`;
+		await page.goto(address);
+		await box(compared).fill(saved);
+		await compared.getByRole("button", { name: "Check my answer", exact: true }).click();
+		await compared.getByRole("button", { name: "Yes", exact: true }).click();
+		await box(draft).fill(typed);
+		await expect.poll(async () => (await storedAnswers(page)).join()).toMatch(/"hadIt":true/);
+		await expect.poll(async () => (await storedAnswers(page)).join()).toContain(typed);
+		const before = await storedAnswers(page);
+		let release!: () => void;
+		const held = new Promise<void>((done) => {
+			release = done;
+		});
+		await page.route("**/write-distractors-support-*.js", async (route) => {
+			if (ends === "is blocked") return route.abort("connectionfailed");
+			await held;
+			await route.continue();
+		});
+		if (ends === "hangs") await page.clock.install();
+		const asked = page.waitForRequest((request) =>
+			request.url().includes("write-distractors-support"),
+		);
+		await page.goto(address, { waitUntil: "commit" });
+		await asked;
+		await expect(box(draft)).toBeEditable();
+		await expect(box(draft)).toHaveValue(typed);
+		await expect(draft.locator("[data-saved-answer]")).toHaveCount(0);
+		if (ends !== "is blocked") {
+			await expect(box(compared)).not.toBeEditable();
+			await expect(compared.locator("[data-saved-answer]")).toHaveText(copy.en.loading);
+		}
+		if (ends === "arrives late") {
+			release();
+			await expect(box(compared)).toHaveValue(saved);
+			await expect(compared.locator("[data-saved-answer]")).toHaveCount(0);
+			await expect(compared).toContainText("Throughout.");
+		} else {
+			if (ends === "hangs") await page.clock.fastForward(21_000);
+			await expect(box(compared)).toBeEditable();
+			await box(compared).fill("Something else");
+			await expect(compared.locator("[data-distractor-recovery] textarea").first()).toHaveValue(
+				saved,
+			);
+			await expect(compared.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+		}
+		expect(await storedAnswers(page)).toEqual(before);
+	});
 
 test("en a first visit shows no saved-answer line and moves neither box", async ({ page }) => {
 	await page.addInitScript(() => {
