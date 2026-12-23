@@ -375,7 +375,7 @@ describe.each(["en", "fr"] as const)("%s wording", (lang) => {
 		await f.admit(f.device());
 		await f.loads.selfCheck.deliver();
 		expect(f.notice("selfCheck")).toBeUndefined();
-		expect(f.live()).toBe("");
+		expect(f.live()).toBe(messages[lang].loading);
 		f.answer("writeDistractors").focus();
 		await f.loads.writeDistractors.deliver();
 		expect(f.notice("writeDistractors")).toBeUndefined();
@@ -389,6 +389,22 @@ describe.each(["en", "fr"] as const)("%s wording", (lang) => {
 		expect(f.notice("selfCheck")).toBe(messages[lang].loading);
 		expect(f.live()).toBe(messages[lang].loading);
 		expect(f.notice("writeDistractors")).toBeUndefined();
+	});
+
+	it("keeps saying so in the learner's box until no box is waiting", async () => {
+		const f = open(["selfCheck", "writeDistractors"], { lang });
+		await f.start();
+		await f.admit(f.device());
+		f.answer("writeDistractors").focus();
+		await f.loads.selfCheck.deliver();
+		expect(f.answer("selfCheck").readOnly).toBe(false);
+		expect(f.notice("writeDistractors")).toBe(messages[lang].loading);
+		expect(f.live()).toBe(messages[lang].loading);
+		f.answer("writeDistractors").blur();
+		await f.loads.writeDistractors.deliver();
+		await f.loads.draft?.deliver();
+		expect(f.answer("writeDistractors").readOnly).toBe(false);
+		expect(f.live()).toBe("");
 	});
 
 	it.each(["device", "lms"] as const)("explains an unread %s answer", async (policy) => {

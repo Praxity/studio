@@ -84,18 +84,20 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 	};
 	const open = (activity: AnswerActivity) => {
 		if (!locked.delete(activity)) return;
-		let announcement = "";
+		let announcement = "",
+			checking = false;
 		const live = region();
 		for (const root of roots(activity)) {
 			const answer = root.querySelector("textarea");
 			const strings = savedAnswerStrings[resolveLocale(root.lang)];
 			if (answer) answer.readOnly = false;
-			if (live?.textContent === strings.loading) live.textContent = "";
+			checking ||= live?.textContent === strings.loading;
 			if (doc.activeElement === answer && root.querySelector("[data-saved-answer]"))
 				announcement = strings.ready;
 			notify(root);
 		}
-		if (live && announcement) live.textContent = announcement;
+		const done = checking && !doc.querySelector('[data-saved-answer="loading"]');
+		if (live && (announcement || done)) live.textContent = announcement;
 		settle();
 	};
 	const detach = (activity: AnswerActivity) => {
