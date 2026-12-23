@@ -228,7 +228,9 @@ test("a late script takes the notice away without another announcement", async (
 	await live(page).evaluate((region) => {
 		const said: (string | null)[] = [];
 		Object.assign(window, { said });
-		new MutationObserver(() => said.push(region.textContent)).observe(region, { childList: true });
+		new MutationObserver(() => {
+			if (region.textContent) said.push(region.textContent);
+		}).observe(region, { childList: true });
 	});
 	release();
 	await expect(page.locator("[data-load-notice]")).toHaveCount(0);
