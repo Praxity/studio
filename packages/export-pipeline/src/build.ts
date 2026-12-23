@@ -1787,7 +1787,6 @@ export {
 	compilePage,
 	renderNode,
 } from "./preview/compile-page.ts";
-export { type CompileJob, CompileQueue } from "./preview/compile-queue.ts";
 export type {
 	CourseContext,
 	CourseContextChanges,

@@ -214,7 +214,7 @@ describe.each([false, true])("duplicate re-derivation, saved pending=%s", (saved
 		);
 		await writeFile(join(root, "first.prax"), "# First\n\nRepeated.\n");
 		if (savedPending) {
-			const studio = await createStudioProjectSession(root, "test");
+			const studio = await createStudioProjectSession(root);
 			await writeLessonSource(
 				root,
 				"first.prax",
@@ -434,7 +434,7 @@ describe("Studio identity parity", () => {
 	});
 	it("initializes the same identity structure as Studio", async () => {
 		const studioRoot = await fixture(source);
-		const studio = await createStudioProjectSession(studioRoot, "test");
+		const studio = await createStudioProjectSession(studioRoot);
 		await studio.close();
 		const normalize = async (course: string) => {
 			const store = await loadIdentityStore(course);
@@ -470,7 +470,7 @@ describe("Studio identity parity", () => {
 	});
 	it("leaves CLI-initialized identity unchanged when Studio opens it", async () => {
 		const before = await files(root);
-		const session = await createStudioProjectSession(root, "test");
+		const session = await createStudioProjectSession(root);
 		try {
 			expect(await files(root)).toEqual(before);
 		} finally {

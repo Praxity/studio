@@ -31,7 +31,7 @@ test("Studio opens a fresh grammar 4 project with durable I4 identity and unchan
 	const source = "# Page\n\nFresh source.\n";
 	await writeFile(join(root, "lesson.prax"), source);
 	await writeFile(join(root, "course.yaml"), "title: Fresh\nlessons: [lesson.prax]\n");
-	const session = await createStudioProjectSession(root, "test");
+	const session = await createStudioProjectSession(root);
 	try {
 		const identity = await resolveLessonSources(root, {}, { strict: true });
 		expect(identity.lessons.get("lesson.prax")?.transientIds).toBe(false);

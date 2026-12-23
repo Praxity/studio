@@ -1,4 +1,3 @@
-import type { ProjectConfig } from "@praxity/editor-core/types";
 import { DEFAULT_COMPLETION_THRESHOLD } from "@praxity/shared-blocks/constants";
 
 export type Scorm2004Edition = "3rd" | "4th";
@@ -43,25 +42,6 @@ export interface RecentProject {
 	lastOpened: string;
 }
 
-export interface FileTreeNode {
-	name: string;
-	path: string;
-	type: "file" | "directory";
-	size?: number;
-	extension?: string;
-	children?: FileTreeNode[];
-	isHidden?: boolean;
-}
-
-export interface WorkspaceCourse {
-	name: string;
-	path: string;
-	title: string;
-	pageCount: number;
-	estimatedMinutes: number;
-	lastModified: string;
-}
-
 export interface WorkspaceConfig {
 	name?: string;
 	description?: string;
@@ -69,36 +49,6 @@ export interface WorkspaceConfig {
 	defaultLocale?: string;
 	lexicons?: Record<string, string>;
 	[key: string]: unknown;
-}
-
-export interface WorkspaceData {
-	dirPath: string;
-	config: WorkspaceConfig;
-	courses: WorkspaceCourse[];
-}
-
-export interface LessonFileInfo {
-	filename: string;
-	title: string;
-	path: string;
-	pageCount: number;
-	wordCount: number;
-	lastModified: string;
-}
-
-export interface CourseData {
-	coursePath: string;
-	manifest: import("./course-manifest").CourseManifest;
-	manifestSource: string | undefined;
-	lessons: LessonFileInfo[];
-	unlistedLessons: LessonFileInfo[];
-	workspacePath: string | null;
-}
-
-export interface LessonData {
-	grammar: string;
-	lessonPath: string;
-	coursePath: string;
 }
 
 export type LeftSidebarMode = "pages" | "files" | "preview";
@@ -122,25 +72,6 @@ export interface AccessibilityOverrideExportRecord {
 	exportedAt: string;
 	outputPath: string;
 	criticalIssueCount: number;
-}
-
-export interface ProjectState {
-	cursor: { line: number; ch: number };
-	panelLayout: "editor-preview" | "editor-only" | "preview-only";
-	activePanel: string;
-	panelWidths: { left: number; right: number };
-	recentExportPath: string | null;
-	focusMode?: boolean;
-	leftCollapsed?: boolean;
-	rightCollapsed?: boolean;
-}
-
-export interface OpenProjectResult {
-	recoveryArchives?: string[];
-	grammar: string;
-	config: ProjectConfig;
-	projectPath: string;
-	lessonFilename: string;
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {

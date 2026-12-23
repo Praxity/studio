@@ -379,7 +379,7 @@ it.each(["en", "fr"] as const)(
 		expect(segment.target.id).toMatch(/^rt-/);
 		expect(segment.target.id).not.toBe(savedTarget);
 
-		const session = await createStudioProjectSession(root, "test", undefined, undefined, locale);
+		const session = await createStudioProjectSession(root, undefined, locale);
 		try {
 			const attemptedSource = JSON.stringify({
 				...sidecar,

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { afterEach, expect, it, vi } from "vitest";
-import { serveFile, serveOpenedFile } from "../course-file-response";
+import { serveFile } from "../course-file-response";
 import { ResponseStreamOwner } from "../response-stream";
 
 const metadata = { byteLength: 1_000_000, mediaType: "video/mp4", sha256: "" };
@@ -21,28 +21,6 @@ async function capturedFile() {
 	return open(path, "r");
 }
 
-it.each(["HEAD", "invalid range", "already aborted"])(
-	"closes a captured descriptor once without a body for %s",
-	async (caseName) => {
-		const file = await capturedFile();
-		const fd = file.fd;
-		const close = vi.spyOn(file, "close");
-		const abort = new AbortController();
-		if (caseName === "already aborted") abort.abort();
-		const request = new Request("http://localhost/asset", {
-			method: caseName === "HEAD" ? "HEAD" : "GET",
-			headers: caseName === "invalid range" ? { Range: "bytes=1000000-" } : {},
-			signal: abort.signal,
-		});
-		const response = serveOpenedFile(request, file, metadata);
-		if (caseName === "already aborted")
-			await expect(response).rejects.toMatchObject({ name: "AbortError" });
-		else expect((await response).body).toBeNull();
-		expect(close).toHaveBeenCalledOnce();
-		expect(() => fstatSync(fd)).toThrow(expect.objectContaining({ code: "EBADF" }));
-	},
-);
-
 it.each(["body cancellation", "request abort", "completion", "owner shutdown"])(
 	"closes a captured descriptor once after %s",
 	async (caseName) => {
@@ -51,10 +29,10 @@ it.each(["body cancellation", "request abort", "completion", "owner shutdown"])(
 		const close = vi.spyOn(file, "close");
 		const owner = new ResponseStreamOwner();
 		const abort = new AbortController();
-		const response = await serveOpenedFile(
+		const response = await serveFile(
 			new Request("http://localhost/asset", { signal: abort.signal }),
-			file,
 			metadata,
+			(range) => file.createReadStream(range),
 			"no-cache",
 			owner,
 		);
