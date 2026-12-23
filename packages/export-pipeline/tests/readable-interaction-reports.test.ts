@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import type { ChoiceResponse, PraxityBlock } from "@praxity/shared-blocks/types";
 import { build } from "esbuild";
 import { JSDOM } from "jsdom";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { assert, beforeAll, describe, expect, it, vi } from "vitest";
 import { generateHtmlPage } from "../src/html-gen";
 import { parseScorm12SuspendData } from "../src/scorm/scorm12-suspend-data";
 
@@ -22,7 +22,8 @@ initializeCourseHost({
   createRuntime: () => window.reportFormat === 'scorm12' ? new Scorm12Runtime() : new Scorm2004Runtime(),
 });
 void import('./template/src/islands/island-assessment');
-void import('./template/src/islands/island-assessment-group');`,
+void import('./template/src/islands/island-assessment-group');
+void import('./template/src/islands/island-rating');`,
 			resolveDir: packageRoot,
 			loader: "ts",
 		},
@@ -64,6 +65,7 @@ async function launch(
 	language = "fr",
 	failure?: { field: string; throws: boolean },
 	initialChoiceAnswers?: Record<string, string[]>,
+	savedBlockState?: Record<string, unknown>,
 ) {
 	const page = { id: "page", title: "Page &amp; title", blocks };
 	const html = generateHtmlPage({
@@ -82,10 +84,26 @@ async function launch(
 		slugMap: new Map([["page", "page"]]),
 		islandAssets: {
 			loaderFilename: "loader.js",
-			islandFilenames: { assessment: "assessment.js", assessmentGroup: "group.js", nav: "nav.js" },
+			islandFilenames: {
+				assessment: "assessment.js",
+				assessmentGroup: "group.js",
+				nav: "nav.js",
+				rating: "rating.js",
+			},
 		},
 	});
 	const data = new Map<string, string>();
+	if (savedBlockState)
+		data.set(
+			"cmi.suspend_data",
+			JSON.stringify({
+				visitedPages: [],
+				interactions: [],
+				...(format === "scorm12"
+					? { custom: JSON.stringify({ blockState: savedBlockState }) }
+					: { blockState: savedBlockState }),
+			}),
+		);
 	if (initialChoiceAnswers) {
 		data.set(
 			"cmi.suspend_data",
@@ -186,6 +204,10 @@ async function launch(
 			LMSCommit: () => "true",
 			LMSGetValue: (key: string) => {
 				lastError = "0";
+				if (key === "cmi.interactions._count")
+					return String(
+						[...data.keys()].filter((name) => /^cmi\.interactions\.\d+\.id$/.test(name)).length,
+					);
 				return data.get(key) ?? "";
 			},
 			LMSSetValue: (key: string, value: string) => {
@@ -562,4 +584,94 @@ it.each([
 		).toBe(text),
 	);
 	dom.window.close();
+});
+
+describe.each([
+	["scorm12", "numeric", "student_response"],
+	["scorm2004", "likert", "learner_response"],
+] as const)("ratings reported to %s", (format, type, response) => {
+	const rating = {
+		id: "ready",
+		type: "rating",
+		data: { label: "Êtes-vous prêt ?", style: "numeric", maxValue: 10, required: true },
+	} as unknown as PraxityBlock;
+	const interactionKeys = (data: Map<string, string>) =>
+		[...data.keys()].filter((key) => key.startsWith("cmi.interactions."));
+
+	it("records the value the learner settles on as a neutral answer", async () => {
+		const course = await launch([rating], format);
+		const options = course.dom.window.document.querySelectorAll<HTMLInputElement>(
+			'[data-island="rating"] input[type="radio"]',
+		);
+		options[2].click();
+		options[9].click();
+		await vi.waitFor(() => expect(interactionKeys(course.data)).not.toHaveLength(0));
+		expect(course.data.get("cmi.interactions.0.id")).toBe("ready");
+		expect(course.data.get("cmi.interactions.0.type")).toBe(type);
+		expect(course.data.get(`cmi.interactions.0.${response}`)).toBe("10");
+		expect(course.data.get("cmi.interactions.0.result")).toBe("neutral");
+		expect(course.data.has("cmi.interactions.0.weighting")).toBe(false);
+		if (format === "scorm2004")
+			expect(course.data.get("cmi.interactions.0.description")).toBe(
+				"{lang=fr}Êtes-vous prêt ? (1–10)",
+			);
+		expect(course.data.has("cmi.interactions.1.id")).toBe(false);
+		expect(course.rejected).toEqual([]);
+		course.dom.window.close();
+	});
+
+	it.each(["pointerdown", "focusout", "beforeunload"])(
+		"sends a rating once, as soon as the learner turns away from it (%s)",
+		async (type) => {
+			const course = await launch([rating], format);
+			const { window } = course.dom;
+			const input = window.document.querySelector<HTMLInputElement>(
+				'[data-island="rating"] input[value="4"]',
+			);
+			assert(input);
+			input.click();
+			input.dispatchEvent(new window.Event("pointerdown", { bubbles: true }));
+			expect(interactionKeys(course.data)).toEqual([]);
+			const turnAway = () => {
+				if (type === "beforeunload") window.dispatchEvent(new window.Event(type));
+				else if (type === "focusout")
+					input.dispatchEvent(new window.FocusEvent(type, { bubbles: true }));
+				else window.document.body.dispatchEvent(new window.Event(type, { bubbles: true }));
+			};
+			turnAway();
+			expect(course.data.get(`cmi.interactions.0.${response}`)).toBe("4");
+			input.dispatchEvent(new window.Event("change"));
+			turnAway();
+			expect(course.data.has("cmi.interactions.1.id")).toBe(false);
+			course.dom.window.close();
+		},
+	);
+
+	it("leaves the saved progress of SCORM 1.2 free for other answers", async () => {
+		if (format !== "scorm12") return;
+		const course = await launch([rating], format);
+		course.dom.window.document
+			.querySelector<HTMLInputElement>('[data-island="rating"] input[value="4"]')
+			?.click();
+		await vi.waitFor(() => expect(course.data.has("cmi.interactions.0.id")).toBe(true));
+		const saved = JSON.parse(course.data.get("cmi.suspend_data") ?? "{}");
+		expect(saved.interactions).toEqual([]);
+		expect(JSON.parse(saved.custom).blockState).toEqual({ ready: { value: 4 } });
+		course.dom.window.close();
+	});
+
+	it("shows a rating saved before ratings were reported without sending it", async () => {
+		const course = await launch([rating], format, "fr", undefined, undefined, {
+			ready: { value: 3 },
+		});
+		expect(
+			course.dom.window.document.querySelector<HTMLInputElement>(
+				'[data-island="rating"] input:checked',
+			)?.value,
+		).toBe("3");
+		await new Promise((resolve) => setTimeout(resolve, 600));
+		course.dom.window.dispatchEvent(new course.dom.window.Event("beforeunload"));
+		expect(interactionKeys(course.data)).toEqual([]);
+		course.dom.window.close();
+	});
 });

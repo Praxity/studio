@@ -228,6 +228,8 @@ Ask learners to select a value on a labelled scale. See the [example](../example
 
 The subject is the question. Write a numbered list of 2 to 10 scale labels, lowest first, or set scale to a number from 2 to 10. Use one form.
 
+SCORM and xAPI courses report the number the learner chose, counting from 1 for the first label. Each later change is reported as another answer, including each option a learner rests on for half a second while moving through the scale with the arrow keys. A rating is neither right nor wrong and never affects a score. When you publish an updated course over one from before ratings were reported, a rating the learner already gave still shows, and the LMS receives it only if the learner changes it.
+
 [Shared block settings](blocks.md#shared-block-settings) apply.
 
 [Shared question settings and parts](blocks.md#shared-question-settings-and-parts) apply.
@@ -314,6 +316,8 @@ Submit related assessment questions together. See the [example](../examples/patt
 The results list every question with a link back to it and Correct, Incorrect, I don't know or Not answered. An answered question with no right answer, or with `feedback: never`, shows only its link, and so does an optional question the learner started but didn't finish. The total still counts questions with `feedback: never`. Set `showResultsSummary=false` to leave the results out. When every question is optional, the results appear once all of them are answered.
 
 The subject is an optional group title. Nest assessment blocks, each with its own closer. Text, headings, images, dividers and tables can introduce questions. At least one direct assessment is required. Nested groups and item containers are errors. A pass gate needs automatically checked answers; a oneOf pass group needs one in each selectable question. Passing score also requires checked content.
+
+The pass mark counts whether or not the questions are scored. If any question has `scored=true`, Studio compares the pass mark with the group's score. Otherwise it compares it with the share of right answers, rounded to the nearest whole percentage. "I don't know" counts as not right. Studio leaves out optional questions the learner didn't answer and written answers it can't check. Without a pass mark, the group passes when every checked answer is right. A group submitted before unscored groups used their pass mark keeps its earlier result until the learner submits it again.
 
 [Shared block settings](blocks.md#shared-block-settings) apply.
 

@@ -1920,7 +1920,7 @@ describe("computeViewerSourceHash", () => {
 							: (island === "island-assessment-group"
 									? 29.25
 									: island === "island-rating"
-										? 18
+										? 21.25
 										: island === "island-page-progress"
 											? 21
 											: 16) * 1024,

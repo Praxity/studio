@@ -8,6 +8,8 @@ Let learners check off tasks. See the [example](../examples/full-featured.prax).
 
 The subject is an optional title. Write at least one `- [ ] Task` line. Use `- [x] Task` for an authored checked state.
 
+Studio saves the learner's ticks with their progress and doesn't report them to the LMS as an answer.
+
 [Shared block settings](blocks.md#shared-block-settings) apply.
 
 | Setting | Values | Default | Purpose |
@@ -239,6 +241,8 @@ Missing title/question gives `missing-subject`; overflow gives `practice-title-t
 Collect a drawn or typed acknowledgement. See the [example](../examples/patterns/multicol-signature.prax).
 
 The subject is the required label. The sublabel is optional. Mode selects the initial draw or type method; both methods remain available.
+
+Studio doesn't report signatures to the LMS as an answer, so don't rely on one as a record that someone signed. A typed name is saved with the learner's progress. A drawing is not saved.
 
 [Shared block settings](blocks.md#shared-block-settings) apply.
 

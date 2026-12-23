@@ -99,6 +99,7 @@ export interface AssessmentGroupMeta {
 	buttonLabel: string;
 	isGraded: boolean;
 	layout: BlockLayoutMode | null;
+	comparesCorrectShare?: boolean;
 }
 
 export function assessmentGroupHasProgress(members: readonly PraxityBlock[]): boolean {
@@ -153,6 +154,7 @@ interface SavedAssessmentGroupState {
 	mode: AssessmentGroupBlockData["mode"];
 	selectedMemberId: string | null;
 	completed: boolean;
+	comparesCorrectShare?: boolean;
 }
 
 function readAssessmentGroupState(group: AssessmentGroupMeta): SavedAssessmentGroupState | null {
@@ -188,6 +190,7 @@ function writeAssessmentGroupState(
 		mode: group.mode,
 		selectedMemberId,
 		completed,
+		...(completed && group.comparesCorrectShare ? { comparesCorrectShare: true } : {}),
 	};
 	const view = window.__praxityBlockState?.getChoiceDependencyView?.();
 	const prepared = view?.prepareGroupState?.(readLearnerBlockState(group.id), next, submitted);
@@ -387,11 +390,17 @@ function showResults(
 
 	const hasGradedMembers = gradedCount > 0;
 	const percent = hasGradedMembers ? Math.round(totalScore / gradedCount) : 0;
-	const passed = hasGradedMembers
-		? group.passingScore === null
-			? allMembersPassed
-			: percent >= group.passingScore
-		: allMembersPassed;
+	if (emitCompletion)
+		group.comparesCorrectShare =
+			group.passingScore !== null && !group.isGraded && hasCheckedMembers;
+	const share =
+		hasGradedMembers || !group.comparesCorrectShare
+			? percent
+			: Math.round((correctCount / checkedCount) * 100);
+	const passed =
+		group.passingScore !== null && (hasGradedMembers || group.comparesCorrectShare)
+			? share >= group.passingScore
+			: allMembersPassed;
 	const completedCount = members.filter(
 		(member) => getCommittedResult(member.el).getAttribute("data-completed") === "true",
 	).length;
@@ -731,6 +740,7 @@ function initAssessmentGroupLifetime(
 		if (disposed || !activation()) return;
 		for (const group of groups) {
 			const restored = readOnly ? null : readAssessmentGroupState(group);
+			group.comparesCorrectShare = restored?.comparesCorrectShare === true;
 			const members = group.memberBlockIds
 				.map((id) => {
 					const el = root.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(id)}"]`);
