@@ -308,3 +308,37 @@ for (const renderer of ["canonical"]) {
 		});
 	}
 }
+
+for (const [layout, reading] of [
+	["grid", false],
+	["masonry", false],
+	["rows", false],
+	["grid", true],
+] as const) {
+	test(`phone ${layout} ${reading ? "reading" : "activity"} cards draw one line each, above the first part`, async ({
+		page,
+	}) => {
+		const parsed = readBlockSource(
+			`# Tools {hideTitle}\n\n::: cards {columns=2 layout=${layout} media=inset}\n:: Hand tools {level=3}\nHammers, saws and planes.\n\n:: Power tools {level=3}\n![Drill](/assets/drill.svg)\n\nDrills, sanders and routers.\n:::\n`,
+		);
+		expect(parsed.warnings).toEqual([]);
+		const html = parsed.blocks.map((block) => renderBlockHtml(block, { reading })).join("");
+		await page.setViewportSize({ width: 390, height: 900 });
+		await page.route("**/*", (route) => route.abort());
+		await page.setContent(
+			`<main data-praxity-root style="--praxity-color-activity-border:gray"><div style="container:course-shell / inline-size">${html}</div></main>`,
+		);
+		await page.addStyleTag({ content: styles });
+		const lines = await page
+			.locator(".praxity-card-item")
+			.evaluateAll((cards) =>
+				cards.map((card) =>
+					[card, ...card.children].map((part) => getComputedStyle(part).borderTopWidth),
+				),
+			);
+		expect(lines).toEqual([
+			["0px", "1px", "0px"],
+			["0px", "1px", "0px", "0px"],
+		]);
+	});
+}

@@ -39,7 +39,9 @@ describe("question and option feedback placement", () => {
 				`# Page\n::: choice Q\nfeedback: ${timing}\n(x) Yes\n( ) No\n:::\n`,
 			);
 			expect(lesson.errors).toEqual([]);
-			expect(lesson.blocks.find((b) => b.type === "assessment")?.data.feedbackEnabled).toBe(false);
+			const data = lesson.blocks.find((b) => b.type === "assessment")?.data;
+			expect(data?.feedback).toEqual({});
+			expect(data?.feedbackEnabled).toBe(timing === "never" ? false : undefined);
 		},
 	);
 	it.each(["feedback", "correct", "incorrect"])("refuses detached or late question %s", (name) => {

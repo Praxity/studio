@@ -55,6 +55,7 @@ import { generateHtmlPages } from "./html-pages.ts";
 import type { ModuleDeckOptions } from "./module-deck";
 import { optimizeResolvedImages } from "./optimize-resolved-images.ts";
 import { hasAnswerKeys } from "./patterns/choice/answer-key.ts";
+import type { MissingAsset } from "./preview/asset-references.ts";
 import { preparePageCompiler } from "./preview/compile-page.ts";
 import { createCourseContext, isDesktopExportInput } from "./preview/course-context.ts";
 import { preparePublishedImages } from "./published-images.ts";
@@ -367,6 +368,7 @@ export interface CourseArtifactPage {
 
 export interface CourseArtifact {
 	readonly manifest: CourseArtifactManifest;
+	readonly missingAssets: readonly MissingAsset[];
 	dispose(): Promise<void>;
 }
 
@@ -519,6 +521,7 @@ interface CompiledCourseArtifact {
 		| "courseHomeUrl"
 	>;
 	passMarkHasQuestion: boolean;
+	missingAssets: readonly MissingAsset[];
 	pageCount: number;
 	options: CompileCourseOptions;
 	manifest: CourseArtifactManifest;
@@ -1270,6 +1273,7 @@ async function compileCourseArtifact(
 				passingScore: normalizedCourse.passingScore,
 				completionMethod: normalizedCourse.completionMethod,
 			},
+			missingAssets: context.missingAssets,
 			passMarkHasQuestion:
 				normalizedCourse.passingScore === undefined ||
 				collectRequiredAssessmentIds(context.pages, "passingScore").length > 0,
@@ -1659,6 +1663,7 @@ export async function compileCourse(
 	let artifact: CourseArtifact;
 	artifact = Object.freeze({
 		manifest: compiled.manifest,
+		missingAssets: compiled.missingAssets,
 		dispose: async () => {
 			const retained = compiledArtifacts.get(artifact);
 			if (!retained) return;
@@ -1780,6 +1785,7 @@ function contentDocumentCount(artifact: CompiledCourseArtifact): number {
 		: artifact.pageCount;
 }
 
+export type { MissingAsset } from "./preview/asset-references.ts";
 export type { CompiledPage, Fragment } from "./preview/compile-page.ts";
 export {
 	compileDocument,

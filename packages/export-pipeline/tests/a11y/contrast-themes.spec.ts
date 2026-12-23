@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { contrastRatio } from "@praxity/shared-blocks/color-math";
+import type { PraxityBlock } from "@praxity/shared-blocks/types";
+import { renderBlockHtml } from "../../src/render-block-html";
 import { expectFocusRing, expectForcedEmulationInert, forcedPalette } from "../focus-assertions";
 import { computedContrast } from "./contrast-helpers";
 import {
@@ -627,3 +630,30 @@ test.describe("theme variants", () => {
 		expect(styles.forcedColorAdjust).not.toBe("none");
 	});
 });
+
+for (const mode of ["light", "dark"]) {
+	test(`native inputs follow the course accent in ${mode} mode`, async ({ page }) => {
+		const styles = ["blocks/shared-blocks.css", "viewer/viewer-shell.css"]
+			.map((path) =>
+				readFileSync(new URL(`../../../shared-blocks/src/${path}`, import.meta.url), "utf8"),
+			)
+			.join("\n")
+			.replace(/^@import[^;]+;/gm, "");
+		const slider = renderBlockHtml({
+			id: "rating",
+			type: "rating",
+			data: { label: "Confidence", maxValue: 10, style: "slider" },
+		} as unknown as PraxityBlock);
+		await page.setContent(
+			`<html data-praxity-root class="praxity-theme-${mode}"><head><style>${styles}\n:root { --accent: rgb(200, 30, 120); }</style></head><body>${slider}<input type="checkbox"><div class="praxity-narration-position"><input type="range"></div></body></html>`,
+		);
+		const inputs = page.locator(
+			".praxity-rating-slider, .praxity-narration-position input, input[type='checkbox']",
+		);
+		await expect(inputs).toHaveCount(3);
+		for (const input of await inputs.all()) {
+			await expect(input).toHaveCSS("accent-color", "rgb(200, 30, 120)");
+			await expect(input).toHaveCSS("color-scheme", mode === "dark" ? "dark" : "normal");
+		}
+	});
+}

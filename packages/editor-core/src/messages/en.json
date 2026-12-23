@@ -1655,6 +1655,14 @@
 				"title": "Ignored lesson layout",
 				"description": "{path} in this lesson is ignored, because the steps layout applies to a whole course. {reason, select, lessonSteps {To use steps for the whole course, set design.navArchetype: steps in course.yaml.} courseSteps {This course selects steps in course.yaml.} other {To restore the previous layouts, set design.navLayout: sidebar in course.yaml.}}"
 			},
+			"block-setting-without-effect": {
+				"title": "The {block} setting \"{setting}\" changes nothing in the published course (lines: {lines})",
+				"description": "Delete the setting."
+			},
+			"block-setting-pdf-only": {
+				"title": "The {block} setting \"{setting}\" only changes a PDF export (lines: {lines})",
+				"description": "Delete the setting if you don't export this course as a PDF."
+			},
 			"ignored-font-setting": {
 				"title": "Ignored font setting",
 				"description": "{path} is ignored. Courses use the {pairing, select, book {Book} clear {Clear} other {Sans}} pairing; set typography.pairing to sans, book or clear."

@@ -379,12 +379,12 @@ for (const theme of THEMES) {
 				const feedback = assessment.locator("[data-assessment-feedback]");
 				const retry = assessment.getByRole("button", { name: "Try again", exact: true });
 				await expect(retry).toBeFocused();
-				await expect(retry).toHaveAccessibleDescription("Not quite");
+				await expect(retry).toHaveAccessibleDescription("Incorrect");
 				await expect(feedback.locator("[data-assessment-status]")).toHaveText(
 					"1 of 2 attempts used",
 				);
 				const result = assessment.locator(".praxity-choice-status").first();
-				await expect(result).toContainText("Not quite");
+				await expect(result).toContainText("Incorrect");
 				const errorColor = await result.evaluate((element) => getComputedStyle(element).color);
 
 				await assessment.getByRole("button", { name: "Try again" }).click();

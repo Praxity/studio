@@ -693,7 +693,7 @@ for (const locale of ["en", "fr"] as const) {
 				await expect(explanation).toBeVisible();
 				await expectInsideViewport(card.locator("[data-assessment-feedback]"));
 				await expect(action).toHaveAccessibleDescription(
-					`${answer === "Stop" ? "Correct" : locale === "en" ? "Not quite" : "Pas tout à fait"} ${
+					`${answer === "Stop" ? "Correct" : "Incorrect"} ${
 						locale === "en"
 							? "Stop and check the instructions before continuing."
 							: "Arrêtez et vérifiez les consignes avant de continuer."
