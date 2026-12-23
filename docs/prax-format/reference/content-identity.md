@@ -160,7 +160,9 @@ recommends keeping it or using a recorded canvas operation. Storage stays
 unchanged; there is no review link for a change absent from disk.
 
 The host supplies the complete lesson inventory. Cross-file block and page moves
-use the same course-wide matching rules. A unique unchanged file at a new path
+use the same course-wide matching rules. A page that moves to another lesson takes
+the retired records of its removed blocks with it, including list entries and
+other parts. A unique unchanged file at a new path
 keeps its lesson and entire ordered tree, including repeated nodes, slugs and
 aliases. Changed renames require conservative whole-lesson content evidence or
 unchanged metadata with a completely conserved descendant identity graph.
