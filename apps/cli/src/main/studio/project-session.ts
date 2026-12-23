@@ -229,7 +229,7 @@ export async function createStudioProjectSession(
 			root,
 			async () => {
 				await optionalInput("praxity.json");
-				return readProjectConfig(root);
+				return readProjectConfig(root, messageLocale);
 			},
 			"read",
 		);
@@ -266,6 +266,7 @@ export async function createStudioProjectSession(
 					...(await resolveCompletionSettings({
 						projectDir: root,
 						fallbackCompletionThreshold: DEFAULT_APP_SETTINGS.defaultCompletionThreshold,
+						adviceLocale: messageLocale,
 					})),
 				},
 				{ ...identity, lessons },

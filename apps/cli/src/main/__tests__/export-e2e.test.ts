@@ -1699,6 +1699,76 @@ describe("SCORM export end-to-end", () => {
 		expect(html.match(/<img[^>]*alt=""[^>]*role="presentation"/g)).toHaveLength(2);
 	}, 20_000);
 
+	const exportWithConfig = async (config: string, format: string, locale = "en") => {
+		const runtime = { appVersion: "1.0.0", exportAssetsDir };
+		await writeFile(
+			path.join(projectDir, "lesson-1.prax"),
+			"# Check {hideTitle}\n\n## Check\n\n::: choice Which exit is closest? {scored attempts=1}\n(x) North\n( ) South\n:::\n",
+		);
+		await persistFixtureIdentity(projectDir);
+		await writeFile(path.join(projectDir, "praxity.json"), config);
+		const output = path.join(projectDir, `${format}.zip`);
+		const execution = await runPraxityCli(
+			["export", projectDir, "--format", format, "--output", output, "--lang", locale],
+			runtime,
+		);
+		return { execution, output };
+	};
+
+	it.each([
+		["html", undefined],
+		["scorm-1.2", "<adlcp:masteryscore>80</adlcp:masteryscore>"],
+		["scorm-2004", "<imsss:minNormalizedMeasure>0.8</imsss:minNormalizedMeasure>"],
+	])("exports a pass mark that is the only saved setting to %s", async (format, mastery) => {
+		const { execution, output } = await exportWithConfig(
+			'{ "export": { "passingScore": 0.8 } }',
+			format,
+		);
+		expect(execution.exitCode, execution.stderr).toBe(0);
+		const zip = new AdmZip(output);
+		const config = zip
+			.getEntries()
+			.filter((entry) => entry.entryName.endsWith(".html"))
+			.map((entry) =>
+				zip
+					.readAsText(entry)
+					.match(/<script id="praxity-host-config" type="application\/json">([\s\S]*?)<\/script>/),
+			)
+			.find((match) => match !== null);
+		expect(JSON.parse(config?.[1] ?? "{}")).toMatchObject({
+			passMark: 80,
+			completionThreshold: 100,
+		});
+		if (mastery) expect(zip.readAsText("imsmanifest.xml")).toContain(mastery);
+	});
+
+	it.each([
+		[
+			"en",
+			"praxity.json export.passingScore must be a fraction above 0 through 1, such as 0.8. Fix or remove it.",
+		],
+		[
+			"fr",
+			"Dans praxity.json, export.passingScore doit être une fraction supérieure à 0 et d’au plus 1, par exemple 0.8. Corrigez ou retirez cette valeur.",
+		],
+	])(
+		"stops the export on an unusable praxity.json and writes nothing, in %s",
+		async (locale, message) => {
+			const { execution, output } = await exportWithConfig(
+				'{ "export": { "passingScore": 80 } }',
+				"scorm-2004",
+				locale,
+			);
+			expect(execution.exitCode).toBe(1);
+			expect(JSON.parse(execution.stdout)).toEqual({
+				ok: false,
+				error: { code: "project_invalid", message },
+			});
+			expect(execution.stderr).toContain(message);
+			await expect(stat(output)).rejects.toMatchObject({ code: "ENOENT" });
+		},
+	);
+
 	it("SCORM 1.2: produces a valid package with required files", async () => {
 		const exportInput = await buildExportInputFromProject({
 			manifestPolicy: "write" as const,

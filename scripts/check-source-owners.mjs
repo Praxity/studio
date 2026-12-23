@@ -29,6 +29,11 @@ export const sourceOwnerAllowlist = [
 		reason:
 			"Init preserves the optional BOM of VS Code JSONC settings. It never reads or parses Prax source.",
 	},
+	{
+		path: "apps/cli/src/main/project-config.ts",
+		expression: 'source.startsWith("\\uFEFF")',
+		reason: "Reads praxity.json settings, not lesson source.",
+	},
 	...[
 		'node.text.includes("---")',
 		'node.text === "# "',
