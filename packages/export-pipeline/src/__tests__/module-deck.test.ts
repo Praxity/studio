@@ -974,19 +974,31 @@ it("names a lesson by its first slide when untitled and keeps dollar signs liter
 	);
 });
 
-it("tells every exported module which gates the whole course has to save", async () => {
+it("tells every exported module which gates and required results the whole course has to save", async () => {
 	const question = (id: string) => ({
 		id,
 		type: "assessment" as const,
 		data: { assessmentType: "textResponse" },
 	});
+	const steps = {
+		id: "steps",
+		type: "assessment" as const,
+		data: {
+			assessmentType: "sequence",
+			gradingMode: "exact",
+			response: {
+				type: "sequence",
+				items: ["cut", "tag"].map((id, index) => ({ id, text: id, correctPosition: index })),
+			},
+		},
+	};
 	const pages = ["one", "two"].map((id) => ({
 		id,
 		title: id,
 		lessonId: id,
 		lessonTitle: id,
 		isFirstPageOfLesson: true,
-		blocks: [question(`${id}-question`)],
+		blocks: [question(`${id}-question`), ...(id === "two" ? [steps] : [])],
 	}));
 	const dir = await mkdtemp(path.join(os.tmpdir(), "deck-gates-"));
 	try {
@@ -996,6 +1008,7 @@ it("tells every exported module which gates the whole course has to save", async
 				title: "Course",
 				sourceLocale: "en",
 				moduleDeck: { gates: { "one-question": "attempt", "two-question": "attempt" } },
+				requireKnowledgeChecks: true,
 				pages,
 				totalPages: pages.length,
 			},
@@ -1005,10 +1018,10 @@ it("tells every exported module which gates the whole course has to save", async
 		expect(result.pages).toHaveLength(2);
 		for (const { slug } of result.pages) {
 			const html = await readFile(path.join(dir, `${slug}.html`), "utf8");
-			expect(readCourseHostConfig(new JSDOM(html).window.document)?.deckGateIds).toEqual([
-				"one-question",
-				"two-question",
-			]);
+			expect(readCourseHostConfig(new JSDOM(html).window.document)).toMatchObject({
+				deckGateIds: ["one-question", "two-question", "steps"],
+				requiredResultLengths: { steps: "cut,tag".length },
+			});
 		}
 	} finally {
 		await rm(dir, { recursive: true, force: true });

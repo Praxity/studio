@@ -45,9 +45,12 @@ needed and still reads existing JSON saves. If the payload cannot fit or the LMS
 refuses it, the previous saved progress remains intact. The choice stays editable,
 shows an English/French not-saved notice and permits retry without consuming an
 attempt. Saving never removes another answer or interaction row to make room.
-Answers to other question types show the same notice when they cannot fit, but a
-submitted answer stays submitted. The course keeps room for the pages, required
-questions and gates it still has to record, so it can complete when answers fill the rest.
+A written answer that cannot be saved on Submit also stays editable, so the learner can
+shorten it. Submitting the same text again accepts it without saving it, so the learner
+can move on. Other question types show the same notice but stay submitted; their result
+may still be recorded. Written answers leave room for the pages, required results and gates
+still to be recorded. When those can't all fit in 4,096 characters, the course may not be
+able to complete.
 If saved data cannot be decoded, the course keeps those bytes and grants no
 current credit from them. Every LMS-bound assessment, including open text, keeps
 its answer editable and shows the storage notice. Tab storage can recover the

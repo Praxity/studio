@@ -96,15 +96,16 @@ export class Scorm12Runtime implements SCORMRuntime {
 		() => ({ visitedPages: [], interactions: [] }),
 		"1.2",
 	);
-	private readonly requireCourseRoom: ReturnType<typeof scorm12CourseRoom>;
+	private readonly requireCourseRoom?: ReturnType<typeof scorm12CourseRoom>;
 	private heldDrafts?: LocalStorageRuntime;
 	private heldMemory = new Map<string, LearnerStateValue>();
 	constructor(
 		private readonly courseId?: string,
 		private readonly suspendDataCodec?: Scorm12SuspendDataCodec,
-		courseRecords: Scorm12CourseRecords = { pageIds: [], requiredIds: [], gateIds: [] },
+		courseRecords?: Scorm12CourseRecords,
 	) {
-		this.requireCourseRoom = scorm12CourseRoom(courseRecords, suspendDataCodec?.encode);
+		if (courseRecords)
+			this.requireCourseRoom = scorm12CourseRoom(courseRecords, suspendDataCodec?.encode);
 	}
 	getUnsavedBlockState(blockId: string) {
 		return this.heldMemory.has(blockId)
@@ -256,7 +257,8 @@ export class Scorm12Runtime implements SCORMRuntime {
 		});
 		this.reportingSubmission = true;
 		try {
-			if (!this.saveSuspendPayload(data)) throw new Error("ESCORM12STORAGE");
+			if (!this.saveSuspendPayload(data, options?.assessmentType === "textResponse"))
+				throw new Error("ESCORM12STORAGE");
 			this.blockSaveResults.delete(id);
 		} catch (error) {
 			this.blockSaveResults.set(id, { status: "not-saved", code: "runtime-write-failed" });
@@ -399,7 +401,7 @@ export class Scorm12Runtime implements SCORMRuntime {
 		this.ensureInitialized();
 		const payload = this.loadSuspendPayload();
 		payload.custom = data;
-		return this.saveSuspendPayload(payload);
+		return this.saveSuspendPayload(payload, true);
 	}
 
 	getSuspendData(): string | null {
@@ -518,7 +520,7 @@ export class Scorm12Runtime implements SCORMRuntime {
 		);
 	}
 
-	private saveSuspendPayload(data: Scorm12SuspendData): boolean {
+	private saveSuspendPayload(data: Scorm12SuspendData, keepCourseRoom = false): boolean {
 		if (this.suspendData.unreadable) return false;
 		if (this.submission && !this.reportingSubmission) {
 			this.submission.data = data;
@@ -533,9 +535,10 @@ export class Scorm12Runtime implements SCORMRuntime {
 					this.suspendDataCodec.parse,
 				)
 			: fitScorm12SuspendData(data);
-		this.requireCourseRoom(data, () =>
-			this.suspendData.load(() => this.readSuspendData(), this.session),
-		);
+		if (keepCourseRoom)
+			this.requireCourseRoom?.(data, () =>
+				this.suspendData.load(() => this.readSuspendData(), this.session),
+			);
 		return this.lmsSetValue("cmi.suspend_data", serialized);
 	}
 }

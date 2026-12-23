@@ -331,12 +331,14 @@ it.each(
 );
 
 it.each(
-	(["en", "fr"] as const).flatMap((locale) =>
-		(["textResponse", "fillBlank"] as const).map((assessmentType) => ({ locale, assessmentType })),
-	),
+	(["en", "fr"] as const).flatMap((locale) => [
+		{ locale, assessmentType: "textResponse" as const, outcome: "shortens" },
+		{ locale, assessmentType: "textResponse" as const, outcome: "submits unchanged" },
+		{ locale, assessmentType: "fillBlank" as const, outcome: "submits" },
+	]),
 )(
-	"tells the learner when a $assessmentType answer no longer fits, until it does, in $locale",
-	({ locale, assessmentType }) => {
+	"tells the learner when a $assessmentType answer no longer fits and the learner $outcome, in $locale",
+	({ locale, assessmentType, outcome }) => {
 		const values: Record<string, string> = {};
 		Object.assign(window, {
 			API: {
@@ -377,7 +379,11 @@ it.each(
 		window.__praxityBlockState = provider;
 		const report = (event: Event) => {
 			const { blockId, responseText } = (event as CustomEvent).detail;
-			expect(() => runtime.trackInteraction(blockId, responseText)).toThrow("ESCORM12STORAGE");
+			try {
+				runtime.trackInteraction(blockId, responseText);
+			} catch (error) {
+				expect(String(error)).toContain("ESCORM12STORAGE");
+			}
 		};
 		document.addEventListener("praxity:assessment-response", report);
 		const notice =
@@ -402,8 +408,30 @@ it.each(
 			expect(provider.get("open")).toEqual(saved);
 			type("a".repeat(3700));
 			expect(screen.queryByText(notice)).toBeNull();
-			fireEvent.click(document.querySelector("[data-assessment-submit]") as HTMLElement);
+			const submit = () =>
+				fireEvent.click(document.querySelector("[data-assessment-submit]") as HTMLElement);
+			submit();
 			expect(screen.getByText(notice)).toBeVisible();
+			expect(runtime.getInteractions()).toEqual([]);
+			if (assessmentType !== "textResponse") return;
+			expect(screen.getByRole("textbox")).toBeEnabled();
+			expect(document.querySelector('[data-completed="true"]')).toBeNull();
+			if (outcome === "shortens") {
+				type("a".repeat(3000));
+				submit();
+				expect(screen.queryByText(notice)).toBeNull();
+				expect(runtime.getInteractions()).toHaveLength(1);
+				expect(provider.get("open")).toMatchObject({
+					checked: true,
+					completed: true,
+					answer: "a".repeat(3000),
+				});
+			} else {
+				submit();
+				expect(screen.getByText(notice)).toBeVisible();
+				expect(runtime.getInteractions()).toEqual([]);
+			}
+			expect(document.querySelector('[data-completed="true"]')).not.toBeNull();
 		} finally {
 			cleanup();
 			document.removeEventListener("praxity:assessment-response", report);

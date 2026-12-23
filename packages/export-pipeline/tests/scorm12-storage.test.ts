@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
+import type { ChoiceStateFacts } from "@praxity/shared-blocks/choice-state-facts";
 import type { PraxityBlock } from "@praxity/shared-blocks/types";
 import { describe, expect, it } from "vitest";
-import { estimateScorm12Storage } from "../src/scorm/scorm12-storage";
+import { estimateScorm12Storage, scorm12RequiredResultLengths } from "../src/scorm/scorm12-storage";
 
 function pageId(index: number): string {
 	return `page-00000000-0000-4000-8000-${String(index).padStart(12, "0")}`;
@@ -253,4 +254,79 @@ it("counts written answers as compressed when a choice question enables compress
 	const written = (count: number) => Array.from({ length: count }, (_, index) => reflection(index));
 	expect(estimateScorm12Storage({ blocks: [question, ...written(4)] }).atRisk).toBe(false);
 	expect(estimateScorm12Storage({ blocks: [question, ...written(9)] }).atRisk).toBe(true);
+});
+
+describe("scorm12RequiredResultLengths", () => {
+	const question = (id: string, response: Record<string, unknown>): PraxityBlock => ({
+		id,
+		type: "assessment",
+		data: { assessmentType: response.type, response },
+	});
+	const choiceFacts = (selectionMode: "single" | "multiple"): ChoiceStateFacts => ({
+		choiceStateSignatures: { pick: "s96:0123456789abcdef" },
+		choiceStateQuestions: {
+			pick: {
+				selectionMode,
+				correctIds: ["right"],
+				options: ["No", "Call for help"].map((text) => ({
+					id: text,
+					content: { text, images: [], icons: [] },
+					image: null,
+				})),
+			} as unknown as ChoiceStateFacts["choiceStateQuestions"][string],
+		},
+	});
+	const lengthOf = (
+		response: Record<string, unknown>,
+		facts: ChoiceStateFacts = { choiceStateQuestions: {}, choiceStateSignatures: {} },
+	) => scorm12RequiredResultLengths([question("pick", response)], ["pick"], facts);
+
+	it.each([
+		["fillBlank", { blanks: [{ id: "b", answer: "air" }] }, String.raw`{\"b\":\"air\"}`],
+		[
+			"matching",
+			{ pairs: [{ id: "p", prompt: "One", correctMatch: "Uno" }] },
+			String.raw`{\"p\":\"Uno\"}`,
+		],
+		["sequence", { items: [{ id: "cut" }, { id: "tag" }] }, "cut,tag"],
+		[
+			"categorize",
+			{ categories: [{ id: "hot", items: ["Fire"] }] },
+			String.raw`{\"[\\\"Fire\\\",0]\":\"hot\"}`,
+		],
+		["hotspot", { hotspots: [{ id: "a", isCorrect: true }, { id: "b" }] }, "a"],
+	])("measures a right %s answer as the save stores it", (type, response, stored) => {
+		expect(lengthOf({ type, ...response })).toEqual({ pick: stored.length });
+	});
+
+	const fieldNames =
+		"versionkindassessmentTypecontentSignaturewrittenAtattemptCountcheckedcorrectcompletedinteractedanswerreviewedChoiceIds";
+	it("counts a choice's label, signature and picked options, with every label if several can be picked", () => {
+		expect(lengthOf({ type: "choice" }, choiceFacts("single"))).toEqual({
+			pick: `Call for helps96:0123456789abcdefright${fieldNames}`.length,
+		});
+		expect(lengthOf({ type: "choice" }, choiceFacts("multiple"))).toEqual({
+			pick: `No[,]Call for helps96:0123456789abcdefright${fieldNames}`.length,
+		});
+	});
+
+	it("stops at the 250 characters a result keeps", () => {
+		expect(lengthOf({ type: "sequence", items: [{ id: "x".repeat(400) }] })).toEqual({ pick: 250 });
+	});
+
+	it.each([
+		["all", { a: 1, b: 1 }],
+		["oneOf", { a: 1 }],
+	])("counts a group's result and the members an %s group needs", (mode, members) => {
+		const blocks = [
+			{ id: "g", type: "assessmentGroup", data: { mode, memberBlockIds: ["a", "b"] } },
+			...["a", "b"].map((id) => question(id, { type: "sequence", items: [{ id }] })),
+		] as PraxityBlock[];
+		expect(
+			scorm12RequiredResultLengths(blocks, ["g"], {
+				choiceStateQuestions: {},
+				choiceStateSignatures: {},
+			}),
+		).toEqual({ ...members, g: '100%{"memberIds":["a","b"]}'.length });
+	});
 });

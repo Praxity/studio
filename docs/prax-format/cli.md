@@ -865,15 +865,18 @@ A SCORM 1.2 export also returns `scorm12Storage` with `atRisk`, `estimatedLength
 and `limit`. SCORM 1.2 gives a course 4,096 characters to save learner progress.
 The estimate counts every page ID, an answer of about 100 words for each open-text
 question, one short answer for each other question and saved choice state, plus room
-for other block state. It uses the runtime's lossless compression when the course has
+for other block state. Matching, ordering and sorting answers can take more than the
+estimate allows, so a course with many of them can run out without a warning. It uses the runtime's lossless compression when the course has
 a choice question and reserves that room before choosing the encoding. Mixed courses
 retain the uncompressed warning budget for reportable self-checks and other question types.
 When `atRisk` is `true`, the CLI prints a warning to stderr and still
 exits with status 0. Learners in such a course may stop saving progress partway
-through, so export SCORM 2004 when the LMS supports it. The course keeps room for its
-own records, such as pages not yet visited, so an answer can be refused before the
-4,096 characters are used. Every question type then shows a localized not-saved
-notice, which clears once the learner shortens the answer enough to save. A choice submission that
+through, so export SCORM 2004 when the LMS supports it. Written answers leave room for
+pages not yet visited and required results, so one can be refused before the 4,096
+characters are used. A course with many pages or required questions may have no room
+for written answers. Every question type shows a localized not-saved notice when its
+answer can't be saved; for a written answer, the notice clears once it is short enough.
+A choice submission that
 cannot fit keeps the previous saved bytes and the editable draft. The learner sees
 a localized not-saved notice and can retry without consuming an attempt. Unreadable
 saved data is kept untouched and grants no current credit. All LMS-bound assessment

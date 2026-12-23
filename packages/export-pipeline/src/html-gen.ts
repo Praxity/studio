@@ -173,6 +173,7 @@ import {
 	showsCourseOutline,
 } from "./runtime-plan.ts";
 import { sanitizeCss, sanitizeCssValue } from "./sanitize-css.ts";
+import { scorm12RequiredResultLengths } from "./scorm/scorm12-storage.ts";
 import { passMarkPercent } from "./scorm/tracking.ts";
 import { SLIDE_ARTWORK_CSS } from "./slide-artwork-css.ts";
 
@@ -1726,6 +1727,18 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	);
 	const hasPrivatePolicy = Object.keys(blockStatePolicy).length > 0;
 	const deckGateIds = opts.deckPages?.flatMap(({ gates }) => gates.map(({ id }) => id));
+	const requiredAssessmentIds = config.requireKnowledgeChecks
+		? collectRequiredAssessmentIds(config.pages)
+		: undefined;
+	const scoredAssessmentIds =
+		config.passingScore === undefined
+			? undefined
+			: collectRequiredAssessmentIds(config.pages, "passingScore");
+	const requiredResultLengths = scorm12RequiredResultLengths(
+		config.pages.flatMap((coursePage) => coursePage.blocks),
+		[...(requiredAssessmentIds ?? []), ...(scoredAssessmentIds ?? [])],
+		choiceFacts,
+	);
 	const hostConfigJson = JSON.stringify({
 		version: 1,
 		...publishedChoiceFacts,
@@ -1745,15 +1758,14 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		...(hasPrivatePolicy ? { blockStatePolicy } : {}),
 		completionMethod,
 		completionThreshold: config.completionThreshold,
-		requiredAssessmentIds: config.requireKnowledgeChecks
-			? collectRequiredAssessmentIds(config.pages)
-			: undefined,
+		requiredAssessmentIds,
 		...(config.passingScore === undefined
 			? {}
 			: {
 					passMark: passMarkPercent(config.passingScore),
-					scoredAssessmentIds: collectRequiredAssessmentIds(config.pages, "passingScore"),
+					scoredAssessmentIds,
 				}),
+		...(Object.keys(requiredResultLengths).length ? { requiredResultLengths } : {}),
 		completionQuizId: config.completionQuizId,
 		strings: {
 			scormResumePositionPrefix: interpolate(localeStrings.scormResumePositionPrefix, {

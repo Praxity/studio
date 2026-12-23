@@ -2033,6 +2033,7 @@ export function PreviewAssessmentBlock({
 		...(assessmentType === "choice" ? { reviewedChoiceIds: [...reviewedChoiceIds] } : {}),
 	});
 	const lastPersistedState = useRef({ blockId, serialized: serializedBlockState });
+	const refusedText = useRef<string | null>(null);
 	const readSaveResult = () => readLearnerBlockSaveResult(blockId);
 	const [saveResult, setSaveResult] = useState(readSaveResult);
 	const sessionEnded = saveResult?.status === "not-saved" && saveResult.code === "commit-refused";
@@ -2069,7 +2070,10 @@ export function PreviewAssessmentBlock({
 		writeCurrent.current = current;
 		const provider = window.__praxityBlockState;
 		const atomicSubmission =
-			assessmentType === "choice" && data.private !== true && !!provider?.stageSubmission;
+			(assessmentType === "choice" ||
+				(assessmentType === "textResponse" && refusedText.current !== textResponseValue)) &&
+			data.private !== true &&
+			!!provider?.stageSubmission;
 		if (isChecked || sessionEnded) return;
 		const receipt = readLearnerBlockSaveResult(blockId);
 		if (
@@ -2092,8 +2096,11 @@ export function PreviewAssessmentBlock({
 		}
 
 		const nextAttempt = attemptCount + 1;
-		if (journal && !(receipt?.status === "saved" && receipt.destination === "memory"))
-			setJournalSavedAt(new Date().toISOString());
+		const submittedAt =
+			journal && !(receipt?.status === "saved" && receipt.destination === "memory")
+				? new Date().toISOString()
+				: journalSavedAt;
+		setJournalSavedAt(submittedAt);
 		if (assessmentType === "choice") setReviewedChoiceIds(new Set(savedAnswer as string[]));
 		for (let element = cardRef.current?.parentElement; element; element = element.parentElement) {
 			if (element.scrollHeight <= element.clientHeight && element !== document.scrollingElement)
@@ -2128,6 +2135,8 @@ export function PreviewAssessmentBlock({
 			setIsChecked(false);
 			setIsCorrectAnswer(isCorrectAnswer);
 			setReviewedChoiceIds(reviewedChoiceIds);
+			setJournalSavedAt(journalSavedAt);
+			refusedText.current = textResponseValue;
 			focusFeedbackAfterSubmit.current = false;
 			lastPersistedState.current.serialized = serializedBlockState;
 			for (const [name, value] of priorAttributes) {
@@ -2226,7 +2235,8 @@ export function PreviewAssessmentBlock({
 				checked: true,
 				correct: submittedCorrect ?? false,
 				completed: !canAutoScore || submittedCorrect === true || nextAttempt >= maxAttempts,
-				reviewedChoiceIds: savedAnswer as string[],
+				...(journal && submittedAt ? { savedAt: submittedAt } : {}),
+				...(assessmentType === "choice" ? { reviewedChoiceIds: savedAnswer } : {}),
 			} as SavedAssessmentState;
 			const write = () => persistAssessmentState(next, current);
 			const written =

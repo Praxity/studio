@@ -376,7 +376,7 @@ export function parseScorm12CompactSuspendData(raw: string): Scorm12SuspendData 
 }
 
 export interface Scorm12SuspendDataCodec {
-	encode(data: Scorm12SuspendData, reservedCharacters?: number): string;
+	encode(data: Scorm12SuspendData): string;
 	serialize(data: Scorm12SuspendData): string;
 	parse(raw: string): Scorm12SuspendData | null;
 }
@@ -412,11 +412,12 @@ export function preflightScorm12SuspendData(
 }
 
 function fitScorm12Candidate(candidate: string): string {
-	if (candidate.length > SCORM12_SUSPEND_DATA_LIMIT)
-		throw new Error(
-			`ESCORM12STORAGE: replacement exceeds the character limit: ${candidate.length}`,
-		);
+	if (candidate.length > SCORM12_SUSPEND_DATA_LIMIT) throw limitError(candidate.length);
 	return candidate;
+}
+
+function limitError(length: number): Error {
+	return new Error(`ESCORM12STORAGE: replacement exceeds the character limit: ${length}`);
 }
 
 export function serializeScorm12SuspendData(
@@ -493,43 +494,63 @@ export function fitScorm12SuspendData(data: Scorm12SuspendData): string {
 }
 
 export interface Scorm12CourseRecords {
-	pageIds: string[];
-	requiredIds: string[];
-	gateIds: string[];
+	pageIdMap: Record<string, string>;
+	deckGateIds?: string[];
+	requiredResultLengths?: Record<string, number>;
 }
 
 export const SCORM12_RESPONSE_LIMIT = 250;
+export const ESTIMATED_TIMESTAMP = 1_800_000_000_000;
 const VISIT_ORDER_ALLOWANCE = 64;
+
+export function sampleNumbers(length: number, seed: number): number[] {
+	let state = seed;
+	return Array.from({ length }, () => {
+		state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+		return state >>> 16;
+	});
+}
 
 function withCourseRecords(
 	data: Scorm12SuspendData,
-	{ pageIds, requiredIds, gateIds }: Scorm12CourseRecords,
+	records: Scorm12CourseRecords,
 ): Scorm12SuspendData {
-	const passed = new Set(data.interactions.filter((row) => row.correct).map((row) => row.id));
-	const pending = new Set(requiredIds.filter((id) => !passed.has(id)));
-	return {
-		...data,
-		visitedPages: [...new Set([...pageIds, ...data.visitedPages])],
-		interactions: [
-			...data.interactions.filter((row) => !pending.has(row.id)),
-			...Array.from(pending, (id) => ({
+	const custom = JSON.parse(data.custom || "{}");
+	const interactions = [...data.interactions];
+	const recorded = new Set(interactions.map((row) => row.id));
+	const reserve = (id: string, response: string, details: object) => {
+		if (!recorded.has(id))
+			interactions.push({
 				id,
-				response: "x".repeat(SCORM12_RESPONSE_LIMIT),
-				correct: true,
-				score: 100,
+				response,
+				...details,
 				attemptsUsed: 1,
-				maxAttempts: 2,
-				timestamp: 1_800_000_000_000,
-			})),
-		],
-		...(gateIds.length
-			? {
-					custom: JSON.stringify({
-						...JSON.parse(data.custom || "{}"),
-						deck: { released: gateIds },
-					}),
-				}
-			: {}),
+				maxAttempts: 1,
+				timestamp: ESTIMATED_TIMESTAMP + interactions.length * 7_919_317,
+			});
+	};
+	for (const [id, state] of Object.entries<{ assessmentType?: string; answer?: string } | null>(
+		custom.blockState ?? {},
+	))
+		if (state?.assessmentType === "textResponse")
+			reserve(id, String(state.answer).slice(0, SCORM12_RESPONSE_LIMIT), {
+				savedAt: new Date(ESTIMATED_TIMESTAMP).toISOString(),
+			});
+	for (const [id, length] of Object.entries(records.requiredResultLengths ?? {}))
+		reserve(
+			id,
+			sampleNumbers(length, interactions.length)
+				.map((sample) => (sample % 36).toString(36))
+				.join(""),
+			{ correct: true, score: 100 },
+		);
+	return {
+		visitedPages: [...new Set([...Object.keys(records.pageIdMap), ...data.visitedPages])],
+		interactions,
+		custom: JSON.stringify({
+			...custom,
+			...(records.deckGateIds && { deck: { released: records.deckGateIds } }),
+		}),
 	};
 }
 
@@ -539,11 +560,13 @@ export function scorm12CourseRoom(
 ): (next: Scorm12SuspendData, stored: () => Scorm12SuspendData) => void {
 	const size = (data: Scorm12SuspendData, kept: Scorm12CourseRecords) => {
 		const complete = withCourseRecords(data, kept);
-		const outstanding = JSON.stringify(complete).length > JSON.stringify(data).length;
-		const allowance = outstanding ? VISIT_ORDER_ALLOWANCE : 0;
-		return encode(complete, allowance).length + allowance;
+		const encoded = encode(complete);
+		const reorders =
+			complete.visitedPages.length > data.visitedPages.length &&
+			encoded !== JSON.stringify(complete);
+		return encoded.length + (reorders ? VISIT_ORDER_ALLOWANCE : 0);
 	};
-	const kept = [records, { ...records, requiredIds: [] }].find(
+	const kept = [records, { ...records, requiredResultLengths: {} }].find(
 		(candidate) =>
 			size({ visitedPages: [], interactions: [] }, candidate) <= SCORM12_SUSPEND_DATA_LIMIT,
 	);
@@ -551,8 +574,6 @@ export function scorm12CourseRoom(
 		if (!kept) return;
 		const needed = size(next, kept);
 		if (needed > SCORM12_SUSPEND_DATA_LIMIT && needed > size(stored(), kept))
-			throw new Error(
-				`ESCORM12STORAGE: replacement and unsaved course records exceed the character limit: ${needed}`,
-			);
+			throw limitError(needed);
 	};
 }

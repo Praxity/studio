@@ -1,5 +1,10 @@
 import { choiceContentSignature } from "@praxity/shared-blocks/assessment-choice";
+import { categorizeItems } from "@praxity/shared-blocks/assessment-saved-state";
 import { compileBlockStatePolicy } from "@praxity/shared-blocks/block-state-policy";
+import type {
+	ChoiceStateFacts,
+	ChoiceStateQuestion,
+} from "@praxity/shared-blocks/choice-state-facts";
 import { flattenLogicBlocks } from "@praxity/shared-blocks/logic/flatten-blocks";
 import type {
 	AssessmentBlockData,
@@ -13,20 +18,37 @@ import {
 	serializeScorm12SuspendData,
 } from "./api/scorm12.ts";
 import { SCORM2004_RESPONSE_LIMIT } from "./api/scorm2004.ts";
-import { SCORM12_RESPONSE_LIMIT, serializeScorm12CompactSuspendData } from "./scorm12-suspend-data";
+import {
+	ESTIMATED_TIMESTAMP,
+	SCORM12_RESPONSE_LIMIT,
+	sampleNumbers,
+	serializeScorm12CompactSuspendData,
+} from "./scorm12-suspend-data";
 
 const BLOCK_STATE_ALLOWANCE = 512;
 
 const ESTIMATED_RESPONSE_LENGTH = 32;
-const ESTIMATED_TIMESTAMP = 1_800_000_000_000;
 const ESTIMATED_WRITTEN_LENGTH = 600;
 
-function writtenAnswer(seed: number): string {
-	let state = seed;
-	return Array.from({ length: ESTIMATED_WRITTEN_LENGTH }, () => {
-		state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
-		return "etaoinshrdlu "[(state >>> 16) % 13];
-	}).join("");
+function finishedChoice(
+	contentSignature: string | undefined,
+	answer: readonly string[],
+	correct: boolean,
+) {
+	return {
+		version: 1,
+		kind: "assessment",
+		assessmentType: "choice",
+		contentSignature,
+		writtenAt: ESTIMATED_TIMESTAMP,
+		attemptCount: 1,
+		checked: true,
+		correct,
+		completed: true,
+		interacted: true,
+		answer,
+		reviewedChoiceIds: answer,
+	};
 }
 
 export interface Scorm12StorageEstimate {
@@ -57,7 +79,12 @@ export function estimateScorm12Storage(course: { blocks: PraxityBlock[] }): Scor
 					block.data.assessmentType === "textResponse" &&
 					block.data.private !== true,
 			)
-			.map((block, index) => [block.id, writtenAnswer(index + 1)]),
+			.map((block, index) => [
+				block.id,
+				sampleNumbers(ESTIMATED_WRITTEN_LENGTH, index + 1)
+					.map((sample) => "etaoinshrdlu "[sample % 13])
+					.join(""),
+			]),
 	);
 	const selfCheckIds = new Set(checks.map((block) => block.id));
 	const signatures = new Map(
@@ -137,23 +164,7 @@ export function estimateScorm12Storage(course: { blocks: PraxityBlock[] }): Scor
 					const answer = correct.length
 						? correct
 						: response.options.slice(0, 1).map((option) => option.id);
-					return [
-						block.id,
-						{
-							version: 1,
-							kind: "assessment",
-							assessmentType: "choice",
-							contentSignature: signatures.get(block.id),
-							writtenAt: ESTIMATED_TIMESTAMP,
-							attemptCount: 1,
-							checked: true,
-							correct: correct.length > 0,
-							completed: true,
-							interacted: true,
-							answer,
-							reviewedChoiceIds: answer,
-						},
-					];
+					return [block.id, finishedChoice(signatures.get(block.id), answer, correct.length > 0)];
 				}),
 			]),
 		});
@@ -196,4 +207,78 @@ export function estimateScorm12Storage(course: { blocks: PraxityBlock[] }): Scor
 		limit: SCORM12_SUSPEND_DATA_LIMIT,
 		reportingSelfCheckCount: checks.length,
 	};
+}
+
+function expectedResponse(block: PraxityBlock): string {
+	const response = block.data.response as AssessmentBlockData["response"];
+	switch (response?.type) {
+		case "hotspot":
+			return response.hotspots
+				.filter(({ isCorrect }) => isCorrect)
+				.map(({ id }) => id)
+				.join(",");
+		case "matching":
+			return JSON.stringify(
+				Object.fromEntries(response.pairs.map(({ id, correctMatch }) => [id, correctMatch])),
+			);
+		case "sequence":
+			return response.items.map(({ id }) => id).join(",");
+		case "categorize":
+			return JSON.stringify(
+				Object.fromEntries(
+					categorizeItems(response.categories).map(({ key, correctCategoryId }) => [
+						key,
+						correctCategoryId,
+					]),
+				),
+			);
+		case "fillBlank":
+			return JSON.stringify(
+				Object.fromEntries((response.blanks ?? []).map(({ id, answer }) => [id, answer])),
+			);
+		default:
+			return "";
+	}
+}
+
+function savedChoice(
+	{ options, selectionMode, correctIds }: ChoiceStateQuestion,
+	contentSignature: string,
+): string {
+	const labels = options.map(({ content }) => content.text);
+	const response =
+		selectionMode === "multiple"
+			? labels.join("[,]")
+			: labels.reduce((longest, label) => (label.length > longest.length ? label : longest));
+	return [response.slice(0, SCORM12_RESPONSE_LIMIT), contentSignature, ...correctIds].join("");
+}
+
+export function scorm12RequiredResultLengths(
+	blocks: PraxityBlock[],
+	requiredIds: string[],
+	{ choiceStateQuestions, choiceStateSignatures }: ChoiceStateFacts,
+): Record<string, number> {
+	const byId = new Map(flattenLogicBlocks(blocks).map((block) => [block.id, block]));
+	const lengths: Record<string, number> = {};
+	let fieldNames = Object.keys(finishedChoice("", [], true)).join("");
+	const measure = (id: string) => {
+		const block = byId.get(id);
+		if (!block) return;
+		let result: string;
+		if (block.type === "assessmentGroup") {
+			const memberIds = block.data.memberBlockIds as string[];
+			memberIds.slice(0, block.data.mode === "oneOf" ? 1 : undefined).forEach(measure);
+			result = `100%${JSON.stringify({ memberIds })}`;
+		} else if (choiceStateQuestions[id]) {
+			result = savedChoice(choiceStateQuestions[id], choiceStateSignatures[id]) + fieldNames;
+			fieldNames = "";
+		} else
+			result = JSON.stringify(expectedResponse(block).slice(0, SCORM12_RESPONSE_LIMIT)).slice(
+				1,
+				-1,
+			);
+		if (result) lengths[id] = result.length;
+	};
+	requiredIds.forEach(measure);
+	return lengths;
 }

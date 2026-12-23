@@ -45,8 +45,8 @@ SCORM 1.2's suspend-data codec owns the wire representation and the 4,096-charac
 limit. Courses with choices use lossless JSON when it fits and a bounded,
 versioned compact envelope otherwise. Every destination saves the same short
 signature without an option proof. The export estimate uses that
-same encoding decision with its allowance reserved first. Answers must leave room
-for the pages, required questions and Guided gates still to be recorded (ADR 0022).
+same encoding decision with its allowance reserved first. Written answers and other block state must leave room
+for the pages, required results and Guided gates still to be recorded (ADR 0022).
 Every question type shows the storage notice when its answer is refused. Privacy filtering runs
 before compression. Compressed saves require canonical Base64 and must match their
 declared decoded length and checksums. Every replacement passes exact-payload

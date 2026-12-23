@@ -69,6 +69,9 @@ export function decodeCoreCourseConfig(
 		...(typeof value.passMark === "number" && isStringArray(value.scoredAssessmentIds)
 			? { passMark: value.passMark, scoredAssessmentIds: value.scoredAssessmentIds }
 			: {}),
+		...(isRecord(value.requiredResultLengths)
+			? { requiredResultLengths: value.requiredResultLengths as Record<string, number> }
+			: {}),
 		pageRole,
 		strings: value.strings,
 	};
