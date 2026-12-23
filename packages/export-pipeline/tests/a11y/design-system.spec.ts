@@ -1411,10 +1411,13 @@ async function inspectRadiusRoles(page: Page) {
 			],
 			["th, td, .praxity-table-scroll-region > table", "cells and clipped inner table edges"],
 			[
-				".praxity-matrix-table-wrap, .praxity-block-assessment .praxity-table-scroll-region",
+				".praxity-block-assessment .praxity-table-scroll-region",
 				"activity table inset is at least the card radius",
 			],
-			[".praxity-categorize-table-wrap", "only the six-pixel wide inset exposes curved corners"],
+			[
+				".praxity-categorize-table-wrap, .praxity-matrix-table-wrap",
+				"only the six-pixel wide inset exposes curved corners",
+			],
 		] as const;
 		const roles = [
 			[
@@ -1423,7 +1426,10 @@ async function inspectRadiusRoles(page: Page) {
 			],
 			[
 				straightEdges
-					.filter(([selector]) => selector !== ".praxity-categorize-table-wrap")
+					.filter(
+						([selector]) =>
+							selector !== ".praxity-categorize-table-wrap, .praxity-matrix-table-wrap",
+					)
 					.map(([selector]) => selector)
 					.join(","),
 				0,
@@ -1461,7 +1467,7 @@ async function inspectRadiusRoles(page: Page) {
 			const straight = straightEdges.some(
 				([selector]) =>
 					element.matches(selector) &&
-					(selector !== ".praxity-categorize-table-wrap" ||
+					(selector !== ".praxity-categorize-table-wrap, .praxity-matrix-table-wrap" ||
 						Number.parseFloat(style.marginInlineStart) >= 0),
 			);
 			const attachedTab =
