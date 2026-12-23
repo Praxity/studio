@@ -784,6 +784,13 @@ The input is a complete project directory with:
 - any local files referenced under `assets/`;
 - optional [`praxity.json` export settings](#export-settings).
 
+Export stops when `course.yaml` lists a lesson that isn't in the course folder, and names
+every missing lesson. Names must match exactly. When a file differs only by capital letters,
+by the way its accents are stored or by its folder, the message names that file. Lesson files
+belong next to `course.yaml`, not in a folder. Studio refuses to open such a course with the
+same message, and shows it if a lesson goes missing while Studio is running. `praxity inspect`
+still reads the other lessons and adds a `lesson-missing` warning for each missing one.
+
 ## Course cast
 
 Declare shared dialogue speakers in `course.yaml`:
@@ -1020,7 +1027,8 @@ block starts in its lesson file, or `null` when it cannot be located. Nested blo
 appear inside their container's `data`. Narration from `narration.yaml` is merged
 into the page and block `data` it belongs to. `sha256` hashes the lesson source.
 Dialogue blocks have `type: "dialogue"` and resolved turns in `data.turns`, including `side` when set.
-`warnings` lists dialogue speaker resolution notices as `{ "blockId", "message" }`.
+`warnings` lists dialogue speaker resolution notices as `{ "blockId", "message" }`, and
+missing lessons as `{ "code": "lesson-missing", "severity", "file", "message", "hint" }`.
 
 Schema `praxity-inspect/0` is experimental. Block `data` mirrors the parsed grammar
 ([block reference](reference/blocks.json)) and may change between Studio versions.

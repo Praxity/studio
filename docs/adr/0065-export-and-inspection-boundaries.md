@@ -42,6 +42,11 @@ Author inspection, preview and publication have different identity and content r
 - `readProjectAssets`: PDF still uses publication's asset-reference guards, but only its selected
   images need bytes (resolved separately by resolvePdfAssets). Admit real paths through the shared
   filesystem policy; never invent missing assets.
+- `readExportManifest`: Refuses when `course.yaml` lists a lesson that isn't in the course folder.
+  The refusal belongs here and not in `readCourseManifestData`, which identity, edits, narration
+  and review also use and which must keep working while a file is missing. `exportProject` makes the
+  same check before identity admission, because the identity refusal would otherwise advise retiring the
+  missing lesson's IDs.
 - `prepareIdentity`: The caller holds the same admission that issued this identity. Recorded commits
   reuse their durable reader projections instead of reconciling twice.
 - `prepareIdentity`: Legacy source must report the converter before I4 publication or persistence

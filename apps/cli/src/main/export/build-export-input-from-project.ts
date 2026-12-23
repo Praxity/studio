@@ -67,6 +67,7 @@ import {
 	resolveLessonSources,
 	resolveLessonSourcesForWrite,
 } from "../lesson-source";
+import { assertListedLessons } from "../missing-lessons";
 import {
 	assertOutsideProjectLockCache,
 	readFileWithin,
@@ -99,6 +100,8 @@ interface RetainedLessonPreparations {
 const lessonPreparations = new WeakMap<ProjectLessonPreparation, RetainedLessonPreparations>();
 
 export interface BuildExportInputFromProjectOptions {
+	adviceLocale?: "en" | "fr";
+	allowMissingLessons?: boolean;
 	identitySession?: CourseIdentitySession;
 	assetInventory?: ProjectAssetInventory;
 	lessonPreparation?: ProjectLessonPreparation;
@@ -398,7 +401,10 @@ function withLessonIdentity(
 }
 
 async function readExportManifest(options: BuildExportInputFromProjectOptions) {
-	return readCourseManifestData(options.projectDir);
+	const data = await readCourseManifestData(options.projectDir);
+	if (!options.allowMissingLessons)
+		await assertListedLessons(options.projectDir, data, options.adviceLocale);
+	return data;
 }
 const digest = (source: string) => createHash("sha256").update(source).digest("hex");
 async function prepareIdentity(

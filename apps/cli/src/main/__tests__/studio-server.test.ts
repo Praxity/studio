@@ -394,6 +394,18 @@ describe("Studio launch HTTP boundary and retained project session", () => {
 				expect(events).toContainEqual({ type: "treeChanged", tree: expect.any(Array) }),
 			);
 			expect(events).not.toContainEqual(expect.objectContaining({ type: "error" }));
+			expect(events).toContainEqual(
+				expect.objectContaining({
+					type: "compileFailed",
+					diagnostics: [
+						{
+							file: "second.prax",
+							message:
+								"course.yaml lists second.prax, but the course folder has no file with that name. Add the file, or remove it from the lessons in course.yaml.",
+						},
+					],
+				}),
+			);
 			const tree = (
 				events.find((event) => (event as { type: string }).type === "treeChanged") as {
 					tree: { path: string }[];

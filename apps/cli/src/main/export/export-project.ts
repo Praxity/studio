@@ -30,6 +30,7 @@ import type { DesignWarning } from "../../shared/settings-inheritance";
 import type { ExportDiagnostic, Scorm2004Edition } from "../../shared/types";
 import { readCourseManifestData } from "../course-manifest-io";
 import { resolveLessonSources } from "../lesson-source";
+import { assertListedLessons } from "../missing-lessons";
 import {
 	passMarkQuestionMessage,
 	projectConfigWarnings,
@@ -254,12 +255,12 @@ export async function exportProject(
 		baseInput = await withProjectFileTransaction(
 			options.projectDir,
 			async () => {
+				const manifest = await readCourseManifestData(options.projectDir);
+				await assertListedLessons(options.projectDir, manifest, options.adviceLocale);
 				const admission = await resolveLessonSources(options.projectDir);
 				const selectedLesson =
 					options.lessonFilename ??
-					(options.scope === "lesson"
-						? (await readCourseManifestData(options.projectDir)).orderedLessons[0]
-						: undefined);
+					(options.scope === "lesson" ? manifest.orderedLessons[0] : undefined);
 				accessibilitySources = [...admission.lessons]
 					.filter(([filename]) => options.scope === "course" || filename === selectedLesson)
 					.map(([, read]) => read);
@@ -274,6 +275,7 @@ export async function exportProject(
 						: await resolveCompletionSettings(options);
 				const inputOptions = {
 					projectDir: options.projectDir,
+					adviceLocale: options.adviceLocale,
 					...completionSettings,
 					viewerVersionPath: path.join(options.exportAssetsDir, "viewer.version.json"),
 					lessonFilename: options.lessonFilename,

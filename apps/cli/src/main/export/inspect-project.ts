@@ -15,6 +15,7 @@ import {
 import { resolveDesignSettings } from "../../shared/settings-inheritance";
 import { readCourseManifestData } from "../course-manifest-io";
 import { parseLessonSource, resolveLessonSources } from "../lesson-source";
+import { missingLessonWarnings } from "../missing-lessons";
 import { readFileWithin } from "../path-security";
 import { withProjectFileTransaction } from "../project-file-transactions";
 import { type AuthorWarning, lessonTitleWarnings } from "./accessibility-enforcement";
@@ -69,26 +70,27 @@ export interface CourseInspection {
 export async function inspectProject(
 	projectDir: string,
 	studioVersion: string,
+	adviceLocale?: "en" | "fr",
 ): Promise<CourseInspection> {
 	return withProjectFileTransaction(projectDir, (root) =>
-		inspectProjectSnapshot(root, studioVersion),
+		inspectProjectSnapshot(root, studioVersion, adviceLocale),
 	);
 }
 
 async function inspectProjectSnapshot(
 	projectDir: string,
 	studioVersion: string,
+	adviceLocale?: "en" | "fr",
 ): Promise<CourseInspection> {
-	const { manifest, orderedLessons } = await readCourseManifestData(projectDir, {
-		requireManifest: true,
-	});
+	const data = await readCourseManifestData(projectDir, { requireManifest: true });
+	const { manifest, orderedLessons } = data;
 	const identity = await resolveLessonSources(projectDir);
 	const sidecar = await readNarrationSidecar(projectDir, identity.identity.course.courseId);
 	const lessons: InspectedLesson[] = [];
-	const warnings: CourseInspection["warnings"] = (manifest.castWarnings ?? []).map((message) => ({
-		blockId: "course.yaml",
-		message,
-	}));
+	const warnings: CourseInspection["warnings"] = [
+		...(await missingLessonWarnings(projectDir, data, adviceLocale)),
+		...(manifest.castWarnings ?? []).map((message) => ({ blockId: "course.yaml", message })),
+	];
 
 	for (const file of orderedLessons) {
 		const source = (await readFileWithin(

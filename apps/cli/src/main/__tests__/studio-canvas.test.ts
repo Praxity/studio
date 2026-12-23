@@ -274,7 +274,7 @@ it("admits compilation once, refuses absent and non-HTML launches, and retains o
 				redirect: "manual",
 			})
 		).status,
-	).toBe(500);
+	).toBe(422);
 	expect((await fetch(previous)).status).toBe(200);
 	await server.close();
 	await expect(fetch(previous)).rejects.toThrow();

@@ -335,6 +335,28 @@
 		"checkField": "Vérifiez l’orthographe ou retirez ce champ.",
 		"passMarkQuestion": "praxity.json définit un seuil de réussite dans export.passingScore, mais le cours ne contient aucune question obligatoire notée automatiquement. Ajoutez une question notée, ou retirez export.passingScore."
 	},
+	"missingLesson": {
+		"absent": {
+			"message": "course.yaml mentionne {listed}, mais le dossier du cours ne contient aucun fichier de ce nom",
+			"hint": "Ajoutez le fichier, ou retirez-le des leçons dans course.yaml."
+		},
+		"name": {
+			"message": "course.yaml mentionne {listed}, mais le fichier est {found}",
+			"hint": "Remplacez l’entrée dans course.yaml par {found}."
+		},
+		"accents": {
+			"message": "course.yaml mentionne {listed}, et le fichier {found} semble identique, mais ses accents sont enregistrés autrement",
+			"hint": "Renommez le fichier sans accents, et utilisez le même nom dans course.yaml."
+		},
+		"folder": {
+			"message": "course.yaml mentionne {listed}, mais le fichier est {found}",
+			"hint": "Les leçons doivent se trouver à côté de course.yaml. Déplacez-y le fichier, et inscrivez {name} dans la liste."
+		},
+		"link": {
+			"message": "course.yaml mentionne {listed}, mais c’est un lien symbolique",
+			"hint": "Remplacez le lien par le fichier de la leçon."
+		}
+	},
 	"sessionRefusals": {
 		"root": "La racine du projet doit être un dossier",
 		"lessonPath": "Le chemin de la leçon n’est pas autorisé",

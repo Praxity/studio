@@ -7,6 +7,7 @@ import {
 	readFile,
 	rm,
 	stat,
+	symlink,
 	writeFile,
 } from "node:fs/promises";
 import os from "node:os";
@@ -1810,6 +1811,171 @@ describe("SCORM export end-to-end", () => {
 		expect(execution.stderr).toContain(
 			`praxity.json: Studio doesn't know the field "passingScore", so it has no effect. Use passingScore inside export instead.`,
 		);
+	});
+
+	const exportCourse = async (format: string, locale = "en") => {
+		const output = path.join(projectDir, `${format}.zip`);
+		const execution = await runPraxityCli(
+			["export", projectDir, "--format", format, "--output", output, "--lang", locale],
+			{ appVersion: "1.0.0", exportAssetsDir },
+		);
+		return { execution, output, result: JSON.parse(execution.stdout) };
+	};
+	const listLessons = (...lessons: string[]) =>
+		writeFile(
+			path.join(projectDir, "course.yaml"),
+			`title: Safety\nlocale: en\nlessons: ${JSON.stringify(lessons)}\n`,
+		);
+
+	describe("a lesson listed in course.yaml has no matching file", () => {
+		const accented = "02-s\u00e9curit\u00e9.prax";
+		const decomposed = accented.normalize("NFD");
+		const cases = [
+			{
+				name: "absent",
+				listed: "03-quiz.prax",
+				en: "course.yaml lists 03-quiz.prax, but the course folder has no file with that name. Add the file, or remove it from the lessons in course.yaml.",
+				fr: "course.yaml mentionne 03-quiz.prax, mais le dossier du cours ne contient aucun fichier de ce nom. Ajoutez le fichier, ou retirez-le des leçons dans course.yaml.",
+			},
+			{
+				name: "capital letters",
+				listed: "03-quiz.prax",
+				found: "03-Quiz.prax",
+				en: "course.yaml lists 03-quiz.prax, but the file is 03-Quiz.prax. Change the entry in course.yaml to 03-Quiz.prax.",
+				fr: "course.yaml mentionne 03-quiz.prax, mais le fichier est 03-Quiz.prax. Remplacez l’entrée dans course.yaml par 03-Quiz.prax.",
+			},
+			{
+				name: "stored accents",
+				listed: accented,
+				found: decomposed,
+				en: `course.yaml lists ${accented}, and the file ${decomposed} looks the same, but its accents are stored differently. Rename the file without accents, and use the same name in course.yaml.`,
+				fr: `course.yaml mentionne ${accented}, et le fichier ${decomposed} semble identique, mais ses accents sont enregistrés autrement. Renommez le fichier sans accents, et utilisez le même nom dans course.yaml.`,
+			},
+			{
+				name: "file in a folder",
+				listed: "03-quiz.prax",
+				found: "lessons/03-quiz.prax",
+				en: "course.yaml lists 03-quiz.prax, but the file is lessons/03-quiz.prax. Lesson files belong next to course.yaml. Move the file there, and list it as 03-quiz.prax.",
+				fr: "course.yaml mentionne 03-quiz.prax, mais le fichier est lessons/03-quiz.prax. Les leçons doivent se trouver à côté de course.yaml. Déplacez-y le fichier, et inscrivez 03-quiz.prax dans la liste.",
+			},
+			{
+				name: "entry with a folder",
+				listed: "lessons/03-quiz.prax",
+				found: "03-quiz.prax",
+				en: "course.yaml lists lessons/03-quiz.prax, but the file is 03-quiz.prax. Change the entry in course.yaml to 03-quiz.prax.",
+				fr: "course.yaml mentionne lessons/03-quiz.prax, mais le fichier est 03-quiz.prax. Remplacez l’entrée dans course.yaml par 03-quiz.prax.",
+			},
+		];
+
+		it.each(
+			cases.flatMap((entry) => [
+				{ ...entry, format: "html", locale: "en", message: entry.en },
+				{ ...entry, format: "scorm-2004", locale: "fr", message: entry.fr },
+			]),
+		)(
+			"stops the $format export: $name, in $locale",
+			async ({ listed, found, format, locale, message }) => {
+				if (found) {
+					await mkdir(path.dirname(path.join(projectDir, found)), { recursive: true });
+					await writeFile(path.join(projectDir, found), "# Quiz\n\nQuiz body.\n");
+				}
+				await persistFixtureIdentity(projectDir);
+				await listLessons("lesson-1.prax", listed);
+				const { execution, output, result } = await exportCourse(format, locale);
+				expect(execution.exitCode).toBe(1);
+				expect(result).toEqual({ ok: false, error: { code: "project_invalid", message } });
+				expect(execution.stderr).toContain(message);
+				await expect(stat(output)).rejects.toMatchObject({ code: "ENOENT" });
+			},
+		);
+
+		it.skipIf(process.platform === "win32")("names a lesson that is a symbolic link", async () => {
+			await mkdir(path.join(projectDir, "drafts"));
+			await writeFile(path.join(projectDir, "drafts/quiz.txt"), "# Quiz\n\nQuiz body.\n");
+			await symlink("drafts/quiz.txt", path.join(projectDir, "03-quiz.prax"));
+			await listLessons("lesson-1.prax", "03-quiz.prax");
+			const { result } = await exportCourse("html");
+			expect(result.error.message).toBe(
+				"course.yaml lists 03-quiz.prax, but that is a symbolic link. Replace the link with the lesson file itself.",
+			);
+		});
+
+		it.each([
+			["identity", "init", "<course>"],
+			["narration", "status", "<course>"],
+			["inspect", "<course>", "--blocks"],
+			["comments", "list", "<course>"],
+		])("leaves %s %s working", async (...args) => {
+			await persistFixtureIdentity(projectDir);
+			await listLessons("lesson-1.prax", "03-quiz.prax");
+			const execution = await runPraxityCli(
+				args.map((arg) => (arg === "<course>" ? projectDir : arg)),
+				{ appVersion: "1.0.0", exportAssetsDir },
+			);
+			expect(execution.exitCode, execution.stdout + execution.stderr).toBe(0);
+		});
+
+		it("names every missing lesson, including one with saved identity", async () => {
+			await writeFile(path.join(projectDir, "02-second.prax"), "# Second\n\nSecond body.\n");
+			await listLessons("lesson-1.prax", "02-second.prax", "03-third.prax");
+			await persistFixtureIdentity(projectDir);
+			await rm(path.join(projectDir, "02-second.prax"));
+			const { result } = await exportCourse("scorm-1.2");
+			expect(result.error.message.split("\n")).toEqual([
+				expect.stringContaining("course.yaml lists 02-second.prax,"),
+				expect.stringContaining("course.yaml lists 03-third.prax,"),
+			]);
+		});
+
+		it("refuses to start Studio, then names a lesson that goes missing while it runs", async () => {
+			const message =
+				"course.yaml lists 02-second.prax, but the course folder has no file with that name. Add the file, or remove it from the lessons in course.yaml.";
+			await listLessons("lesson-1.prax", "02-second.prax");
+			const start = () =>
+				startStudioServer({ projectDir, appVersion: "1.0.0", exportAssetsDir, locale: "en" });
+			await expect(start()).rejects.toThrow(message);
+			await writeFile(path.join(projectDir, "02-second.prax"), "# Second\n\nSecond body.\n");
+			const server = await start();
+			try {
+				expect((await fetch(`${server.origin}/launch?canvas=read`)).status).toBe(200);
+				await rm(path.join(projectDir, "02-second.prax"));
+				const refused = await fetch(`${server.origin}/launch?canvas=read`);
+				expect(refused.status).toBe(422);
+				expect(await refused.json()).toEqual({
+					ok: false,
+					error: { code: "project_invalid", message },
+				});
+				await writeFile(path.join(projectDir, "02-second.prax"), "# Second\n\nSecond body.\n");
+				expect((await fetch(`${server.origin}/launch?canvas=read`)).status).toBe(200);
+			} finally {
+				await server.close();
+			}
+		});
+
+		it.each([
+			["--schema", "0"],
+			["--schema", "1"],
+			["--design", "--json"],
+		])("still inspects the course with %s %s and warns", async (...options) => {
+			const message = "course.yaml lists 03-quiz.prax, but the file is 03-Quiz.prax";
+			const hint = "Change the entry in course.yaml to 03-Quiz.prax.";
+			await writeFile(path.join(projectDir, "03-Quiz.prax"), "# Quiz\n\nQuiz body.\n");
+			await listLessons("lesson-1.prax", "03-quiz.prax");
+			const execution = await runPraxityCli(["inspect", projectDir, ...options], {
+				appVersion: "1.0.0",
+				exportAssetsDir,
+			});
+			expect(execution.exitCode, execution.stdout).toBe(0);
+			expect(JSON.parse(execution.stdout).warnings).toContainEqual({
+				code: "lesson-missing",
+				severity: "warning",
+				file: "course.yaml",
+				message,
+				hint,
+			});
+			if (options[0] === "--schema")
+				expect(execution.stderr).toContain(`course.yaml: ${message}. ${hint}`);
+		});
 	});
 
 	it("previews a pass mark before the first question, then names a field that becomes unusable", async () => {

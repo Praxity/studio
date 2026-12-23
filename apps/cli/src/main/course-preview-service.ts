@@ -140,6 +140,7 @@ export class CoursePreviewService {
 					assetInventory,
 					lessonPreparation: this.lessonPreparation,
 					projectDir: root,
+					adviceLocale: this.options.adviceLocale,
 					...(await resolveCompletionSettings({
 						projectDir: root,
 						fallbackCompletionThreshold: this.options.getFallbackCompletionThreshold(),

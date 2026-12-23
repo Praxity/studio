@@ -20,7 +20,9 @@ import cliEn from "../cli-messages/en.json" with { type: "json" };
 import cliFr from "../cli-messages/fr.json" with { type: "json" };
 import { readCourseManifestData } from "../course-manifest-io";
 import { resolveLessonSources } from "../lesson-source";
+import { missingLessonWarnings } from "../missing-lessons";
 import { withProjectFileTransaction } from "../project-file-transactions";
+import type { AuthorWarning } from "./accessibility-enforcement";
 import { buildAdmittedCoursePreviewInput } from "./build-export-input-from-project";
 
 export const INSPECT_DESIGN_SCHEMA = "praxity-inspect-design/0";
@@ -90,7 +92,7 @@ export interface DesignInspection {
 	customCss: Omit<AuthoredSetting, "value"> | null;
 	pageStyles: string[];
 	notPublished: Array<{ file: string; path: string }>;
-	warnings: DesignWarning[];
+	warnings: Array<DesignWarning | AuthorWarning>;
 }
 
 function designOf(frontmatter: unknown): Record<string, unknown> {
@@ -113,9 +115,8 @@ export function inspectDesign(
 	locale: "en" | "fr",
 ): Promise<DesignInspection> {
 	return withProjectFileTransaction(projectDir, async (root) => {
-		const { manifest, orderedLessons } = await readCourseManifestData(root, {
-			requireManifest: true,
-		});
+		const data = await readCourseManifestData(root, { requireManifest: true });
+		const { manifest, orderedLessons } = data;
 		if (!orderedLessons.length)
 			throw new Error((locale === "fr" ? cliFr : cliEn).sessionRefusals.lessons);
 		const identity = await resolveLessonSources(root);
@@ -124,6 +125,7 @@ export function inspectDesign(
 				projectDir: root,
 				scope: "course",
 				loadAssets: false,
+				allowMissingLessons: true,
 				completionThreshold: 0,
 				viewerVersionPath,
 			},
@@ -231,15 +233,18 @@ export function inspectDesign(
 					.filter((key) => PUBLISHED_KEYS.has(key))
 					.map((key) => ({ file, path: `design.${key}` })),
 			),
-			warnings: resolveDesignSettings(
-				null,
-				manifest,
-				(firstRead?.frontmatter ?? {}) as Record<string, unknown>,
-			).designWarnings.map(({ source, ...warning }) => ({
-				...warning,
-				file: source === "course" ? "course.yaml" : first,
-				message: designWarningMessage(warning, locale),
-			})),
+			warnings: [
+				...(await missingLessonWarnings(root, data, locale)),
+				...resolveDesignSettings(
+					null,
+					manifest,
+					(firstRead?.frontmatter ?? {}) as Record<string, unknown>,
+				).designWarnings.map(({ source, ...warning }) => ({
+					...warning,
+					file: source === "course" ? "course.yaml" : first,
+					message: designWarningMessage(warning, locale),
+				})),
+			],
 		};
 	});
 }
