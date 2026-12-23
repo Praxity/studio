@@ -93,7 +93,7 @@ function open(
 	const page = {
 		courseId: "course",
 		strings: {},
-		blockStatePolicy: { selfCheck: policy, writeDistractors: policy },
+		blockStatePolicy: { selfCheck: policy, writeDistractors: "device" },
 	} as unknown as CourseHostConfig;
 	const markup = {
 		selfCheck: `<div data-self-check data-self-check-id="selfCheck" data-self-check-revision="revision" data-self-check-src="check.json" lang="${lang}"><textarea id="answer" aria-describedby="help"></textarea><p id="help"></p></div>`,
@@ -345,7 +345,7 @@ describe.each(pages.map((activities) => ({ activities })))("a page with $activit
 		await settle(() => f.win.dispatchEvent(new f.win.Event("praxity:host-failed")));
 		for (const name of activities) {
 			expect(f.answer(name).readOnly).toBe(false);
-			expect(f.notice(name)).toBe(messages.en.lms);
+			expect(f.notice(name)).toBe(name === "selfCheck" ? messages.en.lms : messages.en.device);
 		}
 	});
 
@@ -804,10 +804,20 @@ describe("write the wrong options, when the script that keeps drafts is late", (
 			expect(f.first.querySelector("[data-distractor-status]")?.textContent).toBe("");
 		});
 
-		it.each(["en", "fr"] as const)(
-			"tells a learner waiting in another activity that typing will not be saved (%s)",
-			async (lang) => {
-				const f = open(["selfCheck", "writeDistractors"], { lang });
+		it.each(
+			(["en", "fr"] as const).flatMap((lang) =>
+				(
+					[
+						["selfCheck", "device"],
+						["selfCheck", "lms"],
+						["writeDistractors", "device"],
+					] as const
+				).map(([waiting, policy]) => ({ lang, waiting, policy })),
+			),
+		)(
+			"tells a learner waiting in $waiting only what is true of it when both run out of time ($policy, $lang)",
+			async ({ lang, waiting, policy }) => {
+				const f = open(["selfCheck", "writeDistractors"], { lang, policy });
 				const provider = f.device();
 				const compared = saved.writeDistractors("Sam compared this");
 				provider.set("selfCheck", saved.selfCheck("Sam wrote this") as never);
@@ -819,12 +829,29 @@ describe("write the wrong options, when the script that keeps drafts is late", (
 				await f.admit(provider);
 				await f.loads.writeDistractors.deliver();
 				await f.loads.draft.deliver();
-				f.answer("selfCheck").focus();
+				f.answer(waiting).focus();
 				await vi.advanceTimersByTimeAsync(20_100);
-				expect(f.answer("selfCheck").readOnly).toBe(false);
-				expect(f.live()).toBe(messages[lang].device);
+				expect(f.answer(waiting).readOnly).toBe(false);
+				expect(f.live()).toBe(waiting === "selfCheck" ? messages[lang][policy] : "");
 			},
 		);
+
+		it("doesn't say the answer could not be restored while Retry is still loading it", async () => {
+			const f = await pair();
+			await f.start();
+			await f.admit(f.store());
+			await f.loads.writeDistractors.deliver();
+			await f.loads.draft.fail();
+			await settle(() =>
+				f.first.querySelector<HTMLElement>('[data-distractor-action="retry"]')?.click(),
+			);
+			f.answer("writeDistractors").focus();
+			await f.loads.draft.deliver();
+			await vi.advanceTimersByTimeAsync(100);
+			expect(f.first.querySelector("[data-distractor-status]")?.textContent).toBe("");
+			await f.loads.support.deliver();
+			expect(f.answer("writeDistractors").value).toBe("Sam compared this");
+		});
 
 		it.each(
 			(["en", "fr"] as const).flatMap((lang) =>
