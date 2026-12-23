@@ -380,28 +380,49 @@ export const lexicalTokens = (text: string): string[] =>
 	normalizeText(text)
 		.toLowerCase()
 		.match(/[\p{L}\p{N}]+/gu) ?? [];
-function dice(a: string[], b: string[]): number {
-	if (a.length + b.length === 0) return 1;
+interface Multiset {
+	counts: Map<string, number>;
+	size: number;
+}
+function multiset(values: readonly string[]): Multiset {
 	const counts = new Map<string, number>();
-	for (const value of a) counts.set(value, (counts.get(value) ?? 0) + 1);
+	for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+	return { counts, size: values.length };
+}
+function dice(a: Multiset, b: Multiset): number {
+	if (a.size + b.size === 0) return 1;
 	let shared = 0;
-	for (const value of b) {
-		const count = counts.get(value) ?? 0;
-		if (count) {
-			shared++;
-			counts.set(value, count - 1);
-		}
-	}
-	return (2 * shared) / (a.length + b.length);
+	for (const [value, count] of a.counts) shared += Math.min(count, b.counts.get(value) ?? 0);
+	return (2 * shared) / (a.size + b.size);
+}
+function trigrams(text: string): string[] {
+	const chars = Array.from(text);
+	return chars.length < 3
+		? [text]
+		: chars.slice(0, -2).map((_, i) => chars.slice(i, i + 3).join(""));
+}
+export interface LexicalProfile {
+	tokens: readonly string[];
+	tokenSet: Multiset;
+	trigramSet: () => Multiset;
+}
+export function lexicalProfile(text: string): LexicalProfile {
+	const lowered = normalizeText(text).toLowerCase();
+	let grams: Multiset | undefined;
+	return {
+		tokens: lexicalTokens(text),
+		tokenSet: multiset(lexicalTokens(lowered)),
+		trigramSet: () => {
+			grams ??= multiset(trigrams(lowered));
+			return grams;
+		},
+	};
+}
+export function profileScore(a: LexicalProfile, b: LexicalProfile, floor = 0): number | null {
+	const tokenScore = dice(a.tokenSet, b.tokenSet);
+	if (0.5 * tokenScore + 0.5 < floor) return null;
+	return 0.5 * tokenScore + 0.5 * dice(a.trigramSet(), b.trigramSet());
 }
 export function lexicalScore(a: string, b: string): number {
-	const x = normalizeText(a).toLowerCase();
-	const y = normalizeText(b).toLowerCase();
-	const trigrams = (text: string) => {
-		const chars = Array.from(text);
-		return chars.length < 3
-			? [text]
-			: chars.slice(0, -2).map((_, i) => chars.slice(i, i + 3).join(""));
-	};
-	return 0.5 * dice(lexicalTokens(x), lexicalTokens(y)) + 0.5 * dice(trigrams(x), trigrams(y));
+	return profileScore(lexicalProfile(a), lexicalProfile(b)) as number;
 }
