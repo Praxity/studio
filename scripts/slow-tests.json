@@ -1,20 +1,5 @@
 [
 	{
-		"file": "apps/cli/src/main/__tests__/course-manifest-io.test.ts",
-		"name": "course manifest and lesson files > readCourseManifestData > persists one course ID for an existing project without changing its metadata",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 3037 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/course-manifest-io.test.ts",
-		"name": "course manifest and lesson files > readLessonSource / writeLessonSource > reads a lesson file",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 3047 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/course-manifest-io.test.ts",
-		"name": "course manifest and lesson files > readLessonSource / writeLessonSource > writes a lesson file",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 4180 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
 		"file": "apps/cli/src/main/__tests__/desktop-export-input.test.ts",
 		"name": "buildExportInputFromProject > builds a full-course export input from course.yaml lesson order",
 		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 5012 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
