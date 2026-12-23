@@ -202,7 +202,7 @@ function setup(audio = true, localCount = 3) {
 	<aside id="deck-outline-sidebar"><button id="deck-outline-close">Close</button><h2 id="deck-outline-title" tabindex="-1">Outline</h2><nav id="deck-outline">${pages.map((page) => `<a data-deck-page="${page.id}" href="${page.moduleSlug}.html#${page.id}">${page.title}</a>`).join("")}</nav></aside>
 	<aside id="deck-sidebar"><button id="deck-sidebar-close">Close</button><section id="deck-script"><h2 id="deck-script-title" tabindex="-1">Script</h2><div data-deck-enhanced hidden><button id="deck-follow" aria-pressed="true">Follow narration</button></div><div id="deck-resume-follow-row" hidden><button id="deck-resume-follow">Resume following</button></div><span id="deck-follow-status" role="status"></span><div id="deck-script-scroll" tabindex="0">${pages.map((page) => `<section data-deck-reading="${page.id}"><p data-deck-segment="${page.segments[0].id}" data-block-id="${page.segments[0].id}">${page.title}</p></section>`).join("")}</div></section></aside><button id="deck-script-toggle">Script</button><button id="deck-outline-toggle">Outline</button>
 	<span id="deck-more-position"></span><div id="deck-more-playback"></div><div id="deck-narration"></div><p id="deck-status"></p><p id="deck-position"></p><span id="deck-position-label"></span><span id="deck-announcement"></span>
-	<div><button id="deck-advance" role="switch" aria-checked="true">Auto-advance</button></div><button id="deck-previous">Previous</button><button id="deck-next">Next</button></div>`;
+	<div><button id="deck-advance" role="switch" aria-checked="true">Auto-advance</button></div><button id="deck-previous"><span class="deck-navigation-label">Previous</span><span class="deck-adjacent-title"></span></button><button id="deck-next"><span class="deck-navigation-label">Next</span><span class="deck-adjacent-title"></span></button></div>`;
 	const runtime = {
 		getSuspendData: vi.fn(() => "{}"),
 		getVisitedPages: vi.fn((): string[] => []),
@@ -2085,7 +2085,7 @@ it.each(["en", "fr"])("uses gated boundary controls and localized labels in %s",
 	const next = document.getElementById("deck-next") as HTMLButtonElement;
 	expect(previous.disabled).toBe(true);
 	expect(next.getAttribute("aria-label")).toBe(
-		locale === "fr" ? "Diapositive suivante" : "Next slide",
+		locale === "fr" ? "Suivant\u00a0: Slide 2" : "Next: Slide 2",
 	);
 	next.click();
 	expect(next.disabled).toBe(false);

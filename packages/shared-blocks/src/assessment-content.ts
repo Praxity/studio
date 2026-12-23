@@ -1,3 +1,4 @@
+import { nestedBlockHtml } from "@praxity/content-model";
 import { inlineField } from "@praxity/content-model/inline-fields";
 import { inlineTextTree } from "@praxity/content-model/inline-preparation";
 import {
@@ -7,10 +8,11 @@ import {
 } from "@praxity/content-model/inline-tree";
 import DOMPurify from "isomorphic-dompurify";
 import type { ChoiceMaterialContent } from "./choice-state-facts";
+import { escapeHtml } from "./constants";
 import { getInlineField, inlineMarkdown } from "./inline-markdown";
-import { processMathSpans } from "./math/process-math-spans";
+import { processMathBlocks, processMathSpans } from "./math/process-math-spans";
 import { htmlToPlainText, sanitizeHtml, splitHeadingContent } from "./sanitize";
-import type { AssessmentBlockData, ChoiceResponse } from "./types";
+import type { AssessmentBlockData, ChoiceResponse, PraxityBlock } from "./types";
 
 export function optionFeedbackHtml(
 	data: Pick<AssessmentBlockData, "feedback"> & {
@@ -55,13 +57,19 @@ export function proseMirrorToText(nodes: unknown[]): string {
 		.join("");
 }
 
+export function questionBlockHtml(block: Pick<PraxityBlock, "type" | "data">): string {
+	return block.type === "equation"
+		? `<div class="praxity-block-equation"><div class="praxity-math-block" data-math-latex="${escapeHtml(String(block.data.latex ?? ""))}"></div></div>`
+		: nestedBlockHtml(block);
+}
+
 export function blocksToText(blocks: unknown): string {
 	if (typeof blocks === "string") return blocks;
 	if (!Array.isArray(blocks) || blocks.length === 0) return "";
 	const first = blocks[0];
 	if (first && typeof first === "object" && "data" in first) {
 		return blocks
-			.map((block: { data?: { content?: string } } | null) => block?.data?.content ?? "")
+			.map((block: PraxityBlock | null) => (block?.data ? questionBlockHtml(block) : ""))
 			.join("");
 	}
 	if (first && typeof first === "object" && "type" in first && "content" in first) {
@@ -97,8 +105,11 @@ export function prepareAssessmentContent(
 	};
 }
 
-export function prepareAssessmentDescriptionHtml(descriptionHtml: string): string {
-	return processMathSpans(sanitizeHtml(descriptionHtml));
+export function prepareAssessmentDescriptionHtml(
+	descriptionHtml: string,
+	equationLabel: string,
+): string {
+	return processMathBlocks(processMathSpans(sanitizeHtml(descriptionHtml)), equationLabel);
 }
 
 function optionLabelSource(option: Record<string, unknown>) {
@@ -186,6 +197,7 @@ export function assessmentMaterialContent(
 		return combineMaterial(
 			value.map((block) => {
 				const owner = block?.data;
+				if (owner && typeof owner.content !== "string") return { text: "", images: [], icons: [] };
 				const trees = owner && fieldTrees(owner, "content", owner.content ?? "", true);
 				return trees ? treeMaterial(trees) : htmlMaterial(blocksToText([block]));
 			}),

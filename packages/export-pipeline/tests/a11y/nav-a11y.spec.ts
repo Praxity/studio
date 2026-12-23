@@ -281,9 +281,7 @@ test.describe("nav a11y variants", () => {
 			}, targetId);
 
 			if (!variant.hasPrevNext) {
-				expect(await visibleCount(page, "button[aria-label*='page'], a[aria-label*='page']")).toBe(
-					0,
-				);
+				expect(await visibleCount(page, "[data-page-direction]")).toBe(0);
 				return;
 			}
 
@@ -291,8 +289,8 @@ test.describe("nav a11y variants", () => {
 			const next = nextNavControl(page);
 			await expect(prev).toBeVisible();
 			await expect(next).toBeVisible();
-			await expect(prev).toHaveAttribute("aria-label", /previous/i);
-			await expect(next).toHaveAttribute("aria-label", /next/i);
+			await expect(prev).toHaveAccessibleName(/^previous/i);
+			await expect(next).toHaveAccessibleName(/^next/i);
 
 			if (browserName !== "webkit") {
 				await page.keyboard.press("Home");

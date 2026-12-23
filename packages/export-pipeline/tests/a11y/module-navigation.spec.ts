@@ -194,7 +194,7 @@ for (const javaScriptEnabled of [true, false]) {
 			const next = page.locator(".praxity-nav-next");
 			await expect(next.locator(".praxity-nav-label-full")).toBeVisible();
 			await expect(next.locator(".praxity-nav-label-full")).toHaveText(`Next: ${MODULE_TITLES[1]}`);
-			await expect(next).toHaveAccessibleName(`Next: ${MODULE_TITLES[1]}`);
+			await expect(next).toHaveAccessibleName(`Next: ${MODULE_TITLES[1]} Module 1 page 0`);
 			for (const width of [768, 1280]) {
 				await page.setViewportSize({ width, height: 800 });
 				await expect(next.locator(".praxity-nav-label-full")).toBeVisible();
@@ -261,7 +261,7 @@ for (const javaScriptEnabled of [true, false]) {
 			const previous = page.locator(".praxity-nav-prev");
 			await expect(previous.locator(".praxity-nav-label-compact")).toBeVisible();
 			await expect(previous.locator(".praxity-nav-label-compact")).toHaveText("Previous");
-			await expect(previous).toHaveAccessibleName(`Previous: ${MODULE_TITLES[0]}`);
+			await expect(previous).toHaveAccessibleName("Previous Module 0 page 1");
 			await page.setViewportSize({ width: 768, height: 800 });
 			await expect(previous.locator(".praxity-nav-label-full")).toBeVisible();
 			await expect(previous.locator(".praxity-nav-label-full")).toHaveText(

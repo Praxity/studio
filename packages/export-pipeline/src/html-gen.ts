@@ -1574,12 +1574,14 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	const previousAccessibleLabel = prevPage
 		? previousLessonTitle
 			? previousLabel
-			: `${localeStrings.previousPage}: ${fullyDecodeEntities(prevPage.title)}`
+			: interpolate(localeStrings.previousLessonTo, {
+					title: fullyDecodeEntities(prevPage.title),
+				})
 		: localeStrings.previousPage;
 	const nextAccessibleLabel = nextPage
 		? nextLessonTitle
 			? nextLabel
-			: `${localeStrings.nextPage}: ${fullyDecodeEntities(nextPage.title)}`
+			: interpolate(localeStrings.nextLessonTo, { title: fullyDecodeEntities(nextPage.title) })
 		: localeStrings.nextPage;
 	const hasAdjacentPage = Boolean(prevPage || nextPage);
 	const bottomArrowNav =
@@ -2333,13 +2335,13 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		}
 		lines.push(
 			prevPage
-				? `<a class="praxity-nav-prev" href="${escapeHtml(prevPage.slug)}.html" aria-label="${escapeHtml(previousAccessibleLabel)}" data-page-direction="previous"${nativePageNav ? ` data-page-id="${escapeHtml(prevPage.pageId)}" data-page-slug="${escapeHtml(prevPage.slug)}" data-page-number="${currentPage - 1}" data-page-index="${currentPage - 2}"` : ""}>${previousLabelMarkup}${pagesPresentation ? `<span class="praxity-pagination-title">${escapeHtml(fullyDecodeEntities(prevPage.title))}</span>` : ""}</a>`
+				? `<a class="praxity-nav-prev" href="${escapeHtml(prevPage.slug)}.html"${pagesPresentation ? "" : ` aria-label="${escapeHtml(previousAccessibleLabel)}"`} data-page-direction="previous"${nativePageNav ? ` data-page-id="${escapeHtml(prevPage.pageId)}" data-page-slug="${escapeHtml(prevPage.slug)}" data-page-number="${currentPage - 1}" data-page-index="${currentPage - 2}"` : ""}>${previousLabelMarkup}${pagesPresentation ? ` <span class="praxity-pagination-title">${escapeHtml(fullyDecodeEntities(prevPage.title))}</span>` : ""}</a>`
 				: pagesPresentation
 					? ""
 					: nativePageNav
 						? moduleNavigation
 							? ""
-							: `<button type="button" class="praxity-nav-prev" aria-label="${escapeHtml(localeStrings.previousPage)}" disabled>${escapeHtml(localeStrings.previous)}</button>`
+							: `<button type="button" class="praxity-nav-prev" disabled>${escapeHtml(localeStrings.previous)}</button>`
 						: '<span class="praxity-nav-prev" aria-hidden="true"></span>',
 		);
 		if (!pagesPresentation && nativePageNav) {
@@ -2368,11 +2370,11 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		}
 		lines.push(
 			nextPage
-				? `<a class="praxity-nav-next" href="${escapeHtml(nextPage.slug)}.html" aria-label="${escapeHtml(nextAccessibleLabel)}" data-page-direction="next"${nativePageNav ? ` data-continue-button data-page-id="${escapeHtml(nextPage.pageId)}" data-page-slug="${escapeHtml(nextPage.slug)}" data-page-number="${currentPage + 1}" data-page-index="${currentPage}"` : ""}>${nextLabelMarkup}${pagesPresentation ? `<span class="praxity-pagination-title">${escapeHtml(fullyDecodeEntities(nextPage.title))}</span>` : ""}</a>`
+				? `<a class="praxity-nav-next" href="${escapeHtml(nextPage.slug)}.html"${pagesPresentation ? "" : ` aria-label="${escapeHtml(nextAccessibleLabel)}"`} data-page-direction="next"${nativePageNav ? ` data-continue-button data-page-id="${escapeHtml(nextPage.pageId)}" data-page-slug="${escapeHtml(nextPage.slug)}" data-page-number="${currentPage + 1}" data-page-index="${currentPage}"` : ""}>${nextLabelMarkup}${pagesPresentation ? ` <span class="praxity-pagination-title">${escapeHtml(fullyDecodeEntities(nextPage.title))}</span>` : ""}</a>`
 				: nativePageNav
 					? moduleNavigation || pagesPresentation
 						? ""
-						: `<button type="button" class="praxity-nav-next" aria-label="${escapeHtml(localeStrings.nextPage)}" disabled>${escapeHtml(localeStrings.next)}</button>`
+						: `<button type="button" class="praxity-nav-next" disabled>${escapeHtml(localeStrings.next)}</button>`
 					: '<span class="praxity-nav-next" aria-hidden="true"></span>',
 		);
 		if (nativePageNav && readingToolsPlacement === "bottomBar") {
@@ -2961,7 +2963,7 @@ export function renderDeckBody(
 		.join("\n")}</div></section></div></div>
 <p id="deck-status" role="status"></p>
 <nav id="deck-controls" class="deck-controls praxity-native-page-nav" aria-label="${escapeHtml(t.controls)}" tabindex="-1" data-deck-enhanced hidden>
-<div class="deck-position-controls"><button type="button" id="deck-previous" class="praxity-nav-prev" aria-label="${escapeHtml(t.previous)}" title="${escapeHtml(t.previous)}">${nativeSlideArrow("left")}<span class="deck-navigation-copy"><span class="deck-navigation-label">${escapeHtml(t.previousLabel)}</span><span class="deck-adjacent-title"></span></span></button><div id="deck-narration"></div><span class="praxity-native-page-position"><span id="deck-position"${design.slideCounter ? "" : " hidden"} aria-hidden="true"></span><span id="deck-advance-status"${design.autoAdvance ? "" : " hidden"}>${escapeHtml(t.advanceOn)}</span></span><div class="deck-utilities"><div id="deck-more"><button type="button" id="deck-more-toggle" aria-expanded="false" aria-controls="deck-more-panel" aria-label="${escapeHtml(t.more)}" title="${escapeHtml(t.more)}">${escapeHtml(t.more)}</button><div id="deck-more-panel" class="deck-utility-items praxity-floating-layer"><button type="button" id="deck-outline-toggle"${design.outline || glossaryLink ? "" : " hidden"} aria-controls="deck-outline-sidebar" aria-expanded="false"><svg class="deck-utility-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg><span class="deck-utility-label">${escapeHtml(t.outline)}</span></button><button type="button" id="deck-script-toggle" aria-controls="deck-sidebar" aria-expanded="false"><svg class="deck-utility-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 5a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3l12 0"/><path d="M7 15h5"/><path d="M15 15h2"/><path d="M17 12h-3"/><path d="M11 12h-1"/></svg><span class="deck-utility-label">${escapeHtml(t.script)}</span></button>${nativeA11yControls(strings, false, true)}<button type="button" id="deck-advance" role="switch" aria-checked="${design.autoAdvance}" aria-label="${escapeHtml(t.advance)}"><span class="deck-utility-label">${escapeHtml(t.advance)}</span><svg class="deck-utility-icon" width="36" height="22" viewBox="0 0 36 22" aria-hidden="true" focusable="false"><rect x="0.5" y="0.5" width="35" height="21" rx="10.5" fill="none" stroke="currentColor"/><circle cx="11" cy="11" r="7" fill="currentColor"/></svg></button><span id="deck-more-position" class="deck-more-position"></span><div id="deck-more-playback" class="deck-more-playback"></div></div></div></div><button type="button" id="deck-next" class="praxity-nav-next" aria-label="${escapeHtml(t.next)}" title="${escapeHtml(t.next)}"><span class="deck-navigation-copy"><span class="deck-navigation-label">${escapeHtml(t.nextLabel)}</span><span class="deck-adjacent-title"></span></span>${nativeSlideArrow("right")}</button></div>
+<div class="deck-position-controls"><button type="button" id="deck-previous" class="praxity-nav-prev" title="${escapeHtml(t.previousLabel)}">${nativeSlideArrow("left")}<span class="deck-navigation-copy"><span class="deck-navigation-label">${escapeHtml(t.previousLabel)}</span><span class="deck-adjacent-title"></span></span></button><div id="deck-narration"></div><span class="praxity-native-page-position"><span id="deck-position"${design.slideCounter ? "" : " hidden"} aria-hidden="true"></span><span id="deck-advance-status"${design.autoAdvance ? "" : " hidden"}>${escapeHtml(t.advanceOn)}</span></span><div class="deck-utilities"><div id="deck-more"><button type="button" id="deck-more-toggle" aria-expanded="false" aria-controls="deck-more-panel" aria-label="${escapeHtml(t.more)}" title="${escapeHtml(t.more)}">${escapeHtml(t.more)}</button><div id="deck-more-panel" class="deck-utility-items praxity-floating-layer"><button type="button" id="deck-outline-toggle"${design.outline || glossaryLink ? "" : " hidden"} aria-controls="deck-outline-sidebar" aria-expanded="false"><svg class="deck-utility-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg><span class="deck-utility-label">${escapeHtml(t.outline)}</span></button><button type="button" id="deck-script-toggle" aria-controls="deck-sidebar" aria-expanded="false"><svg class="deck-utility-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 5a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3l12 0"/><path d="M7 15h5"/><path d="M15 15h2"/><path d="M17 12h-3"/><path d="M11 12h-1"/></svg><span class="deck-utility-label">${escapeHtml(t.script)}</span></button>${nativeA11yControls(strings, false, true)}<button type="button" id="deck-advance" role="switch" aria-checked="${design.autoAdvance}" aria-label="${escapeHtml(t.advance)}"><span class="deck-utility-label">${escapeHtml(t.advance)}</span><svg class="deck-utility-icon" width="36" height="22" viewBox="0 0 36 22" aria-hidden="true" focusable="false"><rect x="0.5" y="0.5" width="35" height="21" rx="10.5" fill="none" stroke="currentColor"/><circle cx="11" cy="11" r="7" fill="currentColor"/></svg></button><span id="deck-more-position" class="deck-more-position"></span><div id="deck-more-playback" class="deck-more-playback"></div></div></div></div><button type="button" id="deck-next" class="praxity-nav-next" title="${escapeHtml(t.nextLabel)}"><span class="deck-navigation-copy"><span class="deck-navigation-label">${escapeHtml(t.nextLabel)}</span><span class="deck-adjacent-title"></span></span>${nativeSlideArrow("right")}</button></div>
 <span id="deck-position-label" class="praxity-a11y-sr-only"></span>
 <span id="deck-announcement" class="praxity-a11y-sr-only" role="status"></span></nav>
 <div class="deck-module-links">${first > 0 ? `<a data-deck-module${numberAttribute(first - 1)} href="${escapeHtml(pages[first - 1].slug)}.html">${escapeHtml(lessonLabel(config.sourceLocale, "previousLessonTo", pages, pages[first - 1]))}${DECK_LOCK}</a>` : ""}${last < pages.length - 1 ? `<a data-deck-module${numberAttribute(last + 1)} href="${escapeHtml(pages[last + 1].slug)}.html">${escapeHtml(lessonLabel(config.sourceLocale, "nextLessonTo", pages, pages[last + 1]))}${DECK_LOCK}</a>` : ""}</div></div>`;
