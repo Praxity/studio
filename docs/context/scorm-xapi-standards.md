@@ -344,12 +344,25 @@ without waiting for page navigation or unload.
 
 SCORM completion decisions take effect immediately through `getCompletion()`. The
 adapters keep the pending completion value in the shared launch record and transfer
-it on commit, after that save's score and success writes. This covers page completion
-at host startup followed by an assessment submission before the first commit. A
+it on commit, after that save's score and success writes. In a course with a pass mark,
+this covers page completion at host startup followed by an assessment submission before
+the first commit. A
 retained utility adapter can flush the same value. A rejected completion transfer
 prevents commit or termination and keeps the pending value for retry; a new launch
 discards it. Explicit finish flushes pending completion before preparing its final
 status, preserving SCORM 1.2 pass/fail.
+
+In the Pages layout, the visit that completes a course without a pass mark commits on
+arrival, including a visit deferred until the page's self-checks are ready. Mobile
+browsers fire no `pagehide` when a learner switches apps and then closes the browser, so
+waiting for departure can lose the completion. Other visits send no commit on arrival,
+and neither does a course reopened after completion. Courses with a pass mark or
+`completionMethod: "quiz"` still wait for an answer or departure.
+
+If the LMS rejects a value during that save, the end page says "End of course" instead of
+"Course complete", and leaving the page tries the save again. If the LMS refuses the
+Commit itself, the end page also says "End of course", questions show the reopen notice,
+and Studio sends nothing more in that launch, as after any refused Commit.
 
 This order follows Cornerstone's documented transcript score locking when completion
 is sent. It does not delay the course's completion rule until every future assessment
