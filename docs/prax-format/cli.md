@@ -792,11 +792,15 @@ same message, and shows it if a lesson goes missing while Studio is running. `pr
 still reads the other lessons and adds a `lesson-missing` warning for each missing one.
 
 HTML and SCORM export continues when a file that a lesson uses isn't in `assets/`, and adds an
-`asset-missing` warning for each one. It checks images, video, audio, posters, hotspot images,
+`asset-missing` warning for each one. It checks images, video, audio, hotspot images,
 corner images and links to downloads, including those inside cards, tabs and feedback. Names
 must match exactly, but a link may encode characters: `assets/my%20file.zip` finds
 `assets/my file.zip`. Web addresses, data URLs, links to pages and unused files give no warning.
 A missing narration recording, caption file, avatar, logo or PDF image still stops the export.
+
+HTML and SCORM export keeps a recording whose text or voice settings changed after it was made,
+or that needs review. It adds one `narration-outdated` warning per lesson with the number of those
+recordings. Run `praxity narration status` to list them.
 
 ## Course cast
 
@@ -925,11 +929,11 @@ uses tab storage for the same course, learner and damaged attempt, including
 self-check drafts whose comparison remains unavailable. Completion and
 score reporting are suppressed until a readable launch.
 
-The success JSON has a `warnings` array when the author should check something. An
-`asset-missing` warning is `{ "code", "severity": "warning", "file", "line", "message", "hint" }`,
-and its message and hint also go to stderr.
-`line` is present when Studio knows where the content that uses the file starts.
-Warnings don't change the exit status or `accessibility.status`.
+The success JSON has a `warnings` array when the author should check something. `asset-missing`
+and `narration-outdated` warnings are
+`{ "code", "severity": "warning", "file", "line", "message", "hint" }`, and their message and hint
+also go to stderr. `line` is present on `asset-missing` when Studio knows where the content
+that uses the file starts. Warnings don't change the exit status or `accessibility.status`.
 
 Human-readable failures, PDF diagnostics, override warnings, and SCORM 1.2 storage
 warnings go to stderr.

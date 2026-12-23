@@ -236,6 +236,12 @@ export function resolveLessonNarration(input: {
 			})),
 		),
 		unlinked: resolved.unresolved,
+		outdatedRecordings: resolved.pages
+			.filter((page) => page.enabled)
+			.flatMap((page) => page.segments)
+			.filter(
+				({ audioUrl, status }) => audioUrl && (status === "stale" || status === "needsReview"),
+			).length,
 	};
 }
 

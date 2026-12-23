@@ -360,7 +360,9 @@
 	"exportWarnings": {
 		"assetMissing": "Le cours utilise {path}, mais le dossier assets ne contient aucun fichier de ce nom",
 		"assetMissingAtLine": "Le contenu qui commence à la ligne {line, number, ::group-off} utilise {path}, mais le dossier assets ne contient aucun fichier de ce nom",
-		"assetHint": "Ajoutez le fichier au dossier assets, ou corrigez son chemin dans la leçon, comme dans assets/guide.pdf. Les majuscules et les accents doivent correspondre."
+		"assetHint": "Ajoutez le fichier au dossier assets, ou corrigez son chemin dans la leçon, comme dans assets/guide.pdf. Les majuscules et les accents doivent correspondre.",
+		"recordingsOutdated": "{count, plural, one {# enregistrement ne correspond peut-être plus à son texte, et l’exportation l’utilise quand même} other {# enregistrements ne correspondent peut-être plus à leur texte, et l’exportation les utilise quand même}}",
+		"recordingsHint": "Exécutez praxity narration status sur le cours pour en voir la liste. Faites de nouveaux enregistrements, ou conservez les anciens avec praxity narration accept."
 	},
 	"sessionRefusals": {
 		"root": "La racine du projet doit être un dossier",

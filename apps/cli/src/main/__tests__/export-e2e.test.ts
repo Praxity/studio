@@ -16,14 +16,17 @@ import type { IdentityNode } from "@praxity/content-identity";
 import { buildScormPackage } from "@praxity/export-pipeline";
 import { ISLAND_MANIFEST_ENTRY_NAMES } from "@praxity/export-pipeline/bundle-viewer";
 import { contrastRatio } from "@praxity/shared-blocks/color-math";
+import { narrationRecordingInputs } from "@praxity/shared-blocks/narration";
 import AdmZip from "adm-zip";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { serializeNarrationSidecarV2 } from "../../shared/narration-sidecar";
 import {
 	persistFixtureIdentity,
 	persistLegacyPendingFixture,
 	readIdentityFixture,
 } from "../../test-utils/identity-fixture";
 import { projectDiskSnapshot } from "../../test-utils/interrupted-project-write";
+import { narrationFixture } from "../../test-utils/narration-fixture";
 import { signalGif } from "../../test-utils/signal-gif";
 import { runPraxityCli } from "../cli";
 import type { AuthorWarning } from "../export/accessibility-enforcement";
@@ -1928,6 +1931,93 @@ describe("SCORM export end-to-end", () => {
 		it("prints nothing when every file is there", async () => {
 			await writeLessons(`${heading}# Media\n\n${quiet}`);
 			const { execution, result } = await exportCourse("html");
+			expect(result).not.toHaveProperty("warnings");
+			expect(execution.stderr).toBe("");
+		});
+	});
+
+	describe("recordings no longer match the lesson", () => {
+		const recordings = async (enabled: boolean) => {
+			const file = path.join(projectDir, "lesson-1.prax");
+			await writeFile(
+				file,
+				"---\ntitle: Start\n---\n\n# Start\n\nFirst.\n\nSecond.\n\nThird.\n\nFourth.\n",
+			);
+			await writeFile(
+				path.join(projectDir, "02-quiet.prax"),
+				"---\ntitle: Quiet\n---\n\n# Quiet\n\nFifth.\n",
+			);
+			await writeFile(path.join(projectDir, "assets/clip.mp3"), Buffer.from([0x49, 0x44, 0x33, 1]));
+			await listLessons("lesson-1.prax", "02-quiet.prax");
+			await narrationFixture(projectDir, "02-quiet.prax");
+			const { items, read, update } = await narrationFixture(projectDir, "lesson-1.prax");
+			const recorded = {
+				First: { reviewedRevision: "0".repeat(64), audio: "assets/clip.mp3" },
+				Second: { audio: "assets/clip.mp3" },
+				Third: { audio: "assets/clip.mp3", current: true },
+				Fourth: { reviewedRevision: "0".repeat(64) },
+			};
+			let sidecar: ReturnType<typeof update> | undefined;
+			for (const [label, { current, ...patch }] of Object.entries<{
+				audio?: string;
+				reviewedRevision?: string;
+				current?: boolean;
+			}>(recorded)) {
+				const segment = items.find((item) => item.segment.script.startsWith(label))?.segment;
+				if (!segment) throw new Error(`Missing segment: ${label}`);
+				sidecar = update(segment.target, {
+					reviewedRevision: segment.revision,
+					...patch,
+					...(current
+						? { audioFor: narrationRecordingInputs(segment.script, segment.settings, "en") }
+						: {}),
+				});
+			}
+			if (!sidecar) throw new Error("Missing narration");
+			sidecar.lessons[read.lessonId].enabled = enabled;
+			await writeFile(
+				path.join(projectDir, "narration.yaml"),
+				serializeNarrationSidecarV2(sidecar),
+			);
+		};
+
+		it.each([
+			{
+				format: "html",
+				locale: "en",
+				message: "2 recordings may no longer match their text, and the export still uses them",
+				hint: "Run praxity narration status on the course to list them. Make new recordings, or keep the old ones with praxity narration accept.",
+			},
+			{
+				format: "scorm-2004",
+				locale: "fr",
+				message:
+					"2 enregistrements ne correspondent peut-être plus à leur texte, et l’exportation les utilise quand même",
+				hint: "Exécutez praxity narration status sur le cours pour en voir la liste. Faites de nouveaux enregistrements, ou conservez les anciens avec praxity narration accept.",
+			},
+		])(
+			"counts them per lesson in a $format export and keeps them",
+			async ({ format, locale, message, hint }) => {
+				await recordings(true);
+				const { execution, output, result } = await exportCourse(format, locale);
+				expect(execution.exitCode, execution.stdout).toBe(0);
+				expect(result.accessibility).toEqual({ status: "passed" });
+				expect(result.warnings).toEqual([
+					{ code: "narration-outdated", severity: "warning", file: "lesson-1.prax", message, hint },
+				]);
+				expect(execution.stderr).toContain(`lesson-1.prax: ${message}. ${hint}`);
+				expect(
+					new AdmZip(output)
+						.getEntries()
+						.some(({ entryName }) => entryName.endsWith("assets/clip.mp3")),
+				).toBe(true);
+			},
+		);
+
+		it("prints nothing when the lesson's narration is off", async () => {
+			await recordings(false);
+			const { execution, result } = await exportCourse("html");
+			expect(execution.exitCode, execution.stdout).toBe(0);
 			expect(result).not.toHaveProperty("warnings");
 			expect(execution.stderr).toBe("");
 		});

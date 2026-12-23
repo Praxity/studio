@@ -13,6 +13,24 @@ function exportTranslator(locale: "en" | "fr" = "en") {
 	});
 }
 
+export function outdatedRecordingWarnings(
+	file: string,
+	count: number,
+	locale?: "en" | "fr",
+): AuthorWarning[] {
+	if (count === 0) return [];
+	const t = exportTranslator(locale);
+	return [
+		{
+			code: "narration-outdated",
+			severity: "warning",
+			file,
+			message: t("recordingsOutdated", { count }),
+			hint: t("recordingsHint"),
+		},
+	];
+}
+
 export function missingAssetWarnings(
 	missing: readonly MissingAsset[],
 	lessons: ReadonlyMap<string, ReadLessonResult>,
