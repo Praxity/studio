@@ -102,16 +102,6 @@ export async function prepareStudioTemporaryOutputs(projectDir: string) {
 	}
 	return {
 		directory: workspace,
-		async recordOutputStage(file: string) {
-			const relative = path.join("exports", path.basename(file));
-			if (
-				!isExportStageFilename(path.basename(file)) ||
-				(await resolveWritablePathWithin(projectDir, path.join(projectDir, relative))) !== file ||
-				isProjectRecoveryPath(path.relative(projectDir, file))
-			)
-				throw new Error("Invalid owned export stage");
-			await writeFile(path.join(directory, "output-stage"), relative, { flush: true });
-		},
 		async dispose() {
 			if (!(await reclaim(directory))) throw new Error("Unrecognized export recovery receipt");
 			await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

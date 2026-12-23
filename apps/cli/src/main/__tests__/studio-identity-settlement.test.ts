@@ -91,17 +91,16 @@ it.each(
 	"settles a $change copy through Studio save, saved pending $savedPending",
 	async ({ savedPending, change }) => {
 		const { root, donor } = await initializedFixture();
-		let session = await createStudioProjectSession(root, "test");
+		let session = await createStudioProjectSession(root);
 		try {
 			if (savedPending) await writeLessonSource(root, "one.prax", duplicate, duplicate);
 		} finally {
 			await session.close();
 		}
 		const original = await bytes(root);
-		session = await createStudioProjectSession(root, "test");
+		session = await createStudioProjectSession(root);
 		try {
 			expect(await bytes(root)).toEqual(original);
-			expect((await session.readSnapshot()).project.grammar).toBe(duplicate);
 			expect(
 				await withProjectFileTransaction(
 					root,
@@ -179,7 +178,7 @@ it.each(["removed", "reworded"])(
 		for (const [, node] of provisional) expect(node.status).toBe("pending");
 		expect((await nodes(root))[donor].status).toBe("pending");
 		const original = await bytes(root);
-		const session = await createStudioProjectSession(root, "test");
+		const session = await createStudioProjectSession(root);
 		try {
 			expect(
 				await withProjectFileTransaction(
@@ -189,7 +188,6 @@ it.each(["removed", "reworded"])(
 					false,
 				),
 			).toEqual([]);
-			expect((await session.readSnapshot()).project.grammar).toBe(duplicate);
 			expect(await bytes(root)).toEqual(original);
 			const grammar = change === "removed" ? base : `${base}\nA distinct copy.\n`;
 			await writeLessonSource(root, "one.prax", grammar, duplicate);
@@ -225,7 +223,7 @@ it.each(
 		const mixed = duplicate.replace("Other subject.", "An unrelated replacement.");
 		await writeFile(join(root, "one.prax"), mixed);
 		const original = await bytes(root);
-		let session = await createStudioProjectSession(root, "test");
+		let session = await createStudioProjectSession(root);
 		try {
 			const { retirements, hasDuplicate } = await withProjectFileTransaction(
 				root,
@@ -249,7 +247,7 @@ it.each(
 		}
 		const fixed = change === "removed" ? base : `${base}\nA distinct copy.\n`;
 		await writeFile(join(root, "one.prax"), fixed);
-		session = await createStudioProjectSession(root, "test");
+		session = await createStudioProjectSession(root);
 		try {
 			expect(
 				await withProjectFileTransaction(
@@ -259,7 +257,6 @@ it.each(
 					false,
 				),
 			).toEqual([]);
-			expect((await session.readSnapshot()).project.grammar).toBe(fixed);
 			expect((await init(root, locale)).exitCode).toBe(0);
 			expect((await nodes(root))[donor].status).toBe("active");
 		} finally {

@@ -11,6 +11,7 @@ import { CourseIdentitySession } from "../identity-store";
 import { resolveLessonSources, resolveLessonSourcesForWrite } from "../lesson-source";
 import { OperationService } from "../operations/operation-service";
 import { createStudioProjectSession } from "../studio/project-session";
+import { sequencePreview } from "./fixtures/studio-session";
 
 vi.mock("node:fs", async (importOriginal) => {
 	const { admissionNativeFilesystem } = await import("../../test-utils/admission-filesystem");
@@ -317,7 +318,7 @@ async function fixture(stored: boolean, rpc: boolean) {
 	await writeFile(join(root, "a.prax"), rpc ? a.replace(/##[^\n]*\n(?:\n)?/g, "") : a);
 	await writeFile(join(root, "b.prax"), rpc ? b.replace("## Same heading\r\n\r\n", "") : b);
 	if (stored || rpc) await persistFixtureIdentity(root);
-	const session = rpc ? await createStudioProjectSession(root, "test") : undefined;
+	const session = rpc ? await createStudioProjectSession(root, sequencePreview()) : undefined;
 	if (rpc) {
 		const bodies = (current: Awaited<ReturnType<typeof resolveLessonSources>>) =>
 			[...current.lessons].flatMap(([file, lesson]) =>
@@ -437,20 +438,10 @@ for (const change of [
 			}
 			if (change === "field-unlink-echo") {
 				if (!session || !watcher) throw new Error("Missing watcher fixture");
-				const delivered = new Promise<void>((resolve, reject) => {
-					const unsubscribe = session.subscribe((event) => {
-						if (event.type === "error") {
-							unsubscribe();
-							reject(new Error(event.message));
-						}
-						if (event.type === "treeChanged") {
-							unsubscribe();
-							resolve();
-						}
-					});
-				});
+				const sequence = () => session.invoke("canvasPreviewBuild", {});
+				const before = await sequence();
 				watcher.emit("all", "unlink", join(root, "b.prax"));
-				await delivered;
+				await vi.waitFor(async () => expect(await sequence()).not.toBe(before));
 			}
 			if (change === "deleted")
 				await writeFile(join(root, "b.prax"), "\uFEFF# Other lesson\r\n\r\nBody B.");

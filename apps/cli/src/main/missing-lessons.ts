@@ -1,12 +1,11 @@
-import { lstat } from "node:fs/promises";
+import { lstat, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { createTranslator } from "use-intl/core";
-import type { FileTreeNode } from "../shared/types";
 import cliEn from "./cli-messages/en.json" with { type: "json" };
 import cliFr from "./cli-messages/fr.json" with { type: "json" };
 import { COURSE_MANIFEST_FILENAME, type CourseManifestData } from "./course-manifest-io";
 import type { AuthorWarning } from "./export/accessibility-enforcement";
-import { readProjectTree } from "./project-tree";
+import { isNestedProjectDirectory } from "./project-file-transactions";
 
 type ListedLessons = Pick<CourseManifestData, "missingLessons" | "orderedLessons">;
 
@@ -15,10 +14,19 @@ export class MissingLessonError extends Error {}
 const baseName = (file: string) => file.split(/[\\/]/).at(-1) ?? file;
 const looseName = (file: string) => baseName(file).normalize("NFC").toLowerCase();
 
-function filesIn(nodes: readonly FileTreeNode[]): string[] {
-	return nodes.flatMap((node) =>
-		node.type === "directory" ? filesIn(node.children ?? []) : [node.path.replaceAll("\\", "/")],
+async function filesIn(courseDir: string, folder = ""): Promise<string[]> {
+	const entries = await readdir(join(courseDir, folder), { withFileTypes: true });
+	const files = await Promise.all(
+		entries.map(async (entry) => {
+			if (entry.name.startsWith(".") || entry.name === "node_modules") return [];
+			const file = `${folder}${entry.name}`;
+			if (entry.isFile()) return [file];
+			if (!entry.isDirectory() || (await isNestedProjectDirectory(join(courseDir, file))))
+				return [];
+			return filesIn(courseDir, `${file}/`);
+		}),
 	);
+	return files.flat().sort();
 }
 
 export async function missingLessonWarnings(
@@ -32,7 +40,7 @@ export async function missingLessonWarnings(
 		messages: locale === "fr" ? cliFr : cliEn,
 		namespace: "missingLesson",
 	});
-	const files = filesIn(await readProjectTree(courseDir, { nestedCourses: false }))
+	const files = (await filesIn(courseDir))
 		.filter((file) => !orderedLessons.includes(file))
 		.sort((a, b) => Number(a.includes("/")) - Number(b.includes("/")));
 	return Promise.all(

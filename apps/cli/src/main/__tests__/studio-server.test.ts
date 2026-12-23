@@ -8,9 +8,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { persistFixtureIdentity, readIdentityFixture } from "../../test-utils/identity-fixture";
 import { projectLockCacheDirectory } from "../path-security";
-import { createStudioProjectSession } from "../studio/project-session";
 import { type StudioServer, startStudioServer } from "../studio/server";
-import { retainedSession } from "./fixtures/studio-session";
 
 const faults = vi.hoisted(() => ({ cleanup: false, renameBusy: false }));
 vi.mock("node:fs/promises", async (importOriginal) => {
@@ -33,7 +31,6 @@ const scratch = process.env.PRAXITY_TEST_ARTIFACTS ?? tmpdir();
 const roots: string[] = [];
 const servers: StudioServer[] = [];
 const children: ChildProcess[] = [];
-const retained = new Map<StudioServer, Awaited<ReturnType<typeof retainedSession>>>();
 const source = "---\ntitle: Same lesson\n---\n\n# Hello\n";
 
 async function fixture(manifest = "title: Test\nlessons: [second.prax, first.prax]\n") {
@@ -50,7 +47,7 @@ async function fixture(manifest = "title: Test\nlessons: [second.prax, first.pra
 
 it("starts Read preview without an editor payload", async () => {
 	const files = await fixture();
-	const server = await startStudioServer({ ...files, appVersion: "0.3.0" });
+	const server = await startStudioServer(files);
 	servers.push(server);
 	const response = await fetch(server.origin, { redirect: "manual" });
 	expect(response.status).toBe(303);
@@ -62,7 +59,6 @@ async function running(preview = false) {
 	await persistFixtureIdentity(files.projectDir);
 	const server = await startStudioServer({
 		...files,
-		appVersion: "0.3.0",
 		...(preview
 			? {
 					exportAssetsDir: fileURLToPath(
@@ -73,19 +69,6 @@ async function running(preview = false) {
 	});
 	servers.push(server);
 	const token = "a".repeat(43);
-	retained.set(
-		server,
-		await retainedSession(files.projectDir, {
-			editorOrigin: server.origin,
-			...(preview
-				? {
-						exportAssetsDir: fileURLToPath(
-							new URL("../../../resources/export-assets/", import.meta.url),
-						),
-					}
-				: {}),
-		}),
-	);
 	return { ...files, server, token };
 }
 
@@ -137,29 +120,6 @@ function rpc(
 	});
 }
 
-async function testSession(server: StudioServer) {
-	let fixture = retained.get(server);
-	if (!fixture) {
-		const { projectDir } = JSON.parse((await probe(server, "/api/identity")).text);
-		fixture = await retainedSession(projectDir, {
-			editorOrigin: server.origin,
-			appVersion: "test",
-		});
-		retained.set(server, fixture);
-	}
-	return fixture;
-}
-async function service(server: StudioServer, _token: string, method: string, args: unknown) {
-	const response = await (await testSession(server)).invoke(method, args);
-	return { status: response.status, text: JSON.stringify(response) };
-}
-async function retainedSnapshot(server: StudioServer) {
-	return {
-		status: 200,
-		text: JSON.stringify({ result: await (await testSession(server)).session.readSnapshot() }),
-	};
-}
-
 afterEach(async () => {
 	faults.renameBusy = false;
 	faults.cleanup = false;
@@ -171,13 +131,11 @@ afterEach(async () => {
 			await exited;
 		}),
 	);
-	await Promise.all([...retained.values()].map((fixture) => fixture.close()));
-	retained.clear();
 	await Promise.all(servers.splice(0).map((server) => server.close()));
 	await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
-describe("Studio launch HTTP boundary and retained project session", () => {
+describe("Studio launch HTTP boundary", () => {
 	it("root launches Read mode without forwarding the session fragment or serving the retired shell", async () => {
 		const { server, token } = await running();
 		const response = await probe(server, "/");
@@ -344,7 +302,7 @@ describe("Studio launch HTTP boundary and retained project session", () => {
 		const { server: temporary } = await running();
 		const port = Number(new URL(temporary.origin).port);
 		await temporary.close();
-		const options = { ...(await fixture()), appVersion: "0.3.0", port };
+		const options = { ...(await fixture()), port };
 		const server = await startStudioServer(options);
 		servers.push(server);
 		expect(server.origin).toBe(`http://127.0.0.1:${port}`);
@@ -353,13 +311,14 @@ describe("Studio launch HTTP boundary and retained project session", () => {
 		expect(server.readyUrl).toBe(`${server.origin}/`);
 	}, 15_000);
 
-	it("refreshes the session snapshot after its initial lesson is removed", async () => {
-		const { server, projectDir } = await running();
+	it("serves the remaining lesson after its initial lesson is removed", async () => {
+		const { server, projectDir } = await running(true);
 		await rm(join(projectDir, "second.prax"));
+		await writeFile(join(projectDir, "first.prax"), source.replace("Hello", "Remaining"));
 		await writeFile(join(projectDir, "course.yaml"), "title: Test\nlessons: [first.prax]\n");
-		const response = await retainedSnapshot(server);
-		expect(response.status).toBe(200);
-		expect(JSON.parse(response.text).result.project.lessonFilename).toBe("first.prax");
+		const read = await fetch(server.readyUrl);
+		expect(read.status).toBe(200);
+		expect(await read.text()).toContain("Remaining");
 	});
 
 	it.each(["unknown", "100-continue"])(
@@ -383,41 +342,7 @@ describe("Studio launch HTTP boundary and retained project session", () => {
 		},
 	);
 
-	it("publishes the rooted tree after lesson unlink without a watcher failure", async () => {
-		const { projectDir } = await fixture();
-		const session = await createStudioProjectSession(projectDir, "test");
-		const events: unknown[] = [];
-		session.subscribe((event) => events.push(event));
-		try {
-			await rm(join(projectDir, "second.prax"));
-			await vi.waitFor(() =>
-				expect(events).toContainEqual({ type: "treeChanged", tree: expect.any(Array) }),
-			);
-			expect(events).not.toContainEqual(expect.objectContaining({ type: "error" }));
-			expect(events).toContainEqual(
-				expect.objectContaining({
-					type: "compileFailed",
-					diagnostics: [
-						{
-							file: "second.prax",
-							message:
-								"course.yaml lists second.prax, but the course folder has no file with that name. Add the file, or remove it from the lessons in course.yaml.",
-						},
-					],
-				}),
-			);
-			const tree = (
-				events.find((event) => (event as { type: string }).type === "treeChanged") as {
-					tree: { path: string }[];
-				}
-			).tree;
-			expect(tree.map((node) => node.path)).not.toContain("second.prax");
-			expect(tree.map((node) => node.path)).toContain("first.prax");
-		} finally {
-			await session.close();
-		}
-	}, 15_000);
-	it("binds loopback, bootstraps manifest order even for identical lessons, and refuses retired shell and project assets", async () => {
+	it("binds loopback and refuses retired shell and project assets", async () => {
 		const { server, token, projectDir } = await running();
 		expect(new URL(server.origin).hostname).toBe("127.0.0.1");
 		expect(new URL(server.readyUrl).hash).toBe("");
@@ -425,14 +350,6 @@ describe("Studio launch HTTP boundary and retained project session", () => {
 		expect(page.status).toBe(303);
 		expect(page.text).not.toContain(token);
 		expect(page.text).not.toContain(projectDir);
-		const session = await retainedSnapshot(server);
-		expect(session.status).toBe(200);
-		expect(JSON.parse(session.text).result.project).toMatchObject({
-			projectPath: projectDir,
-			lessonFilename: "second.prax",
-			grammar: source,
-		});
-		expect(JSON.parse(session.text).result.appVersion).toBe("0.3.0");
 		await writeFile(join(projectDir, "evil.html"), "<script>window.opener.pwned=true</script>");
 		await writeFile(join(projectDir, "evil.svg"), '<svg onload="window.pwned=true"/>');
 		for (const path of [
@@ -499,23 +416,6 @@ describe("Studio launch HTTP boundary and retained project session", () => {
 		expect(result.headers["access-control-allow-origin"]).toBeUndefined();
 	});
 
-	it("loads courses without rewriting a missing course identity or inheriting a parent workspace", async () => {
-		const { server, token, projectDir, root } = await running();
-		await writeFile(join(root, "workspace.yaml"), "locale: fr\n");
-		const result = await service(server, token, "courseLoad", { courseDir: projectDir });
-		expect(result.status).toBe(200);
-		const course = JSON.parse(result.text).result;
-		expect(course.manifestSource).toBe("title: Test\nlessons: [second.prax, first.prax]\n");
-		expect(course.workspacePath).toBeNull();
-		expect(course.lessons.map((lesson: { filename: string }) => lesson.filename)).toEqual([
-			"second.prax",
-			"first.prax",
-		]);
-		expect(await readFile(join(projectDir, "course.yaml"), "utf8")).toBe(
-			"title: Test\nlessons: [second.prax, first.prax]\n",
-		);
-	});
-
 	it.each(["localhost", "127.0.0.1", "evil.example", "127.0.0.1:1"])(
 		"rejects wrong Host %s",
 		async (Host) => {
@@ -540,26 +440,13 @@ describe("Studio launch HTTP boundary and retained project session", () => {
 		},
 	);
 
-	it("subscribes to external changes and closes listeners idempotently", async () => {
-		const { server, token, projectDir } = await running();
-		const session = (await testSession(server)).session;
-		const changes: unknown[] = [];
-		let changed = (_event: unknown) => {};
-		const delivered = new Promise<unknown>((resolve) => {
-			changed = resolve;
-		});
-		const unsubscribe = session.subscribe((event) => {
-			changes.push(event);
-			if (event.type === "grammarChanged") changed(event);
-		});
-		const externalSource = source.replace(
-			"Hello",
-			`External ${"texte français 世界 ".repeat(10_000)}`,
-		);
-		await writeFile(join(projectDir, "second.prax"), externalSource);
-		expect(await delivered).toMatchObject({ type: "grammarChanged", grammar: externalSource });
-		expect(JSON.stringify(changes)).not.toContain(token);
-		unsubscribe();
+	it("serves an outside edit and closes idempotently", async () => {
+		const { server, projectDir } = await running(true);
+		const outside = `External ${"texte français 世界 ".repeat(10_000)}`;
+		await writeFile(join(projectDir, "second.prax"), `${source}\n${outside}\n`);
+		const read = await fetch(server.readyUrl);
+		expect(read.status).toBe(200);
+		expect(await read.text()).toContain(outside.trim());
 		await server.close();
 		await server.close();
 		await expect(fetch(`${server.origin}/`)).rejects.toThrow();
@@ -582,12 +469,12 @@ describe("Studio startup admission", () => {
 		const alias = join(files.root, "cache-alias");
 		await symlink(cache, alias, "junction");
 		for (const projectDir of [cache, join(cache, ".."), alias]) {
-			await expect(
-				startStudioServer({ ...files, projectDir, appVersion: "test" }),
-			).rejects.toMatchObject({ code: "ELOCKCACHE" });
+			await expect(startStudioServer({ ...files, projectDir })).rejects.toMatchObject({
+				code: "ELOCKCACHE",
+			});
 		}
 	});
-	it("keeps recovery stages and unmigrated source intact on startup and every editor read", async () => {
+	it("keeps recovery stages and unmigrated source intact on startup and a canvas build", async () => {
 		const files = await fixture();
 		const original = "# Unmigrated source\n";
 		await writeFile(join(files.projectDir, "second.prax"), original);
@@ -596,30 +483,25 @@ describe("Studio startup admission", () => {
 		const stage = join(files.projectDir, ".praxity-write-second.prax.abandoned");
 		await mkdir(stage);
 		await writeFile(join(stage, "second.prax"), "RECOVERY BYTES");
-		const server = await startStudioServer({ ...files, appVersion: "test" });
+		const server = await startStudioServer({
+			...files,
+			exportAssetsDir: fileURLToPath(new URL("../../../resources/export-assets/", import.meta.url)),
+		});
 		servers.push(server);
-		const token = "a".repeat(43);
-		const snapshot = await retainedSnapshot(server);
-		expect(JSON.parse(snapshot.text).result.project.grammar).toBe(original);
-		for (const [method, args] of [
-			["configRead", {}],
-			["projectReadTree", {}],
-			["courseLoad", { courseDir: files.projectDir }],
-			["courseReadLesson", { courseDir: files.projectDir, filename: "second.prax" }],
-		] as const)
-			expect((await service(server, token, method, args)).status).toBe(200);
+		const read = await fetch(server.readyUrl);
+		expect(read.status).toBe(200);
+		expect(await read.text()).toContain("Unmigrated source");
 		expect(await readFile(join(files.projectDir, "second.prax"), "utf8")).toBe(original);
 		expect(await readFile(join(stage, "second.prax"), "utf8")).toBe("RECOVERY BYTES");
 		expect((await readIdentityFixture(files.projectDir)).files).toEqual(identity.files);
 	});
 	it("accepts one standalone lesson and rejects an ambiguous folder without listening", async () => {
 		const files = await fixture("");
-		await expect(startStudioServer({ ...files, appVersion: "test" })).rejects.toThrow(/ambiguous/i);
+		await expect(startStudioServer(files)).rejects.toThrow(/ambiguous/i);
 		await rm(join(files.projectDir, "first.prax"));
-		const server = await startStudioServer({ ...files, appVersion: "test" });
+		const server = await startStudioServer(files);
 		servers.push(server);
-		const result = await retainedSnapshot(server);
-		expect(JSON.parse(result.text).result.project.lessonFilename).toBe("second.prax");
+		expect((await probe(server, "/api/identity")).status).toBe(200);
 	});
 
 	it("rejects escaping and dangling manifest/config/lesson links before listening", async () => {
@@ -630,7 +512,7 @@ describe("Studio startup admission", () => {
 				if (!dangling) await writeFile(outside, source);
 				await rm(join(files.projectDir, name), { force: true });
 				await symlink(outside, join(files.projectDir, name));
-				await expect(startStudioServer({ ...files, appVersion: "test" })).rejects.toThrow();
+				await expect(startStudioServer(files)).rejects.toThrow();
 			}
 		}
 	}, 20_000);
@@ -641,7 +523,7 @@ describe("Studio startup admission", () => {
 			join(files.projectDir, "praxity.json"),
 			'{ "export": { "completionThreshold": 80 } }',
 		);
-		await expect(startStudioServer({ ...files, appVersion: "test" })).rejects.toThrow(
+		await expect(startStudioServer(files)).rejects.toThrow(
 			"praxity.json export.completionThreshold must be a fraction from 0 through 1",
 		);
 	});
@@ -650,7 +532,7 @@ describe("Studio startup admission", () => {
 		const files = await fixture();
 		for (const filename of ["../outside.prax", ".praxity/private.prax", "missing.prax"]) {
 			await writeFile(join(files.projectDir, "course.yaml"), `lessons: [${filename}]\n`);
-			await expect(startStudioServer({ ...files, appVersion: "test" })).rejects.toThrow();
+			await expect(startStudioServer(files)).rejects.toThrow();
 		}
 	});
 });

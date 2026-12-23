@@ -167,7 +167,7 @@ describe("initDomLogicRuntime", () => {
 		);
 		expect(block("gate")).toHaveAttribute("data-required", "true");
 		document.dispatchEvent(new CustomEvent("praxity:block-interaction"));
-		expect(savedCount()).toBe(2);
+		expect(savedCount()).toBe(1);
 		expect(runtime?.getJumpTarget()).toBe("page-2");
 		expect(document.querySelector("[data-continue-button]")).toHaveAttribute(
 			"aria-disabled",

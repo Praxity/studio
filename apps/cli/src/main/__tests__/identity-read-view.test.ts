@@ -377,3 +377,23 @@ it("an absent identity store gives inspect only runtime course, lesson and node 
 	}
 	expect(await bytes(root)).toEqual(before);
 });
+
+it("keeps the block inventory shape", async () => {
+	const { root } = await fixture();
+	expect(Object.keys(await readBlockInventory(root)).sort()).toEqual([
+		"blocks",
+		"files",
+		"schema",
+		"textFields",
+		"transientIdentity",
+	]);
+});
+
+it("keeps every reader ID in the admitted mappings", async () => {
+	const { root } = await fixture();
+	const admitted = await resolveLessonSources(root);
+	const mappings = new Set(admitted.identity.sourceMappings.map((mapping) => mapping.id));
+	const ids = [...admitted.lessons.values()].flatMap((lesson) => [...lesson.nodes.keys()]);
+	expect(ids.length).toBeGreaterThan(0);
+	expect(ids.filter((id) => !mappings.has(id))).toEqual([]);
+});

@@ -2,11 +2,11 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadCourse, readLesson } from "../course-io";
-import { resolveLessonSources, writeLessonSource } from "../lesson-source";
+import { readCourseManifestData } from "../course-manifest-io";
+import { readLessonSource, resolveLessonSources, writeLessonSource } from "../lesson-source";
 import { writeProjectTextFile } from "../project-file-transactions";
 
-describe("course-io", () => {
+describe("course manifest and lesson files", () => {
 	let courseDir: string;
 
 	beforeEach(async () => {
@@ -26,31 +26,11 @@ describe("course-io", () => {
 		await writeFile(join(courseDir, filename), content);
 	}
 
-	describe("loadCourse", () => {
-		it.each([
-			['"Module 1 : S\'affirmer sans blesser"', "Module 1 : S'affirmer sans blesser"],
-			["'Module 1 : S''affirmer sans blesser'", "Module 1 : S'affirmer sans blesser"],
-			['"Say \\"hello\\" : kindly"', 'Say "hello" : kindly'],
-			["Module 1:Introduction # YAML comment", "Module 1:Introduction"],
-			["Introduction", "Introduction"],
-			['""', "listed"],
-			["42", "listed"],
-			["[not, a, title]", "listed"],
-		])("reads lesson labels from parsed YAML title %s", async (yamlTitle, expected) => {
-			await writeCourseYaml("title: Test\nlessons: [listed.prax]\n");
-			const source = `---\ntitle: ${yamlTitle}\n---\nContent.\n`;
-			await writeLessonFile("listed.prax", source);
-			await writeLessonFile("unlisted.prax", source);
-
-			const result = await loadCourse(courseDir);
-			expect(result.lessons[0].title).toBe(expected);
-			expect(result.unlistedLessons[0].title).toBe(expected === "listed" ? "unlisted" : expected);
-		});
-
+	describe("readCourseManifestData", () => {
 		it("returns the exact manifest snapshot bytes without source ID migration", async () => {
 			await writeCourseYaml("# Retain this comment\ntitle: Test\nlessons: [intro.prax]\n");
 			await writeLessonFile("intro.prax", "Content.");
-			const loaded = await loadCourse(courseDir);
+			const loaded = await readCourseManifestData(courseDir);
 			const raw = await readFile(join(courseDir, "course.yaml"), "utf8");
 			expect(loaded.manifestSource).toBe(raw);
 			expect(raw).toContain("# Retain this comment");
@@ -66,39 +46,21 @@ describe("course-io", () => {
 		it("keeps snapshot bytes immutable when an external edit follows loading", async () => {
 			const raw = "# Exact formatting\nid: existing-course\ntitle: Original\nlessons: []\n";
 			await writeCourseYaml(raw);
-			const loaded = await loadCourse(courseDir);
+			const loaded = await readCourseManifestData(courseDir);
 			await writeCourseYaml("id: existing-course\ntitle: External\nlessons: []\n");
 			expect(loaded.manifestSource).toBe(raw);
 			await expect(
 				writeProjectTextFile(courseDir, "course.yaml", "title: Draft\n", loaded.manifestSource),
 			).rejects.toThrow("changed on disk");
 		});
-		it("loads a course with manifest and lesson metadata", async () => {
-			await writeCourseYaml("title: Test Course\nlessons:\n  - intro.prax\n  - chapter.prax\n");
-			await writeLessonFile(
-				"intro.prax",
-				"---\ntitle: Introduction\n---\n# Introduction {hideTitle}\nWelcome.\n# Page 2 {hideTitle}\nPage 2.",
-			);
-			await writeLessonFile("chapter.prax", "---\ntitle: Chapter 1\n---\nContent here.");
-
-			const result = await loadCourse(courseDir);
-			expect(result.manifest.title).toBe("Test Course");
-			expect(result.lessons).toHaveLength(2);
-			expect(result.lessons[0].filename).toBe("intro.prax");
-			expect(result.lessons[0].title).toBe("Introduction");
-			expect(result.lessons[0].pageCount).toBe(2);
-			expect(result.lessons[1].filename).toBe("chapter.prax");
-			expect(result.unlistedLessons).toEqual([]);
-		});
-
 		it("persists one course ID for an existing project without changing its metadata", async () => {
 			await writeCourseYaml("# Course comment\ntitle: Test Course\nlessons:\n  - intro.prax\n");
 			await writeLessonFile("intro.prax", "Content.");
 
 			await writeLessonSource(courseDir, "intro.prax", "# Content\nContent.");
 			const firstIdentity = await resolveLessonSources(courseDir, {}, { strict: true });
-			const first = await loadCourse(courseDir);
-			const second = await loadCourse(courseDir);
+			const first = await readCourseManifestData(courseDir);
+			const second = await readCourseManifestData(courseDir);
 			const yaml = await readFile(join(courseDir, "course.yaml"), "utf-8");
 
 			expect(firstIdentity.identity.course.courseId).toMatch(/^[0-9a-f-]{36}$/);
@@ -108,36 +70,33 @@ describe("course-io", () => {
 			expect(second.manifest).toEqual(first.manifest);
 			expect(yaml).toContain("# Course comment");
 			expect(yaml).toBe("# Course comment\ntitle: Test Course\nlessons:\n  - intro.prax\n");
-		}, 15_000);
+		});
 
 		it("detects unlisted .prax files", async () => {
 			await writeCourseYaml("title: Test\nlessons:\n  - intro.prax\n");
 			await writeLessonFile("intro.prax", "Hello.");
 			await writeLessonFile("extra.prax", "Unlisted.");
 
-			const result = await loadCourse(courseDir);
-			expect(result.lessons).toHaveLength(1);
-			expect(result.unlistedLessons).toHaveLength(1);
-			expect(result.unlistedLessons[0].filename).toBe("extra.prax");
+			const result = await readCourseManifestData(courseDir);
+			expect(result.orderedLessons).toEqual(["intro.prax"]);
+			expect(result.unlistedLessons).toEqual(["extra.prax"]);
 		});
 
 		it("skips missing files referenced in manifest", async () => {
 			await writeCourseYaml("title: Test\nlessons:\n  - exists.prax\n  - missing.prax\n");
 			await writeLessonFile("exists.prax", "Content.");
 
-			const result = await loadCourse(courseDir);
-			expect(result.lessons).toHaveLength(1);
-			expect(result.lessons[0].filename).toBe("exists.prax");
+			const result = await readCourseManifestData(courseDir);
+			expect(result.orderedLessons).toEqual(["exists.prax"]);
 		});
 
 		it("handles missing course.yaml by auto-discovering lessons", async () => {
 			await writeLessonFile("alpha.prax", "Alpha content.");
 			await writeLessonFile("beta.prax", "Beta content.");
 
-			const result = await loadCourse(courseDir);
+			const result = await readCourseManifestData(courseDir);
 			expect(result.manifest.title).toBe("");
-			expect(result.lessons).toHaveLength(2);
-			expect(result.lessons[0].filename).toBe("alpha.prax");
+			expect(result.orderedLessons).toEqual(["alpha.prax", "beta.prax"]);
 		});
 
 		it("refuses an invalid manifest without overwriting it to add an ID", async () => {
@@ -145,36 +104,35 @@ describe("course-io", () => {
 			await writeCourseYaml(invalid);
 
 			const entries = await readdir(courseDir);
-			await expect(loadCourse(courseDir)).rejects.toThrow(/Plain YAML required/);
+			await expect(readCourseManifestData(courseDir)).rejects.toThrow(/Plain YAML required/);
 			expect(await readdir(courseDir)).toEqual(entries);
 			expect(await readFile(join(courseDir, "course.yaml"), "utf-8")).toBe(invalid);
 		});
 	});
 
-	describe("readLesson / writeLessonSource", () => {
+	describe("readLessonSource / writeLessonSource", () => {
 		it("reads a lesson file", async () => {
 			const source = "---\ntitle: Test\n---\n# Test {hideTitle}\nContent.";
 			await writeLessonSource(courseDir, "test.prax", source);
-			const result = await readLesson(courseDir, "test.prax");
-			expect(result.grammar).toContain("Content.");
-			expect(result.grammar).toBe(source);
-			expect(result.grammar).not.toContain("firstPage:");
+			const result = await readLessonSource(courseDir, "test.prax");
+			expect(result).toContain("Content.");
+			expect(result).toBe(source);
+			expect(result).not.toContain("firstPage:");
 			const identity = await resolveLessonSources(courseDir, {}, { strict: true });
 			expect(identity.lessons.get("test.prax")?.pages[0].id).toMatch(/^[0-9a-f-]{36}$/);
-			expect(await readFile(join(courseDir, "test.prax"), "utf-8")).toBe(result.grammar);
-			expect(result.lessonPath).toBe(join(courseDir, "test.prax"));
-		}, 15_000);
+			expect(await readFile(join(courseDir, "test.prax"), "utf-8")).toBe(result);
+		});
 
 		it("writes a lesson file", async () => {
 			await writeLessonFile("test.prax", "Original.");
 			await writeLessonSource(courseDir, "test.prax", "# Test\nUpdated.");
-			const result = await readLesson(courseDir, "test.prax");
-			expect(result.grammar).toContain("Updated.");
-			expect(result.grammar).toBe("# Test\nUpdated.");
+			const result = await readLessonSource(courseDir, "test.prax");
+			expect(result).toContain("Updated.");
+			expect(result).toBe("# Test\nUpdated.");
 			expect(
 				(await resolveLessonSources(courseDir, {}, { strict: true })).lessons.get("test.prax")
 					?.pages[0].id,
 			).toMatch(/^[0-9a-f-]{36}$/);
-		}, 15_000);
+		});
 	});
 });

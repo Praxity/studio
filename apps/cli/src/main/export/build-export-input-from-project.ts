@@ -75,7 +75,11 @@ import {
 } from "../path-security";
 import { listProjectAssets } from "../project-assets";
 import { withProjectFileTransaction } from "../project-file-transactions";
-import { type AuthorWarning, lessonTitleWarnings } from "./accessibility-enforcement";
+import {
+	type AuthorWarning,
+	lessonTitleWarnings,
+	logicWarnings,
+} from "./accessibility-enforcement";
 import { outdatedRecordingWarnings } from "./export-warnings";
 import { ProjectAssetInventory } from "./project-asset-inventory";
 
@@ -586,6 +590,7 @@ async function buildLessonInputFromProject(
 		warnings,
 		authorWarnings: [
 			...lessonTitleWarnings(parsedLesson.frontmatter, targetLesson, resolved.locale),
+			...logicWarnings([targetLesson], identity.lessons, resolved.locale),
 			...(options.preparePdf
 				? []
 				: outdatedRecordingWarnings(
@@ -949,7 +954,10 @@ async function buildCourseInputSnapshot(
 	return {
 		warnings,
 		designWarnings,
-		authorWarnings,
+		authorWarnings: [
+			...authorWarnings,
+			...logicWarnings(orderedLessons, identity.lessons, combinedLocale),
+		],
 		selfCheckContents,
 		writeDistractorsContents,
 		...(unresolvedNodes.size ? { unresolvedNodes } : {}),

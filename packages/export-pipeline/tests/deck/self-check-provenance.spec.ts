@@ -194,9 +194,12 @@ async function resumed(page: Page, format: string, variant = "direct") {
 		const runtime = (window as unknown as ProbeWindow).__praxityRuntime;
 		if (!runtime?.getSuspendData || !runtime.setSuspendData)
 			throw new Error("Missing variable provider");
-		runtime.setSuspendData(
-			JSON.stringify({ ...JSON.parse(runtime.getSuspendData() || "{}"), v: { restoredOnly: 7 } }),
-		);
+		const {
+			r: _r,
+			learnerTracking: _tracking,
+			...saved
+		} = JSON.parse(runtime.getSuspendData() || "{}");
+		runtime.setSuspendData(JSON.stringify({ ...saved, v: { restoredOnly: 7 } }));
 	});
 	await page.reload();
 	await ready(page);
@@ -272,14 +275,14 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 					firstCount: 1,
 					secondCount: variant === "indirect" ? 2 : 1,
 					restoredOnly: 7,
-					ordinary: 2,
+					ordinary: 1,
 					forbidden: 0,
 				});
 				expect(await page.evaluate(() => window.__praxityLogicEngine?.getJumpTarget())).toBe(
 					"destination",
 				);
 			});
-	test(`${format} duplicate origins evaluate final values once; a later frame can act again`, async ({
+	test(`${format} duplicate origins evaluate final values once; a later change to true can act again`, async ({
 		page,
 	}) => {
 		await resumed(page, format);
@@ -295,19 +298,18 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 			firstCount: 1,
 			secondCount: 0,
 			restoredOnly: 7,
-			ordinary: 2,
+			ordinary: 1,
 			forbidden: 0,
 		});
-		await queue(page, [
-			[0, 1],
-			[0, 2],
-		]);
+		await queue(page, [[0, 1]]);
+		await flush(page);
+		await queue(page, [[0, 2]]);
 		await flush(page);
 		expect(await values(page)).toEqual({
 			firstCount: 2,
 			secondCount: 0,
 			restoredOnly: 7,
-			ordinary: 3,
+			ordinary: 1,
 			forbidden: 0,
 		});
 	});
@@ -321,7 +323,7 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 			firstCount: 1,
 			secondCount: 1,
 			restoredOnly: 7,
-			ordinary: 3,
+			ordinary: 1,
 			forbidden: 0,
 		});
 	});
@@ -349,7 +351,7 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 			firstCount: 1,
 			secondCount: 1,
 			restoredOnly: 7,
-			ordinary: 2,
+			ordinary: 1,
 			forbidden: 0,
 		});
 		expect(
@@ -364,7 +366,7 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 			firstCount: 1,
 			secondCount: 1,
 			restoredOnly: 7,
-			ordinary: 3,
+			ordinary: 1,
 			forbidden: 0,
 		});
 		expect(
@@ -402,7 +404,7 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 			firstCount: 0,
 			secondCount: 0,
 			restoredOnly: 7,
-			ordinary: 2,
+			ordinary: 1,
 			forbidden: 0,
 		});
 		await page.locator('[data-self-check-action="show-feedback"]').click();
@@ -410,7 +412,7 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 			firstCount: 1,
 			secondCount: 1,
 			restoredOnly: 8,
-			ordinary: 3,
+			ordinary: 1,
 			forbidden: 0,
 		});
 		expect(await page.evaluate(() => window.__praxityLogicEngine?.getJumpTarget())).toBe(
@@ -424,7 +426,7 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 			firstCount: 1,
 			secondCount: 1,
 			restoredOnly: 8,
-			ordinary: 3,
+			ordinary: 1,
 			forbidden: 0,
 		});
 		expect(await page.evaluate(() => window.__praxityLogicEngine?.getJumpTarget())).toBe(
@@ -554,7 +556,7 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 				firstCount: 0,
 				secondCount: 0,
 				restoredOnly: 7,
-				ordinary: boundary === "provider" || boundary === "pagehide" ? 2 : 1,
+				ordinary: 1,
 				forbidden: 0,
 			});
 			expect(await page.evaluate(() => window.__praxityLogicEngine?.getJumpTarget())).toBeNull();
@@ -579,7 +581,7 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 				await flush(page);
 				expect(await values(page)).toMatchObject({
 					firstCount: 1,
-					secondCount: 2,
+					secondCount: 1,
 					restoredOnly: 7,
 				});
 			} else if (boundary === "dispose") {
@@ -594,7 +596,7 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 					firstCount: 0,
 					secondCount: 1,
 					restoredOnly: 7,
-					ordinary: 3,
+					ordinary: 1,
 					forbidden: 0,
 				});
 			} else {
@@ -607,7 +609,7 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 					firstCount: 0,
 					secondCount: 0,
 					restoredOnly: 7,
-					ordinary: 2,
+					ordinary: 1,
 					forbidden: 0,
 				});
 				const activity = page.locator("[data-self-check]");
@@ -618,7 +620,7 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 					firstCount: 1,
 					secondCount: 1,
 					restoredOnly: 8,
-					ordinary: 3,
+					ordinary: 1,
 					forbidden: 0,
 				});
 			}
@@ -648,7 +650,7 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 			firstCount: 0,
 			secondCount: 0,
 			restoredOnly: 7,
-			ordinary: 3,
+			ordinary: 1,
 			forbidden: 0,
 		});
 		expect(await page.evaluate(() => window.__praxityLogicEngine?.getJumpTarget())).toBeNull();

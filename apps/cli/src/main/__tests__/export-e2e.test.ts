@@ -877,7 +877,7 @@ describe("SCORM export end-to-end", () => {
 				if (savedPending) {
 					await persistLegacyPendingFixture(projectDir);
 					const beforeOpen = await readIdentityFixture(projectDir);
-					const session = await createStudioProjectSession(projectDir, "1.0.0");
+					const session = await createStudioProjectSession(projectDir);
 					await session.close();
 					expect(await readIdentityFixture(projectDir)).toEqual(beforeOpen);
 					expect(
@@ -1119,7 +1119,7 @@ describe("SCORM export end-to-end", () => {
 				if (!rewritten) throw new Error("Missing durable rewrite block");
 				if (route === "mixed saved") {
 					await writeFile(file, `${base}\nRepeated.\n`);
-					const session = await createStudioProjectSession(projectDir, "1.0.0");
+					const session = await createStudioProjectSession(projectDir);
 					await session.close();
 				}
 				const rewrite = route.startsWith("mixed") || route === "rule 4 with rewrite";
@@ -2214,8 +2214,7 @@ describe("SCORM export end-to-end", () => {
 			await mkdir(path.join(projectDir, "old"));
 			await writeFile(path.join(projectDir, "old/course.yaml"), "title: Old\n");
 			await listLessons("lesson-1.prax", "02-second.prax");
-			const start = () =>
-				startStudioServer({ projectDir, appVersion: "1.0.0", exportAssetsDir, locale: "en" });
+			const start = () => startStudioServer({ projectDir, exportAssetsDir, locale: "en" });
 			await expect(start()).rejects.toThrow(message);
 			await writeFile(path.join(projectDir, "02-second.prax"), "# Second\n\nSecond body.\n");
 			const server = await start();
@@ -2269,7 +2268,6 @@ describe("SCORM export end-to-end", () => {
 		await writeFile(path.join(projectDir, "praxity.json"), '{ "export": { "passingScore": 0.8 } }');
 		const server = await startStudioServer({
 			projectDir,
-			appVersion: "1.0.0",
 			exportAssetsDir,
 			locale: "fr",
 		});

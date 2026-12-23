@@ -691,13 +691,11 @@ export async function runPraxityCli(args: string[], runtime: CliRuntime): Promis
 			const server = await startStudioServer({
 				projectDir: root,
 				locale: adviceLocale,
-				appVersion: runtime.appVersion,
 				port,
 				onPortFallback: () => {
 					portFallback = true;
 				},
 				exportAssetsDir: runtime.exportAssetsDir,
-				typstExecutablePath: runtime.typstExecutablePath,
 				review,
 				writeNotice: runtime.writeNotice,
 			});

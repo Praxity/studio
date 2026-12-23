@@ -373,9 +373,6 @@
 		"lessonPath": "Lesson path is not authorized",
 		"standalone": "Ambiguous standalone folder: supply a course.yaml or one .prax lesson",
 		"lessons": "Project has no readable lessons",
-		"lessonMissing": "Lesson is not in this project",
-		"courseRoot": "Course root is not authorized",
-		"export": "Export failed",
 		"method": "Method is not available"
 	}
 }

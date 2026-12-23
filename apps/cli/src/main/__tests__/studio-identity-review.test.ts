@@ -62,7 +62,7 @@ async function fixture(
 	await writeFile(join(projectDir, "first.prax"), before);
 	await initializeCourseIdentity(projectDir, ["first.prax"]);
 	await writeFile(join(projectDir, "first.prax"), after);
-	return { projectDir, appVersion: "test" };
+	return { projectDir };
 }
 
 async function bytes(root: string, prefix = ""): Promise<Record<string, string>> {
@@ -80,7 +80,7 @@ it.each(cases)(
 	async (_name, before, after) => {
 		const { projectDir } = await fixture(before, after);
 		const original = await bytes(projectDir);
-		const session = await createStudioProjectSession(projectDir, "test");
+		const session = await createStudioProjectSession(projectDir);
 		sessions.push(session);
 		expect(await bytes(projectDir)).toEqual(original);
 		const retirements = await withProjectFileTransaction(
@@ -93,9 +93,6 @@ it.each(cases)(
 		expect(retirements.every((node) => node.file === "first.prax" && node.line === null)).toBe(
 			true,
 		);
-		expect((await session.readSnapshot()).project.grammar).toBe(after);
-		expect(await bytes(projectDir)).toEqual(original);
-
 		expect(await bytes(projectDir)).toEqual(original);
 		await session.close();
 		sessions.splice(sessions.indexOf(session), 1);
@@ -112,7 +109,7 @@ it.each([
 		Object.entries(snapshot.nodes),
 	);
 	const original = await bytes(projectDir);
-	const session = await createStudioProjectSession(projectDir, "test");
+	const session = await createStudioProjectSession(projectDir);
 	sessions.push(session);
 	expect(
 		await withProjectFileTransaction(
@@ -133,7 +130,7 @@ it.each([
 	const stable = await bytes(projectDir);
 	await session.close();
 	sessions.pop();
-	const reopened = await createStudioProjectSession(projectDir, "test");
+	const reopened = await createStudioProjectSession(projectDir);
 	sessions.push(reopened);
 	expect(
 		await withProjectFileTransaction(
@@ -176,9 +173,8 @@ it("validates malformed frontmatter before confirmation and opens it without per
 	const malformed = "---\ntitle: Broken\n\n# Changed\n";
 	const { projectDir } = await fixture(paragraph, malformed);
 	const before = await bytes(projectDir);
-	const session = await createStudioProjectSession(projectDir, "test");
+	const session = await createStudioProjectSession(projectDir);
 	sessions.push(session);
-	expect((await session.readSnapshot()).project.grammar).toBe(malformed);
 	const retirements = await withProjectFileTransaction(
 		projectDir,
 		async () => identityWriteRetirements(await resolveLessonSourcesForWrite(projectDir)),
@@ -269,13 +265,7 @@ it.each([
 				),
 			);
 		const before = await authored();
-		const session = await createStudioProjectSession(
-			projectDir,
-			"test",
-			undefined,
-			undefined,
-			locale as "en" | "fr",
-		);
+		const session = await createStudioProjectSession(projectDir, undefined, locale as "en" | "fr");
 		sessions.push(session);
 		const { retirements, problem } = await withProjectFileTransaction(
 			projectDir,
@@ -397,7 +387,7 @@ it("admits Read and a retained service edit to a valid lesson while another stay
 	const html = await document.text();
 	expect(html).toContain("Heading");
 	expect(await bytes(join(projectDir, ".praxity/identity"))).toEqual(original);
-	const session = await createStudioProjectSession(projectDir, "test");
+	const session = await createStudioProjectSession(projectDir);
 	sessions.push(session);
 	const firstHead = (await loadIdentityStore(projectDir)).heads.find(
 		(head) => head.path === "first.prax",

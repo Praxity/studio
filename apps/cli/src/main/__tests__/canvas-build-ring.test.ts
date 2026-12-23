@@ -48,7 +48,6 @@ beforeEach(async () => {
 		getExportAssetsDir: () => root,
 		getWorkspacePath: () => null,
 		getFallbackCompletionThreshold: () => 80,
-		stateStore: {} as never,
 		hostCourseArtifact: async (deployment) => {
 			const id = Number(deployment.manifest.revision);
 			await hold?.(id);
@@ -71,8 +70,7 @@ afterEach(async () => {
 
 it("owns abandoned replies immediately and bounds fifty saves to the newest four revisions", async () => {
 	for (revision = 0; revision < 50; revision++) {
-		const descriptor = await service.buildCanvas();
-		expect(descriptor).not.toHaveProperty("leaseId");
+		await service.buildCanvas();
 		expect([...hosted]).toEqual(
 			Array.from({ length: Math.min(4, revision + 1) }, (_, i) => Math.max(0, revision - 3) + i),
 		);
@@ -101,7 +99,6 @@ it("deduplicates unchanged launches without releasing their last reference", asy
 		getExportAssetsDir: () => root,
 		getWorkspacePath: () => null,
 		getFallbackCompletionThreshold: () => 80,
-		stateStore: {} as never,
 		hostCourseArtifact: async () => {
 			handles.push(0);
 			return { entryUrl: "http://127.0.0.1/0/index.html", release };
@@ -117,11 +114,10 @@ it("deduplicates unchanged launches without releasing their last reference", asy
 	expect(handles).toEqual([]);
 });
 
-it("refuses both build interfaces after project close without hosting more files", async () => {
+it("refuses a build after project close without hosting more files", async () => {
 	await service.buildCanvas();
 	await service.dispose();
 	await expect(service.buildCanvas()).rejects.toThrow("Course preview service is closed");
-	await expect(service.build()).rejects.toThrow("Course preview service is closed");
 	expect(hosted.size).toBe(0);
 	expect(released).toEqual([0]);
 });

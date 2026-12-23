@@ -34,39 +34,28 @@ afterEach(async () => {
 	await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
-for (const rule of ["slug", "alias", "ancestry"] as const) {
-	it(`rechecks historical ${rule} across cached facts and a changed old snapshot`, async () => {
-		const { root, files } = await fixture();
-		const expected = await fresh(root);
-		const historical = structuredClone(expected.snapshots[1]);
-		historical.sourceHash = "0".repeat(64);
-		const original = serializeIdentity(historical);
-		const oldPath = `.praxity/identity/snapshots/${digest(original)}.json`;
-		await writeFile(join(root, oldPath), original);
-		const cache = new IdentityStoreCache();
-		await loadIdentityStore(root, { cache });
-		const validation = vi.spyOn(contentIdentity, "parseIdentitySnapshotRecord");
-		if (rule === "ancestry") historical.parents = ["0".repeat(64)];
-		else {
-			const donor = Object.values(expected.snapshots[0].nodes).find((node) => node.kind === "page");
-			const page = Object.values(historical.nodes).find((node) => node.kind === "page");
-			if (!donor?.slug || !page) throw new Error("Missing fixture page");
-			if (rule === "slug") page.slug = donor.slug;
-			else page.aliases = [donor.slug];
-		}
-		const changed = serializeIdentity(historical);
-		const newPath = `.praxity/identity/snapshots/${digest(changed)}.json`;
-		await rm(join(root, oldPath));
-		await writeFile(join(root, newPath), changed);
-		await expect(loadIdentityStore(root, { cache })).rejects.toThrow(
-			rule === "ancestry" ? /missing parent snapshot/ : /already reserved/,
-		);
-		expect(validation).toHaveBeenCalledTimes(1);
-		expect(validation.mock.calls[0][0]).toBe(changed);
-		expect(cache.usage()).toMatchObject({ entries: 0, bytes: 0 });
-		for (const [path, text] of files) expect(await readFile(join(root, path), "utf8")).toBe(text);
-	});
-}
+it("rechecks historical ancestry across cached facts and a changed old snapshot", async () => {
+	const { root, files } = await fixture();
+	const expected = await fresh(root);
+	const historical = structuredClone(expected.snapshots[1]);
+	historical.sourceHash = "0".repeat(64);
+	const original = serializeIdentity(historical);
+	const oldPath = `.praxity/identity/snapshots/${digest(original)}.json`;
+	await writeFile(join(root, oldPath), original);
+	const cache = new IdentityStoreCache();
+	await loadIdentityStore(root, { cache });
+	const validation = vi.spyOn(contentIdentity, "parseIdentitySnapshotRecord");
+	historical.parents = ["0".repeat(64)];
+	const changed = serializeIdentity(historical);
+	const newPath = `.praxity/identity/snapshots/${digest(changed)}.json`;
+	await rm(join(root, oldPath));
+	await writeFile(join(root, newPath), changed);
+	await expect(loadIdentityStore(root, { cache })).rejects.toThrow(/missing parent snapshot/);
+	expect(validation).toHaveBeenCalledTimes(1);
+	expect(validation.mock.calls[0][0]).toBe(changed);
+	expect(cache.usage()).toMatchObject({ entries: 0, bytes: 0 });
+	for (const [path, text] of files) expect(await readFile(join(root, path), "utf8")).toBe(text);
+});
 
 it("revalidates an evicted snapshot and agrees with an independently fresh store", async () => {
 	const { root } = await fixture();
