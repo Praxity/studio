@@ -48,7 +48,6 @@
 		"./i18n/locale": "./src/i18n/locale.ts",
 		"./course-preview-protocol": "./src/course-preview-protocol.ts",
 		"./course-preview-frame": "./src/course-preview-frame.ts",
-		"./inspection-markup": "./src/inspection-markup.ts",
 		"./asset-graph": "./src/asset-graph.ts",
 		"./grammar-adapter": "./src/grammar-adapter.ts",
 		"./hotspot-geometry": "./src/hotspot-geometry.ts",

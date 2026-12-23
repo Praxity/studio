@@ -13,12 +13,6 @@
 			"@/*": ["./src/*"]
 		}
 	},
-	"include": [
-		"src/**/*.d.ts",
-		"src/types/**/*.ts",
-		"src/lib/**/*.ts",
-		"src/session/**/*.ts",
-		"src/frame-bridge/**/*.ts"
-	],
-	"exclude": ["node_modules", "dist", "src/components/**", "src/**/*.test.ts", "src/**/*.test.tsx"]
+	"include": ["src/**/*.d.ts", "src/types/**/*.ts", "src/lib/**/*.ts", "src/session/**/*.ts"],
+	"exclude": ["node_modules", "dist", "src/**/*.test.ts", "src/**/*.test.tsx"]
 }

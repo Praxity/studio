@@ -3,60 +3,14 @@ import { realpathSync } from "node:fs";
 import { copyFile, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { build } from "esbuild";
 import {
 	bundleViewer,
 	computeViewerSourceHash,
 } from "../../../packages/export-pipeline/src/bundle-viewer.ts";
 import { prepareDesktopExportInputs } from "../../../packages/export-pipeline/src/export-assets.ts";
-import { assertLearningPatternsBundleInputs } from "../../../scripts/learning-patterns-admission.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const outputDir = path.resolve(__dirname, "../resources/export-assets");
-export async function bundleInspectionFrame(
-	repoRoot: string,
-	outputDir: string,
-	onBuildInputs?: (files: string[]) => void,
-): Promise<void> {
-	const inspectionBundle = await build({
-		entryPoints: [path.join(repoRoot, "apps/cli/src/inspection-frame.ts")],
-		outfile: path.join(outputDir, "inspection-frame.js"),
-		bundle: true,
-		format: "iife",
-		platform: "browser",
-		minify: true,
-		metafile: true,
-		plugins: [
-			{
-				name: "inspection-css",
-				setup(builder) {
-					builder.onResolve({ filter: /\.css\?raw$/ }, (args) => ({
-						path: path.resolve(args.resolveDir, args.path.slice(0, -4)),
-						namespace: "inspection-css",
-					}));
-					builder.onLoad({ filter: /./, namespace: "inspection-css" }, async (args) => ({
-						contents: await readFile(args.path, "utf8"),
-						loader: "text",
-					}));
-				},
-			},
-		],
-	});
-	const inputs = Object.keys(inspectionBundle.metafile.inputs).map((input) =>
-		path.resolve(input.replace(/^inspection-css:/, "")),
-	);
-	onBuildInputs?.(inputs);
-	await assertLearningPatternsBundleInputs(
-		repoRoot,
-		[{ inputs: Object.fromEntries(inputs.map((input) => [input, {}])) }],
-		"studio-browser",
-		process.cwd(),
-	);
-	await writeFile(
-		path.join(outputDir, "inspection-frame.inputs.json"),
-		JSON.stringify(inputs.map((input) => path.relative(repoRoot, input))),
-	);
-}
 
 async function main(): Promise<void> {
 	execFileSync(
@@ -67,7 +21,6 @@ async function main(): Promise<void> {
 		},
 	);
 	await mkdir(outputDir, { recursive: true });
-	await bundleInspectionFrame(path.resolve(__dirname, "../../.."), outputDir);
 	const sourceHash = await computeViewerSourceHash();
 
 	console.log("[prebuild] Bundling viewer...");

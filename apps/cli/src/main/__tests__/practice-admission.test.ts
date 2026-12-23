@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { isFrameCommand } from "@praxity/editor-core/frame-bridge";
 import { PracticeAdmissionError } from "@praxity/export-pipeline";
 import { build } from "esbuild";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
@@ -420,50 +419,9 @@ it.each([21, 22] as const)(
 		);
 		const serialized = JSON.stringify(events.filter((event) => event.type === "compileFailed"));
 		expect(serialized).not.toMatch(/HIDDEN|selectedOption/);
-		const failure = events.find((event) => event.type === "compileFailed");
-		if (failure?.type !== "compileFailed") throw new Error("Missing source diagnostic event");
-		const identity = { channel: "test", pageId: failure.pageId };
-		expect(
-			isFrameCommand(
-				{
-					source: "praxity-editor",
-					version: 1,
-					...identity,
-					action: "compileFailed",
-					seq: failure.seq,
-					diagnostics: failure.diagnostics,
-				},
-				identity,
-			),
-		).toBe(true);
 		expect(await session.invoke("previewStats", {})).toMatchObject({ contextSeq: 0 });
 	},
 );
-
-it("diagnostic decoding retains old payloads and refuses malformed source metadata", () => {
-	const identity = { channel: "test", pageId: "page" };
-	const command = (diagnostic: object) => ({
-		source: "praxity-editor",
-		version: 1,
-		...identity,
-		action: "compileFailed",
-		seq: 1,
-		diagnostics: [diagnostic],
-	});
-	expect(
-		isFrameCommand(command({ message: "Old failure", file: "lesson.prax", line: 2 }), identity),
-	).toBe(true);
-	for (const invalid of [
-		{ code: "" },
-		{ column: 0 },
-		{ column: -1 },
-		{ column: 1.5 },
-		{ span: { start: -1, end: 2 } },
-		{ span: { start: 3, end: 2 } },
-		{ span: { start: 1, end: 2, hiddenContent: "secret" } },
-	])
-		expect(isFrameCommand(command({ message: "Failure", ...invalid }), identity)).toBe(false);
-});
 
 it("emits the practice-only code with source coordinates from the backend", async () => {
 	const root = await fixture();

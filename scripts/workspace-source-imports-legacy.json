@@ -73,13 +73,6 @@
 		"@praxity/grammar/src/operations/contract.ts",
 		"@praxity/grammar/src/v4/tree/index.ts"
 	],
-	"packages/editor-core/src/frame-bridge/protocol.ts": [
-		"@praxity/grammar/src/operations/contract.ts"
-	],
-	"packages/editor-core/src/frame-bridge/view.ts": [
-		"@praxity/grammar/src/v4/schema.ts",
-		"@praxity/grammar/src/v4/tree/index.ts"
-	],
 	"packages/editor-core/src/lib/themes/normalize-design-variants.ts": [
 		"@praxity/grammar/src/nav-archetype-presets.ts"
 	],

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import type { CoursePreviewDeployment } from "@praxity/export-pipeline";
+import { EMBED_FRAME_CSP_SOURCES } from "@praxity/shared-blocks/embed-url-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startStudioReadOnlyServer } from "../studio/read-only-server";
 import { startStudioServer } from "../studio/server";
@@ -272,6 +273,89 @@ describe("isolated Studio media and previews", () => {
 			expect((await fetch(lease.entryUrl)).status).toBe(404);
 		},
 	);
+	it("gives course files their own policy and grants opaque-origin reads only to captured files", async () => {
+		const files = await fixture();
+		const editorOrigin = "http://127.0.0.1:9000";
+		const server = await startStudioReadOnlyServer({
+			projectDir: files.projectDir,
+			getEditorOrigin: () => editorOrigin,
+		});
+		servers.push(server);
+		const html = "<!doctype html><script src='runtime.js'></script><main>Course</main>";
+		const captured: Record<string, [mediaType: string, content: string]> = {
+			"index.html": ["text/html; charset=utf-8", html],
+			"runtime.js": ["text/javascript", "window.started = true"],
+			"hostile.svg": [
+				"image/svg+xml",
+				'<svg xmlns="http://www.w3.org/2000/svg"><script href="runtime.js"/></svg>',
+			],
+			"course.woff2": ["font/woff2", "captured-font"],
+		};
+		const { entryUrl } = await server.hostCourseArtifact({
+			format: "electron-preview",
+			courseToken: "a".repeat(32),
+			manifest: {
+				version: 1,
+				rendererContractVersion: 1,
+				learnerStateSchemaVersion: 1,
+				courseId: "course",
+				revision: "b".repeat(64),
+				entry: "index.html",
+				pageCount: 1,
+				pages: [],
+				files: Object.entries(captured).map(([path, [mediaType, content]]) => ({
+					path,
+					byteLength: Buffer.byteLength(content),
+					mediaType,
+					sha256: "c".repeat(64),
+				})),
+			},
+			openFile: async (path) => Readable.from([Buffer.from(captured[path][1])]),
+			dispose: async () => {},
+		});
+		const policy = [
+			"default-src 'self'",
+			"script-src 'self'",
+			"script-src-attr 'none'",
+			"style-src 'self' 'unsafe-inline'",
+			"img-src 'self' https: data:",
+			"media-src 'self' https: data:",
+			"font-src 'self' data:",
+			"connect-src 'self'",
+			`frame-src ${EMBED_FRAME_CSP_SOURCES.join(" ")}`,
+			"object-src 'none'",
+			"base-uri 'none'",
+			`frame-ancestors ${editorOrigin}`,
+			"sandbox allow-scripts allow-same-origin allow-forms allow-presentation allow-downloads",
+		].join("; ");
+		for (const query of ["", "?praxity-inspect=0", "?praxity-inspect=1"]) {
+			const page = await fetch(entryUrl + query);
+			expect(page.headers.get("content-security-policy")).toBe(policy);
+			expect(await page.text()).toBe(html);
+			const worker = await fetch(new URL(`runtime.js${query}`, entryUrl), {
+				headers: { "Service-Worker": "script" },
+			});
+			expect(worker.status).toBe(403);
+		}
+		const image = await fetch(new URL("hostile.svg", entryUrl));
+		expect(image.status).toBe(200);
+		expect(image.headers.get("content-security-policy")).toContain("sandbox; default-src 'none'");
+
+		const font = new URL("course.woff2", entryUrl);
+		const opaque = await fetch(font, { headers: { Origin: "null" } });
+		expect(opaque.status).toBe(200);
+		expect(opaque.headers.get("access-control-allow-origin")).toBe("null");
+		expect(opaque.headers.get("vary")).toBe("Origin");
+		expect(await opaque.text()).toBe("captured-font");
+		const missing = await fetch(new URL("missing.woff2", entryUrl), {
+			headers: { Origin: "null" },
+		});
+		expect(missing.status).toBe(404);
+		expect(missing.headers.has("access-control-allow-origin")).toBe(false);
+		const learner = await fetch(font);
+		expect(learner.headers.has("access-control-allow-origin")).toBe(false);
+		expect(learner.headers.get("vary")).toBe("Origin");
+	});
 	it("compiles unsaved source through the retained session, without ancestor inheritance or source writes", async () => {
 		const files = await fixture();
 		const original = await readFile(join(files.projectDir, "lesson.prax"), "utf8");

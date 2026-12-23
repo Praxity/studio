@@ -5,8 +5,8 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 
 const newEditor =
-	/^(?:packages\/editor-core\/src\/(?:frame-bridge|session|editing)\/|packages\/editor-core\/src\/components\/LiveRegion\.tsx$|apps\/cli\/src\/renderer\/editing\/)/;
-const trustEditor = /^packages\/editor-core\/src\/(?:frame-bridge|shortcuts|session)\//;
+	/^(?:packages\/editor-core\/src\/(?:session|editing)\/|apps\/cli\/src\/renderer\/editing\/)/;
+const trustEditor = /^packages\/editor-core\/src\/(?:shortcuts|session)\//;
 const trustAttribute = /\b(?:data-praxity-[\w-]+|data-focus-role|data-node-id)\b/i;
 const trustDataset = /^(?:praxity.*|focusRole|nodeId)$/;
 const inputEvent =
@@ -31,41 +31,37 @@ export function checkEditorSource(path, source) {
 		failures.push(
 			`${path}:${file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1}: ${rule}`,
 		);
-	const liveOwner = path === "packages/editor-core/src/components/LiveRegion.tsx";
-	const escapeOwner = path === "packages/editor-core/src/frame-bridge/escape.ts";
 	const trust = trustEditor.test(path);
-	const listenerOwner = path === "packages/editor-core/src/frame-bridge/listeners.ts";
-	const registryOwner = path === "packages/editor-core/src/frame-bridge/page-lens.ts";
 	const literal = (node) => (node && ts.isStringLiteralLike(node) ? node.text : null);
 	function visit(node) {
 		const binding = ts.isBindingElement(node)
 			? (node.propertyName ?? node.name).getText(file).replace(/["']/g, "")
 			: null;
-		if (trust && !listenerOwner) {
+		if (trust) {
 			const name = member(node);
 			if (name === "addEventListener") {
 				const call = node.parent;
 				const event =
 					ts.isCallExpression(call) && call.expression === node ? literal(call.arguments[0]) : null;
 				if (event === null || inputEvent.test(event))
-					fail(node, "T1: register input and message listeners through frame-bridge/listeners.ts");
+					fail(node, "T1: do not register input or message listeners here");
 			}
 			if (name?.startsWith("on") && inputEvent.test(name.slice(2)))
-				fail(node, "T1: register input and message listeners through frame-bridge/listeners.ts");
+				fail(node, "T1: do not register input or message listeners here");
 			if (binding === "addEventListener")
-				fail(node, "T1: register input and message listeners through frame-bridge/listeners.ts");
+				fail(node, "T1: do not register input or message listeners here");
 		}
-		if (trust && !registryOwner) {
+		if (trust) {
 			const selectors = ["getAttribute", "closest", "querySelector", "querySelectorAll"];
 			if (selectors.includes(member(node))) {
 				const call = node.parent;
 				const value =
 					ts.isCallExpression(call) && call.expression === node ? literal(call.arguments[0]) : null;
 				if (value === null || trustAttribute.test(value))
-					fail(node, "T2: resolve trust markers through the page-lens WeakSet registry");
+					fail(node, "T2: do not read or write trust markers here");
 			}
 			if (binding === "dataset" || selectors.includes(binding))
-				fail(node, "T2: resolve trust markers through the page-lens WeakSet registry");
+				fail(node, "T2: do not read or write trust markers here");
 			if (member(node) === "dataset") {
 				const parent = node.parent;
 				const key =
@@ -74,7 +70,7 @@ export function checkEditorSource(path, source) {
 						? member(parent)
 						: null;
 				if (key === null || trustDataset.test(key))
-					fail(node, "T2: resolve trust markers through the page-lens WeakSet registry");
+					fail(node, "T2: do not read or write trust markers here");
 			}
 		}
 		if (!newEditor.test(path)) {
@@ -82,64 +78,58 @@ export function checkEditorSource(path, source) {
 			return;
 		}
 		if (ts.isStringLiteralLike(node)) {
-			if (!escapeOwner && ["Escape", "Esc"].includes(node.text))
-				fail(node, "M2: route cancellation through frame-bridge/escape.ts");
-			if (
-				!liveOwner &&
-				/<[^>]*\b(?:aria-live\s*=|role\s*=\s*["'](?:status|alert)["'])/.test(node.text)
-			)
-				fail(node, "A1: use LiveRegion.tsx");
+			if (["Escape", "Esc"].includes(node.text)) fail(node, "M2: do not handle Escape here");
+			if (/<[^>]*\b(?:aria-live\s*=|role\s*=\s*["'](?:status|alert)["'])/.test(node.text))
+				fail(node, "A1: do not create live regions here");
 		}
-		if (!liveOwner) {
+		if (
+			ts.isBinaryExpression(node) &&
+			node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+			ts.isPropertyAccessExpression(node.left)
+		) {
+			const name = node.left.name.text;
 			if (
-				ts.isBinaryExpression(node) &&
-				node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-				ts.isPropertyAccessExpression(node.left)
-			) {
-				const name = node.left.name.text;
-				if (
-					name === "ariaLive" ||
-					(name === "role" &&
-						ts.isStringLiteralLike(node.right) &&
-						["status", "alert"].includes(node.right.text))
-				)
-					fail(node, "A1: use LiveRegion.tsx");
-			}
-			if (
-				ts.isJsxAttribute(node) &&
-				(node.name.getText(file) === "aria-live" ||
-					(node.name.getText(file) === "role" &&
-						node.initializer &&
-						/["'](?:status|alert)["']/.test(node.initializer.getText(file))))
+				name === "ariaLive" ||
+				(name === "role" &&
+					ts.isStringLiteralLike(node.right) &&
+					["status", "alert"].includes(node.right.text))
 			)
-				fail(node, "A1: use LiveRegion.tsx");
+				fail(node, "A1: do not create live regions here");
+		}
+		if (
+			ts.isJsxAttribute(node) &&
+			(node.name.getText(file) === "aria-live" ||
+				(node.name.getText(file) === "role" &&
+					node.initializer &&
+					/["'](?:status|alert)["']/.test(node.initializer.getText(file))))
+		)
+			fail(node, "A1: do not create live regions here");
+		if (
+			ts.isCallExpression(node) &&
+			ts.isPropertyAccessExpression(node.expression) &&
+			node.expression.name.text === "setAttribute"
+		) {
+			const [name, value] = node.arguments;
 			if (
-				ts.isCallExpression(node) &&
-				ts.isPropertyAccessExpression(node.expression) &&
-				node.expression.name.text === "setAttribute"
-			) {
-				const [name, value] = node.arguments;
-				if (
-					name &&
-					ts.isStringLiteralLike(name) &&
-					(name.text === "aria-live" ||
-						(name.text === "role" &&
-							value &&
-							ts.isStringLiteralLike(value) &&
-							["status", "alert"].includes(value.text)))
-				)
-					fail(node, "A1: use LiveRegion.tsx");
-			}
-			if (ts.isPropertyAssignment(node)) {
-				const name = node.name.getText(file).replace(/["']/g, "");
-				if (
-					name === "aria-live" ||
-					(name === "role" &&
-						ts.isStringLiteralLike(node.initializer) &&
-						["status", "alert"].includes(node.initializer.text))
-				)
-					fail(node, "A1: use LiveRegion.tsx");
-			}
+				name &&
+				ts.isStringLiteralLike(name) &&
+				(name.text === "aria-live" ||
+					(name.text === "role" &&
+						value &&
+						ts.isStringLiteralLike(value) &&
+						["status", "alert"].includes(value.text)))
+			)
+				fail(node, "A1: do not create live regions here");
+		}
+		if (ts.isPropertyAssignment(node)) {
+			const name = node.name.getText(file).replace(/["']/g, "");
+			if (
+				name === "aria-live" ||
+				(name === "role" &&
+					ts.isStringLiteralLike(node.initializer) &&
+					["status", "alert"].includes(node.initializer.text))
+			)
+				fail(node, "A1: do not create live regions here");
 		}
 		ts.forEachChild(node, visit);
 	}
