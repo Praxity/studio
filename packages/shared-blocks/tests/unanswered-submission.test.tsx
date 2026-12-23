@@ -1,0 +1,391 @@
+import { MantineProvider } from "@mantine/core";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useEffect, useRef } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readBlockFixture } from "../../grammar/__tests__/helpers/lesson-fixture.ts";
+import { PreviewAssessmentBlock } from "../src/blocks/AssessmentBlock";
+import { adaptGrammarPreviewBlocks } from "../src/grammar-adapter";
+import { LocaleContext } from "../src/i18n/locale-context";
+import { getStrings } from "../src/i18n/strings";
+import type { AssessmentBlockData, PraxityBlock } from "../src/types";
+import { initAssessmentGroups } from "../src/viewer/assessment-group-runtime";
+
+const requiredMessage = "Answer all required questions before submitting.";
+
+beforeEach(() => {
+	Element.prototype.scrollIntoView = vi.fn();
+});
+
+afterEach(() => {
+	cleanup();
+	delete window.__praxityBlockState;
+	document.documentElement.lang = "en";
+});
+
+function installState(initial: Record<string, unknown> = {}) {
+	const values = new Map(Object.entries(initial));
+	window.__praxityBlockState = {
+		get: (id) => values.get(id) as never,
+		set: (id, value) => values.set(id, value),
+	};
+	return values;
+}
+
+const parse = (source: string) =>
+	adaptGrammarPreviewBlocks(readBlockFixture(source).blocks) as PraxityBlock[];
+
+function Page({ blocks, locale = "en" }: { blocks: PraxityBlock[]; locale?: string }) {
+	const root = useRef<HTMLDivElement>(null);
+	useEffect(
+		() =>
+			root.current
+				? initAssessmentGroups({ blocks, root: root.current, labels: getStrings(locale) })
+				: undefined,
+		[blocks, locale],
+	);
+	return (
+		<MantineProvider env="test">
+			<LocaleContext.Provider value={locale}>
+				<div ref={root}>
+					{blocks
+						.filter((block) => block.type === "assessment")
+						.map((block) => (
+							<div className="praxity-block" data-block-id={block.id} key={block.id}>
+								<PreviewAssessmentBlock
+									data={block.data as unknown as AssessmentBlockData}
+									blockId={block.id}
+								/>
+							</div>
+						))}
+				</div>
+			</LocaleContext.Provider>
+		</MantineProvider>
+	);
+}
+
+const choice = (name: string, settings = "") => `::: choice ${name} {${settings}}
+(x) ${name} right
+( ) ${name} wrong
+:::
+`;
+const group = (settings: string, ...members: string[]) =>
+	parse(`::: group Check {${settings}}
+${members.join("\n")}:::
+`);
+const member = (id: string) =>
+	document.querySelector<HTMLElement>(
+		`[data-block-id="${id}"][data-assessment-display]`,
+	) as HTMLElement;
+const memberIds = (blocks: PraxityBlock[]) =>
+	blocks.filter(({ type }) => type === "assessment").map(({ id }) => id);
+const radio = (name: string) => screen.getByRole("radio", { name });
+const submitGroup = async (name: string) => {
+	fireEvent.click(await screen.findByRole("button", { name }));
+	await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
+};
+
+describe("a question whose answer was cleared", () => {
+	const clearable = [
+		[
+			"multiple choice",
+			`::: choice Pick {scored multiple}
+[x] Alpha
+[x] Beta
+[ ] Gamma
+:::
+`,
+			() => fireEvent.click(screen.getByRole("checkbox", { name: "Alpha" })),
+			() => fireEvent.click(screen.getByRole("checkbox", { name: "Alpha" })),
+		],
+		[
+			"hotspot",
+			`::: hotspot Pick {scored}
+![Controls](/assets/controls.png)
+- Valve {x=30 y=40 correct}
+- Gauge {x=60 y=50}
+:::
+`,
+			() => fireEvent.click(screen.getByRole("button", { name: "Valve" })),
+			() => fireEvent.click(screen.getByRole("button", { name: "Valve" })),
+		],
+	] as const;
+
+	it.each(clearable)("does not use an attempt for %s", (_name, source, answer, clear) => {
+		const values = installState();
+		const [block] = parse(source);
+		render(<Page blocks={[block]} />);
+		answer();
+		expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled();
+		clear();
+		const submit = screen.getByRole("button", { name: "Submit" });
+		expect(submit).toBeDisabled();
+		expect(submit).toHaveAccessibleDescription("Enter a response before submitting");
+		fireEvent.click(submit);
+		expect(member(block.id)).not.toHaveAttribute("data-result");
+		expect(values.get(block.id)).toMatchObject({ attemptCount: 0, checked: false });
+		answer();
+		expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled();
+	});
+
+	it.each([
+		[
+			"matching",
+			{ type: "matching", pairs: [{ id: "a", prompt: "Prompt", correctMatch: "Answer" }] },
+			async () => {
+				fireEvent.click(screen.getByRole("combobox"));
+				fireEvent.click(await screen.findByRole("option", { name: "Answer" }));
+			},
+			async () => {
+				fireEvent.click(screen.getByRole("combobox"));
+				fireEvent.click(await screen.findByRole("option", { name: "Answer" }));
+			},
+		],
+		[
+			"fillBlank",
+			{ type: "fillBlank", template: "Say {Answer}", blanks: [{ id: "a", answer: "Answer" }] },
+			() => fireEvent.change(screen.getByRole("textbox"), { target: { value: "Answer" } }),
+			() => fireEvent.change(screen.getByRole("textbox"), { target: { value: " " } }),
+		],
+		[
+			"matrix",
+			{
+				type: "matrix",
+				selectionMode: "multiple",
+				statements: [{ id: "a", text: "Statement" }],
+				scalePoints: [{ value: 1, label: "Answer" }],
+			},
+			() => fireEvent.click(screen.getByRole("checkbox")),
+			() => fireEvent.click(screen.getByRole("checkbox")),
+		],
+	])("does not use an attempt for %s", async (assessmentType, response, answer, clear) => {
+		const blocks = [
+			{
+				id: "q",
+				type: "assessment",
+				data: { assessmentType, response, stem: [], feedback: {}, gradingMode: "none" },
+			},
+		] as unknown as PraxityBlock[];
+		render(<Page blocks={blocks} />);
+		await answer();
+		expect(screen.getByRole("button", { name: "Check" })).toBeEnabled();
+		await clear();
+		expect(screen.getByRole("button", { name: "Check" })).toBeDisabled();
+	});
+
+	it("still submits a partly answered fill-in-the-blank question", () => {
+		const blocks = [
+			{
+				id: "q",
+				type: "assessment",
+				data: {
+					assessmentType: "fillBlank",
+					response: {
+						type: "fillBlank",
+						template: "{One} {Two}",
+						blanks: [
+							{ id: "a", answer: "One" },
+							{ id: "b", answer: "Two" },
+						],
+					},
+					stem: [],
+					feedback: {},
+					gradingMode: "none",
+				},
+			},
+		] as unknown as PraxityBlock[];
+		render(<Page blocks={blocks} />);
+		fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: "One" } });
+		fireEvent.click(screen.getByRole("button", { name: "Check" }));
+		expect(member("q")).toHaveAttribute("data-result", "incorrect");
+	});
+
+	it("restores an empty answer submitted before empty answers were refused", () => {
+		const [block] = parse(clearable[1][1]);
+		const saved = {
+			version: 1,
+			kind: "assessment",
+			assessmentType: "hotspot",
+			attemptCount: 1,
+			checked: true,
+			correct: false,
+			completed: true,
+			interacted: true,
+			answer: [],
+		};
+		const values = installState({ [block.id]: saved });
+		render(<Page blocks={[block]} />);
+		expect(member(block.id)).toHaveAttribute("data-result", "incorrect");
+		expect(member(block.id)).toHaveAttribute("data-completed", "true");
+		expect(values.get(block.id)).toEqual(saved);
+	});
+});
+
+describe("a group submitted with an unanswered question", () => {
+	it("explains a choose-one submission and keeps the other questions available", async () => {
+		installState();
+		const blocks = group(
+			"mode=oneOf",
+			choice("First", "scored dontKnow=false"),
+			choice("Second", "scored dontKnow=false"),
+		);
+		render(<Page blocks={blocks} />);
+		await submitGroup("Submit selected");
+		expect(screen.getByRole("alert")).toHaveTextContent(requiredMessage);
+		expect(radio("First right")).toHaveFocus();
+		expect(radio("First right")).toHaveAccessibleDescription(requiredMessage);
+		const second = within(screen.getByRole("group", { name: "Choose one" })).getByRole("radio", {
+			name: /Second/,
+		});
+		expect(second).toBeEnabled();
+		fireEvent.click(second);
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(document.querySelector("[aria-invalid]")).toBeNull();
+		fireEvent.click(radio("Second right"));
+		await submitGroup("Submit selected");
+		expect(document.querySelector("[data-assessment-group-results]")).toHaveTextContent(
+			"1 of 1 correct · Score: 100% - Passed",
+		);
+		expect(second).toBeDisabled();
+	});
+
+	it("moves focus to the first required question when none is answered", async () => {
+		installState();
+		render(
+			<Page
+				blocks={group(
+					"mode=all",
+					choice("First", "scored dontKnow=false"),
+					choice("Second", "scored dontKnow=false"),
+				)}
+			/>,
+		);
+		await submitGroup("Submit all");
+		expect(screen.getByRole("alert")).toHaveTextContent(requiredMessage);
+		expect(radio("First right")).toHaveFocus();
+	});
+
+	it("marks answered required questions and says one is missing without leaving their feedback", async () => {
+		installState();
+		const blocks = group(
+			"mode=all",
+			choice("First", "scored dontKnow=false"),
+			choice("Second", "scored dontKnow=false"),
+			choice("Third", "scored dontKnow=false"),
+		);
+		render(<Page blocks={blocks} />);
+		const [first, second, third] = memberIds(blocks);
+		fireEvent.click(radio("First right"));
+		fireEvent.click(radio("Third right"));
+		await submitGroup("Submit all");
+		expect(member(first)).toHaveAttribute("data-result", "correct");
+		expect(member(third)).toHaveAttribute("data-result", "correct");
+		expect(member(second)).not.toHaveAttribute("data-result");
+		expect(screen.getByRole("alert")).toHaveTextContent(requiredMessage);
+		expect(member(third)).toContainElement(document.activeElement as HTMLElement);
+		expect(radio("Second right")).toHaveAccessibleDescription(requiredMessage);
+		expect(radio("Second right")).toHaveAttribute("aria-invalid", "true");
+		fireEvent.click(radio("Second right"));
+		await submitGroup("Submit all");
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(document.querySelector(".praxity-required-ring")).toBeNull();
+		expect(document.querySelector("[data-assessment-group-results]")).toHaveTextContent(
+			"3 of 3 correct · Score: 100% - Passed",
+		);
+	});
+
+	it("reports a question whose answer was cleared as missing", async () => {
+		installState();
+		const blocks = group(
+			"mode=all",
+			`::: choice First {scored multiple}
+[x] Alpha
+[x] Beta
+[ ] Gamma
+:::
+`,
+			choice("Second", "scored dontKnow=false"),
+		);
+		render(<Page blocks={blocks} />);
+		const [first] = memberIds(blocks);
+		fireEvent.click(screen.getByRole("checkbox", { name: "Alpha" }));
+		fireEvent.click(screen.getByRole("checkbox", { name: "Alpha" }));
+		fireEvent.click(radio("Second right"));
+		await submitGroup("Submit all");
+		expect(member(first)).not.toHaveAttribute("data-result");
+		expect(screen.getByRole("alert")).toHaveTextContent(requiredMessage);
+		expect(screen.getByRole("checkbox", { name: "Alpha" })).toHaveAccessibleDescription(
+			requiredMessage,
+		);
+	});
+
+	it.each([
+		["en", "wrong", "Check all", "Not answered: Question 2"],
+		["en", "right", "Check all", "Responses saved · Not answered: Question 2"],
+		["fr", "wrong", "Tout vérifier", "Sans réponse\u202f: Question 2"],
+	])(
+		"names a missing optional question in %s after a %s answer, without calling it required",
+		async (locale, answer, button, message) => {
+			document.documentElement.lang = locale;
+			installState();
+			const blocks = group("mode=all", choice("First"), choice("Second"));
+			render(<Page blocks={blocks} locale={locale} />);
+			fireEvent.click(radio(`First ${answer}`));
+			await submitGroup(button);
+			expect(document.querySelector("[data-assessment-group-results]")?.textContent).toBe(message);
+			expect(document.querySelector("[data-assessment-group-status]")?.textContent).toBe(message);
+			expect(screen.queryByRole("alert")).toBeNull();
+			expect(document.querySelector("[aria-invalid]")).toBeNull();
+		},
+	);
+
+	it("leaves an optional question out when the required ones are answered", async () => {
+		installState();
+		const blocks = group(
+			"mode=all",
+			choice("First", "scored dontKnow=false"),
+			choice("Second", "required=false"),
+		);
+		render(<Page blocks={blocks} />);
+		fireEvent.click(radio("First right"));
+		await submitGroup("Submit all");
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(document.querySelector("[data-assessment-group-results]")).toHaveTextContent(
+			"1 of 1 correct",
+		);
+	});
+
+	it.each(["", " requireAll"])("does not demand an answer to a hidden question%s", async (all) => {
+		installState();
+		const blocks = group(
+			`mode=all${all}`,
+			choice("First", "scored dontKnow=false"),
+			choice("Second", "scored dontKnow=false"),
+		);
+		render(<Page blocks={blocks} />);
+		const [first, second] = memberIds(blocks);
+		(member(second).closest(".praxity-block") as HTMLElement).hidden = true;
+		fireEvent.click(radio("First right"));
+		await submitGroup("Submit all");
+		expect(member(first)).toHaveAttribute("data-result", "correct");
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
+
+	it("does not ask again for a question with no attempts left", async () => {
+		installState();
+		const blocks = group(
+			"mode=all requireAll",
+			choice("First", "scored attempts=1 dontKnow=false"),
+			choice("Second", "scored attempts=1 dontKnow=false"),
+		);
+		render(<Page blocks={blocks} />);
+		fireEvent.click(radio("First wrong"));
+		fireEvent.click(radio("Second wrong"));
+		await submitGroup("Submit all");
+		await waitFor(() =>
+			expect(document.querySelector("[data-assessment-group-results]")).toHaveTextContent(
+				"0 of 2 correct · Score: 0% - Not passed",
+			),
+		);
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
+});
