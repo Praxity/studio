@@ -14,7 +14,7 @@ Follow [keep required content visible](../skill/learners.md#keep-required-conten
 
 | Setting | Values | Default | Purpose |
 |---|---|---|---|
-| `style` | `none`, `outline`, `shaded`, `primary`, `secondary` | Omitted | Select the style. |
+| `style` | `none`, `outline`, `shaded`, `primary`, `secondary` | Omitted | Changes the PDF export only; Studio warns on other exports. |
 | `allowMultipleOpen` | `true`, `false` | `false` | Select the allowMultipleOpen. |
 
 ```prax
@@ -48,8 +48,8 @@ Follow [keep required content visible](../skill/learners.md#keep-required-conten
 
 | Setting | Values | Default | Purpose |
 |---|---|---|---|
-| `style` | `default`, `outline`, `pills` | `default` | Select the style. |
-| `orientation` | `horizontal`, `vertical` | `horizontal` | Select the orientation. |
+| `style` | `default`, `outline`, `pills` | `default` | No effect; Studio warns on export. |
+| `orientation` | `horizontal`, `vertical` | `horizontal` | Changes the PDF export only; Studio warns on other exports. |
 
 ```prax
 # Example
@@ -120,9 +120,9 @@ Recall cards keep the prompt visible. "I have my answer" reveals the answer belo
 | Setting | Values | Default | Purpose |
 |---|---|---|---|
 | `layout` | `grid`, `masonry`, `slides`, `rows` | `grid` | Select the layout. |
-| `style` | `none`, `outline`, `shaded`, `primary`, `secondary` | `none` | Select the style. |
-| `color` | `primary`, `secondary` | Omitted | Colour override. A primary or secondary style takes precedence. |
-| `shadow` | `theme`, `none`, `subtle`, `elevated` | `theme` | Select the shadow. |
+| `style` | `none`, `outline`, `shaded`, `primary`, `secondary` | `none` | Changes the PDF export only; Studio warns on other exports. |
+| `color` | `primary`, `secondary` | Omitted | No effect; Studio warns on export. |
+| `shadow` | `theme`, `none`, `subtle`, `elevated` | `theme` | No effect; Studio warns on export. |
 | `columns` | integer, at least 2, at most 4 | Omitted | Authored grid column count. Other counts are refused and the diagnostic names the line. |
 | `media` | `inset`, `flush` | Omitted | Select the media. |
 | `advance` | number, at least 0 | Omitted | Seconds between cards in a learner-started playthrough with `layout=slides` and at least two cards. Zero disables the playthrough. |

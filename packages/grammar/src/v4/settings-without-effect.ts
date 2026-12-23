@@ -1,0 +1,43 @@
+import { lineColumn } from "./lex/index.ts";
+import type { AnalyzedLessonTree, TreeNode } from "./tree/index.ts";
+
+const settingsWithoutWebEffect: Readonly<Record<string, Readonly<Record<string, "none" | "pdf">>>> =
+	{
+		note: { style: "none", icon: "none" },
+		quote: { style: "none" },
+		accordion: { style: "pdf" },
+		tabs: { style: "none", orientation: "pdf" },
+		stats: { size: "none" },
+		cards: { style: "pdf", color: "none", shadow: "none" },
+	};
+
+export interface SettingWithoutEffect {
+	block: string;
+	setting: string;
+	pdfOnly: boolean;
+	lines: number[];
+}
+
+export function settingsWithoutEffect(tree: AnalyzedLessonTree): SettingWithoutEffect[] {
+	const found = new Map<string, SettingWithoutEffect>();
+	const visit = (node: TreeNode) => {
+		const effects = node.kind === "block" ? settingsWithoutWebEffect[node.type ?? ""] : undefined;
+		for (const { name, span } of node.settings) {
+			const effect = effects?.[name];
+			if (!effect || !node.type) continue;
+			const key = `${node.type}.${name}`;
+			const entry = found.get(key) ?? {
+				block: node.type,
+				setting: name,
+				pdfOnly: effect === "pdf",
+				lines: [],
+			};
+			const { line } = lineColumn(tree.stream.source, span.start);
+			if (!entry.lines.includes(line)) entry.lines.push(line);
+			found.set(key, entry);
+		}
+		node.children.forEach(visit);
+	};
+	visit(tree.root);
+	return [...found.values()];
+}

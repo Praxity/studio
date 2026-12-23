@@ -25,7 +25,7 @@ import { loadIdentityStore } from "../identity-store";
 import { parseLessonSource, resolveLessonSources } from "../lesson-source";
 import { readFileWithin } from "../path-security";
 import { withProjectFileTransaction } from "../project-file-transactions";
-import { lessonTitleWarnings } from "./accessibility-enforcement";
+import { lessonAuthorWarnings } from "./accessibility-enforcement";
 import type { CourseInspection } from "./inspect-project";
 import {
 	type AssessmentEvidence,
@@ -690,7 +690,7 @@ async function inspectProjectSnapshot(
 			return node.revision;
 		};
 		const resolved = resolveDesignSettings(null, manifest, parsed.frontmatter);
-		warnings.push(...lessonTitleWarnings(parsed.frontmatter, file, resolved.locale));
+		warnings.push(...lessonAuthorWarnings(parsed, file, resolved.locale));
 		for (const { source, ...warning } of resolved.designWarnings) {
 			const blockId = source === "course" ? "course.yaml" : file;
 			if (

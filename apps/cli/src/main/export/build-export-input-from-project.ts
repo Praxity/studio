@@ -74,7 +74,7 @@ import {
 } from "../path-security";
 import { listProjectAssets } from "../project-assets";
 import { withProjectFileTransaction } from "../project-file-transactions";
-import { type AuthorWarning, lessonTitleWarnings } from "./accessibility-enforcement";
+import { type AuthorWarning, lessonAuthorWarnings } from "./accessibility-enforcement";
 import { ProjectAssetInventory } from "./project-asset-inventory";
 
 export class ProjectLessonPreparation {
@@ -577,7 +577,12 @@ async function buildLessonInputFromProject(
 
 	return {
 		warnings,
-		authorWarnings: lessonTitleWarnings(parsedLesson.frontmatter, targetLesson, resolved.locale),
+		authorWarnings: lessonAuthorWarnings(
+			parsedLesson,
+			targetLesson,
+			resolved.locale,
+			options.preparePdf,
+		),
 		...selfChecks,
 		designWarnings: resolved.designWarnings.map(({ source, ...warning }) => ({
 			...warning,
@@ -756,7 +761,12 @@ async function prepareCourseLesson({
 		preparedLessons,
 		pageStyles,
 		warnings,
-		authorWarnings: lessonTitleWarnings(parsedLesson.frontmatter, filename, resolved.locale),
+		authorWarnings: lessonAuthorWarnings(
+			parsedLesson,
+			filename,
+			resolved.locale,
+			options.preparePdf,
+		),
 		resolved,
 		description: narration.frontmatter.description,
 	};

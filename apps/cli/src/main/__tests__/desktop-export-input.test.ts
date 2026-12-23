@@ -715,6 +715,51 @@ Nested body.
 		},
 	);
 
+	it.each([
+		[
+			"en",
+			'The note setting "icon" changes nothing in the published course (lines: 6, 9)',
+			"Delete the setting.",
+			'The cards setting "style" only changes a PDF export (lines: 12)',
+			"Delete the setting if you don't export this course as a PDF.",
+		],
+		[
+			"fr",
+			"Le réglage « icon » du bloc note ne change rien dans le cours publié (lignes : 6, 9)",
+			"Supprimez ce réglage.",
+			"Le réglage « style » du bloc cards ne change que l’exportation en PDF (lignes : 12)",
+			"Supprimez ce réglage si vous n’exportez pas ce cours en PDF.",
+		],
+	])(
+		"warns in %s about block settings that change nothing",
+		async (locale, icon, fix, style, pdf) => {
+			await writeFile(
+				path.join(projectDir, "course.yaml"),
+				`title: Course\nlocale: ${locale}\nlessons: [lesson.prax]\n`,
+			);
+			await writeFile(
+				path.join(projectDir, "lesson.prax"),
+				"---\ntitle: Lesson\n---\n# Page\n\n::: note {tone=tip icon=star}\nOne\n:::\n::: note {icon=none}\nTwo\n:::\n::: cards {style=shaded layout=rows}\n:: Card\nThree\n:::\n",
+			);
+			const build = (preparePdf: boolean) =>
+				buildCourseExportInput({
+					manifestPolicy: "write" as const,
+					projectDir,
+					viewerVersionPath,
+					completionThreshold: 0.8,
+					scope: "course",
+					preparePdf,
+				});
+			const shared = { severity: "warning", file: "lesson.prax" };
+			const unused = { ...shared, code: "block-setting-without-effect", message: icon, hint: fix };
+			expect((await build(false)).authorWarnings).toEqual([
+				unused,
+				{ ...shared, code: "block-setting-pdf-only", message: style, hint: pdf },
+			]);
+			expect((await build(true)).authorWarnings).toEqual([unused]);
+		},
+	);
+
 	it("preserves authored first slide titles across course lesson boundaries", async () => {
 		await writeFile(
 			path.join(projectDir, "course.yaml"),
