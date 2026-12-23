@@ -24,7 +24,7 @@ import { moduleDeckFixture } from "../fixtures/module-deck";
 import { fixtureSelfCheckInputs } from "../fixtures/self-check";
 import { silentWav } from "../fixtures/silent-audio";
 import { runFixtureBuilds } from "./fixture-builds";
-import { activityBugsFixture } from "./fixtures/activity-bugs-fixture";
+import { activityBugsFixture, wideAnswersFixture } from "./fixtures/activity-bugs-fixture";
 import { activityCardsFixture } from "./fixtures/activity-cards-fixture";
 import { activityTypographyFixture } from "./fixtures/activity-typography-fixture";
 import {
@@ -313,6 +313,10 @@ async function buildFixtures(
 			new AdmZip(result.zip).extractAllTo(resolve(distDir, `activity-bugs-${locale}`), true);
 		});
 	}
+	builds.push(async () => {
+		const result = await buildScormPackage(wideAnswersFixture(), { format: "html" });
+		new AdmZip(result.zip).extractAllTo(resolve(distDir, "wide-answers"), true);
+	});
 	for (const [locale, lessonTitle] of [
 		["en", "Lesson 1"],
 		["fr", "Leçon 1"],
