@@ -44,6 +44,7 @@
 		"./self-check-consumers": "./src/self-check-consumers.ts",
 		"./self-check-finalization": "./src/self-check-finalization.ts",
 		"./i18n/course-review-notice": "./src/i18n/course-review-notice.ts",
+		"./i18n/sign-in-notices": "./src/i18n/sign-in-notices.ts",
 		"./i18n/highlight-strings": "./src/i18n/highlight-strings.ts",
 		"./i18n/retrieval-sheet-strings": "./src/i18n/retrieval-sheet-strings.ts",
 		"./i18n/locale": "./src/i18n/locale.ts",

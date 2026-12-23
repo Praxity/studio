@@ -27,6 +27,8 @@ In a SCORM 1.2 course, a learner's progress is now stored compressed once it no 
 
 Don't put an older copy of a SCORM 1.2 course back in the LMS once learners have used the new one. A copy exported before 24 October 2026 can't read compressed progress: learners see a course with no progress, and what they do there isn't saved. Their earlier progress isn't lost. It opens again when you restore the newer copy. A copy exported between 24 October 2026 and this version shows the progress, but if the course has no choice question, it can't save anything more for a learner whose progress is compressed.
 
+Tick boxes in questions and checklists, and the boxes around answer letters, now sit level with the middle of the first line of text. They also grow when the learner enlarges the text. Tick boxes in questions used to sit too high. Export a published course again to get this.
+
 ## Owner steps before the first public release
 
 The owner does these three once, before the first public Rubato pack:

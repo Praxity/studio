@@ -46,7 +46,7 @@ it("saves and sends the option IDs that course.json lists when a learner answers
 		islandAssets: compilerIslandAssets,
 	}).replace(
 		"<!--praxity-deployment-head-->",
-		'<script id="praxity-deployment-config" type="application/json">{"format":"runtime","version":"version-1"}</script>',
+		'<meta name="praxity-learner" content="robin" data-signed-in-for="1000"><script id="praxity-deployment-config" type="application/json">{"format":"runtime","version":"version-1"}</script>',
 	);
 	document.documentElement.innerHTML = new DOMParser().parseFromString(
 		html,
@@ -97,6 +97,7 @@ it("saves and sends the option IDs that course.json lists when a learner answers
 		questionId: question.id,
 		selectedOptionIds: [...saved.answer].sort(),
 		response: "selected",
+		try: 1,
 		age: expect.any(Number),
 	});
 	const press = async (root: Element | null | undefined, label: string) => {

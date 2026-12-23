@@ -138,6 +138,33 @@ Block CSS must preserve reading order, native activation and readable review sta
   property, so the viewer's zero-duration reduced-motion policy cannot turn the visibility swap into
   a transition.
 
+- `[data-praxity-root] .praxity-choice-key` and the tick boxes in choice questions and checklists:
+  Each box is centred on the small letters of the first line of text, and grows with the text size
+  (owner, 2026-12-23). This replaces the 2026-10-07 rule, which put the answer letter and the bottom
+  of the tick box on the text baseline and kept both boxes at a fixed size. `--drop` moves the box
+  down from the baseline until the two middles meet. The margins keep that move out of the row's
+  height. The answer letter is positioned absolutely so that the box's bottom edge, and not the
+  letter, is what sits on the baseline before the move. With forced colours the native radio button
+  replaces the answer letter and follows the same rule.
+
+- `@container (width < 11rem)` inside `@container course-shell (width < 480px)`, answer and
+  checklist rows: On a 320px phone at 150% text or more, the text also uses the space under its box,
+  so that the larger box doesn't split words. An empty inline block holds the box's place on the
+  first line, and a word that doesn't fit beside the box moves below it. Columns are stacked below
+  480px, so the outer query leaves narrow columns alone. Studio's Larger text setting stays above
+  11rem on a 320px phone. Chromium applies the rule when the row is laid out at a new width, and not
+  when only the root font size changes. `container-type` on `.praxity-checklist-items` makes the
+  inner query measure the checklist, as it does for answers.
+
+  Long words are hyphenated in these rows. This narrows the rule against automatic hyphenation
+  above, because a long word can be wider than the whole row. A long word may be hyphenated even
+  when it would fit on the next line. At least five letters stay on each side of the hyphen.
+  Chromium and Firefox also leave words under 12 letters whole. WebKit has no minimum word length,
+  so it can hyphenate words of 10 or 11 letters. Code is never hyphenated. A web address typed as
+  plain text can be, so an address that learners must copy belongs in code formatting. Chromium
+  doesn't hyphenate English words that start with a capital, and Firefox doesn't hyphenate English
+  or French ones, so such a word still breaks without a hyphen when it is wider than the row.
+
 - `[data-praxity-root] .praxity-assessment-choice-option > input[type="radio"]`: Transparent native
   hit targets retain their circular shape in Chromium.
 
