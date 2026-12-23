@@ -38,9 +38,16 @@ export class CourseTracker {
 	}
 
 	trackPageVisit(pageId: string, bookmark = pageId): void {
-		this.runtime.trackPageVisit(pageId);
-		this.runtime.setBookmark(bookmark);
-		this.checkCompletion();
+		for (const record of [
+			() => this.runtime.trackPageVisit(pageId),
+			() => this.runtime.setBookmark(bookmark),
+			() => this.checkCompletion(),
+		])
+			try {
+				record();
+			} catch (error) {
+				console.warn(error);
+			}
 	}
 
 	trackInteraction(

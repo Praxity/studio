@@ -12,10 +12,13 @@ import {
 	fitScorm12SuspendData,
 	parseScorm12SuspendData,
 	preflightScorm12SuspendData,
+	SCORM12_RESPONSE_LIMIT,
 	SCORM12_SUSPEND_DATA_LIMIT,
+	type Scorm12CourseRecords,
 	type Scorm12SuspendData,
 	type Scorm12SuspendDataCodec,
 	scorm12CompactSuspendDataCodec,
+	scorm12CourseRoom,
 	serializeScorm12SuspendData,
 } from "../scorm12-suspend-data";
 import {
@@ -93,12 +96,16 @@ export class Scorm12Runtime implements SCORMRuntime {
 		() => ({ visitedPages: [], interactions: [] }),
 		"1.2",
 	);
+	private readonly requireCourseRoom: ReturnType<typeof scorm12CourseRoom>;
 	private heldDrafts?: LocalStorageRuntime;
 	private heldMemory = new Map<string, LearnerStateValue>();
 	constructor(
 		private readonly courseId?: string,
 		private readonly suspendDataCodec?: Scorm12SuspendDataCodec,
-	) {}
+		courseRecords: Scorm12CourseRecords = { pageIds: [], requiredIds: [], gateIds: [] },
+	) {
+		this.requireCourseRoom = scorm12CourseRoom(courseRecords, suspendDataCodec?.encode);
+	}
 	getUnsavedBlockState(blockId: string) {
 		return this.heldMemory.has(blockId)
 			? this.heldMemory.get(blockId)
@@ -236,7 +243,9 @@ export class Scorm12Runtime implements SCORMRuntime {
 			throw new Error("Choice response exceeds the SCORM 1.2 CMIFeedback limit");
 		}
 		const storedResponse =
-			options?.assessmentType === "choice" ? response : truncateInteractionResponse(response, 250);
+			options?.assessmentType === "choice"
+				? response
+				: truncateInteractionResponse(response, SCORM12_RESPONSE_LIMIT);
 		data.interactions = recordInteraction(data.interactions, {
 			id,
 			response: storedResponse,
@@ -524,6 +533,9 @@ export class Scorm12Runtime implements SCORMRuntime {
 					this.suspendDataCodec.parse,
 				)
 			: fitScorm12SuspendData(data);
+		this.requireCourseRoom(data, () =>
+			this.suspendData.load(() => this.readSuspendData(), this.session),
+		);
 		return this.lmsSetValue("cmi.suspend_data", serialized);
 	}
 }

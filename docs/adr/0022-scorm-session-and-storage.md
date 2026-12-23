@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Records existing behaviour without changing executable code. The view-only decision below, added on 2026-12-17, is new behaviour.
+Accepted. Records existing behaviour without changing executable code. The view-only decision below, added on 2026-12-17, is new behaviour. So are the decisions on room for course records, failed page visits and the open-text estimate, added on 2026-12-22.
 
 ## Context
 
@@ -150,7 +150,11 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
 - Reserve room before choosing the codec, so the allowance cannot trigger a false overflow immediately below the runtime's compression threshold. Governed code: `packages/export-pipeline/src/scorm/scorm12-storage.ts`, `estimateScorm12Storage`.
 
-- Repeated placeholder text compresses far more than a learner's open answer. Keep the existing non-choice warning budget when choices enable compression. Governed code: `packages/export-pipeline/src/scorm/scorm12-storage.ts`, `estimateScorm12Storage`.
+- Repeated placeholder text compresses far more than a learner's open answer. Count each open-text question as a 600-character answer (about 100 words) of varied letters, which compresses about as well as English prose. Keep the uncompressed warning budget for self-checks and the other question types when choices enable compression. Governed code: `packages/export-pipeline/src/scorm/scorm12-storage.ts`, `estimateScorm12Storage`.
+
+- SCORM 1.2 saves keep room for the records that let a course complete: every page not yet visited, a passing row of up to 250 response characters for each required or scored question, and the gates of a Guided course. The runtime measures the save as it would be with all of those records added, plus 64 characters while any are outstanding, because the order of visits changes a compressed save slightly. Once everything is recorded, answers can use all 4,096 characters. It refuses a write that would pass 4,096 characters on that measure, unless the write needs no more room than the save already stored. Page visits, required rows and gate releases therefore still save, and so does a shortened answer. A save made before this rule can exceed the new allowance; it opens unchanged. If the required rows alone can't fit, only pages and gates are reserved. If those can't fit either, the course can't be recorded in full, so nothing is reserved. Governed code: `packages/export-pipeline/src/scorm/scorm12-suspend-data.ts`, `scorm12CourseRoom`.
+
+- A page visit, bookmark or completion check that fails is logged, and the other two still run. The host records the visit before it announces that the page is ready, so an uncaught failure left the page's questions unloaded and its answers unreported. Governed code: `packages/export-pipeline/src/scorm/tracking.ts`, `trackPageVisit`.
 
 - CRC-32/ISO-HDLC, also used by gzip and ZIP. fflate 0.8.3 has no public CRC export. Governed code: `packages/export-pipeline/src/scorm/scorm12-suspend-data.ts`, `CRC32_TABLE`.
 

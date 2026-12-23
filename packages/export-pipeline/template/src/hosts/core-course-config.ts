@@ -49,6 +49,7 @@ export function decodeCoreCourseConfig(
 			? { blockStatePolicy: value.blockStatePolicy as CourseHostConfig["blockStatePolicy"] }
 			: {}),
 		...(value.deck === true ? { deck: true } : {}),
+		...(isStringArray(value.deckGateIds) ? { deckGateIds: value.deckGateIds } : {}),
 		...(value.deferVisits === true ? { deferVisits: true } : {}),
 		courseId: value.courseId,
 		pageId: value.pageId,

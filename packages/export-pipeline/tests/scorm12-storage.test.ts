@@ -224,3 +224,33 @@ it("warns when a signed full choice attempt exceeds the compact codec limit", ()
 	expect(() => estimateScorm12Storage({ blocks })).not.toThrow();
 	expect(estimateScorm12Storage({ blocks })).toMatchObject({ atRisk: true, limit: 4096 });
 });
+
+const reflection = (index: number, data: Record<string, unknown> = {}): PraxityBlock => ({
+	id: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+	type: "assessment",
+	data: { assessmentType: "textResponse", ...data },
+});
+
+it("warns when a few answers of about 100 words fill the storage", () => {
+	const blocks = Array.from({ length: 5 }, (_, index) => reflection(index));
+	expect(estimateScorm12Storage({ blocks }).atRisk).toBe(true);
+	expect(estimateScorm12Storage({ blocks: blocks.slice(0, 2) }).atRisk).toBe(false);
+	expect(
+		estimateScorm12Storage({
+			blocks: blocks.map((_, index) => reflection(index, { private: true })),
+		}),
+	).toMatchObject({ atRisk: false, estimatedLength: 557 });
+});
+
+it("counts written answers as compressed when a choice question enables compression", () => {
+	const question = choice("q", {
+		response: {
+			type: "choice",
+			selectionMode: "single",
+			options: [{ id: "stop", label: "Stop", isCorrect: true }],
+		},
+	});
+	const written = (count: number) => Array.from({ length: count }, (_, index) => reflection(index));
+	expect(estimateScorm12Storage({ blocks: [question, ...written(4)] }).atRisk).toBe(false);
+	expect(estimateScorm12Storage({ blocks: [question, ...written(9)] }).atRisk).toBe(true);
+});

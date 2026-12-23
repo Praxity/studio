@@ -13,12 +13,21 @@ import {
 	serializeScorm12SuspendData,
 } from "./api/scorm12.ts";
 import { SCORM2004_RESPONSE_LIMIT } from "./api/scorm2004.ts";
-import { serializeScorm12CompactSuspendData } from "./scorm12-suspend-data";
+import { SCORM12_RESPONSE_LIMIT, serializeScorm12CompactSuspendData } from "./scorm12-suspend-data";
 
 const BLOCK_STATE_ALLOWANCE = 512;
 
 const ESTIMATED_RESPONSE_LENGTH = 32;
 const ESTIMATED_TIMESTAMP = 1_800_000_000_000;
+const ESTIMATED_WRITTEN_LENGTH = 600;
+
+function writtenAnswer(seed: number): string {
+	let state = seed;
+	return Array.from({ length: ESTIMATED_WRITTEN_LENGTH }, () => {
+		state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+		return "etaoinshrdlu "[(state >>> 16) % 13];
+	}).join("");
+}
 
 export interface Scorm12StorageEstimate {
 	atRisk: boolean;
@@ -39,6 +48,16 @@ export function estimateScorm12Storage(course: { blocks: PraxityBlock[] }): Scor
 	);
 	const checks = flattenLogicBlocks(course.blocks).filter(
 		(block) => block.type === "selfCheck" && policy[block.id] === "lms",
+	);
+	const writtenAnswers = new Map(
+		flattenLogicBlocks(course.blocks)
+			.filter(
+				(block) =>
+					block.type === "assessment" &&
+					block.data.assessmentType === "textResponse" &&
+					block.data.private !== true,
+			)
+			.map((block, index) => [block.id, writtenAnswer(index + 1)]),
 	);
 	const selfCheckIds = new Set(checks.map((block) => block.id));
 	const signatures = new Map(
@@ -63,7 +82,9 @@ export function estimateScorm12Storage(course: { blocks: PraxityBlock[] }): Scor
 		visitedPages: pages.map((page) => page.id),
 		interactions: interactionIds.map((id) => ({
 			id,
-			response: "x".repeat(ESTIMATED_RESPONSE_LENGTH),
+			response:
+				writtenAnswers.get(id)?.slice(0, SCORM12_RESPONSE_LIMIT) ??
+				"x".repeat(ESTIMATED_RESPONSE_LENGTH),
 			...(selfCheckIds.has(id) ? {} : { correct: true, score: 100 }),
 			timestamp: ESTIMATED_TIMESTAMP,
 			...(signatures.has(id)
@@ -71,7 +92,7 @@ export function estimateScorm12Storage(course: { blocks: PraxityBlock[] }): Scor
 				: {}),
 		})),
 	};
-	if (checks.length || choices.length) {
+	if (checks.length || choices.length || writtenAnswers.size) {
 		fullAttempt.custom = JSON.stringify({
 			blockState: Object.fromEntries([
 				...checks.map((block) => {
@@ -93,6 +114,20 @@ export function estimateScorm12Storage(course: { blocks: PraxityBlock[] }): Scor
 						},
 					];
 				}),
+				...Array.from(writtenAnswers, ([id, answer]) => [
+					id,
+					{
+						version: 1,
+						kind: "assessment",
+						assessmentType: "textResponse",
+						attemptCount: 1,
+						checked: true,
+						correct: false,
+						completed: true,
+						interacted: true,
+						answer,
+					},
+				]),
 				...choices.map((block) => {
 					const data = block.data as unknown as AssessmentBlockData;
 					const response = data.response as ChoiceResponse;
@@ -135,16 +170,16 @@ export function estimateScorm12Storage(course: { blocks: PraxityBlock[] }): Scor
 		estimatedLength = SCORM12_SUSPEND_DATA_LIMIT + 1;
 	}
 	if (choices.length && interactionIds.some((id) => !choices.some((block) => block.id === id))) {
-		const choiceIds = new Set(choices.map((block) => block.id));
+		const measuredIds = new Set([...choices.map((block) => block.id), ...writtenAnswers.keys()]);
 		const otherState = fullAttempt.custom ? JSON.parse(fullAttempt.custom).blockState : undefined;
 		const otherAttempt = {
 			...fullAttempt,
-			interactions: fullAttempt.interactions.filter((row) => !choiceIds.has(row.id)),
+			interactions: fullAttempt.interactions.filter((row) => !measuredIds.has(row.id)),
 			...(otherState
 				? {
 						custom: JSON.stringify({
 							blockState: Object.fromEntries(
-								Object.entries(otherState).filter(([id]) => !choiceIds.has(id)),
+								Object.entries(otherState).filter(([id]) => !measuredIds.has(id)),
 							),
 						}),
 					}

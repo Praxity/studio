@@ -14,6 +14,14 @@ export function initializeScorm12Host(): boolean {
 						Object.keys(page.choiceStateQuestions ?? {}).length
 							? scorm12CompactSuspendDataCodec
 							: undefined,
+						{
+							pageIds: Object.keys(page.pageIdMap),
+							requiredIds: [
+								...(page.requiredAssessmentIds ?? []),
+								...(page.scoredAssessmentIds ?? []),
+							],
+							gateIds: page.deckGateIds ?? [],
+						},
 					)
 				: new LocalStorageRuntime(undefined, page.courseId),
 		isFallback: (runtime) => runtime instanceof LocalStorageRuntime,

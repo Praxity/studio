@@ -34,6 +34,7 @@ export type CourseHostFormat = "electron-preview" | "standalone" | "scorm12" | "
 export interface CourseHostConfig extends Partial<AdmittedChoiceStateFacts> {
 	version: 1;
 	deck?: boolean;
+	deckGateIds?: string[];
 	deferVisits?: boolean;
 	courseId: string;
 	pageId: string;

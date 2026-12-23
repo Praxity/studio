@@ -329,3 +329,86 @@ it.each(
 		}
 	},
 );
+
+it.each(
+	(["en", "fr"] as const).flatMap((locale) =>
+		(["textResponse", "fillBlank"] as const).map((assessmentType) => ({ locale, assessmentType })),
+	),
+)(
+	"tells the learner when a $assessmentType answer no longer fits, until it does, in $locale",
+	({ locale, assessmentType }) => {
+		const values: Record<string, string> = {};
+		Object.assign(window, {
+			API: {
+				LMSInitialize: () => "true",
+				LMSFinish: () => "true",
+				LMSCommit: () => "true",
+				LMSGetLastError: () => "0",
+				LMSGetValue: (key: string) => values[key] ?? "",
+				LMSSetValue: (key: string, value: string) => {
+					values[key] = value;
+					return "true";
+				},
+			},
+		});
+		const question: AssessmentBlockData = {
+			assessmentType,
+			gradingMode: "none",
+			attempts: 1,
+			feedback: {},
+			stem: [{ id: "stem", type: "text", data: { content: "Describe the hazard" } }],
+			response:
+				assessmentType === "textResponse"
+					? { type: "textResponse", inputType: "short" }
+					: {
+							type: "fillBlank",
+							style: "inline-inputs",
+							template: "The hazard is {{blank:one}}.",
+							blanks: [{ id: "one", answer: "" }],
+						},
+		};
+		const runtime = new Scorm12Runtime("course");
+		runtime.initialize();
+		const provider = createPrivateBlockStateRuntime(
+			runtime,
+			{ courseId: "course", strings: {} } as CourseHostConfig,
+			window,
+		);
+		window.__praxityBlockState = provider;
+		const report = (event: Event) => {
+			const { blockId, responseText } = (event as CustomEvent).detail;
+			expect(() => runtime.trackInteraction(blockId, responseText)).toThrow("ESCORM12STORAGE");
+		};
+		document.addEventListener("praxity:assessment-response", report);
+		const notice =
+			locale === "en"
+				? "This answer could not be saved. Your previously saved progress is kept."
+				: "Cette réponse n’a pas pu être enregistrée. Votre progression enregistrée précédemment est conservée.";
+		try {
+			render(
+				<MantineProvider>
+					<LocaleContext.Provider value={locale}>
+						<PreviewAssessmentBlock blockId="open" data={question} />
+					</LocaleContext.Provider>
+				</MantineProvider>,
+			);
+			const type = (value: string) =>
+				fireEvent.change(screen.getByRole("textbox"), { target: { value } });
+			type("Wet floor");
+			expect(screen.queryByText(notice)).toBeNull();
+			const saved = provider.get("open");
+			type("a".repeat(4000));
+			expect(screen.getByRole("status")).toHaveTextContent(notice);
+			expect(provider.get("open")).toEqual(saved);
+			type("a".repeat(3700));
+			expect(screen.queryByText(notice)).toBeNull();
+			fireEvent.click(document.querySelector("[data-assessment-submit]") as HTMLElement);
+			expect(screen.getByText(notice)).toBeVisible();
+		} finally {
+			cleanup();
+			document.removeEventListener("praxity:assessment-response", report);
+			delete window.__praxityBlockState;
+			delete (window as Window & { API?: unknown }).API;
+		}
+	},
+);

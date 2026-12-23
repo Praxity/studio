@@ -7,6 +7,7 @@ import { getStrings } from "@praxity/shared-blocks/i18n/strings";
 import { JSDOM } from "jsdom";
 import { assert, describe, expect, it } from "vitest";
 import { readBlockFixture as readBlockSource } from "../../../grammar/__tests__/helpers/lesson-fixture.ts";
+import { readCourseHostConfig } from "../../template/src/hosts/course-config";
 import { groupedDeckFixture, moduleDeckFixture } from "../../tests/fixtures/module-deck";
 import { generateHtmlPages } from "../html-pages";
 import { deckPageData, validateModuleDeck } from "../module-deck";
@@ -971,4 +972,45 @@ it("names a lesson by its first slide when untitled and keeps dollar signs liter
 	expect(lessonLabel("fr", "finishLessonTo", priced, priced[0])).toBe(
 		"Terminer\u00a0: The '$' sign",
 	);
+});
+
+it("tells every exported module which gates the whole course has to save", async () => {
+	const question = (id: string) => ({
+		id,
+		type: "assessment" as const,
+		data: { assessmentType: "textResponse" },
+	});
+	const pages = ["one", "two"].map((id) => ({
+		id,
+		title: id,
+		lessonId: id,
+		lessonTitle: id,
+		isFirstPageOfLesson: true,
+		blocks: [question(`${id}-question`)],
+	}));
+	const dir = await mkdtemp(path.join(os.tmpdir(), "deck-gates-"));
+	try {
+		const result = await generateHtmlPages(
+			{
+				id: "course",
+				title: "Course",
+				sourceLocale: "en",
+				moduleDeck: { gates: { "one-question": "attempt", "two-question": "attempt" } },
+				pages,
+				totalPages: pages.length,
+			},
+			dir,
+			assets,
+		);
+		expect(result.pages).toHaveLength(2);
+		for (const { slug } of result.pages) {
+			const html = await readFile(path.join(dir, `${slug}.html`), "utf8");
+			expect(readCourseHostConfig(new JSDOM(html).window.document)?.deckGateIds).toEqual([
+				"one-question",
+				"two-question",
+			]);
+		}
+	} finally {
+		await rm(dir, { recursive: true, force: true });
+	}
 });

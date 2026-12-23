@@ -1725,10 +1725,12 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		config.pages.flatMap((coursePage) => coursePage.blocks),
 	);
 	const hasPrivatePolicy = Object.keys(blockStatePolicy).length > 0;
+	const deckGateIds = opts.deckPages?.flatMap(({ gates }) => gates.map(({ id }) => id));
 	const hostConfigJson = JSON.stringify({
 		version: 1,
 		...publishedChoiceFacts,
 		...(opts.deckPages ? { deck: true } : {}),
+		...(deckGateIds?.length ? { deckGateIds } : {}),
 		courseId,
 		pageId: page.id,
 		pageTitle: decodedPageTitle,

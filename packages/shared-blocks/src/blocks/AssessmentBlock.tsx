@@ -2787,6 +2787,7 @@ export function PreviewAssessmentBlock({
 					(window.__praxityBlockState?.stageSubmission || saveResult.code === "commit-refused") &&
 					((assessmentType === "choice" && data.private !== true) ||
 						sessionEnded ||
+						saveResult.code === "runtime-write-failed" ||
 						saveResult.code === "unreadable-state") && (
 						<Text size="sm" role="status" c="dimmed">
 							{sessionEnded ? s.assessmentSessionEndedNotice : s.assessmentStorageNotice}
