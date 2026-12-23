@@ -26,6 +26,16 @@ Assessment controls must preserve native semantics, question descriptions and de
 
 - `fieldTrees`: Legacy tree arrays have no binding: accept only an exact rendering match.
 
+- `questionBlockHtml`: The preview and the published page both turn a question's text into HTML
+  here, so a block that one shows cannot be missing from the other. Code uses the plain `pre` that
+  notes use, because React replaces this markup when the page loads and would drop the standalone
+  code block's Copy button. Display math becomes a marked span, since the sanitizer removes MathML;
+  `processMathSpans` fills it in afterwards.
+
+- `assessmentMaterialContent`: Code fences, display math and images in a question's text stay out of
+  the choice signature. Exports before 2026-12-23 left them off the page and out of the signature.
+  Counting them now would make learners who already answered start those questions again.
+
 - `htmlMaterial`: Raw HTML has no compiler exclusions. Its visible text and image sources still
   count.
 

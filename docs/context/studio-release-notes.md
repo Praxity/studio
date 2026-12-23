@@ -9,6 +9,8 @@ Pages courses with no layout set in `course.yaml` now preview and export with on
 
 `praxity studio` opens the local Read preview. Browser text editing is removed. Use `praxity edit`, including `--rendered`, for guarded source changes. The legacy browser editor and Electron application are removed, including desktop IPC sharing, auto-update and desktop packaging. Existing course and identity files stay in place. Previous desktop workflows remain at `v0.3.0`; converter tags are unchanged. CLI export, `inspect --schema 1`, identity and narration commands remain supported.
 
+Question text now shows everything the author wrote. Code fences and `$$` math were missing from choice, match, order, categorize, rating, matrix and hotspot questions. So were images in choice, match, order and categorize questions, bulleted lists in order questions, and all text between a rating question and its scale. Export the course again to show them. Saved answers stay.
+
 Save open edits before upgrading. Durable drafts from the retired editor remain in `.praxity/local/drafts/`; `v0.3.0` predates that storage. Use `praxity recovery list <course-directory>` to list them and `praxity recovery export-drafts <course-directory> <new-directory>` to copy every draft into a separate plain text file. The destination must be new. Recovery preserves saved source and stored drafts; it does not apply draft text to the course. Studio prints the retained count and recovery command at startup. Add `--lang fr` for French notices.
 
 ## Owner steps before the first public release

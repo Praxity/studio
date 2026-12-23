@@ -7,7 +7,7 @@ export function processMathSpans(html: string): string {
 		(match, latex) => {
 			if (!match.includes("praxity-math-inline")) return match;
 			const decoded = decodeHtmlEntities(latex);
-			const rendered = renderMath(decoded, false);
+			const rendered = renderMath(decoded, match.includes("praxity-math-display"));
 			return `<span class="praxity-math-inline" data-math-latex="${latex}">${rendered}</span>`;
 		},
 	);

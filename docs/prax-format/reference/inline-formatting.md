@@ -92,7 +92,9 @@ Choice signatures hash effective compiler facts and whitespace-normalized visibl
 text. Term labels, highlighted words and doodled words always count, whether a
 mark covers part or all of a field. Definitions, compiler footnotes, source lists
 and glossary entries do not count. Attributes and element boundaries do not count;
-paragraphs are separated by a space. Literal code keeps its text. Exported choice
+paragraphs are separated by a space. Inline code keeps its text. Code fences, `$$`
+math and images in a question's text do not count, so changing one keeps saved
+answers. Exported choice
 facts carry this signature; saved-answer behaviour remains unchanged until activation.
 
 `choiceContentSignature` counts an icon by its name from the compiler node.

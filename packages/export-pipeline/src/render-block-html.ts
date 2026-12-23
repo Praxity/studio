@@ -1,6 +1,7 @@
 import { escapeJsonForHtml } from "@praxity/content-model/constants";
 import { isAvatarNone } from "@praxity/grammar";
 import { resolveAssessmentDontKnow } from "@praxity/shared-blocks/assessment-choice";
+import { questionBlockHtml } from "@praxity/shared-blocks/assessment-content";
 import {
 	formatChartNumber,
 	type PublishedChartSeries,
@@ -1364,7 +1365,7 @@ function renderAssessmentDescription(
 ): { html: string; describedBy: string } {
 	const parts = (description ?? [])
 		.map((child) => {
-			const content = sanitizeInline((child.data as Record<string, unknown> | undefined)?.content);
+			const content = sanitizeInline(questionBlockHtml(child));
 			return content ? `<div data-node-id="${escapeHtml(child.id)}">${content}</div>` : "";
 		})
 		.filter(Boolean);
@@ -1836,6 +1837,7 @@ function renderRating(block: PraxityBlock, strings: RenderBlockHtmlStrings): str
 		firstLabel || lastLabel
 			? `<div class="praxity-rating-endpoints" data-rating-endpoints><span>${firstLabel}</span><span>${lastLabel}</span></div>`
 			: "";
+	const description = renderAssessmentDescription(block.id, data.description);
 	const emoji = ["😞", "😐", "🙂", "😊", "🤩"];
 	const options = Array.from({ length: count }, (_, index) => {
 		const value = index + 1;
@@ -1862,7 +1864,7 @@ function renderRating(block: PraxityBlock, strings: RenderBlockHtmlStrings): str
 		typeof data.feedback === "string" && data.feedback.trim()
 			? `<div aria-live="polite" aria-atomic="true"><div class="praxity-rating-feedback" data-rating-feedback hidden></div><template data-rating-feedback-template><span class="praxity-sr-only">${escapeHtml(strings.feedbackLabel)}: </span><span>${sanitizeInline(data.feedback)}</span></template></div>`
 			: "";
-	return `<fieldset class="praxity-rating praxity-fieldset-reset"${style === "slider" ? "" : ` role="radiogroup"${data.required ? ' aria-required="true"' : ""}`} data-rating-style="${style}"><legend class="praxity-block-title">${title}${required}</legend>${slider}<div class="praxity-rating-options"${style === "slider" ? " hidden" : ""}>${options}</div>${endpoints}</fieldset>${feedback}`;
+	return `<fieldset class="praxity-rating praxity-fieldset-reset"${style === "slider" ? "" : ` role="radiogroup"${data.required ? ' aria-required="true"' : ""}`} data-rating-style="${style}"${description.describedBy}><legend class="praxity-block-title">${title}${required}</legend>${description.html}${slider}<div class="praxity-rating-options"${style === "slider" ? " hidden" : ""}>${options}</div>${endpoints}</fieldset>${feedback}`;
 }
 
 function renderSignature(block: PraxityBlock, strings: RenderBlockHtmlStrings): string {
