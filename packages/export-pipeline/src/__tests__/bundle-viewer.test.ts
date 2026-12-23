@@ -1473,7 +1473,7 @@ describe("computeViewerSourceHash", () => {
 		});
 
 		it("budgets the entire highlight initial JS closure with default navigation", async () => {
-			const caps = { page: 51_968, deck: 147_456 };
+			const caps = { page: 51_968, deck: 147_200 };
 			const page = {
 				id: "highlight-page",
 				title: "Highlight",

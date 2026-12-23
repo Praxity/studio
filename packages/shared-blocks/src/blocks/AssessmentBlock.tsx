@@ -1918,11 +1918,11 @@ export function PreviewAssessmentBlock({
 					className="praxity-assessment-description"
 					// biome-ignore lint/security/noDangerouslySetInnerHtml: content is sanitized via sanitizeHtml
 					dangerouslySetInnerHTML={{
-						__html: prepareAssessmentDescriptionHtml(descriptionHtml),
+						__html: prepareAssessmentDescriptionHtml(descriptionHtml, s.equationRegion),
 					}}
 				/>
 			) : null,
-		[descriptionHtml, descriptionId],
+		[descriptionHtml, descriptionId, s.equationRegion],
 	);
 
 	const focusFeedbackAfterSubmit = useRef(false);

@@ -1,6 +1,7 @@
 import { escapeJsonForHtml } from "@praxity/content-model/constants";
 import { isAvatarNone } from "@praxity/grammar";
 import { resolveAssessmentDontKnow } from "@praxity/shared-blocks/assessment-choice";
+import { questionBlockHtml } from "@praxity/shared-blocks/assessment-content";
 import {
 	formatChartNumber,
 	type PublishedChartSeries,
@@ -34,7 +35,7 @@ import { isDecorativeImage, readAltText } from "@praxity/shared-blocks/image-a11
 import { getImageFloatSide, imageFloatRegions } from "@praxity/shared-blocks/image-float";
 import { inlineMarkdown } from "@praxity/shared-blocks/inline-markdown";
 import { isJournal } from "@praxity/shared-blocks/journal";
-import { renderMath } from "@praxity/shared-blocks/math";
+import { mathBlockHtml, processMathBlocks } from "@praxity/shared-blocks/math";
 import { htmlToPlainText, splitHeadingContent } from "@praxity/shared-blocks/sanitize";
 import { renderSceneHeader } from "@praxity/shared-blocks/scene-header";
 import type {
@@ -796,10 +797,7 @@ function renderCode(block: PraxityBlock, strings: RenderBlockHtmlStrings, readin
 function renderEquation(block: PraxityBlock, strings: RenderBlockHtmlStrings): string {
 	const data = block.data as Record<string, unknown>;
 	const latex = typeof data.latex === "string" ? data.latex : "";
-	const html = renderMath(latex, true);
-	return html
-		? `<div class="praxity-math-block" role="group" tabindex="0" aria-label="${escapeHtml(strings.equationRegion)}" data-math-latex="${escapeHtml(latex)}"><div>${html}</div></div>`
-		: "";
+	return mathBlockHtml(latex, strings.equationRegion);
 }
 
 function renderButton(
@@ -1361,10 +1359,14 @@ function extractAssessmentQuestion(
 function renderAssessmentDescription(
 	blockId: string,
 	description: PraxityBlock[] | undefined,
+	strings: RenderBlockHtmlStrings,
 ): { html: string; describedBy: string } {
 	const parts = (description ?? [])
 		.map((child) => {
-			const content = sanitizeInline((child.data as Record<string, unknown> | undefined)?.content);
+			const content = processMathBlocks(
+				sanitizeInline(questionBlockHtml(child)),
+				strings.equationRegion,
+			);
 			return content ? `<div data-node-id="${escapeHtml(child.id)}">${content}</div>` : "";
 		})
 		.filter(Boolean);
@@ -1507,7 +1509,7 @@ function renderAssessment(
 				)
 			: [];
 		const template = typeof data.response.template === "string" ? data.response.template : "";
-		const description = renderAssessmentDescription(block.id, data.description);
+		const description = renderAssessmentDescription(block.id, data.description, strings);
 		if (blanks.length === 0 || !template) {
 			return `<p class="praxity-assessment-stem">${question}</p>${stemContent.body}${description.html}`;
 		}
@@ -1572,7 +1574,7 @@ function renderAssessment(
 		)
 	) {
 		const response = data.response;
-		const description = renderAssessmentDescription(block.id, data.description);
+		const description = renderAssessmentDescription(block.id, data.description, strings);
 		let controls = "";
 		if (response.type === "textResponse") {
 			const placeholder = escapeHtml(response.placeholder || strings.typeYourAnswer);
@@ -1686,7 +1688,7 @@ function renderAssessment(
 		return `<form class="praxity-block-assessment praxity-assessment-baseline">${header}${description.html}<fieldset class="praxity-fieldset-reset" ${groupLabel}${description.describedBy}>${controls}<noscript><p class="praxity-assessment-needs-script">${escapeHtml(strings.assessmentNeedsScript)}</p></noscript></fieldset><div data-assessment-feedback></div></form>`;
 	}
 	if (data.assessmentType !== "choice" || data.response.type !== "choice") return "";
-	const description = renderAssessmentDescription(block.id, data.description);
+	const description = renderAssessmentDescription(block.id, data.description, strings);
 	const fallbackLabels = Array.from(
 		{ length: (data.response.options ?? []).length + 1 },
 		(_, index) => optionFallbackLabel(strings, index),
@@ -1836,6 +1838,7 @@ function renderRating(block: PraxityBlock, strings: RenderBlockHtmlStrings): str
 		firstLabel || lastLabel
 			? `<div class="praxity-rating-endpoints" data-rating-endpoints><span>${firstLabel}</span><span>${lastLabel}</span></div>`
 			: "";
+	const description = renderAssessmentDescription(block.id, data.description, strings);
 	const emoji = ["😞", "😐", "🙂", "😊", "🤩"];
 	const options = Array.from({ length: count }, (_, index) => {
 		const value = index + 1;
@@ -1862,7 +1865,7 @@ function renderRating(block: PraxityBlock, strings: RenderBlockHtmlStrings): str
 		typeof data.feedback === "string" && data.feedback.trim()
 			? `<div aria-live="polite" aria-atomic="true"><div class="praxity-rating-feedback" data-rating-feedback hidden></div><template data-rating-feedback-template><span class="praxity-sr-only">${escapeHtml(strings.feedbackLabel)}: </span><span>${sanitizeInline(data.feedback)}</span></template></div>`
 			: "";
-	return `<fieldset class="praxity-rating praxity-fieldset-reset"${style === "slider" ? "" : ` role="radiogroup"${data.required ? ' aria-required="true"' : ""}`} data-rating-style="${style}"><legend class="praxity-block-title">${title}${required}</legend>${slider}<div class="praxity-rating-options"${style === "slider" ? " hidden" : ""}>${options}</div>${endpoints}</fieldset>${feedback}`;
+	return `<fieldset class="praxity-rating praxity-fieldset-reset"${style === "slider" ? "" : ` role="radiogroup"${data.required ? ' aria-required="true"' : ""}`} data-rating-style="${style}"${description.describedBy}><legend class="praxity-block-title">${title}${required}</legend>${description.html}${slider}<div class="praxity-rating-options"${style === "slider" ? " hidden" : ""}>${options}</div>${endpoints}</fieldset>${feedback}`;
 }
 
 function renderSignature(block: PraxityBlock, strings: RenderBlockHtmlStrings): string {

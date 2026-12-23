@@ -79,7 +79,7 @@ it.each(cases)("preserves learner renderer HTML for $name/$id", ({ data, id, nam
 		);
 	if (content.descriptionHtml)
 		expect(html).toContain(
-			`<div id="assessment-description-${id}" class="praxity-assessment-description">${prepareAssessmentDescriptionHtml(content.descriptionHtml)}</div>`,
+			`<div id="assessment-description-${id}" class="praxity-assessment-description">${prepareAssessmentDescriptionHtml(content.descriptionHtml, "Equation")}</div>`,
 		);
 	if (data.response.type !== "choice") throw new Error("Missing choice");
 	for (const option of data.response.options)

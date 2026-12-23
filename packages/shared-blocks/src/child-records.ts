@@ -89,6 +89,7 @@ export function childRecords(block: PraxityBlock): ChildRecord[] {
 				entries(data.items, "task", owner, `${location}.items`);
 				break;
 			case "rating":
+				blocks(data.description, owner, `${location}.description`);
 				entries(data.scale, "level", owner, `${location}.scale`);
 				break;
 			case "highlight": {
