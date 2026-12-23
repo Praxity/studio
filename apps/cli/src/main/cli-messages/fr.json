@@ -322,9 +322,6 @@
 		"lessonPath": "Le chemin de la leçon n’est pas autorisé",
 		"standalone": "Ce dossier n’a pas de fichier course.yaml : ajoutez-en un ou n’y laissez qu’une seule leçon .prax",
 		"lessons": "Le projet n’a aucune leçon lisible",
-		"lessonMissing": "La leçon ne fait pas partie de ce projet",
-		"courseRoot": "La racine du cours n’est pas autorisée",
-		"export": "L’exportation a échoué",
 		"method": "La méthode n’est pas disponible"
 	}
 }

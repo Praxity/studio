@@ -13,7 +13,8 @@ import { resolveLessonSources } from "../lesson-source";
 import { readBlockInventory } from "../operations/block-inspection";
 import { OperationService } from "../operations/operation-service";
 import { withProjectFileTransaction } from "../project-file-transactions";
-import { createStudioProjectSession, type StudioEvent } from "../studio/project-session";
+import { createStudioProjectSession } from "../studio/project-session";
+import { sequencePreview } from "./fixtures/studio-session";
 
 const roots: string[] = [];
 const sessions: Awaited<ReturnType<typeof createStudioProjectSession>>[] = [];
@@ -355,28 +356,14 @@ it("I4 a direct successful source-override write returns correspondence without 
 	expect(await readFile(join(root, "a.prax"), "utf8")).toBe(inserted);
 });
 
-it("I4 the real author session returns correspondence separately from every preview event and its sequence", async () => {
+it("I4 an operation returns correspondence while the real session admits the saved bytes as one revision", async () => {
 	const { root } = await fixture(a);
-	const session = await createStudioProjectSession(root, "test");
+	const session = await createStudioProjectSession(root, sequencePreview());
 	sessions.push(session);
-	const events: StudioEvent[] = [];
-	let admitted!: () => void;
-	const outside = new Promise<void>((resolve) => {
-		admitted = resolve;
-	});
-	session.subscribe((event) => {
-		events.push(event);
-		if (
-			event.type === "grammarChanged" &&
-			event.filename === "a.prax" &&
-			event.grammar === inserted
-		)
-			admitted();
-	});
-	expect(await session.readSnapshot()).toHaveProperty("editorSeq", 0);
+	const sequence = () => session.invoke("canvasPreviewBuild", {});
+	expect(await sequence()).toBe(0);
 	await writeFile(join(root, "a.prax"), inserted);
-	await outside;
-	expect(await session.readSnapshot()).toHaveProperty("editorSeq", 1);
+	await vi.waitFor(async () => expect(await sequence()).toBe(1));
 	const request = await edit(root, "a.prax", "New", "Changed\n");
 	const identitySession = new CourseIdentitySession(root);
 	await resolveLessonSources(root, {}, { identitySession });
@@ -392,12 +379,7 @@ it("I4 the real author session returns correspondence separately from every prev
 		durableId: result.focus.nodeId,
 	});
 	expect(result.seq).toBe(1);
-	await vi.waitFor(async () => expect(await session.readSnapshot()).toHaveProperty("editorSeq", 2));
-	expect(events.filter((event) => event.type === "editorChanged")).toEqual([
-		{ type: "editorChanged", seq: 1 },
-		{ type: "editorChanged", seq: 2 },
-	]);
-	expect(JSON.stringify(events)).not.toContain("correspondence");
+	await vi.waitFor(async () => expect(await sequence()).toBe(2));
 	for (const [path, content] of Object.entries(await bytes(root))) {
 		expect(content, path).not.toContain("rt-");
 		expect(content, path).not.toContain("correspondence");

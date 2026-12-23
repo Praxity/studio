@@ -5,6 +5,7 @@ import { type IncomingHttpHeaders, METHODS, request } from "node:http";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import type {
 	ReviewAnchor,
@@ -41,8 +42,6 @@ const csp =
 async function running(enabled = true, policy?: ReviewVisibilityPolicy) {
 	const root = await mkdtemp(join(tmpdir(), "studio-review-http-"));
 	roots.push(root);
-	await mkdir(join(root, "assets"));
-	await writeFile(join(root, "assets", "sample.txt"), "sample");
 	const store = await openReviewStore(root, policy);
 	const capability = randomBytes(32).toString("base64url");
 	const server = await startStudioReadOnlyServer({
@@ -1231,7 +1230,31 @@ it.each([false, true])(
 	"artifact headers and methods stay unchanged with review enabled=%s",
 	async (enabled) => {
 		const { server, headers } = await running(enabled);
-		const route = new URL("assets/sample.txt", server.mediaBaseUrl).pathname;
+		const { entryUrl } = await server.hostCourseArtifact({
+			format: "standalone",
+			courseToken: "a".repeat(32),
+			manifest: {
+				version: 1,
+				rendererContractVersion: 1,
+				learnerStateSchemaVersion: 1,
+				courseId: "course",
+				revision: "b".repeat(64),
+				entry: "sample.txt" as "index.html",
+				pageCount: 0,
+				pages: [],
+				files: [
+					{
+						path: "sample.txt",
+						byteLength: 6,
+						mediaType: "application/octet-stream",
+						sha256: "c".repeat(64),
+					},
+				],
+			},
+			openFile: async () => Readable.from([Buffer.from("sample")]),
+			dispose: async () => {},
+		});
+		const route = new URL(entryUrl).pathname;
 		const response = await probe(server.origin, route, {
 			headers: { Origin: editorOrigin },
 			artifactCors: true,
@@ -1249,6 +1272,7 @@ it.each([false, true])(
 			"accept-ranges": "bytes",
 			"content-length": "6",
 			"content-type": "application/octet-stream",
+			etag: `"${"c".repeat(64)}"`,
 		});
 		expect((await probe(server.origin, route, { method: "POST", headers })).status).toBe(405);
 		expect(
@@ -1275,8 +1299,6 @@ describe("author listener isolation", () => {
 		capability = randomBytes(32).toString("base64url");
 		server = await startStudioServer({
 			projectDir: root,
-
-			appVersion: "0.3.0",
 			review: { store, capability },
 		});
 		servers.push(server);
@@ -1302,7 +1324,7 @@ describe("author listener isolation", () => {
 				const response = await probe(server.origin, path, {
 					method: path === "/api/rpc" ? "POST" : "GET",
 					headers: { Origin: server.origin, "Content-Type": "application/json", ...credential },
-					body: path === "/api/rpc" ? '{"method":"courseLoad","args":{}}' : undefined,
+					body: path === "/api/rpc" ? '{"method":"canvasPreviewBuild","args":{}}' : undefined,
 				});
 				expect(response.status).toBe(path === "/api/rpc" ? 405 : 404);
 			}

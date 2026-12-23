@@ -534,7 +534,7 @@ it.each(["en", "fr"])(
 );
 
 it("bootstraps captured two-lesson scope, reload, relative links and released revision redirects", async () => {
-	const { readUrl, server, host, release } = await running();
+	const { readUrl, host, release } = await running();
 	const response = await fetch(readUrl);
 	const html = await response.text();
 	expect(config(html)).toEqual({
@@ -617,12 +617,6 @@ it("bootstraps captured two-lesson scope, reload, relative links and released re
 		revision: null,
 	});
 	expect(await (await fetch(readUrl.replace("/canvas/", "/"))).text()).toBe(captured);
-	expect(
-		await server.readCanvasDocument(
-			new URL(readUrl).pathname.slice(7),
-			new AbortController().signal,
-		),
-	).toBe(captured);
 	await release();
 	await host(2);
 	expect(config(await (await fetch(readUrl)).text()).reviewId).toBe(reviewId);

@@ -302,23 +302,3 @@ export async function createFileWithin(
 		await file.close();
 	}
 }
-
-export async function assertSamePath(firstPath: string, secondPath: string): Promise<void> {
-	const [first, second] = await Promise.all([
-		realpath(resolve(firstPath)),
-		realpath(resolve(secondPath)),
-	]);
-	if (first !== second) throw new Error("Path is outside the active project");
-}
-
-export async function isSamePath(firstPath: string, secondPath: string): Promise<boolean> {
-	try {
-		const [first, second] = await Promise.all([
-			realpath(resolve(firstPath)),
-			realpath(resolve(secondPath)),
-		]);
-		return first === second;
-	} catch {
-		return false;
-	}
-}

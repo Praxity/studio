@@ -870,7 +870,7 @@ describe("SCORM export end-to-end", () => {
 				if (savedPending) {
 					await persistLegacyPendingFixture(projectDir);
 					const beforeOpen = await readIdentityFixture(projectDir);
-					const session = await createStudioProjectSession(projectDir, "1.0.0");
+					const session = await createStudioProjectSession(projectDir);
 					await session.close();
 					expect(await readIdentityFixture(projectDir)).toEqual(beforeOpen);
 					expect(
@@ -1112,7 +1112,7 @@ describe("SCORM export end-to-end", () => {
 				if (!rewritten) throw new Error("Missing durable rewrite block");
 				if (route === "mixed saved") {
 					await writeFile(file, `${base}\nRepeated.\n`);
-					const session = await createStudioProjectSession(projectDir, "1.0.0");
+					const session = await createStudioProjectSession(projectDir);
 					await session.close();
 				}
 				const rewrite = route.startsWith("mixed") || route === "rule 4 with rewrite";

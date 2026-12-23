@@ -1,17 +1,17 @@
 [
 	{
-		"file": "apps/cli/src/main/__tests__/course-io.test.ts",
-		"name": "course-io > loadCourse > persists one course ID for an existing project without changing its metadata",
+		"file": "apps/cli/src/main/__tests__/course-manifest-io.test.ts",
+		"name": "course manifest and lesson files > readCourseManifestData > persists one course ID for an existing project without changing its metadata",
 		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 3037 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
 	},
 	{
-		"file": "apps/cli/src/main/__tests__/course-io.test.ts",
-		"name": "course-io > readLesson / writeLessonSource > reads a lesson file",
+		"file": "apps/cli/src/main/__tests__/course-manifest-io.test.ts",
+		"name": "course manifest and lesson files > readLessonSource / writeLessonSource > reads a lesson file",
 		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 3047 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
 	},
 	{
-		"file": "apps/cli/src/main/__tests__/course-io.test.ts",
-		"name": "course-io > readLesson / writeLessonSource > writes a lesson file",
+		"file": "apps/cli/src/main/__tests__/course-manifest-io.test.ts",
+		"name": "course manifest and lesson files > readLessonSource / writeLessonSource > writes a lesson file",
 		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 4180 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
 	},
 	{
@@ -743,16 +743,6 @@
 		"file": "apps/cli/src/main/__tests__/narration-authoring.test.ts",
 		"name": "N2 status lists flagged and unresolved targets without writes",
 		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 5069 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/nested-project-reader.test.ts",
-		"name": "parent tree and browser watcher wait for a nested course.yaml capture in another process",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 5003 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/nested-project-reader.test.ts",
-		"name": "parent tree and browser watcher wait for a nested lesson.prax capture in another process",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 5068 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
 	},
 	{
 		"file": "apps/cli/src/main/__tests__/project-file-journal.test.ts",
@@ -1501,11 +1491,6 @@
 	},
 	{
 		"file": "apps/cli/src/main/__tests__/project-open-recovery.test.ts",
-		"name": "browser snapshot reports an outside edit to retained recovery bytes without marking or changing them",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 5078 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/project-open-recovery.test.ts",
 		"name": "CLI recovery refuses corrupt journals and keeps an outside edit during conflict recovery",
 		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 5126 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
 	},
@@ -1513,21 +1498,6 @@
 		"file": "apps/cli/src/main/__tests__/project-open-recovery.test.ts",
 		"name": "inspect and export refuse without writes, name a working recovery command, then succeed",
 		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 5031 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/project-open-recovery.test.ts",
-		"name": "old-editor preview refuses a pending journal without recovery, then compiles without writes",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 5026 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/project-open-recovery.test.ts",
-		"name": "praxity studio recovers a dead writer's course.yaml before discovery and serves the editor snapshot",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 5042 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/project-open-recovery.test.ts",
-		"name": "praxity studio recovers a dead writer's lesson.prax before discovery and serves the editor snapshot",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 5022 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
 	},
 	{
 		"file": "apps/cli/src/main/__tests__/project-os-lock.test.ts",
@@ -1601,33 +1571,8 @@
 	},
 	{
 		"file": "apps/cli/src/main/__tests__/project-reader-admission.test.ts",
-		"name": "admits file tree reads during a journal capture",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 3356 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/project-reader-admission.test.ts",
 		"name": "admits PDF asset reads during a journal capture",
 		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 3033 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/project-reader-admission.test.ts",
-		"name": "admits workspace config reads during a journal capture",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 2453 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/project-reader-admission.test.ts",
-		"name": "admits workspace detection reads during a journal capture",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 4757 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/project-reader-admission.test.ts",
-		"name": "admits workspace scan reads during a journal capture",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 2627 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/project-reader-admission.test.ts",
-		"name": "browser lesson authorization holds admission through its final path check",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 2463 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
 	},
 	{
 		"file": "apps/cli/src/main/__tests__/project-reader-admission.test.ts",
@@ -1780,29 +1725,9 @@
 		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 5028 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
 	},
 	{
-		"file": "apps/cli/src/main/__tests__/studio-export.test.ts",
-		"name": "Studio exports > keeps the accessibility gate, requires explicit override and rejects option/schema bypasses",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 17760 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/studio-export.test.ts",
-		"name": "Studio exports > refuses arbitrary destinations and escaping exports links without outside writes",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 8516 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/studio-export.test.ts",
-		"name": "Studio exports > writes HTML ZIP and native PDF under exports and authenticates attachment downloads",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 20184 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
 		"file": "apps/cli/src/main/__tests__/studio-local.test.ts",
 		"name": ".praxity/local never enters an export, including an asset alias",
 		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 5004 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/studio-local.test.ts",
-		"name": "assetList lists nested files and refuses symlinks leaving the root",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 5005 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
 	},
 	{
 		"file": "apps/cli/src/main/__tests__/studio-local.test.ts",
@@ -1815,102 +1740,9 @@
 		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 3331 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
 	},
 	{
-		"file": "apps/cli/src/main/__tests__/studio-preview.test.ts",
-		"name": "isolated Studio media and previews > logs the preview failure cause while keeping the RPC error generic",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 5073 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/studio-preview.test.ts",
-		"name": "isolated Studio media and previews > refuses RPC, editor credentials, hostile origins and unauthenticated media",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 5053 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/studio-server.test.ts",
-		"name": "Studio HTTP boundary > adds a restrictive CSP, private caching policy, and no CORS headers to every response",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 2970 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/studio-server.test.ts",
-		"name": "Studio HTTP boundary > binds the requested loopback port without changing the session capability",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 4553 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/studio-server.test.ts",
-		"name": "Studio HTTP boundary > bounds HTTP headers while retaining the private response policy on parser rejection",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 4008 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/studio-server.test.ts",
-		"name": "Studio HTTP boundary > does not expose a capability in project files or through a public bootstrap",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 5031 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/studio-server.test.ts",
-		"name": "Studio HTTP boundary > identifies the admitted course without revealing its session capability",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 3557 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/studio-server.test.ts",
-		"name": "Studio HTTP boundary > keeps Host and Origin guards on /api/identity",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 2613 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/studio-server.test.ts",
-		"name": "Studio HTTP boundary > keeps Host and Origin guards on /launch",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 2993 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/studio-server.test.ts",
-		"name": "Studio HTTP boundary > loads courses without rewriting a missing course identity or inheriting a parent workspace",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 4252 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/studio-server.test.ts",
-		"name": "Studio HTTP boundary > refreshes the session snapshot after its initial lesson is removed",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 2535 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/studio-server.test.ts",
-		"name": "Studio HTTP boundary > rejects Origin http://evil.example, even with the capability",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 2409 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/studio-server.test.ts",
-		"name": "Studio HTTP boundary > rejects Origin http://localhost:1, even with the capability",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 5024 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/studio-server.test.ts",
-		"name": "Studio HTTP boundary > rejects wrong Host 127.0.0.1",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 3352 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/studio-server.test.ts",
-		"name": "Studio HTTP boundary > rejects wrong Host 127.0.0.1:1",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 3594 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/studio-server.test.ts",
-		"name": "Studio HTTP boundary > rejects wrong Host localhost",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 3404 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/studio-server.test.ts",
-		"name": "Studio launch HTTP boundary and retained project session > subscribes to external changes and closes listeners idempotently",
-		"reason": "CI run 45080769805 measured 3424 ms in shard and 2284 ms alone; reduce subscription lifecycle setup below the 2000 ms budget.",
-		"added": "2026-11-22",
-		"run": "45080769805",
-		"backlog": "Studio backlog: subscription lifecycle test exceeds the slow-test budget (2026-11-22, expires 2026-12-06)"
-	},
-	{
 		"file": "apps/cli/src/main/__tests__/studio-server.test.ts",
 		"name": "Studio startup admission > accepts one standalone lesson and rejects an ambiguous folder without listening",
 		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 5094 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
-		"file": "apps/cli/src/main/__tests__/studio-server.test.ts",
-		"name": "Studio startup admission > keeps recovery stages and unmigrated source intact on startup and every editor read",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 5067 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
 	},
 	{
 		"file": "apps/cli/src/main/__tests__/studio-server.test.ts",

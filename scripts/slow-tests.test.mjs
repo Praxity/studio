@@ -871,11 +871,6 @@ if (await confirmSlowTests(readPendingSlowTests(${JSON.stringify(pendingFile)}),
 for (const [project, relativeFile, name] of [
 	[
 		"desktop",
-		"apps/cli/src/main/__tests__/preview-scheduler-regressions.test.ts",
-		"review: continuous edits must not starve trailing compile",
-	],
-	[
-		"desktop",
 		"apps/cli/src/main/__tests__/project-text-file.test.ts",
 		"preserves both refusal and cleanup errors without acknowledging a failed stage",
 	],
