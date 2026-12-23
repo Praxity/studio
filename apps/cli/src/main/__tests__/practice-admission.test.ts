@@ -174,6 +174,7 @@ async function prepareExportAdapter(root: string) {
 	await writeFile(path.join(root, "export-assets", "viewer.version.json"), '{"version":"test"}');
 	mocks.compileCourse.mockResolvedValue({
 		manifest: { courseId: "test", revision: "r", pages: [{ id: "page", slug: "page" }] },
+		missingAssets: [],
 		dispose: async () => {},
 	});
 	mocks.host.mockResolvedValue({ entryUrl: "http://localhost/course", release: async () => {} });
@@ -543,6 +544,7 @@ it("existing duplicate-logic-name stays non-blocking for export, full preview an
 	const dispose = vi.fn();
 	mocks.compileCourse.mockResolvedValue({
 		manifest: { courseId: "test", revision: "r", pages: [{ id: "page", slug: "page" }] },
+		missingAssets: [],
 		dispose,
 	});
 	mocks.deployCourse.mockResolvedValue({

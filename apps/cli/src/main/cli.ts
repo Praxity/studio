@@ -30,7 +30,7 @@ import {
 	runInspectBlocksCli,
 	runInspectReportingCli,
 } from "./edit-cli";
-import { ExportAccessibilityError } from "./export/accessibility-enforcement";
+import { type AuthorWarning, ExportAccessibilityError } from "./export/accessibility-enforcement";
 import { saveExport } from "./export/save-export";
 import {
 	formatIdentityAdvice,
@@ -491,6 +491,7 @@ export async function runPraxityCli(args: string[], runtime: CliRuntime): Promis
 	});
 	const narrationAdvice = (warning: SelfCheckNarrationWarning & { file?: string }) =>
 		`${warning.file}: ${advice("selfCheckSpoiler", { line: warning.line })}`;
+	const authorAdvice = ({ file, message, hint }: AuthorWarning) => `${file}: ${message}. ${hint}`;
 
 	if (args[0] === "init") {
 		const messages = (adviceLocale === "fr" ? cliFr : cliEn).init;
@@ -843,17 +844,25 @@ export async function runPraxityCli(args: string[], runtime: CliRuntime): Promis
 				: (await import("./export/inspect-project")).inspectProject)(
 				projectDir,
 				runtime.appVersion,
+				adviceLocale,
 			);
 			return jsonExecution(
 				0,
 				{ ok: true, ...inspected },
-				inspected.warnings
-					.filter(
-						(warning): warning is SelfCheckNarrationWarning & { file: string } =>
-							warning.code === "ENARRATIONSELFCHECKSPOILER",
-					)
-					.map(narrationAdvice)
-					.join("\n"),
+				[
+					...inspected.warnings
+						.filter(
+							(warning): warning is AuthorWarning =>
+								"hint" in warning && warning.code === "lesson-missing",
+						)
+						.map(authorAdvice),
+					...inspected.warnings
+						.filter(
+							(warning): warning is SelfCheckNarrationWarning & { file: string } =>
+								warning.code === "ENARRATIONSELFCHECKSPOILER",
+						)
+						.map(narrationAdvice),
+				].join("\n"),
 			);
 		} catch (error) {
 			return errorExecution(
@@ -935,9 +944,7 @@ export async function runPraxityCli(args: string[], runtime: CliRuntime): Promis
 			[
 				...(result.designWarnings ?? []).map((warning) => `${warning.file}: ${warning.message}`),
 				...(result.narrationWarnings ?? []).map(narrationAdvice),
-				...(result.authorWarnings ?? []).map(
-					(warning) => `${warning.file}: ${warning.message}. ${warning.hint}`,
-				),
+				...(result.authorWarnings ?? []).map(authorAdvice),
 				...(overridden
 					? [
 							t("refusals.accessibilityWarning", {

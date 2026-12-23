@@ -789,6 +789,33 @@ The input is a complete project directory with:
 - any local files referenced under `assets/`;
 - optional [`praxity.json` export settings](#export-settings).
 
+Export stops when `course.yaml` lists a lesson that isn't in the course folder, and names
+every missing lesson. Names must match exactly. When a file differs only by capital letters,
+by the way its accents are stored or by its folder, the message names that file. It doesn't
+look inside another course in a subfolder. Lesson files belong next to `course.yaml`, not in a
+folder, and their names end in `.prax`, in small letters. Studio refuses to open such a course with the
+same message. If a lesson goes missing while Studio is running, the preview shows the message
+the next time it is opened. `praxity inspect` still reads the other lessons and adds a `lesson-missing` warning for each missing one.
+
+HTML and SCORM export continues when a file that a lesson uses isn't in `assets/`, and adds an
+`asset-missing` warning for each one. It checks:
+
+- every local image, video and audio file, including hotspot images and corner images;
+- every link to `assets/`, whatever the file type, including links that start with `../assets/`;
+- links to a relative path outside `assets/` that end in one of these file types: `pdf`, `doc`,
+  `docx`, `xls`, `xlsx`, `ppt`, `pptx`, `odt`, `ods`, `odp`, `rtf`, `csv`, `mp3`, `mp4`, `wav`,
+  `ogg`, `webm`, `avi`, `mov`, `flac`, `zip`, `tar`, `gz`, `rar`, `7z`, `epub` or `mobi`.
+
+It doesn't check web addresses, data URLs, links to pages, other links that start with `../`,
+code samples or unused files. The path must match exactly, so `assets//guide.pdf` and
+`assets/./guide.pdf` give a warning even when `assets/guide.pdf` is there. A link may encode
+characters: `assets/my%20file.zip` finds `assets/my file.zip`.
+A missing narration recording, caption file, avatar, logo or PDF image still stops the export.
+
+HTML and SCORM export keeps a recording whose text or voice settings changed after it was made,
+or that needs review. It adds one `narration-outdated` warning per lesson with the number of those
+recordings. Run `praxity narration status` to list them.
+
 ## Course cast
 
 Declare shared dialogue speakers in `course.yaml`:
@@ -916,6 +943,12 @@ uses tab storage for the same course, learner and damaged attempt, including
 self-check drafts whose comparison remains unavailable. Completion and
 score reporting are suppressed until a readable launch.
 
+The success JSON has a `warnings` array when the author should check something. `asset-missing`
+and `narration-outdated` warnings are
+`{ "code", "severity": "warning", "file", "line", "message", "hint" }`, and their message and hint
+also go to stderr. `line` is present on `asset-missing` when Studio knows where the content
+that uses the file starts. Warnings don't change the exit status or `accessibility.status`.
+
 Human-readable failures, PDF diagnostics, override warnings, and SCORM 1.2 storage
 warnings go to stderr.
 Export emits no progress messages and sends no telemetry. `--help` and `--version`
@@ -1020,7 +1053,8 @@ block starts in its lesson file, or `null` when it cannot be located. Nested blo
 appear inside their container's `data`. Narration from `narration.yaml` is merged
 into the page and block `data` it belongs to. `sha256` hashes the lesson source.
 Dialogue blocks have `type: "dialogue"` and resolved turns in `data.turns`, including `side` when set.
-`warnings` lists dialogue speaker resolution notices as `{ "blockId", "message" }`.
+`warnings` lists dialogue speaker resolution notices as `{ "blockId", "message" }`, and
+missing lessons as `{ "code": "lesson-missing", "severity", "file", "message", "hint" }`.
 Rule warnings have `code`, `severity`, `file`, `message` and `hint`: `unknown-logic-name`
 means a rule names a block that isn't published or a jump finds no other page to open.
 `logic-block-other-page` means a condition reads a block on another page.
