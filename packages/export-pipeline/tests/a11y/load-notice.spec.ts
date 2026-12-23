@@ -352,9 +352,10 @@ for (const [course, script] of [
 		]) {
 			const heading = page.getByRole("heading", { name: label, exact: true });
 			await expect(heading).toBeVisible();
-			await expect(page.getByText(text, { exact: true })).toBeVisible();
+			const paragraph = block(page, "tabs").getByText(text, { exact: true });
+			await expect(paragraph).toBeVisible();
 			const above = await heading.boundingBox();
-			const below = await page.getByText(text, { exact: true }).boundingBox();
+			const below = await paragraph.boundingBox();
 			if (!above || !below) throw new Error("Nothing to measure");
 			expect(above.y + above.height).toBeLessThanOrEqual(below.y);
 		}
@@ -396,6 +397,6 @@ test("a rule counts an answer inside tabs whose script failed", async ({ page })
 	await expect(page.getByRole("heading", { name: "Second", exact: true })).toBeVisible();
 	await expect(block(page, "rating")).toHaveAttribute("data-hydrated", "");
 	await expect(page.getByText("Score: 0")).toBeVisible();
-	await page.getByRole("radio").nth(1).check({ force: true });
+	await page.locator(".praxity-rating-option", { hasText: "High" }).click();
 	await expect(page.getByText("Score: 1")).toBeVisible();
 });
