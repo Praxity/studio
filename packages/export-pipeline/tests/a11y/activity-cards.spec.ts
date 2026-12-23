@@ -37,26 +37,27 @@ for (const [lang, whole, long] of [
 			await island.scrollIntoViewIfNeeded();
 			await expect(island).toHaveAttribute("data-hydrated", "");
 			await page.evaluate(() => document.fonts.ready);
-			const label = island.locator(".praxity-choice-label").first();
-			await expect(label).toHaveCSS("hyphens", "manual");
+			const text = island.locator(".praxity-choice-label > span").first();
+			await expect(text).toHaveCSS("hyphens", "manual");
 			await page.evaluate(() =>
 				document.documentElement.style.setProperty("font-size", "200%", "important"),
 			);
 			await page.setViewportSize({ width: 319, height: 900 });
 			await page.setViewportSize({ width: 320, height: 900 });
-			await expect(label).toHaveCSS("hyphens", "auto");
-			const measured = await label.evaluate(
+			await expect(text).toHaveCSS("hyphens", "auto");
+			const measured = await text.evaluate(
 				(element, words) => {
-					element.style.setProperty("hyphens", "manual");
 					const row = element.closest(".praxity-assessment-choice-option");
 					if (!row) throw new Error("Missing option row");
-					const text = document.createElement("span");
-					element.replaceChildren(text);
+					const code = document.createElement("code");
+					element.replaceChildren(code);
+					if (getComputedStyle(code).hyphens !== "manual") throw new Error("Code is hyphenated");
+					element.style.setProperty("hyphens", "manual");
 					return words.map((word) => {
-						text.textContent = word;
+						element.textContent = word;
 						return {
 							word,
-							lines: text.getClientRects().length,
+							lines: element.getClientRects().length,
 							overflow: row.scrollWidth - row.clientWidth,
 						};
 					});
@@ -70,6 +71,22 @@ for (const [lang, whole, long] of [
 			await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
 		}
 	});
+
+test("a narrow column on a wide page keeps the usual answer rows", async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto(`${readTestEnv().url}/activity-cards-en-light/index.html`);
+	const island = page.locator('[data-island="assessment"][data-block-id="choice"]');
+	await island.scrollIntoViewIfNeeded();
+	await expect(island).toHaveAttribute("data-hydrated", "");
+	const choice = island.locator(".praxity-assessment-choice");
+	await choice.evaluate((element) => {
+		element.style.inlineSize = "140px";
+	});
+	await expect(choice).toHaveCSS("width", "140px");
+	const label = choice.locator(".praxity-choice-label").first();
+	await expect(label.locator("span").first()).toHaveCSS("hyphens", "manual");
+	await expect(label.locator("..")).toHaveCSS("grid-column-start", "2");
+});
 
 for (const mode of ["light", "dark"] as const) {
 	for (const width of [1280, 390]) {

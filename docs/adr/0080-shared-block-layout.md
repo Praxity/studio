@@ -147,13 +147,21 @@ Block CSS must preserve reading order, native activation and readable review sta
   letter, is what sits on the baseline before the move. With forced colours the native radio button
   replaces the answer letter and follows the same rule.
 
-- `@container (width < 11rem)`, `.praxity-choice-label`: On a 320px phone at 150% text or more, the
-  answer text also uses the space under its box, so that the larger box doesn't split words. An
-  empty inline block holds the box's place on the first line. A word that doesn't fit beside the box
-  moves below it. Words of 12 letters or more may be hyphenated. This narrows the rule against
-  automatic hyphenation above, because a word that long can be wider than the whole row. Studio's
-  Larger text setting stays above this width on a 320px phone. Chromium applies the rule when the row
-  is laid out at a new width, and not when only the root font size changes.
+- `@container (width < 11rem)` inside `@container course-shell (width < 600px)`,
+  `.praxity-choice-label`: On a 320px phone at 150% text or more, the answer text also uses the
+  space under its box, so that the larger box doesn't split words. An empty inline block holds the
+  box's place on the first line, and a word that doesn't fit beside the box moves below it. The
+  outer query leaves narrow columns on wide pages alone. Studio's Larger text setting stays above
+  11rem on a 320px phone. Chromium applies the rule when the row is laid out at a new width, and not
+  when only the root font size changes.
+
+  Long words are hyphenated in these rows. This narrows the rule against automatic hyphenation
+  above, because a long word can be wider than the whole row. A long word may be hyphenated even
+  when it would fit on the next line. At least five letters stay on each side of the hyphen.
+  Chromium and Firefox also leave words under 12 letters whole. WebKit has no minimum word length,
+  so it can hyphenate words of 10 or 11 letters. Code is never hyphenated. Chromium doesn't
+  hyphenate English words that start with a capital, and Firefox doesn't hyphenate English or French
+  ones, so such a word still breaks without a hyphen when it is wider than the row.
 
 - `[data-praxity-root] .praxity-assessment-choice-option > input[type="radio"]`: Transparent native
   hit targets retain their circular shape in Chromium.
