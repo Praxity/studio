@@ -380,9 +380,7 @@ export interface CoursePackageDeploymentTarget {
 	xapiConfig?: CourseExportInput["xapiConfig"];
 }
 
-export type CoursePreviewDeploymentTarget =
-	| { format: "electron-preview" }
-	| { format: "standalone"; reviewMode?: boolean };
+export type CoursePreviewDeploymentTarget = { format: "standalone"; reviewMode?: boolean };
 
 export type CourseDeploymentTarget = CoursePackageDeploymentTarget | CoursePreviewDeploymentTarget;
 
@@ -533,13 +531,7 @@ interface CompiledCourseArtifact {
 	activeDeployments: number;
 }
 
-const VIEWER_HOST_NAMES = [
-	"standalone",
-	"electronPreview",
-	"scorm12",
-	"scorm2004",
-	"xapi",
-] as const;
+const VIEWER_HOST_NAMES = ["standalone", "scorm12", "scorm2004", "xapi"] as const;
 
 const compiledArtifacts = new WeakMap<CourseArtifact, CompiledCourseArtifact>();
 
@@ -1508,9 +1500,8 @@ async function createCoursePreviewDeployment(
 	target: CoursePreviewDeploymentTarget,
 ): Promise<CoursePreviewDeployment> {
 	const { format } = target;
-	const review = target.format === "standalone" && target.reviewMode === true;
-	const hostRuntimePath =
-		artifact.hostRuntimePaths[format === "standalone" ? "standalone" : "electronPreview"];
+	const review = target.reviewMode === true;
+	const hostRuntimePath = artifact.hostRuntimePaths.standalone;
 	if (!hostRuntimePath) throw new Error(`Missing ${format} host runtime.`);
 	const rootPath = await fs.realpath(artifact.distDir);
 	const hostRuntimeFilename = path.basename(hostRuntimePath);
@@ -1518,10 +1509,7 @@ async function createCoursePreviewDeployment(
 		throw new Error("Preview host runtime conflicts with a course artifact file.");
 	}
 	const deploymentHead = `<script id="praxity-deployment-config" type="application/json">${escapeJsonForScript(
-		JSON.stringify({
-			format,
-			...(format === "electron-preview" ? { revision: artifact.manifest.revision } : {}),
-		}),
+		JSON.stringify({ format }),
 	)}</script>\n<script defer src="${hostRuntimeFilename}"></script>`;
 	const overlayFiles = new Map<string, Buffer>();
 	const manifestFiles: CourseArtifactFile[] = [];
@@ -1693,7 +1681,7 @@ export async function deployCourse(
 	const compiled = compiledArtifacts.get(artifact);
 	if (!compiled) throw new Error("Course artifact is unknown or has been disposed.");
 	compiled.activeDeployments += 1;
-	if (target.format === "electron-preview" || target.format === "standalone") {
+	if (target.format === "standalone") {
 		try {
 			return await createCoursePreviewDeployment(compiled, target);
 		} catch (error) {

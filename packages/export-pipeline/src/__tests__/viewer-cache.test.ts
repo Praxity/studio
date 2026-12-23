@@ -24,7 +24,6 @@ async function fixture() {
 		resume: "resume.js",
 		hosts: {
 			standalone: "host.js",
-			electronPreview: "host.js",
 			scorm12: "host.js",
 			scorm2004: "host.js",
 			xapi: "host.js",

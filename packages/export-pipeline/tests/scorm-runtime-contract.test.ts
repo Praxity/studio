@@ -2255,7 +2255,6 @@ describe.each(["scorm12", "scorm2004"] as const)("%s frozen learner-state fixtur
 			runtime,
 			page,
 			dom.window as unknown as Window,
-			undefined,
 			version,
 		);
 		try {

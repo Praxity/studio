@@ -109,10 +109,6 @@ const HOST_ENTRY_POINTS = {
 		entryPoint: path.resolve(HOSTS_DIR, "standalone.ts"),
 		outputName: "host-standalone",
 	},
-	electronPreview: {
-		entryPoint: path.resolve(HOSTS_DIR, "electron-preview.ts"),
-		outputName: "host-electron-preview",
-	},
 	scorm12: {
 		entryPoint: path.resolve(HOSTS_DIR, "scorm12.ts"),
 		outputName: "host-scorm12",
@@ -197,7 +193,7 @@ export interface ViewerBundleResult {
 	manifest: ViewerBundleManifest;
 }
 
-export type ViewerAssetFormat = "electron-preview" | "html" | "scorm-1.2" | "scorm-2004" | "xapi";
+export type ViewerAssetFormat = "html" | "scorm-1.2" | "scorm-2004" | "xapi";
 
 const COMMON_VIEWER_ASSETS = [
 	"viewer.css",
@@ -221,7 +217,7 @@ export class ViewerAssetsError extends Error {
 export function requiredViewerAssetPaths(format: ViewerAssetFormat, reviewMode = false): string[] {
 	const paths: string[] = [...COMMON_VIEWER_ASSETS];
 	if (reviewMode) paths.push("review-comments.js", "review-comments.css");
-	if (format !== "html" && format !== "electron-preview") {
+	if (format !== "html") {
 		paths.push(path.join("schemas", format === "scorm-1.2" ? "scorm12" : "scorm2004"));
 	}
 	return paths;
@@ -447,8 +443,6 @@ function hostForFormat(format: ViewerAssetFormat): ViewerHostName | null {
 	switch (format) {
 		case "html":
 			return "standalone";
-		case "electron-preview":
-			return "electronPreview";
 		case "scorm-1.2":
 			return "scorm12";
 		case "scorm-2004":

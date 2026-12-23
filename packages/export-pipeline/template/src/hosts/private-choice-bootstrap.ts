@@ -18,7 +18,7 @@ export function createPrivateChoiceProvider(args: Args, create: Create) {
 			};
 		},
 	});
-	const provider = create(runtime, args[1], args[2], args[3], args[4]);
+	const provider = create(runtime, args[1], args[2], args[3]);
 	let scope: "identified" | "shared-device" | undefined;
 	return Object.assign(provider, {
 		getDeviceScope(id: string): "identified" | "shared-device" {

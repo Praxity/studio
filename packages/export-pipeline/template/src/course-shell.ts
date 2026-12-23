@@ -1,5 +1,5 @@
-import { isSmallPreviewDocument } from "@praxity/shared-blocks/course-preview-protocol";
 import { isSelfCheckForwardBlocked } from "@praxity/shared-blocks/self-check-consumers";
+import { isSmallPreviewDocument } from "@praxity/shared-blocks/small-preview-document";
 import {
 	applyA11yPreferences,
 	applyReducedMotion,

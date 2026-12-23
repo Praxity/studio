@@ -31,7 +31,6 @@ const testDir = path.dirname(fileURLToPath(import.meta.url));
 const scriptPath = path.resolve(testDir, "../template/review-comments.js");
 const HOST_FILENAMES = {
 	standalone: "host-standalone-TEST1234.js",
-	electronPreview: "host-electron-preview-TEST1234.js",
 	scorm12: "host-scorm12-TEST1234.js",
 	scorm2004: "host-scorm2004-TEST1234.js",
 	xapi: "host-xapi-TEST1234.js",
@@ -737,15 +736,13 @@ describe("review HTML builds", () => {
 				const key = "<!--praxity-answer-key--><p>Paris: Best answer</p><!--/praxity-answer-key-->";
 				expect(index.length).toBeGreaterThan(key.length);
 				await writeFile(indexPath, key.padEnd(index.length, " "), "utf-8");
-				for (const format of ["standalone", "electron-preview"] as const) {
-					const preview = await deployCourse(artifact, { format });
-					try {
-						const chunks: Buffer[] = [];
-						for await (const chunk of await preview.openFile("index.html")) chunks.push(chunk);
-						expect(Buffer.concat(chunks).toString("utf-8")).not.toContain("Best answer");
-					} finally {
-						await preview.dispose();
-					}
+				const preview = await deployCourse(artifact, { format: "standalone" });
+				try {
+					const chunks: Buffer[] = [];
+					for await (const chunk of await preview.openFile("index.html")) chunks.push(chunk);
+					expect(Buffer.concat(chunks).toString("utf-8")).not.toContain("Best answer");
+				} finally {
+					await preview.dispose();
 				}
 			} finally {
 				await artifact.dispose();
@@ -755,7 +752,7 @@ describe("review HTML builds", () => {
 		}
 	});
 
-	it("keeps answer keys and Reviewer notes only in a Studio review preview, never in the learner preview formats", async () => {
+	it("keeps answer keys and Reviewer notes only in a Studio review preview, never in the learner preview", async () => {
 		const note = "Link “the plan” goes to “#”, which is a placeholder address.";
 		const artifact = await compileCourse(
 			{
@@ -794,7 +791,6 @@ describe("review HTML builds", () => {
 			for (const target of [
 				{ format: "standalone" },
 				{ format: "standalone", reviewMode: false },
-				{ format: "electron-preview", reviewMode: true },
 			]) {
 				const learner = await served(target);
 				expect(learner.html).not.toContain("data-praxity-answer-key");
