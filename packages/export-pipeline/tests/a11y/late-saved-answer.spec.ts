@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -72,6 +72,22 @@ test.beforeAll(async () => {
 			await artifact.dispose();
 		}
 	}
+	const lms = readLesson("# Practice\n::: free-response Describe one risk.\n:::\n");
+	const artifact = await compileCourse({
+		id: "late-saved-answer-lms",
+		title: "Practice",
+		sourceLocale: "en",
+		content: lms.pages,
+	});
+	try {
+		slugs.lms = artifact.manifest.pages[0].slug;
+		new AdmZip((await deployCourse(artifact, { format: "scorm2004" })).zip).extractAllTo(
+			join(directory, "lms"),
+		);
+	} finally {
+		await artifact.dispose();
+	}
+	await writeFile(join(directory, "launch.html"), "<!doctype html><title>LMS</title>");
 	server = createServer(async (request, response) => {
 		const file = resolve(directory, `.${new URL(request.url ?? "/", "http://localhost").pathname}`);
 		if (!file.startsWith(directory + sep)) {
@@ -277,3 +293,61 @@ for (const [index, privacy] of ["private", "ordinary"].entries())
 				await expect(answer()).toHaveValue(saved);
 			});
 		});
+
+test("en free response in its own window, with the LMS found late, keeps the stored answer", async ({
+	context,
+	page,
+}) => {
+	await page.goto(`${url}/launch.html`);
+	await page.evaluate(() => {
+		const values: Record<string, string> = { "cmi.entry": "resume" };
+		let lookedAt = 0;
+		const api = {
+			Initialize: () => "true",
+			Terminate: () => "true",
+			Commit: () => "true",
+			GetLastError: () => "0",
+			GetErrorString: () => "",
+			GetDiagnostic: () => "",
+			GetValue: (name: string) => values[name] ?? "",
+			SetValue: (name: string, value: string) => {
+				values[name] = value;
+				return "true";
+			},
+		};
+		Object.assign(window, { values, launch: () => (lookedAt = 0) });
+		Object.defineProperty(window, "API_1484_11", {
+			get() {
+				lookedAt ||= Date.now();
+				return Date.now() - lookedAt > 500 ? api : undefined;
+			},
+		});
+	});
+	const suspended = () =>
+		page.evaluate(
+			() =>
+				(window as unknown as { values: Record<string, string> }).values["cmi.suspend_data"] ?? "",
+		);
+	const launch = async () => {
+		const opened = context.waitForEvent("page");
+		await page.evaluate((target) => {
+			(window as unknown as { launch: () => void }).launch();
+			window.open(target);
+		}, `${url}/lms/${slugs.lms}.html`);
+		const popup = await opened;
+		return { popup, answer: popup.locator("textarea:visible").first() };
+	};
+	const first = await launch();
+	await first.popup.waitForTimeout(1500);
+	await first.answer.fill(saved);
+	await expect.poll(suspended).toContain(saved);
+	await first.popup.close();
+
+	const second = await launch();
+	await expect(second.answer).toBeEnabled();
+	await second.answer.press("End");
+	await second.popup.keyboard.type("!");
+	await second.popup.waitForTimeout(1500);
+	expect(await suspended()).toContain(saved);
+	await expect(second.answer).toHaveValue(`${saved}!`);
+});

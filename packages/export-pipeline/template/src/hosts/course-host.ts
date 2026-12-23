@@ -333,6 +333,13 @@ export function initializeCourseHost(
 			run(runtime, owned);
 			return;
 		}
+		const root = environment.doc.documentElement;
+		root.dataset.praxityLearnerState = "pending";
+		hostView.addEventListener(
+			"praxity:runtime-ready",
+			() => delete root.dataset.praxityLearnerState,
+			{ once: true },
+		);
 		let attempts = 0;
 		const timer = hostView.setInterval(() => {
 			if (!owned()) return;

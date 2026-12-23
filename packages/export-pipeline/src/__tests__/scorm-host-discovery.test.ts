@@ -115,3 +115,19 @@ describe("package SCORM host discovery", () => {
 		},
 	);
 });
+
+it("holds activities back while a course in its own window looks for the LMS", () => {
+	vi.useFakeTimers();
+	const opener: Record<string, unknown> = {};
+	Object.defineProperty(window, "opener", { configurable: true, value: opener });
+	const ready = vi.fn();
+	window.addEventListener("praxity:runtime-ready", ready, { once: true });
+	prepareHost("scorm2004")();
+	expect(document.documentElement.dataset.praxityLearnerState).toBe("pending");
+	opener.API_1484_11 = lmsApi("2004").api;
+	vi.advanceTimersByTime(200);
+	expect(ready).toHaveBeenCalledOnce();
+	expect(document.documentElement.dataset.praxityLearnerState).toBeUndefined();
+	vi.useRealTimers();
+	Reflect.deleteProperty(window, "opener");
+});

@@ -64,6 +64,8 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
 - The document owner tells the learner what happened to the saved answer, beside the box, in the box's description and in the page's live region. The notice that an answer may still be loading waits one second, so a normal load shows nothing. When a deferred script, an activity script or private storage support fails, the notice says an earlier answer may be saved and new typing will not be. These strings stay in JavaScript, so page HTML does not change. Governed code: `packages/export-pipeline/template/src/self-check-document.ts`, `savedAnswer`.
 
+- A SCORM course opened in its own window can take up to a second to find the LMS. Activities wait for that, because an answer box that starts first opens empty and its next save replaces the stored answer. Governed code: `packages/export-pipeline/template/src/hosts/course-host.ts`, `initializeCourseHost`.
+
 - The first read waits until an input method finishes its composition, because changing a box's value cancels the composition and loses its text. Governed code: `packages/export-pipeline/template/src/self-check-document.ts`, `composed`.
 
 ## Consequences
