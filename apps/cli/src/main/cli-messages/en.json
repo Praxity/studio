@@ -357,6 +357,11 @@
 			"hint": "Replace the link with the lesson file itself."
 		}
 	},
+	"exportWarnings": {
+		"assetMissing": "The course uses {path}, but the assets folder has no file with that name",
+		"assetMissingAtLine": "The content starting on line {line, number, ::group-off} uses {path}, but the assets folder has no file with that name",
+		"assetHint": "Add the file to the assets folder, or correct its path in the lesson, as in assets/guide.pdf. Capital letters and accents must match."
+	},
 	"sessionRefusals": {
 		"root": "Project root must be a directory",
 		"lessonPath": "Lesson path is not authorized",

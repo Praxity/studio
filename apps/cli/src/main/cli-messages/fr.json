@@ -357,6 +357,11 @@
 			"hint": "Remplacez le lien par le fichier de la leçon."
 		}
 	},
+	"exportWarnings": {
+		"assetMissing": "Le cours utilise {path}, mais le dossier assets ne contient aucun fichier de ce nom",
+		"assetMissingAtLine": "Le contenu qui commence à la ligne {line, number, ::group-off} utilise {path}, mais le dossier assets ne contient aucun fichier de ce nom",
+		"assetHint": "Ajoutez le fichier au dossier assets, ou corrigez son chemin dans la leçon, comme dans assets/guide.pdf. Les majuscules et les accents doivent correspondre."
+	},
 	"sessionRefusals": {
 		"root": "La racine du projet doit être un dossier",
 		"lessonPath": "Le chemin de la leçon n’est pas autorisé",

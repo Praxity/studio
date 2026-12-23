@@ -47,6 +47,10 @@ Author inspection, preview and publication have different identity and content r
   and review also use and which must keep working while a file is missing. `exportProject` makes the
   same check before identity admission, because the identity refusal would otherwise advise retiring the
   missing lesson's IDs.
+- `missingAssetWarnings`: The export pipeline reports missing files by node ID, because it already
+  matches references to assets when it chooses what to package. The CLI turns the IDs into lesson
+  files and lines. The line is where the block starts, since the parsed tree has no position for a
+  reference inside a block.
 - `prepareIdentity`: The caller holds the same admission that issued this identity. Recorded commits
   reuse their durable reader projections instead of reconciling twice.
 - `prepareIdentity`: Legacy source must report the converter before I4 publication or persistence

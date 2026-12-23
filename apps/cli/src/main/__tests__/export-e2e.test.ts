@@ -26,6 +26,7 @@ import {
 import { projectDiskSnapshot } from "../../test-utils/interrupted-project-write";
 import { signalGif } from "../../test-utils/signal-gif";
 import { runPraxityCli } from "../cli";
+import type { AuthorWarning } from "../export/accessibility-enforcement";
 import { buildExportInputFromProject } from "../export/build-export-input-from-project";
 import { exportProject } from "../export/export-project";
 import { loadIdentityStore } from "../identity-store";
@@ -1826,6 +1827,111 @@ describe("SCORM export end-to-end", () => {
 			path.join(projectDir, "course.yaml"),
 			`title: Safety\nlocale: en\nlessons: ${JSON.stringify(lessons)}\n`,
 		);
+
+	describe("files a lesson uses are missing", () => {
+		const missing: readonly (readonly [asset: string, source: string, start?: string])[] = [
+			["assets/route map.png", "![Route](assets/route%20map.png)"],
+			["assets/intro.mp4", "::: video /assets/intro.mp4\ntranscript: Words\n:::"],
+			["assets/talk.mp3", "::: audio assets/talk.mp3\ntranscript: Words\n:::"],
+			["assets/a&b.pdf", "Read [the pack](assets/a&b.pdf) first."],
+			["files/policy.pdf", "Read [the policy](files/policy.pdf) first."],
+			["assets/list.png", "- One\n\n  ![Listed](assets/list.png)", "- One"],
+			["assets/button.zip", "::: button [Download](assets/button.zip)\n:::"],
+			["assets/bookmark.docx", "::: bookmark [Form](assets/bookmark.docx)\n:::"],
+			[
+				"assets/diagram.png",
+				"::: hotspot Find it\n![Diagram](assets/diagram.png)\n- Exit {x=50 y=50 correct}\n:::",
+				"::: hotspot",
+			],
+			["assets/sheet.xlsx", "| Form |\n| --- |\n| [Sheet](assets/sheet.xlsx) |", "| Form |"],
+			["assets/tab.png", "::: tabs\n:: First\n![In a tab](assets/tab.png)\n:: Second\nText\n:::"],
+			["assets/card.png", "::: cards\n:: Card\n![On a card](assets/card.png)\n:::"],
+			[
+				"assets/feedback.png",
+				"::: choice Which?\n(x) North\nfeedback:\n![Feedback](assets/feedback.png)\n( ) South\n:::",
+			],
+		];
+		const heading = "---\ntitle: Safety\n---\n\n";
+		const quiet =
+			"![Kept](assets/safety.webp)\n\nSee [site](https://example.org/a.pdf), [mail](mailto:a@example.org), [page](#check), [another page](check.html) and [the pack](assets/my%20file.zip).\n\n![Dot](data:image/png;base64,iVBORw0KGgo=)\n";
+		const hint =
+			"Add the file to the assets folder, or correct its path in the lesson, as in assets/guide.pdf. Capital letters and accents must match.";
+		const writeLessons = async (body: string) => {
+			await writeFile(path.join(projectDir, "lesson-1.prax"), `${heading}# Start\n\nWelcome.\n`);
+			await writeFile(path.join(projectDir, "02-media.prax"), body);
+			await writeFile(path.join(projectDir, "assets/my file.zip"), "zip bytes");
+			await writeFile(path.join(projectDir, "assets/unused.png"), "unused");
+			await listLessons("lesson-1.prax", "02-media.prax");
+			await persistFixtureIdentity(projectDir);
+		};
+		const lineOf = (source: string, text: string) =>
+			source.slice(0, source.indexOf(text)).split("\n").length;
+
+		it.each(["html", "scorm-2004"])(
+			"names each one in a %s export that still succeeds",
+			async (format) => {
+				const body = `${heading}# Media\n\n${missing.map(([, source]) => source).join("\n\n")}\n\n${quiet}`;
+				await writeLessons(body);
+				const { execution, output, result } = await exportCourse(format);
+				expect(execution.exitCode, execution.stdout).toBe(0);
+				expect(result.accessibility).toEqual({ status: "passed" });
+				const warnings = missing.map(([asset, source, start]) => {
+					const reference = source.match(/(?:assets|files)\/[^\s)]+/)?.[0] ?? "";
+					const line = lineOf(body, start ?? reference);
+					return {
+						code: "asset-missing",
+						severity: "warning",
+						file: "02-media.prax",
+						line,
+						message: `The content starting on line ${line} uses ${asset}, but the assets folder has no file with that name`,
+						hint,
+					};
+				});
+				expect(result.warnings).toEqual(warnings);
+				for (const { file, message } of warnings)
+					expect(execution.stderr).toContain(`${file}: ${message}. ${hint}`);
+				const entries = new AdmZip(output).getEntries().map(({ entryName }) => entryName);
+				expect(entries.some((name) => name.endsWith("assets/my file.zip"))).toBe(true);
+				expect(entries.some((name) => name.endsWith("assets/unused.png"))).toBe(false);
+			},
+		);
+
+		it("says so in French, and once for a file used twice on a line", async () => {
+			await writeLessons(
+				`${heading}# Media\n\n[One](assets/a.pdf) and [two](./assets/a.pdf#page=2).\n`,
+			);
+			const { execution, result } = await exportCourse("scorm-1.2", "fr");
+			expect(execution.exitCode, execution.stdout).toBe(0);
+			expect(result.warnings).toEqual([
+				{
+					code: "asset-missing",
+					severity: "warning",
+					file: "02-media.prax",
+					line: 7,
+					message:
+						"Le contenu qui commence à la ligne 7 utilise assets/a.pdf, mais le dossier assets ne contient aucun fichier de ce nom",
+					hint: "Ajoutez le fichier au dossier assets, ou corrigez son chemin dans la leçon, comme dans assets/guide.pdf. Les majuscules et les accents doivent correspondre.",
+				},
+			]);
+		});
+
+		it("names a page style's missing corner image", async () => {
+			await writeLessons(
+				"---\ntitle: Safety\npageStyles:\n  leaf:\n    cornerImage: assets/leaf.png\n  plain:\n    cornerImage: none\n  unused:\n    cornerImage: assets/unused-style.png\n---\n\n# Media {style=leaf}\n\nText.\n\n# Plain {style=plain}\n\nText.\n",
+			);
+			const { result } = await exportCourse("html");
+			expect(result.warnings.map(({ file, message }: AuthorWarning) => [file, message])).toEqual([
+				["02-media.prax", expect.stringContaining("uses assets/leaf.png,")],
+			]);
+		});
+
+		it("prints nothing when every file is there", async () => {
+			await writeLessons(`${heading}# Media\n\n${quiet}`);
+			const { execution, result } = await exportCourse("html");
+			expect(result).not.toHaveProperty("warnings");
+			expect(execution.stderr).toBe("");
+		});
+	});
 
 	describe("a lesson listed in course.yaml has no matching file", () => {
 		const accented = "02-s\u00e9curit\u00e9.prax";

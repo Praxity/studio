@@ -45,6 +45,7 @@ import {
 	NarrationUnlinkedError,
 	type ProjectExportInput,
 } from "./build-export-input-from-project";
+import { missingAssetWarnings } from "./export-warnings";
 import { resolvePdfAssets } from "./resolve-pdf-assets";
 import { resolveTypstExecutable } from "./resolve-typst-executable";
 
@@ -250,6 +251,7 @@ export async function exportProject(
 
 	let baseInput: ProjectExportInput;
 	let accessibilitySources: ReadLessonResult[] = [];
+	let lessons: ReadonlyMap<string, ReadLessonResult> = new Map();
 	let pdfAssets: Map<string, Uint8Array> | undefined;
 	try {
 		baseInput = await withProjectFileTransaction(
@@ -258,6 +260,7 @@ export async function exportProject(
 				const manifest = await readCourseManifestData(options.projectDir);
 				await assertListedLessons(options.projectDir, manifest, options.adviceLocale);
 				const admission = await resolveLessonSources(options.projectDir);
+				lessons = admission.lessons;
 				const selectedLesson =
 					options.lessonFilename ??
 					(options.scope === "lesson" ? manifest.orderedLessons[0] : undefined);
@@ -407,6 +410,10 @@ export async function exportProject(
 			onProgress: options.onProgress,
 			temporaryRoot: options.temporaryRoot,
 		});
+		baseInput.authorWarnings = [
+			...(baseInput.authorWarnings ?? []),
+			...missingAssetWarnings(artifact.missingAssets, lessons, options.adviceLocale),
+		];
 		const format = toPipelineFormat(options.format);
 		const target: CoursePackageDeploymentTarget = {
 			format,

@@ -49,6 +49,7 @@ import {
 	writeDistractorsAssetReferences,
 	writeDistractorsPageAssets,
 } from "../write-distractors.ts";
+import { assetReferences, type MissingAsset, missingAssets } from "./asset-references.ts";
 
 export type SliceKey =
 	| `lesson:${string}`
@@ -698,6 +699,7 @@ export async function createCourseContextFromHtml(
 			normalizedCourse,
 			desktopBrandLogo: config.brandLogo,
 			referencedDesktopAssetPaths: undefined,
+			missingAssets: [],
 			styleCarrier: { id: "slide-style-assets", title: "", blocks: [] },
 		},
 		runtime,
@@ -991,6 +993,7 @@ async function prepareCourse(
 	};
 	let referencedDesktopAssetPaths: Set<string> | undefined;
 	let desktopBrandLogo: CourseConfig["brandLogo"];
+	let missing: MissingAsset[] = [];
 	if (isDesktopExportInput(course)) {
 		const resolvedAssetPaths = new Set(
 			Array.from(course.resolvedAssets.keys(), normalizeDesktopAssetPath),
@@ -1066,6 +1069,18 @@ async function prepareCourse(
 		if (missingAvatarAssets.size > 0) {
 			throw new Error(`Missing avatar asset: ${[...missingAvatarAssets].join(", ")}`);
 		}
+		const references = [
+			...assetReferences(adaptedContent),
+			...artworkPages.flatMap((page) => {
+				const { cornerImage } = resolvePageSlideStyle(page, normalizedCourse.slideStyles);
+				return cornerImage ? [{ value: cornerImage, link: false, nodeIds: [page.id] }] : [];
+			}),
+		];
+		for (const { value } of references) {
+			const matched = matchingDesktopAssetPath(value.trim(), resolvedAssetPaths);
+			if (matched) referencedDesktopAssetPaths.add(matched);
+		}
+		missing = missingAssets(references, resolvedAssetPaths);
 		styleCarrier = rewritten.at(-1) ?? styleCarrier;
 		const rewrittenSource = rewritten[0];
 		normalizedCourse.content = splitBlocksIntoPages(
@@ -1081,5 +1096,11 @@ async function prepareCourse(
 		normalizedCourse.glossaryTerms = collectGlossaryTerms(normalizedCourse.content);
 	}
 
-	return { normalizedCourse, styleCarrier, referencedDesktopAssetPaths, desktopBrandLogo };
+	return {
+		normalizedCourse,
+		styleCarrier,
+		referencedDesktopAssetPaths,
+		desktopBrandLogo,
+		missingAssets: missing,
+	};
 }
