@@ -19,7 +19,7 @@ vi.mock("../../template/src/island-loader", () => ({ loadBrowserModule }));
 vi.mock("@praxity/shared-blocks/motion", () => ({ installEntranceMotionGlobal: vi.fn() }));
 
 type Activity = "selfCheck" | "writeDistractors";
-type Script = Activity | "draft" | "support";
+type Script = Activity | "draft";
 const revision = `sha256:${"a".repeat(64)}`;
 const saved = {
 	selfCheck: (answer: string) => ({
@@ -131,13 +131,11 @@ function open(
 		selfCheck: {},
 		writeDistractors: { attachIsland: () => attachWriteDistractors(doc) },
 		draft: { createWriteDistractorsSession },
-		support: {},
 	};
 	const scripts = {
 		"island-self-check": "selfCheck",
 		"island-write-distractors": "writeDistractors",
 		"write-distractors-draft": "draft",
-		"write-distractors-support": "support",
 	} as const;
 	loadBrowserModule.mockImplementation((url: string) => {
 		const name = Object.entries(scripts).find(([file]) => url.includes(file))?.[1];
@@ -520,56 +518,63 @@ describe("write the wrong options, when the script that keeps drafts is late", (
 		expect(failed).not.toHaveBeenCalled();
 	});
 
-	it.each(["fails", "hangs"])(
-		"opens a compared answer's box only once its comparison %s",
-		async (support) => {
+	describe("beside an activity whose compared answer needs another script", () => {
+		const pair = async () => {
 			const f = open(["writeDistractors"]);
-			const provider = f.device();
-			const compared = saved.writeDistractors("Sam wrote this");
-			provider.set("writeDistractors", {
-				...compared,
-				value: { ...compared.value, hadIt: true },
-			} as never);
-			await f.start();
-			await f.admit(provider);
-			await f.loads.writeDistractors.deliver();
-			await f.loads.draft.deliver();
-			const before = f.storage();
-			await vi.advanceTimersByTimeAsync(1_300);
-			expect(f.answer("writeDistractors").readOnly).toBe(true);
-			expect(f.notice("writeDistractors")).toBe(messages.en.loading);
-			if (support === "fails") await f.loads.support.fail();
-			else await vi.advanceTimersByTimeAsync(20_100);
-			expect(f.answer("writeDistractors").readOnly).toBe(false);
-			await f.type("writeDistractors", "N");
-			expect(
-				f.doc.querySelector<HTMLTextAreaElement>("[data-distractor-recovery] textarea")?.value,
-			).toBe("Sam wrote this");
-			expect(f.storage()).toBe(before);
-		},
-	);
+			const first = f.doc.querySelector("[data-write-distractors]") as HTMLElement;
+			first.insertAdjacentHTML(
+				"afterend",
+				first.outerHTML.replaceAll("writeDistractors", "second").replaceAll("wd-", "second-"),
+			);
+			const second = f.doc.querySelector("textarea[id^=second-]") as HTMLTextAreaElement;
+			const compared = saved.writeDistractors("Sam compared this");
+			const store = () => {
+				const tab = f.device();
+				tab.set("writeDistractors", {
+					...compared,
+					value: { ...compared.value, hadIt: true },
+				} as never);
+				tab.set("second", saved.writeDistractors("Sam drafted this") as never);
+				return tab;
+			};
+			const showsDraft = async () => {
+				expect(second.value).toBe("Sam drafted this");
+				expect(second.readOnly).toBe(false);
+				second.value += " too";
+				await settle(() => second.dispatchEvent(new f.win.Event("input", { bubbles: true })));
+				expect(f.device().get("second")).toEqual(saved.writeDistractors("Sam drafted this too"));
+			};
+			return { ...f, first, store, showsDraft };
+		};
 
-	it("keeps a new activity's box closed while the one beside it reads its comparison", async () => {
-		const f = open(["writeDistractors"]);
-		const first = f.doc.querySelector("[data-write-distractors]") as HTMLElement;
-		first.insertAdjacentHTML(
-			"afterend",
-			first.outerHTML.replaceAll("writeDistractors", "second").replaceAll("wd-", "second-"),
+		it.each(["fails", "hangs"])(
+			"shows its stored draft after Retry when the draft script %s",
+			async (draft) => {
+				const f = await pair();
+				const provider = f.store();
+				await f.start();
+				await f.admit(provider);
+				await f.loads.writeDistractors.deliver();
+				if (draft === "fails") await f.loads.draft.fail();
+				else await vi.advanceTimersByTimeAsync(20_100);
+				await settle(() =>
+					f.first.querySelector<HTMLElement>('[data-distractor-action="retry"]')?.click(),
+				);
+				await f.loads.draft.deliver();
+				await f.showsDraft();
+			},
 		);
-		const second = f.doc.querySelectorAll<HTMLTextAreaElement>("textarea[id^=second-]")[0];
-		const provider = f.device();
-		const compared = saved.writeDistractors("Sam wrote this");
-		provider.set("writeDistractors", {
-			...compared,
-			value: { ...compared.value, hadIt: true },
-		} as never);
-		await f.start();
-		await f.admit(provider);
-		await f.loads.writeDistractors.deliver();
-		await f.loads.draft.deliver();
-		expect([f.answer("writeDistractors").readOnly, second.readOnly]).toEqual([true, true]);
-		await f.loads.support.fail();
-		expect([f.answer("writeDistractors").readOnly, second.readOnly]).toEqual([false, false]);
+
+		it("shows a draft that another tab stored after this page opened", async () => {
+			const f = await pair();
+			await f.start();
+			await f.admit(f.device());
+			await f.loads.writeDistractors.deliver();
+			f.store();
+			await f.type("writeDistractors", "New words");
+			await f.loads.draft.deliver();
+			await f.showsDraft();
+		});
 	});
 
 	it("says the new words aren't saved when Retry works after the time limit", async () => {
