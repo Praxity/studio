@@ -1,9 +1,9 @@
 import { join } from "node:path";
-import { DEFAULT_PROJECT_CONFIG, type ProjectConfig } from "@praxity/editor-core/types";
 import { createTranslator } from "use-intl/core";
 import { projectConfigSchema } from "../shared/ipc-schemas";
 import cliEn from "./cli-messages/en.json" with { type: "json" };
 import cliFr from "./cli-messages/fr.json" with { type: "json" };
+import { DEFAULT_PROJECT_CONFIG, type ProjectConfig } from "./default-project-config";
 import type { AuthorWarning } from "./export/accessibility-enforcement";
 import { readFileWithin } from "./path-security";
 import { withProjectFileTransaction } from "./project-file-transactions";

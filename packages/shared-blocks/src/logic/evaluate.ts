@@ -148,6 +148,14 @@ export function isCompoundOperation(
 	return typeof value === "object" && value !== null && "operation" in value && "operand" in value;
 }
 
+export function isCountingRule(actions: readonly LogicAction[]): boolean {
+	return actions.some((action) => isCompoundOperation(action.value));
+}
+
+export function countedRuleKey(blockId: string): string {
+	return blockId.slice(-12);
+}
+
 export function applyCompoundOperation(
 	currentValue: string | number | boolean | undefined,
 	op: CompoundOperation,

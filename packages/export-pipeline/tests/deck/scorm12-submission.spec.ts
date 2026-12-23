@@ -168,7 +168,7 @@ for (const locale of ["en", "fr"] as const) {
 		await submit.press("Enter");
 		await expect(first).toBeDisabled();
 		await expect(submit).toHaveCount(0);
-		await expect(activity.getByRole("status")).toHaveCount(0);
+		await expect(activity.getByRole("status")).toBeEmpty();
 		await page.reload();
 		await expect(activity).toHaveAttribute("data-hydrated", "");
 		await expect(first).toBeChecked();

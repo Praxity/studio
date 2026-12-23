@@ -1045,11 +1045,11 @@ test("prompt readers and unrelated schema imports remain allowed", () => {
 test("retrieval advice has an exact author-owner exemption for source locations", () => {
 	const source = "const nodes = read.nodes; const tree = read.tree;";
 	assert.deepEqual(
-		checkSelfCheckOwners("packages/editor-core/src/lib/a11y/retrieval-sheet-advice.ts", source),
+		checkSelfCheckOwners("apps/cli/src/main/accessibility/retrieval-sheet-advice.ts", source),
 		[],
 	);
 	assert.ok(
-		checkSelfCheckOwners("packages/editor-core/src/lib/a11y/retrieval-sheet-other.ts", source)
+		checkSelfCheckOwners("apps/cli/src/main/accessibility/retrieval-sheet-other.ts", source)
 			.length > 0,
 	);
 });
@@ -1065,7 +1065,7 @@ test("retrieval accessor imports and calls cannot bypass author ownership", () =
 		assert.ok(checkSelfCheckOwners(path, source).length > 0, path);
 	}
 	assert.deepEqual(
-		checkSelfCheckOwners("packages/editor-core/src/lib/a11y/retrieval-sheet-advice.ts", source),
+		checkSelfCheckOwners("apps/cli/src/main/accessibility/retrieval-sheet-advice.ts", source),
 		[],
 	);
 });
@@ -1313,11 +1313,11 @@ const rejectedFixtures = [
 		files: {
 			"packages/grammar/src/v4/tree/types.ts":
 				"export interface TreeNode { raw: string; children: TreeNode[]; }",
-			"packages/editor-core/src/session/raw-owner.ts":
+			"packages/review-share/src/session/raw-owner.ts":
 				'export type { TreeNode as RawTree } from "../../../grammar/src/v4/tree/types";',
 		},
 		source:
-			'import type { RawTree } from "../../editor-core/src/session/raw-owner"; function publishTree(tree: RawTree) { publish(tree); }',
+			'import type { RawTree } from "../../review-share/src/session/raw-owner"; function publishTree(tree: RawTree) { publish(tree); }',
 	},
 	{
 		name: "rebuilt reader",
@@ -1990,7 +1990,7 @@ test("workspace src imports are refused across package boundaries in every modul
 		'import { diagnostic } from "@praxity/grammar/./src/diagnostic.ts";',
 	]) {
 		assert.match(
-			checkWorkspaceSourceImports("packages/editor-core/src/planted.ts", source).join("\n"),
+			checkWorkspaceSourceImports("packages/format-renderers/src/planted.ts", source).join("\n"),
 			/through public entries/,
 		);
 	}
@@ -2011,7 +2011,7 @@ test("workspace src legacy exceptions permit only their exact caller and specifi
 	const source = 'import { readLesson } from "@praxity/grammar/src/read-lesson.ts";';
 	assert.deepEqual(checkWorkspaceSourceImports("apps/cli/src/main/identity-store.ts", source), []);
 	assert.equal(
-		checkWorkspaceSourceImports("packages/editor-core/src/planted.ts", source).length,
+		checkWorkspaceSourceImports("packages/format-renderers/src/planted.ts", source).length,
 		1,
 	);
 	assert.equal(
@@ -2024,7 +2024,7 @@ test("workspace src legacy exceptions permit only their exact caller and specifi
 });
 
 test("workspace src guard keeps the real advice consumer on public package entries", () => {
-	const path = "packages/editor-core/src/lib/a11y/write-distractors-advice.ts";
+	const path = "apps/cli/src/main/accessibility/write-distractors-advice.ts";
 	assert.deepEqual(checkWorkspaceSourceImports(path, readFileSync(path, "utf8")), []);
 });
 

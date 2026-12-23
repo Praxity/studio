@@ -1,7 +1,6 @@
 import { readLesson, serializeFrontmatter } from "@praxity/grammar";
-import { DEFAULT_DESIGN_VARIANTS } from "../../../../editor-core/src/lib/themes/design-variant-defaults";
-import { THEME_PRESET_DEFAULTS } from "../../../../editor-core/src/lib/themes/theme-preset-defaults";
 import type { CourseExportInput, DesktopExportInput } from "../../../src/build";
+import { presetDesign } from "../../preset-design";
 
 const paragraphs = (from: number, count: number) =>
 	Array.from(
@@ -19,12 +18,7 @@ export function stepsLayoutFixture(): { route: string; course: DesktopExportInpu
 			{
 				title: "Meeting preparation",
 				lang: "en",
-				design: {
-					...DEFAULT_DESIGN_VARIANTS,
-					...THEME_PRESET_DEFAULTS.standard,
-					colorMode: "light",
-					navArchetype: "steps",
-				},
+				design: presetDesign("ink", "light"),
 			},
 			body,
 		),

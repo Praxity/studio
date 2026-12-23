@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { afterEach, expect, it, vi } from "vitest";
-import reviewEn from "../../editor-core/src/messages/en.json" with { type: "json" };
+import reviewEn from "../../../apps/cli/src/shared/messages/en.json" with { type: "json" };
 import {
 	create,
 	listThreads,
@@ -1348,7 +1348,7 @@ it("keyed refresh retains focus, reply text, selection and scroll; an older resp
 		}).then(() => response);
 	});
 	dom.window.dispatchEvent(new dom.window.Event("focus"));
-	await settle();
+	await vi.waitFor(() => expect(release).toBeDefined());
 	await server.mutate("reply", thread.id, "Agent update");
 	await refresh();
 	release(new Response());

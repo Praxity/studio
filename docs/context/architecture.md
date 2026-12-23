@@ -12,11 +12,10 @@ Praxity Studio hosts grammar 4 projects through the standalone CLI and local Rea
   -> local project files
 ```
 
-- `apps/cli/` owns the standalone CLI, Read preview server, filesystem access, preview services and export commands.
+- `apps/cli/` owns the standalone CLI, Read preview server, filesystem access, preview services, export commands, the accessibility checker, default project settings and interface messages.
 - `packages/content-model/` owns dependency-free block data types, constants, and inline grammar formatting.
-- `packages/editor-core/` owns the accessibility checker, theme resolution, editor session protocol and interface messages.
 - `packages/grammar/` owns grammar 4 tokenization, the lossless tree, schema and `readLesson()` renderer projection. Hosts retain source bytes; source edits do not regenerate the document from renderer blocks.
-- `packages/shared-blocks/` owns renderers, viewer navigation, logic evaluation, and published-viewer strings. It re-exports content-model types for compatibility.
+- `packages/shared-blocks/` owns renderers, viewer navigation, logic evaluation, design colours and section palettes, and published-viewer strings. It re-exports content-model types for compatibility.
 - `packages/format-renderers/` owns native course PDF rendering and shared Typst escaping and typography.
 
 Course PDF export skips empty or malformed content blocks and returns localized diagnostics to the CLI. It still fails for content integrity guards, missing assets, and compiler errors.
@@ -885,7 +884,7 @@ When adding an asset-bearing field, update every asset traversal and rewrite pat
 
 ## Accessibility evidence
 
-The `editor-core` accessibility checker is browser-free and source-aware. It evaluates
+The accessibility checker in `apps/cli/src/main/accessibility/` is browser-free and source-aware. It evaluates
 authored pages, blocks, asset analysis, and design tokens; rendered HTML, browser
 behaviour, and assistive-technology testing remain separate evidence.
 
@@ -962,7 +961,7 @@ The reading guide is a learner aid, not an accessibility remediation or efficacy
 
 ## Theming
 
-Grammar frontmatter and course metadata produce design variants. Editor-core resolves those variants into CSS custom properties. Desktop preview builds a viewer theme from the same variants; export maps them through `packages/export-pipeline/src/desktop-design.ts`.
+Grammar frontmatter and course metadata produce design variants. `resolveDesignTokens()` in `packages/shared-blocks/src/themes/` resolves those variants into CSS custom properties. Preview and exports both map them through `packages/export-pipeline/src/desktop-design.ts`.
 
 The shared project export-input builder derives section palettes from resolved theme colours and section overrides for alternate and manual rhythm, and when a block explicitly selects a palette in uniform rhythm. Preview and HTML, SCORM and xAPI exports compile that same input. Automatic colour mode also derives dark-mode palettes and switches their section CSS with the theme. Uniform rhythm keeps its existing background until an explicit palette starts a band. The exporter applies the palette CSS to section attributes and adjusts accent text and activity borders for contrast.
 

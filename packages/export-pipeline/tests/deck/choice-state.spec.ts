@@ -205,7 +205,8 @@ for (const { locale, variant, presentation, theme, key } of cases) {
 			activity.getByRole(variant === "multiple" ? "group" : "radiogroup"),
 		).toHaveAccessibleDescription(notice);
 		for (const control of await controls.all()) await expect(control).toBeDisabled();
-		await expect(activity.locator('[aria-live], [role="status"], [role="alert"]')).toHaveCount(0);
+		await expect(activity.locator('[aria-live], [role="alert"]')).toHaveCount(0);
+		await expect(activity.getByRole("status")).toBeEmpty();
 		if (presentation === "deck") {
 			await page.locator("#deck-next").click();
 			await expect(page.locator('[data-deck-slide="recovery-page-1"]')).toBeVisible();
@@ -306,7 +307,8 @@ for (const { locale, variant, presentation, theme, key } of cases) {
 			contentType: "image/png",
 		});
 		expect(await saved()).toEqual(previous[key]);
-		await expect(activity.locator('[aria-live], [role="status"], [role="alert"]')).toHaveCount(0);
+		await expect(activity.locator('[aria-live], [role="alert"]')).toHaveCount(0);
+		await expect(activity.getByRole("status")).toBeEmpty();
 		await page.reload();
 		await expect(action).toBeVisible();
 		expect(await saved()).toEqual(previous[key]);

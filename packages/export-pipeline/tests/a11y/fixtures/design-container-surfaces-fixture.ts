@@ -1,7 +1,6 @@
-import { readLesson, serializeFrontmatter } from "@praxity/grammar";
-import { DEFAULT_DESIGN_VARIANTS } from "../../../../editor-core/src/lib/themes/design-variant-defaults";
-import { THEME_PRESET_DEFAULTS } from "../../../../editor-core/src/lib/themes/theme-preset-defaults";
+import { getNavPreset, readLesson, serializeFrontmatter } from "@praxity/grammar";
 import type { DesktopExportInput } from "../../../src/build";
+import { presetDesign } from "../../preset-design";
 
 export const CONTAINER_SURFACE_STYLES = [
 	"none",
@@ -26,10 +25,8 @@ export function designContainerSurfaceFixtures(): Array<{
 					title: "Container surfaces",
 					lang: "en",
 					design: {
-						...DEFAULT_DESIGN_VARIANTS,
-						...THEME_PRESET_DEFAULTS.standard,
-						palette: "standard",
-						colorMode,
+						...presetDesign("standard", colorMode),
+						...getNavPreset("sidebar"),
 						navArchetype: "minimal",
 						dividerStyle: "none",
 					},

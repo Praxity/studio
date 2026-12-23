@@ -11,7 +11,10 @@ vi.mock("learning-patterns/patterns/self-check/logic.js", async (importOriginal)
 
 const copy = (lang: "en" | "fr") =>
 	JSON.parse(
-		readFileSync(new URL(`../../editor-core/src/messages/${lang}.json`, import.meta.url), "utf8"),
+		readFileSync(
+			new URL(`../../../apps/cli/src/shared/messages/${lang}.json`, import.meta.url),
+			"utf8",
+		),
 	).op.diagnostic;
 const errors = (text: string, lang: "en" | "fr" = "en") =>
 	readLesson(text, {

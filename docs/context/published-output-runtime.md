@@ -42,14 +42,16 @@ conflicting facts refuse with a named duplicate-ID diagnostic because a single
 course-wide pair cannot represent both questions.
 
 SCORM 1.2's suspend-data codec owns the wire representation and the 4,096-character
-limit. Courses with choices use lossless JSON when it fits and a bounded,
+limit. Every course uses lossless JSON when it fits and a bounded,
 versioned compact envelope otherwise. Every destination saves the same short
 signature without an option proof. The export estimate uses that
-same encoding decision with its allowance reserved first. Privacy filtering runs
+same encoding decision with its allowance reserved first. Written answers and other block state must leave room
+for the pages, required results, Guided gates and counting rules still to be recorded, and for number and true/false variables (ADR 0022).
+Every question type shows the storage notice when its answer is refused. Privacy filtering runs
 before compression. Compressed saves require canonical Base64 and must match their
 declared decoded length and checksums. Every replacement passes exact-payload
 preflight. The row reader uses the admitted payload without decoding it again.
-Courses without choices retain their ordinary codec. Unreadable saves remain
+Unreadable saves remain
 untouched and restore no current credit. Every LMS-bound assessment stays
 editable and shows the storage notice. Draft recovery uses tab storage scoped to
 the course, LMS learner ID and exact damaged bytes. It never becomes LMS credit.

@@ -33,6 +33,7 @@ export type CourseHostFormat = "standalone" | "scorm12" | "scorm2004" | "xapi" |
 export interface CourseHostConfig extends Partial<AdmittedChoiceStateFacts> {
 	version: 1;
 	deck?: boolean;
+	deckGateIds?: string[];
 	deferVisits?: boolean;
 	courseId: string;
 	pageId: string;
@@ -47,6 +48,9 @@ export interface CourseHostConfig extends Partial<AdmittedChoiceStateFacts> {
 	requiredAssessmentIds?: string[];
 	passMark?: number;
 	scoredAssessmentIds?: string[];
+	requiredResultIds?: string[];
+	countedRuleKeys?: string[];
+	boundedVariableNames?: string[];
 	pageRole: "content" | "glossary" | "resources";
 	strings: Record<string, string>;
 	blockStatePolicy?: Record<string, "device" | "lms">;

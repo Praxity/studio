@@ -1626,7 +1626,7 @@ describe("SCORM export end-to-end", () => {
 				"---\ntitle: Recording\n---\n# Recording\n\n![Recording](/assets/recording.gif)\n",
 			);
 			await copyFile(
-				"packages/editor-core/src/lib/a11y/__tests__/fixtures/gif-flash/oversized-canvas.gif",
+				"apps/cli/src/main/accessibility/__tests__/fixtures/gif-flash/oversized-canvas.gif",
 				path.join(projectDir, "assets/recording.gif"),
 			);
 			await persistFixtureIdentity(projectDir);

@@ -1,5 +1,3 @@
-import en from "@praxity/editor-core/messages/en" with { type: "json" };
-import fr from "@praxity/editor-core/messages/fr" with { type: "json" };
 import {
 	type DesignSettingWarning,
 	getDesignSettingWarnings,
@@ -11,6 +9,8 @@ import {
 } from "@praxity/grammar";
 import { createTranslator } from "use-intl/core";
 import type { CourseManifest } from "./course-manifest";
+import en from "./messages/en.json" with { type: "json" };
+import fr from "./messages/fr.json" with { type: "json" };
 import type { WorkspaceConfig } from "./types";
 
 export interface ResolvedSettings {

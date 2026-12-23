@@ -10,8 +10,7 @@ import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages"
 import AdmZip from "adm-zip";
 import { JSDOM } from "jsdom";
 import handler from "serve-handler";
-import { DEFAULT_DESIGN_VARIANTS } from "../../../editor-core/src/lib/themes/design-variant-defaults";
-import { deriveSectionPalettes } from "../../../editor-core/src/lib/themes/resolve-theme";
+import { deriveSectionPalettes } from "../../../shared-blocks/src/themes/resolve-theme";
 import {
 	buildScormPackage,
 	type CourseExportInput,
@@ -877,9 +876,7 @@ Consistency beats speed when safety is involved.
 	}
 	const oneOfCourse = buildLightweightCourse();
 	oneOfCourse.sectionRhythm = "alternate";
-	oneOfCourse.cssVars = extractDesktopDesignFromFrontmatter({
-		design: { ...DEFAULT_DESIGN_VARIANTS, sectionRhythmMode: "alternate" },
-	}).cssVars;
+	oneOfCourse.cssVars = extractDesktopDesignFromFrontmatter({}).cssVars;
 	const sectionVars = oneOfCourse.cssVars;
 	if (!sectionVars) throw new Error("Missing choose-one section theme tokens");
 	oneOfCourse.sectionPalettes = deriveSectionPalettes({

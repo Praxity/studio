@@ -1,6 +1,5 @@
 import path from "node:path";
 import { setImmediate as yieldToEventLoop } from "node:timers/promises";
-import type { A11yIssue } from "@praxity/editor-core/lib/a11y/checker.ts";
 import {
 	type CoursePackageDeploymentTarget,
 	EmptyCourseError,
@@ -28,6 +27,7 @@ import type { ExportFormat } from "../../shared/ipc-schemas";
 import type { SelfCheckNarrationWarning } from "../../shared/narration-sidecar";
 import type { DesignWarning } from "../../shared/settings-inheritance";
 import type { ExportDiagnostic, Scorm2004Edition } from "../../shared/types";
+import type { A11yIssue } from "../accessibility/checker";
 import { readCourseManifestData } from "../course-manifest-io";
 import { resolveLessonSources } from "../lesson-source";
 import { assertListedLessons } from "../missing-lessons";
