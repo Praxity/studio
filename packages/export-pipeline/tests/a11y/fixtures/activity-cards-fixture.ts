@@ -1,5 +1,5 @@
-import { DEFAULT_DESIGN_VARIANTS } from "../../../../editor-core/src/lib/themes/design-variant-defaults";
 import { extractDesktopDesignFromFrontmatter } from "../../../src/desktop-design";
+import { inkAccentDesign } from "../../preset-design";
 import { activityBugsFixture } from "./activity-bugs-fixture";
 
 export function activityCardsFixture(locale: "en" | "fr", dark = false) {
@@ -7,11 +7,7 @@ export function activityCardsFixture(locale: "en" | "fr", dark = false) {
 	Object.assign(
 		course,
 		extractDesktopDesignFromFrontmatter({
-			design: {
-				...DEFAULT_DESIGN_VARIANTS,
-				palette: dark ? "clay" : "ink",
-				colorMode: dark ? "dark" : "light",
-			},
+			design: inkAccentDesign(dark),
 		}),
 	);
 	const question = course.content[0].blocks.find((block) => block.type === "assessment");

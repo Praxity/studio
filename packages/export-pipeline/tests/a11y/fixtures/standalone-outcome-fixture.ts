@@ -1,6 +1,6 @@
-import { DEFAULT_DESIGN_VARIANTS } from "../../../../editor-core/src/lib/themes/design-variant-defaults";
 import { buildScormPackage, type CourseExportInput } from "../../../src/build";
 import { extractDesktopDesignFromFrontmatter } from "../../../src/desktop-design";
+import { inkAccentDesign } from "../../preset-design";
 import { activityBugsFixture } from "./activity-bugs-fixture";
 
 export async function buildStandaloneOutcome(
@@ -34,11 +34,7 @@ export async function buildStandaloneOutcome(
 	const course: CourseExportInput = {
 		...base,
 		...extractDesktopDesignFromFrontmatter({
-			design: {
-				...DEFAULT_DESIGN_VARIANTS,
-				palette: dark ? "clay" : "ink",
-				colorMode: dark ? "dark" : "light",
-			},
+			design: inkAccentDesign(dark),
 		}),
 		id: `outcome-${locale}-${dark}-${attempts}-${passMark}`,
 		title: french ? "Résultat du cours" : "Course result",

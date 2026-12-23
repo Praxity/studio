@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { readLesson, serializeFrontmatter } from "@praxity/grammar";
-import { DEFAULT_DESIGN_VARIANTS } from "../../../../editor-core/src/lib/themes/design-variant-defaults";
-import { THEME_PRESET_DEFAULTS } from "../../../../editor-core/src/lib/themes/theme-preset-defaults";
+import { getNavPreset, readLesson, serializeFrontmatter } from "@praxity/grammar";
 import type { DesktopExportInput } from "../../../src/build";
+import { presetDesign } from "../../preset-design";
 
 export function containerLayoutsFixture(): { route: string; course: DesktopExportInput } {
 	const body =
@@ -17,9 +16,8 @@ export function containerLayoutsFixture(): { route: string; course: DesktopExpor
 				title: "Container layouts",
 				lang: "en",
 				design: {
-					...DEFAULT_DESIGN_VARIANTS,
-					...THEME_PRESET_DEFAULTS.standard,
-					colorMode: "light",
+					...presetDesign("ink", "light"),
+					...getNavPreset("sidebar"),
 					navArchetype: "minimal",
 				},
 			},

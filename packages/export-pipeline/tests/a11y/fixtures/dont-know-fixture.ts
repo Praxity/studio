@@ -1,7 +1,6 @@
 import type { PraxityBlock } from "@praxity/shared-blocks/types";
-import { DEFAULT_DESIGN_VARIANTS } from "../../../../editor-core/src/lib/themes/design-variant-defaults";
-import { THEME_PRESET_DEFAULTS } from "../../../../editor-core/src/lib/themes/theme-preset-defaults";
 import { extractDesktopDesignFromFrontmatter } from "../../../src/desktop-design";
+import { presetDesign } from "../../preset-design";
 import { activityCardsFixture } from "./activity-cards-fixture";
 import { buildChoiceControlAlignmentCourse } from "./choice-control-alignment-fixture";
 
@@ -17,12 +16,7 @@ export function dontKnowFixture(
 	Object.assign(
 		course,
 		extractDesktopDesignFromFrontmatter({
-			design: {
-				...DEFAULT_DESIGN_VARIANTS,
-				...THEME_PRESET_DEFAULTS[palette],
-				palette,
-				colorMode: dark ? "dark" : "light",
-			},
+			design: presetDesign(palette, dark ? "dark" : "light"),
 		}),
 	);
 	course.id = `dont-know-${palette}-${dark}-${locale}-${deck}`;

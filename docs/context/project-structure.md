@@ -62,7 +62,7 @@ Shared React block renderers and authoring projections.
 Accessibility checks, theme resolution and interface messages. It has no editor interface.
 
 - `src/lib/a11y/`: structural accessibility checker, rule metadata, and tests.
-- `src/lib/themes/`: design variants, tokens, and theme resolution.
+- `src/lib/themes/`: section palettes and the colour maths behind them.
 - `src/messages/`: English and French interface strings.
 
 ### `packages/export-pipeline/`
