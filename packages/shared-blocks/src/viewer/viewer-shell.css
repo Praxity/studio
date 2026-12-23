@@ -2010,10 +2010,15 @@ body.praxity-layout-none .praxity-navigation-proxy {
 	box-shadow: none;
 }
 
-.praxity-toolbar-context,
-.praxity-toolbar-position,
-.praxity-pages-pagination .praxity-nav-label-full,
-.praxity-pagination-title {
+.praxity-toolbar-context {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.praxity-toolbar-position {
+	flex: 0 1 auto;
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -2024,6 +2029,9 @@ body.praxity-layout-none .praxity-navigation-proxy {
 .praxity-pagination-title {
 	width: 0;
 	min-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .praxity-toolbar-tools {
