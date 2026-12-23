@@ -46,7 +46,7 @@ Write time as a phrase that makes sense read aloud, such as "About 12 minutes, i
 
 Both lines use the theme's muted text colour. Accent and ink slide backgrounds use a contrasting foreground instead. Text wraps within the page; neither line uses opacity to reduce contrast.
 
-The single-lesson sidebar also keeps the lesson kicker above its lesson title as a navigation label. It uses the authored `time` instead of a computed duration unless an explicit course duration is supplied. In a course with several lessons, the sidebar shows an estimate based on reading alone, but only while no lesson sets `time`.
+The single-lesson sidebar also keeps the lesson kicker above its lesson title as a navigation label. It uses the authored `time` instead of a computed duration unless an explicit course duration is supplied. In a course with several lessons, the sidebar shows an estimate computed from the content, but only while no lesson sets `time`.
 
 ## Pages and navigation
 

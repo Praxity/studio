@@ -1586,7 +1586,7 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	const authoredLessonTime = pagesList
 		.find((entry) => entry.lessonTime?.trim())
 		?.lessonTime?.trim();
-	const hasSeveralLessons = new Set(pagesList.map((entry) => entry.lessonId)).size > 1;
+	const hasSeveralLessons = new Set(config.pages.map((entry) => entry.lessonId)).size > 1;
 	const estimatedDuration =
 		config.estimatedDuration?.trim() ||
 		(authoredLessonTime && hasSeveralLessons
