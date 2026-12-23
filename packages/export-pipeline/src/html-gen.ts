@@ -1583,12 +1583,16 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 			: sections.length;
 	const readingTimeMinutes = publishedReadingTimes([{ blocks: sectionBlocks }]).pageMinutes[0];
 	const courseEstimatedMinutes = publishedReadingTimes(config.pages).courseMinutes;
+	const authoredLessonTime = pagesList
+		.find((entry) => entry.lessonTime?.trim())
+		?.lessonTime?.trim();
+	const hasSeveralLessons = new Set(pagesList.map((entry) => entry.lessonId)).size > 1;
 	const estimatedDuration =
 		config.estimatedDuration?.trim() ||
-		(new Set(pagesList.map((entry) => entry.lessonId)).size === 1
-			? pagesList.find((entry) => entry.lessonTime?.trim())?.lessonTime?.trim()
-			: "") ||
-		interpolate(localeStrings.narrativeReadTime, { minutes: courseEstimatedMinutes });
+		(authoredLessonTime && hasSeveralLessons
+			? ""
+			: authoredLessonTime ||
+				interpolate(localeStrings.narrativeReadTime, { minutes: courseEstimatedMinutes }));
 
 	const pageDurationOverride =
 		typeof page.data?.duration === "string" ? page.data.duration : undefined;
