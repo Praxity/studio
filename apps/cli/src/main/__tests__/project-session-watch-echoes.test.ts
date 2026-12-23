@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { persistFixtureIdentity } from "../../test-utils/identity-fixture";
-import { createStudioProjectSession, type StudioEvent } from "../studio/project-session";
+import { createStudioProjectSession } from "../studio/project-session";
+import { sequencePreview } from "./fixtures/studio-session";
 
 const filesystem = vi.hoisted(() => ({
 	root: "",
@@ -35,35 +36,24 @@ async function fixture() {
 	roots.push(root);
 	await writeFile(join(root, "lesson.prax"), source);
 	await persistFixtureIdentity(root);
-	const session = await createStudioProjectSession(root, "test");
+	const session = await createStudioProjectSession(root, sequencePreview());
 	sessions.push(session);
-	const events: StudioEvent[] = [];
-	session.subscribe((value) => events.push(value));
-	await session.invoke("previewSelectPage", {});
-	return { root, session, events };
+	return { root, sequence: () => session.invoke("canvasPreviewBuild", {}) };
 }
-async function emit(session: (typeof sessions)[number], event: string, filename = "lesson.prax") {
+function emit(event: string, filename = "lesson.prax") {
 	if (!filesystem.watcher) throw new Error("Missing filesystem watcher");
-	const completed = new Promise<void>((resolve) => {
-		const unsubscribe = session.subscribe((value) => {
-			if (value.type !== "treeChanged") return;
-			unsubscribe();
-			resolve();
-		});
-	});
 	filesystem.watcher.emit("all", event, join(filesystem.root, filename));
-	await completed;
 }
 
 it.each(["change", "unlink", "add"])(
 	"ignores a writer's %s echo after admitting its saved bytes",
 	async (event) => {
-		const { root, session, events } = await fixture();
-		await emit(session, event);
-		expect(await session.invoke("previewStats", {})).toMatchObject({ contextSeq: 0 });
-		expect(
-			events.filter((value) => value.type === "compileFailed" || value.type === "error"),
-		).toEqual([]);
+		const { root, sequence } = await fixture();
+		emit(event);
+		await mkdir(join(root, "marker.prax"));
+		emit("addDir", "marker.prax");
+		await vi.waitFor(async () => expect(await sequence()).toBeGreaterThan(0));
+		expect(await sequence()).toBe(1);
 		expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(source);
 	},
 );
@@ -71,39 +61,26 @@ it.each(["change", "unlink", "add"])(
 it.each(["change", "add", "unlink"])(
 	"admits different outside bytes reported as %s",
 	async (event) => {
-		const { root, session, events } = await fixture();
+		const { root, sequence } = await fixture();
 		await writeFile(join(root, "lesson.prax"), source.replace("Before.", "Outside."));
-		await emit(session, event);
-		expect(await session.invoke("previewStats", {})).toMatchObject({ contextSeq: 1 });
-		expect(
-			events.filter((value) => value.type === "compileFailed" || value.type === "error"),
-		).toEqual([]);
+		emit(event);
+		await vi.waitFor(async () => expect(await sequence()).toBe(1));
 		expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe("# Page\n\nOutside.\n");
-		expect(events).toContainEqual({
-			type: "grammarChanged",
-			filename: "lesson.prax",
-			grammar: "# Page\n\nOutside.\n",
-		});
 	},
 );
 
-it("reports an outside deletion when an unlink event has no remaining source", async () => {
-	const { root, session, events } = await fixture();
+it("counts an outside deletion as a change", async () => {
+	const { root, sequence } = await fixture();
+	await writeFile(join(root, "other.prax"), "# Other\n\nText.\n");
 	await rm(join(root, "lesson.prax"));
-	await emit(session, "unlink");
-	await vi.waitFor(() => {
-		expect(events).toContainEqual(expect.objectContaining({ type: "compileFailed", seq: 1 }));
-		expect(events).toContainEqual(expect.objectContaining({ type: "error", code: "watch_failed" }));
-	});
+	emit("unlink");
+	await vi.waitFor(async () => expect(await sequence()).toBe(1));
 	await expect(readFile(join(root, "lesson.prax"))).rejects.toMatchObject({ code: "ENOENT" });
 });
 
 it("retains directory admission for names ending in .prax", async () => {
-	const { root, session, events } = await fixture();
+	const { root, sequence } = await fixture();
 	await mkdir(join(root, "nested.prax"));
-	await emit(session, "addDir", "nested.prax");
-	expect(await session.invoke("previewStats", {})).toMatchObject({ contextSeq: 1 });
-	expect(
-		events.filter((value) => value.type === "compileFailed" || value.type === "error"),
-	).toEqual([]);
+	emit("addDir", "nested.prax");
+	await vi.waitFor(async () => expect(await sequence()).toBe(1));
 });

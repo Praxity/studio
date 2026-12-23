@@ -1,6 +1,7 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { text } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, it, vi } from "vitest";
 import { persistFixtureIdentity } from "../../test-utils/identity-fixture";
@@ -9,7 +10,7 @@ import { CoursePreviewService } from "../course-preview-service";
 import { buildCourseExportInput } from "../export/build-export-input-from-project";
 import { IdentitySourceError } from "../identity-store";
 import * as lessonSources from "../lesson-source";
-import { createStudioProjectSession, type StudioEvent } from "../studio/project-session";
+import { createStudioProjectSession } from "../studio/project-session";
 
 const filesystem = vi.hoisted(() => ({
 	watcher: undefined as import("node:events").EventEmitter | undefined,
@@ -86,7 +87,10 @@ it.each([
 
 const sheet =
 	"# Sheet\n::: write-distractors Question\nanswer: HiddenRight\n:: HiddenLabel\noption: HiddenOption\n:::\n";
-async function authoringFixture(source = sheet, assets?: string) {
+async function authoringFixture(
+	source = sheet,
+	preview?: Parameters<typeof createStudioProjectSession>[1],
+) {
 	const root = await mkdtemp(join(tmpdir(), "distractors-authoring-"));
 	roots.push(root);
 	await writeFile(
@@ -96,11 +100,7 @@ async function authoringFixture(source = sheet, assets?: string) {
 	await writeFile(join(root, "good.prax"), "# Public\nOrdinary text.\n");
 	await writeFile(join(root, "lesson.prax"), source);
 	await persistFixtureIdentity(root);
-	const session = await createStudioProjectSession(root, "test", undefined, {
-		projectDir: root,
-		exportAssetsDir: assets ?? join(root, "missing-runtime"),
-		registerDownload: vi.fn(),
-	});
+	const session = await createStudioProjectSession(root, preview);
 	sessions.push(session);
 	return { root, session };
 }
@@ -109,51 +109,36 @@ it.each([
 	["unknown type", "# Draft\n::: nosuch\n:::\n"],
 	["private choice", "# Draft\n::: choice Q {private}\n( ) Yes\n( ) No\n:::\n"],
 	["distractors sheet", sheet],
-])("keeps a project with %s editable in an editor session", async (_name, source) => {
-	const { session } = await authoringFixture(source);
-	const snapshot = (await session.invoke("editorSnapshot", {})) as {
-		lessons: Array<{ file: string; source: string }>;
-	};
-	expect(snapshot.lessons).toContainEqual(expect.objectContaining({ file: "lesson.prax", source }));
+])("opens a project with %s without changing its source", async (_name, source) => {
+	const { root } = await authoringFixture(source);
+	expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(source);
 });
 
-it("refreshes an editable distractors sheet without an unsupported-runtime diagnostic", async () => {
-	const { root, session } = await authoringFixture(
-		sheet,
-		fileURLToPath(new URL("../../../resources/export-assets/", import.meta.url)),
-	);
-	const events: StudioEvent[] = [];
-	session.subscribe((event) => events.push(event));
-	const refreshed = new Promise<void>((resolve, reject) => {
-		const unsubscribe = session.subscribe((event) => {
-			if (event.type === "compileFailed") {
-				unsubscribe();
-				reject(new Error(JSON.stringify(event)));
-			}
-			if (
-				event.type === "pageCompiled" &&
-				JSON.stringify(event.patch.fragments).includes("Updated question")
-			) {
-				unsubscribe();
-				resolve();
-			}
-		});
+it("shows an outside edit to a distractors sheet in the next canvas build", async () => {
+	const pages: string[] = [];
+	const projects: string[] = [];
+	const preview = new CoursePreviewService({
+		getProjectDir: () => projects[0] ?? null,
+		getExportAssetsDir: () =>
+			fileURLToPath(new URL("../../../resources/export-assets/", import.meta.url)),
+		getWorkspacePath: () => null,
+		getFallbackCompletionThreshold: () => 0,
+		inheritWorkspaceSettings: false,
+		hostCourseArtifact: async (deployment) => {
+			for (const file of deployment.manifest.files.filter((file) => file.path.endsWith(".html")))
+				pages.push(await text(await deployment.openFile(file.path)));
+			return { entryUrl: "http://127.0.0.1/index.html", release: () => deployment.dispose() };
+		},
 	});
+	const { root, session } = await authoringFixture(sheet, preview);
+	projects.push(root);
 	await writeFile(join(root, "lesson.prax"), sheet.replace("Question", "Updated question"));
 	if (!filesystem.watcher) throw new Error("Missing fixture watcher");
 	filesystem.watcher.emit("all", "change", join(root, "lesson.prax"));
-	const identity = await lessonSources.resolveLessonSources(root);
-	const pageId = identity.lessons.get("lesson.prax")?.pages[0]?.id;
-	if (!pageId) throw new Error("Missing sheet page");
-	await session.invoke("previewSelectPage", { pageId });
-	await refreshed;
-	expect(events.some((event) => event.type === "pageCompiled")).toBe(true);
-	expect(events.filter((event) => event.type === "compileFailed")).toEqual([]);
-	expect(
-		JSON.stringify(
-			events.filter((event) => event.type === "pageCompiled").map((event) => event.patch.fragments),
-		),
-	).not.toMatch(/HiddenRight|HiddenLabel|HiddenOption/);
+	await session.invoke("canvasPreviewBuild", {});
+	const html = pages.join("\n");
+	expect(html).toContain("Updated question");
+	expect(html).not.toMatch(/HiddenRight|HiddenLabel|HiddenOption/);
 });
 
 it("prepares publication even if lesson reading stops populating its cache", async () => {
@@ -252,35 +237,19 @@ for (const mode of ["export", "preview"] as const)
 					fileURLToPath(new URL("../../../resources/export-assets/", import.meta.url)),
 				getWorkspacePath: () => null,
 				getFallbackCompletionThreshold: () => 0,
-				stateStore: {} as never,
 				hostCourseArtifact: vi.fn(),
 				inheritWorkspaceSettings: false,
 			});
 			try {
-				await expect(preview.build()).rejects.toMatchObject({ code: "practice-no-tracking" });
+				await expect(preview.buildCanvas()).rejects.toMatchObject({ code: "practice-no-tracking" });
 			} finally {
 				await preview.dispose();
 			}
 		});
 	}
 
-const distractors = sheet;
-it("allows author source/outline labels in snapshots, excludes generic data, and keeps inspect prompt-only", async () => {
-	const { root, session } = await authoringFixture();
-	const snapshot = (await session.invoke("editorSnapshot", {})) as {
-		lessons: Array<{ file: string; source: string; nodes: Array<{ label: string }> }>;
-	};
-	const lesson = snapshot.lessons.find((lesson) => lesson.file === "lesson.prax");
-	if (!lesson) throw new Error("Missing snapshot lesson");
-	expect(lesson.source).toBe(distractors);
-	expect(lesson.nodes.some((node) => node.label.includes("HiddenLabel"))).toBe(true);
-	const assertNoGenericData = (value: unknown): void => {
-		if (!value || typeof value !== "object") return;
-		expect(Object.keys(value)).not.toContain("blocks");
-		expect(Object.keys(value)).not.toContain("data");
-		for (const child of Object.values(value)) assertNoGenericData(child);
-	};
-	assertNoGenericData(snapshot);
+it("keeps inspect prompt-only", async () => {
+	const { root } = await authoringFixture();
 	for (const schema of ["0", "1"]) {
 		const result = await runPraxityCli(["inspect", root, "--schema", schema], {
 			appVersion: "0.3.0",

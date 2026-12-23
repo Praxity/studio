@@ -6,12 +6,17 @@ import { preserveEditorLineEndings } from "../../shared/editor-source";
 import { serializeNarrationSidecarV2 } from "../../shared/narration-sidecar";
 import { persistFixtureIdentity, readIdentityFixture } from "../../test-utils/identity-fixture";
 import { narrationFixture } from "../../test-utils/narration-fixture";
-import { createCourseLesson, loadCourse } from "../course-io";
+import { planManifestLessons, readCourseManifestData } from "../course-manifest-io";
 import { buildCourseExportInput } from "../export/build-export-input-from-project";
 import { exportProject } from "../export/export-project";
 import { inspectProjectV1 } from "../export/inspect-project-v1";
 import { loadIdentityStore } from "../identity-store";
-import { readLessonSource, renameProjectSource, writeLessonSource } from "../lesson-source";
+import {
+	readLessonSource,
+	renameProjectSource,
+	resolveLessonSources,
+	writeLessonSource,
+} from "../lesson-source";
 import { writeProjectTextFile } from "../project-file-transactions";
 
 const roots: string[] = [];
@@ -164,12 +169,17 @@ it("loads CRLF lesson metadata and preserves manifest style through ID, add and 
 		join(root, "lesson.prax"),
 		"---\r\ntitle: Lesson title\r\n---\r\n\r\n# Intro\r\n\r\n# Next {hideTitle}\r\n\r\nBody.\r\n",
 	);
-	const course = await loadCourse(root);
-	expect(course.lessons[0]).toMatchObject({ title: "Lesson title", pageCount: 2 });
+	const course = await readCourseManifestData(root);
+	const lesson = (await resolveLessonSources(root)).lessons.get("lesson.prax");
+	expect(lesson?.frontmatter.title).toBe("Lesson title");
+	expect(lesson?.pages).toHaveLength(2);
 	expectStyle(course.manifestSource ?? "", "\r\n");
 	await persistFixtureIdentity(root);
 	const source = "# Added\r\n\r\nBody.\r\n";
-	await createCourseLesson(root, "added.prax", source);
+	await writeLessonSource(root, "added.prax", source, undefined, {
+		createOnly: true,
+		additionalChanges: await planManifestLessons(root, (lessons) => [...lessons, "added.prax"]),
+	});
 	expect(await readFile(join(root, "course.yaml"), "utf8")).toBe(
 		'title: Course\r\nlessons: ["lesson.prax","added.prax"]\r\n',
 	);

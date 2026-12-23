@@ -41,12 +41,3 @@ export function isDesktopSubPath(parentPath: string, childPath: string): boolean
 export function sanitizePathSegment(value: string): string {
 	return value.replace(/[^a-zA-Z0-9-_]/g, "-").toLowerCase();
 }
-
-export function sanitizeExportFilenameStem(value: string): string {
-	return value
-		.replace(/[^a-zA-Z0-9-_ ]/g, "")
-		.replace(/\s+/g, "-")
-		.replace(/-+/g, "-")
-		.replace(/^-+|-+$/g, "")
-		.toLowerCase();
-}

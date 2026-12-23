@@ -86,7 +86,7 @@ it("omits the three inert choice fact fields from recorded document hashes", asy
 		},
 	];
 	expect((await recordBaseline([input])).choice.documents["tiny-page.html"]).toBe(
-		"a85ffa0bf39ddb53a58344ff5e4963d25c4e12b4a3294c86c66ed7d28e6e504f",
+		"2e56b54c3cf5aeeeec91e2fd529174c39d72318c9e0ef0e114fe95e6338e450e",
 	);
 });
 

@@ -205,7 +205,7 @@ describe.each(["en", "fr"])("identity routing in %s", (locale) => {
 				originalId = saved[0];
 				await writeFile(join(root, "first.prax"), `${original}\nRepeated.\n`);
 				if (savedPending) {
-					const studio = await createStudioProjectSession(root, "test");
+					const studio = await createStudioProjectSession(root);
 					await writeLessonSource(
 						root,
 						"first.prax",
@@ -251,7 +251,7 @@ describe.each(["en", "fr"])("identity routing in %s", (locale) => {
 			root = await fixture();
 			await writeFile(join(root, "first.prax"), `${original}\nRepeated.\n`);
 			if (savedPending) {
-				const session = await createStudioProjectSession(root, "test");
+				const session = await createStudioProjectSession(root);
 				await writeLessonSource(
 					root,
 					"first.prax",
@@ -293,7 +293,7 @@ describe.each(["en", "fr"])("identity routing in %s", (locale) => {
 			originalId = savedOriginal[0];
 			rewrittenId = rewritten[0];
 			await writeFile(join(root, "first.prax"), `${original}\nRepeated.\n`);
-			const session = await createStudioProjectSession(root, "test");
+			const session = await createStudioProjectSession(root);
 			await writeLessonSource(
 				root,
 				"first.prax",

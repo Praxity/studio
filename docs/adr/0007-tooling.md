@@ -66,22 +66,6 @@ Ownership guards and equivalence checks must fail closed without confusing gener
 
 - `timeoutRaises.forEach.split`: Match per line: a bare token scanner loses its place after regex or template literals (it can't tell `/` division from a regex without the parser) and skipped real comments.
 
-### `scripts/confirm-slow-tests.mjs`
-
-- `observeConfirmationHost.snapshot`: Telemetry must report its own failure without changing the timing gate.
-- `observeConfirmationHost.cpuTicks`: Guest/guest_nice are already included in user/nice, so sum only the first eight fields. Source: Linux v6.12 [`account_guest_time`](https://github.com/torvalds/linux/blob/v6.12/kernel/sched/cputime.c), which accounts guest time to both USER/GUEST or NICE/GUEST_NICE.
-- `observeConfirmationHost.iowaitTicks`: Linux documents that iowait may decrease; retain the signed delta for diagnosis. Source: [Linux /proc documentation, /proc/stat](https://docs.kernel.org/filesystems/proc.html#miscellaneous-kernel-statistics-in-proc-stat).
-- `runConfirmation.child`: Own a process group so a timed-out attempt cannot affect later measurements.
-- `runConfirmation.setEncoding.stdout`: EMFILE/ENFILE can return a child without creating its stdio streams. Source: Node v24.22.1 [`ChildProcess.prototype.spawn`](https://github.com/nodejs/node/blob/v24.22.1/lib/internal/child_process.js) returns early for `UV_EMFILE`/`UV_ENFILE`, before stream creation. Verification: `scripts/confirm-slow-tests.test.mjs`, "real Node EMFILE and ENFILE spawn failures retain their cause without stdio or a crash".
-- `runConfirmation.checkOutput`: Preserve spawnSync's default output cap when switching to streams.
-- `confirmationPath`: Vitest reports missing files as failures; keep their path for that diagnostic.
-- `confirmSlowTests`: Confirm serially after the shard, with the same project setup and test timeouts.
-- `confirmSlowTests.file`: Vitest discovers real paths, including /private/var behind macOS's /var.
-- `confirmSlowTests`: Override configured reporters so confirmation cannot recursively rerun itself.
-- `confirmSlowTests`: Vitest writes JSON after afterAll: missing JSON cannot prove nothing ran. Only a failed start can retry; any finished report is final as well.
-- `confirmSlowTests`: A completed report can still contain failures before child teardown times out.
-- `confirmSlowTests`: Owner decision 2026-10-12: macOS nightly timings are advisory; correctness still fails.
-
 ### `scripts/equivalence-nonvisual.test.mjs`
 
 - Test "native PDF bytes catch figure alt changes absent from real Poppler output", local `position`: modify the native fixture's `/Alt` bytes while leaving the retained text/structure extraction unchanged. The PDF byte comparison must detect the change even when that extraction does not expose the alt text. The replaced comment attributes the omission to Poppler 24.02.
@@ -193,24 +177,6 @@ Ownership guards and equivalence checks must fail closed without confusing gener
 - `collectGatePreflight.pnpmVersion`: Pnpm is a .cmd shim on Windows. Run its JS entry point with Node, without a shell.
 - `collectGatePreflight.credentials`: Only lengths enter the summary. Never persist the env source, response body or exception.
 
-### `scripts/run-vitest-isolated.sh`
-
-- `module initialization`: The recorded session leader stays the process-group ID after Vitest exits.
-
-### `scripts/slow-tests-confirmation-reporter.mjs`
-
-- `ConfirmationJsonReporter`: Preserve the `onTestRunEnd` unhandled-error argument in confirmation JSON even when ordinary assertion failures exist. The replaced comment reports that the default Vitest JSON reporter omits those errors.
-
-  Evidence: the code comment this replaced (commit bed54f6); not independently verified.
-
-### `scripts/slow-tests-reporter.mjs`
-
-- `validateAllowlist`: Expired base entries must still permit removal or a deliberate re-add.
-- `SlowTestsReporter.onInit.error`: The replaced comment reports that Vitest may log a forks teardown timeout after `onTestRunEnd` without setting `exitCode`. Preserve failure status for that lone logger message. Verification of Studio's response: `scripts/slow-tests-handoff.test.mjs`, "report-only preserves other logger errors and only a lone forks line sets failure"; that test supplies the logger message and does not independently establish Vitest's timing.
-
-  Evidence: the code comment this replaced (commit bed54f6); not independently verified.
-- `SlowTestsReporter.onTestRunEnd`: Confirmation also verifies the isolated job's workers have exited.
-
 ### `scripts/sync-prax-format.mjs`
 
 - `module initialization`: Mirrors docs/prax-format to the public github.com/Praxity/prax-format repository. Studio's docs/prax-format is the only place the spec is edited; the public repo receives it at release time through a PR opened by this script.  Usage: pnpm sync:prax-format --version 0.2.1 [--ref origin/main] [--target ../prax-format] [--dry-run] [--no-push]  Files are copied from committed blobs at --ref, so local edits in the Studio checkout never leak into the mirror. docs/prax-format/scripts/ stays private, and dotfiles in the public repo (for example .github/) are left alone.
@@ -218,11 +184,6 @@ Ownership guards and equivalence checks must fail closed without confusing gener
 ### `packages/editor-core/vitest.config.ts`
 
 - `test`: Collect co-located test files too. The previous `__tests__`-only pattern silently skipped more test files than it ran, including the a11y checker's, which is how an image-alt regression reached the publish gate.
-
-### `scripts/vitest-processes.mjs`
-
-- `clearVitestProcessGroups`: Only the dedicated setsid groups recorded by this job may be signalled.
-- `clearVitestProcessGroups.leftovers`: Zombies have already exited and cannot consume CPU or receive signals.
 
 ### `scripts/vitest-sequencer.ts`
 

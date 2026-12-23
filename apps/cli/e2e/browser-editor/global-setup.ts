@@ -107,15 +107,7 @@ export async function startJourney(
 	const server = await startStudioServer({
 		projectDir,
 		port: options.port,
-		appVersion: "0.3.0",
 		exportAssetsDir: resolve(import.meta.dirname, "../../resources/export-assets"),
-		typstExecutablePath:
-			process.env.PRAXITY_STUDIO_TYPST ??
-			process.env.PRAXITY_TEST_TYPST ??
-			resolve(
-				import.meta.dirname,
-				`../../resources/typst/typst${process.platform === "win32" ? ".exe" : ""}`,
-			),
 	});
 	process.env.PRAXITY_BROWSER_READY_URL = server.readyUrl;
 	return async () => {

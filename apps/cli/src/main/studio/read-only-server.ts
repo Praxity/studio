@@ -1,17 +1,13 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { constants } from "node:fs";
-import { open, readFile, stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import path from "node:path";
 import { selectCanvasPage } from "../../shared/canvas-page-selection";
 import type { CanvasPageScope } from "../../shared/editor-session";
 import { createCourseArtifactHost } from "../course-artifact-host";
-import { getMimeType, serveCourseFile, serveOpenedFile } from "../course-file-response";
+import { serveCourseFile } from "../course-file-response";
 import type { CanvasPreviewDescriptor, HostedCourseDeployment } from "../course-preview-service";
-import { resolveExistingPathWithin } from "../path-security";
-import { openProjectAsset } from "../project-assets";
-import { withProjectFileTransaction } from "../project-file-transactions";
-import { ownHttpResponse, ResponseStreamOwner, sendResponse } from "../response-stream";
+import { ownHttpResponse, sendResponse } from "../response-stream";
 import { addStudioReviewBootstrap } from "./review-bootstrap";
 import { createReviewHttp } from "./review-http";
 import type { ReviewStore } from "./review-store";
@@ -36,7 +32,6 @@ function capabilityMatches(supplied: string, expected: string) {
 }
 
 export async function startStudioReadOnlyServer(options: {
-	projectDir: string;
 	preferredPort?: number;
 	getEditorOrigin: () => string;
 	getCanvasHead?: () => CanvasPreviewDescriptor | undefined;
@@ -60,14 +55,11 @@ export async function startStudioReadOnlyServer(options: {
 			}
 		}
 	}
-	const mediaToken = randomBytes(32).toString("base64url");
 	const previewToken = randomBytes(32).toString("base64url");
-	const downloads = new Map<string, { filePath: string; filename: string; byteLength: number }>();
 	let origin = "";
 	let draftOriginChanged = false;
 	let closing = false;
 	const pending = new Set<Promise<void>>();
-	const streams = new ResponseStreamOwner();
 	type CanvasRevision = Pick<
 		HostedCourseDeployment,
 		"editorSeq" | "sourceRevisions" | "lessonFiles"
@@ -161,95 +153,6 @@ export async function startStudioReadOnlyServer(options: {
 				},
 				signal,
 			});
-			let response: Response;
-			let closeFile: (() => Promise<void>) | undefined;
-			if (url.pathname.startsWith("/media/") || url.pathname.startsWith("/download/")) {
-				let parts: string[];
-				try {
-					parts = decodeURIComponent(url.pathname).split("/");
-				} catch {
-					return fail(400);
-				}
-				const [, , capability, ...segments] = parts;
-				const download = url.pathname.startsWith("/download/")
-					? downloads.get(capability ?? "")
-					: undefined;
-				if (
-					url.pathname.startsWith("/download/") &&
-					(!download || segments.join("/") !== download.filename)
-				)
-					return fail(401);
-				if (!download && !capabilityMatches(capability ?? "", mediaToken)) return fail(401);
-				if (
-					!download &&
-					(segments[0] !== "assets" ||
-						segments.some(
-							(part) => !part || part === "." || part === ".." || /[\\\x00-\x1f:]/u.test(part),
-						))
-				)
-					return fail(403);
-				const { file, filePath } = await withProjectFileTransaction(
-					options.projectDir,
-					async (root) => {
-						const assetsRoot = await resolveExistingPathWithin(
-							root,
-							path.join(root, download ? "exports" : "assets"),
-						);
-						const filePath = await resolveExistingPathWithin(
-							assetsRoot,
-							download?.filePath ?? path.join(options.projectDir, ...segments),
-						);
-						const file = download
-							? await open(
-									filePath,
-									constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
-								)
-							: await openProjectAsset(root, path.join(root, ...segments));
-						closeFile = () => file.close();
-						return { file, filePath };
-					},
-					"read",
-				).catch(async (error: unknown) => {
-					await closeFile?.();
-					throw error;
-				});
-				try {
-					const info = await file.stat();
-					if (!info.isFile()) return fail(404);
-					if (download && info.size !== download.byteLength) return fail(404);
-					closeFile = undefined;
-					response = await serveOpenedFile(
-						request,
-						file,
-						{
-							byteLength: info.size,
-							mediaType: download
-								? download.filename.endsWith(".pdf")
-									? "application/pdf"
-									: "application/zip"
-								: path.extname(filePath).toLowerCase() === ".html"
-									? "text/html; charset=utf-8"
-									: getMimeType(filePath),
-							sha256: "",
-						},
-						"no-store",
-						streams,
-					);
-					if (!download && req.headers.origin === editorOrigin) {
-						res.setHeader("Access-Control-Allow-Origin", editorOrigin);
-						res.setHeader("Vary", "Origin");
-					}
-					if (download)
-						res.setHeader(
-							"Content-Disposition",
-							`attachment; filename="${download.filename.replace(/[^a-zA-Z0-9._-]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(download.filename)}`,
-						);
-					await sendResponse(response, res);
-				} finally {
-					await closeFile?.();
-				}
-				return;
-			}
 			const resolved = host.resolveCourseUrl(artifactUrl.href);
 			if ("status" in resolved) {
 				const current = canvas && currentCanvasDocument(artifactUrl.pathname);
@@ -278,7 +181,7 @@ export async function startStudioReadOnlyServer(options: {
 							...(draftOriginChanged ? { draftOriginChanged: true } : {}),
 						}
 					: undefined;
-			response = await serveCourseFile(
+			let response = await serveCourseFile(
 				canvas && resolved.file.mediaType.startsWith("text/html")
 					? new Request(request, { method: "GET", headers: {} })
 					: request,
@@ -480,16 +383,6 @@ export async function startStudioReadOnlyServer(options: {
 		hasCanvasDocument(relativeUrl: string): boolean {
 			return resolveCanvasDocument(relativeUrl) !== null;
 		},
-		async readCanvasDocument(relativeUrl: string, signal: AbortSignal): Promise<string | null> {
-			const resolved = resolveCanvasDocument(relativeUrl);
-			if (!resolved) return null;
-			const body = await resolved.hosted.streams.body(
-				() => resolved.hosted.deployment.openFile(resolved.relativePath),
-				signal,
-			);
-			return new Response(body).text();
-		},
-		mediaBaseUrl: `${origin}/media/${mediaToken}/`,
 		async hostCourseArtifact(deployment: HostedCourseDeployment) {
 			const hosted = await host.hostCourseArtifact(deployment);
 			const key = new URL(".", hosted.entryUrl).pathname;
@@ -506,27 +399,17 @@ export async function startStudioReadOnlyServer(options: {
 			}
 			return hosted;
 		},
-		registerDownload(filePath: string, filename: string, byteLength: number) {
-			const capability = randomBytes(32).toString("base64url");
-			downloads.set(capability, { filePath, filename, byteLength });
-			return `${origin}/download/${capability}/${encodeURIComponent(filename)}`;
-		},
 		close() {
 			closePromise ??= (async () => {
 				closing = true;
 				pageIdentities.clear();
-				downloads.clear();
 				const stopped = new Promise<void>((resolve, reject) =>
 					server.close((error) => (error ? reject(error) : resolve())),
 				);
 				server.closeAllConnections();
 				const cleaned = (async () => {
 					await Promise.allSettled([...pending]);
-					try {
-						await streams.close();
-					} finally {
-						await host.dispose();
-					}
+					await host.dispose();
 				})();
 				const results = await Promise.allSettled([stopped, cleaned]);
 				const errors = results.flatMap((result) =>

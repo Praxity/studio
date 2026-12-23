@@ -286,7 +286,7 @@ describe("saved source lines", () => {
 	beforeEach(async () => {
 		root = await fixture("# First\n\nRepeated.\n\nRepeated.\n");
 		await writeFile(join(root, "first.prax"), "# First\n\nRepeated.\n");
-		const studio = await createStudioProjectSession(root, "test");
+		const studio = await createStudioProjectSession(root);
 		await studio.close();
 	});
 	it("reports exact retired lines only when the saved source hash matches", async () => {
