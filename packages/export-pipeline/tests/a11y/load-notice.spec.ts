@@ -45,6 +45,7 @@ then: disableCompletion because "Answer the first question correctly."
 :::
 `;
 const reading = Array.from({ length: 30 }, (_, index) => `Paragraph ${index + 1}.`).join("\n\n");
+const question = (stem: string) => `::: choice ${stem}\n(x) Yes\n( ) No\n:::\n`;
 const courses = {
 	en: { source: `# Practice\n\n${activities}\n${reading}\n`, format: "html" },
 	fr: { source: `# Pratique\n\n${activities}\n`, format: "html" },
@@ -58,6 +59,15 @@ const courses = {
 		format: "runtime",
 	},
 	deck: { source: `# Practice\n\n${activities}\n`, format: "html" },
+	columns: { source: `# Practice {style=scenario}\n\n${activities}\n`, format: "html" },
+	group: {
+		source: `# Practice\n\n::: group Check {mode=oneOf}\n${question("One")}\n${question("Two")}\n${question("Three")}:::\n`,
+		format: "html",
+	},
+	required: {
+		source: `# Practice\n\n::: rating Rate it {required}\n1. Low\n2. High\n:::\n\n# Second page\n\nThe end.\n`,
+		format: "html",
+	},
 } as const;
 type Course = keyof typeof courses;
 const kinds = ["assessment", "rating", "checklist", "signature"];
@@ -79,7 +89,9 @@ test.beforeAll(async () => {
 				lessonId: "practice",
 				lessonTitle: "Practice",
 			})),
-			...(name === "deck" ? { navigationStyle: "slides" as const, moduleDeck: {} } : {}),
+			...(name === "deck" || name === "columns"
+				? { navigationStyle: "slides" as const, moduleDeck: {} }
+				: {}),
 		});
 		try {
 			new AdmZip((await deployCourse(artifact, { format })).zip).extractAllTo(
@@ -172,11 +184,14 @@ for (const lang of ["en", "fr"] as const)
 			expect(notice.y + notice.height).toBeLessThanOrEqual(next.y);
 			expect(notice.x).toBeGreaterThanOrEqual(0);
 			expect(notice.x + notice.width).toBeLessThanOrEqual(width);
-			if (process.env.NOTICE_SHOTS)
+			if (process.env.NOTICE_SHOTS) {
+				await above(page, "rating").scrollIntoViewIfNeeded();
 				await page.screenshot({
+					animations: "disabled",
 					path: `${process.env.NOTICE_SHOTS}/${lang}-${width}-${size.replace("%", "")}.png`,
 					fullPage: width === 1280,
 				});
+			}
 		}
 	});
 
@@ -236,8 +251,8 @@ test("a late script takes the notice away without another announcement", async (
 		.first()
 		.check({ force: true });
 	await expect
-		.poll(() => page.evaluate(() => JSON.stringify({ ...localStorage })))
-		.toContain("checklist");
+		.poll(() => page.evaluate(() => Object.values(localStorage).join("\n")))
+		.toMatch(/"checkedItemIds":\["/);
 });
 
 for (const course of ["gate", "runtime"] as const)
@@ -260,6 +275,41 @@ for (const course of ["gate", "runtime"] as const)
 			.click();
 		await expect(page.locator("[data-completion-reason]")).toHaveCount(0);
 	});
+
+test("a question group has one notice, above the group", async ({ page }) => {
+	await fail(page, "island-assessment");
+	await open(page, "group");
+	await expect(above(page, "assessmentGroup")).toHaveText(copy.en.notice);
+	await expect(block(page, "assessment")).toHaveCount(3);
+	await expect(page.locator("[data-load-notice]")).toHaveCount(1);
+});
+
+test("a required activity that can't be answered says that it holds Next", async ({ page }) => {
+	await fail(page, "island-rating");
+	await open(page, "required");
+	await expect(above(page, "rating")).toHaveText(copy.en.notice + copy.en.held);
+	const address = page.url();
+	await page.locator('a[data-page-direction="next"]').first().click();
+	await expect(page.locator(".praxity-required-message")).toBeVisible();
+	expect(page.url()).toBe(address);
+});
+
+test("on a slide with two columns the notice stays in the activity's column", async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await fail(page, "island-rating");
+	await open(page, "columns");
+	await expect(above(page, "rating")).toBeVisible();
+	const columns = await page
+		.locator("[data-slide-style]")
+		.first()
+		.evaluate((slide) => getComputedStyle(slide).gridTemplateColumns.split(" ").length);
+	expect(columns).toBe(2);
+	const notice = await above(page, "rating").boundingBox();
+	const rating = await block(page, "rating").boundingBox();
+	if (!notice || !rating) throw new Error("Nothing to measure");
+	expect(Math.abs(notice.x - rating.x)).toBeLessThanOrEqual(1);
+	expect(notice.y + notice.height).toBeLessThanOrEqual(rating.y);
+});
 
 test("a notice above the learner's place leaves the text they are reading where it was", async ({
 	page,

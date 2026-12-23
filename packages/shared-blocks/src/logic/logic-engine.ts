@@ -53,6 +53,7 @@ export class LogicEngine {
 	private requiredEffects = new Map<HTMLElement, RequiredEffect>();
 	private completionBlocked = false;
 	private completionReasons: string[] = [];
+	private holdingNext = new Set<HTMLElement>();
 	private returning: boolean;
 
 	constructor(
@@ -93,8 +94,10 @@ export class LogicEngine {
 			interactionBlocks &&
 			new Set([...interactionBlocks].map((id) => resolveBlockRef(this.pageBlocks, id)));
 		const rules = [...this.logicBlocks, ...this.dependencyRules];
+		const blockIds = new Set(this.pageBlocks.map((block) => block.id));
 		const { counted } = this.variableStore;
 		const assigned = new Set<string>();
+		const holdingNext = new Set<HTMLElement>();
 		let changed = false;
 
 		for (const logic of this.logicBlocks) {
@@ -129,6 +132,11 @@ export class LogicEngine {
 				continue;
 			}
 			if (retry) continue;
+			if (logic.actions.some((action) => normalizeAction(action)?.type === "disableCompletion"))
+				for (const id of selfCheckDependencies(this.pageBlocks, rules, logic, blockIds)) {
+					const element = findBlockElement(id);
+					if (element) holdingNext.add(element);
+				}
 			const restoring =
 				origin === "restore" ||
 				(dependencies.some((activity) => activity?.origin === "restore") &&
@@ -156,7 +164,10 @@ export class LogicEngine {
 			);
 		}
 		if (changed && current()) this.variableStore.persist();
-		if (!retry && current()) this.restoreInactiveDomEffects();
+		if (!retry && current()) {
+			this.restoreInactiveDomEffects();
+			this.markHoldingNext(holdingNext);
+		}
 	}
 
 	refreshVisibility(current: () => boolean = () => true): void {
@@ -170,6 +181,7 @@ export class LogicEngine {
 			this.restoreRequiredEffect(element, effect);
 		}
 		this.requiredEffects.clear();
+		this.markHoldingNext(new Set());
 		this.completionBlocked = false;
 		this.completionReasons = [];
 	}
@@ -311,6 +323,14 @@ export class LogicEngine {
 				}
 			}
 		}
+	}
+
+	private markHoldingNext(holding: Set<HTMLElement>): void {
+		for (const element of this.holdingNext)
+			if (!holding.has(element)) element.removeAttribute("data-holds-next");
+		for (const element of holding)
+			if (!this.holdingNext.has(element)) element.setAttribute("data-holds-next", "");
+		this.holdingNext = holding;
 	}
 
 	private restoreInactiveDomEffects(): void {

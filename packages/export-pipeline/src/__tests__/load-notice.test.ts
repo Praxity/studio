@@ -1,7 +1,9 @@
+import { readLesson } from "@praxity/grammar";
 import { JSDOM } from "jsdom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { installLoadNotice } from "../../template/src/load-notice";
 import { selfCheckDocument } from "../../template/src/self-check-document";
+import { renderPageContent } from "../html-gen";
 
 const { loadBrowserModule } = vi.hoisted(() => ({ loadBrowserModule: vi.fn() }));
 vi.mock("../../template/src/island-loader", () => ({ loadBrowserModule }));
@@ -87,6 +89,8 @@ async function open(
 		announced,
 		loader: () => import("../../template/src/island-bootstrap"),
 		hostReady: () => win.dispatchEvent(new win.CustomEvent("praxity:runtime-ready")),
+		hostFails: (sessionOpen: boolean) =>
+			win.dispatchEvent(new win.CustomEvent("praxity:host-failed", { detail: { sessionOpen } })),
 		scriptFails: (name: string) => {
 			const script = doc.querySelector(`script[src^="${name}"]`) ?? doc.createElement("script");
 			if (!script.isConnected) {
@@ -147,8 +151,17 @@ it("stands above every answer activity when the rules script fails", async () =>
 it("stands above every answer activity when the host reports a failure", async () => {
 	const f = await open(["rating"]);
 	f.hostReady();
-	f.win.dispatchEvent(new f.win.CustomEvent("praxity:host-failed"));
+	f.hostFails(true);
 	expect(f.noticed()).toEqual([["rating", text.en]]);
+});
+
+it("shows nothing when the LMS has ended the session, because the page did load", async () => {
+	const f = await open(["rating"]);
+	await f.loader();
+	await f.script("rating", "arrive");
+	f.hostFails(false);
+	await f.tick(60_000);
+	expect(f.noticed()).toEqual([]);
 });
 
 it.each(["tabs", "narration", "nav", "highlight", "code", "media"])(
@@ -186,6 +199,7 @@ it("shows after 20 seconds when a script hangs, and goes away silently when it a
 	expect(f.noticed()).toEqual([]);
 	await f.tick(60_000);
 	expect(f.announced).toEqual([text.en]);
+	expect(f.doc.getElementById("praxity-live-region")?.textContent).toBe("");
 });
 
 it("shows after 20 seconds without the host, until the host is ready", async () => {
@@ -250,34 +264,50 @@ it("shows nothing when every script arrives", async () => {
 	expect(f.announced).toEqual([]);
 });
 
-it("stands once above a question group, not above each of its questions", async () => {
-	const f = await open(["assessmentGroup", "assessment"], {
-		body: island("assessmentGroup", island("assessment")),
-	});
-	f.hostReady();
-	await f.loader();
-	await f.script("assessment-group", "arrive");
-	await f.script("assessment", "fail");
-	expect(f.noticed()).toEqual([["assessmentGroup", text.en]]);
-});
-
-it.each(["en", "fr"] as const)(
-	"adds above a question that the learner can't continue while a rule holds Next (%s)",
-	async (lang) => {
-		const f = await open(["assessment", "rating"], { lang });
+it.each(["all", "oneOf"])(
+	"stands once above a question group (%s), not above each of its questions",
+	async (mode) => {
+		const read = readLesson(
+			`# Practice\n\n::: group Check {mode=${mode}}\n::: choice One\n(x) Yes\n( ) No\n:::\n\n::: choice Two\n(x) Yes\n( ) No\n:::\n:::\n`,
+		);
+		expect(read.errors).toEqual([]);
+		const [page] = read.pages;
+		const f = await open(["assessmentGroup", "assessment"], {
+			body: renderPageContent(
+				{ id: "group", title: "Group", sourceLocale: "en", totalPages: 1, pages: [page] },
+				page,
+				new Set(["assessment", "assessmentGroup"]),
+			),
+		});
+		const group = f.doc.querySelector('[data-island="assessmentGroup"]');
+		expect(f.doc.querySelectorAll('[data-island="assessment"]')).toHaveLength(2);
 		f.hostReady();
 		await f.loader();
+		await f.script("assessment-group", "arrive");
+		await f.script("assessment", "fail");
+		f.scriptFails("island-loader");
+		expect(f.noticed()).toEqual([[group?.id.replace("block-", ""), text.en]]);
+	},
+);
+
+it.each(["en", "fr"] as const)(
+	"adds that the learner can't continue only above the activity that holds Next (%s)",
+	async (lang) => {
+		const f = await open(["assessment", "rating", "checklist"], { lang });
+		const block = (name: string) => f.doc.getElementById(`block-${name}`) as HTMLElement;
+		f.hostReady();
+		await f.loader();
+		await f.script("checklist", "arrive");
 		await f.script("assessment", "fail");
 		await f.script("rating", "fail");
-		const reason = f.doc.createElement("p");
-		reason.dataset.completionReason = "";
-		f.doc.body.append(reason);
+		block("rating").dataset.holdsNext = "";
+		block("checklist").dataset.holdsNext = "";
 		await f.tick();
 		expect(f.noticed()).toEqual([
-			["assessment", text[lang] + held[lang]],
-			["rating", text[lang]],
+			["assessment", text[lang]],
+			["rating", text[lang] + held[lang]],
 		]);
-		reason.remove();
+		delete block("rating").dataset.holdsNext;
 		await f.tick();
 		expect(f.noticed()).toEqual([
 			["assessment", text[lang]],
@@ -285,6 +315,39 @@ it.each(["en", "fr"] as const)(
 		]);
 	},
 );
+
+it("adds it above a required activity once the script that checks Next is running", async () => {
+	const f = await open(["rating"], {
+		body: `<div data-island="nav"></div>${island("rating").replace("<div", '<div data-required="true"')}`,
+	});
+	f.hostReady();
+	await f.loader();
+	await f.script("rating", "fail");
+	expect(f.noticed()).toEqual([["rating", text.en]]);
+	await f.script("nav", "arrive");
+	await f.tick(50);
+	expect(f.noticed()).toEqual([["rating", text.en + held.en]]);
+});
+
+it("doesn't add it above a required activity that works while another script is missing", async () => {
+	const f = await open(["rating", "logic"], {
+		body: `<div data-island="nav"></div>${island("rating").replace("<div", '<div data-required="true"')}`,
+	});
+	f.hostReady();
+	await f.loader();
+	await f.script("nav", "arrive");
+	await f.script("rating", "arrive");
+	await f.script("logic", "fail");
+	await f.tick(50);
+	expect(f.noticed()).toEqual([["rating", text.en]]);
+});
+
+it("uses the language of the part of the page it stands in", async () => {
+	const f = await open(["rating"], { body: `<div lang="fr">${island("rating")}</div>` });
+	f.scriptFails("host-standalone");
+	expect(f.noticed()).toEqual([["rating", text.fr]]);
+	expect(f.doc.querySelector<HTMLElement>("[data-load-notice]")?.lang).toBe("fr");
+});
 
 const selfCheck = `<div id="block-selfCheck" data-block-id="selfCheck" data-island="selfCheck"><div data-self-check><textarea aria-describedby="needs"></textarea><p id="needs">Needs JavaScript.</p></div></div>`;
 
@@ -323,20 +386,35 @@ it.each([
 	},
 );
 
-it("keeps the learner's place in a browser that doesn't hold it itself", async () => {
-	const f = await open(["rating"], {
-		body: `${island("rating")}<div id="reading" data-block-id="reading">Text</div>`,
-	});
-	const reading = f.doc.getElementById("reading") as HTMLElement;
-	const rating = f.doc.getElementById("block-rating") as HTMLElement;
-	const rect = (top: number, bottom: number) => ({ top, bottom }) as DOMRect;
-	rating.getBoundingClientRect = () => rect(-300, -100);
-	reading.getBoundingClientRect = () =>
-		f.doc.querySelector("[data-load-notice]") ? rect(180, 280) : rect(100, 200);
-	Object.assign(f.win, { CSS: { supports: () => false } });
-	const scrollBy = vi.fn();
-	f.win.Element.prototype.scrollBy = scrollBy as never;
-	Object.defineProperty(f.doc, "scrollingElement", { value: f.doc.documentElement });
-	f.scriptFails("host-standalone");
-	expect(scrollBy.mock.calls).toEqual([[{ top: 80, behavior: "instant" }]]);
-});
+it.each([
+	{ body: "auto", inner: false, focus: "", scrolls: "HTML", top: 80 },
+	{ body: "visible", inner: false, focus: "", scrolls: "HTML", top: 80 },
+	{ body: "auto", inner: true, focus: "", scrolls: "SECTION", top: 80 },
+	{ body: "auto", inner: false, focus: "later", scrolls: "HTML", top: 90 },
+])(
+	"keeps the learner's place in a browser that doesn't hold it itself: body $body, $scrolls by $top",
+	async ({ body, inner, focus, scrolls, top }) => {
+		const reading = `<div id="reading" data-block-id="reading">Text</div><div id="later" data-block-id="later"><button>More</button></div>`;
+		const f = await open(["rating"], {
+			head: `<style>body { overflow-y: ${body} }</style>`,
+			body: `<section${inner ? ' style="overflow-y: auto"' : ""}>${island("rating")}${reading}</section>`,
+		});
+		const rect = (top: number) => ({ top, bottom: top + 100 }) as DOMRect;
+		const place = (id: string, before: number, after: number) => {
+			(f.doc.getElementById(id) as HTMLElement).getBoundingClientRect = () =>
+				rect(f.doc.querySelector("[data-load-notice]") ? after : before);
+		};
+		place("block-rating", -300, -300);
+		place("reading", 100, 180);
+		place("later", 300, 390);
+		f.doc.querySelector<HTMLElement>(`#${focus || "none"} button`)?.focus();
+		Object.assign(f.win, { CSS: { supports: () => false } });
+		const scrolled: unknown[] = [];
+		f.win.Element.prototype.scrollBy = function (this: Element, options: unknown) {
+			scrolled.push(this.tagName, options);
+		} as never;
+		Object.defineProperty(f.doc, "scrollingElement", { value: f.doc.documentElement });
+		f.scriptFails("host-standalone");
+		expect(scrolled).toEqual([scrolls, { top, behavior: "instant" }]);
+	},
+);

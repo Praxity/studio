@@ -1,9 +1,11 @@
 import { loadNoticeStrings } from "@praxity/shared-blocks/i18n/load-notice-strings";
 import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
+import { PAGE_SCRIPT, SCRIPT_WAIT_MS } from "./page-scripts";
 
-const WAIT_MS = 20_000;
-const QUESTIONS = '[data-island="assessment"],[data-island="assessmentGroup"]';
-const ANSWERS = `${QUESTIONS},[data-island="rating"],[data-island="checklist"],[data-island="signature"]`;
+const ANSWERS = ["assessment", "assessmentGroup", "rating", "checklist", "signature"]
+	.map((name) => `[data-island="${name}"]`)
+	.join();
+const NEXT_READY = '[data-island="nav"][data-hydrated],[data-island="deck"][data-hydrated]';
 const SELF_CHECKS = "[data-self-check],[data-write-distractors]";
 const NOTICE = "[data-load-notice]";
 const PAGE_SCRIPTS = ["loader", "host", "logic", "lifetime"];
@@ -13,7 +15,7 @@ export type IslandScriptReport = { name: string; status: "asked" | "arrived" | "
 export function installLoadNotice(doc: Document, view: Window & typeof globalThis): void {
 	const missing = new Set<string>();
 	const timers = new Map<string, number>();
-	let announced = false;
+	let announced = "";
 	let watching = false;
 
 	const hasScript = (name: string) => doc.querySelector(`script[src*="${name}"]`) !== null;
@@ -21,43 +23,48 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 
 	const affected = () => {
 		const everywhere = PAGE_SCRIPTS.some((script) => missing.has(script));
-		const roots = new Set<Element>();
-		for (const root of doc.querySelectorAll<HTMLElement>(ANSWERS)) {
-			if (!everywhere && !missing.has(root.dataset.island ?? "")) continue;
-			let outer: Element = root;
-			for (let next = root.parentElement; next; next = next.parentElement)
-				if (next.matches(ANSWERS)) outer = next;
-			roots.add(outer);
+		const holds = `[data-holds-next]${doc.querySelector(NEXT_READY) ? ',[data-required="true"]' : ""}`;
+		const roots = new Map<Element, boolean>();
+		const add = (root: Element, activity: Element, stuck: boolean) =>
+			roots.set(
+				root,
+				roots.get(root) ||
+					(stuck && (activity.matches(holds) || activity.querySelector(holds) !== null)),
+			);
+		for (const activity of doc.querySelectorAll<HTMLElement>(ANSWERS)) {
+			const { island = "", assessmentGroup } = activity.dataset;
+			const group = assessmentGroup ? doc.getElementById(`block-${assessmentGroup}`) : null;
+			const stuck = missing.has(island) || (group !== null && missing.has("assessmentGroup"));
+			if (everywhere || stuck) add(group ?? activity, activity, stuck);
 		}
 		if (missing.has("lifetime"))
-			for (const root of doc.querySelectorAll(SELF_CHECKS)) roots.add(block(root));
+			for (const activity of doc.querySelectorAll(SELF_CHECKS))
+				add(block(activity), block(activity), true);
 		return roots;
 	};
 
+	const region = () =>
+		doc.getElementById("praxity-live-region") ?? doc.getElementById("deck-announcement");
 	const announce = (text: string) => {
 		view.setTimeout(() => {
-			const region =
-				doc.getElementById("praxity-live-region") ?? doc.getElementById("deck-announcement");
-			if (announced || !region || !missing.size) return;
+			const live = region();
+			if (announced || !live || !missing.size) return;
 			if (doc.activeElement?.closest(SELF_CHECKS)?.querySelector("[data-saved-answer]")) return;
-			announced = true;
-			region.textContent = text;
+			live.textContent = announced = text;
 		});
 	};
 
 	const update = () => {
 		if (doc.readyState === "loading") return;
 		const roots = affected();
-		const held = doc.querySelector("[data-completion-reason]") !== null;
 		const changes: Array<() => void> = [];
 		for (const notice of doc.querySelectorAll(NOTICE))
 			if (!notice.nextElementSibling || !roots.has(notice.nextElementSibling))
 				changes.push(() => notice.remove());
-		for (const root of roots) {
+		for (const [root, held] of roots) {
 			const locale = resolveLocale(root.closest<HTMLElement>("[lang]")?.lang ?? "en");
 			const strings = loadNoticeStrings[locale];
-			const text =
-				held && root.matches(QUESTIONS) ? `${strings.notice} ${strings.held}` : strings.notice;
+			const text = held ? `${strings.notice} ${strings.held}` : strings.notice;
 			const shown = root.previousElementSibling?.matches(NOTICE)
 				? root.previousElementSibling
 				: undefined;
@@ -84,9 +91,18 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 			});
 		}
 		if (changes.length) keepPlace(doc, view, () => changes.forEach((change) => change()));
-		if (watching || !roots.size) return;
+		if (!roots.size) {
+			const live = region();
+			if (announced && live?.textContent === announced) live.textContent = "";
+			return;
+		}
+		if (watching) return;
 		watching = true;
-		new view.MutationObserver(update).observe(doc.body, { childList: true, subtree: true });
+		new view.MutationObserver(update).observe(doc.body, {
+			childList: true,
+			subtree: true,
+			attributeFilter: ["data-holds-next", "data-required", "data-hydrated"],
+		});
 	};
 
 	const settle = (script: string, lost: boolean) => {
@@ -101,20 +117,21 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 			script,
 			view.setTimeout(() => {
 				if (!arrived()) settle(script, true);
-			}, WAIT_MS),
+			}, SCRIPT_WAIT_MS),
 		);
 
 	view.addEventListener(
 		"error",
 		(event) => {
 			if (!(event.target instanceof view.HTMLScriptElement)) return;
-			const [, script] =
-				/(?:^|\/)(island-loader|scorm-support|host-)[^/]*$/.exec(event.target.src) ?? [];
+			const [, script] = PAGE_SCRIPT.exec(event.target.src) ?? [];
 			if (script) settle(script === "island-loader" ? "loader" : "host", true);
 		},
 		true,
 	);
-	view.addEventListener("praxity:host-failed", () => settle("host", true));
+	view.addEventListener("praxity:host-failed", (event) =>
+		settle("host", (event as CustomEvent<{ sessionOpen: boolean }>).detail.sessionOpen),
+	);
 	view.addEventListener("praxity:runtime-ready", () => settle("host", false));
 	view.addEventListener("praxity:island-script", (event) => {
 		const { name, status } = (event as CustomEvent<IslandScriptReport>).detail;
@@ -162,7 +179,14 @@ function keepPlace(doc: Document, view: Window & typeof globalThis, change: () =
 	const moved = (place?.getBoundingClientRect().top ?? 0) - before;
 	if (!moved) return;
 	let scroller = place?.parentElement;
-	while (scroller && !/auto|scroll/.test(view.getComputedStyle(scroller).overflowY))
+	while (
+		scroller &&
+		scroller !== doc.body &&
+		!/auto|scroll/.test(view.getComputedStyle(scroller).overflowY)
+	)
 		scroller = scroller.parentElement;
-	(scroller ?? doc.scrollingElement)?.scrollBy({ top: moved, behavior: "instant" });
+	(scroller === doc.body ? doc.scrollingElement : scroller)?.scrollBy({
+		top: moved,
+		behavior: "instant",
+	});
 }

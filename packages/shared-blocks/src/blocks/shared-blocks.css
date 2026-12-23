@@ -660,7 +660,8 @@
 }
 
 .praxity-load-notice {
-	margin-block: var(--praxity-block-spacing, var(--space-4)) 0;
+	margin-block: var(--praxity-block-spacing, var(--space-4))
+		var(--praxity-spacing-xs, var(--space-2));
 }
 
 .praxity-load-notice:has(+ [hidden]) {

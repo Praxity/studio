@@ -81,7 +81,12 @@ function launch(
 					GetDiagnostic: () => "",
 				};
 	const lms = { [format === "scorm12" ? "API" : "API_1484_11"]: api };
-	const page = (role = "content", slug = "one", ready?: () => void) => {
+	const page = (
+		role = "content",
+		slug = "one",
+		ready?: () => void,
+		failed?: (event: unknown) => void,
+	) => {
 		const config = {
 			version: 1,
 			courseId: "finish",
@@ -109,6 +114,7 @@ function launch(
 		vi.stubGlobal("document", dom.window.document);
 		vi.stubGlobal("sessionStorage", dom.window.sessionStorage);
 		if (ready) dom.window.addEventListener("praxity:runtime-ready", ready);
+		if (failed) dom.window.addEventListener("praxity:host-failed", failed);
 		const started = format === "scorm12" ? initializeScorm12Host() : initializeScorm2004Host();
 		const runtime = (dom.window as unknown as { __praxityRuntime: SCORMRuntime }).__praxityRuntime;
 		const state = (dom.window as unknown as { __praxityBlockState: LearnerBlockStateRuntime })
@@ -192,6 +198,17 @@ describe.each(["scorm12", "scorm2004"] as const)("%s explicit finish host", (for
 		allowCommit();
 		expect(navigatePageAction("__end_lesson__", actionConfig)).toBe(false);
 		expect(calls).toEqual(endedCalls);
+	});
+
+	it("tells an earlier page that the session has ended, not that the page failed", () => {
+		const { page } = launch(format);
+		page("content", "two");
+		expect(navigatePageAction("__end_lesson__", actionConfig)).toBe(true);
+		const failures: unknown[] = [];
+		expect(() =>
+			page("content", "one", undefined, (event) => failures.push((event as CustomEvent).detail)),
+		).toThrow();
+		expect(failures).toEqual([{ sessionOpen: false }]);
 	});
 
 	it("commits every pagehide and beforeunload without terminating", () => {

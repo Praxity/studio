@@ -243,11 +243,13 @@ export function initializeCourseHost(
 	const run = (runtime: SCORMRuntime, discovered = owner?.loadTicket() ?? (() => true)) => {
 		if (!discovered()) return;
 		preparing = true;
+		let sessionOpen = true;
 		try {
 			const resume =
 				owner?.lifetime()?.reason === "return" ? undefined : adapter.prepareResume?.(environment);
 			runtime.setBlockStatePolicy?.(blockStatePolicy);
-			if (!runtime.initialize()) throw new Error();
+			sessionOpen = runtime.initialize();
+			if (!sessionOpen) throw new Error();
 			if (!discovered()) {
 				preparing = false;
 				return;
@@ -323,7 +325,9 @@ export function initializeCourseHost(
 			if (!owner && root.dataset.praxityLearnerState === "pending")
 				hostView.dispatchEvent(new hostView.CustomEvent("praxity:runtime-ready", { detail: page }));
 			root.dataset.praxityLearnerState = "failed";
-			hostView.dispatchEvent(new hostView.CustomEvent("praxity:host-failed"));
+			hostView.dispatchEvent(
+				new hostView.CustomEvent("praxity:host-failed", { detail: { sessionOpen } }),
+			);
 			throw error;
 		} finally {
 			preparing = false;
