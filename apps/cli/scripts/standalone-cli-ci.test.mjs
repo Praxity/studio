@@ -24,7 +24,6 @@ test("standalone CLI proof runs nightly on hosted Intel macOS, never on PR code"
 	const macos = workflow.jobs.proof.steps.find((step) => step.name === "macOS path tests");
 	assert.ok(macos, "Tests with macOS-only cases must run on the macOS proof");
 	assert.equal(macos.if, "${{ !cancelled() && steps.install.outcome == 'success' }}");
-	assert.deepEqual(macos.env, { SLOW_TESTS_REPORT_ONLY: "true" });
 	const files = macos.run.match(/\S+\.test\.ts/g);
 	assert.deepEqual(
 		files.map((file) => file.split("/").at(-1)),

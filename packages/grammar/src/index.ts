@@ -139,6 +139,7 @@ export {
 	WriteDistractorsContentError,
 	withLessonIds,
 } from "./read-lesson.ts";
+export { ruleTargetDiagnostics } from "./rule-target-diagnostics.ts";
 export type { SourceEdit } from "./source-edit.ts";
 export {
 	applyEdits,

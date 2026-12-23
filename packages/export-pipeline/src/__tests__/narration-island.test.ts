@@ -880,6 +880,26 @@ describe("narration island", () => {
 		},
 	);
 
+	it("keeps playing when a rating is reported", async () => {
+		renderPage();
+		const cleanup = initNarrationIsland();
+		await act(async () =>
+			document.querySelector<HTMLButtonElement>('[aria-label="Listen"]')?.click(),
+		);
+		await act(async () =>
+			document.querySelector<HTMLButtonElement>('[aria-label="Play"]')?.click(),
+		);
+		await act(async () =>
+			document.dispatchEvent(
+				new CustomEvent("praxity:assessment-response", {
+					detail: { blockId: "rating", assessmentType: "rating", responseText: "3" },
+				}),
+			),
+		);
+		expect(document.querySelector('[aria-label="Pause"]')).not.toBeNull();
+		await act(async () => cleanup());
+	});
+
 	it("builds the page playlist from the existing viewer config", () => {
 		const { items, stops } = narrationPlaylistFromConfig({
 			pageTitle: "Page",

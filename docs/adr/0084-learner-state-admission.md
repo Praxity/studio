@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Records existing behavior; no executable change.
+Accepted. Records existing behavior; no executable change. The rule-counting entries, added on 2026-12-23, are new behavior.
 
 ## Context
 
@@ -77,6 +77,25 @@ An observation, a proposed write and a confirmed write carry different authority
 
 - `persist`: A refused save must not certify progress or retry with the other keys removed.
 
+- `counted`: A rule with `add` or `subtract` runs when its condition becomes true
+  (decided 2026-12-22, including no second run when the page is reopened). Suspend data keeps the
+  last result of each such rule under `r`, keyed by the last 12 characters of the rule's block ID:
+  about 19 characters for each rule once SCORM escapes the quotes, plus 8 for the key. It is written with the variables, so a refused
+  save loses both or neither. Data without `r` stays valid.
+
+### `packages/shared-blocks/src/logic/logic-engine.ts`
+
+- `evaluate`: A condition that reads a question counts only after that question has restored its
+  saved answer (`data-hydrated`). Before that, an answered question looks unanswered. On a page the
+  learner visited before `r` existed, a condition that is already true is recorded without running.
+
+- `evaluate`: Next runs an ordinary pass. `refreshVisibility` would lose a jump whose condition was
+  restored with the page, and a gate that depends on a variable set in the same pass.
+
+- `evaluate("retry")`: Try again clears a question's result without sending an interaction. The
+  runtime observes `data-result` and records that the condition is false, so the next wrong answer
+  counts. This pass runs no actions, so a hint shown for a wrong answer stays visible.
+
 ### `packages/shared-blocks/src/self-check-consumers.ts`
 
 - `dispatchSelfCheckEvent`: A reentrant listener cannot turn an old dispatch into a fresh learner
@@ -123,6 +142,13 @@ An observation, a proposed write and a confirmed write carry different authority
 - `reduceWriteDistractors`: Hold writes while the initial read is pending. Failed admission still
   permits an explicit learner discard, as required by the learning-patterns CONTRACTS.md admission
   and passive-restore table.
+
+### `packages/shared-blocks/src/viewer/assessment-group-runtime.ts`
+
+- `showResults`: A group's pass mark applies to the share of right answers when none of its questions is
+  scored. A group submitted under this rule saves `comparesCorrectShare`. A completed group without it
+  was submitted when the pass mark was ignored, and keeps that result on reopening. Owner decision,
+  2026-12-22.
 
 ## Sources
 
