@@ -29,7 +29,10 @@ import {
 } from "../../../apps/cli/src/main/export/inspect-project-v1";
 import { ProjectAssetInventory } from "../../../apps/cli/src/main/export/project-asset-inventory";
 import { resolveLessonSources } from "../../../apps/cli/src/main/lesson-source";
-import { openProjectAsset, resolveProjectAsset } from "../../../apps/cli/src/main/project-assets";
+import {
+	createProjectAssetAdmission,
+	resolveProjectAsset,
+} from "../../../apps/cli/src/main/project-assets";
 import { resolveLessonNarration } from "../../../apps/cli/src/shared/narration-sidecar";
 import {
 	persistFixtureIdentity,
@@ -680,7 +683,7 @@ it.each(["source", "identity"])(
 			try {
 				for (const admit of [
 					() => resolveProjectAsset(root, alias),
-					() => openProjectAsset(root, alias),
+					() => createProjectAssetAdmission(root).open(alias),
 					() => new ProjectAssetInventory(root).read(),
 				])
 					await refusal(`${name}/${kind}`, admit, {

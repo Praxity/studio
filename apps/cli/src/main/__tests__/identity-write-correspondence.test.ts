@@ -101,13 +101,6 @@ it("I4 a successful edit returns New and its child to the author, then reloads d
 		expect(content, path).not.toContain("rt-");
 		expect(content, path).not.toContain("correspondence");
 	}
-	const undo = await service.historyApply({
-		transactionId: "undo",
-		historyId: result.historyId,
-		direction: "undo",
-	});
-	expect(undo).toMatchObject({ ok: true, correspondence: [] });
-	expect(JSON.stringify(undo)).not.toContain("rt-");
 });
 
 it("I4 a read after a session-less write suppresses runtime-to-durable correspondence", async () => {
@@ -369,7 +362,6 @@ it("I4 an operation returns correspondence while the real session admits the sav
 		runtimeId: dry.focus.nodeId,
 		durableId: result.focus.nodeId,
 	});
-	expect(result.seq).toBe(1);
 	await vi.waitFor(async () => expect(await sequence()).toBe(2));
 	for (const [path, content] of Object.entries(await bytes(root))) {
 		expect(content, path).not.toContain("rt-");

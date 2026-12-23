@@ -1252,22 +1252,6 @@ export function checkIdentityWriterImports(path, source, program) {
 				message: "protected archive deletion belongs only to I4",
 			},
 		),
-		...checkOwnedImports(
-			path,
-			source,
-			program,
-			{
-				planInverseGroup: ["apps/cli/src/main/operations/operation-service.ts"],
-				consumeInverseGroupIdentity: ["apps/cli/src/main/operations/operation-service.ts"],
-			},
-			{
-				definition: "packages/operations/src/index.ts",
-				module:
-					/(?:^@praxity\/operations(?:\/.*)?$|(?:^|\/)operations\/src\/(?:index|inverse)(?:\.[cm]?[jt]s)?(?:[?#].*)?$)/u,
-				barrels: [],
-				message: "import group history capabilities by name only in the operation service",
-			},
-		),
 		...checkOwnedImports(path, source, program, identityWriterOwners, {
 			definition: "apps/cli/src/main/identity-store.ts",
 			module: /(?:^|\/)(?:identity-store|lesson-source)(?:\.[cm]?[jt]s)?(?:[?#].*)?$/u,

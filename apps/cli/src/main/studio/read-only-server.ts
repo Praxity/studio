@@ -373,7 +373,6 @@ export async function startStudioReadOnlyServer(options: {
 				.map((candidate) => candidate.id),
 			sourceRevisions: resolved?.hosted.deployment.sourceRevisions ?? recorded?.sourceRevisions,
 			pageIndex: pages.filter((candidate) => candidate.lessonId === page.lessonId).indexOf(page),
-			allLessonPages: page.runtime.islands.includes("deck"),
 		};
 	}
 	return {

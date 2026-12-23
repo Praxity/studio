@@ -44,7 +44,6 @@ Display identities and caller-owned objects cannot authorize persisted identity 
 - `operationBase`: Store-issued current resolution, including outside edits, for one atomic
   operation.
 - `operationPlan`: Single-use registry evidence, bound to the store-issued operation base.
-- `restore`: A guarded inverse restores consumer metadata through the identity owner.
 - `established`: Hosts with release evidence outside the course directory must set this.
 - `slugRenames`: Explicit slug changes; old slugs remain aliases, and another page's rename cannot
   take them.

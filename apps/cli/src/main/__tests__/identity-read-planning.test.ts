@@ -339,11 +339,7 @@ it(
 			inserted.replace("New first.", "Changed first."),
 		);
 		const stored = await storedIds(root);
-		expect(
-			unstoredUuids(written, stored).filter(
-				(id) => !("historyId" in written && id === written.historyId),
-			),
-		).toEqual([]);
+		expect(unstoredUuids(written, stored)).toEqual([]);
 		const durable = (await readBlockInventory(root)).blocks.find((block) => block.type === "tabs");
 		expect(durable?.nodeId).toMatch(/^[0-9a-f-]{36}$/);
 		if (written.ok) expect(durable?.nodeId).toBe(written.focus.nodeId);
