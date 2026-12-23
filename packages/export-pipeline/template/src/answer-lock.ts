@@ -162,7 +162,10 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 		enter(target: Element) {
 			for (const activity of locked) {
 				const root = target.closest<HTMLElement>(ROOTS[activity]);
-				if (root && target.matches("textarea")) notify(root, "loading");
+				if (!root || !target.matches("textarea")) continue;
+				const notice = root.querySelector<HTMLElement>("[data-saved-answer]");
+				if (notice) notice.dataset.savedAnswer = "";
+				notify(root, "loading");
 			}
 		},
 		unavailable(root: HTMLElement, failed: boolean) {

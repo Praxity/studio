@@ -407,6 +407,21 @@ describe.each(["en", "fr"] as const)("%s wording", (lang) => {
 		expect(f.live()).toBe("");
 	});
 
+	it("says each box is ready to a learner who moves from one to the other", async () => {
+		const f = open(["selfCheck", "writeDistractors"], { lang });
+		await f.start();
+		await vi.advanceTimersByTimeAsync(1_300);
+		f.answer("selfCheck").focus();
+		await f.admit(f.device());
+		await f.loads.selfCheck.deliver();
+		expect(f.live()).toBe(messages[lang].ready);
+		f.answer("writeDistractors").focus();
+		expect(f.live()).toBe(messages[lang].loading);
+		await f.loads.writeDistractors.deliver();
+		await f.loads.draft?.deliver();
+		expect(f.live()).toBe(messages[lang].ready);
+	});
+
 	it.each(["device", "lms"] as const)("explains an unread %s answer", async (policy) => {
 		const f = open(["selfCheck"], { lang, policy });
 		await f.start();
