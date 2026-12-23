@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Records existing behavior; no executable change.
+Accepted. Records existing behavior; no executable change. The rule-counting entries, added on 2026-12-23, are new behavior.
 
 ## Context
 
@@ -76,6 +76,25 @@ An observation, a proposed write and a confirmed write carry different authority
 ### `packages/shared-blocks/src/logic/variable-store.ts`
 
 - `persist`: A refused save must not certify progress or retry with the other keys removed.
+
+- `counted`: A rule with `add` or `subtract` runs when its condition becomes true
+  (decided 2026-12-22, including no second run when the page is reopened). Suspend data keeps the
+  last result of each such rule under `r`, keyed by the last 12 characters of the rule's block ID:
+  17 characters for each rule, plus 6 for the key. It is written with the variables, so a refused
+  save loses both or neither. Data without `r` stays valid.
+
+### `packages/shared-blocks/src/logic/logic-engine.ts`
+
+- `evaluate`: A condition that reads a question counts only after that question has restored its
+  saved answer (`data-hydrated`). Before that, an answered question looks unanswered. On a page the
+  learner visited before `r` existed, a condition that is already true is recorded without running.
+
+- `evaluate`: Next runs an ordinary pass. `refreshVisibility` would lose a jump whose condition was
+  restored with the page, and a gate that depends on a variable set in the same pass.
+
+- `evaluate("retry")`: Try again clears a question's result without sending an interaction. The
+  runtime observes `data-result` and records that the condition is false, so the next wrong answer
+  counts. This pass runs no actions, so a hint shown for a wrong answer stays visible.
 
 ### `packages/shared-blocks/src/self-check-consumers.ts`
 

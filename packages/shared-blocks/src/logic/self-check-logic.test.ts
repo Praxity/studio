@@ -209,10 +209,10 @@ it("a new rating after self-check resume runs its compound write and authored ju
 	rating.dataset.ratingValue = "2";
 	session.interact();
 	session.flush();
-	expect(session.read()).toEqual({ count: 1, ordinary: 6 });
+	expect(session.read()).toEqual({ count: 1, ordinary: 5 });
 	expect(domRuntime?.getJumpTarget()).toBe("destination");
 	session.refresh();
-	expect(session.read()).toEqual({ count: 1, ordinary: 6 });
+	expect(session.read()).toEqual({ count: 1, ordinary: 5 });
 	expect(domRuntime?.getJumpTarget()).toBe("destination");
 });
 

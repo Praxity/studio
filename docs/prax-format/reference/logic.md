@@ -36,6 +36,10 @@ Conditions accept is, isNot, >, <, >=, <=, contains, isEmpty, isNotEmpty and isA
 | Change a number | add attempts + 1; subtract attempts - 1 |
 | Gate forward navigation | disableCompletion because "Complete the check before continuing." |
 
+`add` and `subtract` run once each time the rule's condition becomes true. While the condition stays true, other answers on the page, Next and reopening the page don't run them again. If the condition turns false and then true again, they run again. For example, with `if: block:safetyCheck.result is "incorrect"` and `then: add attempts + 1`, each wrong answer counts once, because Try again clears the result. The other actions apply for as long as the condition is true.
+
+To calculate a total from the current answers instead, put a rule that sets the variable above the rules that add to it. Each time `set` runs, the `add` and `subtract` rules below it whose conditions are true apply again to the new value.
+
 The optional because clause is a JSON double-quoted string. Escape quotes, backslashes and control characters with JSON escapes. The reason explains the unavailable Continue control. Without a reason, a localized fallback cannot describe your prerequisite.
 
 Conditional visibility uses braces, as in `::: note Hint {visible="attempts >= 3"}`. Put learner text in the body. Use hide for initially hidden content shown by rules.
