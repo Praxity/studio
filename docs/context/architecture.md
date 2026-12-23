@@ -962,7 +962,7 @@ The reading guide is a learner aid, not an accessibility remediation or efficacy
 
 ## Theming
 
-Grammar frontmatter and course metadata produce design variants. Editor-core resolves those variants into CSS custom properties. Desktop preview builds a viewer theme from the same variants; export maps them through `packages/export-pipeline/src/desktop-design.ts`.
+Grammar frontmatter and course metadata produce design variants. `resolveDesignTokens()` in `packages/shared-blocks/src/themes/` resolves those variants into CSS custom properties. Preview and exports both map them through `packages/export-pipeline/src/desktop-design.ts`.
 
 The shared project export-input builder derives section palettes from resolved theme colours and section overrides for alternate and manual rhythm, and when a block explicitly selects a palette in uniform rhythm. Preview and HTML, SCORM and xAPI exports compile that same input. Automatic colour mode also derives dark-mode palettes and switches their section CSS with the theme. Uniform rhythm keeps its existing background until an explicit palette starts a band. The exporter applies the palette CSS to section attributes and adjusts accent text and activity borders for contrast.
 
