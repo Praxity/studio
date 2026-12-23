@@ -81,7 +81,8 @@ for (const width of [1440, 390]) {
 				expect(counter).not.toBeNull();
 				const previous = await page.locator(".praxity-nav-prev").boundingBox();
 				if (!counter || !previous) throw new Error("Summary needs position and previous link");
-				expect(counter.y + counter.height).toBeLessThanOrEqual(previous.y);
+				expect(previous.x + previous.width).toBeLessThanOrEqual(counter.x);
+				expect(counter.y).toBeLessThan(previous.y + previous.height);
 				await expect(page.locator(".praxity-deck")).toHaveCount(0);
 				await expect(page.locator(".praxity-pages-completion")).toBeVisible();
 			}

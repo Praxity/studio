@@ -30,7 +30,9 @@ for (const width of [1280, 768, 390]) {
 		const a = await previous.boundingBox();
 		const b = await next.boundingBox();
 		if (!p || !a || !b) throw new Error("Pagination geometry missing");
-		expect(p.y + p.height).toBeLessThanOrEqual(Math.min(a.y, b.y));
+		expect(a.x + a.width).toBeLessThanOrEqual(p.x);
+		expect(p.x + p.width).toBeLessThanOrEqual(b.x);
+		expect(p.y).toBeLessThan(Math.min(a.y + a.height, b.y + b.height));
 		expect(a.height).toBeGreaterThanOrEqual(44);
 		expect(b.height).toBeGreaterThanOrEqual(44);
 		const rail = page.locator(".praxity-pages-progress");

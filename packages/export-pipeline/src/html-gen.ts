@@ -2321,6 +2321,17 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 			`<nav id="${nativePageNav ? "praxity-page-nav" : "praxity-page-nav-fallback"}" class="praxity-page-nav-fallback${nativePageNav ? " praxity-page-nav praxity-native-page-nav" : ""}${pagesPresentation ? " praxity-pages-pagination" : ""}"${nativePageNav ? ' data-island="nav"' : ""} aria-label="${escapeHtml(localeStrings.pageNavigation)}" tabindex="-1">`,
 		);
 		if (nativePageNav) lines.push('<div class="praxity-native-page-nav-inner">');
+		lines.push(
+			prevPage
+				? `<a class="praxity-nav-prev" href="${escapeHtml(prevPage.slug)}.html"${pagesPresentation ? "" : ` aria-label="${escapeHtml(previousAccessibleLabel)}"`} data-page-direction="previous"${nativePageNav ? ` data-page-id="${escapeHtml(prevPage.pageId)}" data-page-slug="${escapeHtml(prevPage.slug)}" data-page-number="${currentPage - 1}" data-page-index="${currentPage - 2}"` : ""}>${previousLabelMarkup}${pagesPresentation ? ` <span class="praxity-pagination-title" title="${escapeHtml(fullyDecodeEntities(prevPage.title))}">${escapeHtml(fullyDecodeEntities(prevPage.title))}</span>` : ""}</a>`
+				: pagesPresentation
+					? ""
+					: nativePageNav
+						? moduleNavigation
+							? ""
+							: `<button type="button" class="praxity-nav-prev" disabled>${escapeHtml(localeStrings.previous)}</button>`
+						: '<span class="praxity-nav-prev" aria-hidden="true"></span>',
+		);
 		if (stepsOutlineToggle) {
 			const stepsPosition = interpolate(localeStrings.stepsPosition, {
 				current: progressCurrent,
@@ -2333,17 +2344,6 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		if (pagesPresentation) {
 			lines.push(`<p class="praxity-pages-position">${escapeHtml(localPosition)}</p>`);
 		}
-		lines.push(
-			prevPage
-				? `<a class="praxity-nav-prev" href="${escapeHtml(prevPage.slug)}.html"${pagesPresentation ? "" : ` aria-label="${escapeHtml(previousAccessibleLabel)}"`} data-page-direction="previous"${nativePageNav ? ` data-page-id="${escapeHtml(prevPage.pageId)}" data-page-slug="${escapeHtml(prevPage.slug)}" data-page-number="${currentPage - 1}" data-page-index="${currentPage - 2}"` : ""}>${previousLabelMarkup}${pagesPresentation ? ` <span class="praxity-pagination-title">${escapeHtml(fullyDecodeEntities(prevPage.title))}</span>` : ""}</a>`
-				: pagesPresentation
-					? ""
-					: nativePageNav
-						? moduleNavigation
-							? ""
-							: `<button type="button" class="praxity-nav-prev" disabled>${escapeHtml(localeStrings.previous)}</button>`
-						: '<span class="praxity-nav-prev" aria-hidden="true"></span>',
-		);
 		if (!pagesPresentation && nativePageNav) {
 			const showProgress = pageRole === "content" && currentPage <= totalPages;
 			lines.push('<span class="praxity-native-page-position">');
@@ -2370,7 +2370,7 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		}
 		lines.push(
 			nextPage
-				? `<a class="praxity-nav-next" href="${escapeHtml(nextPage.slug)}.html"${pagesPresentation ? "" : ` aria-label="${escapeHtml(nextAccessibleLabel)}"`} data-page-direction="next"${nativePageNav ? ` data-continue-button data-page-id="${escapeHtml(nextPage.pageId)}" data-page-slug="${escapeHtml(nextPage.slug)}" data-page-number="${currentPage + 1}" data-page-index="${currentPage}"` : ""}>${nextLabelMarkup}${pagesPresentation ? ` <span class="praxity-pagination-title">${escapeHtml(fullyDecodeEntities(nextPage.title))}</span>` : ""}</a>`
+				? `<a class="praxity-nav-next" href="${escapeHtml(nextPage.slug)}.html"${pagesPresentation ? "" : ` aria-label="${escapeHtml(nextAccessibleLabel)}"`} data-page-direction="next"${nativePageNav ? ` data-continue-button data-page-id="${escapeHtml(nextPage.pageId)}" data-page-slug="${escapeHtml(nextPage.slug)}" data-page-number="${currentPage + 1}" data-page-index="${currentPage}"` : ""}>${nextLabelMarkup}${pagesPresentation ? ` <span class="praxity-pagination-title" title="${escapeHtml(fullyDecodeEntities(nextPage.title))}">${escapeHtml(fullyDecodeEntities(nextPage.title))}</span>` : ""}</a>`
 				: nativePageNav
 					? moduleNavigation || pagesPresentation
 						? ""

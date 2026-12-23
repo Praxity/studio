@@ -5434,7 +5434,9 @@ html:not(.praxity-js) [data-card-root] .praxity-slides-item {
 		.praxity-block-checklist > .praxity-fieldset-reset,
 		.praxity-block-rating > .praxity-fieldset-reset,
 		.praxity-block-signature > div,
-		.praxity-self-check
+		.praxity-self-check,
+		.praxity-highlight,
+		.praxity-retrieval-sheet
 	) {
 	border: var(--praxity-rule-width, 1px) solid var(--rule);
 	border-radius: var(--radius-box);
@@ -5841,7 +5843,9 @@ html:not(.praxity-js) [data-card-root] .praxity-slides-item {
 			.praxity-block-checklist > .praxity-fieldset-reset,
 			.praxity-block-rating > .praxity-fieldset-reset,
 			.praxity-block-signature > div,
-			.praxity-self-check
+			.praxity-self-check,
+			.praxity-highlight,
+			.praxity-retrieval-sheet
 		) {
 		--praxity-activity-padding-inline: 16px;
 		--praxity-activity-padding-block: 18px;

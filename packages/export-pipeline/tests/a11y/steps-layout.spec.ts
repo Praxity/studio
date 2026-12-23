@@ -109,8 +109,8 @@ for (const [width, height] of [
 				.locator("#praxity-page-nav")
 				.evaluate((element) => (element as HTMLElement).focus({ preventScroll: true }));
 			for (const control of [
-				...(width < 1024 ? ["#praxity-page-nav [data-nav-menu-toggle]"] : []),
 				"a.praxity-nav-prev",
+				...(width < 1024 ? ["#praxity-page-nav [data-nav-menu-toggle]"] : []),
 				"a.praxity-nav-next",
 			]) {
 				await page.keyboard.press(tab);
@@ -585,6 +585,66 @@ for (const [width, height] of [
 		await expect(page.locator("#course-nav-sidebar")).toHaveAttribute("inert");
 	});
 }
+
+for (const [width, height] of [
+	[390, 844],
+	[320, 640],
+	[1024, 600],
+	[1440, 900],
+] as const)
+	test(`the bar keeps Previous, the page number and Next on one row at ${width}x${height}`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height });
+		await open(page, "short-page");
+		const bar = page.locator("#praxity-page-nav");
+		expect((await bar.boundingBox())?.height).toBeLessThanOrEqual(60);
+		const items = await bar
+			.locator(
+				".praxity-nav-prev, .praxity-steps-outline-toggle, .praxity-pages-position, .praxity-nav-next",
+			)
+			.evaluateAll((elements) =>
+				elements
+					.filter((element) => element.getClientRects().length)
+					.map((element) => {
+						const box = element.getBoundingClientRect();
+						return {
+							name: element.classList.contains("praxity-nav-prev")
+								? "previous"
+								: element.classList.contains("praxity-nav-next")
+									? "next"
+									: "position",
+							left: box.left,
+							middle: box.top + box.height / 2,
+						};
+					}),
+			);
+		expect(items.map(({ name }) => name)).toEqual(["previous", "position", "next"]);
+		expect(items.map(({ left }) => left)).toEqual(
+			items.map(({ left }) => left).sort((a, b) => a - b),
+		);
+		for (const { middle } of items)
+			expect(Math.abs(middle - (items[0]?.middle ?? 0))).toBeLessThan(2);
+		for (const direction of ["prev", "next"]) {
+			const link = bar.locator(`.praxity-nav-${direction}`);
+			const title = link.locator(".praxity-pagination-title");
+			expect((await title.boundingBox())?.width === 1).toBe(width < 480);
+			const name = await title.textContent();
+			expect(name).toBeTruthy();
+			await expect(link).toHaveAccessibleName(
+				`${direction === "prev" ? "Previous" : "Next"} ${name}`,
+			);
+		}
+		await bar.locator(".praxity-pagination-title").evaluateAll((titles) => {
+			for (const title of titles)
+				title.textContent =
+					"Distinguish the facts, opinions and interpretations before preparing your conversation";
+		});
+		expect(
+			(await bar.boundingBox())?.height,
+			"a long page name stays on one line",
+		).toBeLessThanOrEqual(60);
+	});
 
 async function openLessonPage(page: Page, route: string, index: number) {
 	await page.goto(`${readTestEnv().url}/${route}/index.html`);

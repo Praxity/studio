@@ -2010,16 +2010,11 @@ body.praxity-layout-none .praxity-navigation-proxy {
 	box-shadow: none;
 }
 
-.praxity-toolbar-context {
+.praxity-toolbar-context,
+.praxity-toolbar-position,
+.praxity-pagination-title {
 	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.praxity-toolbar-position {
-	flex: 0 1 auto;
-	min-width: 0;
+	max-width: 100%;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -2407,16 +2402,16 @@ textarea:focus-visible,
 
 .praxity-native-page-nav.praxity-pages-pagination .praxity-native-page-nav-inner,
 .praxity-pages-pagination:not(.praxity-native-page-nav) {
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	align-items: start;
+	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 	width: calc(100% - 2 * var(--page-gutter));
 	max-width: var(--measure);
-	padding-inline: 0;
+	padding: var(--space-1) 0 max(var(--space-1), env(safe-area-inset-bottom));
 	font-size: var(--type-body);
 }
 
-.praxity-pages-pagination .praxity-pages-position {
-	grid-column: 1 / -1;
+.praxity-pages-pagination :is(.praxity-steps-outline-toggle, .praxity-pages-position) {
+	grid-column: 2;
+	margin: 0;
 }
 
 @media not all and (min-width: 1024px) {
@@ -2426,23 +2421,21 @@ textarea:focus-visible,
 }
 
 .praxity-pages-pagination :is(a, button):is(.praxity-nav-prev, .praxity-nav-next) {
-	grid-row: 2;
-	justify-self: stretch;
+	place-self: start stretch;
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
-	justify-content: flex-start;
-	padding-inline: 0;
+	padding: 0;
+	line-height: var(--leading-heading);
 	border: 0;
-	border-radius: var(--radius-control);
 	background: transparent;
 	color: var(--praxity-color-accent-text);
 	text-align: start;
 	hyphens: manual;
 }
 
-.praxity-native-page-nav.praxity-pages-pagination .praxity-nav-next {
-	grid-column: 2;
+.praxity-pages-pagination a.praxity-nav-next {
+	grid-column: 3;
 	align-items: flex-end;
 	text-align: end;
 }
@@ -3645,13 +3638,20 @@ body.praxity-layout-slides:has(.praxity-slide[data-slide-chrome="minimal"])
 @container course-shell (width < 480px) {
 	.praxity-native-page-nav.praxity-pages-pagination .praxity-native-page-nav-inner,
 	.praxity-pages-pagination:not(.praxity-native-page-nav) {
-		grid-template-columns: minmax(0, 1fr);
+		grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
 	}
-	.praxity-native-page-nav.praxity-pages-pagination :is(.praxity-nav-prev, .praxity-nav-next),
-	.praxity-pages-pagination :is(a, button):is(.praxity-nav-prev, .praxity-nav-next) {
-		grid-column: 1;
-		grid-row: auto;
-		align-items: flex-start;
-		text-align: start;
+	.praxity-pagination-title {
+		position: absolute;
+		width: 1px;
+		clip-path: inset(50%);
+	}
+}
+
+@container course-shell (width < 20rem) {
+	.praxity-native-page-nav.praxity-pages-pagination .praxity-native-page-nav-inner,
+	.praxity-pages-pagination:not(.praxity-native-page-nav) {
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
 	}
 }

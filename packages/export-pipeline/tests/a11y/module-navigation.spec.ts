@@ -201,7 +201,7 @@ for (const javaScriptEnabled of [true, false]) {
 				await expect(next.locator(".praxity-nav-label-compact")).toBeHidden();
 			}
 			await page.setViewportSize({ width: 360, height: 740 });
-			await expect(next.locator(".praxity-pagination-title")).toBeVisible();
+			expect((await next.locator(".praxity-pagination-title").boundingBox())?.width).toBe(1);
 			const position = page.locator(".praxity-pages-position");
 			await expect(position).toHaveText("Page 2 of 2");
 			await page.locator(".praxity-page-nav").evaluate((navigation) => {
@@ -236,9 +236,12 @@ for (const javaScriptEnabled of [true, false]) {
 						expect(control.width).toBeGreaterThanOrEqual(44);
 						expect(control.x).toBeGreaterThanOrEqual(0);
 						expect(control.x + control.width).toBeLessThanOrEqual(width);
-						expect(progressBox.y + progressBox.height).toBeLessThanOrEqual(control.y);
+						expect(progressBox.y).toBeLessThan(control.y + control.height);
 					}
-					expect(nextBox.y).toBeGreaterThanOrEqual(previousBox.y + previousBox.height);
+					const [first, last] =
+						direction === "ltr" ? [previousBox, nextBox] : [nextBox, previousBox];
+					expect(first.x + first.width).toBeLessThanOrEqual(progressBox.x);
+					expect(progressBox.x + progressBox.width).toBeLessThanOrEqual(last.x);
 					expect(
 						await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
 					).toBe(true);
