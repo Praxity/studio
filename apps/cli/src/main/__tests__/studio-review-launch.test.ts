@@ -369,13 +369,13 @@ it.each([false, true])(
 );
 
 it("pins the default port rule to a literal canonical-path vector", () => {
-	expect(defaultStudioPort("/courses/example")).toBe(45598);
+	expect(defaultStudioPort("/courses/example")).toBe(28598);
 });
 
 async function defaultPort(projectDir: string) {
 	const root = await realpath(projectDir);
 	const canonical = process.platform === "win32" ? root.toLowerCase() : root;
-	return 45000 + (createHash("sha256").update(canonical).digest().readUInt32BE(0) % 1000);
+	return 28000 + (createHash("sha256").update(canonical).digest().readUInt32BE(0) % 1000);
 }
 
 async function launchPorts(

@@ -216,10 +216,10 @@ Studio prints its ready URL and serves the learner page in Read mode. `--no-open
 prints the URL without opening a browser. `--port` accepts a loopback port from
 1 to 65535. An explicit `--port` always wins; a busy `--port` refuses startup.
 
-Without `--port`, Studio derives a Studio port in 45000–45999 from the canonical
+Without `--port`, Studio derives a Studio port in 28000–28999 from the canonical
 course directory, using the first four SHA-256 bytes as an unsigned big-endian
-integer, modulo 1000, plus 45000. Windows paths are lowercased before hashing.
-The separate learner listener prefers that port plus 1000, in 46000–46999.
+integer, modulo 1000, plus 28000. Windows paths are lowercased before hashing.
+The separate learner listener prefers that port plus 1000, in 29000–29999.
 Both origins stay stable across restarts at the same course path, without running
 `praxity init` or writing port metadata. Moving the course changes its default.
 Different paths can hash to the same ports. These ranges avoid Rubato's reserved
@@ -228,10 +228,13 @@ cannot bind, including when busy or reserved by the OS, Studio uses an OS-assign
 Studio port and prints a localized notice on stderr. Its learner preference stays
 unchanged.
 
-These default ranges overlap Linux's default ephemeral range, 32768–60999.
-Automatic port assignments for other listeners or connections can temporarily
-occupy a preferred port and cause a fallback. See the kernel's
+These default ranges sit below Linux's default ephemeral range, 32768–60999, so
+automatic port assignments for other programs don't take a course's preferred
+ports. See the kernel's
 [`ip_local_port_range` documentation](https://docs.kernel.org/networking/ip-sysctl.html#ip-variables).
+Before 2026-12-23, both ranges were 17000 higher. A browser keeps comment drafts
+that were left unsent at the old address. To reach them, start Studio once with
+`--review --port` and the course's current Studio port plus 17000.
 
 With `--review --port N`, the separate learner listener prefers `N + 1000`, so
 browser-local comment drafts survive a restart on the same browser origin. If
