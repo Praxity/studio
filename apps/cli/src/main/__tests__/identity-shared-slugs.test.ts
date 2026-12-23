@@ -119,7 +119,7 @@ it("a page added again after its first version was discarded leaves a usable cou
 		{ page: "Beta", identitySlug: "beta" },
 	]);
 	await expectUsable(root);
-}, 60_000);
+});
 
 it.each(["committed", "no-commit", "identity merge"])(
 	"two branches that each add a Summary page merge into a usable course: %s",
@@ -137,7 +137,7 @@ it.each(["committed", "no-commit", "identity merge"])(
 		).toEqual(["summary", "summary"]);
 		await expectUsable(root);
 	},
-	60_000,
+	60_000, // timeout: https://github.com/Praxity/studio/actions/runs/51259241991
 );
 
 it.each([
@@ -149,40 +149,36 @@ it.each([
 		"fr",
 		'Le sélecteur de page summary correspond à 2 pages : a.prax:2 "Closing", b.prax:2 "Summary". Utilisez une de ces valeurs avec --page.',
 	],
-])(
-	"edit --page refuses a stored slug that two pages share, in %s",
-	async (locale, message) => {
-		const { root, git } = await branches();
-		git("merge", "--no-edit", "theirs");
-		await succeeds(
-			"edit",
-			root,
-			"setText",
-			"--at",
-			"a.prax#2",
-			"--arg",
-			"field=subject",
-			"--arg",
-			"text=Closing",
-			"--json",
+])("edit --page refuses a stored slug that two pages share, in %s", async (locale, message) => {
+	const { root, git } = await branches();
+	git("merge", "--no-edit", "theirs");
+	await succeeds(
+		"edit",
+		root,
+		"setText",
+		"--at",
+		"a.prax#2",
+		"--arg",
+		"field=subject",
+		"--arg",
+		"text=Closing",
+		"--json",
+	);
+	const before = await readFile(join(root, "b.prax"), "utf8");
+	const edit = (page: string) =>
+		runPraxityCli(
+			["edit", root, "deleteBlocks", "--page", page, "--block", "1", "--json", "--lang", locale],
+			runtime,
 		);
-		const before = await readFile(join(root, "b.prax"), "utf8");
-		const edit = (page: string) =>
-			runPraxityCli(
-				["edit", root, "deleteBlocks", "--page", page, "--block", "1", "--json", "--lang", locale],
-				runtime,
-			);
-		const refused = await edit("summary");
-		expect(refused.exitCode).toBe(4);
-		expect(JSON.parse(refused.stdout)).toMatchObject({
-			code: "ambiguous",
-			message,
-			candidates: [{ selector: "a.prax:2" }, { selector: "b.prax:2" }],
-		});
-		expect(await readFile(join(root, "b.prax"), "utf8")).toBe(before);
-		const chosen = await edit("b.prax:2");
-		expect(chosen.exitCode, chosen.stdout).toBe(0);
-		expect(await readFile(join(root, "b.prax"), "utf8")).not.toContain("Recap of b.prax.");
-	},
-	60_000,
-);
+	const refused = await edit("summary");
+	expect(refused.exitCode).toBe(4);
+	expect(JSON.parse(refused.stdout)).toMatchObject({
+		code: "ambiguous",
+		message,
+		candidates: [{ selector: "a.prax:2" }, { selector: "b.prax:2" }],
+	});
+	expect(await readFile(join(root, "b.prax"), "utf8")).toBe(before);
+	const chosen = await edit("b.prax:2");
+	expect(chosen.exitCode, chosen.stdout).toBe(0);
+	expect(await readFile(join(root, "b.prax"), "utf8")).not.toContain("Recap of b.prax.");
+});

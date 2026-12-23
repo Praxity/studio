@@ -100,5 +100,4 @@ it.each(["ascending", "descending"])(
 		expect(await run("identity", "init", root)).toEqual({ ok: true, changed: false });
 		expect(await readFile(join(root, "00.prax"), "utf8")).toBe(page);
 	},
-	30_000,
 );
