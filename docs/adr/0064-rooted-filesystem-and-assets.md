@@ -133,8 +133,6 @@ Pathnames and timestamps alone cannot establish which bytes a host is authorized
 - `openAsset`: The caller owns the handle; admission checks the opened inode before any byte read.
 - `resolveProjectAsset`: Admit public resources by canonical path and file identity, never by their
   text.
-- `openProjectAsset`: The caller owns the handle; admission checks the opened inode before any byte
-  read.
 
 Sources: the named symbols and their comments at commit
 `bed54f6109aa4ae868c981f53233a5ee9c5afdd7`, with the corresponding

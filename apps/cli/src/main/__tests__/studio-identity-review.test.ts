@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
+import { canvasTextFields } from "../../test-utils/canvas-text-fields";
 import {
 	identityRetirements,
 	identitySourceError,
@@ -389,38 +390,13 @@ it("admits Read and a retained service edit to a valid lesson while another stay
 	expect(await bytes(join(projectDir, ".praxity/identity"))).toEqual(original);
 	const session = await createStudioProjectSession(projectDir);
 	sessions.push(session);
-	const firstHead = (await loadIdentityStore(projectDir)).heads.find(
-		(head) => head.path === "first.prax",
-	);
-	if (!firstHead) throw new Error("Missing valid lesson identity");
-	const firstSnapshot = JSON.parse(
-		await readFile(
-			join(projectDir, ".praxity/identity/snapshots", `${firstHead.head}.json`),
-			"utf8",
-		),
-	);
 	const service = new OperationService(projectDir);
-	const rpc = async (method: string, args: unknown) => {
-		const result =
-			method === "canvasTextSnapshot"
-				? await service.canvasTextSnapshot({
-						file: "first.prax",
-						lessonId: firstSnapshot.lessonId,
-						pageId: "first",
-						pageIndex: 0,
-					})
-				: await service.canvasTextApply(args);
-		return { status: 200, json: async () => ({ ok: true, result }) };
-	};
-	const snapshotResponse = await rpc("canvasTextSnapshot", {});
-	expect(snapshotResponse.status).toBe(200);
-	const snapshot = (await snapshotResponse.json()).result as {
-		fields: { file: string; nodeId: string; field: string; text: string; baseRevision: string }[];
-	};
-	expect(snapshot.fields.every((field) => field.file === "first.prax")).toBe(true);
-	const heading = snapshot.fields.find((field) => field.text === "Heading");
+	const fields = (await canvasTextFields(projectDir)).filter(
+		(field) => field.file === "first.prax",
+	);
+	const heading = fields.find((field) => field.text === "Heading");
 	if (!heading) throw new Error("Missing valid heading fixture binding");
-	const saved = await rpc("canvasTextApply", {
+	const saved = await service.canvasTextApply({
 		transactionId: randomUUID(),
 		operation: "setText",
 		file: heading.file,
@@ -430,8 +406,7 @@ it("admits Read and a retained service edit to a valid lesson while another stay
 		expectedText: heading.text,
 		text: "Saved heading",
 	});
-	expect(saved.status).toBe(200);
-	expect(await saved.json()).toMatchObject({ ok: true, result: { ok: true } });
+	expect(saved).toMatchObject({ ok: true });
 	expect(await readFile(join(projectDir, "first.prax"), "utf8")).toBe(
 		first.replace("## Heading", "## Saved heading"),
 	);

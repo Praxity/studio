@@ -125,7 +125,6 @@ advances the preview sequence and invalidates cached identities and assets.
 - `expectedRevision`: Compare-and-set: unlike ordinary node rebasing, this binds exact file bytes.
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
-- `OperationService`: One session owns history. Clients send IDs, never executable inverse records.
 - `plan`: A direct inverse must never come from a client.
 - `plan`: A token's absolute offsets cannot be safely rebased without its base owner offset.
 - `plan`: O1 expects every parsed lesson represented by the course identity. Unrequested lessons get

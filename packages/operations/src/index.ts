@@ -37,7 +37,6 @@ import {
 import { sourceDiagnostics } from "./diagnostics.ts";
 import { bindAllocatedEvidence } from "./evidence.ts";
 import { InlineRefusal, planInlineEdits } from "./inline.ts";
-import { applyRecordedInverse } from "./inverse.ts";
 import {
 	canvasTextReplacement,
 	deletionRange,
@@ -51,12 +50,6 @@ import {
 	translateRange,
 } from "./ranges.ts";
 import { conversionEdits, replacementText } from "./transforms.ts";
-
-export {
-	consumeInverseGroupIdentity,
-	MAX_INVERSE_GROUP_MEMBERS,
-	planInverseGroup,
-} from "./inverse.ts";
 
 interface CanvasTextDescriptor {
 	field: "subject" | "text" | "value";
@@ -282,40 +275,12 @@ export interface AppliedOperation extends OperationResult {
 	clipboardText?: string;
 	history: OperationHistory;
 }
-export interface InverseGroupRequest {
-	transactionId: string;
-	operations: readonly AppliedOperation[];
-}
-export interface InverseGroupPlan {
-	ok: true;
-	transactionId: string;
-	before: OperationSourceFile[];
-	after: OperationSourceFile[];
-	identity: IdentityResolution;
-	clipboard: CutRecord | null;
-	members: AppliedOperation[];
-}
 export interface OperationIdentityBinding {
 	identity: IdentityResolution;
 	activeHistoryIds?: readonly string[];
 	before: readonly OperationSourceFile[];
 	after: readonly OperationSourceFile[];
 	operations: readonly IdentityOperation[];
-	readerRoles: boolean;
-	restore?: {
-		identity: IdentityResolution;
-		written: IdentityResolution;
-		mapping: Readonly<AppliedOperation["inverse"]["mapping"]>;
-	};
-}
-export interface InverseGroupIdentityBinding {
-	identity: IdentityResolution;
-	before: readonly OperationSourceFile[];
-	after: readonly OperationSourceFile[];
-	members: {
-		operations: readonly IdentityOperation[];
-		restore: NonNullable<OperationIdentityBinding["restore"]>;
-	}[];
 	readerRoles: boolean;
 }
 const issuedIdentities = new WeakMap<
@@ -605,20 +570,9 @@ export function applyOperation(
 	context: OperationContext,
 ): AppliedOperation | OperationRefusal {
 	try {
-		const planned =
-			request.operation === "applyInverse"
-				? {
-						operation: applyRecordedInverse(files, request, context),
-						descriptors: undefined,
-						recordedTargets: [],
-					}
-				: apply(files, request, context);
+		const planned = apply(files, request, context);
 		const result = planned.operation;
 		if (result.ok) {
-			const inverse =
-				request.operation === "applyInverse"
-					? (request.args.operation as AppliedOperation)
-					: undefined;
 			issuedIdentities.set(result, {
 				binding: serializeIdentity({
 					identity: context.identity,
@@ -629,15 +583,6 @@ export function applyOperation(
 					after: result.history.after,
 					operations: result.evidence,
 					readerRoles: context.readerRoles === true,
-					...(inverse
-						? {
-								restore: {
-									identity: inverse.history.identity,
-									written: inverse.identity,
-									mapping: inverse.inverse.mapping,
-								},
-							}
-						: {}),
 				}),
 				planned: serializeIdentity({
 					identity: result.identity,

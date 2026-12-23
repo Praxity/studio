@@ -417,7 +417,7 @@ prints one schema-1 object. Success has `schema`, `ok: true`, `dryRun`, `operati
 follow the shared operation contract. Refusal has `schema`, `ok: false`, `code`
 and localized `message`; operational failures also have `details.reason`.
 The strict consumer schema is `apps/cli/src/shared/edit-cli-schema.ts`.
-Session transaction IDs, history IDs and executable inverse records are omitted.
+Transaction IDs and inverse records are omitted.
 Newly allocated identities can differ between dry runs.
 
 The exit-code table is owned by `editExitCodes` in `apps/cli/src/main/edit-cli.ts`

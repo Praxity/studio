@@ -2,9 +2,6 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import type { SCORMRuntime } from "../../../../packages/export-pipeline/src/scorm/types";
-import { OperationService } from "../../src/main/operations/operation-service";
-import { canvasSourceLocation } from "../../src/main/studio/preview-diagnostics";
-import { previewMessages } from "../../src/shared/preview-messages";
 import { startJourney } from "./global-setup";
 
 const source = (lang: string) =>
@@ -48,7 +45,6 @@ for (const [lang, width, theme] of [
 		let invalidFile = "";
 		let readyUrl = "";
 		let invalidReady = "";
-		let invalidRoot = "";
 		let readUrl = "";
 		let page: Page;
 		let invalidPage: Page;
@@ -58,7 +54,6 @@ for (const [lang, width, theme] of [
 		const recoveredText = lang === "fr" ? "Le mur est rouge." : "The wall is red.";
 		const updated = initial.replace(initialText, updatedText);
 		const recovered = initial.replace(initialText, recoveredText);
-		const messages = previewMessages[lang];
 		const chunk = (target = page) =>
 			target.locator("[data-highlight-passage] [data-highlight-chunk]").nth(1);
 
@@ -80,7 +75,6 @@ for (const [lang, width, theme] of [
 					invalidPage = prepared;
 					invalidFile = sourceFile;
 					invalidReady = process.env.PRAXITY_BROWSER_READY_URL ?? "";
-					invalidRoot = process.env.PRAXITY_BROWSER_PROJECT ?? "";
 				}
 			}
 		});
@@ -118,27 +112,15 @@ for (const [lang, width, theme] of [
 			await expect(page.locator("[data-highlight-print-answer]")).not.toContainText(initialText);
 		});
 
-		test("invalid source retains the last good highlight and recovers", async () => {
+		test("a highlight with a malformed key still opens, then shows its repair", async () => {
 			const page = invalidPage;
 			const file = invalidFile;
 			expect(await readFile(file, "utf8")).toBe(updated);
 			await expect(chunk(page)).toHaveText(updatedText);
 			const root = page.locator("[data-highlight]");
-			const good = await root.innerHTML();
 			await writeFile(file, updated.replace("{key}", '{key="true"}'));
-			const snapshot = await new OperationService(invalidRoot).canvasTextSnapshot({
-				file: "second.prax",
-				lessonId: "lesson",
-				pageId: "page",
-				pageIndex: 0,
-			});
-			if (!snapshot.sourceError) throw new Error("Missing source diagnostic");
-			expect(canvasSourceLocation(snapshot.sourceError, messages.sourceError, lang)).toBe(
-				(lang === "fr"
-					? "second.prax, ligne 9, colonne 38 : "
-					: "second.prax, line 9, column 35: ") + messages.sourceError,
-			);
-			expect(await root.innerHTML()).toBe(good);
+			await page.goto(invalidReady);
+			await expect(chunk(page)).toHaveText(updatedText);
 			await writeFile(file, recovered);
 			await page.goto(invalidReady);
 			await expect(chunk(page)).toHaveText(recoveredText);

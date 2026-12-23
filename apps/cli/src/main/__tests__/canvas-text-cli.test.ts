@@ -106,7 +106,6 @@ function edit(root: string, field: Field, text: string, extra: string[] = []) {
 it("text-field inspection returns canvas bindings and file revisions without eligibility probes", async () => {
 	const root = await fixture("# Page\n\nParagraph.\n");
 	const before = await hashes(root);
-	const snapshot = await new OperationService(root).canvasTextSnapshot();
 	const probes = vi.spyOn(identityStore, "planReadIdentity");
 	try {
 		const result = await runPraxityCli(["inspect", root, "--text-fields", "--json"], runtime);
@@ -118,12 +117,7 @@ it("text-field inspection returns canvas bindings and file revisions without eli
 			"textFields",
 			"transientIdentity",
 		]);
-		expect(inventory.textFields).toEqual(
-			snapshot.fields.map(({ baseRevision, ...field }) => ({
-				...field,
-				fileRevision: baseRevision,
-			})),
-		);
+		expect(inventory.textFields.map(({ text }: Field) => text)).toEqual(["Page", "Paragraph."]);
 		expect(inventory.files).toEqual([
 			{
 				path: "lesson.prax",
@@ -138,12 +132,6 @@ it("text-field inspection returns canvas bindings and file revisions without eli
 	} finally {
 		probes.mockRestore();
 	}
-});
-
-it("the existing canvas admits the generated title and paragraph", async () => {
-	const root = await fixture("# Page\n\nParagraph.\n");
-	const snapshot = await new OperationService(root).canvasTextSnapshot();
-	expect(snapshot.fields.map(({ text }) => text)).toEqual(["Page", "Paragraph."]);
 });
 
 it("text-fields lists parent list items and setText edits only the selected parent's bytes", async () => {
@@ -179,11 +167,16 @@ it("text-fields lists parent list items and setText edits only the selected pare
 it("inspect exposes the canvas's exact rendered bindings, including generated titles", async () => {
 	const root = await fixture();
 	const before = await hashes(root);
-	const snapshot = await new OperationService(root).canvasTextSnapshot();
 	const result = await inspect(root);
-	expect(result.textFields).toEqual(
-		snapshot.fields.map(({ baseRevision, ...field }) => ({ ...field, fileRevision: baseRevision })),
-	);
+	expect(result.textFields.map(({ kind, text }) => [kind, text])).toEqual([
+		["page", "Page"],
+		["heading", "Heading"],
+		["body", "Paragraph *text*."],
+		["list-entry", "Leaf item"],
+		["option", "First option"],
+		["option", "Second option"],
+		["body", "Tail."],
+	]);
 	const title = result.textFields.find((f) => f.kind === "page");
 	expect(title).toMatchObject({ text: "Page", field: "subject", file: "lesson.prax" });
 	expect(result.blocks.some((b) => b.nodeId === title?.nodeId)).toBe(false);
@@ -536,25 +529,3 @@ it("inspect includes a named part's admitted field without a CLI kind table", as
 		{ file: "lesson.prax", name: "correct", field: "value", text: "Keep listening." },
 	]);
 });
-
-it.each([0, 1, 2])(
-	"removed page %s admits the first surviving page, never its ordinal replacement",
-	async (index) => {
-		const pages = [
-			"# First\n\nFirst body.\n",
-			"# Middle\n\nMiddle body.\n",
-			"# Last\n\nLast body.\n",
-		];
-		const root = await fixture(pages.join("\n"));
-		const service = new OperationService(root);
-		const initial = await service.canvasTextSnapshot();
-		const pageFields = initial.fields.filter((field) => field.kind === "page");
-		const selected = pageFields[index];
-		const scope = { ...selected, pageIds: pageFields.map((field) => field.pageId) };
-		await writeFile(join(root, "lesson.prax"), pages.filter((_, i) => i !== index).join("\n"));
-		const current = await service.canvasTextSnapshot(scope);
-		expect(
-			current.fields.filter((field) => field.kind === "page").map((field) => field.text),
-		).toEqual([index === 0 ? "Middle" : "First"]);
-	},
-);

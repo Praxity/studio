@@ -116,19 +116,19 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 - `OperationRequest.targets`: Declares all targets so resolution succeeds for every member or refuses entirely.
 - `OperationRequest.args`: Carries operation-specific input for the registry to validate at its boundary.
 - `OperationFileEdits.edits`: Reuses half-open UTF-16 offsets into UTF-8-decoded text with original line endings.
-- `WrittenNodeGuard.text`: Prevents undo from overwriting changes to the operation's own slice.
-- `DeletedNodeGuard.nodeId`: Requires the removed identity to remain absent before undo restores it.
+- `WrittenNodeGuard.text`: Prevents an inverse from overwriting changes to the operation's own slice.
+- `DeletedNodeGuard.nodeId`: Requires the removed identity to remain absent before an inverse restores it.
 - `DeletedNodeGuard.ref`: Locates the restoration slot when the deleted node has no current slice.
 - `InsertionBoundaryGuard.ref`: Requires the same owner and adjacent siblings, including start and end boundaries.
 - `InsertionBoundaryGuard.beforeText`: Guards the following sibling's exact slice; null requires the owner's end.
 - `InsertionBoundaryGuard.afterText`: Guards the preceding sibling's exact slice; null requires the owner's start.
-- `OperationInverse.files`: Records per-file reverse transitions; rebased undo must recompute offsets and hashes.
-- `OperationInverse.mapping`: Restores the recorded identities instead of allocating replacements during undo.
+- `OperationInverse.files`: Records per-file reverse transitions; a rebased inverse must recompute offsets and hashes.
+- `OperationInverse.mapping`: Restores the recorded identities instead of allocating replacements.
 - `OperationInverse.guards`: Protects written slices, absent identities and boundaries while unrelated edits may rebase.
 - `OperationResult.transactionId`: Associates the result with the request's all-or-none transaction.
 - `OperationResult.intent`: Reports the registry's identity decision instead of trusting the caller's guess.
 - `OperationResult.mapping`: Supplies authoritative old-to-new identity evidence to all consumers.
-- `OperationResult.inverse`: Gives history the edits, identity restoration and guards needed for atomic undo.
+- `OperationResult.inverse`: Records the edits, identity mapping and guards that describe the original bytes.
 - `OperationResult.diagnostics`: Reports contained invalid source while preserving pending identities.
 - `OperationRefusal.ok`: Discriminates a refusal, which contains no committed edits or identity mapping.
 
