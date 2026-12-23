@@ -552,8 +552,8 @@ for (const width of [160, 195, 240, 320])
 						if (width < 240) {
 							const position = await nav.locator(".praxity-pages-position").boundingBox();
 							const previous = await nav.locator(".praxity-nav-prev").boundingBox();
-							expect((position?.y ?? 0) + (position?.height ?? 0)).toBeLessThanOrEqual(
-								previous?.y ?? 0,
+							expect((previous?.y ?? 0) + (previous?.height ?? 0)).toBeLessThanOrEqual(
+								position?.y ?? 0,
 							);
 						}
 					}

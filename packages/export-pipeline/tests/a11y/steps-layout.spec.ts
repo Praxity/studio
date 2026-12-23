@@ -109,8 +109,8 @@ for (const [width, height] of [
 				.locator("#praxity-page-nav")
 				.evaluate((element) => (element as HTMLElement).focus({ preventScroll: true }));
 			for (const control of [
-				...(width < 1024 ? ["#praxity-page-nav [data-nav-menu-toggle]"] : []),
 				"a.praxity-nav-prev",
+				...(width < 1024 ? ["#praxity-page-nav [data-nav-menu-toggle]"] : []),
 				"a.praxity-nav-next",
 			]) {
 				await page.keyboard.press(tab);
@@ -586,6 +586,66 @@ for (const [width, height] of [
 	});
 }
 
+for (const [width, height] of [
+	[390, 844],
+	[320, 640],
+	[1024, 600],
+	[1440, 900],
+] as const)
+	test(`the bar keeps Previous, the page number and Next on one row at ${width}x${height}`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height });
+		await open(page, "short-page");
+		const bar = page.locator("#praxity-page-nav");
+		expect((await bar.boundingBox())?.height).toBeLessThanOrEqual(60);
+		const items = await bar
+			.locator(
+				".praxity-nav-prev, .praxity-steps-outline-toggle, .praxity-pages-position, .praxity-nav-next",
+			)
+			.evaluateAll((elements) =>
+				elements
+					.filter((element) => element.getClientRects().length)
+					.map((element) => {
+						const box = element.getBoundingClientRect();
+						return {
+							name: element.classList.contains("praxity-nav-prev")
+								? "previous"
+								: element.classList.contains("praxity-nav-next")
+									? "next"
+									: "position",
+							left: box.left,
+							middle: box.top + box.height / 2,
+						};
+					}),
+			);
+		expect(items.map(({ name }) => name)).toEqual(["previous", "position", "next"]);
+		expect(items.map(({ left }) => left)).toEqual(
+			items.map(({ left }) => left).sort((a, b) => a - b),
+		);
+		for (const { middle } of items)
+			expect(Math.abs(middle - (items[0]?.middle ?? 0))).toBeLessThan(2);
+		for (const direction of ["prev", "next"]) {
+			const link = bar.locator(`.praxity-nav-${direction}`);
+			const title = link.locator(".praxity-pagination-title");
+			expect((await title.boundingBox())?.width === 1).toBe(width < 480);
+			const name = await title.textContent();
+			expect(name).toBeTruthy();
+			await expect(link).toHaveAccessibleName(
+				`${direction === "prev" ? "Previous" : "Next"} ${name}`,
+			);
+		}
+		await bar.locator(".praxity-pagination-title").evaluateAll((titles) => {
+			for (const title of titles)
+				title.textContent =
+					"Distinguish the facts, opinions and interpretations before preparing your conversation";
+		});
+		expect(
+			(await bar.boundingBox())?.height,
+			"a long page name stays on one line",
+		).toBeLessThanOrEqual(60);
+	});
+
 async function openLessonPage(page: Page, route: string, index: number) {
 	await page.goto(`${readTestEnv().url}/${route}/index.html`);
 	await page.waitForSelector("#praxity-config", { state: "attached" });
@@ -598,6 +658,71 @@ async function openLessonPage(page: Page, route: string, index: number) {
 	await waitForHydration(page);
 	await expect(page.locator("body")).toHaveClass(/\bpraxity-layout-steps\b/);
 }
+
+for (const width of [768, 1024, 1440])
+	for (const [index, direction] of [
+		[1, "next"],
+		[2, "prev"],
+	] as const)
+		test(`a long lesson name on ${direction} keeps the bar on one row at ${width}px`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height: 600 });
+			await openLessonPage(page, "steps-lessons", index);
+			const label = page.locator(
+				`#praxity-page-nav .praxity-nav-${direction} .praxity-nav-label-full`,
+			);
+			await expect(label).toHaveAttribute("title", (await label.textContent()) ?? "");
+			await label.evaluate((element) => {
+				element.textContent =
+					"Next: Distinguish the facts, opinions and interpretations before preparing your conversation";
+			});
+			expect((await page.locator("#praxity-page-nav").boundingBox())?.height).toBeLessThanOrEqual(
+				60,
+			);
+		});
+
+for (const width of [360, 390])
+	test(`the bar keeps one row with Larger text at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 844 });
+		await open(page, "short-page");
+		await page.getByRole("button", { name: "Larger text" }).click();
+		await expect(page.locator("html")).toHaveCSS("font-size", "20px");
+		expect((await page.locator("#praxity-page-nav").boundingBox())?.height).toBeLessThanOrEqual(75);
+		await applyTextSpacing(page);
+		expect((await page.locator("#praxity-page-nav").boundingBox())?.height).toBeLessThanOrEqual(75);
+	});
+
+for (const width of [360, 480])
+	test(`French labels and the page number fit with Larger text and wide spacing at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 844 });
+		await open(page, "short-page");
+		await page.getByRole("button", { name: "Larger text" }).click();
+		await applyTextSpacing(page);
+		const spilled = await page.locator("#praxity-page-nav").evaluate((bar) => {
+			const parts = [
+				[".praxity-nav-prev", "Précédent "],
+				[".praxity-steps-outline-toggle", "Page 10 sur 12"],
+				[".praxity-nav-next", "Suivant "],
+			].map(([selector, text]) => {
+				const element = bar.querySelector<HTMLElement>(selector);
+				if (!element?.firstChild) throw new Error(`No ${selector}`);
+				if (selector === ".praxity-steps-outline-toggle") element.textContent = text;
+				else element.firstChild.textContent = text;
+				return element;
+			});
+			return parts
+				.filter(
+					(element) =>
+						element.scrollWidth > element.clientWidth + 1 ||
+						element.scrollHeight > element.clientHeight + 1,
+				)
+				.map((element) => element.className);
+		});
+		expect(spilled).toEqual([]);
+	});
 
 test.describe("folded steps outline in a two-lesson course", () => {
 	test.beforeEach(async ({ page }) => {

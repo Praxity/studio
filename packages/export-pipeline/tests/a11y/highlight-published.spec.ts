@@ -236,6 +236,7 @@ async function spyRuntime(page: Page) {
 	});
 }
 async function reportOrdinaryAnswer(page: Page) {
+	await page.locator("[data-block-type=assessment]").scrollIntoViewIfNeeded();
 	await page.getByRole("radio", { name: "Ordinary answer", exact: true }).check();
 	await page.locator("[data-assessment-submit]").click();
 	await expect

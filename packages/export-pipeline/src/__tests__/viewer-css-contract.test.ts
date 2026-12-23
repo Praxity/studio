@@ -536,6 +536,10 @@ describe("viewer stylesheet ownership", () => {
 		expect(rule).not.toContain("border-bottom");
 	});
 
+	it("doesn't fade the reading position below its checked contrast", () => {
+		expect(viewerCss.match(/\.praxity-narrative-bar\s*\{([^}]*)\}/s)?.[1]).not.toContain("opacity");
+	});
+
 	it("uses one tokenized material for activities", () => {
 		const activityRule = blocksCss.match(
 			/\.praxity-block-assessment:not\(\.praxity-block\)\s*\{([^}]*)\}/s,
