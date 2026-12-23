@@ -22,6 +22,13 @@ An observation, a proposed write and a confirmed write carry different authority
 
 - `append`: Internal continuations join the FIFO without invalidating their originating turn.
 
+### `packages/shared-blocks/src/assessment-saved-state.ts`
+
+- `admitSavedAssessmentState`: A submitted answer can leave a part empty, so its entry count cannot
+  show whether the author added or removed a part. Submitted match, categorize, matrix and
+  fill-in-the-blank records save the question's part count as `parts`. Records without it were
+  complete, so their entry count still serves.
+
 ### `packages/shared-blocks/src/block-state-policy.ts`
 
 - `filterPrivateSuspendData`: Filter private block answers from round trips through logic/deck

@@ -40,6 +40,7 @@ import {
 import { assessmentResponseDetail, assessmentSubmissionOutcome } from "../assessment-response";
 import {
 	admitSavedAssessmentState,
+	assessmentPartKeys,
 	type CategorizeItem,
 	categorizeItems,
 } from "../assessment-saved-state";
@@ -2048,6 +2049,7 @@ export function PreviewAssessmentBlock({
 		}
 	})();
 
+	const partCount = isChecked ? assessmentPartKeys(assessmentType, response).size : 0;
 	const serializedBlockState = JSON.stringify({
 		version: 1,
 		kind: "assessment",
@@ -2058,6 +2060,7 @@ export function PreviewAssessmentBlock({
 		completed,
 		interacted: hasInteracted,
 		answer: savedAnswer,
+		...(partCount > 0 ? { parts: partCount } : {}),
 		...(journal && journalSavedAt ? { savedAt: journalSavedAt } : {}),
 		...(assessmentType === "choice" ? { reviewedChoiceIds: [...reviewedChoiceIds] } : {}),
 	});

@@ -2589,6 +2589,166 @@ describe("PreviewAssessmentBlock — categorize", () => {
 	});
 });
 
+describe("questions submitted with a part left empty", () => {
+	const cases = [
+		{
+			type: "matching",
+			response: (parts: string[]) => ({
+				type: "matching",
+				inputMethod: "dropdown",
+				pairs: parts.map((id) => ({ id, prompt: `Prompt ${id}`, correctMatch: `Match ${id}` })),
+			}),
+			answerFirst: () => {
+				Element.prototype.scrollIntoView = vi.fn();
+				fireEvent.click(screen.getByRole("combobox", { name: "Match for: Prompt a" }));
+				fireEvent.click(screen.getByRole("option", { name: "Match a" }));
+			},
+			answer: { a: "Match a" },
+			shown: () =>
+				(screen.getByRole("combobox", { name: "Match for: Prompt a" }) as HTMLInputElement)
+					.value === "Match a",
+			result: "incorrect",
+		},
+		{
+			type: "categorize",
+			response: (parts: string[]) => ({
+				type: "categorize",
+				categories: [
+					{ id: "all", name: "All", items: parts },
+					{ id: "none", name: "None", items: [] },
+				],
+			}),
+			answerFirst: () => fireEvent.click(screen.getByRole("radio", { name: "a: All" })),
+			answer: { [JSON.stringify(["a", 0])]: "all" },
+			shown: () => (screen.getByRole("radio", { name: "a: All" }) as HTMLInputElement).checked,
+			result: "incorrect",
+		},
+		{
+			type: "matrix",
+			response: (parts: string[]) => ({
+				type: "matrix",
+				statements: parts.map((id) => ({ id, text: id })),
+				scalePoints: [
+					{ value: 1, label: "Low" },
+					{ value: 2, label: "High" },
+				],
+			}),
+			answerFirst: () => fireEvent.click(screen.getByRole("radio", { name: "a: High" })),
+			answer: { a: [2] },
+			shown: () => (screen.getByRole("radio", { name: "a: High" }) as HTMLInputElement).checked,
+			result: null,
+		},
+		{
+			type: "fillBlank",
+			response: (parts: string[]) => ({
+				type: "fillBlank",
+				blanks: parts.map((id) => ({ id, answer: `word ${id}` })),
+			}),
+			answerFirst: () =>
+				fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: "word a" } }),
+			answer: { a: "word a" },
+			shown: () => (screen.getAllByRole("textbox")[0] as HTMLInputElement).value === "word a",
+			result: "incorrect",
+		},
+	];
+	const show = (question: (typeof cases)[number], parts: string[]) =>
+		render(
+			<Wrapper>
+				<PreviewAssessmentBlock
+					data={
+						{
+							assessmentType: question.type,
+							stem: [{ id: "stem", type: "text", data: { content: "Question" } }],
+							response: question.response(parts),
+							feedback: {},
+							gradingMode: question.type === "matrix" ? "none" : "exact",
+							attempts: 1,
+						} as unknown as AssessmentBlockData
+					}
+					blockId="partial"
+				/>
+			</Wrapper>,
+		);
+	const card = () => document.querySelector("[data-block-id='partial']");
+
+	it.each(cases)("$type keeps its answers, verdict and attempt", (question) => {
+		const { values, write } = installLearnerBlockState();
+		const first = show(question, ["a", "b", "c"]);
+		question.answerFirst();
+		fireEvent.click(screen.getByRole("button", { name: /Submit|Check/ }));
+		expect(values.get("partial")).toMatchObject({
+			checked: true,
+			attemptCount: 1,
+			answer: question.answer,
+			parts: 3,
+		});
+		first.unmount();
+		write.mockClear();
+		show(question, ["a", "b", "c"]);
+		expect(question.shown()).toBe(true);
+		expect(card()).toHaveAttribute("data-attempted", "true");
+		expect(card()).toHaveAttribute("data-completed", "true");
+		expect(card()?.getAttribute("data-result") ?? null).toBe(question.result);
+		expect(screen.queryByRole("button", { name: /Submit|Check/ })).toBeNull();
+		expect(write).not.toHaveBeenCalled();
+	});
+
+	it.each(
+		cases.flatMap((question) => [
+			{ ...question, change: "adds", parts: ["a", "b", "c", "d"] },
+			{ ...question, change: "removes", parts: ["a", "b"] },
+		]),
+	)("$type starts again when the author $change an unanswered part", (question) => {
+		installLearnerBlockState();
+		const first = show(question, ["a", "b", "c"]);
+		question.answerFirst();
+		fireEvent.click(screen.getByRole("button", { name: /Submit|Check/ }));
+		first.unmount();
+		show(question, question.parts);
+		expect(question.shown()).toBe(false);
+		expect(card()).not.toHaveAttribute("data-attempted");
+	});
+
+	it.each(cases)("$type restores a complete answer saved without a part count", (question) => {
+		installLearnerBlockState({
+			partial: {
+				version: 1,
+				kind: "assessment",
+				assessmentType: question.type,
+				attemptCount: 1,
+				checked: true,
+				correct: question.type !== "matrix",
+				completed: true,
+				interacted: true,
+				answer: question.answer,
+			},
+		});
+		const first = show(question, ["a"]);
+		expect(question.shown()).toBe(true);
+		expect(card()).toHaveAttribute("data-attempted", "true");
+		first.unmount();
+		show(question, ["a", "b"]);
+		expect(question.shown()).toBe(false);
+		expect(card()).not.toHaveAttribute("data-attempted");
+	});
+
+	it("restores a blank the learner typed in and then cleared", () => {
+		installLearnerBlockState();
+		const question = cases[3];
+		const first = show(question, ["a", "b"]);
+		question.answerFirst();
+		const second = () => screen.getAllByRole("textbox")[1];
+		fireEvent.change(second(), { target: { value: "x" } });
+		fireEvent.change(second(), { target: { value: "" } });
+		fireEvent.click(screen.getByRole("button", { name: /Submit|Check/ }));
+		first.unmount();
+		show(question, ["a", "b"]);
+		expect(question.shown()).toBe(true);
+		expect(second()).toHaveValue("");
+		expect(card()).toHaveAttribute("data-attempted", "true");
+	});
+});
+
 describe("fill-blank native selections", () => {
 	function data(style: "dropdown" | "word-bank", extra = ""): AssessmentBlockData {
 		return adaptGrammarPreviewBlocks(
