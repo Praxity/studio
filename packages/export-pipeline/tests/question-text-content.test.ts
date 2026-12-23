@@ -42,7 +42,9 @@ function question(type: string, text: string, answers: string) {
 			block.data as unknown as AssessmentBlockData,
 			"Question",
 		);
-		views.push(new JSDOM(prepareAssessmentDescriptionHtml(descriptionHtml)).window.document.body);
+		views.push(
+			new JSDOM(prepareAssessmentDescriptionHtml(descriptionHtml, "Equation")).window.document.body,
+		);
 	}
 	return { page, views };
 }
@@ -106,7 +108,10 @@ describe("content in a question's text", () => {
 			answers,
 		);
 		for (const view of views) {
-			expect(view?.querySelectorAll('[tabindex="0"] math[display="block"] mfrac')).toHaveLength(1);
+			const region = view?.querySelector('.praxity-block-equation > [role="group"][tabindex="0"]');
+			expect(region?.getAttribute("aria-label")).toBe("Equation");
+			expect(region?.querySelectorAll('math[display="block"] mfrac')).toHaveLength(1);
+			expect(view?.querySelector("span div")).toBeNull();
 			expect(view?.querySelector(".katex-error")).toBeNull();
 		}
 	});

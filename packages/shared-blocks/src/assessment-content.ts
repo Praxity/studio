@@ -10,7 +10,7 @@ import DOMPurify from "isomorphic-dompurify";
 import type { ChoiceMaterialContent } from "./choice-state-facts";
 import { escapeHtml } from "./constants";
 import { getInlineField, inlineMarkdown } from "./inline-markdown";
-import { processMathSpans } from "./math/process-math-spans";
+import { processMathBlocks, processMathSpans } from "./math/process-math-spans";
 import { htmlToPlainText, sanitizeHtml, splitHeadingContent } from "./sanitize";
 import type { AssessmentBlockData, ChoiceResponse, PraxityBlock } from "./types";
 
@@ -59,7 +59,7 @@ export function proseMirrorToText(nodes: unknown[]): string {
 
 export function questionBlockHtml(block: Pick<PraxityBlock, "type" | "data">): string {
 	return block.type === "equation"
-		? `<div class="praxity-math-block" tabindex="0"><span class="praxity-math-inline praxity-math-display" data-math-latex="${escapeHtml(String(block.data.latex ?? ""))}"></span></div>`
+		? `<div class="praxity-block-equation"><div class="praxity-math-block" data-math-latex="${escapeHtml(String(block.data.latex ?? ""))}"></div></div>`
 		: nestedBlockHtml(block);
 }
 
@@ -105,8 +105,11 @@ export function prepareAssessmentContent(
 	};
 }
 
-export function prepareAssessmentDescriptionHtml(descriptionHtml: string): string {
-	return processMathSpans(sanitizeHtml(descriptionHtml));
+export function prepareAssessmentDescriptionHtml(
+	descriptionHtml: string,
+	equationLabel: string,
+): string {
+	return processMathBlocks(processMathSpans(sanitizeHtml(descriptionHtml)), equationLabel);
 }
 
 function optionLabelSource(option: Record<string, unknown>) {

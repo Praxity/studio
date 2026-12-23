@@ -1,4 +1,4 @@
-import { renderMath } from "./render-math";
+import { mathBlockHtml, renderMath } from "./render-math";
 
 export function processMathSpans(html: string): string {
 	if (!html.includes("data-math-latex")) return html;
@@ -7,9 +7,16 @@ export function processMathSpans(html: string): string {
 		(match, latex) => {
 			if (!match.includes("praxity-math-inline")) return match;
 			const decoded = decodeHtmlEntities(latex);
-			const rendered = renderMath(decoded, match.includes("praxity-math-display"));
+			const rendered = renderMath(decoded, false);
 			return `<span class="praxity-math-inline" data-math-latex="${latex}">${rendered}</span>`;
 		},
+	);
+}
+
+export function processMathBlocks(html: string, label: string): string {
+	return html.replace(
+		/<div class="praxity-math-block" data-math-latex="([^"]*)"><\/div>/g,
+		(_match, latex) => mathBlockHtml(decodeHtmlEntities(latex), label),
 	);
 }
 

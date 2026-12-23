@@ -29,8 +29,8 @@ Assessment controls must preserve native semantics, question descriptions and de
 - `questionBlockHtml`: The preview and the published page both turn a question's text into HTML
   here, so a block that one shows cannot be missing from the other. Code uses the plain `pre` that
   notes use, because React replaces this markup when the page loads and would drop the standalone
-  code block's Copy button. Display math becomes a marked span, since the sanitizer removes MathML;
-  `processMathSpans` fills it in afterwards.
+  code block's Copy button. Display math becomes an empty marked `div`, since the sanitizer removes MathML.
+  `processMathBlocks` fills it in afterwards with the markup and label of the standalone equation.
 
 - `assessmentMaterialContent`: Code fences, display math and images in a question's text stay out of
   the choice signature. Exports before 2026-12-23 left them off the page and out of the signature.

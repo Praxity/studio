@@ -11,6 +11,8 @@ Pages courses with no layout set in `course.yaml` now preview and export with on
 
 Question text now shows everything the author wrote. Code fences and `$$` math were missing from choice, match, order, categorize, rating, matrix and hotspot questions. So were images in choice, match, order and categorize questions, bulleted lists in order questions, and all text between a rating question and its scale. Export the course again to show them. Saved answers stay.
 
+A rating question's text and an order question's bulleted lists now also reach the PDF, so the PDF's existing checks apply to them. A link to a missing page stops the PDF export. In a rating question, so does `$$` math without an authored text alternative in a French course, or a code line too long for the page. If the PDF can't draw the math, it leaves that rating question out and reports a warning.
+
 Save open edits before upgrading. Durable drafts from the retired editor remain in `.praxity/local/drafts/`; `v0.3.0` predates that storage. Use `praxity recovery list <course-directory>` to list them and `praxity recovery export-drafts <course-directory> <new-directory>` to copy every draft into a separate plain text file. The destination must be new. Recovery preserves saved source and stored drafts; it does not apply draft text to the course. Studio prints the retained count and recovery command at startup. Add `--lang fr` for French notices.
 
 ## Owner steps before the first public release
