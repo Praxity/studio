@@ -30,7 +30,7 @@ import { readCourseSessionTime } from "../../../src/course-session-time";
 import type { DeckPage } from "../../../src/module-deck";
 import { deckStrings, lessonLabel, lessonTitle } from "../../../src/module-deck-strings";
 import type { SCORMRuntime } from "../../../src/scorm/types";
-import { keepsArrowKeys } from "../components/arrow-keys";
+import { isKeyboardControl, keepsArrowKeys } from "../components/arrow-keys";
 import {
 	formatCourseSessionTime,
 	renderCourseCompletionResult,
@@ -1172,14 +1172,14 @@ export function initDeck(): (() => void) | undefined {
 			key.metaKey ||
 			key.shiftKey ||
 			!(key.target instanceof Element) ||
-			keepsArrowKeys(key.target)
+			isKeyboardControl(key.target)
 		)
 			return;
 		if (key.key === " ") {
 			if (!completing && !key.repeat && player?.togglePlayback()) key.preventDefault();
 			return;
 		}
-		if (config.navKeyboardArrows === false) return;
+		if (config.navKeyboardArrows === false || keepsArrowKeys(key.target)) return;
 		const rtl = document.documentElement.dir === "rtl";
 		if (key.key === (rtl ? "ArrowLeft" : "ArrowRight")) {
 			key.preventDefault();

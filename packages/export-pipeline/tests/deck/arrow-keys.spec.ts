@@ -33,6 +33,20 @@ A clear first task.
 The last card.
 :::
 
+# Wide content
+
+| Region | First quarter | Second quarter | Third quarter | Fourth quarter | Total |
+| --- | --- | --- | --- | --- | --- |
+| North | 1 | 2 | 3 | 4 | 10 |
+
+\`\`\`js
+const message = "This line is long enough to need sideways scrolling at a phone width of 390 pixels.";
+\`\`\`
+
+$$
+a + b + c + d + e + f + g + h + i + j + k + l + m + n + o + p + q + r + s + t + u + v + w + x + y + z = 1
+$$
+
 # End
 
 The end.
@@ -143,4 +157,39 @@ test("arrow keys inside a slides card answer the question and keep the learner o
 	await page.keyboard.press("ArrowLeft");
 	await expect(counter).toHaveText("2 / 3");
 	await expect(page.locator("#slide-1")).toBeVisible();
+});
+
+test("arrow keys scroll a focused table, code block or equation and leave the slide in place", async ({
+	page,
+	browserName,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await open(page, 2);
+	const slide = page.locator("#slide-2");
+	const scrollers = [
+		slide.locator(".praxity-table-scroll-region"),
+		slide.locator(".praxity-code-pre"),
+	];
+	for (const scroller of scrollers) {
+		await scroller.focus();
+		await expect(scroller).toBeFocused();
+		await page.keyboard.press("ArrowRight", { delay: 150 });
+		await expect.poll(() => scroller.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+		await expect(slide).toBeVisible();
+		await page.keyboard.press("ArrowLeft", { delay: 150 });
+		await expect.poll(() => scroller.evaluate((node) => node.scrollLeft)).toBe(0);
+		await expect(slide).toBeVisible();
+	}
+	if (browserName === "chromium") {
+		const equation = slide.locator(".praxity-math-block");
+		await page.keyboard.press("Tab");
+		await expect(equation).toBeFocused();
+		await page.keyboard.press("ArrowRight", { delay: 150 });
+		await expect.poll(() => equation.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+		await expect(slide).toBeVisible();
+	}
+	await page.locator("#main-content").focus();
+	await page.keyboard.press("ArrowRight");
+	await expect(page.locator("#slide-3")).toBeVisible();
 });
