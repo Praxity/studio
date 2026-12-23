@@ -23,6 +23,7 @@ export function assessmentResponseDetail(input: {
 	assessmentType: string;
 	contentSignature?: string;
 	choiceDefinition?: unknown;
+	selectedOptionIds?: readonly string[];
 	matchingTargets?: number[];
 	correct?: boolean;
 	score?: number;
@@ -48,6 +49,7 @@ export function assessmentResponseDetail(input: {
 		assessmentType: input.assessmentType,
 		...(input.contentSignature ? { contentSignature: input.contentSignature } : {}),
 		choiceDefinition: input.choiceDefinition,
+		...(input.selectedOptionIds ? { selectedOptionIds: input.selectedOptionIds } : {}),
 		matchingTargets: input.matchingTargets,
 		correct: input.correct,
 		...(input.unknown ? { result: "neutral" } : {}),
