@@ -56,7 +56,9 @@ export function focusScormResumePage(doc: Document, options: ScormResumeCueOptio
 	const cue = resumeCues.get(main)!;
 	if (cue[2]) return;
 	cue[2] = true;
-	target.tabIndex = -1;
-	target.focus();
+	if (!doc.activeElement?.matches("input, select, textarea")) {
+		target.tabIndex = -1;
+		target.focus();
+	}
 	doc.defaultView?.addEventListener("pagehide", () => cue[0].remove());
 }

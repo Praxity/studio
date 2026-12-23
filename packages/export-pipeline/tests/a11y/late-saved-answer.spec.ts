@@ -173,10 +173,8 @@ for (const lang of ["en", "fr"] as const)
 
 			test("a late script opens the box with the saved answer in it", async () => {
 				const release = await hold();
-				const hostIsLate = script === "privacy-support";
 				await open();
 				await expect(answer()).not.toBeEditable();
-				if (!hostIsLate) await expect(page.locator(".praxity-resume-prefix")).toBeAttached();
 				await typeAtTheEnd(typed);
 				await expect(answer()).not.toHaveValue(new RegExp(typed));
 				await expect(notice()).toHaveText(copy[lang].loading);
@@ -186,10 +184,8 @@ for (const lang of ["en", "fr"] as const)
 				await expect(answer()).toBeEditable();
 				await expect(answer()).toHaveValue(saved);
 				await expect(notice()).toHaveCount(0);
-				if (!hostIsLate) {
-					await expect(answer()).toBeFocused();
-					await expect(live()).toHaveText(copy[lang].ready);
-				}
+				await expect(answer()).toBeFocused();
+				await expect(live()).toHaveText(copy[lang].ready);
 				expect(await storedAnswers(page)).toEqual(before);
 				await typeAtTheEnd("!");
 				await expect
