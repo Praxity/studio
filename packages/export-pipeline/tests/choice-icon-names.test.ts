@@ -14,6 +14,13 @@ import {
 import baseline from "./fixtures/choice-icon-mixed-main.json";
 import { compilerIslandAssets } from "./fixtures/page-compiler";
 
+function questionHtml(html: string): string {
+	const dom = new JSDOM(html);
+	const question = dom.window.document.querySelector("#block-q")?.outerHTML ?? "";
+	dom.window.close();
+	return question;
+}
+
 const captures = new Map<
 	string,
 	{
@@ -63,10 +70,8 @@ beforeAll(async () => {
 			for (const entry of new AdmZip(result.zip)
 				.getEntries()
 				.filter((entry) => entry.entryName.endsWith(".html"))) {
-				const dom = new JSDOM(entry.getData().toString("utf8"));
-				const question = dom.window.document.querySelector("#block-q");
-				if (question) exportedQuestionHtml = question.outerHTML;
-				dom.window.close();
+				exportedQuestionHtml =
+					questionHtml(entry.getData().toString("utf8")) || exportedQuestionHtml;
 			}
 			if (!exportedQuestionHtml) throw new Error("Missing exported question");
 			captures.set(producer, {
@@ -85,7 +90,9 @@ for (const producer of ["grammar", "display"] as const) {
 		const capture = captures.get(producer);
 		if (!capture) throw new Error("Missing compiled/exported capture");
 		expect(capture.compiledHtml).toBe(baseline[producer].compiledHtml);
-		expect(capture.exportedQuestionHtml).toBe(baseline[producer].exportedQuestionHtml);
+		expect(capture.exportedQuestionHtml).toBe(
+			questionHtml(baseline[producer].exportedQuestionHtml),
+		);
 		expect(capture.pageCount).toBe(1);
 		expect(capture.exportedQuestionHtml).toContain("@icon{mail}");
 	});
