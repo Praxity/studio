@@ -5,6 +5,5 @@ export default defineConfig({
 		name: "editor-core",
 		environment: "jsdom",
 		include: ["src/**/*.test.{ts,tsx}"],
-		css: { include: [/editor-tokens\.css/u] },
 	},
 });

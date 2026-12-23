@@ -2,8 +2,6 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildFrameView } from "@praxity/editor-core/frame-bridge";
-import { createSession } from "@praxity/editor-core/session";
 import { afterEach, expect, it, vi } from "vitest";
 import {
 	editorDraftSeed,
@@ -230,19 +228,6 @@ it("P3 page heading uses its authored page entry while every reader ID stays in 
 	const page = current.lessons[0].nodes.find((node) => node.id === pageId);
 	expect(page).toMatchObject({ kind: "page", seed: { target: { nodeId: pageId, path: [1] } } });
 	expect(current.lessons[0].nodes.some((node) => node.id === title.id)).toBe(false);
-	const frame = buildFrameView({
-		lesson,
-		file: "lesson.prax",
-		pageId,
-		session: createSession(),
-		translate: (key) => key,
-	});
-	expect(frame.nodes.find((node) => node.kind === "page")?.id).toBe(pageId);
-	expect(
-		frame.nodes
-			.map((node) => node.id)
-			.filter((id) => !current.lessons[0].nodes.some((node) => node.id === id)),
-	).toEqual([]);
 	const events: StudioEvent[] = [];
 	session.subscribe((event) => events.push(event));
 	await session.invoke("previewSelectPage", { pageId });

@@ -198,22 +198,10 @@ importers:
       learning-patterns:
         specifier: 'catalog:'
         version: https://codeload.github.com/Praxity/learning-patterns/tar.gz/b3f82d2415982da20dda28b61770d7e85084901b
-      react:
-        specifier: ^19.0.0
-        version: 19.2.4
-      react-dom:
-        specifier: ^19.0.0
-        version: 19.2.4(react@19.2.4)
       use-intl:
         specifier: ^4.13.6
         version: 4.13.6(react@19.2.4)
     devDependencies:
-      '@testing-library/react':
-        specifier: ^16.0.0
-        version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
-      '@types/react':
-        specifier: ^19.0.0
-        version: 19.2.14
       typescript:
         specifier: ^5.7.0
         version: 5.9.3

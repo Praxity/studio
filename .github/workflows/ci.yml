@@ -129,7 +129,7 @@ jobs:
               - 'patches/**'
               - 'tsconfig*.json'
               - '.github/workflows/ci.yml'
-            # Browser authoring includes the canvas, local server, frame bridge,
+            # Browser authoring includes the canvas, local server,
             # preview compiler and their served assets. Retired U7 staged specs are gone.
             browser_editor:
               - 'apps/cli/src/**'

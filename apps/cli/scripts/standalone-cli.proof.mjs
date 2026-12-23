@@ -335,7 +335,7 @@ test("CLI payload retains the pinned learning-patterns MIT license", async () =>
 	);
 });
 
-test("browser payload carries its emitted source closure, classification and upstream notices", async () => {
+test("CLI payload has no browser editor and carries upstream notices", async () => {
 	const checkout = fileURLToPath(new URL("../../../", import.meta.url));
 	const artifact = path.join(checkout, "dist/studio-cli");
 	const inventory = JSON.parse(await readFile(path.join(artifact, "inventory.json"), "utf8"));
@@ -343,16 +343,6 @@ test("browser payload carries its emitted source closure, classification and ups
 		await readFile(path.join(checkout, "dist/studio-cli-review/build-inputs.json"), "utf8"),
 	);
 	assert.ok(!inventory.files.some((file) => file.path.startsWith("editor/")));
-	const inspection = inventory.files.find(
-		(file) => file.path === "export-assets/inspection-frame.js",
-	);
-	assert.equal(inspection?.component, "studio-browser-editor");
-	assert.equal(inspection.sha256, sha256(await readFile(path.join(artifact, inspection.path))));
-	for (const file of ["apps/cli/src/inspection-frame.ts"]) {
-		const input = provenance.inputs.find((input) => input.path === file);
-		assert.ok(input?.components.includes("studio-browser-editor"), file);
-		assert.equal(input.sha256, sha256(await readFile(path.join(checkout, file))), file);
-	}
 	for (const name of ["yaml"]) {
 		assert.ok(
 			provenance.inputs.some(

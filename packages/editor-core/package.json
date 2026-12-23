@@ -8,13 +8,9 @@
 		"./types": "./src/types/index.ts",
 		"./session": "./src/session/index.ts",
 		"./shortcuts": "./src/shortcuts/index.ts",
-		"./frame-bridge": "./src/frame-bridge/index.ts",
-		"./frame-bridge/view": "./src/frame-bridge/view.ts",
-		"./components/*": "./src/components/*",
 		"./lib/*": "./src/lib/*",
 		"./messages/en": "./src/messages/en.json",
-		"./messages/fr": "./src/messages/fr.json",
-		"./styles/editor-tokens.css": "./src/styles/editor-tokens.css"
+		"./messages/fr": "./src/messages/fr.json"
 	},
 	"scripts": {
 		"test": "vitest run",
@@ -32,13 +28,7 @@
 		"use-intl": "^4.13.6"
 	},
 	"devDependencies": {
-		"@testing-library/react": "^16.0.0",
-		"@types/react": "^19.0.0",
 		"typescript": "^5.7.0",
 		"vitest": "^4.1.12"
-	},
-	"peerDependencies": {
-		"react": "^19.0.0",
-		"react-dom": "^19.0.0"
 	}
 }

@@ -132,8 +132,11 @@ The browser identity confirmation form and session-only draft receipts are retir
 
 ### src/main/project-config.ts
 
-- `readCompletionSettings`: A pass mark decides pass/fail, so an unusable one must not silently fall
-  back to a completion-only package (or drop the other saved completion rules with it).
+- `readConfigFile`: Every reader of `praxity.json` passes through here. A pass mark decides
+  pass/fail, so an unusable value must not silently fall back to a completion-only package (or drop
+  the other saved completion rules with it). Any unusable known field, or invalid JSON, refuses the
+  read, even when the caller overrides that field. Left-out fields take their defaults, and an
+  absent file means all defaults.
 
 ### src/main/response-stream.ts
 
@@ -308,7 +311,7 @@ Current startup recovery, watcher admission, Read compilation and diagnostics re
 ### src/main/studio/read-only-server.ts
 
 - `handle`: Learner preview shares this origin. Never let it install a worker that can replace
-  inspection responses.
+  later responses.
 - `handle`: Relative learner links keep this namespace, including their captured resources.
 - `handle`: Bearer credentials, including the editor capability, have no meaning here.
 - `handle`: Keep the descriptor, not the mutable path, after admission ends.

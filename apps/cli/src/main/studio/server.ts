@@ -1,5 +1,4 @@
 import { createHash, randomBytes } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, request, type ServerResponse } from "node:http";
 import type { Socket } from "node:net";
 import path from "node:path";
@@ -198,9 +197,6 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
 			review: options.review,
 			getEditorOrigin: () => origin,
 			getCanvasHead: () => preview?.canvasHead(),
-			getInspectionScript: options.exportAssetsDir
-				? () => readFile(path.join(options.exportAssetsDir ?? "", "inspection-frame.js"), "utf8")
-				: undefined,
 		});
 		const values = new Map<string, string>();
 		const exportAssetsDir = options.exportAssetsDir;
@@ -221,6 +217,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
 					manifestPolicy: "read-only",
 					temporaryRoot: temporary?.directory,
 					reviewAnswers: options.review !== undefined,
+					adviceLocale: locale,
 					stateStore: new CoursePreviewStateStore({
 						get: (key) => values.get(key),
 						set: (key, value) => {

@@ -116,11 +116,11 @@
 		"D18": "D18 is the operation/service byte-write boundary in O1/S1; D19 is composition handling in U8; D20 is clipboard/cut persistence in S2/U16. U1 owns D1 to D17 client side.",
 		"D19": "D18 is the operation/service byte-write boundary in O1/S1; D19 is composition handling in U8; D20 is clipboard/cut persistence in S2/U16. U1 owns D1 to D17 client side.",
 		"D20": "D18 is the operation/service byte-write boundary in O1/S1; D19 is composition handling in U8; D20 is clipboard/cut persistence in S2/U16. U1 owns D1 to D17 client side.",
-		"F1": "U3 frame-bridge interface and browser tests cover native handles and learner Tab suppression. Production attachment and canvas entry remain U3/U5; AT evidence remains A1.",
+		"F1": "Covered native handles and learner Tab suppression in the old editor's preview frame. That frame and its tests were deleted on 2026-12-22, so nothing is left to test.",
 		"F2": "U3 reports logical focus and pointer selection; U1/U2 own selection. Production frame/outline integration remains U3/U5; AT evidence remains A1.",
-		"F3": "U3 frame-bridge tests cover A3 names, handle roles and descriptions in English/French. Full-course and AT evidence remain U3/A1.",
+		"F3": "Covered handle names, roles and descriptions in the old editor's preview frame. That frame and its tests were deleted on 2026-12-22, so nothing is left to test.",
 		"F4": "U3 to U5 own frame handles, the outline and DOM focusability; U4 owns popup geometry. U1 returns logical focus effects only.",
-		"F5": "U3 frame-bridge tests cover tab/accordion visibility and hidden child handles. Card/back/slide adapters and full-course/AT evidence remain U3/A1.",
+		"F5": "Covered tab and accordion visibility and hidden child handles in the old editor's preview frame. That frame and its tests were deleted on 2026-12-22, so nothing is left to test.",
 		"F11": "U3 to U5 own frame handles, the outline and DOM focusability; U4 owns popup geometry. U1 returns logical focus effects only.",
 		"K1": "U5, U13 and U19 own shortcut routing, move/grab controls and keyboard settings; U1 accepts their semantic commands.",
 		"K2": "U5, U13 and U19 own shortcut routing, move/grab controls and keyboard settings; U1 accepts their semantic commands.",
@@ -176,7 +176,7 @@
 	"pendingEvidence": {
 		"M": "Capture-phase/native-dialog Escape wiring, editing-group DOM checks and screen-reader paths remain U4/U6 and A1/A2.",
 		"D": "U7 slices 02/04p test per-save history acknowledgements through the real controller, browser bridge and service, including runtime-to-durable correspondence and exact-byte conflict refusal. Owner 2026-10-14 deferred D16 session grouping until after the editor switch, U7 slice 04a; read-only service availability remains deferred. Native input and browser timing remain U6/U7/U9. A1/A2 supply AT evidence.",
-		"F": "U3 frame-bridge tests cover DOM target lookup, patch/swap focus, source caret and background focus preservation. Production attachment, geometry and review/multi-selection journeys remain U3/U4/U16/U17; AT remains A1/A2.",
+		"F": "Covered DOM target lookup, patch and swap focus, and source caret in the old editor's preview frame. That frame and its tests were deleted on 2026-12-22, so nothing is left to test.",
 		"A": "The controller/catalog is covered here. Shell-only live-region lint, delayed delivery, course-lang markup and speech remain U4 and A1/A2. No AT acceptance is claimed.",
 		"G": "Controller selection, guarded requests and review effects tested in U2. DOM gestures, outline attributes, service persistence, drag, visuals and AT remain U5/U16/R2 and A2."
 	}

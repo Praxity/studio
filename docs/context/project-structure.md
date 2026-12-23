@@ -27,7 +27,7 @@ The standalone CLI and local Read preview host.
 - `src/main/export/`: local export owners shared by CLI and server.
 - `src/renderer/themes/`: shared theme values still imported by CLI/export and tests.
 - `src/shared/`: service schemas, transport types, manifest types and path utilities.
-- `e2e/browser-editor/`: headless Read, review and inspection journeys.
+- `e2e/browser-editor/`: headless Read and review journeys.
 - `scripts/`: viewer prebuild, standalone CLI packaging and release verification.
 
 ## Core packages
@@ -60,9 +60,9 @@ Shared React block renderers and authoring projections.
 
 ### `packages/editor-core/`
 
-Accessibility checks, theme resolution and the editor session protocol. It has no editor interface.
+Accessibility checks, theme resolution and editing session state. It has no editor interface.
 
-- `src/session/`, `src/frame-bridge/` and `src/shortcuts/`: editing session state, inspection frame messages and shortcut names.
+- `src/session/` and `src/shortcuts/`: editing session state and shortcut names.
 - `src/lib/a11y/`: structural accessibility checker, rule metadata, and tests.
 - `src/lib/themes/`: design variants, tokens, and theme resolution.
 - `src/messages/`: English and French interface strings.

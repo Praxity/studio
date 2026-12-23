@@ -127,6 +127,22 @@ describe("legacy stemless hotspot", () => {
 		expect(doc.body.textContent).not.toMatch(/No question text|Question/);
 		expect(doc.querySelectorAll("button[disabled]")).toHaveLength(1);
 	});
+
+	it.each([
+		["", "2 regions. Select a region."],
+		[" correct", "2 regions. Select all that apply."],
+	])("names the image region for a second spot marked %j", (second, name) => {
+		const [block] = adaptGrammarPreviewBlocks(
+			readBlockSource(`::: hotspot Controls {scored}
+![Equipment controls](/assets/controls.png)
+- Valve {x=30 y=40 correct}
+- Gauge {x=60 y=50${second}}
+:::
+`).blocks,
+		);
+		const doc = new JSDOM(renderBlockHtml(block)).window.document;
+		expect(doc.querySelector(".praxity-hotspot-scroll")?.getAttribute("aria-label")).toBe(name);
+	});
 });
 
 describe("dialogue", () => {
@@ -1100,6 +1116,10 @@ describe("media blocks and the heading outline", () => {
 		expect(html).toContain('role="math"');
 		expect(html).toContain("katex");
 		const doc = new JSDOM(html).window.document;
+		const scroller = doc.querySelector(".praxity-math-block");
+		expect(scroller?.getAttribute("tabindex")).toBe("0");
+		expect(scroller?.getAttribute("role")).toBe("group");
+		expect(scroller?.getAttribute("aria-label")).toBe("Equation");
 		expect(doc.querySelectorAll("math")).toHaveLength(1);
 		expect(doc.querySelectorAll(".katex-html")).toHaveLength(0);
 		expect(html).not.toContain("$$");
