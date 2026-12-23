@@ -54,6 +54,10 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
 - The `standalone` and `runtime` hosts share one local implementation and save progress in the browser. Governed code: `packages/export-pipeline/template/src/hosts/local-host.ts`, `initializeLocalHost`.
 
+- Each `runtime` page carries `course.json`'s `version` in its deployment settings, so an answer from a page opened before a new version is installed names the wording the learner saw. Governed code: `packages/export-pipeline/src/build.ts`, `applyDeploymentTarget`.
+
+- The `runtime` host keeps unsent answers in memory and never in browser storage, because the next learner to sign in on a shared device would send them as their own. Answers still unsent when the page closes get one last attempt. Governed code: `packages/export-pipeline/template/src/hosts/runtime-answers.ts`, `sendRuntimeAnswers`.
+
 ## Consequences
 
 Preserve these constraints when changing the named owners. A replacement needs the same output, failure handling and platform coverage.

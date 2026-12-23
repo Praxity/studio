@@ -12,13 +12,15 @@ vi.mock("@praxity/shared-blocks/self-check-consumers", async (original) => ({
 	shouldAttachIslandAutomatically: () => false,
 }));
 
-it("saves the option IDs that course.json lists when a learner answers on a runtime page", async () => {
+it("saves and sends the option IDs that course.json lists when a learner answers on a runtime page", async () => {
 	Object.defineProperty(window, "matchMedia", {
 		configurable: true,
 		value: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
 	});
 	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-	const fetch = vi.fn();
+	const fetch = vi.fn(
+		async (_url: string, _init: RequestInit) => new Response(null, { status: 204 }),
+	);
 	vi.stubGlobal("fetch", fetch);
 	let next = 0;
 	const read = readLesson(
@@ -44,7 +46,7 @@ it("saves the option IDs that course.json lists when a learner answers on a runt
 		islandAssets: compilerIslandAssets,
 	}).replace(
 		"<!--praxity-deployment-head-->",
-		'<script id="praxity-deployment-config" type="application/json">{"format":"runtime"}</script>',
+		'<script id="praxity-deployment-config" type="application/json">{"format":"runtime","version":"version-1"}</script>',
 	);
 	document.documentElement.innerHTML = new DOMParser().parseFromString(
 		html,
@@ -83,6 +85,17 @@ it("saves the option IDs that course.json lists when a learner answers on a runt
 			.sort(),
 	);
 	expect(runtime.getBookmark()).toBe(page.id);
-	expect(fetch).not.toHaveBeenCalled();
+	expect(fetch).toHaveBeenCalledTimes(1);
+	const [url, init] = fetch.mock.calls[0];
+	expect([url, init.method, init.keepalive]).toEqual(["/api/course-events", "POST", true]);
+	expect(JSON.parse(init.body as string)).toEqual({
+		attemptId: expect.stringMatching(/^[0-9a-f-]{36}$/u),
+		kind: "choice-attempt",
+		contentVersion: "version-1",
+		questionId: question.id,
+		selectedOptionIds: [...saved.answer].sort(),
+		response: "selected",
+		age: expect.any(Number),
+	});
 	await act(async () => cleanup());
 });

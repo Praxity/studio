@@ -1401,6 +1401,7 @@ async function applyDeploymentTarget(
 	await fs.copy(hostRuntimePath, path.join(distDir, hostRuntimeFilename));
 	const deploymentConfig = {
 		format: target.format === "html" ? "standalone" : target.format,
+		...(target.format === "runtime" ? { version: artifact.manifest.revision } : {}),
 		...(target.format === "xapi"
 			? {
 					courseActivityId: declaredCourseActivityId(

@@ -193,7 +193,9 @@ The `runtime` format is for a host that signs learners in and serves the course
 itself. Its ZIP holds two things:
 
 - `site/` is the HTML export, with pages that load the `runtime` host script. It
-  names no server, customer or secret, and it sends nothing over the network.
+  names no server, customer or secret. When a learner checks a choice question,
+  the page sends the answer to `/api/course-events` on the address it came from,
+  as described below. Private choices and written answers are never sent.
   Like every HTML export, its pages contain the answers they check.
 - `course.json` holds the answer key. Keep it private: the host reads it when the
   course is installed and must never serve it.
@@ -215,6 +217,22 @@ has `id`, `title`, `language`, `pageIds` and `questions`. Each question has:
 sheets and every other question type are left out. The IDs match the ones a page
 saves with the learner's answer. A `runtime` export stops if two questions share an ID or if
 an ID has characters other than letters, digits, `-` and `_` or is longer than 128. It also stops if a question has more than 256 options or passages.
+
+Each checked choice question is one `POST /api/course-events` with a JSON body:
+
+| Field | Value |
+|---|---|
+| `attemptId` | A UUID that stays the same when the page sends the answer again. |
+| `kind` | `choice-attempt`. |
+| `contentVersion` | The `version` in `course.json`. |
+| `questionId` | The question's `id`. |
+| `selectedOptionIds` | The selected options' `id` values. Empty for "I don't know". |
+| `response` | `selected`, `dont-know` or `unanswered`. |
+| `age` | Milliseconds since the learner checked the answer. The page works it out again each time it sends. |
+
+The page sends an answer again after a lost connection, a 429 or a 5xx status, for as
+long as it stays open. Any other status is final. The host identifies the learner from
+its own sign-in and works out right or wrong from `course.json`.
 
 For HTML and `runtime` exports, set [`courseHomeUrl` in course.yaml](reference/course-manifest.md#lesson-order-and-navigation)
 to choose where the glossary's "Back to the course" link and the Pages and Guided
