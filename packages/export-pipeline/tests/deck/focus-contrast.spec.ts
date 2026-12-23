@@ -1,18 +1,15 @@
 import { createServer, type Server } from "node:http";
 import { expect, test } from "@playwright/test";
-import { readLesson as readBlockSource } from "@praxity/grammar";
+import { READING_PALETTES, readLesson as readBlockSource } from "@praxity/grammar";
 import { contrastRatio } from "@praxity/shared-blocks/color-math";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
 import AdmZip from "adm-zip";
-import {
-	THEME_PRESET_DEFAULTS,
-	type ThemePresetId,
-} from "../../../editor-core/src/lib/themes/theme-preset-defaults";
 import { type CourseExportInput, compileCourse, deployCourse } from "../../src/build";
 import { extractDesktopDesignFromFrontmatter } from "../../src/desktop-design";
 import { silentWav } from "../fixtures/silent-audio";
+import { type PresetId, presetDesign } from "../preset-design";
 
-const presets = Object.keys(THEME_PRESET_DEFAULTS) as ThemePresetId[];
+const presets = Object.keys(READING_PALETTES) as PresetId[];
 const files = new Map<string, Buffer>();
 let server: Server;
 let base: string;
@@ -47,8 +44,8 @@ test.beforeAll(async () => {
 					});
 					const input: CourseExportInput = {
 						...extractDesktopDesignFromFrontmatter({
-							design: { ...THEME_PRESET_DEFAULTS[palette], palette, colorMode: mode },
-						} as never),
+							design: presetDesign(palette, mode),
+						}),
 						id: `${palette}-${mode}-${presentation}`,
 						title: "Focus contrast",
 						sourceLocale: "en",

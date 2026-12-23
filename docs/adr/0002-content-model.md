@@ -44,7 +44,7 @@ Authored values, rendered HTML, answer keys and durable identities have differen
 
 ### `packages/content-model/src/inline-footnotes.ts`
 
-- `parseMaterialFootnote`: Recognize both `@source{...}`/`@sources` and legacy `@footer{...}`/`@footer.insert` forms for material advice. Do not use this recognizer to broaden learner parsing. `tokenizeInline` in `packages/grammar/src/v4/inline.ts` accepts `@source{...}` and `@sources`, while treating `@footer{...}` as unresolved. `parseInlineMarkdown` in `packages/content-model/src/inline-markdown.ts` recognizes legacy `@footer{...}` and `@footer.insert` for existing display fields. The recognizer is used by `checkChoiceRawHtmlFootnotes` in `packages/editor-core/src/lib/a11y/choice-raw-html-footnote-advice.ts`.
+- `parseMaterialFootnote`: Recognize both `@source{...}`/`@sources` and legacy `@footer{...}`/`@footer.insert` forms for material advice. Do not use this recognizer to broaden learner parsing. `tokenizeInline` in `packages/grammar/src/v4/inline.ts` accepts `@source{...}` and `@sources`, while treating `@footer{...}` as unresolved. `parseInlineMarkdown` in `packages/content-model/src/inline-markdown.ts` recognizes legacy `@footer{...}` and `@footer.insert` for existing display fields. The recognizer is used by `checkChoiceRawHtmlFootnotes` in `apps/cli/src/main/accessibility/choice-raw-html-footnote-advice.ts`.
 
 ### `packages/content-model/src/inline-icons.ts`
 

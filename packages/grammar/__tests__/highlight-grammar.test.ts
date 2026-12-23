@@ -21,7 +21,7 @@ const catalogs = Object.fromEntries(
 		locale,
 		JSON.parse(
 			readFileSync(
-				new URL(`../../editor-core/src/messages/${locale}.json`, import.meta.url),
+				new URL(`../../../apps/cli/src/shared/messages/${locale}.json`, import.meta.url),
 				"utf8",
 			),
 		),

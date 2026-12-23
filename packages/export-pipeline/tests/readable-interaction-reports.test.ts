@@ -305,7 +305,11 @@ describe("readable interaction reports from a rendered course", () => {
 				await answer("first");
 				expect(data.get("cmi.interactions.0.id")).toBe("first");
 				expect(JSON.parse(data.get("cmi.suspend_data") ?? "{}").interactions).toEqual([
-					expect.objectContaining({ id: "first", response: "first-answer", score: 100 }),
+					expect.objectContaining({
+						id: "first",
+						response: format === "scorm12" ? "" : "first-answer",
+						score: 100,
+					}),
 				]);
 				const reportFields = {
 					type: format === "scorm2004" ? "choice" : "performance",
@@ -339,8 +343,16 @@ describe("readable interaction reports from a rendered course", () => {
 					format === "scorm2004" ? "second_answer" : "second-answer",
 				);
 				expect(JSON.parse(data.get("cmi.suspend_data") ?? "{}").interactions).toEqual([
-					expect.objectContaining({ id: "first", response: "first-answer", score: 100 }),
-					expect.objectContaining({ id: "second", response: "second-answer", score: 100 }),
+					expect.objectContaining({
+						id: "first",
+						response: format === "scorm12" ? "" : "first-answer",
+						score: 100,
+					}),
+					expect.objectContaining({
+						id: "second",
+						response: format === "scorm12" ? "" : "second-answer",
+						score: 100,
+					}),
 				]);
 				expect(data.get(format === "scorm2004" ? "cmi.score.raw" : "cmi.core.score.raw")).toBe(
 					"100",
@@ -391,8 +403,8 @@ describe("readable interaction reports from a rendered course", () => {
 			expect(data.get("cmi.interactions.0.student_response")).toBe(expected);
 			expect(expected.length).toBeLessThanOrEqual(255);
 			expect(
-				parseScorm12SuspendData(data.get("cmi.suspend_data") ?? "{}")?.interactions[0].response,
-			).toBe(expected);
+				parseScorm12SuspendData(data.get("cmi.suspend_data") ?? "{}")?.interactions,
+			).toMatchObject([{ id: "poll", response: "" }]);
 		} finally {
 			dom.window.close();
 		}

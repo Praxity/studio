@@ -1,6 +1,6 @@
-import { readLesson } from "@praxity/grammar";
-import { DEFAULT_DESIGN_VARIANTS } from "../../../../editor-core/src/lib/themes/design-variant-defaults";
+import { getNavPreset, readLesson } from "@praxity/grammar";
 import type { DesktopExportInput } from "../../../src/build";
+import { presetDesign } from "../../preset-design";
 
 export const DESIGN_LAYOUT_CASES = [
 	...["compact", "comfortable", "spacious"].map((value) => ({ key: "density", value })),
@@ -105,7 +105,8 @@ Second sequence item.
 			frontmatter: {
 				title: "Bounded motion",
 				design: {
-					...DEFAULT_DESIGN_VARIANTS,
+					...presetDesign("ink", "light"),
+					...getNavPreset("sidebar"),
 					navArchetype: "scroll",
 					navScrollProgress: true,
 					navFloatingToc: true,

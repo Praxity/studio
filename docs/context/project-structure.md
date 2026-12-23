@@ -11,7 +11,6 @@ packages/
   content-identity/
   operations/
   shared-blocks/
-  editor-core/
   export-pipeline/
   review-share/
   format-renderers/
@@ -25,7 +24,9 @@ The standalone CLI and local Read preview host.
 
 - `src/main/`: CLI, rooted HTTP services, filesystem transactions, operations, identity, narration and export.
 - `src/main/export/`: local export owners shared by CLI and server.
+- `src/main/accessibility/`: structural accessibility checker, rule metadata, and tests.
 - `src/shared/`: service schemas, transport types, manifest types and path utilities.
+- `src/shared/messages/`: English and French interface strings.
 - `e2e/browser-editor/`: headless Read and review journeys.
 - `scripts/`: viewer prebuild, standalone CLI packaging and release verification.
 
@@ -55,15 +56,8 @@ Shared React block renderers and authoring projections.
 - `src/viewer/`: shared navigation components, page splitting, learner preferences, and viewer types.
 - `src/logic/`: variables, conditions, actions, persistence hooks, and mention resolution.
 - `src/i18n/`: viewer strings.
+- `src/themes/`: design tokens, reading palettes, section palettes and the colour maths behind them.
 - `src/asset-graph.ts`: shared asset traversal.
-
-### `packages/editor-core/`
-
-Accessibility checks, theme resolution and interface messages. It has no editor interface.
-
-- `src/lib/a11y/`: structural accessibility checker, rule metadata, and tests.
-- `src/lib/themes/`: design variants, tokens, and theme resolution.
-- `src/messages/`: English and French interface strings.
 
 ### `packages/export-pipeline/`
 

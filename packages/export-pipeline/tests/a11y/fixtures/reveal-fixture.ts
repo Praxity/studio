@@ -1,6 +1,5 @@
-import { readLesson } from "@praxity/grammar";
+import { type DesignVariants, readLesson } from "@praxity/grammar";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
-import { normalizeDesignVariants } from "../../../../editor-core/src/lib/themes/normalize-design-variants";
 import type { CourseExportInput } from "../../../src/build";
 import { extractDesktopDesignFromFrontmatter } from "../../../src/desktop-design";
 import { activityBugsFixture } from "./activity-bugs-fixture";
@@ -87,7 +86,7 @@ Describe what you heard.
 	});
 	return {
 		...extractDesktopDesignFromFrontmatter({
-			design: normalizeDesignVariants({ palette: "ink", colorMode: "auto" }),
+			design: { palette: "ink", colorMode: "auto" } as DesignVariants,
 		}),
 		id: "shared-reveals",
 		title: "Reveals",

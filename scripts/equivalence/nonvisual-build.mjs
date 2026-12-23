@@ -69,7 +69,7 @@ if (mode === "stages") {
 		"apps/cli/src/main/project-config.ts",
 		"resolveCompletionSettings",
 	);
-	const defaults = source("./packages/editor-core/src/types/project.ts").DEFAULT_PROJECT_CONFIG;
+	const defaults = source("./apps/cli/src/main/default-project-config.ts").DEFAULT_PROJECT_CONFIG;
 	if (typeof defaults?.export?.completionThreshold !== "number")
 		throw new Error("Missing DEFAULT_PROJECT_CONFIG.export.completionThreshold");
 	const completion = await resolveCompletion({
@@ -171,7 +171,7 @@ if (mode === "stages") {
 		...inputOptions,
 		format: mode,
 		exportAssetsDir: assets,
-		fallbackCompletionThreshold: source("./packages/editor-core/src/types/project.ts")
+		fallbackCompletionThreshold: source("./apps/cli/src/main/default-project-config.ts")
 			.DEFAULT_PROJECT_CONFIG.export.completionThreshold,
 		enforceAccessibility: true,
 		temporaryRoot: output,

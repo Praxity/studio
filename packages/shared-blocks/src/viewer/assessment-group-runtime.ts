@@ -1224,8 +1224,12 @@ function initAssessmentGroupLifetime(
 								if (!current()) return;
 								learnerRuntime(current)?.commit?.();
 								if (refuseEndedSession() || !current()) return;
-								const receipt = window.__praxityBlockState?.getSaveResult?.(group.id);
-								if (!hasScore)
+								const provider = window.__praxityBlockState;
+								const receipt = provider?.getSaveResult?.(group.id);
+								if (
+									!hasScore &&
+									!members.some(({ id }) => provider?.getSaveResult?.(id)?.status === "not-saved")
+								)
 									messages.push(
 										receipt?.status === "saved" && receipt.destination === "memory"
 											? getCourseReviewNotice(root.ownerDocument.documentElement.lang)

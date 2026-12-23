@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { VariableStore } from "../../shared-blocks/src/logic/variable-store";
 import { Scorm12Runtime } from "../src/scorm/api/scorm12";
 import { Scorm2004Runtime, type WindowLike } from "../src/scorm/api/scorm2004";
+import { noise } from "./fixtures/full-save";
 
 const definitions = [{ name: "label", dataType: "text" as const }];
 afterEach(() => vi.unstubAllGlobals());
@@ -36,17 +37,17 @@ it("keeps all SCORM 1.2 keys and propagates storage-full when a variable cannot 
 		const custom = JSON.stringify({
 			deck: { released: ["gate"] },
 			answers: { q: "saved answer" },
-			padding: "x".repeat(3400),
+			padding: noise.slice(0, 3400),
 		});
 		expect(runtime.setSuspendData(custom)).toBe(true);
 		const original = values["cmi.suspend_data"];
 		const store = new VariableStore(definitions, runtime);
 		writes.length = 0;
-		expect(store.set("label", "v".repeat(1000))).toBe(false);
+		expect(store.set("label", noise.slice(-1000))).toBe(false);
 		expect(values["cmi.suspend_data"]).toBe(original);
 		expect(runtime.getSuspendData()).toBe(custom);
 		expect(runtime.getVisitedPages()).toEqual(["p1"]);
-		expect(runtime.getInteractions()[0].response).toBe("saved answer");
+		expect(runtime.getInteractions()).toMatchObject([{ id: "q", correct: true, score: 100 }]);
 		expect(writes).toEqual([]);
 		expect(commit).not.toHaveBeenCalled();
 	} finally {

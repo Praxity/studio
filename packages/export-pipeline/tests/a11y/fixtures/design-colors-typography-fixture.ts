@@ -4,10 +4,8 @@ import {
 	readLesson,
 	serializeFrontmatter,
 } from "@praxity/grammar";
-import { DEFAULT_DESIGN_VARIANTS } from "../../../../editor-core/src/lib/themes/design-variant-defaults";
-import { findCompliantAccent } from "../../../../editor-core/src/lib/themes/oklch";
-import { THEME_PRESET_DEFAULTS } from "../../../../editor-core/src/lib/themes/theme-preset-defaults";
 import type { DesktopExportInput } from "../../../src/build";
+import { presetDesign } from "../../preset-design";
 
 export const DESIGN_COLORS = {
 	colorBackgroundLight: "#fff8ed",
@@ -28,10 +26,7 @@ export function designColorsTypographyFixtures(): Array<{
 	course: DesktopExportInput;
 }> {
 	const base = {
-		...DEFAULT_DESIGN_VARIANTS,
-		...THEME_PRESET_DEFAULTS.darkroom,
-		palette: "darkroom",
-		colorMode: "light",
+		...presetDesign("darkroom", "light"),
 		navArchetype: "sidebar",
 	} as DesignVariants;
 	const typography = createTypography("Atkinson Hyperlegible Next", "Lora");
@@ -43,8 +38,8 @@ export function designColorsTypographyFixtures(): Array<{
 		...DESIGN_COLORS,
 		accentHue: 290,
 		accentHueCustomized: true,
-		colorAccent: findCompliantAccent(290, DESIGN_COLORS.colorBackgroundLight),
-		colorButtonBackground: findCompliantAccent(290, DESIGN_COLORS.colorBackgroundLight),
+		colorAccent: "#6047b0",
+		colorButtonBackground: "#6047b0",
 		typography,
 		headingSize: 3.2,
 		lineHeight: 2,

@@ -1,10 +1,4 @@
-import { DEFAULT_DESIGN_VARIANTS } from "@praxity/editor-core/lib/themes/design-variant-defaults.ts";
-import { normalizeDesignVariants } from "@praxity/editor-core/lib/themes/normalize-design-variants.ts";
-import {
-	THEME_PRESET_DEFAULTS,
-	type ThemePresetId,
-} from "@praxity/editor-core/lib/themes/theme-preset-defaults.ts";
-import type { DesignVariants } from "@praxity/grammar";
+import { type DesignVariants, READING_PALETTES } from "@praxity/grammar";
 import { describe, expect, it } from "vitest";
 import { extractDesktopDesignFromFrontmatter } from "../../../packages/export-pipeline/src/desktop-design.ts";
 import { generateCourseCss } from "../../../packages/export-pipeline/src/html-gen.ts";
@@ -57,6 +51,8 @@ const CASES: Array<{ name: string; overrides: Record<string, unknown> }> = [
 		name: "legacy aliases",
 		overrides: {
 			colorBackground: "#f5f1e8",
+			colorBackgroundLight: "#f5f1e8",
+			colorBackgroundDark: "#111827",
 			blockSpacing: "large",
 			dividerStyle: "decorative",
 			sectionTransition: "wave",
@@ -64,29 +60,12 @@ const CASES: Array<{ name: string; overrides: Record<string, unknown> }> = [
 	},
 ];
 
-const MATRIX = Object.entries(THEME_PRESET_DEFAULTS).flatMap(([preset, defaults]) =>
+const MATRIX = Object.keys(READING_PALETTES).flatMap((palette) =>
 	CASES.map(({ name, overrides }) => ({
-		name: `${preset}/${name}`,
-		preset: preset as ThemePresetId,
-		defaults,
-		overrides,
+		name: `${palette}/${name}`,
+		design: { palette, ...overrides },
 	})),
 );
-
-function normalized(
-	preset: ThemePresetId,
-	defaults: object,
-	overrides: Record<string, unknown>,
-	colorMode: "light" | "dark" | "auto",
-) {
-	return normalizeDesignVariants({
-		...DEFAULT_DESIGN_VARIANTS,
-		...defaults,
-		palette: preset,
-		...overrides,
-		colorMode,
-	});
-}
 
 function renderAutoTheme(cssVars: Record<string, string>, darkCssVars: Record<string, string>) {
 	return generateCourseCss({ colorMode: "auto", cssVars, darkCssVars });
@@ -101,31 +80,29 @@ function darkTokenBlock(css: string): string {
 }
 
 describe("exported auto colour mode", () => {
-	it.each(MATRIX)(
-		"$name emits the explicit dark tokens in its dark block",
-		({ preset, defaults, overrides }) => {
-			const design = normalized(preset, defaults, overrides, "auto");
-			const exported = extractDesktopDesignFromFrontmatter({ design: design as never });
-			const explicitDark = extractDesktopDesignFromFrontmatter({
-				design: { ...design, colorMode: "dark" } as DesignVariants,
-			});
-			expect(exported.darkCssVars).toEqual(explicitDark.cssVars);
+	it.each(MATRIX)("$name emits the explicit dark tokens in its dark block", ({ design }) => {
+		const exported = extractDesktopDesignFromFrontmatter({
+			design: { ...design, colorMode: "auto" } as DesignVariants,
+		});
+		const explicitDark = extractDesktopDesignFromFrontmatter({
+			design: { ...design, colorMode: "dark" } as DesignVariants,
+		});
+		expect(exported.darkCssVars).toEqual(explicitDark.cssVars);
 
-			const css = renderAutoTheme(exported.cssVars ?? {}, exported.darkCssVars ?? {});
-			const darkBlock = darkTokenBlock(css);
-			const emittedKeys = new Set([...darkBlock.matchAll(/(--[\w-]+):/g)].map((match) => match[1]));
-			expect(emittedKeys).toEqual(new Set(Object.keys(explicitDark.cssVars ?? {})));
-			for (const [key, value] of Object.entries(explicitDark.cssVars ?? {})) {
-				expect(darkBlock).toContain(`${key}: ${value};`);
-			}
-			expect(css).toContain(":root, :root[data-mantine-color-scheme]");
-		},
-	);
+		const css = renderAutoTheme(exported.cssVars ?? {}, exported.darkCssVars ?? {});
+		const darkBlock = darkTokenBlock(css);
+		const emittedKeys = new Set([...darkBlock.matchAll(/(--[\w-]+):/g)].map((match) => match[1]));
+		expect(emittedKeys).toEqual(new Set(Object.keys(explicitDark.cssVars ?? {})));
+		for (const [key, value] of Object.entries(explicitDark.cssVars ?? {})) {
+			expect(darkBlock).toContain(`${key}: ${value};`);
+		}
+		expect(css).toContain(":root, :root[data-mantine-color-scheme]");
+	});
 
 	it.each(["light", "dark"] as const)("a fixed %s mode exports no dark block", (mode) => {
-		for (const { preset, defaults, overrides } of MATRIX) {
+		for (const { design } of MATRIX) {
 			const exported = extractDesktopDesignFromFrontmatter({
-				design: normalized(preset, defaults, overrides, mode) as never,
+				design: { ...design, colorMode: mode } as DesignVariants,
 			});
 			expect(exported.darkCssVars).toBeUndefined();
 		}

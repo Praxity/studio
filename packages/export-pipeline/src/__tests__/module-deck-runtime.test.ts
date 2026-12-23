@@ -14,6 +14,7 @@ import { mountDeckNarration } from "../../template/src/islands/deck-narration";
 import { initDeck } from "../../template/src/islands/island-deck";
 import { renderIsland } from "../../template/src/islands/utils";
 import { exhaustedGateState, gateQuestion, gateSignature } from "../../tests/fixtures/choice-gate";
+import { fullStore } from "../../tests/fixtures/full-save";
 import {
 	exerciseHighlightPrivacy,
 	highlightPrivacyChoice,
@@ -982,26 +983,7 @@ it.each([false, true])(
 			script.textContent = JSON.stringify(value);
 			document.body.append(script);
 		}
-		const original = unreadable
-			? "damaged saved bytes"
-			: JSON.stringify({
-					visitedPages: [],
-					interactions: [],
-					custom: JSON.stringify({
-						blockState: {
-							essay: {
-								version: 1,
-								kind: "assessment",
-								assessmentType: "textResponse",
-								answer: "x".repeat(3650),
-								checked: true,
-								completed: true,
-								interacted: true,
-								attemptCount: 1,
-							},
-						},
-					}),
-				});
+		const original = unreadable ? "damaged saved bytes" : fullStore([], "essay", 4090);
 		const values = new Map([["cmi.suspend_data", original]]);
 		Object.assign(window, {
 			API: {

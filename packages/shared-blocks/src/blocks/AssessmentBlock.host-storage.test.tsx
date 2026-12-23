@@ -11,6 +11,7 @@ import type {} from "../../../export-pipeline/template/src/hosts/privacy-bootstr
 import { createPrivateBlockStateRuntime } from "../../../export-pipeline/template/src/hosts/private-block-state";
 import type {} from "../../../export-pipeline/template/src/islands/self-check-implementation";
 import type {} from "../../../export-pipeline/template/src/self-check-document";
+import { noise } from "../../../export-pipeline/tests/fixtures/full-save";
 import { LocaleContext } from "../i18n/locale-context";
 import type { AssessmentBlockData } from "../types";
 import { PreviewAssessmentBlock } from "./AssessmentBlock";
@@ -152,6 +153,7 @@ it.each(
 				).toBe(true);
 		} finally {
 			cleanup();
+			vi.restoreAllMocks();
 			document.removeEventListener("praxity:assessment-response", report);
 			delete window.__praxityBlockState;
 			vi.unstubAllGlobals();
@@ -329,3 +331,143 @@ it.each(
 		}
 	},
 );
+
+it.each(
+	(["en", "fr"] as const).flatMap((locale) => [
+		{ locale, assessmentType: "textResponse" as const, outcome: "shortens" },
+		{ locale, assessmentType: "textResponse" as const, outcome: "submits unchanged" },
+		{ locale, assessmentType: "fillBlank" as const, outcome: "submits" },
+	]),
+)(
+	"tells the learner when a $assessmentType answer no longer fits and the learner $outcome, in $locale",
+	({ locale, assessmentType, outcome }) => {
+		const values: Record<string, string> = {};
+		Object.assign(window, {
+			API: {
+				LMSInitialize: () => "true",
+				LMSFinish: () => "true",
+				LMSCommit: () => "true",
+				LMSGetLastError: () => "0",
+				LMSGetValue: (key: string) => values[key] ?? "",
+				LMSSetValue: (key: string, value: string) => {
+					values[key] = value;
+					return "true";
+				},
+			},
+		});
+		const question: AssessmentBlockData = {
+			assessmentType,
+			gradingMode: "none",
+			attempts: 1,
+			feedback: {},
+			stem: [{ id: "stem", type: "text", data: { content: "Describe the hazard" } }],
+			response:
+				assessmentType === "textResponse"
+					? { type: "textResponse", inputType: "short" }
+					: {
+							type: "fillBlank",
+							style: "inline-inputs",
+							template: "The hazard is {{blank:one}}.",
+							blanks: [{ id: "one", answer: "" }],
+						},
+		};
+		const runtime = new Scorm12Runtime("course");
+		runtime.initialize();
+		const provider = createPrivateBlockStateRuntime(
+			runtime,
+			{ courseId: "course", strings: {} } as CourseHostConfig,
+			window,
+		);
+		window.__praxityBlockState = provider;
+		const report = (event: Event) => {
+			const { blockId, responseText } = (event as CustomEvent).detail;
+			try {
+				runtime.trackInteraction(blockId, responseText);
+			} catch (error) {
+				expect(String(error)).toContain("ESCORM12STORAGE");
+			}
+		};
+		document.addEventListener("praxity:assessment-response", report);
+		const notice =
+			locale === "en"
+				? "This answer could not be saved. Your previously saved progress is kept."
+				: "Cette réponse n’a pas pu être enregistrée. Votre progression enregistrée précédemment est conservée.";
+		try {
+			render(
+				<MantineProvider>
+					<LocaleContext.Provider value={locale}>
+						<PreviewAssessmentBlock blockId="open" data={question} />
+					</LocaleContext.Provider>
+				</MantineProvider>,
+			);
+			const type = (value: string) =>
+				fireEvent.change(screen.getByRole("textbox"), { target: { value } });
+			type("Wet floor");
+			const status = screen.getByRole("status");
+			expect(status).toBeEmptyDOMElement();
+			const saved = provider.get("open");
+			let length = 4000;
+			type(noise.slice(0, length));
+			expect(status).toHaveTextContent(notice);
+			expect(provider.get("open")).toEqual(saved);
+			while (status.textContent) type(noise.slice(0, --length));
+			expect(length).toBeGreaterThan(3500);
+			const submit = () =>
+				fireEvent.click(document.querySelector("[data-assessment-submit]") as HTMLElement);
+			submit();
+			expect(screen.getByText(notice)).toBeVisible();
+			expect(runtime.getInteractions()).toEqual([]);
+			if (assessmentType !== "textResponse") return;
+			expect(screen.getByRole("textbox")).toBeEnabled();
+			expect(document.querySelector('[data-completed="true"]')).toBeNull();
+			if (outcome === "shortens") {
+				type(noise.slice(0, 3000));
+				submit();
+				expect(screen.queryByText(notice)).toBeNull();
+				expect(runtime.getInteractions()).toHaveLength(1);
+				expect(provider.get("open")).toMatchObject({
+					checked: true,
+					completed: true,
+					answer: noise.slice(0, 3000),
+				});
+			} else {
+				submit();
+				expect(screen.getByRole("textbox")).toBeEnabled();
+				expect(document.querySelector('[data-completed="true"]')).toBeNull();
+				const refusedAt = performance.now();
+				vi.spyOn(performance, "now").mockReturnValue(refusedAt + 1000);
+				submit();
+				expect(screen.getByText(notice)).toBeVisible();
+				expect(runtime.getInteractions()).toEqual([]);
+			}
+			expect(document.querySelector('[data-completed="true"]')).not.toBeNull();
+		} finally {
+			cleanup();
+			vi.restoreAllMocks();
+			document.removeEventListener("praxity:assessment-response", report);
+			delete window.__praxityBlockState;
+			delete (window as Window & { API?: unknown }).API;
+		}
+	},
+);
+
+it("leaves a private choice's failed save to its own notice", () => {
+	window.__praxityBlockState = {
+		get: () => undefined,
+		set: () => {},
+		stageSubmission: () => {},
+		getSaveResult: () => ({ status: "not-saved", code: "runtime-write-failed" }),
+	} as unknown as NonNullable<Window["__praxityBlockState"]>;
+	try {
+		render(
+			<MantineProvider>
+				<PreviewAssessmentBlock blockId="private" data={{ ...data, private: true }} />
+			</MantineProvider>,
+		);
+		expect(screen.getAllByRole("radio")).toHaveLength(2);
+		expect(screen.queryByText(/could not be saved/)).toBeNull();
+	} finally {
+		cleanup();
+		delete window.__praxityBlockState;
+	}
+});

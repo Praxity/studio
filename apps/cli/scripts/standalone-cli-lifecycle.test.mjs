@@ -56,7 +56,7 @@ export default (await import(${JSON.stringify(pathToFileURL(runtimeRequire.resol
 		const checkerSource = path.join(root, "checker.ts");
 		await writeFile(
 			checkerSource,
-			`import { checkCourseAccessibility } from ${JSON.stringify(path.join(checkout, "packages/editor-core/src/lib/a11y/checker.ts"))};
+			`import { checkCourseAccessibility } from ${JSON.stringify(path.join(checkout, "apps/cli/src/main/accessibility/checker.ts"))};
 const report = checkCourseAccessibility([{ id: 'page', title: 'Question', blocks: [{ id: 'choice', type: 'assessment', data: { response: { type: 'choice', options: [{ label: '<em>Yes</em> @source{N}' }] } } }] }]);
 process.stdout.write('advice=' + report.issues.filter(issue => issue.rule === 'choice-raw-html-footnote').length + '\\n');
 `,

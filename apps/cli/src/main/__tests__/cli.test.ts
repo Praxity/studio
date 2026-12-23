@@ -161,64 +161,79 @@ describe("Praxity CLI", () => {
 		);
 	});
 
-	it.each([0, 1])(
-		"warns for a long SCORM 1.2 course with %i reporting self-checks",
-		async (reportingSelfCheckCount) => {
-			const root = await mkdtemp(path.join(os.tmpdir(), "praxity-cli-"));
-			tempDirs.push(root);
-			const projectDir = path.join(root, "course");
-			await mkdir(projectDir);
-			const scorm12Storage = {
-				atRisk: true,
-				estimatedLength: 11548,
+	it.each([
+		[
+			"pages",
+			250,
+			"The largest share of that storage records which of the 250 pages a learner has visited.",
+		],
+		[
+			"writtenAnswers",
+			1,
+			"The largest share of that storage holds the learner's answers to 1 written question.",
+		],
+		[
+			"selfChecks",
+			2,
+			"The largest share of that storage holds the learner's answers to 2 self-checks. You can store self-check answers on the learner's device only.",
+		],
+		[
+			"questions",
+			40,
+			"The largest share of that storage holds the learner's results and answers for 40 questions.",
+		],
+	])("warns that %s can fill SCORM 1.2 progress storage", async (kind, count, advice) => {
+		const root = await mkdtemp(path.join(os.tmpdir(), "praxity-cli-"));
+		tempDirs.push(root);
+		const projectDir = path.join(root, "course");
+		await mkdir(projectDir);
+		const scorm12Storage = {
+			atRisk: true,
+			estimatedLength: 11548,
+			limit: 4096,
+			largest: { kind, count },
+		};
+		mocks.exportProject.mockResolvedValue({
+			zip: Buffer.from("zip"),
+			title: "Course",
+			pageCount: 250,
+			blockCount: 250,
+			criticalAccessibilityIssues: [],
+			scorm12Storage,
+		});
+
+		const execution = await runPraxityCli(
+			["export", projectDir, "--format", "scorm-1.2", "--output", path.join(root, "course.zip")],
+			runtime,
+		);
+
+		expect(execution.exitCode).toBe(0);
+		expect(JSON.parse(execution.stdout)).toEqual(
+			expect.objectContaining({ ok: true, format: "scorm-1.2", scorm12Storage }),
+		);
+		expect(execution.stderr).toBe(
+			`Warning: a learner who completes this course may need about 11548 characters of SCORM 1.2 progress storage, even compressed. SCORM 1.2 allows 4096. ${advice} When the storage is full, long answers may no longer save. Export to SCORM 2004 if your LMS supports it.\n`,
+		);
+
+		mocks.exportProject.mockResolvedValue({
+			zip: Buffer.from("zip"),
+			title: "Course",
+			pageCount: 3,
+			blockCount: 3,
+			criticalAccessibilityIssues: [],
+			scorm12Storage: {
+				atRisk: false,
+				estimatedLength: 700,
 				limit: 4096,
-				reportingSelfCheckCount,
-			};
-			mocks.exportProject.mockResolvedValue({
-				zip: Buffer.from("zip"),
-				title: "Course",
-				pageCount: 250,
-				blockCount: 250,
-				criticalAccessibilityIssues: [],
-				scorm12Storage,
-			});
-
-			const execution = await runPraxityCli(
-				["export", projectDir, "--format", "scorm-1.2", "--output", path.join(root, "course.zip")],
-				runtime,
-			);
-
-			expect(execution.exitCode).toBe(0);
-			expect(JSON.parse(execution.stdout)).toEqual(
-				expect.objectContaining({ ok: true, format: "scorm-1.2", scorm12Storage }),
-			);
-			expect(execution.stderr).toBe(
-				reportingSelfCheckCount > 0
-					? "Warning: a full attempt needs about 11548 characters of SCORM 1.2 progress storage, which holds 4096. Progress and answer text may exceed SCORM 1.2's storage limit. Export to SCORM 2004 if your LMS supports it, or use device-only mode for self-check answers.\n"
-					: "Warning: a full attempt needs about 11548 characters of SCORM 1.2 progress storage, which holds 4096. This course may be too long for SCORM 1.2. Progress may stop saving partway through. Export to SCORM 2004 if your LMS supports it.\n",
-			);
-
-			mocks.exportProject.mockResolvedValue({
-				zip: Buffer.from("zip"),
-				title: "Course",
-				pageCount: 3,
-				blockCount: 3,
-				criticalAccessibilityIssues: [],
-				scorm12Storage: {
-					atRisk: false,
-					estimatedLength: 700,
-					limit: 4096,
-					reportingSelfCheckCount: 0,
-				},
-			});
-			const fits = await runPraxityCli(
-				["export", projectDir, "--format", "scorm-1.2", "--output", path.join(root, "course.zip")],
-				runtime,
-			);
-			expect(fits.exitCode).toBe(0);
-			expect(fits.stderr).toBe("");
-		},
-	);
+			},
+		});
+		const fits = await runPraxityCli(
+			["export", projectDir, "--format", "scorm-1.2", "--output", path.join(root, "course.zip")],
+			runtime,
+		);
+		expect(fits.exitCode).toBe(0);
+		expect(fits.stderr).toBe("");
+	});
 
 	it("returns structured accessibility failures in strict mode", async () => {
 		const root = await mkdtemp(path.join(os.tmpdir(), "praxity-cli-"));

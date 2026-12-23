@@ -185,7 +185,16 @@ it("localizes help without losing command syntax", async () => {
 	expect(result.stdout).toContain("Afficher cette aide");
 	expect(result.stdout).toContain("studio démarre un serveur local");
 });
-it.each(["output", "write", "accessibility", "warning", "storageAnswers", "storageCourse"])(
+const storageAdvice: Record<string, string> = {
+	pages: "La plus grande part de cet espace sert à noter lesquelles des 2 pages ont été visitées.",
+	writtenAnswers:
+		"La plus grande part de cet espace sert à conserver les réponses à 2 questions à réponse écrite.",
+	selfChecks:
+		"La plus grande part de cet espace sert à conserver les réponses à 2 autoévaluations. Vous pouvez choisir le stockage sur l’appareil uniquement pour les réponses d’autoévaluation.",
+	questions:
+		"La plus grande part de cet espace sert à conserver les résultats et les réponses de 2 questions.",
+};
+it.each(["output", "write", "accessibility", "warning", ...Object.keys(storageAdvice)])(
 	"localizes export advice: %s",
 	async (kind) => {
 		const f = await fixture();
@@ -195,13 +204,13 @@ it.each(["output", "write", "accessibility", "warning", "storageAnswers", "stora
 			zip: Buffer.from("zip"),
 			pageCount: 1,
 			criticalAccessibilityIssues: kind === "warning" ? [{}] : [],
-			...(kind.startsWith("storage")
+			...(kind in storageAdvice
 				? {
 						scorm12Storage: {
 							atRisk: true,
 							estimatedLength: 5000,
 							limit: 4096,
-							reportingSelfCheckCount: kind === "storageAnswers" ? 1 : 0,
+							largest: { kind, count: 2 },
 						},
 					}
 				: {}),
@@ -250,16 +259,7 @@ it.each(["output", "write", "accessibility", "warning", "storageAnswers", "stora
 			);
 		else {
 			expect(result.stderr).toContain(
-				"Attention : une tentative complète exige environ 5000 caractères",
-			);
-			if (kind === "storageAnswers")
-				expect(result.stderr).toContain(
-					"ou choisissez le stockage sur l’appareil uniquement pour les réponses d’autoévaluation.",
-				);
-			expect(result.stderr).toContain(
-				kind === "storageAnswers"
-					? "La progression et le texte des réponses"
-					: "Ce cours est peut-être trop long",
+				`pourrait occuper environ 5000 caractères en SCORM 1.2, même compressée. SCORM 1.2 en permet 4096. ${storageAdvice[kind]} Une fois l’espace rempli`,
 			);
 		}
 	},

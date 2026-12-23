@@ -49,6 +49,7 @@ export function decodeCoreCourseConfig(
 			? { blockStatePolicy: value.blockStatePolicy as CourseHostConfig["blockStatePolicy"] }
 			: {}),
 		...(value.deck === true ? { deck: true } : {}),
+		...(isStringArray(value.deckGateIds) ? { deckGateIds: value.deckGateIds } : {}),
 		...(value.deferVisits === true ? { deferVisits: true } : {}),
 		courseId: value.courseId,
 		pageId: value.pageId,
@@ -67,6 +68,13 @@ export function decodeCoreCourseConfig(
 			: { requiredAssessmentIds: value.requiredAssessmentIds as string[] }),
 		...(typeof value.passMark === "number" && isStringArray(value.scoredAssessmentIds)
 			? { passMark: value.passMark, scoredAssessmentIds: value.scoredAssessmentIds }
+			: {}),
+		...(isStringArray(value.requiredResultIds)
+			? { requiredResultIds: value.requiredResultIds }
+			: {}),
+		...(isStringArray(value.countedRuleKeys) ? { countedRuleKeys: value.countedRuleKeys } : {}),
+		...(isStringArray(value.boundedVariableNames)
+			? { boundedVariableNames: value.boundedVariableNames }
 			: {}),
 		pageRole,
 		strings: value.strings,

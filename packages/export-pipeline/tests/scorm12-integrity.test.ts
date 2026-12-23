@@ -2,12 +2,10 @@ import { crc32, inflateSync } from "node:zlib";
 import { JSDOM } from "jsdom";
 import { afterEach, expect, it, vi } from "vitest";
 import { Scorm12Runtime } from "../src/scorm/api/scorm12";
-import {
-	parseScorm12SuspendData,
-	serializeScorm12SuspendData,
-} from "../src/scorm/scorm12-suspend-data";
+import { parseScorm12SuspendData } from "../src/scorm/scorm12-suspend-data";
 import type { CourseHostConfig } from "../template/src/hosts/course-host";
 import { createPrivateBlockStateRuntime } from "../template/src/hosts/private-block-state";
+import { zlibSave } from "./fixtures/scorm12-zlib-save";
 
 const saved = {
 	version: 1,
@@ -29,7 +27,7 @@ const state = {
 	custom: JSON.stringify({ blockState: { q: saved }, padding: "repeat".repeat(1000) }),
 };
 function damaged(byte: number, bit: number) {
-	const env = JSON.parse(serializeScorm12SuspendData(state));
+	const env = JSON.parse(zlibSave(state));
 	const compressed = Buffer.from(env.data, "base64");
 	compressed[byte] ^= 1 << bit;
 	return { compressed, wire: JSON.stringify({ ...env, data: compressed.toString("base64") }) };
@@ -45,7 +43,7 @@ it.each([
 	[
 		"Base64 padding",
 		() => {
-			const wire = serializeScorm12SuspendData(paddedAttempt());
+			const wire = zlibSave(paddedAttempt());
 			return `${wire.slice(0, 3866)}7${wire.slice(3867)}`;
 		},
 	],
@@ -138,7 +136,7 @@ it("refuses an LMS write at exactly 4096 without losing prior draft or row and r
 		const candidate = {
 			visitedPages: [],
 			interactions: [
-				{ id: "q", response: "Stop", correct: true, score: 100, timestamp: 1800000000000 },
+				{ id: "q", response: "", correct: true, score: 100, timestamp: 1800000000000 },
 			],
 			custom: JSON.stringify({ blockState: { q: saved }, padding: "" }),
 		};
@@ -216,7 +214,7 @@ function seededAttempt() {
 }
 it("rejects the seeded one-bit collision that changes question 22 despite a valid Adler-32", () => {
 	const data = seededAttempt();
-	const envelope = JSON.parse(serializeScorm12SuspendData(data));
+	const envelope = JSON.parse(zlibSave(data));
 	const compressed = Buffer.from(envelope.data, "base64");
 	compressed[1418] ^= 1 << 1;
 	const decoded = JSON.parse(inflateSync(compressed).toString());
@@ -236,7 +234,7 @@ it("rejects the seeded one-bit collision that changes question 22 despite a vali
 });
 it("rejects every single-bit flip of a representative 30-question compressed stream", () => {
 	const data = seededAttempt();
-	const envelope = JSON.parse(serializeScorm12SuspendData(data));
+	const envelope = JSON.parse(zlibSave(data));
 	const compressed = Buffer.from(envelope.data, "base64");
 	expect(parseScorm12SuspendData(JSON.stringify(envelope))).toEqual(data);
 	const accepted = [];
@@ -259,7 +257,7 @@ function paddedAttempt() {
 }
 
 it("rejects the stored Base64 padding bit at character 3866, bit 6", () => {
-	const wire = serializeScorm12SuspendData(paddedAttempt());
+	const wire = zlibSave(paddedAttempt());
 	expect(wire.length).toBe(3871);
 	expect(wire[3866]).toBe("w");
 	const damaged = `${wire.slice(0, 3866)}7${wire.slice(3867)}`;
@@ -272,7 +270,7 @@ it("rejects the stored Base64 padding bit at character 3866, bit 6", () => {
 
 it("rejects every single-bit flip of the whole stored envelope, including Base64 padding", () => {
 	const data = paddedAttempt();
-	const wire = serializeScorm12SuspendData(data);
+	const wire = zlibSave(data);
 	expect(parseScorm12SuspendData(wire)).toEqual(data);
 	const accepted = [];
 	for (let character = 0; character < wire.length; character++)
