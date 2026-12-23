@@ -1,5 +1,7 @@
 import { JSDOM, VirtualConsole } from "jsdom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { enhanceHighlight } from "../src/patterns/highlight/enhance";
+import { renderHighlight } from "../src/patterns/highlight/render";
 import { followPageLearner } from "../template/src/hosts/page-learner";
 import { sendRuntimeAnswers } from "../template/src/hosts/runtime-answers";
 
@@ -66,13 +68,25 @@ function openPage(learner = "robin", { signedInFor = HOUR, lang = "en", store = 
 			win.document.dispatchEvent(event);
 			return settle();
 		},
-		highlight(blockId: string, selectedOptionIds: string[]) {
-			win.document.dispatchEvent(
-				new win.CustomEvent("praxity:highlight-checked", {
-					detail: { blockId, selectedOptionIds },
-				}),
+		highlight(blockId: string) {
+			vi.stubGlobal("CustomEvent", win.CustomEvent);
+			const passages = ["a", "b", "c"].map((id) => ({
+				id,
+				text: `Passage ${id}`,
+				key: id !== "b",
+			}));
+			const block = win.document.createElement("div");
+			block.dataset.blockId = blockId;
+			block.innerHTML = renderHighlight(
+				{ mode: "key", title: "Pause", paragraphs: [passages] },
+				{ prefix: "hl", lang, headingLevel: 2 },
 			);
-			return settle();
+			win.document.body.append(block);
+			enhanceHighlight(block.querySelector("[data-highlight]") as HTMLElement);
+			return (name: string) => {
+				block.querySelector<HTMLElement>(`[data-highlight-${name}]`)?.click();
+				return settle();
+			};
 		},
 		fire(name: string, target: EventTarget = win) {
 			target.dispatchEvent(new win.Event(name));
@@ -127,8 +141,9 @@ it.each([
 
 it("sends the passages marked in a highlight, and starts again after Start over", async () => {
 	const page = openPage();
-	await page.highlight("passage-question", ["a", "c"]);
-	await page.highlight("passage-question", ["b"]);
+	const select = page.highlight("passage-question");
+	for (const name of ["check", "chunk=c", "chunk=a", "check", "restart", "chunk=b", "check"])
+		await select(name);
 	const answer = (selectedOptionIds: string[]) => ({
 		learner: "robin",
 		body: {

@@ -120,7 +120,12 @@ it.each([
 	document.head.insertAdjacentHTML("beforeend", '<meta name="praxity-learner" content="robin-0">');
 	const served = fixture(content, "served", lang);
 	attach(served);
-	expect(node(served, "memory-notice").textContent).toBe(sent);
+	const notice = node(served, "memory-notice"),
+		check = node(served, "check");
+	expect(notice.textContent).toBe(sent);
+	expect(check.getAttribute("aria-describedby")).toBe(notice.id);
+	expect(notice.compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	expect(node(unserved, "check").hasAttribute("aria-describedby")).toBe(false);
 	document.head.querySelector('meta[name="praxity-learner"]')?.remove();
 });
 

@@ -193,9 +193,9 @@ The `runtime` format is for a host that signs learners in and serves the course
 itself. Its ZIP holds two things:
 
 - `site/` is the HTML export, with pages that load the `runtime` host script. It
-  names no server, customer or secret. When a learner checks a choice question,
-  the page sends the answer to `/api/course-events` on the address it came from,
-  as described below. Private choices and written answers are never sent.
+  names no server, customer or secret. When a learner checks a choice question
+  or a highlight, the page sends the answer to `/api/course-events` on the address it
+  came from, as described below. Private choices and written answers are never sent.
   Like every HTML export, its pages contain the answers they check.
 - `course.json` holds the answer key. Keep it private: the host reads it when the
   course is installed and must never serve it.
@@ -230,7 +230,7 @@ progress and answers in the browser under that name, so two people who share a
 computer each find their own. Serve these pages with `Cache-Control: no-store`.
 A page without the tag saves on the device like an HTML export and sends nothing.
 
-Each checked choice question is one `POST /api/course-events` with the learner's name
+Each checked choice question or highlight is one `POST /api/course-events` with the learner's name
 in a `Praxity-Learner` header and a JSON body:
 
 | Field | Value |
@@ -239,9 +239,9 @@ in a `Praxity-Learner` header and a JSON body:
 | `kind` | `choice-attempt`. |
 | `contentVersion` | The `version` in `course.json`. |
 | `questionId` | The question's `id`. |
-| `selectedOptionIds` | The selected options' `id` values. Empty for "I don't know". |
+| `selectedOptionIds` | The `id` values of the selected options or marked passages. Empty for "I don't know". |
 | `response` | `selected` or `dont-know`. |
-| `try` | 1 for the learner's first answer to the question, 2 for the next. It returns to 1 after the learner restarts the question. |
+| `try` | 1 for the learner's first answer to the question, 2 for the next. It returns to 1 after the learner restarts the question. Always 1 for a highlight, which shows its answers on the first Check. |
 | `age` | Milliseconds since the learner checked the answer. The page works it out again each time it sends. |
 
 The host identifies the learner from its own sign-in and works out right or wrong from
@@ -1057,7 +1057,7 @@ Practice-only refusals, including write-distractors tracking or gating, return
 
 `write-distractors` exports as optional, device-private practice. Native PDF creates a prompt-only workbook; `--include-answer-sheet` adds the author answers and labelled options. Course logic, required/gated containers, assessment groups and unsupported settings remain refused.
 
-`highlight` publishes with limited support as optional, memory-only practice in HTML, SCORM 1.2/2004 and xAPI. It reports no marks, results, scores or completion. The CLI exports `html`, `scorm-1.2` and `scorm-2004`; xAPI uses the deployment API. Browser Print / Save as PDF prints the authored passage and complete Answer. `--format pdf` refuses before producing output, including `--include-answer-sheet` and hidden or nested highlight blocks. The CLI JSON preserves `error.code: "highlight-native-pdf-unsupported"` with exit status `1`. Course logic references to highlight, required/gated ancestors and assessment groups remain refused. Block narration and canvas text editing are unavailable.
+`highlight` publishes with limited support as optional, memory-only practice in HTML, SCORM 1.2/2004 and xAPI. Those formats report no marks, results, scores or completion. A `runtime` course sends the marked passages when the learner selects Check. The CLI exports `html`, `scorm-1.2`, `scorm-2004` and `runtime`; xAPI uses the deployment API. Browser Print / Save as PDF prints the authored passage and complete Answer. `--format pdf` refuses before producing output, including `--include-answer-sheet` and hidden or nested highlight blocks. The CLI JSON preserves `error.code: "highlight-native-pdf-unsupported"` with exit status `1`. Course logic references to highlight, required/gated ancestors and assessment groups remain refused. Block narration and canvas text editing are unavailable.
 
 Exit status is `0` for success, `1` for project or export failure, and `2` for invalid
 command usage.
