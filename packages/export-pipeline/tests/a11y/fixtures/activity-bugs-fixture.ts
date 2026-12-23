@@ -82,7 +82,6 @@ export function activityBugsFixture(locale: "en" | "fr"): CourseExportInput {
 							gradingMode: "exact",
 							points: 4,
 							attempts: 2,
-							feedbackEnabled: false,
 							stem: stem("Classify each statement"),
 							response: {
 								type: "categorize",
@@ -109,7 +108,6 @@ export function activityBugsFixture(locale: "en" | "fr"): CourseExportInput {
 						data: {
 							assessmentType: "matrix",
 							gradingMode: "none",
-							feedbackEnabled: false,
 							stem: stem("Choose a response"),
 							response: {
 								type: "matrix",

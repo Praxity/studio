@@ -26,7 +26,7 @@ const test = base.extend<Record<never, never>, { feedbackCourse: string }>({
 								gradingMode: kind === "free" || kind === "inline" ? "none" : "exact",
 								attempts: 2,
 								stem: [{ id: `${kind}-stem`, type: "text", data: { content: `Question ${kind}` } }],
-								feedbackEnabled: kind !== "inline",
+								...(kind === "inline" ? {} : { feedbackEnabled: true }),
 								feedback:
 									kind === "inline"
 										? {}
@@ -163,7 +163,7 @@ for (const locale of ["en", "fr"]) {
 						? "Completed Consider how the other person feels."
 						: "Terminé Pensez à ce que ressent l’autre personne."
 					: kind === "inline"
-						? ""
+						? "Incorrect"
 						: locale === "en"
 							? "Incorrect Consider how the other person feels."
 							: "Incorrect Pensez à ce que ressent l’autre personne.";
