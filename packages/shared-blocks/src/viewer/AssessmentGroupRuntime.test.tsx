@@ -133,6 +133,12 @@ it("saves one journal answer and restores it before the required plan is answere
 	expect(values.get("plan")).toBeUndefined();
 	expect(values.get("journal")).not.toMatchObject({ completed: true });
 	await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/saved/i));
+	expect(screen.getByRole("alert")).toHaveTextContent(
+		"Answer all required questions before submitting.",
+	);
+	expect(screen.getByRole("textbox", { name: /plan/i })).toHaveAccessibleDescription(
+		"Answer all required questions before submitting.",
+	);
 	first.unmount();
 	render(<JournalHarness />);
 	expect(screen.getByRole("textbox", { name: /reflection/i })).toHaveValue("Think today");

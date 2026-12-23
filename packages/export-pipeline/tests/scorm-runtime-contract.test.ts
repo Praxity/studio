@@ -1120,6 +1120,7 @@ describe("SCORM runtime strict LMS contracts", () => {
 			g.document = dom.window.document;
 			g.CSS = { escape: (value: string) => value };
 			g.CustomEvent = dom.window.CustomEvent;
+			dom.window.Element.prototype.scrollIntoView = () => {};
 			initializeCourseHost(
 				{ format: "scorm12", createRuntime: () => new Scorm12Runtime() },
 				{

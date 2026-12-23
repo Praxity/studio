@@ -2518,6 +2518,12 @@ export function PreviewAssessmentBlock({
 			maxLength: (response as TextResponseConfig).maxLength,
 			numericRange: (response as TextResponseConfig).numericRange,
 		});
+	const answerIsEmpty =
+		savedAnswer !== null &&
+		Object.values(savedAnswer).every((part) =>
+			Array.isArray(part) ? part.length === 0 : String(part).trim() === "",
+		);
+	const isSubmitDisabled = isTextResponseSubmitDisabled || answerIsEmpty;
 	const textResponseHasDownloads =
 		assessmentType === "textResponse" &&
 		response != null &&
@@ -2995,14 +3001,12 @@ export function PreviewAssessmentBlock({
 											? { display: "none" }
 											: undefined
 									}
-									disabled={sessionEnded || isTextResponseSubmitDisabled}
-									aria-describedby={
-										isTextResponseSubmitDisabled ? `${blockId}-submit-hint` : undefined
-									}
+									disabled={sessionEnded || isSubmitDisabled}
+									aria-describedby={isSubmitDisabled ? `${blockId}-submit-hint` : undefined}
 								>
 									{buttonLabel}
 								</Button>
-								{isTextResponseSubmitDisabled && (
+								{isSubmitDisabled && (
 									<span id={`${blockId}-submit-hint`} className="praxity-sr-only">
 										{s.assessmentEnterResponse}
 									</span>
