@@ -11,6 +11,8 @@ Pages courses with no layout set in `course.yaml` now preview and export with on
 
 Save open edits before upgrading. Durable drafts from the retired editor remain in `.praxity/local/drafts/`; `v0.3.0` predates that storage. Use `praxity recovery list <course-directory>` to list them and `praxity recovery export-drafts <course-directory> <new-directory>` to copy every draft into a separate plain text file. The destination must be new. Recovery preserves saved source and stored drafts; it does not apply draft text to the course. Studio prints the retained count and recovery command at startup. Add `--lang fr` for French notices.
 
+Long lines of code inside list items, notes and quotes now wrap, and code blocks in cards scroll in their own box, so the page no longer scrolls sideways on phones or at high zoom. Screen readers and voice control now use the words shown on the Previous and Next buttons. Export a published course again to get both fixes.
+
 ## Owner steps before the first public release
 
 The owner does these three once, before the first public Rubato pack:
