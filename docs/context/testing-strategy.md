@@ -123,7 +123,7 @@ actionlint, Biome and typechecking; `node-checks` runs the root Node checks once
 The `changes` job installs selector dependencies, then invokes
 `pnpm test:affected --vitest-only --select-only --base <PR base SHA>` before
 Poppler or any prebuild. Its output chooses `full`, `affected` or `empty`.
-Full selections use the existing four balanced `test` shards, including on PRs.
+Full selections use the three balanced `test` shards, including on PRs.
 Only non-empty affected plans allocate `affected-test`, which invokes the same
 selector with `--affected-only` and refuses an unexpected full fallback.
 Empty plans allocate neither test job, so they install no Poppler or test assets.
@@ -151,7 +151,7 @@ gh workflow run ci.yml --ref <branch> -f gate=candidate -f head_sha=<40-hex head
 
 The first job refuses a candidate unless the dispatched SHA equals `github.sha`.
 The run name is exactly `CI candidate <head SHA>`. It runs fast checks, Node
-checks, four balanced full Vitest shards and the Chromium browser suites.
+checks, three balanced full Vitest shards and the Chromium browser suites.
 Candidates alone use the browser skip-list in `.github/workflows/ci.yml`.
 The changes job checks out full ancestry, fetches `origin/main`, and compares
 `HEAD` with `git merge-base origin/main HEAD`. No PR-files API result participates
@@ -225,7 +225,7 @@ gh workflow run nightly-alert.yml --ref main -f run_id=<CI run ID>
 | `operations` | Exact source edits, identity mappings and undo, including the 1,000-seed byte gate |
 | `shared-blocks` | Block renderers, navigation, grammar adaptation, and logic |
 | `export-pipeline` | HTML generation, package structure, SCORM runtime contracts, and published output |
-| `editor-core` | Editing session, themes, and accessibility checker |
+| `editor-core` | Themes and accessibility checker |
 | `format-renderers` | Native course PDF and shared Typst helpers |
 | `desktop` | Main process, preload bridge, renderer hooks, security, and export integration |
 
@@ -241,7 +241,7 @@ stage names and plan entry positions are private implementation details.
 saves and inspects under the portable proof's Node permission flags. It runs in
 the existing Linux Vitest shards without building the browser editor or CLI archive.
 
-Candidate, nightly and ordinary manual CI run this workspace in four Vitest shards. `scripts/vitest-sequencer.ts`
+Candidate, nightly and ordinary manual CI run this workspace in three Vitest shards. `scripts/vitest-sequencer.ts`
 assigns measured files, longest first, to the shard with the least estimated
 elapsed time from `scripts/vitest-timings.json` and its committed worker estimate.
 The refresh command preserves that estimate; runtime CPU counts never change the split.
@@ -250,7 +250,7 @@ file alone when adding work to other shards will still finish sooner.
 New files use Vitest's default split.
 A separate `node-checks` job runs the root Node checks once, and the merge
 verdict requires its success. Each shard invokes Vitest directly. Run
-`pnpm test --shard=1/4` locally when reproducing one shard; use `pnpm test` for the
+`pnpm test --shard=1/3` locally when reproducing one shard; use `pnpm test` for the
 full local gate, including Node checks.
 
 CI prints `Vitest file timing:` JSON lines through `FileTimingReporter`. Refresh

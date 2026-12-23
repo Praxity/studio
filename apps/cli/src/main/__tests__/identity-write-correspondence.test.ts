@@ -48,15 +48,8 @@ async function fixture(source = inserted, stored = true) {
 		allocateRuntimeId: () => `rt-${(runtime++).toString(16).padStart(32, "0")}`,
 	});
 	const view = await resolveLessonSources(root, {}, { identitySession: session });
-	const frameMessages: unknown[] = [];
-	const service = new OperationService(root, session, async (result, identity) => {
-		frameMessages.push(
-			result,
-			[...identity.lessons.values()].map((lesson) => lesson.pages),
-		);
-		return undefined;
-	});
-	return { root, session, service, view, frameMessages };
+	const service = new OperationService(root, session);
+	return { root, session, service, view };
 }
 async function edit(root: string, file: string, startsWith: string, text: string) {
 	const inventory = await readBlockInventory(root);
@@ -74,7 +67,7 @@ async function edit(root: string, file: string, startsWith: string, text: string
 }
 
 it("I4 a successful edit returns New and its child to the author, then reloads durable IDs", async () => {
-	const { root, session, service, view, frameMessages } = await fixture();
+	const { root, session, service, view } = await fixture();
 	expect(view.readView?.runtimeIds).toEqual([
 		"rt-00000000000000000000000000001003",
 		"rt-00000000000000000000000000001004",
@@ -108,8 +101,6 @@ it("I4 a successful edit returns New and its child to the author, then reloads d
 		expect(content, path).not.toContain("rt-");
 		expect(content, path).not.toContain("correspondence");
 	}
-	expect(JSON.stringify(frameMessages)).not.toContain("correspondence");
-	expect(JSON.stringify(frameMessages)).not.toContain("rt-");
 	const undo = await service.historyApply({
 		transactionId: "undo",
 		historyId: result.historyId,

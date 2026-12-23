@@ -1,36 +1,19 @@
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Draft } from "@praxity/editor-core/session";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it } from "vitest";
+import type { Draft } from "../../shared/editor-session";
+import { writeStoredDrafts } from "../../test-utils/draft-fixture";
+import { runPraxityCli } from "../cli";
 import { LocalEditorStore } from "../operations/local-editor-store";
+import retained from "./fixtures/retained-draft-files.json" with { type: "json" };
 
 const roots: string[] = [];
-const fault = vi.hoisted(() => ({
-	outside: undefined as { path: string; text: string; reads: number } | undefined,
-	migrationTarget: undefined as { legacy: string; link: string; directory: string } | undefined,
-}));
-vi.mock("node:fs/promises", async (importOriginal) => {
-	const fs = await importOriginal<typeof import("node:fs/promises")>();
-	return {
-		...fs,
-		open: async (...args: Parameters<typeof fs.open>) => {
-			const file = await fs.open(...args);
-			const migrationTarget = fault.migrationTarget;
-			if (migrationTarget && String(args[0]) === migrationTarget.legacy) {
-				fault.migrationTarget = undefined;
-				await fs.symlink(migrationTarget.directory, migrationTarget.link, "junction");
-			}
-			const outside = fault.outside;
-			if (outside && String(args[0]) === outside.path && ++outside.reads === 2) {
-				fault.outside = undefined;
-				await fs.writeFile(outside.path, outside.text);
-			}
-			return file;
-		},
-	};
-});
+const runtime = { appVersion: "0.3.0", exportAssetsDir: "unused" };
+const lessonId = "00000000-0000-4000-8000-000000000099";
 const source = "# P\n\nText\n";
+const bucketName = "file-14a277dd84ec9941559d0840ca9337dad079606160a5ba4a558f15408e078055.json";
 const draft: Draft = {
 	id: "draft-new",
 	file: "a.prax",
@@ -50,254 +33,184 @@ const draft: Draft = {
 	persistedGeneration: 1,
 };
 afterEach(async () => {
-	fault.outside = undefined;
-	fault.migrationTarget = undefined;
 	await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
-it("D17 migration refuses an outside bucket change and preserves the winning text", async () => {
-	const { root, store } = await fixture();
-	await mkdir(join(root, ".praxity/local/drafts"), { recursive: true });
-	const path = join(root, ".praxity/local/drafts/00000000-0000-4000-8000-000000000099.json");
-	const legacy = {
-		schema: 1,
-		lessonId: "00000000-0000-4000-8000-000000000099",
-		file: "a.prax",
-		drafts: [draft],
-	};
-	await writeFile(path, JSON.stringify(legacy));
-	const winning = { ...draft, generation: 2, text: "Outside unsaved work" };
-	const text = JSON.stringify({ ...legacy, drafts: [winning] });
-	fault.outside = { path, text, reads: 0 };
-	await expect(store.draftPut({ draft })).rejects.toMatchObject({ code: "ECONFLICT" });
-	expect(fault.outside).toBeUndefined();
-	expect(await readFile(path, "utf8")).toBe(text);
-	expect(await store.draftList()).toEqual([winning]);
-	expect(await readdir(join(root, ".praxity/local/drafts"))).toEqual([
-		"00000000-0000-4000-8000-000000000099.json",
-	]);
-});
-async function fixture() {
+async function fixture(lessons: Record<string, string> = { "a.prax": source }) {
 	const root = await mkdtemp(join(tmpdir(), "local-buckets-"));
 	roots.push(root);
-	await writeFile(join(root, "course.yaml"), "title: C\nlessons: [a.prax]\n");
-	await writeFile(join(root, "a.prax"), source);
-	return { root, store: new LocalEditorStore(root) };
+	const project = join(root, "project");
+	const directory = join(project, ".praxity/local/drafts");
+	await mkdir(directory, { recursive: true });
+	await writeFile(
+		join(project, "course.yaml"),
+		`title: C\nlessons: [${Object.keys(lessons).join(", ")}]\n`,
+	);
+	for (const [file, text] of Object.entries(lessons)) await writeFile(join(project, file), text);
+	return { root, project, directory, store: new LocalEditorStore(project) };
 }
 
-it("D3 first-draft membership refuses an extension the identity owner rejects", async () => {
-	const { root, store } = await fixture();
-	await writeFile(join(root, "u.PRAX"), source);
-	await expect(store.draftPut({ draft: { ...draft, file: "u.PRAX" } })).rejects.toThrow(
-		"Identity: unsafe relative lesson path",
-	);
-	expect(await store.draftList()).toEqual([]);
-	expect(await readFile(join(root, "u.PRAX"), "utf8")).toBe("# P\n\nText\n");
-	expect((await readdir(root)).sort()).toEqual(["a.prax", "course.yaml", "u.PRAX"]);
-});
+const lessonDrafts = [
+	{ file: "lesson.prax", text: "Plain unsaved text.\n", status: "dirty", generation: 1 },
+	{
+		file: "lesson.prax",
+		text: "::: note\nKeep « ceci » 🙂.\n",
+		status: "conflict",
+		generation: 2,
+		persistenceVersion: 3,
+		persistedVersion: 2,
+		outside: { editableText: "Outside\n", expectedText: "Outside\n" },
+	},
+	{ file: "lesson.prax", text: "", status: "dirty", generation: 1 },
+];
+const secondDraft = {
+	file: "second.prax",
+	text: "\uFEFF# Second\r\n\r\nUnsaved *French* text: été.\r\n",
+	baseText: "# Second\n\nSaved text.\n",
+	status: "dirty",
+	generation: 1,
+};
+const expectedDrafts: Record<string, object[]> = {
+	"00000000-0000-4000-8000-000000000001.json": [secondDraft],
+	"00000000-0000-4000-8000-000000000002.json": lessonDrafts,
+	"file-dd482ea8b9b915fe728c8d7475b6458b37701214a1690ae143f19100da96db96.json": [secondDraft],
+	"file-fc96e581154da1ece844739b54aaafdd7aa2b9642934f2759448768781dcb4e1.json": lessonDrafts,
+};
 
-for (const identityFault of ["corrupt", "archive"] as const) {
-	it(`D3 first drafts survive ${identityFault} identity evidence`, async () => {
-		const { root, store } = await fixture();
-		if (identityFault === "corrupt") {
-			await mkdir(join(root, ".praxity/identity/lessons"), { recursive: true });
-			await mkdir(join(root, ".praxity/identity/snapshots"));
-			await writeFile(join(root, ".praxity/identity/course.json"), "{corrupt");
-		} else {
-			await mkdir(join(root, ".praxity-write-retained"));
-			await writeFile(join(root, ".praxity-write-retained/evidence.txt"), "Retained evidence\n");
-		}
-		expect(await store.draftPut({ draft })).toEqual({ ok: true, writeResult: {} });
-		expect(await store.draftList()).toEqual([draft]);
-		expect(await readFile(join(root, "a.prax"), "utf8")).toBe("# P\n\nText\n");
-		expect(
-			await readFile(
-				join(
-					root,
-					identityFault === "corrupt"
-						? ".praxity/identity/course.json"
-						: ".praxity-write-retained/evidence.txt",
-				),
-				"utf8",
-			),
-		).toBe(identityFault === "corrupt" ? "{corrupt" : "Retained evidence\n");
-	});
-}
+it.each(["schema1", "schema2"] as const)(
+	"D17 recovery lists and exports retained %s files without changing them",
+	async (schema) => {
+		const { root, project, directory } = await fixture(retained.lessons);
+		const files: Record<string, string> = retained[schema];
+		for (const [name, text] of Object.entries(files)) await writeFile(join(directory, name), text);
+		const names = await readdir(directory);
+		const expected = names.flatMap((name) => expectedDrafts[name]) as { text: string }[];
+		expect(expected).toHaveLength(4);
 
-for (const action of ["update", "delete"] as const) {
-	it(`D17 schema-2 ${action} refuses a changed bucket and retains outside drafts`, async () => {
-		const { root, store } = await fixture();
-		await store.draftPut({ draft });
-		const path = join(
-			root,
-			".praxity/local/drafts/file-14a277dd84ec9941559d0840ca9337dad079606160a5ba4a558f15408e078055.json",
-		);
-		const winning = { ...draft, generation: 3, text: "Outside unsaved work" };
-		const sibling = { ...draft, id: "outside-sibling", text: "Outside sibling" };
-		const text = JSON.stringify({ schema: 2, file: "a.prax", drafts: [winning, sibling] });
-		fault.outside = { path, text, reads: 0 };
-		await expect(
-			action === "update"
-				? store.draftPut({ draft: { ...draft, generation: 2, text: "My new text" } })
-				: store.draftDelete({ file: "a.prax", id: "draft-new" }),
-		).rejects.toMatchObject({ code: "ECONFLICT" });
-		expect(fault.outside).toBeUndefined();
-		expect(await readFile(path, "utf8")).toBe(text);
-		expect(await store.draftList()).toEqual([winning, sibling]);
-	});
-}
+		const listed = await runPraxityCli(["recovery", "list", project], runtime);
+		expect(listed.exitCode, listed.stderr).toBe(0);
+		const result = JSON.parse(listed.stdout);
+		expect(result).toMatchObject({ ok: true, archives: [], skippedDraftFiles: [] });
+		expect(result.drafts).toMatchObject(expected);
+		expect(result.drafts).toEqual(names.flatMap((name) => JSON.parse(files[name]).drafts));
 
-it("D17 legacy last-draft deletion refuses a symbolic migration target before deleting bytes", async () => {
-	const { root, store } = await fixture();
-	await mkdir(join(root, ".praxity/local/drafts"), { recursive: true });
-	const legacy = join(root, ".praxity/local/drafts/00000000-0000-4000-8000-000000000099.json");
-	const text = JSON.stringify({
-		schema: 1,
-		lessonId: "00000000-0000-4000-8000-000000000099",
-		file: "a.prax",
-		drafts: [draft],
-	});
-	await writeFile(legacy, text);
-	const directory = join(root, "outside-drafts");
-	await mkdir(directory);
-	await writeFile(join(directory, "evidence.txt"), "Keep these bytes\n");
-	const link = join(
-		root,
-		".praxity/local/drafts/file-14a277dd84ec9941559d0840ca9337dad079606160a5ba4a558f15408e078055.json",
-	);
-	fault.migrationTarget = { legacy, link, directory };
-	await expect(store.draftDelete({ file: "a.prax", id: "draft-new" })).rejects.toThrow(
-		"Local editor paths cannot be symbolic links",
-	);
-	expect(fault.migrationTarget).toBeUndefined();
-	expect(await readFile(legacy, "utf8")).toBe(text);
-	expect(await readFile(join(directory, "evidence.txt"), "utf8")).toBe("Keep these bytes\n");
-});
-
-it("D3 D17 an unstored lesson saves its draft without a provisional lesson ID", async () => {
-	const { root, store } = await fixture();
-	expect(await store.draftPut({ draft })).toMatchObject({ ok: true });
-	const names = await readdir(join(root, ".praxity/local/drafts"));
-	expect(names).toEqual([
-		"file-14a277dd84ec9941559d0840ca9337dad079606160a5ba4a558f15408e078055.json",
-	]);
-	expect(JSON.parse(await readFile(join(root, ".praxity/local/drafts", names[0]), "utf8"))).toEqual(
-		{
-			schema: 2,
-			file: "a.prax",
-			drafts: [draft],
-		},
-	);
-	expect(await new LocalEditorStore(root).draftList()).toEqual([draft]);
-	expect(await readdir(join(root, ".praxity"))).toEqual(["local"]);
-	expect(await readFile(join(root, "a.prax"), "utf8")).toBe("# P\n\nText\n");
-});
-
-it.each(["retry", "update", "delete"])(
-	"D17 %s migrates a legacy never-stored lesson UUID without losing sibling drafts",
-	async (action) => {
-		const { root, store } = await fixture();
-		const sibling = { ...draft, id: "draft-sibling", text: "Keep this sibling" };
-		await mkdir(join(root, ".praxity/local/drafts"), { recursive: true });
-		await writeFile(join(root, ".praxity/local/.gitignore"), "*\n");
-		const legacy = join(root, ".praxity/local/drafts/00000000-0000-4000-8000-000000000099.json");
-		await writeFile(
-			legacy,
-			JSON.stringify({
-				schema: 1,
-				lessonId: "00000000-0000-4000-8000-000000000099",
-				file: "a.prax",
-				drafts: [draft, sibling],
-			}),
-		);
-		expect(await store.draftList()).toEqual([draft, sibling]);
-		const updated = { ...draft, generation: 2, text: "Updated unsaved text" };
-		if (action === "delete") await store.draftDelete({ file: "a.prax", id: "draft-new" });
-		else
-			expect(await store.draftPut({ draft: action === "retry" ? draft : updated })).toMatchObject({
-				ok: true,
-			});
-		expect(await readdir(join(root, ".praxity/local/drafts"))).toEqual([
-			"file-14a277dd84ec9941559d0840ca9337dad079606160a5ba4a558f15408e078055.json",
-		]);
-		const expected =
-			action === "delete" ? [sibling] : action === "retry" ? [draft, sibling] : [sibling, updated];
-		expect(await new LocalEditorStore(root).draftList()).toEqual(expected);
-		expect(
-			JSON.parse(
-				await readFile(
-					join(
-						root,
-						".praxity/local/drafts/file-14a277dd84ec9941559d0840ca9337dad079606160a5ba4a558f15408e078055.json",
-					),
-					"utf8",
-				),
-			),
-		).toEqual({
-			schema: 2,
-			file: "a.prax",
-			drafts: expected,
-		});
-		expect(await readdir(join(root, ".praxity"))).toEqual(["local"]);
+		const output = join(root, "output");
+		const exported = await runPraxityCli(["recovery", "export-drafts", project, output], runtime);
+		expect(exported.exitCode, exported.stderr).toBe(0);
+		for (const [index, { text }] of expected.entries())
+			expect(await readFile(join(output, `draft-${index + 1}.txt`))).toEqual(Buffer.from(text));
+		expect(await readdir(output)).toHaveLength(4);
+		for (const name of names)
+			expect(await readFile(join(directory, name), "utf8")).toBe(files[name]);
+		expect(await readdir(directory)).toEqual(names);
 	},
 );
 
-it("D3 runtime draft targets refuse before creating local bytes", async () => {
-	const { root, store } = await fixture();
-	await expect(
-		store.draftPut({
-			draft: {
-				...draft,
-				target: { ...draft.target, nodeId: "rt-00000000000000000000000000001003" },
-			},
-		}),
-	).rejects.toMatchObject({ name: "ZodError" });
-	expect(await readdir(root)).toEqual(["a.prax", "course.yaml"]);
+it("stored draft fixtures use the retained schema 2 bytes", async () => {
+	const { project, directory } = await fixture(retained.lessons);
+	for (const text of Object.values(retained.schema2))
+		await writeStoredDrafts(project, JSON.parse(text).drafts);
+	const written: Record<string, string> = {};
+	for (const name of await readdir(directory))
+		written[name] = await readFile(join(directory, name), "utf8");
+	expect(written).toEqual(retained.schema2);
 });
 
-it("D17 a malformed legacy bucket refuses reads and writes while retaining its exact bytes", async () => {
-	const { root, store } = await fixture();
-	await mkdir(join(root, ".praxity/local/drafts"), { recursive: true });
-	const path = join(root, ".praxity/local/drafts/00000000-0000-4000-8000-000000000099.json");
-	const text =
-		'{"schema":1,"lessonId":"rt-00000000000000000000000000001003","file":"a.prax","drafts":[]}';
-	await writeFile(path, text);
-	await expect(store.draftList()).rejects.toMatchObject({ name: "ZodError" });
-	await expect(store.draftPut({ draft })).rejects.toMatchObject({ name: "ZodError" });
-	await expect(store.draftDelete({ file: "a.prax", id: "draft-new" })).rejects.toMatchObject({
-		name: "ZodError",
+for (const identityFault of ["corrupt", "archive"] as const) {
+	it(`D3 stored drafts stay readable beside ${identityFault} identity evidence`, async () => {
+		const { project, store } = await fixture();
+		await writeStoredDrafts(project, [draft]);
+		const evidence =
+			identityFault === "corrupt"
+				? ".praxity/identity/course.json"
+				: ".praxity-write-retained/evidence.txt";
+		if (identityFault === "corrupt") {
+			await mkdir(join(project, ".praxity/identity/lessons"), { recursive: true });
+			await mkdir(join(project, ".praxity/identity/snapshots"));
+		} else await mkdir(join(project, ".praxity-write-retained"));
+		await writeFile(join(project, evidence), "{corrupt");
+		expect(await store.draftInventory()).toEqual({ drafts: [draft], skippedDraftFiles: [] });
+		expect(await readFile(join(project, "a.prax"), "utf8")).toBe(source);
+		expect(await readFile(join(project, evidence), "utf8")).toBe("{corrupt");
 	});
-	expect(await readFile(path, "utf8")).toBe(text);
-	expect(await readdir(join(root, ".praxity/local/drafts"))).toEqual([
-		"00000000-0000-4000-8000-000000000099.json",
-	]);
+}
+
+it("D3 a file in place of draft storage is refused without changing its bytes", async () => {
+	const { root, project, directory } = await fixture();
+	await rm(directory, { recursive: true });
+	await writeFile(directory, "retained bytes");
+	const listed = await runPraxityCli(["recovery", "list", project], runtime);
+	expect(JSON.parse(listed.stdout)).toEqual({
+		ok: true,
+		archives: [],
+		drafts: [],
+		draftsError: "Local draft storage is not a directory",
+	});
+	const output = join(root, "output");
+	const exported = await runPraxityCli(["recovery", "export-drafts", project, output], runtime);
+	expect(exported.exitCode).toBe(1);
+	expect(await readdir(root)).toEqual(["project"]);
+	expect(await readFile(directory, "utf8")).toBe("retained bytes");
 });
 
-it("D17 conflicting legacy and file buckets refuse migration without overwriting either draft", async () => {
-	const { root, store } = await fixture();
-	await store.draftPut({ draft });
-	const path = join(root, ".praxity/local/drafts/00000000-0000-4000-8000-000000000099.json");
-	const text = JSON.stringify({
-		schema: 1,
-		lessonId: "00000000-0000-4000-8000-000000000099",
-		file: "a.prax",
-		drafts: [{ ...draft, id: "legacy-draft", text: "Keep this legacy work" }],
+const legacy = { schema: 1, lessonId, file: "a.prax", drafts: [draft] };
+const current = { schema: 2, file: "a.prax", drafts: [draft] };
+it.each<[string, string, string]>([
+	["an unknown schema", bucketName, '{"schema":99}'],
+	["truncated JSON", bucketName, "{"],
+	[
+		"a schema 2 file named for another lesson",
+		`file-${"a".repeat(64)}.json`,
+		JSON.stringify(current),
+	],
+	[
+		"a schema 1 file named for another lesson",
+		`${lessonId.replace("99", "98")}.json`,
+		JSON.stringify(legacy),
+	],
+	[
+		"a runtime lesson ID",
+		`${lessonId}.json`,
+		JSON.stringify({ ...legacy, lessonId: `rt-${"0".repeat(32)}` }),
+	],
+	["a repeated draft ID", bucketName, JSON.stringify({ ...current, drafts: [draft, draft] })],
+	[
+		"a draft of another lesson",
+		bucketName,
+		JSON.stringify({ ...current, drafts: [{ ...draft, file: "b.prax" }] }),
+	],
+	[
+		"an unknown draft field",
+		bucketName,
+		JSON.stringify({ ...current, drafts: [{ ...draft, extra: 1 }] }),
+	],
+	[
+		"a prototype key",
+		bucketName,
+		JSON.stringify(current).replace('"id":"draft-new"', '"id":"draft-new","__proto__":{}'),
+	],
+	[
+		"text over the size limit",
+		bucketName,
+		JSON.stringify({ ...current, drafts: [{ ...draft, text: "x".repeat(5_000_001) }] }),
+	],
+])("D17 recovery skips %s and retains its exact bytes", async (_name, file, text) => {
+	const { directory, store } = await fixture();
+	await writeFile(join(directory, file), text);
+	expect(await store.draftInventory()).toEqual({
+		drafts: [],
+		skippedDraftFiles: [{ file, reason: "invalid-draft" }],
 	});
-	await writeFile(path, text);
-	await expect(store.draftList()).rejects.toThrow("Duplicate draft lesson file");
-	await expect(store.draftPut({ draft: { ...draft, generation: 2 } })).rejects.toThrow(
-		"Duplicate draft lesson file",
-	);
-	expect(await readFile(path, "utf8")).toBe(text);
-	expect(
-		JSON.parse(
-			await readFile(
-				join(
-					root,
-					".praxity/local/drafts/file-14a277dd84ec9941559d0840ca9337dad079606160a5ba4a558f15408e078055.json",
-				),
-				"utf8",
-			),
-		).drafts,
-	).toEqual([draft]);
+	expect((await readFile(join(directory, file), "utf8")) === text).toBe(true);
+	expect(await readdir(directory)).toEqual([file]);
+});
+
+it("D17 recovery reports a stored entry it cannot read", async () => {
+	const { directory, store } = await fixture();
+	const file = `file-${createHash("sha256").update("a.prax").digest("hex")}.json`;
+	await mkdir(join(directory, file));
+	expect(await store.draftInventory()).toEqual({
+		drafts: [],
+		skippedDraftFiles: [{ file, reason: "unreadable-file" }],
+	});
 });

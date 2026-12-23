@@ -150,6 +150,9 @@ not reset content scrolling. Arrow-key navigation respects the authored keyboard
 setting and leaves form controls and arrow-key widgets alone. In a focused table, code block or equation, Left and Right scroll the content instead of changing the slide. Space toggles narration playback when focus is outside interactive controls and the current segment has audio; it does not replace native button or form keyboard behavior. In a mixed narrated module, an intentionally unnarrated slide shows a headphones-off control in the playback position. It remains keyboard-focusable, exposes its unavailable state, and explains “No narration on this slide” on hover or focus. Missing or failed recordings are not treated as intentional silence. Automatic advancement
 waits when focus is within the outgoing slide.
 
+The accessible names and tooltips of Previous and Next start with the word on the button and
+add the title of the slide they open, for example "Next: Practice".
+
 At a module boundary, the same Previous and Next arrow buttons move to the adjacent
 module. Their accessible names and tooltips name that module by its title, for example
 "Next: Module two" or "Previous: Module one". The visible label reads Previous or Next,

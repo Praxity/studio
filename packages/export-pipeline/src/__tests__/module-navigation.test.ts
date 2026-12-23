@@ -84,7 +84,7 @@ describe("manifest module navigation", () => {
 			"Next: Week 2: Practice",
 		);
 		expect(next?.querySelector(".praxity-nav-label-compact")?.textContent).toBe("Next");
-		expect(next?.getAttribute("aria-label")).toBe("Next: Week 2: Practice");
+		expect(next?.hasAttribute("aria-label")).toBe(false);
 		expect(next?.getAttribute("href")).toBe("lesson-2-page-0.html");
 		expect(next?.querySelector(".praxity-pagination-title")?.textContent).toBe("Page 2-0");
 		const start = render(4);
@@ -93,17 +93,16 @@ describe("manifest module navigation", () => {
 			"Previous: Week 1: Safety",
 		);
 		expect(previous?.querySelector(".praxity-nav-label-compact")?.textContent).toBe("Previous");
-		expect(previous?.getAttribute("aria-label")).toBe("Previous: Week 1: Safety");
+		expect(previous?.hasAttribute("aria-label")).toBe(false);
 		expect(previous?.getAttribute("href")).toBe("lesson-1-page-1.html");
 		for (const doc of [end, start])
 			expect(doc.querySelector(".praxity-page-nav")?.textContent).not.toMatch(/module/i);
 		expect(end.querySelector(".praxity-pages-position")?.textContent).toBe("Page 2 of 2");
-		expect(render(2).querySelector(".praxity-nav-next")?.firstChild?.textContent).toBe("Next");
+		expect(render(2).querySelector(".praxity-nav-next")?.firstChild?.textContent?.trim()).toBe(
+			"Next",
+		);
 		const frenchEnd = render(3, { sourceLocale: "fr" });
 		expect(frenchEnd.querySelector(".praxity-nav-next .praxity-nav-label-full")?.textContent).toBe(
-			"Suivant\u00a0: Week 2: Practice",
-		);
-		expect(frenchEnd.querySelector(".praxity-nav-next")?.getAttribute("aria-label")).toBe(
 			"Suivant\u00a0: Week 2: Practice",
 		);
 		expect(
@@ -111,6 +110,37 @@ describe("manifest module navigation", () => {
 				?.textContent,
 		).toBe("Précédent\u00a0: Week 1: Safety");
 		expect(frenchEnd.querySelector(".praxity-pages-position")?.textContent).toBe("Page 2 sur 2");
+	});
+
+	it.each([
+		["en", "Previous Page 1-0", "Next Page 1-1", "Previous: Page 1-0", "Next: Page 1-1"],
+		[
+			"fr",
+			"Précédent Page 1-0",
+			"Suivant Page 1-1",
+			"Précédent\u00a0: Page 1-0",
+			"Suivant\u00a0: Page 1-1",
+		],
+	])("names Previous and Next by the words they show in %s", (sourceLocale, ...names) => {
+		const [previous, next, shortPrevious, shortNext] = names;
+		const accessibleName = (doc: Document, selector: string) => {
+			const link = doc.querySelector(selector);
+			assert(link);
+			return computeAccessibleName(link);
+		};
+		expect(accessibleName(render(3, { sourceLocale }), "a.praxity-nav-prev")).toBe(previous);
+		expect(accessibleName(render(2, { sourceLocale }), "a.praxity-nav-next")).toBe(next);
+		const slides = { sourceLocale, navigationStyle: "slides" as const };
+		for (const [index, name, direction] of [
+			[3, shortPrevious, "previous"],
+			[2, shortNext, "next"],
+		] as const) {
+			const links = render(index, slides).querySelectorAll(
+				`a[data-page-direction="${direction}"]:not([tabindex="-1"])`,
+			);
+			expect(links.length).toBeGreaterThan(0);
+			for (const link of links) expect(computeAccessibleName(link)).toBe(name);
+		}
 	});
 
 	it("keeps only the page position in the slides toolbar", () => {
@@ -125,10 +155,12 @@ describe("manifest module navigation", () => {
 				: page,
 		);
 		expect(
-			render(4, { pages: untitled }).querySelector(".praxity-nav-prev")?.getAttribute("aria-label"),
+			render(4, { pages: untitled }).querySelector(".praxity-nav-prev .praxity-nav-label-full")
+				?.textContent,
 		).toBe("Previous: Page 1-0");
 		expect(
-			render(3, { pages: untitled }).querySelector(".praxity-nav-next")?.getAttribute("aria-label"),
+			render(3, { pages: untitled }).querySelector(".praxity-nav-next .praxity-nav-label-full")
+				?.textContent,
 		).toBe("Next: Page 2-0");
 	});
 
@@ -139,7 +171,8 @@ describe("manifest module navigation", () => {
 				: page,
 		);
 		expect(
-			render(3, { pages: numbered }).querySelector(".praxity-nav-next")?.getAttribute("aria-label"),
+			render(3, { pages: numbered }).querySelector(".praxity-nav-next .praxity-nav-label-full")
+				?.textContent,
 		).toBe("Next: Lesson 3");
 	});
 
@@ -152,14 +185,12 @@ describe("manifest module navigation", () => {
 					: page,
 		);
 		const end = render(3, { pages: priced });
-		expect(end.querySelector(".praxity-nav-next")?.getAttribute("aria-label")).toBe(
-			"Next: US$&CAD",
-		);
 		expect(end.querySelector(".praxity-nav-next .praxity-nav-label-full")?.textContent).toBe(
 			"Next: US$&CAD",
 		);
 		expect(
-			render(4, { pages: priced }).querySelector(".praxity-nav-prev")?.getAttribute("aria-label"),
+			render(4, { pages: priced }).querySelector(".praxity-nav-prev .praxity-nav-label-full")
+				?.textContent,
 		).toBe("Previous: The '$' sign");
 	});
 

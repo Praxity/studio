@@ -25,7 +25,7 @@ test("browser editor CI selects its source, fixtures, assets and configuration o
 		"apps/cli/resources/export-assets/viewer.css",
 		"apps/cli/package.json",
 		"apps/cli/tsconfig.renderer.json",
-		"packages/editor-core/src/session/controller.ts",
+		"packages/editor-core/src/lib/a11y/checker.ts",
 		"packages/export-pipeline/src/preview/compile-page.ts",
 		"packages/grammar/src/read-lesson.ts",
 		"docs/test-fixtures/assets/image.png",

@@ -50,6 +50,24 @@ $$
 # End
 
 The end.
+
+# Code in a card
+
+::: cards
+:: First step
+
+\`\`\`js
+const message = "This line is long enough to need sideways scrolling at a phone width of 390 pixels.";
+\`\`\`
+
+:: Second step
+
+Read the result.
+:::
+
+# Last
+
+The last slide.
 `;
 
 let server: Server;
@@ -123,7 +141,7 @@ test("arrow keys inside a slides card answer the question and keep the learner o
 	page,
 }) => {
 	await open(page, 1);
-	const root = page.locator("[data-card-root]");
+	const root = page.locator("#slide-1 [data-card-root]");
 	await expect(root).toHaveAttribute("data-card-enhanced", "true");
 	const counter = root.locator("[data-card-counter]");
 	const flip = root.locator('[data-active="true"] [data-card-flip]');
@@ -189,4 +207,21 @@ test("arrow keys scroll a focused table, code block or equation and leave the sl
 	await page.locator("#main-content").focus();
 	await page.keyboard.press("ArrowRight");
 	await expect(page.locator("#slide-3")).toBeVisible();
+});
+
+test("code in a card scrolls with the arrow keys and keeps the learner on the slide", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await open(page, 4);
+	const code = page.locator("#slide-4 .praxity-code-pre");
+	expect(await code.evaluate((element) => element.clientWidth)).toBeLessThan(390);
+	await code.focus();
+	await page.keyboard.press("ArrowRight");
+	await expect.poll(() => code.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+	await page.keyboard.press("ArrowLeft");
+	await expect(page.locator("#slide-4")).toBeVisible();
+	await expect(code).toBeFocused();
+	await expect(page.locator("#deck-previous")).toHaveAccessibleName("Previous: End");
+	await expect(page.locator("#deck-next")).toHaveAccessibleName("Next: Last");
 });

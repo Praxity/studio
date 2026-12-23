@@ -59,7 +59,7 @@ test.describe("Keyboard navigation", () => {
 	test("Enter reaches the next page when its response is delayed", async ({ page }) => {
 		await page.goto(`${env.url}/rich-content-and-typography.html`);
 		await waitForHydration(page);
-		const nextControl = page.getByRole("link", { name: "Next page: Media & Embeds" });
+		const nextControl = page.getByRole("link", { name: "Next Media & Embeds" });
 		await page.route("**/media-and-embeds.html", async (route) => {
 			await new Promise((resolve) => setTimeout(resolve, 500));
 			await route.continue();

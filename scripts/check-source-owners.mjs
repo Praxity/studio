@@ -67,7 +67,6 @@ export const selfCheckAuthorOwners = [
 	"packages/content-identity/src/",
 	"packages/content-identity/scripts/",
 	"packages/operations/src/",
-	"packages/editor-core/src/session/",
 	"packages/editor-core/src/lib/a11y/self-check-advice.ts",
 	"packages/editor-core/src/lib/a11y/retrieval-sheet-advice.ts",
 	"packages/editor-core/src/lib/a11y/highlight-advice.ts",

@@ -2053,7 +2053,6 @@ test("rule 12 uses motion tokens for shell and carousel transitions", async ({ p
 			<button class="praxity-sidebar-collapse">Collapse</button>
 			<button class="praxity-sidebar-expand">Expand</button>
 			<button class="praxity-hamburger">Outline</button>
-			<button class="praxity-outline-drawer__close">Close</button>
 			<button class="praxity-toc-bar">Contents</button>
 			<footer class="praxity-embed-nav">Footer</footer>
 			<button class="praxity-labeled-graphic-dot">1</button>

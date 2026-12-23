@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isValidHex, normalizeHex } from "../color-utils";
+import { normalizeHex } from "../color-utils";
 
 describe("normalizeHex", () => {
 	it("passes through 6-digit hex lowercase", () => {
@@ -34,15 +34,5 @@ describe("normalizeHex", () => {
 
 	it("trims whitespace", () => {
 		expect(normalizeHex("  #aabbcc  ")).toBe("#aabbcc");
-	});
-});
-
-describe("isValidHex", () => {
-	it("existing behavior unchanged", () => {
-		expect(isValidHex("#abc")).toBe(true);
-		expect(isValidHex("#abcd")).toBe(true);
-		expect(isValidHex("#aabbcc")).toBe(true);
-		expect(isValidHex("#aabbccdd")).toBe(true);
-		expect(isValidHex("abc")).toBe(false);
 	});
 });
