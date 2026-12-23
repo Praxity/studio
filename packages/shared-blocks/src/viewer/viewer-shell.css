@@ -157,7 +157,6 @@ html[data-praxity-root][data-praxity-mode="dark"] {
 	max-width: var(--praxity-max-width, 680px);
 	margin: 0 auto var(--space-3);
 	padding: var(--space-2) var(--space-6) var(--space-3);
-	opacity: 0.88;
 }
 
 .praxity-narrative-bar-text {
@@ -1227,7 +1226,6 @@ body.praxity-layout-steps .praxity-top-bar .praxity-sidebar-expand {
 	border-radius: var(--radius-control);
 	background: transparent;
 	color: var(--praxity-color-text);
-	white-space: nowrap;
 }
 
 @media not all and (min-width: 1024px) {
@@ -2012,6 +2010,7 @@ body.praxity-layout-none .praxity-navigation-proxy {
 
 .praxity-toolbar-context,
 .praxity-toolbar-position,
+.praxity-pages-pagination .praxity-nav-label-full,
 .praxity-pagination-title {
 	min-width: 0;
 	max-width: 100%;
@@ -3647,7 +3646,7 @@ body.praxity-layout-slides:has(.praxity-slide[data-slide-chrome="minimal"])
 	}
 }
 
-@container course-shell (width < 20rem) {
+@container course-shell (width < 18rem) {
 	.praxity-native-page-nav.praxity-pages-pagination .praxity-native-page-nav-inner,
 	.praxity-pages-pagination:not(.praxity-native-page-nav) {
 		display: flex;

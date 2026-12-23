@@ -405,6 +405,7 @@ export function resolveCourseColorTokens(config: Omit<CourseCssConfig, "customCs
 		return resolveDesignTokens(
 			design as unknown as import("@praxity/grammar").DesignVariants,
 			mode,
+			config.theme?.textColorSource !== "palette",
 		);
 	};
 	return {
@@ -1548,14 +1549,17 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	const previousLabel = previousLessonTitle
 		? interpolate(localeStrings.previousLessonTo, { title: previousLessonTitle })
 		: localeStrings.previous;
+	const pagesPresentation = !slidesLayout && !deckPresentation;
+	const lessonLabel = (label: string) =>
+		`<span class="praxity-nav-label-full"${pagesPresentation ? ` title="${escapeHtml(label)}"` : ""}>${escapeHtml(label)}</span>`;
 	const nextLabelMarkup =
 		nextLabel === localeStrings.next
 			? escapeHtml(nextLabel)
-			: `<span class="praxity-nav-label-full">${escapeHtml(nextLabel)}</span><span class="praxity-nav-label-compact">${escapeHtml(localeStrings.next)}</span>`;
+			: `${lessonLabel(nextLabel)}<span class="praxity-nav-label-compact">${escapeHtml(localeStrings.next)}</span>`;
 	const previousLabelMarkup =
 		previousLabel === localeStrings.previous
 			? escapeHtml(previousLabel)
-			: `<span class="praxity-nav-label-full">${escapeHtml(previousLabel)}</span><span class="praxity-nav-label-compact">${escapeHtml(localeStrings.previous)}</span>`;
+			: `${lessonLabel(previousLabel)}<span class="praxity-nav-label-compact">${escapeHtml(localeStrings.previous)}</span>`;
 	const compactPositionMarkup = `<span aria-hidden="true">${progressCurrent} / ${progressTotal}</span><span class="praxity-a11y-sr-only">${escapeHtml(localPosition)}</span>`;
 	const pageCountMarkup = `<span class="praxity-nav-progress"><span class="praxity-nav-label-full">${escapeHtml(localPosition)}</span><span class="praxity-nav-label-compact">${compactPositionMarkup}</span></span>`;
 
@@ -1565,7 +1569,6 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	const needsMantine = islandsNeeded.has("assessment");
 	const nativeNav = islandsNeeded.has("nav");
 	const outlineMarks = nativeNav || islandsNeeded.has("pageProgress");
-	const pagesPresentation = !slidesLayout && !deckPresentation;
 	const nativeSlides = slidesLayout && !deckPresentation;
 	const nativeMinimal = effectiveLayoutArchetype === "minimal";
 	const hasNarration = islandsNeeded.has("narration");

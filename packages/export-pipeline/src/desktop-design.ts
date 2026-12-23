@@ -160,6 +160,7 @@ export function extractDesktopDesignFromFrontmatter(
 	theme.fontHeading = headingFont;
 	theme.colorBackground = cssVars["--praxity-color-background"];
 	theme.colorText = cssVars["--praxity-color-text"];
+	if (!asHexColor(design.colorText)) theme.textColorSource = "palette";
 	theme.colorAccent = cssVars["--praxity-color-accent"];
 	theme.colorSuccess = cssVars["--praxity-color-success"];
 	theme.colorError = cssVars["--praxity-color-error"];

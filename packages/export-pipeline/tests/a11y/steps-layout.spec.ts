@@ -659,6 +659,40 @@ async function openLessonPage(page: Page, route: string, index: number) {
 	await expect(page.locator("body")).toHaveClass(/\bpraxity-layout-steps\b/);
 }
 
+for (const width of [768, 1024, 1440])
+	for (const [index, direction] of [
+		[1, "next"],
+		[2, "prev"],
+	] as const)
+		test(`a long lesson name on ${direction} keeps the bar on one row at ${width}px`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height: 600 });
+			await openLessonPage(page, "steps-lessons", index);
+			const label = page.locator(
+				`#praxity-page-nav .praxity-nav-${direction} .praxity-nav-label-full`,
+			);
+			await expect(label).toHaveAttribute("title", (await label.textContent()) ?? "");
+			await label.evaluate((element) => {
+				element.textContent =
+					"Next: Distinguish the facts, opinions and interpretations before preparing your conversation";
+			});
+			expect((await page.locator("#praxity-page-nav").boundingBox())?.height).toBeLessThanOrEqual(
+				60,
+			);
+		});
+
+for (const width of [360, 390])
+	test(`the bar keeps one row with Larger text at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 844 });
+		await open(page, "short-page");
+		await page.getByRole("button", { name: "Larger text" }).click();
+		await expect(page.locator("html")).toHaveCSS("font-size", "20px");
+		expect((await page.locator("#praxity-page-nav").boundingBox())?.height).toBeLessThanOrEqual(75);
+		await applyTextSpacing(page);
+		expect((await page.locator("#praxity-page-nav").boundingBox())?.height).toBeLessThanOrEqual(75);
+	});
+
 test.describe("folded steps outline in a two-lesson course", () => {
 	test.beforeEach(async ({ page }) => {
 		await page.setViewportSize({ width: 1280, height: 800 });

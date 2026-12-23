@@ -237,6 +237,7 @@ export function tintFromText({
 export function resolveDesignTokens(
 	variants: DesignVariants,
 	effectiveMode: "light" | "dark",
+	textColorIsAuthored = true,
 ): Record<string, string> {
 	const design = migrateCoursePresetDesign(asRecord(variants));
 	const id = resolveCoursePresetId(design.palette);
@@ -283,7 +284,7 @@ export function resolveDesignTokens(
 		border: ensureContrast(active.colorBorder, paper, 3),
 	};
 	const presetInk = ensureContrastAll(active.colorText, 12, paper, surface);
-	const tinted = ink.toLowerCase() !== presetInk.toLowerCase();
+	const tinted = textColorIsAuthored && ink.toLowerCase() !== presetInk.toLowerCase();
 	const ink2 = tinted
 		? tintFromText({
 				ink,
