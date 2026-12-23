@@ -114,12 +114,20 @@ test.afterAll(async () => {
 	await rm(directory, { recursive: true, force: true });
 });
 
-const storedAnswers = (page: Page) =>
-	page.evaluate(() =>
-		Object.values({ ...localStorage })
-			.filter((value) => value.includes("Sam wrote this") || value.includes("New words"))
-			.sort(),
+const storedBlocks = (page: Page, holding: string) =>
+	page.evaluate(
+		(pattern) =>
+			Object.values({ ...localStorage })
+				.filter((value) => new RegExp(pattern).test(value))
+				.map((value) => {
+					const { blockState } = JSON.parse(value);
+					if (!blockState) throw new Error("Stored record without answers");
+					return JSON.stringify(blockState);
+				})
+				.sort(),
+		holding,
 	);
+const storedAnswers = (page: Page) => storedBlocks(page, `${saved}|${typed}`);
 
 for (const lang of ["en", "fr"] as const)
 	for (const [script, activity] of cases)
@@ -295,22 +303,20 @@ test("en a first visit shows no saved-answer line and moves neither box", async 
 for (const [index, privacy] of ["journal (private)", "ordinary"].entries())
 	for (const script of ["privacy-support", "island-assessment"])
 		test.describe(`${privacy} free response ${script}`, () => {
-			let context: BrowserContext, page: Page, before: unknown[];
+			let context: BrowserContext, page: Page, before: string[];
 			const answer = () =>
 				page.locator('[data-island="assessment"]').nth(index).locator("textarea:visible").first();
 			const open = async () => {
 				await page.goto(`${url}/en/${slugs.en}.html`, { waitUntil: "commit" });
 				await answer().waitFor();
 			};
-			const storedBlocks = async () =>
-				(await storedAnswers(page)).map((value) => JSON.parse(value).blockState);
 			test.beforeEach(async ({ browser }) => {
 				context = await browser.newContext();
 				page = await context.newPage();
 				await open();
 				await answer().fill(saved);
 				await expect.poll(async () => (await storedAnswers(page)).length).toBe(1);
-				before = await storedBlocks();
+				before = await storedAnswers(page);
 			});
 			test.afterEach(async () => {
 				await context.close();
@@ -331,7 +337,7 @@ for (const [index, privacy] of ["journal (private)", "ordinary"].entries())
 				release();
 				await expect(answer()).toBeEnabled();
 				expect(await answer().inputValue()).toBe(saved);
-				expect(await storedBlocks()).toEqual(before);
+				expect(await storedAnswers(page)).toEqual(before);
 			});
 
 			test("a blocked script leaves the saved answer stored", async () => {
@@ -340,7 +346,7 @@ for (const [index, privacy] of ["journal (private)", "ordinary"].entries())
 				await page.waitForTimeout(1500);
 				if (script === "island-assessment") await expect(answer()).toBeDisabled();
 				else await expect(answer()).toHaveValue(saved);
-				expect(await storedBlocks()).toEqual(before);
+				expect(await storedAnswers(page)).toEqual(before);
 				await page.unroute(`**/${script}-*.js`);
 				await open();
 				await expect(answer()).toHaveValue(saved);
@@ -408,12 +414,7 @@ test("en free response in its own window, with the LMS found late, keeps the sto
 for (const script of ["privacy-support", "island-assessment"])
 	test(`private choice with a late ${script} opens with the saved choice`, async ({ page }) => {
 		const option = () => page.getByRole("radio", { name: "Carry on" });
-		const stored = () =>
-			page.evaluate(() =>
-				Object.values({ ...localStorage })
-					.filter((value) => /assessmentType\W+choice/.test(value))
-					.sort(),
-			);
+		const stored = () => storedBlocks(page, "assessmentType\\W+choice");
 		const address = `${url}/en/${slugs.en}.html`;
 		await page.goto(address);
 		await option().check();
