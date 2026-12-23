@@ -352,7 +352,7 @@ describe("a group submitted with an unanswered question", () => {
 			fireEvent.click(radio(`First ${answer}`));
 			expect(await moveToNotesAfterSubmitting("Submit all")).toHaveFocus();
 			expect(document.querySelector(".praxity-ag-results-score")).toHaveTextContent(result);
-			expect(screen.getByRole("status")).toHaveTextContent(result);
+			expect(document.querySelector("[data-assessment-group-status]")).toHaveTextContent(result);
 		},
 	);
 
