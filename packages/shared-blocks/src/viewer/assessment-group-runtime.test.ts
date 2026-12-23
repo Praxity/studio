@@ -1020,3 +1020,115 @@ it("reports failed ungraded knowledge checks without labelling them completed or
 	dispose();
 	document.removeEventListener("praxity:assessment-group-complete", complete);
 });
+
+function ungradedGroup(
+	passingScore: number,
+	results: ReadonlyArray<"correct" | "incorrect" | "unknown" | "written" | "unanswered">,
+) {
+	document.body.innerHTML = results
+		.map((result, index) => {
+			const answered = result !== "unanswered";
+			const checked = answered && result !== "written" ? ` data-result="${result}"` : "";
+			return `<div class="praxity-block-assessment" data-block-id="q${index}" data-assessment-display="standard" data-assessment-answered="${answered}"${answered ? ' data-completed="true"' : ""}${checked}><p class="praxity-assessment-stem">Question</p></div>`;
+		})
+		.join("");
+	return [
+		{
+			id: "group",
+			type: "assessmentGroup",
+			data: { mode: "all", passingScore, memberBlockIds: results.map((_, index) => `q${index}`) },
+		},
+		...results.map((result, index) => ({
+			id: `q${index}`,
+			type: "assessment",
+			data: { gradingMode: "none", required: result !== "unanswered" },
+		})),
+	] as PraxityBlock[];
+}
+
+it.each([
+	["exactly at the mark", 50, ["correct", "incorrect"], true, "1 of 2 correct · Passed"],
+	["just under the mark", 51, ["correct", "incorrect"], false, "1 of 2 correct · Not passed"],
+	["every answer wrong", 1, ["incorrect", "incorrect"], false, "0 of 2 correct · Not passed"],
+	["a mark of zero", 0, ["incorrect", "incorrect"], true, "0 of 2 correct · Passed"],
+	[
+		"an optional question left unanswered",
+		50,
+		["correct", "incorrect", "unanswered"],
+		true,
+		"1 of 2 correct · Passed",
+	],
+	[
+		"a written answer Studio can't check",
+		60,
+		["correct", "incorrect", "written"],
+		false,
+		"1 of 2 correct · Not passed",
+	],
+	[
+		'an "I don\'t know" answer',
+		50,
+		["correct", "unknown"],
+		true,
+		'1 of 2 correct, 1 "I don\'t know" · Passed',
+	],
+] as const)(
+	"compares an unscored group's right answers with its pass mark: %s",
+	async (_, passingScore, results, passed, summary) => {
+		const values = installLearnerBlockState();
+		const blocks = ungradedGroup(passingScore, results);
+		const complete = vi.fn();
+		document.addEventListener("praxity:assessment-group-complete", complete, { once: true });
+		const dispose = initAssessmentGroups({ blocks, root: document.body });
+		try {
+			await vi.waitFor(() =>
+				expect(document.querySelector(".praxity-ag-submit-btn")).not.toBeNull(),
+			);
+			document.querySelector<HTMLButtonElement>(".praxity-ag-submit-btn")?.click();
+			await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
+			expect(complete.mock.calls[0][0].detail).toMatchObject({ passed, correct: passed });
+			expect(complete.mock.calls[0][0].detail).not.toHaveProperty("score");
+			const score = () => document.querySelector(".praxity-ag-results-score")?.textContent;
+			expect(score()).toBe(summary);
+			await vi.waitFor(() => expect(values.get("group")).toMatchObject({ completed: true }));
+			dispose();
+			ungradedGroup(passingScore, results);
+			const reopened = initAssessmentGroups({ blocks, root: document.body });
+			await vi.waitFor(() => expect(score()).toBe(summary));
+			reopened();
+		} finally {
+			dispose();
+			document.removeEventListener("praxity:assessment-group-complete", complete);
+		}
+	},
+);
+
+it("keeps the result of an unscored group submitted before its pass mark counted", async () => {
+	const values = installLearnerBlockState();
+	const saved = {
+		version: 1,
+		kind: "assessmentGroup",
+		mode: "all",
+		selectedMemberId: null,
+		completed: true,
+	};
+	values.set("group", saved);
+	const complete = vi.fn();
+	document.addEventListener("praxity:assessment-group-complete", complete);
+	const dispose = initAssessmentGroups({
+		blocks: ungradedGroup(50, ["correct", "incorrect"]),
+		root: document.body,
+	});
+	try {
+		await vi.waitFor(() =>
+			expect(document.querySelector(".praxity-ag-results-score")?.textContent).toBe(
+				"1 of 2 correct · Not passed",
+			),
+		);
+		expect(complete).not.toHaveBeenCalled();
+		expect(values.get("group")).toEqual(saved);
+	} finally {
+		dispose();
+		document.removeEventListener("praxity:assessment-group-complete", complete);
+	}
+});

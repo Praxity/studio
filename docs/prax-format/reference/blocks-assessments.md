@@ -309,6 +309,8 @@ Submit related assessment questions together. See the [example](../examples/patt
 
 The subject is an optional group title. Nest assessment blocks, each with its own closer. Text, headings, images, dividers and tables can introduce questions. At least one direct assessment is required. Nested groups and item containers are errors. A pass gate needs automatically checked answers; a oneOf pass group needs one in each selectable question. Passing score also requires checked content.
 
+The pass mark counts whether or not the questions are scored. With `scored=true` questions, Studio compares it with the group's score. Otherwise it compares it with the share of right answers, rounded to the nearest whole percentage. "I don't know" counts as not right. Studio leaves out optional questions the learner didn't answer and written answers it can't check. Without a pass mark, the group passes when every checked answer is right. A group submitted before unscored groups used their pass mark keeps its earlier result until the learner submits it again.
+
 [Shared block settings](blocks.md#shared-block-settings) apply.
 
 | Setting | Values | Default | Purpose |
