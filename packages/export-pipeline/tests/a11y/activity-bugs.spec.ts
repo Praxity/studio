@@ -134,6 +134,25 @@ test("tables center 44px answer targets at 600px, and stack below it or with too
 				}
 			}
 		}
+		if (type === "categorize") {
+			const overflow = await table.evaluate((node) => {
+				const block = node.closest<HTMLElement>(".praxity-block");
+				const row = node.querySelector("thead tr");
+				if (!block || !row || !node.parentElement) throw new Error("Missing answer table");
+				block.style.width = "600px";
+				const added = Array.from({ length: 4 - row.children.length }, () =>
+					row.appendChild(document.createElement("th")),
+				);
+				const headings = [...row.children].slice(1);
+				const names = headings.map((heading) => [...heading.childNodes]);
+				for (const heading of headings) heading.replaceChildren("Environnemental");
+				const overflow = node.parentElement.scrollWidth - node.parentElement.clientWidth;
+				headings.forEach((heading, index) => heading.replaceChildren(...names[index]));
+				for (const heading of added) heading.remove();
+				return overflow;
+			});
+			expect(overflow, "long category names fit their columns").toBe(0);
+		}
 		await table.evaluate(
 			(node, columns) => {
 				const block = node.closest<HTMLElement>(".praxity-block");
