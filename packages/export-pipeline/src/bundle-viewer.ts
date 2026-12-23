@@ -121,6 +121,10 @@ const HOST_ENTRY_POINTS = {
 		entryPoint: path.resolve(HOSTS_DIR, "xapi.ts"),
 		outputName: "host-xapi",
 	},
+	runtime: {
+		entryPoint: path.resolve(HOSTS_DIR, "runtime.ts"),
+		outputName: "host-runtime",
+	},
 } as const;
 
 type IslandEntryName = keyof typeof ISLAND_ENTRY_POINTS;
@@ -136,7 +140,7 @@ const GENERATED_ISLAND_ENTRY = new RegExp(
 	`^(?:${[...Object.keys(ISLAND_ENTRY_POINTS), "island-loader", "self-check-lifetime"].join("|")})-[A-Z0-9]{8}(?:\\.classic)?\\.(?:js|css|map)$`,
 );
 const GENERATED_HOST_ENTRY =
-	/^(?:course-(?:bootstrap|shell|resume)|scorm-support|host-(?:standalone|electron-preview|scorm12|scorm2004|xapi)(?:-private)?|privacy-(?:bootstrap|support)|private-choice-bootstrap)-[A-Z0-9]{8}(?:\.classic)?\.(?:js|map)$/;
+	/^(?:course-(?:bootstrap|shell|resume)|scorm-support|host-(?:standalone|electron-preview|scorm12|scorm2004|xapi|runtime)(?:-private)?|privacy-(?:bootstrap|support)|private-choice-bootstrap)-[A-Z0-9]{8}(?:\.classic)?\.(?:js|map)$/;
 
 export const SELF_CHECK_INITIAL_RAW_CEILING = 59_392;
 
@@ -193,7 +197,7 @@ export interface ViewerBundleResult {
 	manifest: ViewerBundleManifest;
 }
 
-export type ViewerAssetFormat = "html" | "scorm-1.2" | "scorm-2004" | "xapi";
+export type ViewerAssetFormat = "html" | "scorm-1.2" | "scorm-2004" | "xapi" | "runtime";
 
 const COMMON_VIEWER_ASSETS = [
 	"viewer.css",
@@ -217,7 +221,7 @@ export class ViewerAssetsError extends Error {
 export function requiredViewerAssetPaths(format: ViewerAssetFormat, reviewMode = false): string[] {
 	const paths: string[] = [...COMMON_VIEWER_ASSETS];
 	if (reviewMode) paths.push("review-comments.js", "review-comments.css");
-	if (format !== "html") {
+	if (format !== "html" && format !== "runtime") {
 		paths.push(path.join("schemas", format === "scorm-1.2" ? "scorm12" : "scorm2004"));
 	}
 	return paths;
@@ -449,6 +453,8 @@ function hostForFormat(format: ViewerAssetFormat): ViewerHostName | null {
 			return "scorm2004";
 		case "xapi":
 			return "xapi";
+		case "runtime":
+			return "runtime";
 	}
 }
 

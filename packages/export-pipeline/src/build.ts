@@ -61,6 +61,7 @@ import { createCourseContext, isDesktopExportInput } from "./preview/course-cont
 import { preparePublishedImages } from "./published-images.ts";
 import { deployReviewOnly } from "./review-only.ts";
 import { authoredImageSources } from "./reviewer-notes.ts";
+import { type RuntimeCourseContent, runtimeCourse } from "./runtime-course.ts";
 import type { IslandName, RuntimeMode } from "./runtime-plan.ts";
 import { declaredCourseActivityId } from "./scorm/activity-id.ts";
 import { enumerateFiles, generateManifest } from "./scorm/manifest.ts";
@@ -518,6 +519,7 @@ interface CompiledCourseArtifact {
 		| "completionMethod"
 		| "courseHomeUrl"
 	>;
+	content: RuntimeCourseContent;
 	passMarkHasQuestion: boolean;
 	missingAssets: readonly MissingAsset[];
 	pageCount: number;
@@ -531,7 +533,7 @@ interface CompiledCourseArtifact {
 	activeDeployments: number;
 }
 
-const VIEWER_HOST_NAMES = ["standalone", "scorm12", "scorm2004", "xapi"] as const;
+const VIEWER_HOST_NAMES = ["standalone", "scorm12", "scorm2004", "xapi", "runtime"] as const;
 
 const compiledArtifacts = new WeakMap<CourseArtifact, CompiledCourseArtifact>();
 
@@ -598,25 +600,29 @@ function createCourseArtifactFile(filePath: string, content: Buffer): CourseArti
 	});
 }
 
+function filesRevision(files: readonly CourseArtifactFile[]): string {
+	const revision = crypto.createHash("sha256");
+	for (const file of files) {
+		revision.update(file.path).update("\0").update(file.sha256).update("\n");
+	}
+	return revision.digest("hex");
+}
+
 function createCourseArtifactManifestFromFiles(
 	courseId: string,
 	pageCount: number,
 	pages: readonly CourseArtifactPage[],
 	inputFiles: readonly CourseArtifactFile[],
 ): CourseArtifactManifest {
-	const revision = crypto.createHash("sha256");
 	const files = [...inputFiles].sort((left, right) =>
 		left.path < right.path ? -1 : left.path > right.path ? 1 : 0,
 	);
-	for (const file of files) {
-		revision.update(file.path).update("\0").update(file.sha256).update("\n");
-	}
 	return Object.freeze({
 		version: 1,
 		rendererContractVersion: 1,
 		learnerStateSchemaVersion: LEARNER_STATE_SCHEMA_VERSION,
 		courseId,
-		revision: revision.digest("hex"),
+		revision: filesRevision(files),
 		entry: "index.html",
 		pageCount,
 		pages: Object.freeze(
@@ -1265,6 +1271,7 @@ async function compileCourseArtifact(
 				passingScore: normalizedCourse.passingScore,
 				completionMethod: normalizedCourse.completionMethod,
 			},
+			content: { pages: runtimeAssets.publishedPages, choiceFacts: runtimeAssets.choiceFacts },
 			missingAssets: context.missingAssets,
 			passMarkHasQuestion:
 				normalizedCourse.passingScore === undefined ||
@@ -1419,7 +1426,7 @@ async function applyDeploymentTarget(
 		contentDocumentCount(artifact),
 		artifact.course.courseHomeUrl === undefined
 			? undefined
-			: target.format === "html"
+			: target.format === "html" || target.format === "runtime"
 				? artifact.course.courseHomeUrl
 				: null,
 		reviewHead !== null,
@@ -1440,14 +1447,15 @@ async function deployCourseArtifact(
 			await fs.mkdtemp(path.join(options.temporaryRoot ?? os.tmpdir(), "praxity-deployment-")),
 		),
 	);
-	const distDir = path.join(deploymentTempDir, "dist");
+	const packageDir = path.join(deploymentTempDir, "dist");
+	const distDir = target.format === "runtime" ? path.join(packageDir, "site") : packageDir;
 	let succeeded = false;
 
 	try {
 		await fs.copy(artifact.distDir, distDir);
 		await applyDeploymentTarget(artifact, distDir, target);
 		let manifestXml: string | null = null;
-		if (target.format !== "html") {
+		if (target.format !== "html" && target.format !== "runtime") {
 			manifestXml = generateManifest(
 				target.format,
 				course.id,
@@ -1475,7 +1483,18 @@ async function deployCourseArtifact(
 			);
 			schemaFiles.push({ name: "tincan.xml", content: Buffer.from(tincanXml, "utf-8") });
 		}
-		const zip = await createZip(distDir, manifestXml, schemaFiles);
+		if (target.format === "runtime") {
+			const files: CourseArtifactFile[] = [];
+			for (const name of await enumerateFiles(distDir))
+				files.push(createCourseArtifactFile(name, await readFile(path.join(distDir, name))));
+			schemaFiles.push({
+				name: "course.json",
+				content: Buffer.from(
+					JSON.stringify(runtimeCourse(course, filesRevision(files), artifact.content)),
+				),
+			});
+		}
+		const zip = await createZip(packageDir, manifestXml, schemaFiles);
 		reportProgress("Packaging ZIP", 98);
 		succeeded = true;
 
