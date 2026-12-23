@@ -4802,7 +4802,6 @@ select.praxity-fill-blank-input {
 .praxity-rating-slider {
 	width: 100%;
 	min-height: var(--target-size);
-	accent-color: var(--praxity-color-primary);
 }
 
 .praxity-rating-options[hidden] {
@@ -5850,6 +5849,12 @@ html:not(.praxity-js) [data-card-root] .praxity-slides-item {
 }
 [data-praxity-root] input[type="checkbox"] {
 	border-radius: var(--radius-key);
+}
+[data-praxity-root] input {
+	accent-color: var(--accent);
+}
+.praxity-theme-dark input {
+	color-scheme: dark;
 }
 
 .praxity-chart-container :is(text, tspan) {
