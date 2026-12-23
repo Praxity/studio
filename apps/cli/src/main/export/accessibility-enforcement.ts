@@ -60,14 +60,21 @@ export function logicWarnings(
 		return read ? [{ path, read }] : [];
 	});
 	return ruleTargetDiagnostics(published).map(({ code, path, line, message }) => {
-		const { name, kind } = message.args;
-		const advice = kind === "page" ? "jump" : "unknownBlock";
+		const advice =
+			code === "logic-block-other-page"
+				? "otherPage"
+				: message.args.kind === "page"
+					? "jump"
+					: "unknownBlock";
+		const args = Object.fromEntries(
+			Object.entries(message.args).map(([key, value]) => [key, String(value)]),
+		);
 		return {
 			code,
 			severity: "warning" as const,
 			file: path,
-			message: t(`${advice}.message`, { line, name: String(name) }),
-			hint: t(`${advice}.hint`),
+			message: t(`${advice}.message`, { ...args, line: String(line) }),
+			hint: t(`${advice}.hint`, args),
 		};
 	});
 }

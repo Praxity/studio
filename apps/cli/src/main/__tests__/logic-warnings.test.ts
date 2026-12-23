@@ -126,3 +126,73 @@ it("checks a single exported lesson against its own pages", async () => {
 		'Line 25: no published block has the name "absent"',
 	]);
 });
+
+const readers = {
+	"start.prax": lesson(
+		"Start",
+		"# First page",
+		"::: choice Ready? {name=ready}",
+		"(x) Yes",
+		"( ) No",
+		":::",
+		"::: self-check Compare {name=compare}",
+		"model: The data arrived late. Tuesday works.",
+		":: Reason",
+		"missed: Explain the delay.",
+		"evidence: The data arrived late.",
+		":: Date",
+		"missed: Propose a date.",
+		"evidence: Tuesday",
+		":::",
+	),
+	"second.prax": lesson(
+		"Second",
+		"# Second page",
+		"::: note Local {name=local}",
+		"Text.",
+		":::",
+		...rule('block:ready.result is "correct"', "show @local"),
+		...rule("block:compare.isCompleted is true", "show @local"),
+		...rule("block:local.isCompleted is true", "show @local"),
+		'::: note Shown {visible="block:ready.isAttempted is true"}',
+		"Text.",
+		":::",
+	),
+};
+
+it.each([
+	[
+		"en",
+		(line: number, condition: string) =>
+			`Line ${line}: the condition ${condition} can't read the block "ready", because that block is on another page ("First page", start.prax line 4). The condition always treats it as unanswered`,
+		'On that page, add a rule that reads "ready" and sets a variable. Then test the variable in this condition.',
+	],
+	[
+		"fr",
+		(line: number, condition: string) =>
+			`Ligne ${line} : la condition ${condition} ne peut pas lire le bloc « ready », car il se trouve sur une autre page (« First page », start.prax, ligne 4). La condition le traite toujours comme sans réponse`,
+		"Sur cette autre page, ajoutez une règle qui lit « ready » et définit une variable. Testez ensuite la variable dans cette condition.",
+	],
+] as const)(
+	"warns in %s when a condition reads a block on another page",
+	async (locale, message, hint) => {
+		await course(locale, readers);
+		const expected = [
+			warning(
+				"logic-block-other-page",
+				"second.prax",
+				message(9, 'block:ready.result is "correct"'),
+				hint,
+			),
+			warning(
+				"logic-block-other-page",
+				"second.prax",
+				message(20, "block:ready.isAttempted is true"),
+				hint,
+			),
+		];
+		expect(await inspected("0")).toEqual(expected);
+		expect(await inspected("1")).toEqual(expected);
+		expect(await exported("course")).toEqual(expected);
+	},
+);

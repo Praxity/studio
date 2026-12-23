@@ -8,6 +8,7 @@ export function ruleTargetDiagnostics(
 		lessons.map(({ path, read }) => ({ path, tree: read.tree })),
 	).diagnostics.filter(
 		(diagnostic) =>
-			diagnostic.code === "unknown-logic-name" && diagnostic.message.args.kind !== "variable",
+			diagnostic.code === "logic-block-other-page" ||
+			(diagnostic.code === "unknown-logic-name" && diagnostic.message.args.kind !== "variable"),
 	);
 }
