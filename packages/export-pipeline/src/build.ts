@@ -1433,6 +1433,27 @@ async function applyDeploymentTarget(
 	);
 }
 
+async function versionRuntimeSite(siteDir: string, contentDocuments: number): Promise<string> {
+	const names = await enumerateFiles(siteDir);
+	const files: CourseArtifactFile[] = [];
+	for (const name of names)
+		files.push(createCourseArtifactFile(name, await readFile(path.join(siteDir, name))));
+	const version = filesRevision(files);
+	const config =
+		'<script id="praxity-deployment-config" type="application/json">{"format":"runtime"';
+	let versioned = 0;
+	for (const name of names.filter((name) => name.endsWith(".html"))) {
+		const file = path.join(siteDir, name);
+		const html = await readFile(file, "utf8");
+		if (!html.includes(`${config}}`)) continue;
+		await fs.writeFile(file, html.replace(`${config}}`, `${config},"version":"${version}"}`));
+		versioned++;
+	}
+	if (versioned < contentDocuments)
+		throw new Error(`Runtime site has ${versioned} versioned pages of ${contentDocuments}.`);
+	return version;
+}
+
 async function deployCourseArtifact(
 	artifact: CompiledCourseArtifact,
 	target: CoursePackageDeploymentTarget,
@@ -1484,14 +1505,10 @@ async function deployCourseArtifact(
 			schemaFiles.push({ name: "tincan.xml", content: Buffer.from(tincanXml, "utf-8") });
 		}
 		if (target.format === "runtime") {
-			const files: CourseArtifactFile[] = [];
-			for (const name of await enumerateFiles(distDir))
-				files.push(createCourseArtifactFile(name, await readFile(path.join(distDir, name))));
+			const version = await versionRuntimeSite(distDir, contentDocumentCount(artifact));
 			schemaFiles.push({
 				name: "course.json",
-				content: Buffer.from(
-					JSON.stringify(runtimeCourse(course, filesRevision(files), artifact.content)),
-				),
+				content: Buffer.from(JSON.stringify(runtimeCourse(course, version, artifact.content))),
 			});
 		}
 		const zip = await createZip(packageDir, manifestXml, schemaFiles);

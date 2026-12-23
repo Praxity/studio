@@ -2320,6 +2320,12 @@ export function PreviewAssessmentBlock({
 					assessmentType,
 					contentSignature: choiceFacts?.signature,
 					choiceDefinition: choiceReport()?.choiceDefinition,
+					selectedOptionIds:
+						assessmentType !== "choice"
+							? undefined
+							: unknownAnswer
+								? []
+								: (savedAnswer as string[]),
 					matchingTargets,
 					correct: submittedCorrect,
 					score: submittedScore,
