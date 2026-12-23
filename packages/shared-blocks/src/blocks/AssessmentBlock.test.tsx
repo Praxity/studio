@@ -2709,6 +2709,15 @@ describe("questions submitted with a part left empty", () => {
 		expect(card()).not.toHaveAttribute("data-attempted");
 	});
 
+	it.each(cases)("$type saves no part count with a complete answer", (question) => {
+		const { values } = installLearnerBlockState();
+		show(question, ["a"]);
+		question.answerFirst();
+		fireEvent.click(screen.getByRole("button", { name: /Submit|Check/ }));
+		expect(values.get("partial")).toMatchObject({ checked: true, answer: question.answer });
+		expect(values.get("partial")).not.toHaveProperty("parts");
+	});
+
 	it.each(cases)("$type restores a complete answer saved without a part count", (question) => {
 		installLearnerBlockState({
 			partial: {

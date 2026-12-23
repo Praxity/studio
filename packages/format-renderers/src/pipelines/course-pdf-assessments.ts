@@ -49,6 +49,7 @@ const copy = {
 		order: "Write the item letters in the correct order.",
 		categories: "Write a category beside each numbered item.",
 		mark: "Mark the requested region on the image.",
+		markAll: "Mark every requested region on the image.",
 		location: "Location (%): horizontal from left, vertical from top, radius",
 		statement: "Statement",
 	},
@@ -65,6 +66,7 @@ const copy = {
 		order: "Inscrivez les lettres des éléments dans le bon ordre.",
 		categories: "Inscrivez une catégorie à côté de chaque élément numéroté.",
 		mark: "Marquez la région demandée sur l’image.",
+		markAll: "Marquez toutes les régions demandées sur l’image.",
 		location: "Position (%) : distance depuis la gauche, distance depuis le haut, rayon",
 		statement: "Énoncé",
 	},
@@ -413,7 +415,7 @@ export function renderPdfAssessment(
 					if (region.isCorrect !== undefined && typeof region.isCorrect !== "boolean")
 						fail("Invalid hotspot correctness.");
 				}
-				prompt.push(strings.mark, ctx.image(text(r.image), requiredAlt(r.imageAlt)));
+				prompt.push(r.selectionMode === "multiple" ? strings.markAll : strings.mark, ctx.image(text(r.image), requiredAlt(r.imageAlt)));
 				const correct = regions.filter((region) => region.isCorrect === true);
 				if (includeAnswers && correct.length) {
 					const overlays = correct.map((region) => ({

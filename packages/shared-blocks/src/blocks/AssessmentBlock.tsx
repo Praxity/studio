@@ -2060,7 +2060,7 @@ export function PreviewAssessmentBlock({
 		completed,
 		interacted: hasInteracted,
 		answer: savedAnswer,
-		...(partCount > 0 ? { parts: partCount } : {}),
+		...(partCount > Object.keys(savedAnswer ?? {}).length ? { parts: partCount } : {}),
 		...(journal && journalSavedAt ? { savedAt: journalSavedAt } : {}),
 		...(assessmentType === "choice" ? { reviewedChoiceIds: [...reviewedChoiceIds] } : {}),
 	});

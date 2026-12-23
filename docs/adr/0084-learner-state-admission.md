@@ -25,9 +25,9 @@ An observation, a proposed write and a confirmed write carry different authority
 ### `packages/shared-blocks/src/assessment-saved-state.ts`
 
 - `admitSavedAssessmentState`: A submitted answer can leave a part empty, so its entry count cannot
-  show whether the author added or removed a part. Submitted match, categorize, matrix and
-  fill-in-the-blank records save the question's part count as `parts`. Records without it were
-  complete, so their entry count still serves.
+  show whether the author added or removed a part. A submitted match, categorize, matrix or
+  fill-in-the-blank record with fewer entries than parts saves the question's part count as
+  `parts`. Records without it are complete, so their entry count serves.
 
 ### `packages/shared-blocks/src/block-state-policy.ts`
 

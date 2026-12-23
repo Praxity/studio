@@ -289,6 +289,28 @@ describe("PDF assessment mapping", () => {
 		expect(on.answer).toContain("horizontal from left");
 		expect(on.answer).toContain("RATIONALE");
 	});
+	it("asks for every region when a hotspot question has several correct spots", () => {
+		const spots = [10, 60].map((x) => ({
+			shape: "ellipse",
+			coords: [x, 25, 6],
+			label: "Pin",
+			isCorrect: true,
+		}));
+		const question = (selectionMode: string) =>
+			renderPdfAssessment(
+				assessment({
+					type: "hotspot",
+					mode: "select",
+					selectionMode,
+					image: "image.png",
+					imageAlt: "Equipment",
+					hotspots: spots,
+				}),
+				context(false),
+			).body;
+		expect(question("multiple")).toContain("Mark every requested region");
+		expect(question("single")).toContain("Mark the requested region");
+	});
 	it("passes rectangle, oval and polygon answers to the PDF image renderer", () => {
 		const ctx = context();
 		const result = renderPdfAssessment(
