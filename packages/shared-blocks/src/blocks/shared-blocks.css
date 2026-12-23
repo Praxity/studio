@@ -995,7 +995,7 @@
 
 .praxity-block-text :is(ul, ol) {
 	margin: var(--praxity-spacing-xs, var(--space-2)) 0;
-	padding-left: var(--praxity-spacing-md, var(--space-6));
+	padding-left: min(var(--praxity-spacing-md, var(--space-6)), var(--page-gutter));
 }
 
 .praxity-block-text li + li {

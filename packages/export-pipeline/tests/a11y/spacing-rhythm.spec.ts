@@ -31,6 +31,11 @@ function measure(page: Page) {
 	});
 }
 
+const lineWidths = (page: Page) =>
+	page
+		.locator("#main-content :is(h2, li)")
+		.evaluateAll((nodes) => nodes.map((node) => node.clientWidth));
+
 const EXPECTED = {
 	1280: {
 		default: {
@@ -74,12 +79,15 @@ for (const width of [1280, 320] as const) {
 		await page.evaluate(() => document.fonts.ready);
 		expect(await measure(page), "default text size").toEqual(EXPECTED[width].default);
 
+		if (width === 320) expect(await lineWidths(page)).toEqual([272, 248, 248]);
+
 		await page.getByRole("button", { name: "Larger text" }).click();
 		await expect(page.locator("html")).toHaveAttribute("data-praxity-text-size", "large");
 		await page.evaluate(() => document.fonts.ready);
 		expect(await measure(page), "Larger text").toEqual(EXPECTED[width].large);
 
 		if (width !== 320) return;
+		expect(await lineWidths(page), "Larger text keeps phone line widths").toEqual([272, 248, 248]);
 		expect(
 			await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
 			"no horizontal scroll at 320px with Larger text",

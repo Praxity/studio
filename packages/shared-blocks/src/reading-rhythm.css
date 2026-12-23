@@ -27,7 +27,7 @@ html:root,
 	--block-gap: var(--space-6);
 	--section-before: var(--space-12);
 	--section-after: var(--space-3);
-	--page-gutter: var(--space-6);
+	--page-gutter: 24px;
 	--radius-box: 16px;
 	--radius-control: 10px;
 	--radius-key: 6px;
@@ -168,7 +168,7 @@ html:root[data-praxity-text-size="large"],
 		--block-gap: var(--space-6);
 		--section-before: var(--space-12);
 		--section-after: var(--space-3);
-		--page-gutter: var(--space-6);
+		--page-gutter: 24px;
 	}
 }
 
