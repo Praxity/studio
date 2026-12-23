@@ -309,6 +309,7 @@ describe.each(["scorm12", "scorm2004"] as const)("%s commit preparation", (forma
 		expect(picker.disabled).toBe(false);
 		picker.click();
 		expect(win.__praxityBlockState?.get("g")).toMatchObject({ selectedMemberId: "b" });
+		runtime.setCompletion("completed");
 		lms.writes.length = 0;
 		Object.assign(win.__praxityTracker!, {
 			prepareCommit: () => {
