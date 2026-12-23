@@ -15,12 +15,13 @@ interface Waiting {
 export interface RuntimePage {
 	version: string;
 	learner: string;
+	isCurrent: () => boolean;
 	signedInUntil: number;
 }
 
 export function sendRuntimeAnswers(win: Window & typeof globalThis, page: RuntimePage): void {
 	const store = waitingAnswers(win, `praxity-answer:${page.learner}:`);
-	const showNotice = signInNotice(win);
+	const notice = signInNotice(win);
 	const sending = new Set<string>();
 	let timer: number | undefined;
 	let delay = FIRST_RETRY_DELAY;
@@ -45,16 +46,16 @@ export function sendRuntimeAnswers(win: Window & typeof globalThis, page: Runtim
 			store.remove(id);
 			delay = FIRST_RETRY_DELAY;
 			if (status < 400) {
-				showNotice();
+				notice.clear();
 				resend();
 			}
 			return;
 		}
 		if (signedOut) {
 			const expired = status === 401 && Date.now() >= page.signedInUntil - EXPIRY_TOLERANCE;
-			if (expired) showNotice("expired");
+			if (expired) notice.show("expired");
 			else if (justGiven) {
-				showNotice("ended");
+				notice.show("ended");
 				store.remove(id);
 			}
 		}
@@ -78,6 +79,7 @@ export function sendRuntimeAnswers(win: Window & typeof globalThis, page: Runtim
 		const detail = (event as CustomEvent<Record<string, unknown>>).detail;
 		const selectedOptionIds = detail?.selectedOptionIds;
 		if (!current() || event.defaultPrevented || !Array.isArray(selectedOptionIds)) return;
+		if (!page.isCurrent()) return notice.show("ended");
 		const id = runtimeUuid();
 		const waiting = {
 			answer: {
@@ -129,24 +131,48 @@ function waitingAnswers(win: Window, prefix: string) {
 	};
 }
 
-function signInNotice(win: Window): (reason?: "expired" | "ended") => void {
+function signInNotice(win: Window) {
 	const doc = win.document;
-	const region = doc.createElement("div");
-	region.dataset.signInNotice = "";
-	region.setAttribute("role", "status");
-	region.style.cssText = "position:sticky;bottom:0;z-index:10";
-	doc.body.append(region);
-	return (reason) => {
-		if (!reason) return region.replaceChildren();
-		const { text, action } = getSignInNotices(doc.documentElement.lang)[reason];
-		const notice = doc.createElement("p");
-		notice.style.cssText =
-			"margin:0;padding:var(--space-3);background:var(--praxity-color-surface,Canvas);color:var(--praxity-color-text,CanvasText);border-block-start:2px solid currentColor;font-family:var(--praxity-font-family)";
+	const notices = getSignInNotices(doc.documentElement.lang);
+	const dialog = doc.createElement("dialog");
+	dialog.dataset.signInNotice = "";
+	dialog.setAttribute("aria-labelledby", "praxity-sign-in-notice");
+	dialog.style.cssText =
+		"box-sizing:border-box;max-inline-size:min(28rem,calc(100vw - 2rem));padding:1.5rem;border:1px solid currentColor;border-radius:.5rem;background:var(--praxity-color-surface,Canvas);color:var(--praxity-color-text,CanvasText);font-family:var(--praxity-font-family);line-height:1.5";
+	doc.body.append(dialog);
+	let shown: "expired" | "ended" | undefined;
+	const show = (reason: "expired" | "ended") => {
+		if (shown === reason || shown === "ended") return;
+		shown = reason;
+		const text = doc.createElement("p");
+		text.id = "praxity-sign-in-notice";
+		text.style.cssText = "margin:0 0 1rem";
+		text.textContent = notices[reason].text;
 		const link = doc.createElement("a");
 		link.href = win.location.pathname;
-		link.textContent = action;
-		link.style.color = "inherit";
-		notice.append(`${text} `, link);
-		region.replaceChildren(notice);
+		link.textContent = notices[reason].action;
+		link.style.cssText = "display:inline-block;padding-block:.5rem;color:inherit";
+		dialog.replaceChildren(text, link);
+		if (reason === "expired") {
+			const close = doc.createElement("button");
+			close.type = "button";
+			close.textContent = notices.close;
+			close.style.cssText =
+				"margin-inline-start:1.5rem;padding:.5rem 1rem;border:1px solid currentColor;border-radius:.25rem;background:none;color:inherit;font:inherit;cursor:pointer";
+			close.addEventListener("click", () => dialog.close());
+			dialog.append(close);
+		}
+		if (!dialog.open) dialog.showModal();
+	};
+	dialog.addEventListener("close", () => {
+		if (shown === "ended") dialog.showModal();
+	});
+	return {
+		show,
+		clear() {
+			if (shown !== "expired") return;
+			shown = undefined;
+			dialog.close();
+		},
 	};
 }

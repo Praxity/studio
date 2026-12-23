@@ -58,6 +58,10 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
 - A `runtime` page saves work and unsent answers in the browser under the learner its server named in the page, and sends that name with each answer. The server can then refuse an answer when someone else has signed in, and an unsent answer waits for the learner who gave it. A sign-in that ends early means someone signed out, perhaps to let another person use the computer, so the page drops the answer given after that instead of keeping it under the first learner's name. Governed code: `packages/export-pipeline/template/src/hosts/runtime.ts`, `initializeRuntimeHost`.
 
+- The last learner to open a `runtime` page is recorded in the browser, and a page opened for someone else loads again when it sees a different name. The server's refusal alone isn't enough. It can be lost when the page closes or goes offline, which would leave the second person's answer waiting under the first one's name, and written answers never reach the server to be refused. Governed code: `packages/export-pipeline/template/src/hosts/page-learner.ts`, `followPageLearner`.
+
+- The sign-in notices are native modal dialogs. Each page layout stacks its own bars and panels, and only the browser's top layer is above all of them. Governed code: `packages/export-pipeline/template/src/hosts/runtime-answers.ts`, `signInNotice`.
+
 - An answer is stored before it is first sent, because a page can close before any reply. Each has its own storage key, so two tabs can't overwrite each other's answers, and its own ID, so the server can ignore a second copy. Governed code: `packages/export-pipeline/template/src/hosts/runtime-answers.ts`, `sendRuntimeAnswers`.
 
 ## Consequences

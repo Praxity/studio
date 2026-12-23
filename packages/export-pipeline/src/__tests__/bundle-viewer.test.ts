@@ -109,7 +109,7 @@ const TEST_ISLAND_FILES = Object.fromEntries(
 ) as Record<IslandManifestEntryName, string>;
 const HOST_GZIP_BUDGETS: Record<ViewerHostName, number> = {
 	standalone: 15616,
-	runtime: 15616,
+	runtime: 20480,
 	xapi: 18176,
 	scorm12: 26368,
 	scorm2004: 18176,

@@ -2,6 +2,7 @@ import { resolveLocale } from "./locale";
 
 const signInNotices = {
 	en: {
+		close: "Close",
 		expired: {
 			text: "Your sign-in has expired. Your latest answers haven't been saved to the course yet. Sign in again on this device with the same email address to save them.",
 			action: "Sign in again",
@@ -12,6 +13,7 @@ const signInNotices = {
 		},
 	},
 	fr: {
+		close: "Fermer",
 		expired: {
 			text: "Votre connexion a expiré. Vos dernières réponses n’ont pas encore été enregistrées dans le cours. Reconnectez-vous sur cet appareil avec la même adresse courriel pour les enregistrer.",
 			action: "Se reconnecter",

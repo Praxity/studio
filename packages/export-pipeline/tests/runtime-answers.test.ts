@@ -1,5 +1,6 @@
-import { JSDOM } from "jsdom";
+import { JSDOM, VirtualConsole } from "jsdom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { followPageLearner } from "../template/src/hosts/page-learner";
 import { sendRuntimeAnswers } from "../template/src/hosts/runtime-answers";
 
 const HOUR = 3_600_000;
@@ -9,15 +10,30 @@ let reply: Reply;
 let sent: { learner: string; body: Record<string, unknown> }[];
 
 function openPage(learner = "robin", { signedInFor = HOUR, lang = "en", store = true } = {}) {
+	let reloads = 0;
+	const virtualConsole = new VirtualConsole();
+	virtualConsole.on("jsdomError", (error) => {
+		if (error.message.includes("navigation")) reloads++;
+	});
 	const { window } = new JSDOM(`<html lang="${lang}"><body><main></main></body></html>`, {
 		url: "https://course.example.org/lesson.html",
 		pretendToBeVisual: true,
+		virtualConsole,
 	});
 	const win = window as unknown as Window & typeof globalThis;
 	Object.defineProperty(win, "localStorage", {
 		get() {
 			if (!store) throw new DOMException("Blocked", "SecurityError");
 			return storage;
+		},
+	});
+	Object.assign(win.HTMLDialogElement.prototype, {
+		showModal(this: HTMLDialogElement) {
+			this.open = true;
+		},
+		close(this: HTMLDialogElement) {
+			this.open = false;
+			this.dispatchEvent(new win.Event("close"));
 		},
 	});
 	Object.assign(win, {
@@ -36,8 +52,10 @@ function openPage(learner = "robin", { signedInFor = HOUR, lang = "en", store = 
 	sendRuntimeAnswers(win, {
 		version: "version-1",
 		learner,
+		isCurrent: followPageLearner(win, learner),
 		signedInUntil: Date.now() + signedInFor,
 	});
+	const dialog = win.document.querySelector<HTMLDialogElement>("dialog[data-sign-in-notice]");
 	return {
 		answer(detail: Record<string, unknown> = {}, before?: (event: Event) => void) {
 			const event = new win.CustomEvent("praxity:assessment-response", {
@@ -52,12 +70,17 @@ function openPage(learner = "robin", { signedInFor = HOUR, lang = "en", store = 
 			target.dispatchEvent(new win.Event(name));
 			return settle();
 		},
-		notice: () => win.document.querySelector("[data-sign-in-notice]")?.textContent ?? "",
+		notice: () => (dialog?.open ? dialog.querySelector("p")?.textContent : ""),
+		close: () => dialog?.querySelector("button")?.click(),
+		escape: () => dialog?.close(),
+		reloads: () => reloads,
 		link: () => win.document.querySelector<HTMLAnchorElement>("[data-sign-in-notice] a")?.href,
 		document: win.document,
 	};
 }
 const settle = () => vi.advanceTimersByTimeAsync(0);
+const waiting = () =>
+	Object.keys(storage).filter((key) => key.startsWith("praxity-answer:")).length;
 const questions = () => sent.map(({ learner, body }) => [learner, body.questionId]);
 
 beforeEach(() => {
@@ -91,7 +114,7 @@ it.each([
 			},
 		},
 	]);
-	expect(storage).toHaveLength(0);
+	expect(waiting()).toBe(0);
 });
 
 it("sends nothing for a written answer or an answer the page refused", async () => {
@@ -99,7 +122,7 @@ it("sends nothing for a written answer or an answer the page refused", async () 
 	await page.answer({ selectedOptionIds: undefined, responseText: "My private words" });
 	await page.answer({}, (event) => event.preventDefault());
 	expect(sent).toEqual([]);
-	expect(storage).toHaveLength(0);
+	expect(waiting()).toBe(0);
 });
 
 it.each(["offline", 429, 503] as const)("sends the same answer again after %s", async (failure) => {
@@ -157,7 +180,7 @@ it.each([400, 403, 409])("doesn't send or keep an answer after %i", async (refus
 	await vi.advanceTimersByTimeAsync(300_000);
 	await page.fire("pagehide");
 	expect(sent).toHaveLength(1);
-	expect(storage).toHaveLength(0);
+	expect(waiting()).toBe(0);
 });
 
 it.each(["online", "pagehide"])("sends waiting answers on %s", async (name) => {
@@ -185,7 +208,7 @@ it("sends an answer the last page couldn't deliver, only for the learner who gav
 	openPage("robin");
 	await settle();
 	expect(sent[1]).toEqual({ learner: "robin", body: { ...sent[0].body, age: 5_000 } });
-	expect(storage).toHaveLength(0);
+	expect(waiting()).toBe(0);
 });
 
 it("sends an answer again when the page closed before the reply", async () => {
@@ -195,7 +218,7 @@ it("sends an answer again when the page closed before the reply", async () => {
 	openPage();
 	await settle();
 	expect(sent[1].body.attemptId).toBe(sent[0].body.attemptId);
-	expect(storage).toHaveLength(0);
+	expect(waiting()).toBe(0);
 });
 
 it("keeps an answer checked after the sign-in expired and says how to save it", async () => {
@@ -204,10 +227,10 @@ it("keeps an answer checked after the sign-in expired and says how to save it", 
 	reply = 401;
 	await page.answer();
 	expect(page.notice()).toBe(
-		"Your sign-in has expired. Your latest answers haven't been saved to the course yet. Sign in again on this device with the same email address to save them. Sign in again",
+		"Your sign-in has expired. Your latest answers haven't been saved to the course yet. Sign in again on this device with the same email address to save them.",
 	);
 	expect(page.link()).toBe("https://course.example.org/lesson.html");
-	expect(storage).toHaveLength(1);
+	expect(waiting()).toBe(1);
 	reply = 204;
 	openPage("alex");
 	await settle();
@@ -215,7 +238,7 @@ it("keeps an answer checked after the sign-in expired and says how to save it", 
 	await page.fire("visibilitychange", page.document);
 	expect(sent).toHaveLength(2);
 	expect(page.notice()).toBe("");
-	expect(storage).toHaveLength(0);
+	expect(waiting()).toBe(0);
 });
 
 it("says it in French on a French page", async () => {
@@ -223,7 +246,7 @@ it("says it in French on a French page", async () => {
 	reply = 401;
 	await page.answer();
 	expect(page.notice()).toBe(
-		"Votre connexion a expiré. Vos dernières réponses n’ont pas encore été enregistrées dans le cours. Reconnectez-vous sur cet appareil avec la même adresse courriel pour les enregistrer. Se reconnecter",
+		"Votre connexion a expiré. Vos dernières réponses n’ont pas encore été enregistrées dans le cours. Reconnectez-vous sur cet appareil avec la même adresse courriel pour les enregistrer.",
 	);
 });
 
@@ -237,7 +260,7 @@ it.each([
 	reply = refusal;
 	await page.answer({ blockId: "later" });
 	expect(page.notice()).toBe(
-		"The person who opened this page is no longer signed in, so your last answer wasn't saved. Open the page again to continue. Open the page again",
+		"The person who opened this page is no longer signed in, so your last answer wasn't saved. Open the page again to continue.",
 	);
 	await page.fire("online");
 	expect(questions()).toEqual([
@@ -253,7 +276,7 @@ it.each([
 	openPage("robin");
 	await settle();
 	expect(questions()).toEqual([["robin", "earlier"]]);
-	expect(storage).toHaveLength(0);
+	expect(waiting()).toBe(0);
 });
 
 it("still sends answers when the browser blocks storage", async () => {
@@ -265,15 +288,61 @@ it("still sends answers when the browser blocks storage", async () => {
 	expect(sent).toHaveLength(2);
 });
 
-it("announces the notice from a region that was already on the page", () => {
-	const region = openPage().document.querySelector("[data-sign-in-notice]");
-	expect([region?.getAttribute("role"), region?.childNodes.length]).toEqual(["status", 0]);
+it("lets the learner close the expired notice and keep working", async () => {
+	const page = openPage("robin", { signedInFor: 0 });
+	reply = 401;
+	await page.answer({ blockId: "first" });
+	page.close();
+	expect(page.notice()).toBe("");
+	await page.answer({ blockId: "second" });
+	expect(page.notice()).toBe("");
+	reply = 204;
+	sent = [];
+	openPage();
+	await settle();
+	expect(questions()).toEqual([
+		["robin", "first"],
+		["robin", "second"],
+	]);
 });
+
+it("keeps a page that was left open closed to the next person", async () => {
+	const page = openPage();
+	reply = 412;
+	await page.answer();
+	page.escape();
+	await settle();
+	expect(page.notice()).toContain("no longer signed in");
+});
+
+it("neither keeps nor sends an answer once someone else has opened the course", async () => {
+	const page = openPage("robin");
+	openPage("alex");
+	reply = "offline";
+	await page.answer();
+	expect(page.notice()).toContain("your last answer wasn't saved");
+	expect(sent).toEqual([]);
+	expect(Object.keys(storage)).toEqual(["praxity-learner"]);
+});
+
+it.each(["storage", "pageshow", "visibilitychange"])(
+	"opens the page again on %s only when someone else has opened the course",
+	async (name) => {
+		const page = openPage("robin");
+		const target = name === "visibilitychange" ? page.document : undefined;
+		openPage("robin");
+		await page.fire(name, target);
+		expect(page.reloads()).toBe(0);
+		openPage("alex");
+		await page.fire(name, target);
+		expect(page.reloads()).toBe(1);
+	},
+);
 
 it("ignores a stored answer it can't read", async () => {
 	storage.setItem("praxity-answer:robin:broken", "{");
 	openPage();
 	await settle();
 	expect(sent).toEqual([]);
-	expect(storage).toHaveLength(0);
+	expect(waiting()).toBe(0);
 });

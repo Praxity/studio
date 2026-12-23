@@ -258,8 +258,11 @@ the tab and when another answer gets through. What a reply does:
 |---|---|
 | No reply, 429 or 5xx | Keeps the answer and sends it again. |
 | 401 once the sign-in time has run out | Keeps the answer and asks the learner to sign in again with the same email address. |
-| 401 before then, or 412 | Drops the answer just given and tells the learner it wasn't saved. Earlier waiting answers stay for the learner who gave them. |
+| 401 before then, or 412 | Drops the answer just given, tells the learner it wasn't saved, and accepts nothing more until the page is opened again. Earlier waiting answers stay for the learner who gave them. |
 | Any other status | Removes the answer. |
+
+When a different learner opens the course in the same browser, pages left open by the
+first learner load again, so the server can name the new learner in them.
 
 For HTML and `runtime` exports, set [`courseHomeUrl` in course.yaml](reference/course-manifest.md#lesson-order-and-navigation)
 to choose where the glossary's "Back to the course" link and the Pages and Guided
