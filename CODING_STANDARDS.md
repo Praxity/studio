@@ -10,23 +10,14 @@ Before changing an area, turn each applicable check into a test that fails with 
 - [ ] Optional legacy draft discovery never blocks Studio startup or archive listing. Report skipped filenames and reasons, export readable drafts, and preserve every local byte. Exercise foreign files, sync copies, malformed JSON and unreadable files through the built CLI. Aliased storage still refuses export; the destination must be a new directory, including when an existing directory is empty.
 - [ ] One-use Read admissions retain a bounded set with a short expiry. Six concurrent root documents reach Read mode in Chromium, Firefox and WebKit without redirect loops or bearer disclosure. Non-GET requests never use document retry.
 
-## Editing session and course frames
+## Course frames
 
 The retired browser editor's controls and author transport are historical in [ADR 0067](docs/adr/0067-canvas-browser-behaviour.md).
 
 - [ ] Opaque subresource CORS grants apply only to admitted captured artifacts; project media, downloads and editor APIs retain their admission rules.
 - [ ] A host posts a port or identity to a learner frame only at the exact course origin, never to `"*"`.
 - [ ] Removing course scripts from a surface lists every protocol duty the runtime performed and names its new owner or its removal.
-- [ ] Settlement never moves focus the author has moved.
-- [ ] Reply focus carries gesture-time node owners. BODY requires an admitted control removed by render, with no later trusted input. Reply selection waits for native focus confirmation.
-- [ ] Pending focus reports may change selection only for draft exits that close the field. Stay-save, refused stay-save and opening another node retain their source layer and protected selection on return.
-- [ ] Declined reply focus leaves the post-operation history snapshot intact. Delete cancellation followed by Undo/Redo targets an existing survivor; generated cases also deliver stale acknowledgements during the next request.
-- [ ] Negative focus tables isolate each guard with admitted controls: a different node for owner mismatch, the expected node for document blur, and BODY without a removal witness.
-- [ ] Session and shortcut code registers no native input or message listeners and reads no trust markers (`data-praxity-*`, `data-focus-role`, `data-node-id`).
 - [ ] T1 and T2 tests plant violations in each guarded directory, including computed method names, handler properties, method and dataset aliases, indirect selectors and uppercase HTML attribute names. Unknown listener and selector names refuse.
-- [ ] Each operation announces once, including bursts and replacement translators; disposal removes listeners.
-- [ ] Every shortcut has an adapter handler; reordered modifiers still collide with reserved combinations.
-- [ ] Selection stays within the focused sibling group, Space toggles membership and moves retain tree focus.
 
 ## Source edits and bytes
 
@@ -34,7 +25,6 @@ The retired browser editor's controls and author transport are historical in [AD
 - [ ] Every edit preserves bytes outside its requested range, including BOM, CRLF, CR, mixed endings and a missing final newline.
 - [ ] YAML edits retain unrelated comments, flow syntax and line endings; a BOM stays before existing or inserted frontmatter.
 - [ ] Unclosed frontmatter and unapplied edits return a coded refusal with zero writes.
-- [ ] Competing draft owners and older generations cannot replace a newer unsaved draft.
 - [ ] Undo checks its written slices and preserves unrelated edits, aliases and moves between lessons.
 
 - [ ] Inline parses reused within a plan match the final bytes after structural cleanup.
@@ -120,35 +110,7 @@ The draft-rendering, commit-refresh and subscription-epoch requirements below de
 - [ ] Scoped identity admission equals full admission under delayed or multi-file watcher batches, case-only renames and `course.yaml` changes, proven by a randomized differential over IDs, readers and slugs.
 - [ ] Retained identity state is invalidated by its owner on every store, inventory or watcher error, and a fixed-size session shows no retained heap growth under forced GC.
 
-## Draft persistence
+## Draft recovery
 
-Local recovery storage and retained editor-core rules remain applicable. References below to browser persistence RPCs, session receipts and renderer acquisition describe the transport retired on 2026-11-22.
-
-- [ ] Directory-kind refusals are classified at the owning read; put and remove preserve obstructing bytes.
+- [ ] Directory-kind refusals are classified at the owning read, which leaves obstructing bytes in place.
 - [ ] Recovery or rollback ambiguity takes priority over an error's copied errno; test a real rollback conflict.
-- [ ] Reconciliation names the complete immutable operation. Clients check echoed service, attempt and operation identity.
-- [ ] Terminal payload retention is bounded. Eviction keeps late execution fenced and returns unavailable.
-- [ ] Persistence adapters use the fenced submit path; an unfenced persistence RPC is not exposed beside it.
-
-- [ ] Queue tests observe each submitted version, metadata predecessor, removal barrier and live request before recovery; a final-record assertion alone is insufficient.
-- [ ] Permanent refusals stop blind replay. Genuine later generations remain eligible only for the same target; superseded does not mean saved.
-- [ ] A fresh request binds only an identical complete snapshot, including its persistence version. Retired request IDs never receive a later saved acknowledgement.
-- [ ] Unknown execution retains its write fence until terminal proof; lost replies are distinct from definite no-write failures.
-- [ ] Retry clocks are injected, capped and checked before submission. Repeated closed failures progress without reopening and never loop in one wake.
-- [ ] Logical close captures inactive and idle-delayed drafts through the controller, detaches callbacks and hands owner shutdown a retained storage continuation.
-- [ ] Generated coverage reaches each queue phase and checks current acknowledgements. Each rule's planted bug must fail the generated selection itself.
-- [ ] Inconclusive reconciliation clears only its running token, keeps the write fence and schedules a bounded next opportunity. New requests remain answerable in Unknown.
-- [ ] Close preparation skips unchanged durable restoration, including restoration-only metadata changes. Another window's deletion stays deleted.
-- [ ] Owner-close settlement waits for reconciliation and any fenced resend, or transfers retained recovery with no subsequent send.
-- [ ] Generated immutable-input and binding controls vary caller-owned bytes, persistence version and expected predecessor independently.
-- [ ] Open, refresh and reset share one acquiring lease. Lookup remains null through draft listing, resolution and restoration; every await rechecks cancellation, epoch, file and snapshot admission.
-- [ ] Retained recovery restores without advancing saved markers. A stored competing record survives, and explicit environment repair revalidates admission before retrying.
-- [ ] Replacement project owners wait on the previous owner's continuation. Unknown recovery cannot certify terminal storage.
-- [ ] Recovery exposes immutable local and stored alternatives, including ID collisions across files. An accepted new intent retires only its inherited snapshot.
-- [ ] A throwing fresh-interest callback cannot strand a reconciled attempt in Sending; retention and a later closed-origin wake remain available.
-- [ ] Owner-close continuations compose through owners with no acquisition, cancelled acquisition and completed acquisition. Inherited Unknown attempts keep fencing their file.
-- [ ] A restoration baseline ends at the first successful acknowledgement. Restore, save, let another window delete or advance the draft, then exercise each close event.
-- [ ] Discard of retained text guards the complete author-seen stored version under the deletion's write admission. A different stored winner stays on disk and in recovery.
-- [ ] A removal guard names its submitted predecessor or retained refused snapshot, never an unsent successor. Discard while Sending or Unknown leaves no discarded draft after terminal completion.
-- [ ] A refused remove deletes nothing. Undo and later author edits leave Needs author and reach the store without replaying that removal.
-- [ ] Generated admission changes occur during inherited drain, own drain, listing and resolution. Isolated lease identity, Unknown settlement and repair-file/reason plants each fail the generated selection.

@@ -301,7 +301,7 @@ breaks the proof shows up within a day.
 | `operations` | Exact source edits, identity mappings and undo, including the 1,000-seed byte gate |
 | `shared-blocks` | Block renderers, navigation, grammar adaptation, and logic |
 | `export-pipeline` | HTML generation, package structure, SCORM runtime contracts, and published output |
-| `editor-core` | Editing session, themes, and accessibility checker |
+| `editor-core` | Themes and accessibility checker |
 | `format-renderers` | Native course PDF and shared Typst helpers |
 | `desktop` | Main process, preload bridge, renderer hooks, security, and export integration |
 

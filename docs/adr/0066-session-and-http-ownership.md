@@ -23,8 +23,9 @@ The browser identity confirmation form and session-only draft receipts are retir
 2026-11-22: The unused canvas renderer and bundle are removed. CLI and preview startup no longer require an editor asset directory. Inspection and review assets retain their packaging and provenance.
 
 2026-12-22: The editing session controller, its shortcuts, draft resolution and the
-local draft and clipboard writers are removed. `LocalEditorStore` only reads. Test
-fixtures hold files captured from the last writer, so the reader keeps its evidence.
+local draft and clipboard writers are removed. `LocalEditorStore` only reads. Its
+schema 2 test fixtures are files captured from the last writer. The schema 1
+fixtures hold the same drafts in the layout the earlier writer used.
 
 2026-12-22: The author methods that only the deleted editor called are removed, with
 the compile scheduler, export service, draft-state store and the learner host's
