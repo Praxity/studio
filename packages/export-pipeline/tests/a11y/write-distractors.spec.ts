@@ -438,12 +438,15 @@ test.describe("activation boundaries", () => {
 	test.afterEach(async () => {
 		await page?.close();
 	});
-	test("empty edit during provider pending survives admission", async () => {
+	test("the box stays closed while the provider is pending, then opens empty without a write", async () => {
 		await page.goto(`${url}/en-light.html?pending`);
 		await expect(page.locator("[data-distractor-notice]")).toBeVisible({ timeout: 500 });
 		await expect(page.locator("[data-distractor-notice]")).toHaveText("Restoring your progress.");
-		await page.locator("[data-distractor-answer]").fill("will clear");
-		await page.locator("[data-distractor-answer]").fill("");
+		const answer = page.locator("[data-distractor-answer]");
+		await expect(answer).not.toBeEditable();
+		await answer.focus();
+		await page.keyboard.type("Too early");
+		await expect(answer).toHaveValue("");
 		expect(
 			(
 				await new AxeBuilder({ page })
@@ -457,15 +460,12 @@ test.describe("activation boundaries", () => {
 			(window as unknown as { installFixtureProvider(): void }).installFixtureProvider(),
 		);
 		await expect(page.getByRole("button", { name: "Check my answer", exact: true })).toBeVisible();
-		await expect(page.locator("[data-distractor-answer]")).toHaveValue("");
+		await expect(answer).toBeEditable();
+		await expect(answer).toBeFocused();
+		await expect(answer).toHaveValue("");
 		expect(
-			await page.evaluate(
-				() =>
-					(
-						window as unknown as { fixtureWrites: Array<{ value: { value: { answer: string } } }> }
-					).fixtureWrites.at(-1)?.value.value.answer,
-			),
-		).toBe("");
+			await page.evaluate(() => (window as unknown as { fixtureWrites: unknown[] }).fixtureWrites),
+		).toEqual([]);
 	});
 	test("support failure during editing cannot turn Retry into Check", async () => {
 		let authoredRequests = 0;
@@ -1769,70 +1769,64 @@ for (const [lang, theme, width] of [
 		test.afterEach(async () => {
 			await page?.close();
 		});
-		const failRead = async (
-			kind: "thrown" | "transient" | "no provider",
-			hadIt: boolean | null = null,
-		) => {
+		const failRead = async (kind: "thrown" | "transient" | "no provider") => {
 			await page.goto(`${url}/${lang}-${theme}.html?pending`);
 			await expect(page.locator("[data-distractor-destination]")).toBeVisible();
-			await page.evaluate(
-				({ kind, hadIt }) => {
-					const fixture = window as unknown as DistractorFixture & { readFailure: boolean };
-					const root = document.querySelector<HTMLElement>("[data-write-distractors]");
-					if (!root) throw new Error("Missing activity");
-					fixture.fixtureState.set("wd", {
-						version: 1,
-						kind: "write-distractors",
-						contentRevision: root.dataset.distractorRevision,
-						value: {
-							answer: "Unread saved answer",
-							hadIt,
-							shown: false,
-							options: [
-								{ text: "", misconception: "", custom: "" },
-								{ text: "", misconception: "", custom: "" },
-							],
+			await page.evaluate((kind) => {
+				const fixture = window as unknown as DistractorFixture & { readFailure: boolean };
+				const root = document.querySelector<HTMLElement>("[data-write-distractors]");
+				if (!root) throw new Error("Missing activity");
+				fixture.fixtureState.set("wd", {
+					version: 1,
+					kind: "write-distractors",
+					contentRevision: root.dataset.distractorRevision,
+					value: {
+						answer: "Unread saved answer",
+						hadIt: null,
+						shown: false,
+						options: [
+							{ text: "", misconception: "", custom: "" },
+							{ text: "", misconception: "", custom: "" },
+						],
+					},
+				});
+				fixture.liveOutcomes = [];
+				const status = root.querySelector("[data-distractor-status]");
+				if (!status) throw new Error("Missing status");
+				new MutationObserver(() => fixture.liveOutcomes.push(status.textContent ?? "")).observe(
+					status,
+					{ childList: true, characterData: true, subtree: true },
+				);
+				fixture.readFailure = true;
+				if (kind !== "no provider") {
+					let failed = false;
+					window.__praxityBlockState = {
+						get(id) {
+							failed = fixture.readFailure;
+							if (failed && kind === "thrown") throw new Error("Unread storage");
+							return failed ? undefined : (fixture.fixtureState.get(id) as never);
 						},
-					});
-					fixture.liveOutcomes = [];
-					const status = root.querySelector("[data-distractor-status]");
-					if (!status) throw new Error("Missing status");
-					new MutationObserver(() => fixture.liveOutcomes.push(status.textContent ?? "")).observe(
-						status,
-						{ childList: true, characterData: true, subtree: true },
-					);
-					fixture.readFailure = true;
-					if (kind !== "no provider") {
-						let failed = false;
-						window.__praxityBlockState = {
-							get(id) {
-								failed = fixture.readFailure;
-								if (failed && kind === "thrown") throw new Error("Unread storage");
-								return failed ? undefined : (fixture.fixtureState.get(id) as never);
-							},
-							set(id, value) {
-								fixture.fixtureState.set(id, value);
-								fixture.fixtureWrites.push({ id, value });
-							},
-							getSaveResult: () => {
-								const outcome = failed;
-								failed = false;
-								return outcome
-									? { status: "not-saved", code: "storage-unavailable" }
-									: fixture.fixtureWrites.length
-										? { status: "saved", destination: "device" }
-										: undefined;
-							},
-						};
-					}
-					const owner = window.__praxitySelfCheckDocument;
-					if (!owner) throw new Error("Missing owner");
-					const captured = owner.lifetime();
-					if (!captured) throw new Error("Missing lifetime");
-					owner.admit(captured);
-				},
-				{ kind, hadIt },
-			);
+						set(id, value) {
+							fixture.fixtureState.set(id, value);
+							fixture.fixtureWrites.push({ id, value });
+						},
+						getSaveResult: () => {
+							const outcome = failed;
+							failed = false;
+							return outcome
+								? { status: "not-saved", code: "storage-unavailable" }
+								: fixture.fixtureWrites.length
+									? { status: "saved", destination: "device" }
+									: undefined;
+						},
+					};
+				}
+				const owner = window.__praxitySelfCheckDocument;
+				if (!owner) throw new Error("Missing owner");
+				const captured = owner.lifetime();
+				if (!captured) throw new Error("Missing lifetime");
+				owner.admit(captured);
+			}, kind);
 			await expect(notice()).toHaveText(unavailable);
 			await expect(retry()).toBeVisible();
 			await expect(reset()).toBeVisible();
@@ -1993,30 +1987,19 @@ for (const [lang, theme, width] of [
 				}),
 			).toEqual({ saved: before, writes: [] });
 		};
-		const expectDraftsJoined = async () => {
-			const joined = "Unread saved answer\n\nMemory draft while unavailable";
-			await expect(answer()).toHaveValue(joined);
-			await expect(notice()).toBeHidden();
-			await expect(page.locator("[data-distractor-recovery] textarea")).toHaveCount(0);
-			await expect(page.locator("[data-saved-answer]")).toHaveText(
-				lang === "en"
-					? "Your earlier answer has loaded. It is above what you just typed."
-					: "Votre réponse précédente est chargée. Elle se trouve au-dessus de ce que vous venez de saisir.",
-			);
-			expect(
-				await page.evaluate(() => (window as unknown as DistractorFixture).fixtureState.get("wd")),
-			).toMatchObject({ value: { answer: joined, hadIt: null } });
-		};
-		test("no provider: arriving provider adds the saved answer above the memory draft", async () => {
+		test("no provider: arriving provider keeps saved recovery and the memory draft", async () => {
 			await failRead("no provider");
+			const before = await page.evaluate(() =>
+				JSON.stringify((window as unknown as DistractorFixture).fixtureState.get("wd")),
+			);
 			await answer().fill("Memory draft while unavailable");
 			await expect(page.locator("[data-distractor-status]")).toHaveText(notSaved);
 			await page.evaluate(() => (window as unknown as DistractorFixture).installFixtureProvider());
-			await expectDraftsJoined();
+			await expectBothDraftsHeld(before);
 		});
-		for (const hadIt of [null, true])
-			test(`thrown: Retry after memory editing ${hadIt ? "holds a compared answer" : "joins both drafts"}`, async () => {
-				await failRead("thrown", hadIt);
+		if (lang === "en" && width === 1280)
+			test("thrown: Retry after memory editing keeps both drafts and the write hold", async () => {
+				await failRead("thrown");
 				const before = await page.evaluate(() =>
 					JSON.stringify((window as unknown as DistractorFixture).fixtureState.get("wd")),
 				);
@@ -2027,15 +2010,14 @@ for (const [lang, theme, width] of [
 				});
 				await retry().focus();
 				await retry().press("Enter");
-				if (hadIt) await expectBothDraftsHeld(before);
-				else await expectDraftsJoined();
+				await expectBothDraftsHeld(before);
 			});
 		test("passive draft support failure places its notice after actions, including after Retry", async () => {
 			await page.route("**/chunks/write-distractors-draft-*.js*", (route) => route.abort());
 			await page.goto(`${url}/${lang}-${theme}.html?pending`);
 			await expect(page.locator("[data-distractor-destination]")).toBeVisible();
-			await answer().fill("Native draft");
 			await page.evaluate(() => (window as unknown as DistractorFixture).installFixtureProvider());
+			await answer().fill("Native draft");
 			await expect(notice()).toHaveText(unavailable);
 			const followsActions = () =>
 				page.evaluate(

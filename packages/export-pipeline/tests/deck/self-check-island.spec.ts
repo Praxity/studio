@@ -1470,15 +1470,15 @@ test("failed asset keeps the baseline usable without revealing authored answers"
 	await expect(activity(page).locator("[data-self-check-comparison]")).toBeEmpty();
 });
 
-test("pre-activation typing survives, pending previews refuse reveal, and failed saves stay visible", async ({
+test("the box is closed before activation, pending previews refuse reveal, and failed saves stay visible", async ({
 	page,
 }) => {
 	await page.route("**/island-self-check*.js", async (route) => {
-		await page.locator("textarea").first().fill("Written before activation.");
+		await expect(page.locator("textarea").first()).not.toBeEditable();
 		await route.continue();
 	});
 	await open(page);
-	await expect(activity(page).locator("textarea")).toHaveValue("Written before activation.");
+	await activity(page).locator("textarea").fill("Written after activation.");
 	await action(page, "check").focus();
 	await page.keyboard.press("Enter");
 	await expect(activity(page).getByRole("checkbox").first()).toBeFocused();

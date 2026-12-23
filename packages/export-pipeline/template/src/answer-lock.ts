@@ -1,0 +1,168 @@
+import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
+import { savedAnswerStrings } from "@praxity/shared-blocks/i18n/self-check-host-strings";
+
+const LOADING_NOTICE_MS = 1_200;
+const UNLOCK_MS = 20_000;
+const ROOTS = {
+	selfCheck: "[data-self-check]",
+	writeDistractors: "[data-write-distractors]",
+} as const;
+const SHARED_SCRIPTS = /(?:^|\/)(?:privacy-bootstrap|scorm-support|host-|island-loader)[^/]*$/;
+export type AnswerActivity = keyof typeof ROOTS;
+const ACTIVITIES = Object.keys(ROOTS) as AnswerActivity[];
+
+function refusal() {
+	let refuse = () => {};
+	const refused = new Promise<never>((_, reject) => {
+		refuse = () => reject(new Error("EANSWERDETACHED"));
+	});
+	refused.catch(() => {});
+	return { refused, refuse };
+}
+
+export function createAnswerLock(doc: Document, view: Window & typeof globalThis) {
+	const locked = new Set<AnswerActivity>();
+	const detached = new Set<AnswerActivity>();
+	const refusals = { selfCheck: refusal(), writeDistractors: refusal() };
+	const roots = (activity: AnswerActivity) => [
+		...doc.querySelectorAll<HTMLElement>(ROOTS[activity]),
+	];
+	let slow = false;
+	let loadingTimer: number | undefined, unlockTimer: number | undefined;
+
+	const region = () =>
+		doc.getElementById("praxity-live-region") ?? doc.getElementById("deck-announcement");
+	const show = (root: HTMLElement, notice: HTMLElement, status: "loading" | "unavailable") => {
+		const id = root.dataset.selfCheckId ?? root.dataset.distractorId ?? "";
+		const policy = JSON.parse(doc.getElementById("praxity-host-config")?.textContent || "{}")
+			.blockStatePolicy?.[id];
+		const failed = status === "unavailable";
+		notice.dataset.savedAnswer = status;
+		notice.className = failed ? "praxity-text-error" : "praxity-assessment-choice-hint";
+		notice.textContent =
+			savedAnswerStrings[resolveLocale(root.lang)][
+				failed && policy !== "lms" ? "unavailableDevice" : status
+			];
+		const live = region();
+		if (live && live.textContent !== notice.textContent) live.textContent = notice.textContent;
+	};
+	const notify = (root: HTMLElement, status?: "loading" | "unavailable") => {
+		const answer = root.querySelector("textarea");
+		let notice = root.querySelector<HTMLElement>("[data-saved-answer]");
+		if (!answer || (!status && !notice)) return;
+		const described = new Set((answer.getAttribute("aria-describedby") ?? "").split(/\s+/));
+		described.delete("");
+		if (!status) {
+			described.delete(notice?.id ?? "");
+			notice?.remove();
+		} else {
+			if (!notice) {
+				notice = doc.createElement("p");
+				notice.id = `${answer.id}-saved-answer`;
+				answer.after(notice);
+			}
+			described.add(notice.id);
+			if (notice.dataset.savedAnswer !== status) show(root, notice, status);
+		}
+		if (described.size) answer.setAttribute("aria-describedby", [...described].join(" "));
+		else answer.removeAttribute("aria-describedby");
+	};
+	const sweep = () => {
+		for (const activity of locked)
+			for (const root of roots(activity)) {
+				const answer = root.querySelector("textarea");
+				if (answer) answer.readOnly = true;
+				if (slow) notify(root, "loading");
+			}
+	};
+	const settle = () => {
+		if (locked.size) return;
+		view.clearTimeout(loadingTimer);
+		view.clearTimeout(unlockTimer);
+		slow = false;
+	};
+	const open = (activity: AnswerActivity) => {
+		if (!locked.delete(activity)) return;
+		let announcement = "";
+		const live = region();
+		for (const root of roots(activity)) {
+			const answer = root.querySelector("textarea");
+			const strings = savedAnswerStrings[resolveLocale(root.lang)];
+			if (answer) answer.readOnly = false;
+			if (live?.textContent === strings.loading) live.textContent = "";
+			if (doc.activeElement === answer && root.querySelector("[data-saved-answer]"))
+				announcement = strings.ready;
+			notify(root);
+		}
+		if (live && announcement) live.textContent = announcement;
+		settle();
+	};
+	const detach = (activity: AnswerActivity) => {
+		if (!locked.has(activity) || !roots(activity).length) return;
+		detached.add(activity);
+		refusals[activity].refuse();
+		open(activity);
+		for (const root of roots(activity)) notify(root, "unavailable");
+	};
+	const detachAll = () => {
+		for (const activity of ACTIVITIES) detach(activity);
+	};
+	const limit = () => {
+		if (locked.size) unlockTimer = view.setTimeout(detachAll, UNLOCK_MS);
+	};
+	const lock = () => {
+		const idle = !locked.size;
+		for (const activity of ACTIVITIES) if (!detached.has(activity)) locked.add(activity);
+		sweep();
+		if (!idle || !locked.size) return;
+		loadingTimer = view.setTimeout(() => {
+			slow = true;
+			sweep();
+		}, LOADING_NOTICE_MS);
+		if (doc.readyState !== "loading") limit();
+	};
+	const parsing = new view.MutationObserver(sweep);
+	const parsed = () => {
+		if (doc.readyState === "loading") return;
+		doc.removeEventListener("readystatechange", parsed);
+		parsing.disconnect();
+		sweep();
+		limit();
+	};
+	if (doc.readyState === "loading") {
+		parsing.observe(doc, { childList: true, subtree: true });
+		doc.addEventListener("readystatechange", parsed);
+	}
+	const scriptFailed = (event: Event) => {
+		if (event.target instanceof view.HTMLScriptElement && SHARED_SCRIPTS.test(event.target.src))
+			detachAll();
+	};
+	doc.addEventListener("error", scriptFailed, true);
+	view.addEventListener("praxity:host-failed", detachAll);
+
+	return {
+		lock,
+		open,
+		detach,
+		detached: (activity: AnswerActivity) => refusals[activity].refused,
+		retry(activity: AnswerActivity) {
+			if (detached.delete(activity)) refusals[activity] = refusal();
+		},
+		enter(target: Element) {
+			for (const activity of locked) {
+				const root = target.closest<HTMLElement>(ROOTS[activity]);
+				if (root && target.matches("textarea")) notify(root, "loading");
+			}
+		},
+		unavailable(root: HTMLElement, failed: boolean) {
+			notify(root, failed ? "unavailable" : undefined);
+		},
+		dispose() {
+			for (const activity of [...locked]) open(activity);
+			parsing.disconnect();
+			doc.removeEventListener("readystatechange", parsed);
+			doc.removeEventListener("error", scriptFailed, true);
+			view.removeEventListener("praxity:host-failed", detachAll);
+		},
+	};
+}

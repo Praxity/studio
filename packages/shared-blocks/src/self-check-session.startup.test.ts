@@ -115,35 +115,3 @@ for (const initial of ["pending", "unavailable"] as const)
 		);
 		expect(write).not.toHaveBeenCalled();
 	});
-
-it("joins words typed before the first read below the saved draft and writes nothing else", async () => {
-	const saved = (answer: string) => ({
-		version: 1,
-		kind: "self-check",
-		draft: { answer, ticked: ["reason"], shown: false },
-		submitted: null,
-	});
-	const store = new Map<string, unknown>([
-		["a", saved("Saved A")],
-		["b", saved("Saved B")],
-	]);
-	const write = vi.fn((id: string, value: unknown) => {
-		store.set(id, value);
-	});
-	const session = createSelfCheckSession(references, {
-		deferStart: true,
-		read: (id) => store.get(id) as never,
-		write,
-		admit: () => new Promise(() => {}),
-	});
-	session.initialize(
-		new Map([
-			["a", { typed: "Typed early" }],
-			["b", { typed: "" }],
-		]),
-	);
-	expect(session.draftAnswer("a")).toBe("Saved A\n\nTyped early");
-	expect(session.draftAnswer("b")).toBe("Saved B");
-	expect(write.mock.calls).toEqual([["a", saved("Saved A\n\nTyped early")]]);
-	session.dispose();
-});

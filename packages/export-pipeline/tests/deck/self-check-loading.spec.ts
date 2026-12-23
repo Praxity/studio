@@ -450,7 +450,7 @@ test.afterAll(async () => {
 });
 
 for (const format of ["html", "scorm12", "scorm2004", "file"] as const)
-	test(`typing before ${format} entry joins the saved answer and typing during canonical loading replaces it`, async ({
+	test(`${format} keeps boxes closed before entry, and edits during canonical loading retain explicit emptiness`, async ({
 		page,
 	}) => {
 		await page.addInitScript(() => {
@@ -517,9 +517,8 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const)
 		if (format === "file") await page.waitForFunction(() => "releaseEntry" in window);
 		else await request;
 		const roots = page.locator("[data-self-check]");
-		await roots.nth(0).locator("textarea").fill("Erase this");
-		await roots.nth(0).locator("textarea").fill("");
-		await roots.nth(1).locator("textarea").fill("Before entry B");
+		for (const index of [0, 1])
+			await expect(roots.nth(index).locator("textarea")).not.toBeEditable();
 		if (format === "file")
 			await page.evaluate(() => (window as unknown as { releaseEntry(): void }).releaseEntry());
 		else release();
@@ -532,15 +531,15 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const)
 			),
 		);
 		expect(beforeAdmission).toEqual(
-			["Saved answer", "Saved answer\n\nBefore entry B"].map((answer) => ({
+			["Saved answer", "Saved answer"].map((answer) => ({
 				version: 1,
 				kind: "self-check",
 				draft: { answer, ticked: [], shown: false },
 				submitted: { rejected: "retain before admission" },
 			})),
 		);
-		await expect(roots.nth(0).locator("textarea")).toHaveValue("Saved answer");
-		await expect(roots.nth(1).locator("textarea")).toHaveValue("Saved answer\n\nBefore entry B");
+		for (const index of [0, 1])
+			await expect(roots.nth(index).locator("textarea")).toHaveValue("Saved answer");
 		await roots.nth(0).locator("textarea").fill("");
 		await roots.nth(1).locator("textarea").fill("During canonical B");
 		await page.evaluate(() =>

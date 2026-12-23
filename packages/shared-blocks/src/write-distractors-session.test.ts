@@ -990,35 +990,6 @@ it("the first edit during a hold announces practiceNotSaved once; subsequent edi
 	expect(f.set).not.toHaveBeenCalled();
 });
 
-it("joins an answer typed before the first read below the saved draft and keeps its options", async () => {
-	const f = fixture({ a: saved("OLD ANSWER", null) }, true);
-	void f.session.dispatch({ type: "edit-answer", blockId: "a", answer: "typed early" });
-	expect(f.set).not.toHaveBeenCalled();
-	f.session.initialize();
-	await settle();
-	const joined = saved("OLD ANSWER\n\ntyped early", null);
-	expect(f.session.read("a")?.mount).toMatchObject({
-		restoreStatus: "valid",
-		restoreWriteHold: false,
-		notSaved: false,
-		value: joined.value,
-	});
-	expect(f.store.get("a")).toEqual(joined);
-	expect(f.set).toHaveBeenCalledOnce();
-	expect(f.announcements).toEqual([]);
-});
-
-it("an empty early edit leaves a saved draft as it was", async () => {
-	const old = saved("OLD ANSWER", null);
-	const f = fixture({ a: old }, true);
-	void f.session.dispatch({ type: "edit-answer", blockId: "a", answer: "" });
-	f.session.initialize();
-	await settle();
-	expect(f.session.read("a")?.mount.value).toEqual(old.value);
-	expect(f.store.get("a")).toBe(old);
-	expect(f.set).not.toHaveBeenCalled();
-});
-
 it.each(["invalid", "out-of-date", "oversized", "pending", "failed", "conflict"])(
 	"a preactivation edit stays silent until a later edit of an existing %s envelope",
 	async (kind) => {
@@ -1026,7 +997,7 @@ it.each(["invalid", "out-of-date", "oversized", "pending", "failed", "conflict"]
 		if (kind === "invalid") old.version = 9;
 		if (kind === "out-of-date") old.contentRevision = `sha256:${"f".repeat(64)}`;
 		if (kind === "oversized") old.value.answer = "x".repeat(2001);
-		if (kind === "conflict") Object.assign(old.value, { hadIt: null, answer: "x".repeat(1995) });
+		if (kind === "conflict") old.value.hadIt = null;
 		const f = fixture({ a: old }, true);
 		const held = deferred<typeof rules>();
 		if (kind === "pending") f.admit.mockReturnValue(held.promise);

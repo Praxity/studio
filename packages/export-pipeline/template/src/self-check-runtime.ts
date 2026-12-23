@@ -1,4 +1,3 @@
-import { type EarlyAnswer, setAnswerKeepingCaret } from "@praxity/shared-blocks/early-answer";
 import { getSelfCheckActivationStrings } from "@praxity/shared-blocks/i18n/self-check-host-strings";
 import { reportLearnerBlockResponse } from "@praxity/shared-blocks/learner-block-response";
 import {
@@ -218,7 +217,9 @@ function createRuntime(
 			const value = session.draftAnswer(activity.blockId);
 			const answer = rootFor(activity.blockId)?.querySelector("textarea");
 			if (answer && value !== undefined && answer.value !== value)
-				pass.call(() => setAnswerKeepingCaret(answer, value));
+				pass.call(() => {
+					answer.value = value;
+				});
 			if (!pass.current()) return;
 		}
 		if (cancelled) doc.removeEventListener("input", capture, true);
@@ -404,21 +405,7 @@ function createDocumentAttachment(doc: Document, owner: SelfCheckDocument): Self
 			presentation.description.append(recovery);
 		}
 	};
-	let read = false;
-	const projectSavedAnswer = (root: HTMLElement, typed = "") => {
-		const blockId = root.dataset.selfCheckId ?? "";
-		const result = current.provider?.getSaveResult?.(blockId);
-		const failed =
-			current.provider?.getPolicy?.(blockId) !== "lms" &&
-			result?.status === "not-saved" &&
-			result.code === "runtime-write-failed";
-		const joined = typed.trim() && root.querySelector("textarea")?.value !== typed;
-		owner.savedAnswer(root, failed ? "unavailable" : joined ? "joined" : "read");
-	};
 	const finalizeConsumers = (pass: SelfCheckEffectTicket, command?: SelfCheckCommand) => {
-		if (command?.type === "start-over")
-			for (const root of doc.querySelectorAll<HTMLElement>("[data-self-check]"))
-				if (root.dataset.selfCheckId === command.blockId) projectSavedAnswer(root);
 		finalized = undefined;
 		if (
 			!current ||
@@ -478,30 +465,18 @@ function createDocumentAttachment(doc: Document, owner: SelfCheckDocument): Self
 		const generation = epoch();
 		const owned = () => current === runtime && generation === epoch() && runtime.ticket().current();
 		if (!owned()) return;
-		for (const root of doc.querySelectorAll<HTMLElement>("[data-self-check]")) {
-			const answer = root.querySelector("textarea");
-			if (answer?.hasAttribute("data-self-check-edited")) {
-				retained.set(root.dataset.selfCheckId ?? "", { answer: answer.value, replay: true });
-				answer.removeAttribute("data-self-check-edited");
-			}
-		}
-		const early = new Map<string, EarlyAnswer>();
-		if (!read) {
-			for (const root of doc.querySelectorAll<HTMLElement>("[data-self-check]")) {
-				const typed = retained.get(root.dataset.selfCheckId ?? "")?.answer;
-				if (typed !== undefined)
-					early.set(root.dataset.selfCheckId ?? "", {
-						typed,
-						refilled: owner.refilled(root.querySelector("textarea")),
-					});
-			}
-			retained.clear();
-		}
-		read ||= runtime.provider !== undefined;
-		runtime.session.initialize(early);
+		runtime.session.initialize();
 		if (!owned()) return;
+		owner.answers.open("selfCheck");
 		for (const root of doc.querySelectorAll<HTMLElement>("[data-self-check]")) {
-			projectSavedAnswer(root, early.get(root.dataset.selfCheckId ?? "")?.typed);
+			const blockId = root.dataset.selfCheckId ?? "";
+			const result = runtime.provider?.getSaveResult?.(blockId);
+			owner.answers.unavailable(
+				root,
+				runtime.provider?.getPolicy?.(blockId) !== "lms" &&
+					result?.status === "not-saved" &&
+					result.code === "runtime-write-failed",
+			);
 			if (!owned()) return;
 		}
 		for (const [blockId, draft] of retained) {
@@ -692,10 +667,8 @@ function createDocumentAttachment(doc: Document, owner: SelfCheckDocument): Self
 				edits.clear();
 				for (const answer of doc.querySelectorAll<HTMLTextAreaElement>(
 					"[data-self-check] textarea",
-				)) {
-					answer.removeAttribute("data-self-check-edited");
+				))
 					answer.value = "";
-				}
 			} else if (reason === "hide" || current.session.startup() !== "ready")
 				retainDrafts(reason !== "hide");
 			if (reason === "provider") edits.clear();

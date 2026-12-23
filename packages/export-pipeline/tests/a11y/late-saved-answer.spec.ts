@@ -17,19 +17,16 @@ const saved = "Sam wrote this";
 const typed = "New words";
 const copy = {
 	en: {
-		waiting:
-			"If you answered this before, your answer is still loading. What you type now is not saved yet.",
-		joined: "Your earlier answer has loaded. It is above what you just typed.",
+		loading: "Checking for a saved answer. You can write here in a moment.",
+		ready: "The answer box is ready.",
 		unavailable:
-			"An earlier answer may be saved on this device, but it can't be shown right now. What you type now will not be saved. Keep a copy before leaving this page.",
+			"An earlier answer may be saved on this device, but it can't be shown right now. What you type now will not be saved. Keep a copy, then reload this page to try again.",
 	},
 	fr: {
-		waiting:
-			"Si vous avez déjà répondu ici, votre réponse est en cours de chargement. Ce que vous saisissez maintenant n’est pas encore enregistré.",
-		joined:
-			"Votre réponse précédente est chargée. Elle se trouve au-dessus de ce que vous venez de saisir.",
+		loading: "Recherche d’une réponse enregistrée. Vous pourrez écrire ici dans un instant.",
+		ready: "La zone de réponse est prête.",
 		unavailable:
-			"Une réponse précédente est peut-être enregistrée sur cet appareil, mais elle ne peut pas être affichée pour le moment. Ce que vous saisissez maintenant ne sera pas enregistré. Gardez-en une copie avant de quitter cette page.",
+			"Une réponse précédente est peut-être enregistrée sur cet appareil, mais elle ne peut pas être affichée pour le moment. Ce que vous saisissez maintenant ne sera pas enregistré. Gardez-en une copie, puis rechargez cette page pour réessayer.",
 	},
 } as const;
 const cases = [
@@ -135,9 +132,22 @@ for (const lang of ["en", "fr"] as const)
 				await page.goto(`${url}/${lang}/${slugs[lang]}.html`, { waitUntil: "commit" });
 				await answer().waitFor();
 			};
+			const live = () => page.locator("#praxity-live-region");
 			const typeAtTheEnd = async (text: string) => {
-				await answer().press("End");
+				await answer().focus();
+				await page.keyboard.press("End");
 				await page.keyboard.type(text);
+			};
+			const hold = async () => {
+				let release!: () => void;
+				const held = new Promise<void>((done) => {
+					release = done;
+				});
+				await page.route(`**/${script}-*.js`, async (route) => {
+					await held;
+					await route.continue();
+				});
+				return release;
 			};
 			test.beforeEach(async ({ browser }) => {
 				context = await browser.newContext();
@@ -153,60 +163,60 @@ for (const lang of ["en", "fr"] as const)
 				await context.close();
 			});
 
-			test("a late script puts the saved answer above the typing", async () => {
-				let release!: () => void;
-				const held = new Promise<void>((done) => {
-					release = done;
-				});
-				await page.route(`**/${script}-*.js`, async (route) => {
-					await held;
-					await route.continue();
-				});
+			test("a late script opens the box with the saved answer in it", async () => {
+				const release = await hold();
 				await open();
-				await expect(answer()).toBeEditable();
+				await expect(answer()).not.toBeEditable();
 				await typeAtTheEnd(typed);
-				for (let i = 0; i < " words".length; i++) await page.keyboard.press("ArrowLeft");
-				await expect(notice()).toHaveText(copy[lang].waiting);
-				await expect(page.locator("#praxity-live-region")).toHaveText(copy[lang].waiting);
-				expect(await storedAnswers(page)).toEqual(before);
+				await expect(answer()).not.toHaveValue(new RegExp(typed));
+				await expect(notice()).toHaveText(copy[lang].loading);
+				await expect(live()).toHaveText(copy[lang].loading);
+				await expect(answer()).toHaveAccessibleDescription(new RegExp(copy[lang].loading));
 				release();
-				await expect(answer()).toHaveValue("Sam wrote this\n\nNew words");
-				await expect(notice()).toHaveText(copy[lang].joined);
-				await expect(page.locator("#praxity-live-region")).toHaveText(copy[lang].joined);
-				await expect(answer()).toHaveAccessibleDescription(new RegExp(copy[lang].joined));
+				await expect(answer()).toBeEditable();
+				await expect(answer()).toHaveValue(saved);
 				await expect(answer()).toBeFocused();
-				await page.keyboard.type("!");
-				const both = "Sam wrote this\n\nNew! words";
-				await expect(answer()).toHaveValue(both);
+				await expect(notice()).toHaveCount(0);
+				await expect(live()).toHaveText(copy[lang].ready);
+				expect(await storedAnswers(page)).toEqual(before);
+				await typeAtTheEnd("!");
 				await expect
 					.poll(async () => (await storedAnswers(page)).join())
-					.toMatch(/Sam wrote this(\\+n){2}New! words/);
-				const joined = await storedAnswers(page);
+					.toContain("Sam wrote this!");
+			});
+
+			test("a script that hangs opens the box after 20 seconds, and changes nothing when it arrives", async () => {
+				const release = await hold();
+				await page.clock.install();
+				await open();
+				await expect(answer()).not.toBeEditable();
+				await page.clock.fastForward(21_000);
+				await expect(notice()).toHaveText(copy[lang].unavailable);
+				await expect(live()).toHaveText(copy[lang].unavailable);
+				await answer().fill(typed);
+				const arrived = page.waitForResponse((response) => response.url().includes(script));
+				release();
+				await (await arrived).finished();
+				await page.waitForTimeout(500);
+				await typeAtTheEnd("!");
+				await expect(answer()).toHaveValue(`${typed}!`);
+				await expect(notice()).toHaveText(copy[lang].unavailable);
+				expect(await storedAnswers(page)).toEqual(before);
 				await page.unroute(`**/${script}-*.js`);
-				for (const visit of [() => open(), () => page.reload(), () => page.goBack()]) {
-					await visit();
-					await expect(root().getByRole("button").first()).toBeVisible();
-					await expect(answer()).toHaveValue(both);
-					await expect(notice()).toHaveCount(0);
-					expect(await storedAnswers(page)).toEqual(joined);
-				}
+				await open();
+				await expect(answer()).toBeEditable();
+				await expect(answer()).toHaveValue(saved);
 			});
 
 			if (lang === "en") {
 				test("typing before a late script keeps the stored answer", async () => {
-					let release!: () => void;
-					const held = new Promise<void>((done) => {
-						release = done;
-					});
-					await page.route(`**/${script}-*.js`, async (route) => {
-						await held;
-						await route.continue();
-					});
+					const release = await hold();
 					await open();
 					await typeAtTheEnd(typed);
 					release();
-					await expect.poll(async () => (await storedAnswers(page)).join()).toContain("New words");
-					expect((await storedAnswers(page)).join()).toContain("Sam wrote this");
+					await expect(root().getByRole("button").first()).toBeVisible();
+					await page.waitForTimeout(1_000);
+					expect(await storedAnswers(page)).toEqual(before);
 				});
 
 				test("Back shows the latest saved answer, not the older text the browser put back", async () => {
@@ -222,28 +232,6 @@ for (const lang of ["en", "fr"] as const)
 					await expect(notice()).toHaveCount(0);
 					expect(await storedAnswers(page)).toEqual(latest);
 				});
-
-				test("typing on the text the browser put back after Back doesn't repeat the saved answer", async () => {
-					await page.goto(`${url}/${lang}/${slugs[lang]}.html?again`);
-					await expect(answer()).toHaveValue(saved);
-					let release!: () => void;
-					const held = new Promise<void>((done) => {
-						release = done;
-					});
-					await page.route(`**/${script}-*.js`, async (route) => {
-						await held;
-						await route.continue();
-					});
-					await page.goBack({ waitUntil: "commit" });
-					await expect(answer()).toHaveValue(saved);
-					await typeAtTheEnd("!");
-					release();
-					await expect
-						.poll(async () => (await storedAnswers(page)).join())
-						.toContain("Sam wrote this!");
-					await expect(answer()).toHaveValue("Sam wrote this!");
-					expect((await storedAnswers(page)).join().split("Sam wrote this")).toHaveLength(2);
-				});
 			}
 
 			test("a blocked script leaves the box open and the saved answer stored", async () => {
@@ -254,16 +242,49 @@ for (const lang of ["en", "fr"] as const)
 				await expect(answer()).toHaveAccessibleDescription(
 					new RegExp(copy[lang].unavailable.replaceAll(".", "\\.")),
 				);
-				await typeAtTheEnd(typed);
+				await answer().fill(typed);
 				await expect(answer()).toHaveValue(typed);
 				await expect(notice()).toHaveText(copy[lang].unavailable);
 				expect(await storedAnswers(page)).toEqual(before);
 				await page.unroute(`**/${script}-*.js`);
 				await open();
+				await expect(answer()).toBeEditable();
 				await expect(answer()).toHaveValue(saved);
 				await expect(notice()).toHaveCount(0);
 			});
 		});
+
+test("en a first visit shows no saved-answer line and moves neither box", async ({ page }) => {
+	await page.addInitScript(() => {
+		const seen = { lines: 0, places: {} as Record<string, string[]> };
+		Object.assign(window, { seen });
+		const look = () => {
+			seen.lines += document.querySelectorAll("[data-saved-answer]").length;
+			for (const kind of ["data-self-check", "data-write-distractors"]) {
+				const root = document.querySelector(`[${kind}]`);
+				const answer = root?.querySelector("textarea");
+				if (!root || !answer || document.readyState === "loading") continue;
+				const box = answer.getBoundingClientRect();
+				const place = `${Math.round(box.top - root.getBoundingClientRect().top)} ${Math.round(box.height)}`;
+				seen.places[kind] ??= [];
+				const places = seen.places[kind];
+				if (places.at(-1) !== place) places.push(place);
+			}
+			requestAnimationFrame(look);
+		};
+		requestAnimationFrame(look);
+	});
+	await page.goto(`${url}/en/${slugs.en}.html`);
+	for (const kind of ["data-self-check", "data-write-distractors"])
+		await expect(page.locator(`[${kind}] textarea`).first()).toBeEditable();
+	await page.waitForTimeout(1_500);
+	const seen = await page.evaluate(
+		() => (window as unknown as { seen: { lines: number; places: Record<string, string[]> } }).seen,
+	);
+	expect(seen.lines).toBe(0);
+	expect(seen.places["data-self-check"]).toHaveLength(1);
+	expect(seen.places["data-write-distractors"]).toHaveLength(1);
+});
 
 for (const [index, privacy] of ["journal (private)", "ordinary"].entries())
 	for (const script of ["privacy-support", "island-assessment"])

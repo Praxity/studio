@@ -241,26 +241,17 @@ it.each(Array.from({ length: seeds }, (_, i) => i + 1))(
 							spec.input = undefined;
 							spec.blocked = null;
 						} else if (spec.status === "valid" && receipt.value) {
-							const before = receipt.value.answer;
-							let answer = before;
-							if (spec.input?.trim() && spec.input !== before)
-								answer = before.trim() ? `${before}\n\n${spec.input}` : spec.input;
-							if (
-								spec.input !== undefined &&
-								spec.input !== before &&
-								(receipt.value.hadIt !== null || answer.trim().length > 2000)
-							) {
+							if (spec.input !== undefined && spec.input !== receipt.value.answer) {
 								spec.status = "conflict";
 								break;
 							}
-							spec.value = { ...clone(receipt.value), answer };
+							spec.value = clone(receipt.value);
 							spec.checked = receipt.value.hadIt !== null;
 							spec.hold = false;
 							spec.input = undefined;
 							spec.error = null;
 							spec.notSaved = false;
 							spec.blocked = null;
-							if (answer !== before) requestWrite();
 						}
 						break;
 					}

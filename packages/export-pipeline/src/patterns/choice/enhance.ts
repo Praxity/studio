@@ -54,12 +54,11 @@ export function installPrivateChoiceNotices(doc: Document) {
 				failure.nextElementSibling !== status
 			)
 				actions.after(mode, restoring, failure, status);
-			const {
-				pending,
-				failed,
-				identified: scoped,
-				viewOnly,
-			} = privatePracticeState(provider, activity.id);
+			const state = privatePracticeState(provider, activity.id);
+			const { identified: scoped, viewOnly } = state;
+			const lost = !provider && doc.documentElement.dataset.praxityLearnerState === "failed";
+			const pending = state.pending && !lost,
+				failed = state.failed || lost;
 			mode.hidden = viewOnly;
 			shared.hidden = pending || scoped;
 			identified.hidden = pending || !scoped;
@@ -100,9 +99,10 @@ export function installPrivateChoiceNotices(doc: Document) {
 		update();
 		return () => observer.disconnect();
 	}, doc);
-	win.addEventListener("praxity:runtime-ready", () => {
-		requestSelfCheckFrame(() => update(), selfCheckEpochTicket(doc));
-	});
+	for (const type of ["praxity:runtime-ready", "praxity:host-failed"])
+		win.addEventListener(type, () => {
+			requestSelfCheckFrame(() => update(), selfCheckEpochTicket(doc));
+		});
 	update();
 	return update;
 }

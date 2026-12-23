@@ -34,7 +34,6 @@ export async function instrumentSelfCheckEdit(page: Page, info: TestInfo) {
 				document: performance.timeOrigin,
 				time: performance.now(),
 				answer: root.querySelector("textarea")?.value,
-				marker: root.getAttribute("data-self-check-edited"),
 				saved,
 				title: root.querySelector("[data-self-check-comparison-title]")?.textContent,
 				mounted: !!root.querySelector("[data-self-check-report]"),

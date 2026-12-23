@@ -319,9 +319,11 @@ export function initializeCourseHost(
 				void (hostView.__praxityPrivacyReady?.then(publishReady) ?? publishReady());
 			}
 		} catch (error) {
-			if (owner) owner.hostFailed();
-			else if (environment.doc.documentElement.dataset.praxityLearnerState === "pending")
+			const root = environment.doc.documentElement;
+			if (!owner && root.dataset.praxityLearnerState === "pending")
 				hostView.dispatchEvent(new hostView.CustomEvent("praxity:runtime-ready", { detail: page }));
+			root.dataset.praxityLearnerState = "failed";
+			hostView.dispatchEvent(new hostView.CustomEvent("praxity:host-failed"));
 			throw error;
 		} finally {
 			preparing = false;

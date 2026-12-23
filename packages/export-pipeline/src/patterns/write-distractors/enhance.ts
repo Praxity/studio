@@ -1,4 +1,3 @@
-import { setAnswerKeepingCaret } from "@praxity/shared-blocks/early-answer";
 import type { getDistractorPresentationStrings } from "@praxity/shared-blocks/i18n/practice-host-strings";
 import { captureLearnerBlockState } from "@praxity/shared-blocks/learner-block-state";
 import { requestSelfCheckFrame } from "@praxity/shared-blocks/self-check-consumers";
@@ -222,8 +221,8 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 			let replayRefusal = false;
 			let rebindView = !error.hidden;
 			let currentView: WriteDistractorsView | undefined;
-			let joined = false;
-			let acceptUnmarkedNative = true;
+			let unsaved = false;
+			let acceptRefill = true;
 			let wantsCheck = false;
 			let retrying = false;
 			let suspendedFocus: HTMLElement | undefined;
@@ -259,26 +258,18 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 			const input = () => {
 				wantsCheck = false;
 				replayRefusal = false;
-				if (!activeLifetime(lifetime) || !owner.isAdmitted()) {
-					answer.setAttribute("data-self-check-edited", "");
-					return;
-				}
+				if (!activeLifetime(lifetime) || !owner.isAdmitted()) return;
 				const captured = lifetime,
 					active = session,
 					value = answer.value;
-				if (active) answer.removeAttribute("data-self-check-edited");
-				void dispatch({
-					type: "edit-answer",
-					blockId,
-					answer: value,
-					refilled: owner.refilled(answer),
-				}).then(() => {
+				unsaved = !active;
+				void dispatch({ type: "edit-answer", blockId, answer: value }).then(() => {
 					if (
 						activeLifetime(captured) &&
 						active === session &&
 						active?.read(blockId)?.mount.notSaved
 					)
-						answer.setAttribute("data-self-check-edited", "");
+						unsaved = true;
 				});
 			};
 			listen(answer, "input", input);
@@ -355,7 +346,7 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 			const project = (view: WriteDistractorsView) => {
 				const focused = doc.activeElement as HTMLElement | null;
 				currentView = view;
-				acceptUnmarkedNative = false;
+				acceptRefill = false;
 				const mount = view.mount;
 				if (!projectScope()) return;
 				notSaved.hidden = !mount.notSaved;
@@ -387,6 +378,7 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 					return;
 				}
 				rebindView = false;
+				owner.answers.open("writeDistractors");
 				if (replayRefusal) {
 					replayRefusal = false;
 					void dispatch({ type: "check", blockId });
@@ -397,12 +389,7 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 				container.hidden = !ready;
 				const checked = mount.checkedAnswer && !mount.restoreWriteHold;
 				answer.readOnly = checked;
-				const typed = answer.value,
-					value = mount.value.answer;
-				if (typed !== value) {
-					setAnswerKeepingCaret(answer, value);
-					joined = typed.trim() !== "" && value.endsWith(`\n\n${typed}`);
-				}
+				if (answer.value !== mount.value.answer) answer.value = mount.value.answer;
 				check.setAttribute(
 					"aria-disabled",
 					String(view.loading || checked || mount.restoreWriteHold),
@@ -468,10 +455,7 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 					answer.removeAttribute("aria-invalid");
 					answer.removeAttribute("aria-describedby");
 				}
-				owner.savedAnswer(
-					root,
-					!mount.readDone ? "unavailable" : joined && value ? "joined" : "read",
-				);
+				owner.answers.unavailable(root, !mount.readDone);
 				notice.hidden =
 					ready && !view.loading && !view.notice && mount.restoreStatus !== "conflict";
 				setNoticeText(
@@ -511,6 +495,7 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 			return {
 				ready() {
 					if (!projectScope()) return;
+					owner.answers.open("writeDistractors");
 					answer.readOnly = false;
 					baseline.hidden = true;
 					container.hidden = false;
@@ -523,10 +508,13 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 					notSaved.hidden = true;
 					recovery.replaceChildren();
 					positionNotice();
-					owner.savedAnswer(root, "read");
+					owner.answers.unavailable(root, false);
 				},
 				unavailable(deliberate = false) {
 					if (!projectScope()) return;
+					answer.readOnly = false;
+					owner.answers.detach("writeDistractors");
+					owner.answers.unavailable(root, true);
 					positionNotice();
 					baseline.hidden = true;
 					container.hidden = false;
@@ -537,17 +525,16 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 					reset.hidden = resetHint.hidden = true;
 					notice.hidden = false;
 					setNoticeText(activation.selfCheckUnavailable);
-					owner.savedAnswer(root, "unavailable");
 					if (deliberate) announce(activation.selfCheckUnavailable);
 				},
 				hasNativeDraft() {
-					return (
-						answer.hasAttribute("data-self-check-edited") ||
-						(acceptUnmarkedNative && answer.value !== "")
-					);
+					return unsaved || (acceptRefill && answer.value !== "");
 				},
 				ignoreRefill() {
-					acceptUnmarkedNative = false;
+					acceptRefill = false;
+				},
+				replay() {
+					unsaved = false;
 				},
 				needsSession() {
 					return replayRefusal || rebindView;
@@ -556,11 +543,10 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 					rebindView ||= currentView !== undefined;
 					replayRefusal = false;
 					currentView = undefined;
-					answer.removeAttribute("data-self-check-edited");
-					acceptUnmarkedNative = false;
+					unsaved = acceptRefill = false;
 				},
 				retainDirtyNative() {
-					if (currentView?.mount.notSaved) answer.setAttribute("data-self-check-edited", "");
+					unsaved ||= currentView?.mount.notSaved === true;
 				},
 				root,
 				blockId,
@@ -633,8 +619,8 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 			if (session) return Promise.resolve(session);
 			if (starting) return starting;
 			for (const control of controls) control.pending();
-			starting = loadSupport(retry)
-				.then((adapter) => owner.composed().then(() => adapter))
+			if (retry) owner.answers.retry("writeDistractors");
+			starting = Promise.race([owner.answers.detached("writeDistractors"), loadSupport(retry)])
 				.then((adapter) => {
 					if (!activeLifetime(next) || lifetime !== next) return undefined;
 					const active = adapter.createWriteDistractorsSession(references, {
@@ -668,12 +654,11 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 					});
 					for (const control of controls) {
 						if (nativeDrafts.has(control.blockId)) {
-							control.answer.removeAttribute("data-self-check-edited");
+							control.replay();
 							void active.dispatch({
 								type: "edit-answer",
 								blockId: control.blockId,
 								answer: nativeDrafts.get(control.blockId) ?? "",
-								refilled: owner.refilled(control.answer),
 							});
 						}
 					}
@@ -715,17 +700,14 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 			const access = captureLearnerBlockState(next.provider, next.current);
 			let needsSession = false;
 			try {
-				const saved = controls.filter(
-					(control) => access.read(control.blockId, next).value !== undefined,
-				);
-				for (const control of saved) control.ignoreRefill();
-				needsSession = controls.some(
-					(control) =>
-						saved.includes(control) ||
-						control.answer.hasAttribute("data-self-check-edited") ||
-						control.answer.value !== "" ||
-						control.needsSession(),
-				);
+				for (const control of controls) {
+					if (access.read(control.blockId, next).value !== undefined) {
+						control.ignoreRefill();
+						needsSession = true;
+					}
+					needsSession ||=
+						control.hasNativeDraft() || control.answer.value !== "" || control.needsSession();
+				}
 			} catch {
 				needsSession = true;
 			}

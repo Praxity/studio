@@ -1,5 +1,4 @@
 import type { ActivityEffectTicket } from "./activity-effects";
-import { joinEarlyAnswer } from "./early-answer";
 import {
 	type DistractorOption,
 	type DistractorValue,
@@ -50,7 +49,7 @@ interface AsyncDistractorCommand {
 	ticket?: ActivityEffectTicket;
 }
 export type DistractorEdit =
-	| { type: "edit-answer"; answer: string; refilled?: string }
+	| { type: "edit-answer"; answer: string }
 	| { type: "edit-option"; index: number; field: keyof DistractorOption; text: string };
 export type DistractorCommand =
 	| DistractorEdit
@@ -447,28 +446,18 @@ export function reduceWriteDistractors(
 			mount.heldEdits = [];
 			mount.writeBlocked = null;
 		} else if (decoded.state) {
-			const restored = copyValue(decoded.state.value);
-			const saved = restored.answer;
+			const restored = decoded.state.value;
 			if (mount.heldEdits.some((change) => conflicts(restored, change))) {
-				const held = mount.heldEdits.find((change) => change.type === "edit-answer");
-				const joined = joinEarlyAnswer(saved, {
-					typed: mount.value.answer,
-					refilled: held?.refilled,
-				});
-				if (restored.hadIt !== null || joined.trim().length > MAX_ANSWER) {
-					mount.restoreStatus = "conflict";
-					return finish();
-				}
-				restored.answer = joined;
+				mount.restoreStatus = "conflict";
+				return finish();
 			}
-			mount.value = restored;
+			mount.value = copyValue(restored);
 			mount.checkedAnswer = restored.hadIt !== null;
 			mount.restoreWriteHold = false;
 			mount.heldEdits = [];
 			mount.error = null;
 			mount.notSaved = false;
 			mount.writeBlocked = null;
-			if (restored.answer !== saved) save();
 		}
 		return finish();
 	}

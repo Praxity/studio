@@ -34,7 +34,6 @@
 		"./learner-block-response": "./src/learner-block-response.ts",
 		"./learner-block-state": "./src/learner-block-state.ts",
 		"./block-state-policy": "./src/block-state-policy.ts",
-		"./early-answer": "./src/early-answer.ts",
 		"./self-check-draft": "./src/self-check-draft.ts",
 		"./write-distractors-content": "./src/write-distractors-content.ts",
 		"./write-distractors-session": "./src/write-distractors-session.ts",

@@ -179,7 +179,7 @@ async function holdPrivacy(page: Page, format: Format) {
 	};
 }
 for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
-	test(`lifetime ${format} late bootstrap joins admitted host and retains native typing`, async ({
+	test(`lifetime ${format} late bootstrap joins admitted host and opens the closed box`, async ({
 		page,
 	}) => {
 		const errors = await probe(page);
@@ -187,11 +187,8 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 		await page.waitForFunction(() => (window as unknown as Probe).lifetimeProbe.ready === 1);
 		expect(await page.evaluate(() => !!window.__praxitySelfCheckDocument)).toBe(true);
 		expect(await page.evaluate(() => !!window.__praxitySelfCheckSession)).toBe(false);
-		await page
-			.locator("[data-self-check]")
-			.first()
-			.locator("textarea")
-			.fill("Typed before bootstrap");
+		const answer = page.locator("[data-self-check]").first().locator("textarea");
+		await expect(answer).not.toBeEditable();
 		await page.evaluate(
 			() =>
 				new Promise<void>((resolve, reject) => {
@@ -206,13 +203,14 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 		);
 		await expect(page.locator("[data-self-check-comparison]")).toHaveCount(2);
 		await settled(page);
+		await answer.fill("Typed after bootstrap");
 		expect(
 			await page.evaluate(() => {
 				const id =
 					document.querySelector<HTMLElement>("[data-self-check]")?.dataset.selfCheckId ?? "";
 				return window.__praxitySelfCheckSession?.session.draftAnswer(id);
 			}),
-		).toBe("Typed before bootstrap");
+		).toBe("Typed after bootstrap");
 		expect(await page.evaluate(() => (window as unknown as Probe).lifetimeProbe.ready)).toBe(1);
 		expect(errors).toEqual([]);
 	});

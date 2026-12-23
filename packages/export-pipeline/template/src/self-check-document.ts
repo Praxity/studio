@@ -1,18 +1,13 @@
-import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
-import { savedAnswerStrings } from "@praxity/shared-blocks/i18n/self-check-host-strings";
 import type { LearnerBlockStateRuntime } from "@praxity/shared-blocks/learner-block-state";
 import {
 	captureSelfCheckEvent,
 	type SelfCheckConsumers,
 	selfCheckEventTicket,
 } from "@praxity/shared-blocks/self-check-consumers";
+import { createAnswerLock } from "./answer-lock";
 import type { SelfCheckRuntime } from "./self-check-runtime";
 
 declare const __PRAXITY_SELF_CHECK_BUILD__: string;
-
-const WAITING_NOTICE_MS = 1000;
-const ANSWER_ROOTS = "[data-self-check], [data-write-distractors]";
-export type SavedAnswerStatus = "waiting" | "read" | "joined" | "unavailable";
 
 type PendingRating = { value: string; current: () => boolean };
 
@@ -59,6 +54,7 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 	const clickControls = new Set<Element>();
 	const clickSelector = "input, textarea, button, select, a[href]";
 	let lifetime: SelfCheckLifetime | undefined;
+	const answers = createAnswerLock(doc, view);
 	const notify = () => {
 		const captured = lifetime;
 		doc.dispatchEvent(new Event("praxity:self-check-owner"));
@@ -73,6 +69,7 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 		pendingActivation = undefined;
 		revocationDone = false;
 		++epoch;
+		if (!disposed) answers.lock();
 		pendingRatings.clear();
 		const drained = () => {
 			revocationDone = true;
@@ -149,17 +146,9 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 		provider = view.__praxityBlockState;
 		activate("return");
 	};
-	const refills = new Map<Element, string>();
 	const inspect = (event: Event) => {
 		if (disposed || suspended) return;
 		const answer = event.target;
-		if (
-			event.type === "focusin" &&
-			answer instanceof view.HTMLTextAreaElement &&
-			answer.closest(ANSWER_ROOTS) &&
-			!refills.has(answer)
-		)
-			refills.set(answer, answer.value);
 		if (answer instanceof view.Element && answer.closest("[data-write-distractors]"))
 			captureSelfCheckEvent(event, owner.loadTicket());
 		else if (event.type === "change") return;
@@ -173,15 +162,7 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 				(label instanceof view.HTMLLabelElement ? label.control : null);
 			if (control) bindClick(control);
 		}
-		if (
-			event.type === "input" &&
-			answer instanceof view.HTMLTextAreaElement &&
-			answer.closest(ANSWER_ROOTS) &&
-			(!admitted ||
-				view.__praxityBlockState !== provider ||
-				attachment?.current?.ticket().current() !== true)
-		)
-			answer.setAttribute("data-self-check-edited", "");
+		if (event.type === "focusin" && answer instanceof view.Element) answers.enter(answer);
 		owner.sync();
 		if (
 			(event.type === "input" || event.type === "click") &&
@@ -199,71 +180,6 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 		clickControls.add(control);
 		control.addEventListener("click", inspect, true);
 	};
-	const answers = new Map<HTMLElement, SavedAnswerStatus>();
-	const savedAnswer = (root: HTMLElement, status: SavedAnswerStatus) => {
-		const changed = answers.get(root) !== status;
-		answers.set(root, status);
-		const answer = root.querySelector("textarea");
-		let notice = root.querySelector<HTMLElement>("[data-saved-answer]");
-		if (!answer || (status === "read" && !notice)) return;
-		const region =
-			doc.getElementById("praxity-live-region") ?? doc.getElementById("deck-announcement");
-		const described = new Set((answer.getAttribute("aria-describedby") ?? "").split(/\s+/));
-		described.delete("");
-		if (status === "read") {
-			described.delete(notice?.id ?? "");
-			if (region && region.textContent === notice?.textContent)
-				region.textContent = savedAnswerStrings[resolveLocale(root.lang)].ready;
-			notice?.remove();
-		} else {
-			if (!notice) {
-				notice = doc.createElement("p");
-				notice.dataset.savedAnswer = "";
-				notice.id = `${answer.id}-saved-answer`;
-				answer.after(notice);
-			}
-			described.add(notice.id);
-		}
-		if (described.size) answer.setAttribute("aria-describedby", [...described].join(" "));
-		else answer.removeAttribute("aria-describedby");
-		if (!notice || status === "read" || !changed) return;
-		const id = root.dataset.selfCheckId ?? root.dataset.distractorId ?? "";
-		const policy = JSON.parse(doc.getElementById("praxity-host-config")?.textContent || "{}")
-			.blockStatePolicy?.[id];
-		const message =
-			savedAnswerStrings[resolveLocale(root.lang)][
-				status === "unavailable" && policy !== "lms" ? "unavailableDevice" : status
-			];
-		notice.className =
-			status === "unavailable" ? "praxity-text-error" : "praxity-assessment-choice-hint";
-		notice.textContent = message;
-		if (region && region.textContent !== message) region.textContent = message;
-	};
-	const unread = (status: SavedAnswerStatus) => {
-		for (const root of doc.querySelectorAll<HTMLElement>(ANSWER_ROOTS))
-			if ((answers.get(root) ?? "waiting") === "waiting") savedAnswer(root, status);
-	};
-	const waiting = view.setInterval(() => {
-		unread("waiting");
-		if (doc.readyState !== "loading") view.clearInterval(waiting);
-	}, WAITING_NOTICE_MS);
-	const scriptFailed = (event: Event) => {
-		if (event.target instanceof view.HTMLScriptElement && event.target.defer) unread("unavailable");
-	};
-	let composing: Promise<void> | undefined;
-	let composed = () => {};
-	let ending: number | undefined;
-	const compose = (event: Event) => {
-		view.clearTimeout(ending);
-		if (event.type === "compositionend") ending = view.setTimeout(composed);
-		else
-			composing ??= new Promise((resolve) => {
-				composed = () => {
-					composing = undefined;
-					resolve();
-				};
-			});
-	};
 	const pending: SelfCheckConsumers = {
 		epoch: () => epoch,
 		read: () => undefined,
@@ -275,6 +191,7 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 	};
 	const owner = {
 		build,
+		answers,
 		get consumers() {
 			return admitted ? (attachment?.consumers ?? pending) : pending;
 		},
@@ -296,10 +213,6 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 			const captured = lifetime;
 			return () => captured?.current() === true;
 		},
-		savedAnswer,
-		hostFailed: () => unread("unavailable"),
-		refilled: (answer?: Element | null) => (answer ? refills.get(answer) : undefined),
-		composed: () => composing ?? Promise.resolve(),
 		takePendingRating(root: HTMLElement) {
 			const gesture = pendingRatings.get(root);
 			pendingRatings.delete(root);
@@ -340,10 +253,7 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 		dispose() {
 			if (disposed) return;
 			disposed = true;
-			view.clearInterval(waiting);
-			doc.removeEventListener("error", scriptFailed, true);
-			for (const type of ["compositionupdate", "compositionend"])
-				doc.removeEventListener(type, compose, true);
+			answers.dispose();
 			if (view.__praxitySelfCheckDocument === owner)
 				Object.defineProperty(
 					view,
@@ -377,10 +287,8 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 	view.addEventListener("pageshow", show);
 	for (const type of ["input", "change", "focusin", "pointerdown", "keydown"])
 		doc.addEventListener(type, inspect, true);
-	doc.addEventListener("error", scriptFailed, true);
-	for (const type of ["compositionupdate", "compositionend"])
-		doc.addEventListener(type, compose, true);
 	for (const control of doc.querySelectorAll(clickSelector)) bindClick(control);
+	answers.lock();
 	activate("initial");
 	return owner;
 }
