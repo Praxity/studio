@@ -1,20 +1,6 @@
 import { PracticeAdmissionError } from "@praxity/export-pipeline";
 import { CoursePracticeAdmissionError, practiceDiagnosticMessage } from "@praxity/grammar";
-import type { PreviewCompileDiagnostic } from "@praxity/shared-blocks/course-preview-protocol";
 import { previewMessages } from "../../shared/preview-messages";
-
-export function previewDiagnostics(error: unknown, file?: string): PreviewCompileDiagnostic[] {
-	if (error instanceof CoursePracticeAdmissionError) return error.diagnostics;
-	return [
-		{
-			...(file ? { file } : {}),
-			message: error instanceof Error ? error.message : String(error),
-			...(error instanceof PracticeAdmissionError
-				? { code: error.code, messageRef: error.messageRef }
-				: {}),
-		},
-	];
-}
 
 export interface CanvasPracticeDiagnostic {
 	code: "practice-no-tracking" | "private-choice-practice-only";

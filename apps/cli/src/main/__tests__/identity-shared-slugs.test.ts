@@ -68,7 +68,7 @@ async function expectUsable(root: string) {
 		completionThreshold: 0,
 		viewerVersionPath: versionPath,
 	});
-	const studio = await createStudioProjectSession(root, "test");
+	const studio = await createStudioProjectSession(root);
 	await studio.close();
 	await succeeds(
 		"edit",

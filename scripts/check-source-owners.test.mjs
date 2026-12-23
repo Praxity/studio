@@ -554,7 +554,7 @@ for (const writer of [
 	]) {
 		test(`identity writer ownership refuses reader access: ${source}`, () => {
 			assert.ok(
-				checkIdentityWriterImports("apps/cli/src/main/studio/preview-scheduler.ts", source).length >
+				checkIdentityWriterImports("apps/cli/src/main/studio/read-only-server.ts", source).length >
 					0,
 			);
 		});
@@ -568,9 +568,7 @@ for (const source of [
 ]) {
 	test(`identity writer ownership refuses whole-module reader access: ${source}`, () => {
 		assert.match(
-			checkIdentityWriterImports("apps/cli/src/main/studio/preview-scheduler.ts", source).join(
-				"\n",
-			),
+			checkIdentityWriterImports("apps/cli/src/main/studio/read-only-server.ts", source).join("\n"),
 			/import identity writers by name/u,
 		);
 	});
@@ -589,8 +587,7 @@ for (const source of [
 ]) {
 	test(`identity writer ownership refuses loader and test helper bypass: ${source}`, () => {
 		assert.ok(
-			checkIdentityWriterImports("apps/cli/src/main/studio/preview-scheduler.ts", source).length >
-				0,
+			checkIdentityWriterImports("apps/cli/src/main/studio/read-only-server.ts", source).length > 0,
 		);
 	});
 }
@@ -603,7 +600,7 @@ test("identity writer ownership CLI confines direct identity fixture writes to t
 			["apps/cli/src/test-utils/identity-fixture.ts", "export function writeIdentityFixture() {}"],
 			["apps/cli/src/main/identity-store.ts", "export function resolveCourseIdentity() {}"],
 			[
-				"apps/cli/src/main/studio/preview-scheduler.ts",
+				"apps/cli/src/main/studio/read-only-server.ts",
 				'import { writeIdentityFixture } from "../../test-utils/identity-fixture";\nimport { createRequire } from "node:module"; const load = createRequire(import.meta.url); const spec = "../identity-store"; load(spec)[key];',
 			],
 		]) {
@@ -680,7 +677,7 @@ for (const path of [
 test("identity writer ownership permits read interfaces and named writer owners", () => {
 	assert.deepEqual(
 		checkIdentityWriterImports(
-			"apps/cli/src/main/studio/preview-scheduler.ts",
+			"apps/cli/src/main/studio/read-only-server.ts",
 			'import { resolveLessonSources } from "../lesson-source";',
 		),
 		[],
@@ -719,7 +716,7 @@ test("identity writer ownership CLI follows aliased barrel exports", () => {
 				'export { resolveCourseIdentity as admitted } from "../identity-store";',
 			],
 			[
-				"apps/cli/src/main/studio/preview-scheduler.ts",
+				"apps/cli/src/main/studio/read-only-server.ts",
 				'import * as owner from "../operations/operation-service"; owner.admitted();',
 			],
 		]) {
@@ -732,7 +729,7 @@ test("identity writer ownership CLI follows aliased barrel exports", () => {
 			encoding: "utf8",
 		});
 		assert.equal(result.status, 1);
-		assert.match(result.stderr, /preview-scheduler\.ts:1: import identity writers by name/u);
+		assert.match(result.stderr, /read-only-server\.ts:1: import identity writers by name/u);
 	} finally {
 		rmSync(root, { recursive: true });
 	}

@@ -9,6 +9,35 @@ import {
 
 export { normalizeNarrationScript, plainNarrationText };
 
+export interface NarrationVoice {
+	id: string;
+	description: string;
+	gender?: string;
+	languages: string[];
+}
+
+export type SonioxRegion = "eu" | "us" | "jp";
+
+export interface NarrationSynthesisRequest {
+	requestId: string;
+	originalScript: string;
+	language: "en" | "fr";
+	voice: string;
+	speed: number;
+	lexemes: PronunciationLexeme[];
+	segmentId: string;
+}
+
+export interface NarrationSynthesisResult {
+	narrationAudio: string;
+	narrationTimings: string;
+	durationSeconds: number;
+	scriptHash: string;
+	lexiconHash: string;
+	voice: string;
+	language: "en" | "fr";
+}
+
 export const SONIOX_MODEL = "tts-rt-v2";
 export const NARRATION_METADATA_VERSION = 2;
 export const NARRATION_RECIPE = "mp3-64kbps-sentence-vtt-v1";

@@ -22,6 +22,7 @@ export interface AuthorWarning {
 	code: string;
 	severity: "warning";
 	file: string;
+	line?: number;
 	message: string;
 	hint: string;
 }

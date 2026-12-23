@@ -12,7 +12,8 @@ import {
 import { resolveLessonSources, writeLessonSource } from "../lesson-source";
 import { OperationService } from "../operations/operation-service";
 import { withProjectFileTransaction } from "../project-file-transactions";
-import { createStudioProjectSession, type StudioEvent } from "../studio/project-session";
+import { createStudioProjectSession } from "../studio/project-session";
+import { sequencePreview } from "./fixtures/studio-session";
 
 const roots: string[] = [];
 const sessions: Awaited<ReturnType<typeof createStudioProjectSession>>[] = [];
@@ -124,23 +125,17 @@ it("a recorded invalid save keeps stored identity and a retiring repair refuses"
 	expect(await bytes(root)).toEqual(after);
 });
 
-it("a real watcher returns an outside-retirement refusal without an error event or writes", async () => {
+it("an open session leaves an outside-retirement refusal without writes", async () => {
 	const root = await fixture();
-	const session = await createStudioProjectSession(root, "test");
+	const session = await createStudioProjectSession(root, sequencePreview());
 	sessions.push(session);
-	const events: StudioEvent[] = [];
-	session.subscribe((event) => events.push(event));
 	const snapshot = (await new OperationService(root).canvasTextSnapshot()) as Awaited<
 		ReturnType<OperationService["canvasTextSnapshot"]>
 	>;
 	const heading = snapshot.fields.find((field) => field.text === "Heading");
 	if (!heading) throw new Error("Missing heading");
 	await writeFile(join(root, "bad.prax"), "# Other\n");
-	await vi.waitFor(() =>
-		expect(
-			events.some((event) => event.type === "grammarChanged" && event.filename === "bad.prax"),
-		).toBe(true),
-	);
+	await vi.waitFor(async () => expect(await session.invoke("canvasPreviewBuild", {})).toBe(1));
 	const original = await bytes(root);
 	expect(
 		await new OperationService(root).canvasTextApply({
@@ -158,7 +153,6 @@ it("a real watcher returns an outside-retirement refusal without an error event 
 		code: "identity-retirement-pending",
 		retirements: [{ file: "bad.prax", page: "Other", label: "Saved other body.", line: null }],
 	});
-	expect(events.filter((event) => event.type === "error")).toEqual([]);
 	expect(await bytes(root)).toEqual(original);
 });
 async function bytes(root: string, prefix = ""): Promise<Record<string, string>> {

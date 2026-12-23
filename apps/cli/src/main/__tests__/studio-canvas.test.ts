@@ -22,7 +22,6 @@ it("admits the canvas mode through launch, preserving exact route and origin adm
 
 	const server = await startStudioServer({
 		projectDir: join(root, "project"),
-		appVersion: "0.3.0",
 	});
 	cleanup.push(() => server.close());
 	const response = await fetch(`${server.origin}/launch?canvas=read`, { redirect: "manual" });
@@ -101,7 +100,6 @@ it("admits the canvas mode through launch, preserving exact route and origin adm
 
 it.each([false, true])("admits captured deck=%s scope and resources", async (deck) => {
 	const server = await startStudioReadOnlyServer({
-		projectDir: process.cwd(),
 		getEditorOrigin: () => "http://127.0.0.1:9000",
 	});
 	cleanup.push(() => server.close());
@@ -113,7 +111,7 @@ it.each([false, true])("admits captured deck=%s scope and resources", async (dec
 	};
 	const deployment: HostedCourseDeployment = {
 		editorSeq: 42,
-		format: "electron-preview",
+		format: "standalone",
 		courseToken: "a".repeat(32),
 		manifest: {
 			version: 1,
@@ -161,12 +159,6 @@ it.each([false, true])("admits captured deck=%s scope and resources", async (dec
 	expect(second).toBe(files["second.html"]);
 	expect(server.hasCanvasDocument(plain.pathname)).toBe(true);
 	expect(server.hasCanvasDocument(new URL("style.css", plain).pathname)).toBe(false);
-	expect(
-		await server.readCanvasDocument(
-			new URL("style.css", plain).pathname,
-			new AbortController().signal,
-		),
-	).toBeNull();
 	expect(server.hasCanvasDocument(`/preview/../..${plain.pathname}`)).toBe(false);
 	for (const path of [plain, new URL("style.css", plain), new URL("style.css", first)]) {
 		for (const origin of [
@@ -212,7 +204,6 @@ it("admits compilation once, refuses absent and non-HTML launches, and retains o
 
 	const server = await startStudioServer({
 		projectDir: join(root, "project"),
-		appVersion: "0.3.0",
 		exportAssetsDir: fileURLToPath(new URL("../../../resources/export-assets/", import.meta.url)),
 	});
 	cleanup.push(() => server.close());
@@ -274,7 +265,7 @@ it("admits compilation once, refuses absent and non-HTML launches, and retains o
 				redirect: "manual",
 			})
 		).status,
-	).toBe(500);
+	).toBe(422);
 	expect((await fetch(previous)).status).toBe(200);
 	await server.close();
 	await expect(fetch(previous)).rejects.toThrow();

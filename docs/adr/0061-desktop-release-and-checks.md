@@ -152,26 +152,6 @@ Release tooling admits exact source and artifact bytes. Local checks select the 
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
 
-### scripts/compile-scheduler-gate.mjs
-
-- `gateRule`: Owner decision 2026-10-07. T2a retains both its first-20 and all-30 checks.
-- `gateRule`: Keep attempting after ineligible runs, but stop rather than wait indefinitely on a
-  busy machine.
-- `processCpuShare`: Affinity limits availableParallelism(), but PDH _Total still covers every
-  processor.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-- `monitorWindowsCpu`: Processor Utility can exceed 100% with turbo. Processor Time matches the
-  bounded gate.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-- `darwinDiskQueue`: IOBlockStorageDriver's "Total Time" counters accumulate nanoseconds spent on
-  completed reads and writes. Their summed delta over elapsed time is the mean queue length
-  (Little's law), the same measure as Linux's weighted milliseconds. macOS exposes no in-flight
-  count.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-
 ### scripts/inventory-native-writer.mjs
 
 - `error`: Windows denies replacement of an open destination. Move its name first, preserving the

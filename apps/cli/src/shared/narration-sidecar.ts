@@ -19,7 +19,7 @@ import { isDisplayNodeId, type PraxityPage } from "@praxity/shared-blocks/types"
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 
-import type { NarrationVoice } from "./bridge";
+import type { NarrationVoice } from "./narration";
 import { NarrationTargetUnresolvedError } from "./project-write-errors";
 import {
 	type SelfCheckNarrationWarning,
@@ -236,6 +236,12 @@ export function resolveLessonNarration(input: {
 			})),
 		),
 		unlinked: resolved.unresolved,
+		outdatedRecordings: resolved.pages
+			.filter((page) => page.enabled)
+			.flatMap((page) => page.segments)
+			.filter(
+				({ audioUrl, status }) => audioUrl && (status === "stale" || status === "needsReview"),
+			).length,
 	};
 }
 

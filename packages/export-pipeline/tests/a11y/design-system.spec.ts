@@ -1273,45 +1273,33 @@ test("reading geometry top-aligns unequal cards within each grid row", async ({ 
 	}
 });
 
-test("reading geometry spaces divided items from both rules at 390px", async ({ page }) => {
+test("reading geometry gives each phone card one rule with a block gap on both sides", async ({
+	page,
+}) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto(`${readTestEnv().url}/reading-geometry/reading-geometry.html`);
 	await page.evaluate(() => document.fonts.ready);
-	const items = await page
-		.locator(
-			'[data-card-root][data-columns="2"][data-layout="grid"] [data-card-item] > :is(h3, [class*="praxity-card-body"])',
-		)
-		.evaluateAll((children) =>
-			children.map((child) => {
-				const bounds = child.getBoundingClientRect();
-				const style = getComputedStyle(child);
-				const first = child.firstElementChild?.getBoundingClientRect();
-				const last = child.lastElementChild?.getBoundingClientRect();
-				const start =
-					first?.top ??
-					bounds.top +
-						Number.parseFloat(style.borderTopWidth) +
-						Number.parseFloat(style.paddingBlockStart);
-				const end = last?.bottom ?? bounds.bottom - Number.parseFloat(style.paddingBlockEnd);
+	const cards = await page
+		.locator('[data-card-root][data-columns="2"][data-layout="grid"] [data-card-item]')
+		.evaluateAll((elements) =>
+			elements.map((card) => {
+				const bounds = card.getBoundingClientRect();
+				const parts = Array.from(card.children, (part) => getComputedStyle(part));
+				const text = document.createRange();
+				text.selectNodeContents(card);
+				const content = text.getBoundingClientRect();
 				return {
-					before: start - bounds.top - Number.parseFloat(style.borderTopWidth),
-					after: bounds.bottom - end,
-					border: Number.parseFloat(style.borderTopWidth),
-					paddingBefore: style.paddingBlockStart,
-					paddingAfter: style.paddingBlockEnd,
+					rules: parts.map((style) => Number.parseFloat(style.borderTopWidth) > 0),
+					before: Number.parseFloat(parts[0]?.paddingBlockStart ?? "0"),
+					after: bounds.bottom - content.bottom,
 				};
 			}),
 		);
-	expect(items).toHaveLength(8);
-	for (const item of items) {
-		expect(item.border, "the item is separated by a rule").toBeGreaterThan(0);
-		expect
-			.soft(item.before, "space before the divided item is the phone block gap")
-			.toBeGreaterThanOrEqual(24 - LAYOUT_UNIT);
-		expect
-			.soft(item.after, "space after the divided item is the phone block gap")
-			.toBeGreaterThanOrEqual(24 - LAYOUT_UNIT);
-		expect.soft(item.paddingBefore, "symmetric vertical padding").toBe(item.paddingAfter);
+	expect(cards).toHaveLength(4);
+	for (const card of cards) {
+		expect(card.rules).toEqual([true, false]);
+		expect.soft(card.before, "space below the rule").toBeGreaterThanOrEqual(24 - LAYOUT_UNIT);
+		expect.soft(card.after, "space above the next rule").toBeGreaterThanOrEqual(24 - LAYOUT_UNIT);
 	}
 });
 
@@ -1772,9 +1760,7 @@ for (const width of [1280, 390]) {
 		expect.soft(geometry.inset, "unboxed heading meets the reading edge").toBeCloseTo(0, 0);
 		expect.soft(geometry.leading, "block headings use heading leading").toBeLessThanOrEqual(1.25);
 		expect.soft(geometry.gap, "heading to body gap is space-4").toBeCloseTo(16, 0);
-		expect
-			.soft(geometry.bodyPadding, "unboxed body keeps only divided-item vertical padding")
-			.toBe(width === 390 ? "24px 0px" : "0px");
+		expect.soft(geometry.bodyPadding, "unboxed body adds no padding").toBe("0px");
 	});
 
 	test(`reading geometry keeps stats numbers whole at ${width}px`, async ({ page }) => {
