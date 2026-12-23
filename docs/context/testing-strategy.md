@@ -77,27 +77,12 @@ alone with one worker. The runner reports `load timeout, passed alone` or
 `failed alone`. Assertion, hook, suite and unhandled errors retain a failing exit
 code. `CI=true` disables this recovery.
 
-Linux GitHub Actions records tests over 2 seconds that are not on the allowlist
-in `.slow-tests-pending.json`. The reporter also rejects duplicate full test
-names within each file, regardless of duration, in both gate and report-only
-mode. Include every parameter that distinguishes a case in its title.
-The guard also counts skipped tests, todos and `runIf`/`skipIf` twins.
-After Vitest exits, a separate workflow step
-runs `node scripts/confirm-slow-tests.mjs "$SLOW_TESTS_PENDING_FILE"`, even
-when Vitest failed, if the pending file exists. Confirmation runs alone with one
-worker and its existing project config, root, setup and timeouts. Multiple
-affected Vitest invocations append their violations to the same pending file.
-Each Linux Vitest step runs under a dedicated `setsid` process group. Before
-confirmation starts, it lists surviving members of those groups, warns with
-PIDs and command lines, sends SIGTERM, waits up to one second, then sends SIGKILL
-and waits up to one second. The existing confirmation/job deadline also bounds
-these waits. Surviving processes or a failed cleanup check fail as infrastructure
-errors before any timing can pass. Exited zombies cannot consume CPU and are
-ignored. This cleanup runs only in Linux GitHub Actions.
-Cleanup covers the Vitest step's process group; a process that detaches itself with its own setsid or a double fork escapes it, which can only cause a false red, never a false pass.
-Outside CI the workspace does not install the slow-test reporter, as before.
-An explicitly installed local reporter, including `CI=true` outside GitHub
-Actions, and macOS report-only mode keep their in-reporter confirmation.
+CI doesn't limit how long a test takes. The check that failed a new test over
+2 seconds was dropped on 2026-12-22; see
+[ADR 0008](../adr/0008-test-configuration.md). Vitest's own test and hook
+timeouts still apply. A failed test, an unhandled error or a crashed run fails
+the Vitest step.
+
 The macOS nightly, switched off on 2026-12-21, runs packages with three workers, then one desktop job
 that inherits the single-worker Darwin rule. The first split nightly measured
 17.3 and 19.7 minutes of desktop Vitest, both below the agreed 25-minute
@@ -107,56 +92,15 @@ wait. Separate jobs release the shared runner between invocations and report
 each invocation's wall time. Node checks run in the packages job; both workflows
 read `scripts/serial-node-tests.txt` to isolate lifecycle checks from the
 remaining Node files.
-Only the slow tests run in a fresh Vitest process, using an anchored, escaped
-`--testNamePattern`. Slow tests in the same project file share one rerun with
-the original mocks, project setup and applicable `beforeAll`/`beforeEach` hooks.
-Sibling test bodies do not warm fixtures. Pending records retain each suite and
-test name separately, preserving literal ` > ` text and parameterised titles.
-The confirmation reporter verifies that exactly the requested tests ran and
-passed. Missing matches, duplicate full names, space-joined name collisions,
-skipped targets and unrequested executions fail as infrastructure errors.
-The JSON report supplies each target's own duration and retry/repeat counts.
-Confirmation requires exactly one attempt, including when test options override
-the CLI's zero-retry default. A passing target still
-over 2 seconds fails the budget. Assertion, hook and test-timeout failures still
-fail confirmation.
-Confirmation retries once only when the spawn adapter records a failure before
-the child's `spawn` event. A started child is final, including on timeout:
-Vitest writes JSON after file hooks finish, so a missing report does not prove
-that nothing was measured. Each attempt retains the 120-second process cap;
-all files and retries together retain the 180-second cap. A retry
-uses a fresh report path. A completed report is final: its measured budget
-failure or pass is retained even if teardown then times out, which still reports
-the timeout. On POSIX platforms the child owns a process group, killed together
-on timeout. A process timeout leaves later files unconfirmed. Gate mode fails
-every unconfirmed test and names its cause; the report-only timeout warning
-policy below remains.
-The owner decision of 2026-10-12 sets `SLOW_TESTS_REPORT_ONLY=true` only on macOS,
-in `macos-nightly.yml` and the macOS path tests in `cli-proof.yml`: every test over 2 seconds is reported, including allowlisted
-tests, and confirmed timing overruns are advisory. Original failures and
-confirmation correctness or infrastructure failures still fail, except that a
-confirmation process timeout or exhausted confirmation deadline warns and names
-every unconfirmed file in one warning annotation. In-reporter confirmation
-awaits an asynchronous child process so worker teardown timers stay responsive.
-The entire in-process confirmation, including retries, has a 120-second wall
-cap and also respects the CI job deadline. Post-exit CLI confirmation retains its
-180-second shared cap. Any process timeout marks the reporter's run.
-A later forks-worker termination timeout in the same run also warns. A lone
-worker termination timeout still fails. The reporter handles this diagnostic
-where Vitest logs it, without clearing any exit code. Other logger errors retain
-their existing behavior. The process-group wrapper keeps its exit-code handling
-unchanged. Linux PR CI and the Linux nightly retain the budget. The SIGKILL
-recovery test likewise keeps its complete-save 2,000 ms bound on Linux and
-Windows; macOS still checks
-recovery and exact recovered bytes.
-Infrastructure errors fail the job with a separate diagnostic. A confirmation
-with both test failures and unhandled errors reports both diagnostics. Original
-test failures keep failing. Test jobs allow 15 minutes, including setup and confirmation;
-individual test and hook timeouts stay unchanged.
+
+The SIGKILL recovery test keeps its complete-save 2,000 ms bound on Linux and
+Windows. macOS still checks recovery and exact recovered bytes. Test jobs allow
+15 minutes, including setup.
+
 The full Linux Test shards put `TMPDIR` on a per-job executable tmpfs under
 `/dev/shm`, capped at 1 GiB. Setup logs filesystem usage and available memory.
-Only the Test shards and their confirmations use this directory; dependency and
-asset preparation precede it. Teardown restores temp paths for action cleanup
+Only the Test shards use this directory; dependency and asset preparation
+precede it. Teardown restores temp paths for action cleanup
 unless cancelled. Ephemeral runner VMs discard the mount; a leaked process
 cannot fail a passing shard through a busy unmount.
 WebKit browser-editor shards put `PRAXITY_TEST_ARTIFACTS` and `TMPDIR` on a
@@ -172,49 +116,6 @@ complete recovery-save latency gate and journal-flush parity on runner disk.
 Disk placement preserves the gate's storage costs, not proof of power-loss
 durability. Other journal recovery tests still check process death and recovered
 bytes; neither process death nor tmpfs establishes power-loss persistence.
-The Linux confirmation CLI emits one host sample with start/end `/proc/loadavg`
-and aggregate CPU steal and iowait ticks and percentages across the confirmation
-interval, plus the `/proc/pressure/io` `some` line at both endpoints if available.
-The pressure line includes the trailing ten-second stall percentage, `avg10`.
-The probe adds no wait and never changes a verdict; unavailable counters are
-reported in the sample. Linux can decrease the iowait counter, so signed deltas
-are retained. Load averages include prior activity. These diagnostic samples
-cover confirmation rather than the original parallel shard.
-Confirmation stops after three minutes or at the job deadline, whichever comes
-first. The first job step exports that deadline with 45 seconds reserved for
-teardown. In gate mode, every unconfirmed file fails with an infrastructure diagnostic.
-Tests whose exact repo-relative file and full name appear in
-`scripts/slow-tests.json` are exempt. The initial list
-comes from measured Linux timings. Every entry needs a reason describing the
-remaining work. Plain entries may only shrink relative to the PR base or previous
-main commit, including after an entry is removed.
-
-Only the merge queue root may add an exception, and only when an unrelated
-over-budget test blocks a merge candidate. Alongside `file`, `name` and `reason`,
-an addition requires `added` as an ISO date `YYYY-MM-DD`, `run` as a GitHub Actions
-run URL or numeric run ID, and a non-empty `backlog` pointer. The dated backlog
-entry names the test, its measured time and the candidate run. Converting a plain
-entry to a dated entry requires the same fields.
-
-After 14 UTC calendar days, an existing dated entry keeps its allowance. At
-initialization the reporter prints one warning per expired entry, naming its
-file, full test name, `added` date and `backlog` pointer. The dated backlog entry
-remains the follow-up record. Expiry lets unrelated runs continue, including
-report-only runs. This follows the owner's 2026-11-15 decision, recorded in
-[ADR 0008](../adr/0008-test-configuration.md).
-
-The CI policy test compares entries with the base and refuses new or renamed
-entries, conversions from plain entries and date renewals whose `added` date is
-already more than 14 days old. The date cannot be in the future; renewing it
-requires a different run. Changing a run URL to the same numeric ID does not
-count as a different run. Dated metadata cannot be stripped. Removing an entry
-always passes, including when its base entry has expired.
-
-The admission check runs in PR CI. A candidate dispatch compares the head with
-itself, so it can't catch an added entry. Require green PR CI on the same head
-before dispatching a candidate. The "different run" rule compares only
-with the base entry, so a remove-then-re-add across two PRs can reuse a run. The
-dated tracking entry is the record maintainers must review.
 
 Every PR push runs the fast gate, whether the PR is draft or ready. `changes`
 scans committed machine paths; `fast-checks` runs ownership, timeout evidence,
@@ -476,7 +377,7 @@ Tests that compile real PDFs in `packages/format-renderers` use the Typst, fonts
 
 Run these locally before a PDF release. The existing Linux Vitest shards prepare the pinned x64 musl compiler, fonts, MiTeX and distro Poppler utilities, and run the format-renderers native checks too. The shared test helper parses Poppler 24.02 and 26.09 structure output; exact image alt text is checked in the PDF bytes because 24.02 omits it from the structure listing. Typography baseline checks use the bundled compiler and its SVG glyph groups.
 
-The write-distractors acceptance file builds its viewer and CLI once, then exports six CLI ZIPs, two xAPI packages and two native PDFs in `beforeAll`. Its shared build hook has a 120-second limit for cold builds and attaches its measured duration as `shared-build`. Individual cases retain the normal case limit and the two-second slow-test budget. PDF checks combine extracted text with decoded metadata, outline strings and Flate streams; the byte scan alone cannot decode font glyph IDs.
+The write-distractors acceptance file builds its viewer and CLI once, then exports six CLI ZIPs, two xAPI packages and two native PDFs in `beforeAll`. Its shared build hook has a 120-second limit for cold builds and attaches its measured duration as `shared-build`. Individual cases retain the normal case limit. PDF checks combine extracted text with decoded metadata, outline strings and Flate streams; the byte scan alone cannot decode font glyph IDs.
 
 `tests/deck/highlight-acceptance.spec.ts` builds one production CLI and viewer, then captures ten artifacts across paged/deck layouts and preview, HTML, SCORM 1.2/2004 and xAPI. Its shared setup and optional evidence-capture hooks each allow 120 seconds. Individual cases have a two-second acceptance budget, measured from Playwright JSON; CI's published `timing-summary.md` reports durations but does not enforce that budget. The filesystem-only notice checks run in Chromium once. A fast Vitest test validates the documented course manifest and whole-course references, and parses/renders both EN/FR lessons. HTTP exercises ESM and local files exercise the classic adapters. File tests deny every HTTP(S) request; Chromium and Firefox also enable offline emulation. WebKit offline emulation rejects plain local files. Its file tests establish operation with HTTP(S) requests denied, without claiming offline-emulation acceptance. Real screen-reader speech remains a separate, digest-bound acceptance step.
 
