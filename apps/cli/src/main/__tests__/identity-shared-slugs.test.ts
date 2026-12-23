@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runPraxityCli } from "../cli";
 import { buildCourseExportInput } from "../export/build-export-input-from-project";
 import { createStudioProjectSession } from "../studio/project-session";
@@ -121,64 +121,72 @@ it("a page added again after its first version was discarded leaves a usable cou
 	await expectUsable(root);
 });
 
-it.each(["committed", "no-commit", "identity merge"])(
-	"two branches that each add a Summary page merge into a usable course: %s",
-	async (kind) => {
-		const { root, git, commit, ids } = await branches();
-		git("merge", ...(kind === "committed" ? ["--no-edit"] : ["--no-commit"]), "theirs");
-		if (kind === "identity merge") {
-			await succeeds("identity", "merge", root);
-			commit();
-		}
-		const merged = await pages(root);
-		expect(new Map(merged.map((page) => [`${page.file}:${page.page}`, page.nodeId]))).toEqual(ids);
-		expect(
-			merged.filter((page) => page.page === "Summary").map((page) => page.identitySlug),
-		).toEqual(["summary", "summary"]);
-		await expectUsable(root);
-	},
-	60_000, // timeout: https://github.com/Praxity/studio/actions/runs/51259241991
-);
-
-it.each([
-	[
-		"en",
-		'Page selector summary matches 2 pages: a.prax:2 "Closing", b.prax:2 "Summary". Use one of these with --page.',
-	],
-	[
-		"fr",
-		'Le sélecteur de page summary correspond à 2 pages : a.prax:2 "Closing", b.prax:2 "Summary". Utilisez une de ces valeurs avec --page.',
-	],
-])("edit --page refuses a stored slug that two pages share, in %s", async (locale, message) => {
-	const { root, git } = await branches();
-	git("merge", "--no-edit", "theirs");
-	await succeeds(
-		"edit",
-		root,
-		"setText",
-		"--at",
-		"a.prax#2",
-		"--arg",
-		"field=subject",
-		"--arg",
-		"text=Closing",
-		"--json",
-	);
-	const before = await readFile(join(root, "b.prax"), "utf8");
-	const edit = (page: string) =>
-		runPraxityCli(
-			["edit", root, "deleteBlocks", "--page", page, "--block", "1", "--json", "--lang", locale],
-			runtime,
-		);
-	const refused = await edit("summary");
-	expect(refused.exitCode).toBe(4);
-	expect(JSON.parse(refused.stdout)).toMatchObject({
-		code: "ambiguous",
-		message,
-		candidates: [{ selector: "a.prax:2" }, { selector: "b.prax:2" }],
+describe("two branches that each add a page", () => {
+	let course: Awaited<ReturnType<typeof branches>>;
+	beforeEach(async () => {
+		course = await branches();
 	});
-	expect(await readFile(join(root, "b.prax"), "utf8")).toBe(before);
-	const chosen = await edit("b.prax:2");
-	expect(chosen.exitCode, chosen.stdout).toBe(0);
-	expect(await readFile(join(root, "b.prax"), "utf8")).not.toContain("Recap of b.prax.");
+
+	it.each(["committed", "no-commit", "identity merge"])(
+		"two branches that each add a Summary page merge into a usable course: %s",
+		async (kind) => {
+			const { root, git, commit, ids } = course;
+			git("merge", ...(kind === "committed" ? ["--no-edit"] : ["--no-commit"]), "theirs");
+			if (kind === "identity merge") {
+				await succeeds("identity", "merge", root);
+				commit();
+			}
+			const merged = await pages(root);
+			expect(new Map(merged.map((page) => [`${page.file}:${page.page}`, page.nodeId]))).toEqual(
+				ids,
+			);
+			expect(
+				merged.filter((page) => page.page === "Summary").map((page) => page.identitySlug),
+			).toEqual(["summary", "summary"]);
+			await expectUsable(root);
+		},
+	);
+
+	it.each([
+		[
+			"en",
+			'Page selector summary matches 2 pages: a.prax:2 "Closing", b.prax:2 "Summary". Use one of these with --page.',
+		],
+		[
+			"fr",
+			'Le sélecteur de page summary correspond à 2 pages : a.prax:2 "Closing", b.prax:2 "Summary". Utilisez une de ces valeurs avec --page.',
+		],
+	])("edit --page refuses a stored slug that two pages share, in %s", async (locale, message) => {
+		const { root, git } = course;
+		git("merge", "--no-edit", "theirs");
+		await succeeds(
+			"edit",
+			root,
+			"setText",
+			"--at",
+			"a.prax#2",
+			"--arg",
+			"field=subject",
+			"--arg",
+			"text=Closing",
+			"--json",
+		);
+		const before = await readFile(join(root, "b.prax"), "utf8");
+		const edit = (page: string) =>
+			runPraxityCli(
+				["edit", root, "deleteBlocks", "--page", page, "--block", "1", "--json", "--lang", locale],
+				runtime,
+			);
+		const refused = await edit("summary");
+		expect(refused.exitCode).toBe(4);
+		expect(JSON.parse(refused.stdout)).toMatchObject({
+			code: "ambiguous",
+			message,
+			candidates: [{ selector: "a.prax:2" }, { selector: "b.prax:2" }],
+		});
+		expect(await readFile(join(root, "b.prax"), "utf8")).toBe(before);
+		const chosen = await edit("b.prax:2");
+		expect(chosen.exitCode, chosen.stdout).toBe(0);
+		expect(await readFile(join(root, "b.prax"), "utf8")).not.toContain("Recap of b.prax.");
+	});
 });
