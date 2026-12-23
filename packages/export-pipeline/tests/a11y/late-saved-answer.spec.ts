@@ -47,7 +47,7 @@ test.beforeAll(async () => {
 	directory = await mkdtemp(join(tmpdir(), "late-saved-answer-"));
 	for (const locale of ["en", "fr"]) {
 		const read = readLesson(
-			"# Practice\n::: self-check Explain A.\nmodel: Model A.\n:: Reason\nmissed: Hint A.\n:::\n\n::: write-distractors When do access needs matter?\nanswer: Throughout.\n:: Access comes last\noption: At the end.\n:: Everyone has the same needs\noption: Never.\n:::\n\n::: free-response Describe your plan. {private}\n:::\n\n::: free-response Describe one risk.\n:::\n",
+			"# Practice\n::: self-check Explain A.\nmodel: Model A.\n:: Reason\nmissed: Hint A.\n:::\n\n::: write-distractors When do access needs matter?\nanswer: Throughout.\n:: Access comes last\noption: At the end.\n:: Everyone has the same needs\noption: Never.\n:::\n\n::: free-response Describe your plan. {private}\n:::\n\n::: free-response Describe one risk.\n:::\n\n::: choice Which comes first? {private scored=false required=false}\n(x) Stop and check\n( ) Carry on\n:::\n",
 		);
 		const ids = (type: string) =>
 			read.blocks.filter((block) => block.type === type).map((block) => block.id);
@@ -222,6 +222,28 @@ for (const lang of ["en", "fr"] as const)
 				expect(await storedAnswers(page)).toEqual(latest);
 			});
 
+			test("typing on the text the browser put back after Back doesn't repeat the saved answer", async () => {
+				await page.goto(`${url}/${lang}/${slugs[lang]}.html?again`);
+				await expect(answer()).toHaveValue(saved);
+				let release!: () => void;
+				const held = new Promise<void>((done) => {
+					release = done;
+				});
+				await page.route(`**/${script}-*.js`, async (route) => {
+					await held;
+					await route.continue();
+				});
+				await page.goBack({ waitUntil: "commit" });
+				await expect(answer()).toHaveValue(saved);
+				await typeAtTheEnd("!");
+				release();
+				await expect
+					.poll(async () => (await storedAnswers(page)).join())
+					.toContain("Sam wrote this!");
+				await expect(answer()).toHaveValue("Sam wrote this!");
+				expect((await storedAnswers(page)).join().split("Sam wrote this")).toHaveLength(2);
+			});
+
 			test("a blocked script leaves the box open and the saved answer stored", async () => {
 				await page.route(`**/${script}-*.js`, (route) => route.abort("connectionfailed"));
 				await open();
@@ -241,7 +263,7 @@ for (const lang of ["en", "fr"] as const)
 			});
 		});
 
-for (const [index, privacy] of ["private", "ordinary"].entries())
+for (const [index, privacy] of ["journal (private)", "ordinary"].entries())
 	for (const script of ["privacy-support", "island-assessment"])
 		test.describe(`${privacy} free response ${script}`, () => {
 			let context: BrowserContext, page: Page, before: string[];
@@ -351,3 +373,35 @@ test("en free response in its own window, with the LMS found late, keeps the sto
 	expect(await suspended()).toContain(saved);
 	await expect(second.answer).toHaveValue(`${saved}!`);
 });
+
+for (const script of ["privacy-support", "island-assessment"])
+	test(`private choice with a late ${script} opens with the saved choice`, async ({ page }) => {
+		const option = () => page.getByRole("radio", { name: "Carry on" });
+		const stored = () =>
+			page.evaluate(() =>
+				Object.values({ ...localStorage })
+					.filter((value) => /assessmentType\W+choice/.test(value))
+					.sort(),
+			);
+		const address = `${url}/en/${slugs.en}.html`;
+		await page.goto(address);
+		await option().check();
+		await expect.poll(async () => (await stored()).length).toBe(1);
+		const before = await stored();
+		let release!: () => void;
+		const held = new Promise<void>((done) => {
+			release = done;
+		});
+		await page.route(`**/${script}-*.js`, async (route) => {
+			await held;
+			await route.continue();
+		});
+		await page.goto(address, { waitUntil: "commit" });
+		await option().waitFor();
+		await page.waitForTimeout(1500);
+		await expect(option()).toBeDisabled();
+		release();
+		await expect(option()).toBeEnabled();
+		await expect(option()).toBeChecked();
+		expect(await stored()).toEqual(before);
+	});

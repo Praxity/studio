@@ -149,9 +149,17 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 		provider = view.__praxityBlockState;
 		activate("return");
 	};
+	const refills = new Map<Element, string>();
 	const inspect = (event: Event) => {
 		if (disposed || suspended) return;
 		const answer = event.target;
+		if (
+			event.type === "focusin" &&
+			answer instanceof view.HTMLTextAreaElement &&
+			answer.closest(ANSWER_ROOTS) &&
+			!refills.has(answer)
+		)
+			refills.set(answer, answer.value);
 		if (answer instanceof view.Element && answer.closest("[data-write-distractors]"))
 			captureSelfCheckEvent(event, owner.loadTicket());
 		else if (event.type === "change") return;
@@ -168,7 +176,7 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 		if (
 			event.type === "input" &&
 			answer instanceof view.HTMLTextAreaElement &&
-			answer.closest("[data-self-check], [data-write-distractors]") &&
+			answer.closest(ANSWER_ROOTS) &&
 			(!admitted ||
 				view.__praxityBlockState !== provider ||
 				attachment?.current?.ticket().current() !== true)
@@ -198,10 +206,14 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 		const answer = root.querySelector("textarea");
 		let notice = root.querySelector<HTMLElement>("[data-saved-answer]");
 		if (!answer || (status === "read" && !notice)) return;
+		const region =
+			doc.getElementById("praxity-live-region") ?? doc.getElementById("deck-announcement");
 		const described = new Set((answer.getAttribute("aria-describedby") ?? "").split(/\s+/));
 		described.delete("");
 		if (status === "read") {
 			described.delete(notice?.id ?? "");
+			if (region && region.textContent === notice?.textContent)
+				region.textContent = savedAnswerStrings[resolveLocale(root.lang)].ready;
 			notice?.remove();
 		} else {
 			if (!notice) {
@@ -225,22 +237,25 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 		notice.className =
 			status === "unavailable" ? "praxity-text-error" : "praxity-assessment-choice-hint";
 		notice.textContent = message;
-		const region =
-			doc.getElementById("praxity-live-region") ?? doc.getElementById("deck-announcement");
 		if (region && region.textContent !== message) region.textContent = message;
 	};
 	const unread = (status: SavedAnswerStatus) => {
 		for (const root of doc.querySelectorAll<HTMLElement>(ANSWER_ROOTS))
 			if ((answers.get(root) ?? "waiting") === "waiting") savedAnswer(root, status);
 	};
-	const waiting = view.setTimeout(() => unread("waiting"), WAITING_NOTICE_MS);
+	const waiting = view.setInterval(() => {
+		unread("waiting");
+		if (doc.readyState !== "loading") view.clearInterval(waiting);
+	}, WAITING_NOTICE_MS);
 	const scriptFailed = (event: Event) => {
 		if (event.target instanceof view.HTMLScriptElement && event.target.defer) unread("unavailable");
 	};
 	let composing: Promise<void> | undefined;
 	let composed = () => {};
+	let ending: number | undefined;
 	const compose = (event: Event) => {
-		if (event.type === "compositionend") view.setTimeout(composed);
+		view.clearTimeout(ending);
+		if (event.type === "compositionend") ending = view.setTimeout(composed);
 		else
 			composing ??= new Promise((resolve) => {
 				composed = () => {
@@ -282,6 +297,8 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 			return () => captured?.current() === true;
 		},
 		savedAnswer,
+		hostFailed: () => unread("unavailable"),
+		refilled: (answer?: Element | null) => (answer ? refills.get(answer) : undefined),
 		composed: () => composing ?? Promise.resolve(),
 		takePendingRating(root: HTMLElement) {
 			const gesture = pendingRatings.get(root);
@@ -323,7 +340,7 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 		dispose() {
 			if (disposed) return;
 			disposed = true;
-			view.clearTimeout(waiting);
+			view.clearInterval(waiting);
 			doc.removeEventListener("error", scriptFailed, true);
 			for (const type of ["compositionupdate", "compositionend"])
 				doc.removeEventListener(type, compose, true);

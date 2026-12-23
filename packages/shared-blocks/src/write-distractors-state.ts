@@ -50,7 +50,7 @@ interface AsyncDistractorCommand {
 	ticket?: ActivityEffectTicket;
 }
 export type DistractorEdit =
-	| { type: "edit-answer"; answer: string }
+	| { type: "edit-answer"; answer: string; refilled?: string }
 	| { type: "edit-option"; index: number; field: keyof DistractorOption; text: string };
 export type DistractorCommand =
 	| DistractorEdit
@@ -450,7 +450,11 @@ export function reduceWriteDistractors(
 			const restored = copyValue(decoded.state.value);
 			const saved = restored.answer;
 			if (mount.heldEdits.some((change) => conflicts(restored, change))) {
-				const joined = joinEarlyAnswer(saved, mount.value.answer);
+				const held = mount.heldEdits.find((change) => change.type === "edit-answer");
+				const joined = joinEarlyAnswer(saved, {
+					typed: mount.value.answer,
+					refilled: held?.refilled,
+				});
 				if (restored.hadIt !== null || joined.trim().length > MAX_ANSWER) {
 					mount.restoreStatus = "conflict";
 					return finish();

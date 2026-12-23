@@ -138,8 +138,8 @@ it("joins words typed before the first read below the saved draft and writes not
 	});
 	session.initialize(
 		new Map([
-			["a", "Typed early"],
-			["b", ""],
+			["a", { typed: "Typed early" }],
+			["b", { typed: "" }],
 		]),
 	);
 	expect(session.draftAnswer("a")).toBe("Saved A\n\nTyped early");

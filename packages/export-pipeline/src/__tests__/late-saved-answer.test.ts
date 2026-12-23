@@ -188,6 +188,23 @@ describe("a self-check answer typed before the saved one was read", () => {
 		expect(f.notice()).toBeUndefined();
 	});
 
+	it("takes typing on top of the text the browser put back as an edit of the saved answer", () => {
+		const f = open();
+		const provider = createPrivateBlockStateRuntime(
+			new LocalStorageRuntime(f.win.localStorage, "course"),
+			f.page,
+			f.win,
+		);
+		provider.set("check", saved("Sam wrote this"));
+		const page = f.start();
+		f.answer.value = "Sam wrote this";
+		f.type("Sam wrote this!");
+		page.attach(provider);
+		expect(f.answer.value).toBe("Sam wrote this!");
+		expect(provider.get("check")).toEqual(saved("Sam wrote this!"));
+		expect(f.notice()).toBeUndefined();
+	});
+
 	it("joins once: a later provider keeps the learner's draft as it stands", () => {
 		const f = open();
 		const provider = () =>
@@ -250,6 +267,26 @@ describe("a saved answer that has not been read", () => {
 			),
 		);
 		expect(f.notice()).toBeUndefined();
+		expect(f.live()).toBe(
+			lang === "en" ? "The answer box is ready." : "La zone de réponse est prête.",
+		);
+	});
+
+	it("says so for a box that arrives after the first second", async () => {
+		const f = open();
+		vi.spyOn(f.doc, "readyState", "get").mockReturnValue("loading");
+		const root = f.doc.querySelector("[data-self-check]") as HTMLElement;
+		root.remove();
+		f.start();
+		await new Promise((resolve) => setTimeout(resolve, 1100));
+		f.doc.body.prepend(root);
+		await vi.waitFor(() => expect(f.notice()).toContain("still loading"), { timeout: 2000 });
+	});
+
+	it("says a saved answer can't be shown when the LMS doesn't start", () => {
+		const f = open("en", "lms");
+		f.start().owner.hostFailed();
+		expect(f.notice()).toContain("that answer can't be shown right now");
 	});
 
 	it.each([

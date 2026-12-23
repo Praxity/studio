@@ -1,6 +1,11 @@
-export function joinEarlyAnswer(saved: string, typed: string): string {
+export interface EarlyAnswer {
+	typed: string;
+	refilled?: string;
+}
+
+export function joinEarlyAnswer(saved: string, { typed, refilled }: EarlyAnswer): string {
 	if (!typed.trim() || saved === typed) return saved || typed;
-	return saved.trim() ? `${saved}\n\n${typed}` : typed;
+	return saved.trim() && saved !== refilled ? `${saved}\n\n${typed}` : typed;
 }
 
 export function setAnswerKeepingCaret(answer: HTMLTextAreaElement, value: string): void {

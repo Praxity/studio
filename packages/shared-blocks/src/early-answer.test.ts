@@ -11,7 +11,16 @@ it.each([
 	["Same words", "Same words", "Same words"],
 	["", "", ""],
 ])("joins saved %j and typed %j", (saved, typed, joined) => {
-	expect(joinEarlyAnswer(saved, typed)).toBe(joined);
+	expect(joinEarlyAnswer(saved, { typed })).toBe(joined);
+});
+
+it.each([
+	["Saved words", "Saved words, and more", "Saved words, and more"],
+	["Saved words", "Saved", "Saved"],
+	["Saved words", "", "Saved words"],
+	["Newer words", "Saved words!", "Newer words\n\nSaved words!"],
+])("doesn't join %j to itself when the learner edits the text put back", (saved, typed, joined) => {
+	expect(joinEarlyAnswer(saved, { typed, refilled: "Saved words" })).toBe(joined);
 });
 
 it("keeps the caret and selection on the words the learner typed", () => {

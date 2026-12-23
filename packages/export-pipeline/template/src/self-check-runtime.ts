@@ -1,4 +1,4 @@
-import { setAnswerKeepingCaret } from "@praxity/shared-blocks/early-answer";
+import { type EarlyAnswer, setAnswerKeepingCaret } from "@praxity/shared-blocks/early-answer";
 import { getSelfCheckActivationStrings } from "@praxity/shared-blocks/i18n/self-check-host-strings";
 import { reportLearnerBlockResponse } from "@praxity/shared-blocks/learner-block-response";
 import {
@@ -485,16 +485,23 @@ function createDocumentAttachment(doc: Document, owner: SelfCheckDocument): Self
 				answer.removeAttribute("data-self-check-edited");
 			}
 		}
-		const typed = new Map<string, string>();
+		const early = new Map<string, EarlyAnswer>();
 		if (!read) {
-			for (const [blockId, { answer }] of retained) typed.set(blockId, answer);
+			for (const root of doc.querySelectorAll<HTMLElement>("[data-self-check]")) {
+				const typed = retained.get(root.dataset.selfCheckId ?? "")?.answer;
+				if (typed !== undefined)
+					early.set(root.dataset.selfCheckId ?? "", {
+						typed,
+						refilled: owner.refilled(root.querySelector("textarea")),
+					});
+			}
 			retained.clear();
 		}
 		read ||= runtime.provider !== undefined;
-		runtime.session.initialize(typed);
+		runtime.session.initialize(early);
 		if (!owned()) return;
 		for (const root of doc.querySelectorAll<HTMLElement>("[data-self-check]")) {
-			projectSavedAnswer(root, typed.get(root.dataset.selfCheckId ?? ""));
+			projectSavedAnswer(root, early.get(root.dataset.selfCheckId ?? "")?.typed);
 			if (!owned()) return;
 		}
 		for (const [blockId, draft] of retained) {

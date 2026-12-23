@@ -318,6 +318,11 @@ export function initializeCourseHost(
 				hostView.addEventListener("pagehide", () => (provider = null));
 				void (hostView.__praxityPrivacyReady?.then(publishReady) ?? publishReady());
 			}
+		} catch (error) {
+			if (owner) owner.hostFailed();
+			else if (environment.doc.documentElement.dataset.praxityLearnerState === "pending")
+				hostView.dispatchEvent(new hostView.CustomEvent("praxity:runtime-ready", { detail: page }));
+			throw error;
 		} finally {
 			preparing = false;
 		}

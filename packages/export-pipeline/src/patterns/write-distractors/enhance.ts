@@ -267,7 +267,12 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 					active = session,
 					value = answer.value;
 				if (active) answer.removeAttribute("data-self-check-edited");
-				void dispatch({ type: "edit-answer", blockId, answer: value }).then(() => {
+				void dispatch({
+					type: "edit-answer",
+					blockId,
+					answer: value,
+					refilled: owner.refilled(answer),
+				}).then(() => {
 					if (
 						activeLifetime(captured) &&
 						active === session &&
@@ -668,6 +673,7 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 								type: "edit-answer",
 								blockId: control.blockId,
 								answer: nativeDrafts.get(control.blockId) ?? "",
+								refilled: owner.refilled(control.answer),
 							});
 						}
 					}

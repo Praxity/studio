@@ -116,18 +116,24 @@ describe("package SCORM host discovery", () => {
 	);
 });
 
-it("holds activities back while a course in its own window looks for the LMS", () => {
-	vi.useFakeTimers();
-	const opener: Record<string, unknown> = {};
-	Object.defineProperty(window, "opener", { configurable: true, value: opener });
-	const ready = vi.fn();
-	window.addEventListener("praxity:runtime-ready", ready, { once: true });
-	prepareHost("scorm2004")();
-	expect(document.documentElement.dataset.praxityLearnerState).toBe("pending");
-	opener.API_1484_11 = lmsApi("2004").api;
-	vi.advanceTimersByTime(200);
-	expect(ready).toHaveBeenCalledOnce();
-	expect(document.documentElement.dataset.praxityLearnerState).toBeUndefined();
-	vi.useRealTimers();
-	Reflect.deleteProperty(window, "opener");
-});
+it.each(["true", "false"])(
+	"holds activities back while a course in its own window looks for the LMS, which answers %s",
+	(started) => {
+		vi.useFakeTimers();
+		const opener: Record<string, unknown> = {};
+		Object.defineProperty(window, "opener", { configurable: true, value: opener });
+		const ready = vi.fn();
+		window.addEventListener("praxity:runtime-ready", ready, { once: true });
+		prepareHost("scorm2004")();
+		expect(document.documentElement.dataset.praxityLearnerState).toBe("pending");
+		const lms = lmsApi("2004");
+		lms.initialize.mockReturnValue(started);
+		opener.API_1484_11 = lms.api;
+		if (started === "true") vi.advanceTimersByTime(200);
+		else expect(() => vi.advanceTimersByTime(200)).toThrow();
+		expect(ready).toHaveBeenCalledOnce();
+		expect(document.documentElement.dataset.praxityLearnerState).toBeUndefined();
+		vi.useRealTimers();
+		Reflect.deleteProperty(window, "opener");
+	},
+);
