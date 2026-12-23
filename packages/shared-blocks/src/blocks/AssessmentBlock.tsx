@@ -2742,14 +2742,15 @@ export function PreviewAssessmentBlock({
 		Boolean(authoredFeedbackEnabled && feedbackHtml) || revealedAnswerLabels.length > 0;
 	const AnswerList = assessmentType === "sequence" ? "ol" : "ul";
 
+	const isPrivateChoice = assessmentType === "choice" && data.private === true;
 	const saveNotice =
 		typeof window !== "undefined" &&
 		saveResult?.status === "not-saved" &&
 		(window.__praxityBlockState?.stageSubmission || saveResult.code === "commit-refused") &&
-		((assessmentType === "choice" && data.private !== true) ||
-			sessionEnded ||
-			saveResult.code === "runtime-write-failed" ||
-			saveResult.code === "unreadable-state")
+		(sessionEnded ||
+			saveResult.code === "unreadable-state" ||
+			(!isPrivateChoice &&
+				(assessmentType === "choice" || saveResult.code === "runtime-write-failed")))
 			? sessionEnded
 				? s.assessmentSessionEndedNotice
 				: s.assessmentStorageNotice
@@ -2854,7 +2855,7 @@ export function PreviewAssessmentBlock({
 				{journal && questionMeta}
 
 				{assessmentDisplay !== "scenario" && descriptionMarkup}
-				{(saveNotice || !(assessmentType === "choice" && data.private === true)) && (
+				{(saveNotice || !isPrivateChoice) && (
 					<Text
 						size="sm"
 						role="status"

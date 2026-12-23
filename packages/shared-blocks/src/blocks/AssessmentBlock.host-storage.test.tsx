@@ -450,3 +450,24 @@ it.each(
 		}
 	},
 );
+
+it("leaves a private choice's failed save to its own notice", () => {
+	window.__praxityBlockState = {
+		get: () => undefined,
+		set: () => {},
+		stageSubmission: () => {},
+		getSaveResult: () => ({ status: "not-saved", code: "runtime-write-failed" }),
+	} as unknown as NonNullable<Window["__praxityBlockState"]>;
+	try {
+		render(
+			<MantineProvider>
+				<PreviewAssessmentBlock blockId="private" data={{ ...data, private: true }} />
+			</MantineProvider>,
+		);
+		expect(screen.getAllByRole("radio")).toHaveLength(2);
+		expect(screen.queryByText(/could not be saved/)).toBeNull();
+	} finally {
+		cleanup();
+		delete window.__praxityBlockState;
+	}
+});
