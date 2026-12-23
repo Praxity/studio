@@ -77,5 +77,4 @@ a7c68cdb675187546ec511fac3522e63f1eb73cd:apps/web/lib/webhooks/__tests__/sign.te
 444929e7d4edb53ccf3dde18fb2afd9414735512:docs/marketing/persona-feature-matrix.md:linkedin-client-id:46
 
 # Trust-checklist prose matched generic-api-key on the word list after "forged"; reworded in a later commit.
-140e3953101a39990b6992ec1d60501b56ab1129:packages/editor-core/src/frame-bridge/README.md:generic-api-key:139
 8cdbbc9bed370c03f33003ca49a729e112e1cb61:CODING_STANDARDS.md:generic-api-key:11

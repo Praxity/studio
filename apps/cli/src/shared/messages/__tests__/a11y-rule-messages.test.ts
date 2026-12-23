@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createTranslator } from "use-intl";
 import { describe, expect, it } from "vitest";
-import { RULE_METADATA } from "../../lib/a11y/rule-metadata";
+import { RULE_METADATA } from "../../../main/accessibility/rule-metadata";
 import en from "../en.json";
 import fr from "../fr.json";
 
@@ -17,9 +17,18 @@ const messageAt = (messages: unknown, path: string[]) =>
 	);
 
 describe("messages looked up by code", () => {
-	const lexer = unionCodes("../../../../grammar/src/v4/lex/types.ts", "DiagnosticCode");
-	const tree = unionCodes("../../../../grammar/src/v4/tree/types.ts", "TreeDiagnosticCode");
-	const analysis = unionCodes("../../../../grammar/src/v4/tree/types.ts", "AnalysisDiagnosticCode");
+	const lexer = unionCodes(
+		"../../../../../../packages/grammar/src/v4/lex/types.ts",
+		"DiagnosticCode",
+	);
+	const tree = unionCodes(
+		"../../../../../../packages/grammar/src/v4/tree/types.ts",
+		"TreeDiagnosticCode",
+	);
+	const analysis = unionCodes(
+		"../../../../../../packages/grammar/src/v4/tree/types.ts",
+		"AnalysisDiagnosticCode",
+	);
 	const rules = [
 		...Object.keys(RULE_METADATA),
 		"ignored-lesson-layout-setting",
@@ -92,7 +101,7 @@ describe("accessibility rule messages", () => {
 		] as const) {
 			const t = createTranslator({
 				locale,
-				messages: messages as Record<string, unknown>,
+				messages,
 				namespace: "a11yAudit",
 			});
 			expect(t("rules.abbreviation-undefined.description", { abbreviation: "WCAG" })).toContain(

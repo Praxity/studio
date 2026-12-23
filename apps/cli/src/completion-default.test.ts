@@ -1,10 +1,10 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { DEFAULT_PROJECT_CONFIG } from "@praxity/editor-core/types";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { LocalStorageRuntime } from "../../../packages/export-pipeline/src/scorm/local-storage-runtime";
 import { CourseTracker } from "../../../packages/export-pipeline/src/scorm/tracking";
+import { DEFAULT_PROJECT_CONFIG } from "./main/default-project-config";
 import { readProjectConfig, resolveCompletionSettings } from "./main/project-config";
 import { DEFAULT_APP_SETTINGS } from "./shared/types";
 

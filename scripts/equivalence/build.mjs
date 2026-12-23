@@ -23,7 +23,7 @@ if (mode === "prepare") {
 	);
 } else if (mode === "export") {
 	const { exportProject } = source("./apps/cli/src/main/export/export-project.ts");
-	const { DEFAULT_PROJECT_CONFIG } = source("./packages/editor-core/src/types/project.ts");
+	const { DEFAULT_PROJECT_CONFIG } = source("./apps/cli/src/main/default-project-config.ts");
 	const result = await exportProject({
 		projectDir,
 		format: "html",

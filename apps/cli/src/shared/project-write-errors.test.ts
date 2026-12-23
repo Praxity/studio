@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import fr from "@praxity/editor-core/messages/fr" with { type: "json" };
 import ts from "typescript";
 import { expect, it } from "vitest";
+import fr from "./messages/fr.json" with { type: "json" };
 import {
 	ProjectPlainStoreError,
 	projectIdentityRecoveryAdvice,
@@ -99,7 +99,7 @@ it("has no question marks inside words in French catalogs or message modules", (
 	const paths = sources.map(({ path }) => path);
 	expect(paths).toContain("apps/cli/src/shared/project-write-errors.ts");
 	expect(paths).toContain("apps/cli/src/main/cli-messages/fr.json");
-	expect(paths).toContain("packages/editor-core/src/messages/fr.json");
+	expect(paths).toContain("apps/cli/src/shared/messages/fr.json");
 	expect(paths).toContain("apps/cli/src/shared/preview-messages.ts");
 	expect(paths).toContain("packages/shared-blocks/src/i18n/strings.ts");
 	expect(paths).toContain("packages/shared-blocks/src/i18n/completion-gate-strings.ts");

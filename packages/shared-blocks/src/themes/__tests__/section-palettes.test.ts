@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getContrastRatio } from "../../a11y/contrast";
+import { getContrastRatio } from "../contrast";
 import { ensureContrast, srgbToOklch } from "../oklch";
 import { deriveSectionPalettes } from "../resolve-theme";
 

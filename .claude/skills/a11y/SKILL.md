@@ -22,9 +22,9 @@ This is the only project-specific section. Replace all of it when porting.
 | VPAT claim validation | `pnpm test:a11y:vpat` (runs the published-output a11y suite) |
 | On-demand pre-release Studio/ATAG audit | `references/pre-release-authoring-audit.md`; invoke `/a11y pre-release` |
 | Suite config (engines, fixtures) | `packages/export-pipeline/tests/a11y/playwright.config.ts` |
-| In-editor checker rules | `packages/editor-core/src/lib/a11y/checker.ts` |
-| Checker rule metadata (category, severity, fix domain) | `packages/editor-core/src/lib/a11y/rule-metadata.ts` |
-| Rule-coverage test (must trigger every rule) | `packages/editor-core/src/lib/a11y/__tests__/checker-integration.test.ts` |
+| Source checker rules | `apps/cli/src/main/accessibility/checker.ts` |
+| Checker rule metadata (category, severity, fix domain) | `apps/cli/src/main/accessibility/rule-metadata.ts` |
+| Rule-coverage test (must trigger every rule) | `apps/cli/src/main/accessibility/__tests__/checker-integration.test.ts` |
 | Rendered-output package scan | Praxity Check against the exported folder or ZIP; use the command documented by the installed Check version. Maintainers: see `AGENTS.local.md` for local setup. |
 | Praxity Check evidence contract | Use the report schema shipped with the Check version under test. |
 | Conformance target | WCAG 2.2 AA (AODA); AAA readability for learner content |
@@ -166,7 +166,7 @@ Agents set and refine the quality bar, and tests hold it there. Neither replaces
 
 | Target | First method | Boundary |
 |---|---|---|
-| Studio source and author intent | Embedded `editor-core` checker | Fast guidance on source. It cannot inspect a browser accessibility tree or establish full conformance. |
+| Studio source and author intent | The CLI's source checker | Fast guidance on source. It cannot inspect a browser accessibility tree or establish full conformance. |
 | Generated HTML or SCORM runtime | Praxity Check with named states | Evidence from rendered output, with exact baselines. It does not assess the Studio authoring UI. |
 | Known runtime behaviour | Chromium, WebKit, and Firefox Playwright suite | Deterministic regression evidence. It does not replace manual review. |
 | Studio authoring UI and native macOS surfaces | Keyboard journeys, accessibility-tree review, and real AT | WCAG 2.2 plus ATAG Parts A and B. Browser scanners do not cover the whole target. |

@@ -6,10 +6,7 @@ import { checkCourseAccessibility } from "../checker";
 import { analyzeGifFlashes, findFlashingGifSources } from "../gif-flash-detector";
 
 async function fixture(name: string): Promise<Uint8Array> {
-	const packageRoot = process.cwd().endsWith("packages/editor-core")
-		? process.cwd()
-		: path.join(process.cwd(), "packages/editor-core");
-	return readFile(path.join(packageRoot, "src/lib/a11y/__tests__/fixtures/gif-flash", name));
+	return readFile(path.join(import.meta.dirname, "fixtures/gif-flash", name));
 }
 
 describe("analyzeGifFlashes", () => {

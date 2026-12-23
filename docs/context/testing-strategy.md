@@ -223,11 +223,10 @@ gh workflow run nightly-alert.yml --ref main -f run_id=<CI run ID>
 | `grammar` | Grammar 4 tokenization, tree, reader projection, schema and validation |
 | `content-identity` | Durable identity resolution, snapshots and sidecars |
 | `operations` | Exact source edits, identity mappings and inverse edits, including the 1,000-seed byte gate |
-| `shared-blocks` | Block renderers, navigation, grammar adaptation, and logic |
+| `shared-blocks` | Block renderers, navigation, grammar adaptation, themes, and logic |
 | `export-pipeline` | HTML generation, package structure, SCORM runtime contracts, and published output |
-| `editor-core` | Themes and accessibility checker |
 | `format-renderers` | Native course PDF and shared Typst helpers |
-| `desktop` | Main process, preload bridge, renderer hooks, security, and export integration |
+| `desktop` | CLI, Read preview server, accessibility checker, interface messages, security, and export integration |
 
 The export-pipeline Vitest setup builds its source-mode viewer assets and caches the comprehensive published-output fixture when needed. Studio RPC integration tests use the separate shipped desktop assets. Run `pnpm --filter @praxity/cli prebuild` and `pnpm --filter @praxity/cli prepare:typst` before those tests on a fresh checkout. CI prepares both in every test shard. No web or SCORM-importer project remains.
 

@@ -1,7 +1,7 @@
 import { type DesignVariants, readLesson } from "@praxity/grammar";
-import { READING_PALETTES } from "@praxity/shared-blocks/themes/reading-palettes";
-import { resolveDesignTokens } from "@praxity/shared-blocks/themes/resolve-design-tokens";
 import { describe, expect, it } from "vitest";
+import { READING_PALETTES } from "../reading-palettes";
+import { resolveDesignTokens } from "../resolve-design-tokens";
 
 function ratio(first: string, second: string): number {
 	const luminance = (hex: string) => {

@@ -1,7 +1,7 @@
 import type { DesignVariants } from "@praxity/grammar";
-import { resolveDesignTokens } from "@praxity/shared-blocks/themes/resolve-design-tokens";
 import { describe, expect, it } from "vitest";
 import { ensureContrast } from "../oklch";
+import { resolveDesignTokens } from "../resolve-design-tokens";
 
 describe("clean course theme preset", () => {
 	it("resolves the pre-validated palette through live design", () => {
