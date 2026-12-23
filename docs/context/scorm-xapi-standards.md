@@ -423,6 +423,8 @@ saved visits when an author replaces the package, so a visit to a page the autho
 or hid no longer counts. Renamed and moved pages keep their page ID and still count, and
 so do visits saved under a current page's file name. A course the LMS already holds as
 `completed` or `passed` stays that way when its pages change, with or without a pass mark.
+If a learner then gives a wrong answer that sets it back and leaves the page before
+correcting it, they must open the new pages to complete the course again.
 Studio sends no separate progress figure to an LMS.
 
 Studio project settings and IPC store completion thresholds as fractions (for example,

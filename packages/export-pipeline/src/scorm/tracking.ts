@@ -127,9 +127,8 @@ export class CourseTracker {
 	}
 
 	private pageRuleMetOrHeld(): boolean {
-		this.pageRuleHeld ||=
-			["completed", "passed"].includes(this.runtime.getCompletion()) || this.pageRuleMet();
-		return this.pageRuleHeld;
+		this.pageRuleHeld ||= ["completed", "passed"].includes(this.runtime.getCompletion());
+		return this.pageRuleHeld || this.pageRuleMet();
 	}
 
 	private hasPassMark(): boolean {
@@ -218,9 +217,9 @@ export class CourseTracker {
 			(id) => latest.get(id)?.correct === true,
 		);
 		if (intent === "check" && !authored) {
+			const pagesMet = !legacyQuiz && this.pageRuleMetOrHeld();
 			if (!requiredMet) return { completion: "incomplete", forceCompletion: true };
-			if (!legacyQuiz)
-				return this.pageRuleMet() ? { completion: "completed", forceCompletion: true } : {};
+			if (!legacyQuiz) return pagesMet ? { completion: "completed", forceCompletion: true } : {};
 			if (!interactions.length) return {};
 		}
 		const ids = authored

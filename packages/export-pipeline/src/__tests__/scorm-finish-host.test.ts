@@ -718,6 +718,26 @@ describe.each(["scorm12", "scorm2004"] as const)("%s course replaced by its auth
 		).toEqual([]);
 	});
 
+	it("completes again after a wrong then a right answer to a required question", () => {
+		const course = { requiredAssessmentIds: ["check"] };
+		const values = visit(
+			visitAll({}, ids("abc"), ids("bc"), course),
+			ids("abc"),
+			"a",
+			course,
+			(dom) => answer(dom, "check"),
+		);
+		expect(values[statusKey]).toBe("completed");
+		const wrong = { correct: false, score: 0, attemptsUsed: 1, maxAttempts: 3 };
+		const failed = visit(values, ids("acd"), "a", course, (dom) => answer(dom, "check", wrong));
+		expect(failed[statusKey]).toBe(format === "scorm12" ? "incomplete" : "completed");
+		const retried = visit(values, ids("acd"), "a", course, (dom) => {
+			answer(dom, "check", wrong);
+			answer(dom, "check", { attemptsUsed: 2, maxAttempts: 3 });
+		});
+		expect(retried[statusKey]).toBe("completed");
+	});
+
 	it("keeps a finished course with a pass mark finished, including after a retry", () => {
 		const course = {
 			passMark: 80,
