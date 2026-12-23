@@ -8,7 +8,7 @@ import {
 	forcedPalette,
 } from "../focus-assertions";
 import { test } from "../muted-test";
-import { choiceBaselines } from "./choice-baselines";
+import { choiceCentres, enlargeOnSmallPhone, wordLines } from "./choice-centres";
 import { readTestEnv, waitForSettledStyles } from "./helpers";
 
 async function token(target: Locator, property: string, name: string) {
@@ -24,6 +24,78 @@ async function token(target: Locator, property: string, name: string) {
 		{ property, name },
 	);
 }
+
+for (const [lang, whole, long, [split, phrase]] of [
+	[
+		"en",
+		["Wednesday", "deliberately"],
+		"Internationalization",
+		["communication", "A communication answer"],
+	],
+	[
+		"fr",
+		["Mercredi", "Apprentissage"],
+		"Anticonstitutionnellement",
+		["communication", "À communication longue"],
+	],
+] as const)
+	test(`${lang} words stay whole beside the larger boxes on a small phone`, async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 900 });
+		await page.goto(`${readTestEnv().url}/activity-cards-${lang}-light/index.html`);
+		for (const id of ["choice", "multiple"]) {
+			const island = page.locator(`[data-island="assessment"][data-block-id="${id}"]`);
+			await island.scrollIntoViewIfNeeded();
+			await expect(island).toHaveAttribute("data-hydrated", "");
+			await page.evaluate(() => document.fonts.ready);
+			const text = island.locator(".praxity-choice-label > span").first();
+			await expect(text).toHaveCSS("hyphens", "manual");
+			await enlargeOnSmallPhone(page);
+			await expect(text).toHaveCSS("hyphens", "auto");
+			expect(await wordLines(text, split, phrase), `${split} is hyphenated`).toBe(2);
+			const measured = await text.evaluate(
+				(element, words) => {
+					const row = element.closest(".praxity-assessment-choice-option");
+					if (!row) throw new Error("Missing option row");
+					const code = document.createElement("code");
+					element.replaceChildren(code);
+					if (getComputedStyle(code).hyphens !== "manual") throw new Error("Code is hyphenated");
+					element.style.setProperty("hyphens", "manual");
+					return words.map((word) => {
+						element.textContent = word;
+						return {
+							word,
+							lines: element.getClientRects().length,
+							overflow: row.scrollWidth - row.clientWidth,
+						};
+					});
+				},
+				[...whole, long],
+			);
+			for (const { word, lines, overflow } of measured) {
+				expect(overflow, `${word} fits its row`).toBeLessThanOrEqual(0);
+				if (word !== long) expect(lines, `${word} stays whole`).toBe(1);
+			}
+			const rows = island.locator(".praxity-assessment-choice-option");
+			for (const { offsets } of await choiceCentres(rows, ["200%"]))
+				expect(offsets[0], "box centring in a narrow row").toBeLessThanOrEqual(0.5);
+		}
+	});
+
+test("a narrow column beside others keeps the usual answer rows", async ({ page }) => {
+	await page.setViewportSize({ width: 540, height: 900 });
+	await page.goto(`${readTestEnv().url}/activity-cards-en-light/index.html`);
+	const island = page.locator('[data-island="assessment"][data-block-id="choice"]');
+	await island.scrollIntoViewIfNeeded();
+	await expect(island).toHaveAttribute("data-hydrated", "");
+	const choice = island.locator(".praxity-assessment-choice");
+	await choice.evaluate((element) => {
+		element.style.inlineSize = "140px";
+	});
+	await expect(choice).toHaveCSS("width", "140px");
+	const label = choice.locator(".praxity-choice-label").first();
+	await expect(label.locator("span").first()).toHaveCSS("hyphens", "manual");
+	await expect(label.locator("..")).toHaveCSS("grid-column-start", "2");
+});
 
 for (const mode of ["light", "dark"] as const) {
 	for (const width of [1280, 390]) {
@@ -117,10 +189,19 @@ for (const mode of ["light", "dark"] as const) {
 							Math.abs(after.documentPosition[axis] - before.documentPosition[axis]),
 							`${id} row document ${axis}`,
 						).toBeLessThanOrEqual(0.5);
-					const measured = await choiceBaselines(rows);
-					for (const result of measured) {
-						expect(result.delta, `${id} first-line baseline`).toBeLessThanOrEqual(1);
-						expect(result.shift, "baseline probe preserves key geometry").toBeLessThanOrEqual(0.1);
+					const measured = await choiceCentres(rows);
+					await page.setViewportSize({ width: 320, height: 900 });
+					const narrow = await choiceCentres(rows);
+					await page.setViewportSize({ width, height: 900 });
+					const side = id === "choice" ? 26 : 22;
+					for (const { offsets, sizes, overflow } of [...measured, ...narrow]) {
+						expect(
+							Math.max(...offsets),
+							`${id} marker is centred on the first line at 100%, 150% and 200%: ${offsets}`,
+						).toBeLessThanOrEqual(0.5);
+						for (const [index, scale] of [1, 1.5, 2].entries())
+							for (const length of sizes[index]) expect(length).toBeCloseTo(side * scale, 1);
+						expect(overflow, `${id} row fits its width`).toBeLessThanOrEqual(0);
 					}
 					expect(measured[0].lines).toBe(1);
 					if (width === 390) expect(measured[1].lines).toBeGreaterThan(1);
@@ -134,7 +215,7 @@ for (const mode of ["light", "dark"] as const) {
 					if (id === "choice") await expect(rows.nth(1).locator("input")).toBeChecked();
 					else await expect(first.locator("input")).not.toBeChecked();
 				}
-				await testInfo.attach("baseline-measurements", {
+				await testInfo.attach("centre-measurements", {
 					body: JSON.stringify(measurements),
 					contentType: "application/json",
 				});
@@ -561,11 +642,10 @@ for (const width of [1280, 390]) {
 				);
 				if (course.variant === "dark") await expect(card).toHaveCSS("box-shadow", "none");
 				else await expect(card).not.toHaveCSS("box-shadow", "none");
-				const measurements = await choiceBaselines(
-					card.locator(".praxity-assessment-choice-option"),
-				);
+				const measurements = await choiceCentres(card.locator(".praxity-assessment-choice-option"));
 				expect(measurements.length).toBeGreaterThan(1);
-				for (const measured of measurements) expect(measured.delta).toBeLessThanOrEqual(1);
+				for (const { offsets } of measurements)
+					expect(Math.max(...offsets)).toBeLessThanOrEqual(0.5);
 				if (process.env.PRAXITY_ACTIVITY_SHOTS && browserName === "chromium") {
 					await page.evaluate(() => document.fonts.ready);
 					await page.screenshot({
