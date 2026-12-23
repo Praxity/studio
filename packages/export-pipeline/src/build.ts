@@ -600,25 +600,29 @@ function createCourseArtifactFile(filePath: string, content: Buffer): CourseArti
 	});
 }
 
+function filesRevision(files: readonly CourseArtifactFile[]): string {
+	const revision = crypto.createHash("sha256");
+	for (const file of files) {
+		revision.update(file.path).update("\0").update(file.sha256).update("\n");
+	}
+	return revision.digest("hex");
+}
+
 function createCourseArtifactManifestFromFiles(
 	courseId: string,
 	pageCount: number,
 	pages: readonly CourseArtifactPage[],
 	inputFiles: readonly CourseArtifactFile[],
 ): CourseArtifactManifest {
-	const revision = crypto.createHash("sha256");
 	const files = [...inputFiles].sort((left, right) =>
 		left.path < right.path ? -1 : left.path > right.path ? 1 : 0,
 	);
-	for (const file of files) {
-		revision.update(file.path).update("\0").update(file.sha256).update("\n");
-	}
 	return Object.freeze({
 		version: 1,
 		rendererContractVersion: 1,
 		learnerStateSchemaVersion: LEARNER_STATE_SCHEMA_VERSION,
 		courseId,
-		revision: revision.digest("hex"),
+		revision: filesRevision(files),
 		entry: "index.html",
 		pageCount,
 		pages: Object.freeze(
@@ -1480,10 +1484,13 @@ async function deployCourseArtifact(
 			schemaFiles.push({ name: "tincan.xml", content: Buffer.from(tincanXml, "utf-8") });
 		}
 		if (target.format === "runtime") {
+			const files: CourseArtifactFile[] = [];
+			for (const name of await enumerateFiles(distDir))
+				files.push(createCourseArtifactFile(name, await readFile(path.join(distDir, name))));
 			schemaFiles.push({
 				name: "course.json",
 				content: Buffer.from(
-					JSON.stringify(runtimeCourse(course, artifact.manifest.revision, artifact.content)),
+					JSON.stringify(runtimeCourse(course, filesRevision(files), artifact.content)),
 				),
 			});
 		}

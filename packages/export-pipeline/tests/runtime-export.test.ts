@@ -160,11 +160,10 @@ it("puts the HTML export in site/, changing only the format and the host script"
 });
 it("lists the lessons, questions and right answers in course.json", () => {
 	const text = Buffer.from(runtime.get("course.json") ?? "", "latin1").toString("utf8");
-	expect(artifact.manifest.revision).toMatch(/^[0-9a-f]{64}$/u);
 	expect(JSON.parse(text)).toEqual({
 		format: 1,
 		courseId: "course-1",
-		version: artifact.manifest.revision,
+		version: expect.stringMatching(/^[0-9a-f]{64}$/u),
 		title: "Tools & checks",
 		lessons: [
 			{
@@ -314,6 +313,65 @@ it.each([
 		);
 	} finally {
 		await invalid.dispose();
+	}
+});
+
+it("gives two different sites two versions, and the same site the same version", async () => {
+	const lesson = { en: "# Practice\nRead this.\n" };
+	const exported = async (courseHomeUrl?: string) => {
+		const compiled = await compileCourse({ ...course(lesson), courseHomeUrl });
+		try {
+			const all = files((await deployCourse(compiled, { format: "runtime" })).zip);
+			return {
+				version: JSON.parse(all.get("course.json") as string).version,
+				linked: [...all.values()].some((text) => text.includes("https://home.example.org/a")),
+			};
+		} finally {
+			await compiled.dispose();
+		}
+	};
+	const [plain, again, home] = [
+		await exported(),
+		await exported(),
+		await exported("https://home.example.org/a"),
+	];
+	expect([plain.linked, home.linked]).toEqual([false, true]);
+	expect(again.version).toBe(plain.version);
+	expect(home.version).not.toBe(plain.version);
+});
+
+it("lists code and math under a question, and a regional locale as its language", async () => {
+	const input = course({
+		"fr-CA":
+			"# P\n::: choice Que s’affiche-t-il ?\n```js\nconsole.log(1)\n```\n(x) 1\n( ) 2\n:::\n::: choice Résolvez\n$$\nx^2 = 4\n$$\n(x) 2\n( ) 3\n:::\n",
+	});
+	const compiled = await compileCourse(input);
+	try {
+		const all = files((await deployCourse(compiled, { format: "runtime" })).zip);
+		const { lessons } = JSON.parse(
+			Buffer.from(all.get("course.json") as string, "latin1").toString("utf8"),
+		);
+		expect(lessons[0].language).toBe("fr");
+		expect(lessons[0].questions.map(({ wording }: { wording: string }) => wording)).toEqual([
+			"Que s’affiche-t-il ?\nconsole.log(1)",
+			"Résolvez\nx^2 = 4",
+		]);
+	} finally {
+		await compiled.dispose();
+	}
+});
+
+it("refuses a highlight with more passages than the host stores", async () => {
+	const passages = Array.from({ length: 257 }, (_, index) => `:: Passage ${index}.`).join("\n");
+	const long = await compileCourse(
+		course({ en: `# Practice\n::: highlight Note\n${passages}\n:: Key. {key}\n:::\n` }),
+	);
+	try {
+		await expect(deployCourse(long, { format: "runtime" })).rejects.toThrow(
+			"The runtime export allows 256 options or passages in a question",
+		);
+	} finally {
+		await long.dispose();
 	}
 });
 

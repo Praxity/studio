@@ -48,7 +48,7 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
 - `course.json` takes choice wording, option IDs and right answers from the same compiled facts the pages carry, so the host compares the IDs a page saves. Options keep the author's order, because the compiled facts sort them by ID. Governed code: `packages/export-pipeline/src/runtime-course.ts`, `runtimeCourse`.
 
-- `version` in `course.json` is the artifact revision, computed before a deployment target adds its host script. Changing only the host script keeps the version. Governed code: `packages/export-pipeline/src/build.ts`, `deployCourseArtifact`.
+- `version` in `course.json` is a hash of the finished `site/` files, not the artifact revision. The artifact revision leaves out the host script and the course home address, so two different sites could share it and a host that keeps one folder per version would overwrite a live one. Governed code: `packages/export-pipeline/src/build.ts`, `deployCourseArtifact`.
 
 - ID checks run only for the `runtime` format, so a course that other formats accept keeps exporting. Governed code: `packages/export-pipeline/src/runtime-course.ts`, `runtimeCourse`.
 

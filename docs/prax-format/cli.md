@@ -198,15 +198,15 @@ itself. Its ZIP holds two things:
 - `course.json` holds the answer key. Keep it private: the host reads it when the
   course is installed and must never serve it.
 
-`course.json` has `format` (1), `courseId`, `version` (a SHA-256 of the course
-files that changes when their content changes), `title` and `lessons`. Each lesson
+`course.json` has `format` (1), `courseId`, `version` (a SHA-256 of the files in
+`site/`, so two different sites never share one), `title` and `lessons`. Each lesson
 has `id`, `title`, `language`, `pageIds` and `questions`. Each question has:
 
 | Field | Value |
 |---|---|
 | `id` | The block's recorded ID. |
 | `pattern` | `choice`, `highlight`, `self-check` or `write-distractors`. |
-| `wording` | The question as plain text, including any description under it. A highlight without a `question:` uses its title. |
+| `wording` | The question as plain text, including any description, code or math source under it. A highlight without a `question:` uses its title. |
 | `multiple` | Whether the learner can select more than one option. |
 | `dontKnow` | Whether the question offers "I don't know". |
 | `options` | Each option's `id`, plain-text `label` and `correct`. A highlight's options are its passages. Self-check and write-distractors have none. |
@@ -214,7 +214,7 @@ has `id`, `title`, `language`, `pageIds` and `questions`. Each question has:
 `correct` is `null` when a choice has no right answer. Private choices, retrieval
 sheets and every other question type are left out. The IDs match the ones a page
 saves with the learner's answer. A `runtime` export stops if two questions share an ID or if
-an ID has characters other than letters, digits, `-` and `_` or is longer than 128.
+an ID has characters other than letters, digits, `-` and `_` or is longer than 128. It also stops if a question has more than 256 options or passages.
 
 For HTML and `runtime` exports, set [`courseHomeUrl` in course.yaml](reference/course-manifest.md#lesson-order-and-navigation)
 to choose where the glossary's "Back to the course" link and the Pages and Guided

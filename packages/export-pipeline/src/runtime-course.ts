@@ -1,5 +1,6 @@
 import type { ChoiceStateFacts } from "@praxity/shared-blocks/choice-state-facts";
 import { interpolate } from "@praxity/shared-blocks/i18n/interpolate";
+import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
 import { getStrings } from "@praxity/shared-blocks/i18n/strings";
 import { flattenLogicBlocks } from "@praxity/shared-blocks/logic/flatten-blocks";
 import type {
@@ -29,17 +30,31 @@ interface RuntimeQuestion {
 interface RuntimeLesson {
 	id: string;
 	title: string;
-	language: string;
+	language: "en" | "fr";
 	pageIds: string[];
 	questions: RuntimeQuestion[];
 }
 
+const MAX_OPTIONS = 256;
 const RUNTIME_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 function runtimeId(value: string | undefined, owner: string): string {
 	if (value === undefined || !RUNTIME_ID.test(value))
 		throw new Error(`The runtime export can't use this ${owner} ID: ${value ?? "none"}`);
 	return value;
+}
+
+function questionSources(data: AssessmentBlockData): string[] {
+	return [data.stem, data.description]
+		.flatMap((field) => (Array.isArray(field) ? (field as PraxityBlock[]) : []))
+		.map((block) =>
+			block?.type === "code"
+				? block.data.code
+				: block?.type === "equation"
+					? block.data.latex
+					: undefined,
+		)
+		.filter((source): source is string => typeof source === "string" && source !== "");
 }
 
 function runtimeQuestion(
@@ -76,7 +91,7 @@ function runtimeQuestion(
 	return {
 		id: block.id,
 		pattern: "choice",
-		wording: question.content.text,
+		wording: [question.content.text, ...questionSources(data)].join("\n"),
 		multiple: question.selectionMode === "multiple",
 		dontKnow: question.dontKnow,
 		options: (data.response as ChoiceResponse).options.map(({ id }, index) => ({
@@ -96,7 +111,7 @@ export function runtimeCourse(
 	const questionIds = new Set<string>();
 	for (const page of pages) {
 		const lessonId = runtimeId(page.lessonId, "lesson");
-		const language = page.locale ?? course.sourceLocale;
+		const language = resolveLocale(page.locale ?? course.sourceLocale);
 		const lesson = lessons.get(lessonId) ?? {
 			id: lessonId,
 			title: fullyDecodeEntities(page.lessonTitle ?? course.title),
@@ -113,6 +128,10 @@ export function runtimeCourse(
 			if (questionIds.has(question.id))
 				throw new Error(`The runtime export found this question ID twice: ${question.id}`);
 			questionIds.add(question.id);
+			if (question.options.length > MAX_OPTIONS)
+				throw new Error(
+					`The runtime export allows ${MAX_OPTIONS} options or passages in a question: ${question.id}`,
+				);
 			for (const option of question.options) runtimeId(option.id, "option");
 			lesson.questions.push(question);
 		}
