@@ -37,6 +37,13 @@ then: disableCompletion because "Answer the first question correctly."
 :::
 `;
 const reading = Array.from({ length: 30 }, (_, index) => `Paragraph ${index + 1}.`).join("\n\n");
+const tabs = `::: tabs
+:: Before you start
+Turn the machine off.
+:: After
+Turn the machine on.
+:::
+`;
 const question = (stem: string) => `::: choice ${stem}\n(x) Yes\n( ) No\n:::\n`;
 const courses = {
 	en: { source: `# Practice\n\n${activities}\n${reading}\n`, format: "html" },
@@ -52,6 +59,12 @@ const courses = {
 	},
 	deck: { source: `# Practice\n\n${activities}\n`, format: "html" },
 	columns: { source: `# Practice {style=scenario}\n\n${activities}\n`, format: "html" },
+	tabs: { source: `# Practice\n\n${tabs}`, format: "html" },
+	tabsDeck: { source: `# Practice\n\n${tabs}`, format: "html" },
+	tabsSelfCheck: {
+		source: `# Practice\n\n${tabs}\n::: self-check Explain why.\nmodel: It is safer.\n:: Reason\nmissed: Give the reason.\n:::\n`,
+		format: "scorm2004",
+	},
 	group: {
 		source: `# Practice\n\n::: group Check {mode=oneOf}\n${question("One")}\n${question("Two")}\n${question("Three")}:::\n`,
 		format: "html",
@@ -77,7 +90,7 @@ test.beforeAll(async () => {
 				lessonId: "practice",
 				lessonTitle: "Practice",
 			})),
-			...(name === "deck" || name === "columns"
+			...(["deck", "columns", "tabsDeck"].includes(name)
 				? { navigationStyle: "slides" as const, moduleDeck: {} }
 				: {}),
 		});
@@ -312,4 +325,56 @@ test("a notice above the learner's place leaves the text they are reading where 
 	await expect(above(page, "rating")).toHaveCount(1);
 	await expect.poll(place).toBeGreaterThanOrEqual(before - 2);
 	expect(await place()).toBeLessThanOrEqual(before + 2);
+});
+
+for (const [course, script] of [
+	["tabs", "island-tabs"],
+	["tabs", "island-loader"],
+	["tabsDeck", "island-tabs"],
+	["tabsSelfCheck", "host-scorm2004"],
+] as const)
+	test(`${course}: every tab's text can be read when ${script} fails`, async ({ page }) => {
+		await fail(page, script);
+		await open(page, course);
+		await expect(page.getByRole("tab")).toHaveCount(0);
+		for (const [label, text] of [
+			["Before you start", "Turn the machine off."],
+			["After", "Turn the machine on."],
+		]) {
+			const heading = page.getByRole("heading", { name: label, exact: true });
+			await expect(heading).toBeVisible();
+			await expect(page.getByText(text, { exact: true })).toBeVisible();
+			const above = await heading.boundingBox();
+			const below = await page.getByText(text, { exact: true }).boundingBox();
+			if (!above || !below) throw new Error("Nothing to measure");
+			expect(above.y + above.height).toBeLessThanOrEqual(below.y);
+		}
+		await expect(page.locator("[data-load-notice]")).toHaveCount(0);
+		if (process.env.NOTICE_SHOTS)
+			await page.screenshot({
+				animations: "disabled",
+				path: `${process.env.NOTICE_SHOTS}/${course}-${script}.png`,
+			});
+	});
+
+test("tabs whose script arrives after 20 seconds stay readable", async ({ page }) => {
+	let release!: () => void;
+	const held = new Promise<void>((done) => {
+		release = done;
+	});
+	await page.route("**/island-tabs-*.js", async (route) => {
+		await held;
+		await route.continue();
+	});
+	await page.clock.install();
+	const asked = page.waitForRequest(/island-tabs/);
+	await open(page, "tabs");
+	await asked;
+	await expect(page.getByText("Turn the machine on.", { exact: true })).toBeHidden();
+	await page.clock.runFor(21_000);
+	await expect(page.getByText("Turn the machine on.", { exact: true })).toBeVisible();
+	release();
+	await expect(page.locator('[data-island="tabs"]')).toHaveAttribute("data-hydrated", "");
+	await expect(page.getByText("Turn the machine off.", { exact: true })).toBeVisible();
+	await expect(page.getByText("Turn the machine on.", { exact: true })).toBeVisible();
 });

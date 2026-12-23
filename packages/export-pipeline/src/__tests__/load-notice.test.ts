@@ -430,3 +430,78 @@ it.each([
 		expect(scrolled).toEqual([scrolls, { top, behavior: "instant" }]);
 	},
 );
+
+const tabs = (lines = "") => {
+	const read = readLesson(
+		`# Practice\n\n::: tabs\n:: Before *you* start\nTurn it off.\n:: After\nTurn it on.\n${lines}:::\n`,
+	);
+	expect(read.errors).toEqual([]);
+	const [page] = read.pages;
+	return renderPageContent(
+		{ id: "tabs", title: "Tabs", sourceLocale: "en", totalPages: 1, pages: [page] },
+		page,
+		new Set(["tabs"]),
+	);
+};
+const readable = (doc: Document) =>
+	[...doc.querySelectorAll(".praxity-tabs-panel:not([hidden])")].map((panel) => [
+		panel.querySelector(":scope > h3")?.textContent,
+		panel.querySelector("p")?.textContent,
+	]);
+const allText = [
+	["Before you start", "Turn it off."],
+	["After", "Turn it on."],
+];
+const firstTab = [[undefined, "Turn it off."]];
+
+it.each([
+	["fails", (f: Awaited<ReturnType<typeof open>>) => f.script("tabs", "fail")],
+	["takes more than 20 seconds", (f: Awaited<ReturnType<typeof open>>) => f.tick(20_000)],
+])("shows each tab's text under its label when their script %s", async (_, loses) => {
+	const f = await open(["tabs"], { body: tabs() });
+	f.hostReady();
+	await f.loader();
+	expect(readable(f.doc)).toEqual(firstTab);
+	await loses(f);
+	expect(readable(f.doc)).toEqual(allText);
+	expect(f.doc.querySelector("[role=tablist],[role=tab],[role=tabpanel],[tabindex]")).toBeNull();
+	expect(f.doc.querySelector("h3 em")?.textContent).toBe("you");
+	expect(f.noticed()).toEqual([]);
+	expect(f.announced).toEqual([]);
+	await f.script("tabs", "arrive");
+	expect(readable(f.doc)).toEqual(allText);
+});
+
+it("shows the text of tabs when the loader fails, and leaves tabs that work alone", async () => {
+	const f = await open(["tabs"], { body: tabs() });
+	f.scriptFails("island-loader");
+	expect(readable(f.doc)).toEqual(allText);
+
+	const working = await open(["tabs"], { body: tabs() });
+	working.doc.querySelector("[data-island=tabs]")?.setAttribute("data-hydrated", "");
+	working.scriptFails("island-loader");
+	expect(readable(working.doc)).toEqual(firstTab);
+});
+
+it.each([
+	{ waits: true, sessionOpen: true, shown: allText },
+	{ waits: true, sessionOpen: false, shown: allText },
+	{ waits: false, sessionOpen: true, shown: firstTab },
+])(
+	"after a host failure, shows the text of tabs only where the loader waits for the host: $waits",
+	async ({ waits, sessionOpen, shown }) => {
+		const f = await open(["tabs"], { body: tabs() });
+		if (waits) f.doc.documentElement.dataset.praxityLearnerState = "pending";
+		f.hostFails(sessionOpen);
+		expect(readable(f.doc)).toEqual(shown);
+	},
+);
+
+it("moves focus from a tab to its text", async () => {
+	const f = await open(["tabs"], { body: tabs() });
+	const [, after] = f.doc.querySelectorAll<HTMLElement>("[role=tab]");
+	after.focus();
+	f.scriptFails("island-loader");
+	expect(f.doc.activeElement?.textContent).toBe("AfterTurn it on.");
+	expect(f.doc.querySelector("[tabindex='0']")).toBeNull();
+});

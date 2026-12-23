@@ -1,12 +1,15 @@
 import { loadNoticeStrings } from "@praxity/shared-blocks/i18n/load-notice-strings";
 import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
 import { PAGE_SCRIPT, SCRIPT_WAIT_MS } from "./page-scripts";
+import { showTabsText } from "./tabs-text";
 
 const ANSWERS = ["assessment", "assessmentGroup", "rating", "checklist", "signature"]
 	.map((name) => `[data-island="${name}"]`)
 	.join();
 const SELF_CHECKS = "[data-self-check],[data-write-distractors]";
 const NOTICE = "[data-load-notice]";
+const UNOPENED_TABS =
+	'[data-island="tabs"]:not([data-hydrated]) > .praxity-tabs-static > .praxity-tabs-list';
 const PAGE_SCRIPTS = ["loader", "host", "logic", "lifetime"];
 
 export type IslandScriptReport = { name: string; status: "asked" | "arrived" | "failed" };
@@ -16,6 +19,7 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 	const timers = new Map<string, number>();
 	let announced = "";
 	let watching = false;
+	let hostStopped = false;
 
 	const hasScript = (name: string) => doc.querySelector(`script[src*="${name}"]`) !== null;
 	const block = (node: Element) => node.closest<HTMLElement>("[data-block-id]") ?? node;
@@ -32,6 +36,16 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 		if (missing.has("lifetime"))
 			for (const activity of doc.querySelectorAll(SELF_CHECKS)) roots.add(block(activity));
 		return roots;
+	};
+	const unopenedTabs = () => {
+		const waitsForHost =
+			view.__praxitySelfCheckDocument ||
+			doc.documentElement.dataset.praxityLearnerState === "pending";
+		return missing.has("tabs") ||
+			missing.has("loader") ||
+			(waitsForHost && (hostStopped || missing.has("host")))
+			? [...doc.querySelectorAll(UNOPENED_TABS)]
+			: [];
 	};
 	const textFor = (root: Element) => {
 		const locale = resolveLocale(root.closest<HTMLElement>("[lang]")?.lang ?? "en");
@@ -57,7 +71,7 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 	const update = () => {
 		if (doc.readyState === "loading") return;
 		const roots = affected();
-		const changes: Array<() => void> = [];
+		const changes = unopenedTabs().map((list) => () => showTabsText(list));
 		for (const notice of doc.querySelectorAll(NOTICE))
 			if (!notice.nextElementSibling || !roots.has(notice.nextElementSibling))
 				changes.push(() => notice.remove());
@@ -123,7 +137,11 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 	);
 	view.addEventListener("praxity:host-failed", (event) => {
 		if ((event as CustomEvent<{ sessionOpen: boolean }>).detail.sessionOpen) settle("host", true);
-		else view.clearTimeout(timers.get("host"));
+		else {
+			view.clearTimeout(timers.get("host"));
+			hostStopped = true;
+			update();
+		}
 	});
 	view.addEventListener("praxity:runtime-ready", () => settle("host", false));
 	view.addEventListener("praxity:island-script", (event) => {
