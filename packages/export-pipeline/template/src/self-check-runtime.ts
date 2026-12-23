@@ -465,15 +465,20 @@ function createDocumentAttachment(doc: Document, owner: SelfCheckDocument): Self
 		const generation = epoch();
 		const owned = () => current === runtime && generation === epoch() && runtime.ticket().current();
 		if (!owned()) return;
-		for (const root of doc.querySelectorAll<HTMLElement>("[data-self-check]")) {
-			const answer = root.querySelector("textarea");
-			if (answer?.hasAttribute("data-self-check-edited")) {
-				retained.set(root.dataset.selfCheckId ?? "", { answer: answer.value, replay: true });
-				answer.removeAttribute("data-self-check-edited");
-			}
-		}
 		runtime.session.initialize();
 		if (!owned()) return;
+		owner.answers.open("selfCheck");
+		for (const root of doc.querySelectorAll<HTMLElement>("[data-self-check]")) {
+			const blockId = root.dataset.selfCheckId ?? "";
+			const result = runtime.provider?.getSaveResult?.(blockId);
+			owner.answers.unavailable(
+				root,
+				runtime.provider?.getPolicy?.(blockId) !== "lms" &&
+					result?.status === "not-saved" &&
+					result.code === "runtime-write-failed",
+			);
+			if (!owned()) return;
+		}
 		for (const [blockId, draft] of retained) {
 			retained.delete(blockId);
 			if (
@@ -662,10 +667,8 @@ function createDocumentAttachment(doc: Document, owner: SelfCheckDocument): Self
 				edits.clear();
 				for (const answer of doc.querySelectorAll<HTMLTextAreaElement>(
 					"[data-self-check] textarea",
-				)) {
-					answer.removeAttribute("data-self-check-edited");
+				))
 					answer.value = "";
-				}
 			} else if (reason === "hide" || current.session.startup() !== "ready")
 				retainDrafts(reason !== "hide");
 			if (reason === "provider") edits.clear();

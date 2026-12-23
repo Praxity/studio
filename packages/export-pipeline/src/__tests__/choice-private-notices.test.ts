@@ -281,6 +281,22 @@ it("settles a rejected privacy-support load into silent failure after runtime-re
 	}
 });
 
+it.each(["en", "fr"] as const)(
+	"%s says the answer is not saved when the LMS refuses to start",
+	async (locale) => {
+		const f = fixture(locale);
+		delete f.win.__praxityBlockState;
+		installPrivateChoiceNotices(f.win.document);
+		expect(f.node("restoring").hidden).toBe(false);
+		f.win.document.documentElement.dataset.praxityLearnerState = "failed";
+		f.win.dispatchEvent(new f.dom.window.Event("praxity:host-failed"));
+		await vi.waitFor(() => expect(f.node("restoring").hidden).toBe(true));
+		expect(f.node("save").hidden).toBe(false);
+		expect(f.node("save").textContent).toBe(literal[locale].failure);
+		f.close();
+	},
+);
+
 it("observes only cached private roots and installs nothing on an ordinary page", () => {
 	const f = fixture();
 	try {

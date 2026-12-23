@@ -67,7 +67,11 @@ installEntranceMotionGlobal();
 			resource = loadScript(chunkSrc, name);
 			loaded.set(name, resource);
 		}
-		return resource
+		const loading =
+			owner && !attached.has(name) && (name === "selfCheck" || name === "writeDistractors")
+				? Promise.race([owner.answers.detached(name), resource])
+				: resource;
+		return loading
 			.then((module) => {
 				if (!owned()) return;
 				if (owner || name === "highlight") {
@@ -106,6 +110,7 @@ installEntranceMotionGlobal();
 			})
 			.catch((error) => {
 				if (!owned()) return;
+				if (name === "selfCheck" || name === "writeDistractors") owner?.answers.detach(name);
 				if (name === "retrievalSheet" || name === "highlight") {
 					const pattern = name === "retrievalSheet" ? "retrieval" : name;
 					document

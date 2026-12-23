@@ -191,11 +191,12 @@ for (const [lang, theme, width] of [
 		test.afterEach(async () => {
 			await page?.close();
 		});
-		test("baseline: prompt and unsaved editable answer", async () => {
+		test("baseline: prompt and closed answer box", async () => {
 			await expect(check()).toHaveCount(0);
+			await expect(answer()).not.toBeEditable();
 			await evidence("baseline");
 		});
-		test("ready: preactivation input saves silently on a fresh page", async () => {
+		test("ready: the box opens with its script and the first answer saves silently", async () => {
 			await page.evaluate(() => {
 				const status = document.querySelector("[data-distractor-status]");
 				if (!status) throw new Error("Missing status");
@@ -207,10 +208,11 @@ for (const [lang, theme, width] of [
 					characterData: true,
 				});
 			});
-			await answer().fill("My first answer");
+			await expect(answer()).not.toBeEditable();
 			if (!startup) throw new Error("No held island request");
 			await startup.continue();
 			await expect(check()).toBeVisible();
+			await answer().fill("My first answer");
 			await expect(answer()).toHaveValue("My first answer");
 			await expect(answer()).not.toHaveAttribute("aria-describedby");
 			await expect
@@ -438,12 +440,15 @@ test.describe("activation boundaries", () => {
 	test.afterEach(async () => {
 		await page?.close();
 	});
-	test("empty edit during provider pending survives admission", async () => {
+	test("the box stays closed while the provider is pending, then opens empty without a write", async () => {
 		await page.goto(`${url}/en-light.html?pending`);
 		await expect(page.locator("[data-distractor-notice]")).toBeVisible({ timeout: 500 });
 		await expect(page.locator("[data-distractor-notice]")).toHaveText("Restoring your progress.");
-		await page.locator("[data-distractor-answer]").fill("will clear");
-		await page.locator("[data-distractor-answer]").fill("");
+		const answer = page.locator("[data-distractor-answer]");
+		await expect(answer).not.toBeEditable();
+		await answer.focus();
+		await page.keyboard.type("Too early");
+		await expect(answer).toHaveValue("");
 		expect(
 			(
 				await new AxeBuilder({ page })
@@ -457,15 +462,12 @@ test.describe("activation boundaries", () => {
 			(window as unknown as { installFixtureProvider(): void }).installFixtureProvider(),
 		);
 		await expect(page.getByRole("button", { name: "Check my answer", exact: true })).toBeVisible();
-		await expect(page.locator("[data-distractor-answer]")).toHaveValue("");
+		await expect(answer).toBeEditable();
+		await expect(answer).toBeFocused();
+		await expect(answer).toHaveValue("");
 		expect(
-			await page.evaluate(
-				() =>
-					(
-						window as unknown as { fixtureWrites: Array<{ value: { value: { answer: string } } }> }
-					).fixtureWrites.at(-1)?.value.value.answer,
-			),
-		).toBe("");
+			await page.evaluate(() => (window as unknown as { fixtureWrites: unknown[] }).fixtureWrites),
+		).toEqual([]);
 	});
 	test("support failure during editing cannot turn Retry into Check", async () => {
 		let authoredRequests = 0;
@@ -2016,8 +2018,8 @@ for (const [lang, theme, width] of [
 			await page.route("**/chunks/write-distractors-draft-*.js*", (route) => route.abort());
 			await page.goto(`${url}/${lang}-${theme}.html?pending`);
 			await expect(page.locator("[data-distractor-destination]")).toBeVisible();
-			await answer().fill("Native draft");
 			await page.evaluate(() => (window as unknown as DistractorFixture).installFixtureProvider());
+			await answer().fill("Native draft");
 			await expect(notice()).toHaveText(unavailable);
 			const followsActions = () =>
 				page.evaluate(

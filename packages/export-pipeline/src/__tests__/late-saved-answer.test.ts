@@ -1,0 +1,694 @@
+import type { LearnerBlockStateRuntime } from "@praxity/shared-blocks/learner-block-state";
+import { createWriteDistractorsSession } from "@praxity/shared-blocks/write-distractors-session";
+import { JSDOM } from "jsdom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CourseHostConfig } from "../../template/src/hosts/course-host";
+import { bufferPrivateBlockState } from "../../template/src/hosts/privacy-bootstrap";
+import { privacySupport } from "../../template/src/hosts/privacy-support";
+import { createPrivateBlockStateRuntime } from "../../template/src/hosts/private-block-state";
+import { selfCheckDocument } from "../../template/src/self-check-document";
+import { disposeSelfCheckDocument, selfCheckRuntime } from "../../template/src/self-check-runtime";
+import { attachWriteDistractors } from "../patterns/write-distractors/enhance";
+import { renderWriteDistractors } from "../patterns/write-distractors/render";
+import { Scorm12Runtime } from "../scorm/api/scorm12";
+import { Scorm2004Runtime } from "../scorm/api/scorm2004";
+import { LocalStorageRuntime } from "../scorm/local-storage-runtime";
+
+const { loadBrowserModule } = vi.hoisted(() => ({ loadBrowserModule: vi.fn() }));
+vi.mock("../../template/src/island-loader", () => ({ loadBrowserModule }));
+vi.mock("@praxity/shared-blocks/motion", () => ({ installEntranceMotionGlobal: vi.fn() }));
+
+type Activity = "selfCheck" | "writeDistractors";
+type Script = Activity | "draft";
+const revision = `sha256:${"a".repeat(64)}`;
+const saved = {
+	selfCheck: (answer: string) => ({
+		version: 1,
+		kind: "self-check",
+		draft: { answer, ticked: [], shown: false },
+		submitted: null,
+	}),
+	writeDistractors: (answer: string) => ({
+		version: 1,
+		kind: "write-distractors",
+		contentRevision: revision,
+		value: {
+			answer,
+			hadIt: null,
+			options: [{ text: "", misconception: "", custom: "" }],
+			shown: false,
+		},
+	}),
+};
+const messages = {
+	en: {
+		loading: "Checking for a saved answer. You can write here in a moment.",
+		ready: "The answer box is ready.",
+		device:
+			"An earlier answer may be saved on this device, but it can't be shown right now. What you type now will not be saved. Keep a copy, then reload this page to try again.",
+		lms: "If you answered this before, your answer may still be saved, but it can't be shown right now. What you type now will not be saved. Keep a copy, then reload this page to try again.",
+	},
+	fr: {
+		loading: "Recherche d’une réponse enregistrée. Vous pourrez écrire ici dans un instant.",
+		ready: "La zone de réponse est prête.",
+		device:
+			"Une réponse précédente est peut-être enregistrée sur cet appareil, mais elle ne peut pas être affichée pour le moment. Ce que vous saisissez maintenant ne sera pas enregistré. Gardez-en une copie, puis rechargez cette page pour réessayer.",
+		lms: "Si vous avez déjà répondu ici, votre réponse est peut-être encore enregistrée, mais elle ne peut pas être affichée pour le moment. Ce que vous saisissez maintenant ne sera pas enregistré. Gardez-en une copie, puis rechargez cette page pour réessayer.",
+	},
+};
+const doms: JSDOM[] = [];
+
+beforeEach(() => {
+	vi.useFakeTimers();
+	vi.resetModules();
+	loadBrowserModule.mockReset();
+});
+afterEach(() => {
+	for (const dom of doms.splice(0)) {
+		disposeSelfCheckDocument(dom.window.document);
+		dom.window.close();
+	}
+	vi.unstubAllGlobals();
+	vi.useRealTimers();
+});
+
+function open(
+	activities: Activity[],
+	{ lang = "en" as "en" | "fr", policy = "device" as "device" | "lms" } = {},
+) {
+	const page = {
+		courseId: "course",
+		strings: {},
+		blockStatePolicy: { selfCheck: policy, writeDistractors: policy },
+	} as unknown as CourseHostConfig;
+	const markup = {
+		selfCheck: `<div data-self-check data-self-check-id="selfCheck" data-self-check-revision="revision" data-self-check-src="check.json" lang="${lang}"><textarea id="answer" aria-describedby="help"></textarea><p id="help"></p></div>`,
+		writeDistractors: renderWriteDistractors(
+			{ question: "Question", count: 1, items: [{ id: "one" }] },
+			{
+				prefix: "wd",
+				lang,
+				headingLevel: 2,
+				reference: {
+					blockId: "writeDistractors",
+					path: "wd.js",
+					contentRevision: revision,
+					sha256: "a",
+				},
+			},
+		),
+	};
+	const dom = new JSDOM(
+		`<html lang="${lang}" data-praxity-islands="${activities}"><head><script src="island-loader.js"></script></head><body>${activities.map((name) => markup[name]).join("")}<div id="praxity-live-region" aria-live="polite"></div><script id="praxity-host-config" type="application/json">${JSON.stringify(page)}</script></body></html>`,
+		{ url: "https://course.example/page.html", pretendToBeVisual: true },
+	);
+	doms.push(dom);
+	const win = dom.window as unknown as Window & typeof globalThis;
+	const doc = win.document;
+	Object.assign(win, {
+		setTimeout: (...args: Parameters<typeof setTimeout>) => setTimeout(...args),
+		clearTimeout: (...args: Parameters<typeof clearTimeout>) => clearTimeout(...args),
+		__praxitySelfCheckCore: {
+			implementation: () => new Promise(() => {}),
+			start: () => selfCheckRuntime(doc),
+		},
+	});
+	for (const [name, value] of Object.entries({
+		window: win,
+		document: doc,
+		location: win.location,
+		Event: win.Event,
+		CustomEvent: win.CustomEvent,
+		requestAnimationFrame: (effect: () => void) => setTimeout(effect),
+		__PRAXITY_SELF_CHECK_BUILD__: "late-answer-test",
+		__PRAXITY_SELF_CHECK_SUPPORT__: "self-check-support.js",
+		__PRAXITY_DISTRACTORS_DRAFT__: "write-distractors-draft.js",
+		__PRAXITY_DISTRACTORS_SUPPORT__: "write-distractors-support.js",
+	}))
+		vi.stubGlobal(name, value);
+	const loads = {} as Record<Script, { deliver(): Promise<void>; fail(): Promise<void> }>;
+	const modules = {
+		selfCheck: {},
+		writeDistractors: { attachIsland: () => attachWriteDistractors(doc) },
+		draft: { createWriteDistractorsSession },
+	};
+	const scripts = {
+		"island-self-check": "selfCheck",
+		"island-write-distractors": "writeDistractors",
+		"write-distractors-draft": "draft",
+	} as const;
+	loadBrowserModule.mockImplementation((url: string) => {
+		const name = Object.entries(scripts).find(([file]) => url.includes(file))?.[1];
+		if (!name) return new Promise(() => {});
+		return new Promise((resolve, reject) => {
+			loads[name] = {
+				deliver: () => settle(() => resolve(modules[name])),
+				fail: () => settle(() => reject(new Error("denied"))),
+			};
+		});
+	});
+	const root = (name: Activity) =>
+		doc.querySelector<HTMLElement>(
+			name === "selfCheck" ? "[data-self-check]" : "[data-write-distractors]",
+		) as HTMLElement;
+	const answer = (name: Activity) =>
+		root(name).querySelector<HTMLTextAreaElement>("textarea") as HTMLTextAreaElement;
+	return {
+		doc,
+		win,
+		page,
+		loads,
+		answer,
+		notice: (name: Activity) => root(name).querySelector("[data-saved-answer]")?.textContent,
+		live: () => doc.getElementById("praxity-live-region")?.textContent,
+		async start() {
+			selfCheckDocument(doc, true);
+			await import("../../template/src/island-bootstrap");
+		},
+		admit(provider: LearnerBlockStateRuntime) {
+			return settle(() => {
+				win.__praxityBlockState = provider;
+				const owner = win.__praxitySelfCheckDocument;
+				const lifetime = owner?.lifetime();
+				if (lifetime) owner?.admit(lifetime);
+				win.dispatchEvent(new win.Event("praxity:runtime-ready"));
+			});
+		},
+		type(name: Activity, text: string) {
+			const box = answer(name);
+			box.focus();
+			if (box.readOnly) return settle(() => {});
+			box.value = text;
+			return settle(() => box.dispatchEvent(new win.Event("input", { bubbles: true })));
+		},
+		storage: () => JSON.stringify({ ...win.localStorage }),
+		device() {
+			return createPrivateBlockStateRuntime(
+				new LocalStorageRuntime(win.localStorage, "course"),
+				page,
+				win,
+			);
+		},
+	};
+}
+async function settle(effect: () => void) {
+	effect();
+	await vi.advanceTimersByTimeAsync(0);
+}
+function scormApi(win: Window) {
+	const values = new Map<string, string>([
+		["cmi.core.entry", "resume"],
+		["cmi.entry", "resume"],
+	]);
+	const get = (key: string) => values.get(key) ?? "";
+	const set = (key: string, value: string) => {
+		values.set(key, value);
+		return "true";
+	};
+	const yes = () => "true",
+		none = () => "0";
+	Object.assign(win, {
+		API: {
+			LMSInitialize: yes,
+			LMSFinish: yes,
+			LMSCommit: yes,
+			LMSGetLastError: none,
+			LMSGetValue: get,
+			LMSSetValue: set,
+		},
+		API_1484_11: {
+			Initialize: yes,
+			Terminate: yes,
+			Commit: yes,
+			GetLastError: none,
+			GetValue: get,
+			SetValue: set,
+		},
+	});
+}
+const pages: Activity[][] = [
+	["selfCheck"],
+	["writeDistractors"],
+	["selfCheck", "writeDistractors"],
+];
+const other = (name: Activity): Activity =>
+	name === "selfCheck" ? "writeDistractors" : "selfCheck";
+
+describe.each(pages.map((activities) => ({ activities })))("a page with $activities", (table) => {
+	const { activities } = table;
+	const read = async (f: ReturnType<typeof open>, name: Activity) => {
+		await f.loads[name].deliver();
+		if (name === "writeDistractors") await f.loads.draft?.deliver();
+	};
+
+	it("keeps each box closed until its own script has read the stored answer", async () => {
+		const f = open(activities);
+		const provider = f.device();
+		for (const name of activities) {
+			provider.set(name, saved[name]("Sam wrote this") as never);
+			f.answer(name).value = "Older words the browser put back";
+		}
+		const before = f.storage();
+		await f.start();
+		await f.admit(provider);
+		for (const name of activities) {
+			await f.type(name, "Too early");
+			expect(f.answer(name).readOnly).toBe(true);
+		}
+		const waiting = new Set(activities);
+		for (const name of activities) {
+			await read(f, name);
+			waiting.delete(name);
+			for (const each of activities) {
+				expect(f.answer(each).readOnly).toBe(waiting.has(each));
+				if (!waiting.has(each)) expect(f.answer(each).value).toBe("Sam wrote this");
+			}
+		}
+		expect(f.storage()).toBe(before);
+		for (const name of activities) {
+			await f.type(name, "Sam rewrote this");
+			expect(provider.get(name)).toEqual(saved[name]("Sam rewrote this"));
+		}
+	});
+
+	it("shows and announces nothing on a normal load with nothing saved", async () => {
+		const f = open(activities);
+		await f.start();
+		await vi.advanceTimersByTimeAsync(1_100);
+		await f.admit(f.device());
+		for (const name of activities) await f.loads[name].deliver();
+		await vi.advanceTimersByTimeAsync(30_000);
+		for (const name of activities) {
+			expect(f.answer(name).readOnly).toBe(false);
+			expect(f.notice(name)).toBeUndefined();
+		}
+		expect(f.live()).toBe("");
+	});
+
+	it("opens every box for good after 20 seconds, and a late script changes nothing", async () => {
+		const f = open(activities);
+		const provider = f.device();
+		for (const name of activities) provider.set(name, saved[name]("Sam wrote this") as never);
+		const before = f.storage();
+		await f.start();
+		await f.admit(provider);
+		await vi.advanceTimersByTimeAsync(19_900);
+		for (const name of activities) expect(f.answer(name).readOnly).toBe(true);
+		await vi.advanceTimersByTimeAsync(200);
+		for (const name of activities) {
+			expect(f.notice(name)).toBe(messages.en.device);
+			await f.type(name, "New words");
+			await f.loads[name].deliver();
+			await f.type(name, "New words and more");
+			expect(f.answer(name).value).toBe("New words and more");
+			expect(f.notice(name)).toBe(messages.en.device);
+		}
+		expect(f.loads.draft).toBeUndefined();
+		expect(f.storage()).toBe(before);
+	});
+
+	it("opens every box when the host fails, and admits nothing later", async () => {
+		const f = open(activities, { policy: "lms" });
+		await f.start();
+		await settle(() => f.win.dispatchEvent(new f.win.Event("praxity:host-failed")));
+		for (const name of activities) {
+			expect(f.answer(name).readOnly).toBe(false);
+			expect(f.notice(name)).toBe(messages.en.lms);
+		}
+	});
+
+	it("keeps words that storage refused when the learner comes back with Back", async () => {
+		const f = open(activities);
+		const provider = f.device();
+		await f.start();
+		await f.admit(provider);
+		for (const name of activities) await f.loads[name].deliver();
+		vi.spyOn(Object.getPrototypeOf(f.win.localStorage), "setItem").mockImplementation(() => {
+			throw new f.win.DOMException("Full", "QuotaExceededError");
+		});
+		for (const name of activities) await f.type(name, "Only in the box");
+		await f.loads.draft?.deliver();
+		const transition = (type: string) =>
+			settle(() => f.win.dispatchEvent(new f.win.PageTransitionEvent(type, { persisted: true })));
+		await transition("pagehide");
+		for (const name of activities) expect(f.answer(name).readOnly).toBe(true);
+		await transition("pageshow");
+		await f.admit(provider);
+		for (const name of activities) {
+			expect(f.answer(name).value).toBe("Only in the box");
+			expect(f.answer(name).readOnly).toBe(false);
+		}
+	});
+
+	it.each(activities)("a failure in the %s script opens only its own box", async (name) => {
+		const f = open(activities);
+		const provider = f.device();
+		for (const each of activities) provider.set(each, saved[each]("Sam wrote this") as never);
+		const before = f.storage();
+		await f.start();
+		await f.admit(provider);
+		await f.loads[name].fail();
+		await f.type(name, "New words");
+		expect(f.answer(name).value).toBe("New words");
+		expect(f.notice(name)).toBe(messages.en.device);
+		if (activities.length > 1) {
+			expect(f.answer(other(name)).readOnly).toBe(true);
+			await read(f, other(name));
+			expect(f.answer(other(name)).value).toBe("Sam wrote this");
+			expect(f.answer(other(name)).readOnly).toBe(false);
+			expect(f.notice(name)).toBe(messages.en.device);
+		}
+		expect(f.storage()).toBe(before);
+	});
+});
+
+describe.each(["en", "fr"] as const)("%s wording", (lang) => {
+	it("waits 1.2 seconds, then says the page is checking, and says when the learner's box opens", async () => {
+		const f = open(["selfCheck", "writeDistractors"], { lang });
+		await f.start();
+		await vi.advanceTimersByTimeAsync(1_199);
+		expect(f.notice("selfCheck")).toBeUndefined();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(f.notice("selfCheck")).toBe(messages[lang].loading);
+		expect(f.live()).toBe(messages[lang].loading);
+		expect(f.answer("selfCheck").getAttribute("aria-describedby")).toBe("help answer-saved-answer");
+		await f.admit(f.device());
+		await f.loads.selfCheck.deliver();
+		expect(f.notice("selfCheck")).toBeUndefined();
+		expect(f.live()).toBe(messages[lang].loading);
+		f.answer("writeDistractors").focus();
+		await f.loads.writeDistractors.deliver();
+		expect(f.notice("writeDistractors")).toBeUndefined();
+		expect(f.live()).toBe(messages[lang].ready);
+	});
+
+	it("says so at once when the learner enters a closed box", async () => {
+		const f = open(["selfCheck", "writeDistractors"], { lang });
+		await f.start();
+		f.answer("selfCheck").focus();
+		expect(f.notice("selfCheck")).toBe(messages[lang].loading);
+		expect(f.live()).toBe(messages[lang].loading);
+		expect(f.notice("writeDistractors")).toBeUndefined();
+	});
+
+	it("keeps saying so in the learner's box until no box is waiting", async () => {
+		const f = open(["selfCheck", "writeDistractors"], { lang });
+		await f.start();
+		await f.admit(f.device());
+		f.answer("writeDistractors").focus();
+		await f.loads.selfCheck.deliver();
+		expect(f.answer("selfCheck").readOnly).toBe(false);
+		expect(f.notice("writeDistractors")).toBe(messages[lang].loading);
+		expect(f.live()).toBe(messages[lang].loading);
+		f.answer("writeDistractors").blur();
+		await f.loads.writeDistractors.deliver();
+		await f.loads.draft?.deliver();
+		expect(f.answer("writeDistractors").readOnly).toBe(false);
+		expect(f.live()).toBe("");
+	});
+
+	it.each(["device", "lms"] as const)("explains an unread %s answer", async (policy) => {
+		const f = open(["selfCheck"], { lang, policy });
+		await f.start();
+		await vi.advanceTimersByTimeAsync(20_100);
+		expect(f.notice("selfCheck")).toBe(messages[lang][policy]);
+		expect(f.live()).toBe(messages[lang][policy]);
+		expect(f.answer("selfCheck").getAttribute("aria-describedby")).toBe("help answer-saved-answer");
+	});
+});
+
+it.each([
+	["privacy-bootstrap-ABCDEFGH.js", false],
+	["scorm-support-ABCDEFGH.js", false],
+	["host-runtime-ABCDEFGH.js", false],
+	["island-loader-ABCDEFGH.js", false],
+	["private-choice-bootstrap-ABCDEFGH.js", true],
+	["review-comments.js", true],
+])("%s failing leaves the box closed: %s", async (file, closed) => {
+	const f = open(["selfCheck"]);
+	await f.start();
+	const script = f.doc.createElement("script");
+	script.src = file;
+	script.type = "text/plain";
+	f.doc.head.append(script);
+	script.dispatchEvent(new f.win.Event("error"));
+	expect(f.answer("selfCheck").readOnly).toBe(closed);
+});
+
+it("closes a box that the browser reads after the head script", async () => {
+	const f = open(["selfCheck"]);
+	const readyState = vi.spyOn(f.doc, "readyState", "get").mockReturnValue("loading");
+	const root = f.doc.querySelector("[data-self-check]") as HTMLElement;
+	root.remove();
+	await f.start();
+	f.doc.body.prepend(root);
+	await vi.advanceTimersByTimeAsync(0);
+	expect(f.answer("selfCheck").readOnly).toBe(true);
+	await vi.advanceTimersByTimeAsync(25_000);
+	expect(f.answer("selfCheck").readOnly).toBe(true);
+	readyState.mockReturnValue("interactive");
+	f.doc.dispatchEvent(new f.win.Event("readystatechange"));
+	await vi.advanceTimersByTimeAsync(19_900);
+	expect(f.answer("selfCheck").readOnly).toBe(true);
+	await vi.advanceTimersByTimeAsync(200);
+	expect(f.answer("selfCheck").readOnly).toBe(false);
+});
+
+it("warns in every box when a shared script fails while the page is still being read", async () => {
+	const f = open(["selfCheck"]);
+	const readyState = vi.spyOn(f.doc, "readyState", "get").mockReturnValue("loading");
+	const root = f.doc.querySelector("[data-self-check]") as HTMLElement;
+	root.remove();
+	await f.start();
+	const script = f.doc.createElement("script");
+	script.src = "host-scorm12-ABCDEFGH.js";
+	script.type = "text/plain";
+	f.doc.head.append(script);
+	script.dispatchEvent(new f.win.Event("error"));
+	f.doc.body.prepend(root);
+	await vi.advanceTimersByTimeAsync(0);
+	readyState.mockReturnValue("interactive");
+	f.doc.dispatchEvent(new f.win.Event("readystatechange"));
+	expect(f.answer("selfCheck").readOnly).toBe(false);
+	expect(f.notice("selfCheck")).toBe(messages.en.device);
+});
+
+it.each([
+	["scorm12", Scorm12Runtime],
+	["scorm2004", Scorm2004Runtime],
+] as const)("%s opens with the answer the LMS kept", async (_format, Runtime) => {
+	const f = open(["selfCheck"], { policy: "lms" });
+	scormApi(f.win);
+	const runtime = new Runtime("course");
+	runtime.initialize();
+	const provider = createPrivateBlockStateRuntime(runtime, f.page, f.win);
+	provider.set("selfCheck", saved.selfCheck("Sam wrote this") as never);
+	await f.start();
+	await f.admit(provider);
+	await f.type("selfCheck", "Too early");
+	await f.loads.selfCheck.deliver();
+	expect(f.answer("selfCheck").value).toBe("Sam wrote this");
+	expect(provider.get("selfCheck")).toEqual(saved.selfCheck("Sam wrote this"));
+});
+
+describe("write the wrong options, when the script that keeps drafts is late", () => {
+	const waiting = async () => {
+		const f = open(["writeDistractors"]);
+		const provider = f.device();
+		provider.set("writeDistractors", saved.writeDistractors("Sam wrote this") as never);
+		await f.start();
+		await f.admit(provider);
+		await f.loads.writeDistractors.deliver();
+		expect(f.answer("writeDistractors").readOnly).toBe(true);
+		return { ...f, provider, before: f.storage() };
+	};
+
+	it("attaches nothing when that script arrives after the time limit", async () => {
+		const f = await waiting();
+		await vi.advanceTimersByTimeAsync(20_100);
+		await f.type("writeDistractors", "New words");
+		await f.loads.draft.deliver();
+		await f.type("writeDistractors", "New words and more");
+		expect(f.answer("writeDistractors").value).toBe("New words and more");
+		expect(f.notice("writeDistractors")).toBe(messages.en.device);
+		expect(f.storage()).toBe(f.before);
+	});
+
+	it("lets the learner go on after Back when that script had failed", async () => {
+		const f = open(["selfCheck", "writeDistractors"]);
+		const provider = f.device();
+		provider.set("writeDistractors", saved.writeDistractors("Sam wrote this") as never);
+		await f.start();
+		await f.admit(provider);
+		await f.loads.selfCheck.deliver();
+		await f.loads.writeDistractors.deliver();
+		await f.loads.draft.fail();
+		const failed = vi.fn();
+		f.win.addEventListener("praxity:islands-failed", failed);
+		f.win.dispatchEvent(new f.win.Event("pagehide"));
+		const back = new f.win.Event("pageshow");
+		Object.defineProperty(back, "persisted", { value: true });
+		f.win.dispatchEvent(back);
+		await f.admit(provider);
+		await vi.advanceTimersByTimeAsync(100);
+		expect(failed).not.toHaveBeenCalled();
+	});
+
+	describe("beside an activity whose compared answer needs another script", () => {
+		const pair = async () => {
+			const f = open(["writeDistractors"]);
+			const first = f.doc.querySelector("[data-write-distractors]") as HTMLElement;
+			first.insertAdjacentHTML(
+				"afterend",
+				first.outerHTML.replaceAll("writeDistractors", "second").replaceAll("wd-", "second-"),
+			);
+			const second = f.doc.querySelector("textarea[id^=second-]") as HTMLTextAreaElement;
+			const compared = saved.writeDistractors("Sam compared this");
+			const store = () => {
+				const tab = f.device();
+				tab.set("writeDistractors", {
+					...compared,
+					value: { ...compared.value, hadIt: true },
+				} as never);
+				tab.set("second", saved.writeDistractors("Sam drafted this") as never);
+				return tab;
+			};
+			const showsDraft = async () => {
+				expect(second.value).toBe("Sam drafted this");
+				expect(second.readOnly).toBe(false);
+				second.value += " too";
+				await settle(() => second.dispatchEvent(new f.win.Event("input", { bubbles: true })));
+				expect(f.device().get("second")).toEqual(saved.writeDistractors("Sam drafted this too"));
+			};
+			return { ...f, first, store, showsDraft };
+		};
+
+		it.each(["fails", "hangs"])(
+			"shows its stored draft after Retry when the draft script %s",
+			async (draft) => {
+				const f = await pair();
+				const provider = f.store();
+				await f.start();
+				await f.admit(provider);
+				await f.loads.writeDistractors.deliver();
+				if (draft === "fails") await f.loads.draft.fail();
+				else await vi.advanceTimersByTimeAsync(20_100);
+				await settle(() =>
+					f.first.querySelector<HTMLElement>('[data-distractor-action="retry"]')?.click(),
+				);
+				await f.loads.draft.deliver();
+				await f.showsDraft();
+			},
+		);
+
+		it("shows a draft that another tab stored after this page opened", async () => {
+			const f = await pair();
+			await f.start();
+			await f.admit(f.device());
+			await f.loads.writeDistractors.deliver();
+			f.store();
+			await f.type("writeDistractors", "New words");
+			await f.loads.draft.deliver();
+			await f.showsDraft();
+		});
+	});
+
+	it("says the new words aren't saved when Retry works after the time limit", async () => {
+		const f = await waiting();
+		await vi.advanceTimersByTimeAsync(20_100);
+		await f.type("writeDistractors", "New words");
+		const button = f.doc.querySelector<HTMLElement>('[data-distractor-action="retry"]');
+		expect(button?.hidden).toBe(false);
+		await settle(() => button?.click());
+		await f.loads.draft.deliver();
+		await f.type("writeDistractors", "New words and more");
+		expect(f.answer("writeDistractors").value).toBe("New words and more");
+		expect(
+			f.doc.querySelector<HTMLTextAreaElement>("[data-distractor-recovery] textarea")?.value,
+		).toBe("Sam wrote this");
+		expect(f.notice("writeDistractors")).toBeUndefined();
+		const unsaved = f.doc.querySelector<HTMLElement>("[data-distractor-save]");
+		expect(unsaved?.hidden).toBe(false);
+		expect(unsaved?.textContent).toBe(
+			"Your latest work is not saved. Keep a copy before leaving this page.",
+		);
+		expect(f.storage()).toBe(f.before);
+	});
+
+	it("shows both texts and stores neither over the other when the learner selects Retry", async () => {
+		const f = await waiting();
+		await f.loads.draft.fail();
+		await f.type("writeDistractors", "New words");
+		const button = f.doc.querySelector<HTMLElement>('[data-distractor-action="retry"]');
+		expect(button?.hidden).toBe(false);
+		await settle(() => button?.click());
+		await f.loads.draft.deliver();
+		expect(f.answer("writeDistractors").value).toBe("New words");
+		expect(
+			f.doc.querySelector<HTMLTextAreaElement>("[data-distractor-recovery] textarea")?.value,
+		).toBe("Sam wrote this");
+		expect(f.storage()).toBe(f.before);
+	});
+
+	it("keeps what a learner with nothing saved types while it loads", async () => {
+		const f = open(["writeDistractors"]);
+		const provider = f.device();
+		await f.start();
+		await f.admit(provider);
+		await f.loads.writeDistractors.deliver();
+		await f.type("writeDistractors", "First words");
+		await f.type("writeDistractors", "First words and more");
+		await f.loads.draft.deliver();
+		expect(f.answer("writeDistractors").value).toBe("First words and more");
+		expect(provider.get("writeDistractors")).toEqual(
+			saved.writeDistractors("First words and more"),
+		);
+	});
+});
+
+describe("private storage support", () => {
+	const buffered = async (f: ReturnType<typeof open>, loaded: Promise<typeof privacySupport>) => {
+		f.device().set("selfCheck", saved.selfCheck("Sam wrote this") as never);
+		await f.start();
+		return bufferPrivateBlockState(
+			[new LocalStorageRuntime(f.win.localStorage, "course"), f.page, f.win],
+			loaded,
+		);
+	};
+
+	it("keeps the stored bytes and says so when it fails", async () => {
+		const f = open(["selfCheck"]);
+		const provider = await buffered(f, Promise.reject(new Error("EPRIVACYLOAD")));
+		const before = f.storage();
+		await settle(() => {
+			f.win.__praxityBlockState = provider;
+		});
+		await f.admit(provider);
+		await f.loads.selfCheck.deliver();
+		await f.type("selfCheck", "New words");
+		expect(f.answer("selfCheck").value).toBe("New words");
+		expect(f.notice("selfCheck")).toBe(messages.en.device);
+		expect(f.storage()).toBe(before);
+	});
+
+	it("opens the box with the stored answer when it arrives late", async () => {
+		const f = open(["selfCheck"]);
+		let release!: (support: typeof privacySupport) => void;
+		const provider = await buffered(
+			f,
+			new Promise((resolve) => {
+				release = resolve;
+			}),
+		);
+		await settle(() => {
+			f.win.__praxityBlockState = provider;
+		});
+		await vi.advanceTimersByTimeAsync(5_000);
+		expect(f.answer("selfCheck").readOnly).toBe(true);
+		await settle(() => release(privacySupport));
+		await f.admit(provider);
+		await f.loads.selfCheck.deliver();
+		expect(f.answer("selfCheck").value).toBe("Sam wrote this");
+		expect(f.answer("selfCheck").readOnly).toBe(false);
+	});
+});

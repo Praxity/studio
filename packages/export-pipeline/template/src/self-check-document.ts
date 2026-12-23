@@ -4,6 +4,7 @@ import {
 	type SelfCheckConsumers,
 	selfCheckEventTicket,
 } from "@praxity/shared-blocks/self-check-consumers";
+import { createAnswerLock } from "./answer-lock";
 import type { SelfCheckRuntime } from "./self-check-runtime";
 
 declare const __PRAXITY_SELF_CHECK_BUILD__: string;
@@ -53,6 +54,7 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 	const clickControls = new Set<Element>();
 	const clickSelector = "input, textarea, button, select, a[href]";
 	let lifetime: SelfCheckLifetime | undefined;
+	const answers = createAnswerLock(doc, view);
 	const notify = () => {
 		const captured = lifetime;
 		doc.dispatchEvent(new Event("praxity:self-check-owner"));
@@ -67,6 +69,7 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 		pendingActivation = undefined;
 		revocationDone = false;
 		++epoch;
+		if (!disposed) answers.lock();
 		pendingRatings.clear();
 		const drained = () => {
 			revocationDone = true;
@@ -159,15 +162,7 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 				(label instanceof view.HTMLLabelElement ? label.control : null);
 			if (control) bindClick(control);
 		}
-		if (
-			event.type === "input" &&
-			answer instanceof view.HTMLTextAreaElement &&
-			answer.closest("[data-self-check], [data-write-distractors]") &&
-			(!admitted ||
-				view.__praxityBlockState !== provider ||
-				attachment?.current?.ticket().current() !== true)
-		)
-			answer.setAttribute("data-self-check-edited", "");
+		if (event.type === "focusin" && answer instanceof view.Element) answers.enter(answer);
 		owner.sync();
 		if (
 			(event.type === "input" || event.type === "click") &&
@@ -196,6 +191,7 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 	};
 	const owner = {
 		build,
+		answers,
 		get consumers() {
 			return admitted ? (attachment?.consumers ?? pending) : pending;
 		},
@@ -257,6 +253,7 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 		dispose() {
 			if (disposed) return;
 			disposed = true;
+			answers.dispose();
 			if (view.__praxitySelfCheckDocument === owner)
 				Object.defineProperty(
 					view,
@@ -291,6 +288,7 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 	for (const type of ["input", "change", "focusin", "pointerdown", "keydown"])
 		doc.addEventListener(type, inspect, true);
 	for (const control of doc.querySelectorAll(clickSelector)) bindClick(control);
+	answers.lock();
 	activate("initial");
 	return owner;
 }

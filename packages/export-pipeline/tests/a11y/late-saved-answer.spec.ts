@@ -1,0 +1,439 @@
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join, resolve, sep } from "node:path";
+import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { readLesson, readSelfCheckContent, readWriteDistractorsContent } from "@praxity/grammar";
+import AdmZip from "adm-zip";
+import {
+	compileCourse,
+	deployCourse,
+	selfCheckContentInput,
+	writeDistractorsContentInput,
+} from "../../src/build";
+
+const saved = "Sam wrote this";
+const typed = "New words";
+const copy = {
+	en: {
+		loading: "Checking for a saved answer. You can write here in a moment.",
+		ready: "The answer box is ready.",
+		unavailable:
+			"An earlier answer may be saved on this device, but it can't be shown right now. What you type now will not be saved. Keep a copy, then reload this page to try again.",
+	},
+	fr: {
+		loading: "Recherche d’une réponse enregistrée. Vous pourrez écrire ici dans un instant.",
+		ready: "La zone de réponse est prête.",
+		unavailable:
+			"Une réponse précédente est peut-être enregistrée sur cet appareil, mais elle ne peut pas être affichée pour le moment. Ce que vous saisissez maintenant ne sera pas enregistré. Gardez-en une copie, puis rechargez cette page pour réessayer.",
+	},
+} as const;
+const cases = [
+	["privacy-support", "[data-self-check]"],
+	["privacy-support", "[data-write-distractors]"],
+	["island-self-check", "[data-self-check]"],
+	["island-write-distractors", "[data-write-distractors]"],
+	["write-distractors-draft", "[data-write-distractors]"],
+] as const;
+
+let directory: string, url: string, server: ReturnType<typeof createServer>;
+const slugs: Record<string, string> = {};
+
+test.beforeAll(async () => {
+	directory = await mkdtemp(join(tmpdir(), "late-saved-answer-"));
+	for (const locale of ["en", "fr"]) {
+		const read = readLesson(
+			"# Practice\n::: self-check Explain A.\nmodel: Model A.\n:: Reason\nmissed: Hint A.\n:::\n\n::: write-distractors When do access needs matter?\nanswer: Throughout.\n:: Access comes last\noption: At the end.\n:: Everyone has the same needs\noption: Never.\n:::\n\n::: free-response Describe your plan. {private}\n:::\n\n::: free-response Describe one risk.\n:::\n\n::: choice Which comes first? {private scored=false required=false}\n(x) Stop and check\n( ) Carry on\n:::\n",
+		);
+		const ids = (type: string) =>
+			read.blocks.filter((block) => block.type === type).map((block) => block.id);
+		const artifact = await compileCourse({
+			id: `late-saved-answer-${locale}`,
+			title: "Practice",
+			sourceLocale: locale,
+			content: read.pages,
+			selfCheckContents: ids("selfCheck").map((id) =>
+				selfCheckContentInput(id, readSelfCheckContent(read, id)),
+			),
+			writeDistractorsContents: ids("writeDistractors").map((id) =>
+				writeDistractorsContentInput(id, readWriteDistractorsContent(read, id)),
+			),
+		});
+		try {
+			slugs[locale] = artifact.manifest.pages[0].slug;
+			new AdmZip((await deployCourse(artifact, { format: "html" })).zip).extractAllTo(
+				join(directory, locale),
+			);
+		} finally {
+			await artifact.dispose();
+		}
+	}
+	const lms = readLesson("# Practice\n::: free-response Describe one risk.\n:::\n");
+	const artifact = await compileCourse({
+		id: "late-saved-answer-lms",
+		title: "Practice",
+		sourceLocale: "en",
+		content: lms.pages,
+	});
+	try {
+		slugs.lms = artifact.manifest.pages[0].slug;
+		new AdmZip((await deployCourse(artifact, { format: "scorm2004" })).zip).extractAllTo(
+			join(directory, "lms"),
+		);
+	} finally {
+		await artifact.dispose();
+	}
+	await writeFile(join(directory, "launch.html"), "<!doctype html><title>LMS</title>");
+	server = createServer(async (request, response) => {
+		const file = resolve(directory, `.${new URL(request.url ?? "/", "http://localhost").pathname}`);
+		if (!file.startsWith(directory + sep)) {
+			response.writeHead(403).end();
+			return;
+		}
+		try {
+			const body = await readFile(file);
+			response.setHeader(
+				"Content-Type",
+				file.endsWith(".js")
+					? "text/javascript"
+					: file.endsWith(".css")
+						? "text/css"
+						: "text/html; charset=utf-8",
+			);
+			response.end(body);
+		} catch {
+			response.writeHead(404).end();
+		}
+	});
+	await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+	url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+test.afterAll(async () => {
+	if (server) await new Promise<void>((done) => server.close(() => done()));
+	await rm(directory, { recursive: true, force: true });
+});
+
+const storedBlocks = (page: Page, holding: string) =>
+	page.evaluate(
+		(pattern) =>
+			Object.values({ ...localStorage })
+				.filter((value) => new RegExp(pattern).test(value))
+				.map((value) => {
+					const { blockState } = JSON.parse(value);
+					if (!blockState) throw new Error("Stored record without answers");
+					return JSON.stringify(blockState);
+				})
+				.sort(),
+		holding,
+	);
+const storedAnswers = (page: Page) => storedBlocks(page, `${saved}|${typed}`);
+
+for (const lang of ["en", "fr"] as const)
+	for (const [script, activity] of cases)
+		test.describe(`${lang} ${activity} ${script}`, () => {
+			let context: BrowserContext, page: Page, before: string[];
+			const root = () => page.locator(activity).first();
+			const answer = () => root().locator("textarea").first();
+			const notice = () => root().locator("[data-saved-answer]");
+			const open = async () => {
+				await page.goto(`${url}/${lang}/${slugs[lang]}.html`, { waitUntil: "commit" });
+				await answer().waitFor();
+			};
+			const live = () => page.locator("#praxity-live-region");
+			const typeAtTheEnd = async (text: string) => {
+				await answer().focus();
+				await page.keyboard.press("End");
+				await page.keyboard.type(text);
+			};
+			const hold = async () => {
+				let release!: () => void;
+				const held = new Promise<void>((done) => {
+					release = done;
+				});
+				await page.route(`**/${script}-*.js`, async (route) => {
+					await held;
+					await route.continue();
+				});
+				return release;
+			};
+			test.beforeEach(async ({ browser }) => {
+				context = await browser.newContext();
+				page = await context.newPage();
+				await open();
+				await expect(root().getByRole("button").first()).toBeVisible();
+				await answer().fill(saved);
+				await expect.poll(async () => (await storedAnswers(page)).length).toBe(1);
+				before = await storedAnswers(page);
+				expect(before[0]).toContain(saved);
+			});
+			test.afterEach(async () => {
+				await context.close();
+			});
+
+			test("a late script opens the box with the saved answer in it", async () => {
+				const release = await hold();
+				const hostIsLate = script === "privacy-support";
+				await open();
+				await expect(answer()).not.toBeEditable();
+				if (!hostIsLate) await expect(page.locator(".praxity-resume-prefix")).toBeAttached();
+				await typeAtTheEnd(typed);
+				await expect(answer()).not.toHaveValue(new RegExp(typed));
+				await expect(notice()).toHaveText(copy[lang].loading);
+				await expect(live()).toHaveText(copy[lang].loading);
+				await expect(answer()).toHaveAccessibleDescription(new RegExp(copy[lang].loading));
+				release();
+				await expect(answer()).toBeEditable();
+				await expect(answer()).toHaveValue(saved);
+				await expect(notice()).toHaveCount(0);
+				if (!hostIsLate) {
+					await expect(answer()).toBeFocused();
+					await expect(live()).toHaveText(copy[lang].ready);
+				}
+				expect(await storedAnswers(page)).toEqual(before);
+				await typeAtTheEnd("!");
+				await expect
+					.poll(async () => (await storedAnswers(page)).join())
+					.toContain("Sam wrote this!");
+			});
+
+			test("a script that hangs opens the box after 20 seconds, and changes nothing when it arrives", async () => {
+				const release = await hold();
+				await page.clock.install();
+				const asked = page.waitForRequest((request) => request.url().includes(script));
+				await open();
+				await asked;
+				await expect(answer()).not.toBeEditable();
+				await page.clock.fastForward(21_000);
+				await expect(notice()).toHaveText(copy[lang].unavailable);
+				await expect(live()).toHaveText(copy[lang].unavailable);
+				await answer().fill(typed);
+				const arrived = page.waitForResponse((response) => response.url().includes(script));
+				release();
+				await (await arrived).finished();
+				await page.waitForTimeout(500);
+				await typeAtTheEnd("!");
+				await expect(answer()).toHaveValue(`${typed}!`);
+				await expect(notice()).toHaveText(copy[lang].unavailable);
+				expect(await storedAnswers(page)).toEqual(before);
+				await page.unroute(`**/${script}-*.js`);
+				await open();
+				await expect(answer()).toBeEditable();
+				await expect(answer()).toHaveValue(saved);
+			});
+
+			if (lang === "en") {
+				test("typing before a late script keeps the stored answer", async () => {
+					const release = await hold();
+					await open();
+					await typeAtTheEnd(typed);
+					release();
+					await expect(root().getByRole("button").first()).toBeVisible();
+					await page.waitForTimeout(1_000);
+					expect(await storedAnswers(page)).toEqual(before);
+				});
+
+				test("Back shows the latest saved answer, not the older text the browser put back", async () => {
+					await page.goto(`${url}/${lang}/${slugs[lang]}.html?again`);
+					await expect(answer()).toHaveValue(saved);
+					await answer().fill(typed);
+					await expect
+						.poll(async () => (await storedAnswers(page)).join())
+						.not.toContain("Sam wrote this");
+					const latest = await storedAnswers(page);
+					await page.goBack();
+					await expect(answer()).toHaveValue(typed);
+					await expect(notice()).toHaveCount(0);
+					expect(await storedAnswers(page)).toEqual(latest);
+				});
+			}
+
+			test("a blocked script leaves the box open and the saved answer stored", async () => {
+				await page.route(`**/${script}-*.js`, (route) => route.abort("connectionfailed"));
+				await open();
+				await expect(notice()).toHaveText(copy[lang].unavailable);
+				await expect(answer()).toBeEditable();
+				await expect(answer()).toHaveAccessibleDescription(
+					new RegExp(copy[lang].unavailable.replaceAll(".", "\\.")),
+				);
+				await answer().fill(typed);
+				await expect(answer()).toHaveValue(typed);
+				await expect(notice()).toHaveText(copy[lang].unavailable);
+				expect(await storedAnswers(page)).toEqual(before);
+				await page.unroute(`**/${script}-*.js`);
+				await open();
+				await expect(answer()).toBeEditable();
+				await expect(answer()).toHaveValue(saved);
+				await expect(notice()).toHaveCount(0);
+			});
+		});
+
+test("en a first visit shows no saved-answer line and moves neither box", async ({ page }) => {
+	await page.addInitScript(() => {
+		const seen = { lines: 0, places: {} as Record<string, string[]> };
+		Object.assign(window, { seen });
+		const look = () => {
+			seen.lines += document.querySelectorAll("[data-saved-answer]").length;
+			for (const kind of ["data-self-check", "data-write-distractors"]) {
+				const root = document.querySelector(`[${kind}]`);
+				const answer = root?.querySelector("textarea");
+				if (!root || !answer || document.readyState === "loading") continue;
+				const box = answer.getBoundingClientRect();
+				const place = `${Math.round(box.top - root.getBoundingClientRect().top)} ${Math.round(box.height)}`;
+				seen.places[kind] ??= [];
+				const places = seen.places[kind];
+				if (places.at(-1) !== place) places.push(place);
+			}
+			requestAnimationFrame(look);
+		};
+		requestAnimationFrame(look);
+	});
+	await page.goto(`${url}/en/${slugs.en}.html`);
+	for (const kind of ["data-self-check", "data-write-distractors"])
+		await expect(page.locator(`[${kind}] textarea`).first()).toBeEditable();
+	await page.waitForTimeout(1_500);
+	const seen = await page.evaluate(
+		() => (window as unknown as { seen: { lines: number; places: Record<string, string[]> } }).seen,
+	);
+	expect(seen.lines).toBe(0);
+	expect(seen.places["data-self-check"]).toHaveLength(1);
+	expect(seen.places["data-write-distractors"]).toHaveLength(1);
+});
+
+for (const [index, privacy] of ["journal (private)", "ordinary"].entries())
+	for (const script of ["privacy-support", "island-assessment"])
+		test.describe(`${privacy} free response ${script}`, () => {
+			let context: BrowserContext, page: Page, before: string[];
+			const answer = () =>
+				page.locator('[data-island="assessment"]').nth(index).locator("textarea:visible").first();
+			const open = async () => {
+				await page.goto(`${url}/en/${slugs.en}.html`, { waitUntil: "commit" });
+				await answer().waitFor();
+			};
+			test.beforeEach(async ({ browser }) => {
+				context = await browser.newContext();
+				page = await context.newPage();
+				await open();
+				await answer().fill(saved);
+				await expect.poll(async () => (await storedAnswers(page)).length).toBe(1);
+				before = await storedAnswers(page);
+			});
+			test.afterEach(async () => {
+				await context.close();
+			});
+
+			test("a late script leaves the box closed until the saved answer is in it", async () => {
+				let release!: () => void;
+				const held = new Promise<void>((done) => {
+					release = done;
+				});
+				await page.route(`**/${script}-*.js`, async (route) => {
+					await held;
+					await route.continue();
+				});
+				await open();
+				await page.waitForTimeout(1500);
+				await expect(answer()).toBeDisabled();
+				release();
+				await expect(answer()).toBeEnabled();
+				expect(await answer().inputValue()).toBe(saved);
+				expect(await storedAnswers(page)).toEqual(before);
+			});
+
+			test("a blocked script leaves the saved answer stored", async () => {
+				await page.route(`**/${script}-*.js`, (route) => route.abort("connectionfailed"));
+				await open();
+				await page.waitForTimeout(1500);
+				if (script === "island-assessment") await expect(answer()).toBeDisabled();
+				else await expect(answer()).toHaveValue(saved);
+				expect(await storedAnswers(page)).toEqual(before);
+				await page.unroute(`**/${script}-*.js`);
+				await open();
+				await expect(answer()).toHaveValue(saved);
+			});
+		});
+
+test("en free response in its own window, with the LMS found late, keeps the stored answer", async ({
+	context,
+	page,
+}) => {
+	await page.goto(`${url}/launch.html`);
+	await page.evaluate(() => {
+		const values: Record<string, string> = { "cmi.entry": "resume" };
+		let lookedAt = 0;
+		const api = {
+			Initialize: () => "true",
+			Terminate: () => "true",
+			Commit: () => "true",
+			GetLastError: () => "0",
+			GetErrorString: () => "",
+			GetDiagnostic: () => "",
+			GetValue: (name: string) => values[name] ?? "",
+			SetValue: (name: string, value: string) => {
+				values[name] = value;
+				return "true";
+			},
+		};
+		Object.assign(window, { values, launch: () => (lookedAt = 0) });
+		Object.defineProperty(window, "API_1484_11", {
+			get() {
+				lookedAt ||= Date.now();
+				return Date.now() - lookedAt > 500 ? api : undefined;
+			},
+		});
+	});
+	const suspended = () =>
+		page.evaluate(
+			() =>
+				(window as unknown as { values: Record<string, string> }).values["cmi.suspend_data"] ?? "",
+		);
+	const launch = async () => {
+		const opened = context.waitForEvent("page");
+		await page.evaluate((target) => {
+			(window as unknown as { launch: () => void }).launch();
+			window.open(target);
+		}, `${url}/lms/${slugs.lms}.html`);
+		const popup = await opened;
+		return { popup, answer: popup.locator("textarea:visible").first() };
+	};
+	const first = await launch();
+	await first.popup.waitForTimeout(1500);
+	await first.answer.fill(saved);
+	await expect.poll(suspended).toContain(saved);
+	await first.popup.close();
+
+	const second = await launch();
+	await expect(second.answer).toBeEnabled();
+	await second.answer.press("End");
+	await second.popup.keyboard.type("!");
+	await second.popup.waitForTimeout(1500);
+	expect(await suspended()).toContain(saved);
+	await expect(second.answer).toHaveValue(`${saved}!`);
+});
+
+for (const script of ["privacy-support", "island-assessment"])
+	test(`private choice with a late ${script} opens with the saved choice`, async ({ page }) => {
+		const option = () => page.getByRole("radio", { name: "Carry on" });
+		const stored = () => storedBlocks(page, "assessmentType\\W+choice");
+		const address = `${url}/en/${slugs.en}.html`;
+		await page.goto(address);
+		await option().check();
+		await expect.poll(async () => (await stored()).length).toBe(1);
+		const before = await stored();
+		let release!: () => void;
+		const held = new Promise<void>((done) => {
+			release = done;
+		});
+		await page.route(`**/${script}-*.js`, async (route) => {
+			await held;
+			await route.continue();
+		});
+		await page.goto(address, { waitUntil: "commit" });
+		await option().waitFor();
+		await page.waitForTimeout(1500);
+		await expect(option()).toBeDisabled();
+		release();
+		await expect(option()).toBeEnabled();
+		await expect(option()).toBeChecked();
+		expect(await stored()).toEqual(before);
+	});

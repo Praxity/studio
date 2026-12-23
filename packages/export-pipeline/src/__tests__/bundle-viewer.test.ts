@@ -1587,7 +1587,7 @@ describe("computeViewerSourceHash", () => {
 				expect(
 					gzip,
 					`distractors ${classic ? "classic" : "ESM"} initial full island closure gzip bytes`,
-				).toBeLessThanOrEqual(23_040);
+				).toBeLessThanOrEqual(25_856);
 				for (const file of (result.manifest.writeDistractorsSupport ?? []).filter(
 					(file) => file.endsWith(".classic.js") === classic,
 				)) {
@@ -1904,7 +1904,7 @@ describe("computeViewerSourceHash", () => {
 							: (island === "island-assessment-group"
 									? 29.25
 									: island === "island-rating"
-										? 21.25
+										? 24.25
 										: island === "island-page-progress"
 											? 21
 											: 16) * 1024,

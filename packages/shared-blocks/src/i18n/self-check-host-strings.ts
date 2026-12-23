@@ -69,3 +69,22 @@ export const selfCheckActivationStrings = {
 export function getSelfCheckActivationStrings(locale: string) {
 	return selfCheckActivationStrings[resolveLocale(locale)];
 }
+
+export const savedAnswerStrings = {
+	en: {
+		loading: "Checking for a saved answer. You can write here in a moment.",
+		ready: "The answer box is ready.",
+		unavailable:
+			"If you answered this before, your answer may still be saved, but it can't be shown right now. What you type now will not be saved. Keep a copy, then reload this page to try again.",
+		unavailableDevice:
+			"An earlier answer may be saved on this device, but it can't be shown right now. What you type now will not be saved. Keep a copy, then reload this page to try again.",
+	},
+	fr: {
+		loading: "Recherche d’une réponse enregistrée. Vous pourrez écrire ici dans un instant.",
+		ready: "La zone de réponse est prête.",
+		unavailable:
+			"Si vous avez déjà répondu ici, votre réponse est peut-être encore enregistrée, mais elle ne peut pas être affichée pour le moment. Ce que vous saisissez maintenant ne sera pas enregistré. Gardez-en une copie, puis rechargez cette page pour réessayer.",
+		unavailableDevice:
+			"Une réponse précédente est peut-être enregistrée sur cet appareil, mais elle ne peut pas être affichée pour le moment. Ce que vous saisissez maintenant ne sera pas enregistré. Gardez-en une copie, puis rechargez cette page pour réessayer.",
+	},
+} as const;

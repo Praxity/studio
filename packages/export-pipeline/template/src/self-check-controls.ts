@@ -34,9 +34,12 @@ export function installSelfCheckControls(
 			...(saveNotice.textContent ? [saveNotice] : []),
 		],
 	) => {
+		const saved = root.querySelector<HTMLElement>("[data-saved-answer]");
 		answer.setAttribute(
 			"aria-describedby",
-			[...descriptions, ...(error.hidden ? [] : [error])].map((node) => node.id).join(" "),
+			[...descriptions, ...(saved ? [saved] : []), ...(error.hidden ? [] : [error])]
+				.map((node) => node.id)
+				.join(" "),
 		);
 	};
 	describeAnswer();
@@ -67,11 +70,16 @@ export function installSelfCheckControls(
 				? destination === "lms" && saved.destination === "device"
 					? ui.selfCheckSavedDevice
 					: ""
-				: saved?.status === "not-saved" || !runtime.provider
-					? destination === "lms"
-						? host.selfCheckNotSavedLms
-						: host.selfCheckNotSavedDevice
-					: "";
+				: destination !== "lms" &&
+						saved?.status === "not-saved" &&
+						"code" in saved &&
+						saved.code === "runtime-write-failed"
+					? ""
+					: saved?.status === "not-saved" || !runtime.provider
+						? destination === "lms"
+							? host.selfCheckNotSavedLms
+							: host.selfCheckNotSavedDevice
+						: "";
 		describeAnswer();
 	};
 	const clearError = () => {

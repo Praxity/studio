@@ -318,6 +318,13 @@ export function initializeCourseHost(
 				hostView.addEventListener("pagehide", () => (provider = null));
 				void (hostView.__praxityPrivacyReady?.then(publishReady) ?? publishReady());
 			}
+		} catch (error) {
+			const root = environment.doc.documentElement;
+			if (!owner && root.dataset.praxityLearnerState === "pending")
+				hostView.dispatchEvent(new hostView.CustomEvent("praxity:runtime-ready", { detail: page }));
+			root.dataset.praxityLearnerState = "failed";
+			hostView.dispatchEvent(new hostView.CustomEvent("praxity:host-failed"));
+			throw error;
 		} finally {
 			preparing = false;
 		}
@@ -333,6 +340,13 @@ export function initializeCourseHost(
 			run(runtime, owned);
 			return;
 		}
+		const root = environment.doc.documentElement;
+		root.dataset.praxityLearnerState = "pending";
+		hostView.addEventListener(
+			"praxity:runtime-ready",
+			() => delete root.dataset.praxityLearnerState,
+			{ once: true },
+		);
 		let attempts = 0;
 		const timer = hostView.setInterval(() => {
 			if (!owned()) return;
