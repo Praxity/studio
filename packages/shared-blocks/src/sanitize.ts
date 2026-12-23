@@ -202,7 +202,8 @@ const TOOLTIP_TRIGGER_RE =
 function addTooltipFallbacks(html: string): string {
 	return html.replace(TOOLTIP_TRIGGER_RE, (match, tag, attributes, definition, content) => {
 		if (String(content).includes("inline-tooltip-fallback")) return match;
-		const text = DOMPurify.sanitize(String(definition), TOOLTIP_TEXT_POLICY);
+		const markup = String(definition).replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+		const text = DOMPurify.sanitize(markup, TOOLTIP_TEXT_POLICY);
 		return `<${tag}${attributes}>${content}<span class="inline-tooltip-fallback"> (${text})</span></${tag}>`;
 	});
 }
