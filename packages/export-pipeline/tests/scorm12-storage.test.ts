@@ -69,7 +69,6 @@ describe("estimateScorm12Storage", () => {
 			atRisk: false,
 			estimatedLength: expected,
 			limit: 4096,
-			reportingSelfCheckCount: 0,
 		});
 	});
 
@@ -106,7 +105,6 @@ describe("estimateScorm12Storage", () => {
 			atRisk: false,
 			estimatedLength: 557,
 			limit: 4096,
-			reportingSelfCheckCount: 0,
 		});
 		const reported = (count: number) =>
 			estimateScorm12Storage({
@@ -116,10 +114,9 @@ describe("estimateScorm12Storage", () => {
 					data: { ...check.data, private: false },
 				})),
 			});
-		expect(reported(1)).toMatchObject({ atRisk: false, reportingSelfCheckCount: 1 });
+		expect(reported(1)).toMatchObject({ atRisk: false });
 		expect(reported(2)).toMatchObject({
 			atRisk: true,
-			reportingSelfCheckCount: 2,
 			largest: { kind: "selfChecks", count: 2 },
 		});
 	});
@@ -149,7 +146,6 @@ describe("estimateScorm12Storage", () => {
 			atRisk: false,
 			estimatedLength: 964,
 			limit: 4096,
-			reportingSelfCheckCount: 0,
 		});
 	});
 
@@ -253,10 +249,10 @@ it("names other questions as what fills the storage", () => {
 	});
 });
 
-it("counts a matching or sorting answer by what it saves, and each other question as 120", () => {
+it("counts a placed, ordered or rated answer by what it saves, and each other question as 120", () => {
 	const estimate = (response: Record<string, unknown>) =>
 		estimateScorm12Storage({ blocks: [question(0, response)] }).estimatedLength;
-	const other = estimate({ type: "sequence", items: [] });
+	const other = estimate({ type: "fillBlank", blanks: [] });
 	expect(other).toBe(estimateScorm12Storage({ blocks: [text("t")] }).estimatedLength + 120);
 	const pairs = (count: number) => ({
 		type: "matching",
@@ -274,6 +270,28 @@ it("counts a matching or sorting answer by what it saves, and each other questio
 	expect(
 		estimate({ type: "categorize", categories: [{ id: "hot", items: ["Fire", "Steam"] }] }),
 	).toBeGreaterThan(other);
+	const ids = (count: number) =>
+		Array.from({ length: count }, (_, index) => ({ id: `item-${index}` }));
+	const ordering = (count: number) => estimate({ type: "sequence", items: ids(count) });
+	expect(ordering(8) - ordering(2)).toBe(6 * ',\\"item-0\\"'.length);
+	const grid = (count: number) =>
+		estimate({ type: "matrix", statements: ids(count), scalePoints: [{ value: 1, label: "Low" }] });
+	expect(grid(8) - grid(2)).toBe(6 * ',\\"item-0\\":[1]'.length);
+});
+
+it("warns when the answers to ordering questions fill the storage", () => {
+	const hash = (seed: string) => createHash("sha256").update(seed).digest("hex").slice(0, 32);
+	const pages = Array.from({ length: 15 }, (_, index) => [pageBreak(index), text(`t-${index}`)]);
+	const ordering = Array.from({ length: 20 }, (_, index) =>
+		question(index, {
+			type: "sequence",
+			items: Array.from({ length: 6 }, (_, item) => ({ id: hash(`${index}-${item}`) })),
+		}),
+	);
+	expect(estimateScorm12Storage({ blocks: [...pages.flat(), ...ordering] })).toMatchObject({
+		atRisk: true,
+		largest: { kind: "questions", count: 20 },
+	});
 });
 
 it("counts the record of each rule that counts once", () => {
@@ -291,6 +309,22 @@ it("counts the record of each rule that counts once", () => {
 	expect(scorm12SavedIds([counting, showing], [])).toEqual({ countedRuleKeys: ["0123456789ab"] });
 	expect(estimateScorm12Storage({ blocks: [counting] }).estimatedLength).toBeGreaterThan(
 		estimateScorm12Storage({ blocks: [showing] }).estimatedLength,
+	);
+});
+
+it("counts number and true or false variables, but not text ones", () => {
+	const variable = (variableName: string, dataType: string): PraxityBlock => ({
+		id: variableName,
+		type: "variable",
+		data: { variableName, dataType },
+	});
+	const blocks = [variable("points", "number"), variable("ready", "boolean")];
+	const note = variable("note", "text");
+	expect(scorm12SavedIds([...blocks, note, blocks[0]], [])).toEqual({
+		boundedVariableNames: ["points", "ready"],
+	});
+	expect(estimateScorm12Storage({ blocks }).estimatedLength).toBeGreaterThan(
+		estimateScorm12Storage({ blocks: [note] }).estimatedLength,
 	);
 });
 

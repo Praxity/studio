@@ -288,10 +288,10 @@
 		"accessibilityWarning": "Attention : exportation effectuée malgré {count, plural, one {# problème critique} other {# problèmes critiques}} d’accessibilité.",
 		"storageWarning": "Attention : la progression d’une personne qui termine ce cours pourrait occuper environ {length} caractères en SCORM 1.2, même compressée. SCORM 1.2 en permet {limit}. {advice} Une fois l’espace rempli, les longues réponses pourraient ne plus être enregistrées. Exportez en SCORM 2004 si votre système de gestion de l’apprentissage le prend en charge.",
 		"storage": {
-			"pages": "Cet espace sert surtout à noter lesquelles des {count} pages ont été visitées.",
-			"writtenAnswers": "Cet espace sert surtout à conserver les réponses à {count, plural, one {# question à réponse écrite} other {# questions à réponse écrite}}.",
-			"selfChecks": "Cet espace sert surtout à conserver les réponses à {count, plural, one {# autoévaluation} other {# autoévaluations}}. Vous pouvez choisir le stockage sur l’appareil uniquement pour les réponses d’autoévaluation.",
-			"questions": "Cet espace sert surtout à conserver les résultats et les réponses de {count, plural, one {# question} other {# questions}}."
+			"pages": "La plus grande part de cet espace sert à noter lesquelles des {count} pages ont été visitées.",
+			"writtenAnswers": "La plus grande part de cet espace sert à conserver les réponses à {count, plural, one {# question à réponse écrite} other {# questions à réponse écrite}}.",
+			"selfChecks": "La plus grande part de cet espace sert à conserver les réponses à {count, plural, one {# autoévaluation} other {# autoévaluations}}. Vous pouvez choisir le stockage sur l’appareil uniquement pour les réponses d’autoévaluation.",
+			"questions": "La plus grande part de cet espace sert à conserver les résultats et les réponses de {count, plural, one {# question} other {# questions}}."
 		},
 		"notDirectory": "Ce chemin ne désigne pas un dossier",
 		"outputDirectory": "Le chemin de sortie désigne un dossier"

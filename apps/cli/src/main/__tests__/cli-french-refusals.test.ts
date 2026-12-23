@@ -186,12 +186,13 @@ it("localizes help without losing command syntax", async () => {
 	expect(result.stdout).toContain("studio démarre un serveur local");
 });
 const storageAdvice: Record<string, string> = {
-	pages: "Cet espace sert surtout à noter lesquelles des 2 pages ont été visitées.",
+	pages: "La plus grande part de cet espace sert à noter lesquelles des 2 pages ont été visitées.",
 	writtenAnswers:
-		"Cet espace sert surtout à conserver les réponses à 2 questions à réponse écrite.",
+		"La plus grande part de cet espace sert à conserver les réponses à 2 questions à réponse écrite.",
 	selfChecks:
-		"Cet espace sert surtout à conserver les réponses à 2 autoévaluations. Vous pouvez choisir le stockage sur l’appareil uniquement pour les réponses d’autoévaluation.",
-	questions: "Cet espace sert surtout à conserver les résultats et les réponses de 2 questions.",
+		"La plus grande part de cet espace sert à conserver les réponses à 2 autoévaluations. Vous pouvez choisir le stockage sur l’appareil uniquement pour les réponses d’autoévaluation.",
+	questions:
+		"La plus grande part de cet espace sert à conserver les résultats et les réponses de 2 questions.",
 };
 it.each(["output", "write", "accessibility", "warning", ...Object.keys(storageAdvice)])(
 	"localizes export advice: %s",
@@ -209,7 +210,6 @@ it.each(["output", "write", "accessibility", "warning", ...Object.keys(storageAd
 							atRisk: true,
 							estimatedLength: 5000,
 							limit: 4096,
-							reportingSelfCheckCount: 0,
 							largest: { kind, count: 2 },
 						},
 					}

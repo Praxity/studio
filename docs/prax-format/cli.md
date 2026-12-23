@@ -931,10 +931,10 @@ and `limit`. SCORM 1.2 gives a course 4,096 characters to save learner progress.
 Progress is saved as plain text while it fits and losslessly compressed after that.
 The estimate measures a learner who completes the whole course: every page, an answer
 of about 100 words for each open-text question, a full-length answer for each reported
-self-check, the real answers of matching and sorting questions, saved choices, 120
-characters for each other question, and room for other saved state. `estimatedLength`
-is the compressed size when plain text would not fit.
-When `atRisk` is `true`, `largest` names what takes the most room, with its `count`:
+self-check, the real answers of matching, sorting and ordering questions and rating
+grids, saved choices, 120 characters for each other question, and room for other saved
+state. `estimatedLength` is the compressed size when plain text would not fit.
+When `atRisk` is `true`, `largest` names the largest share, with its `count`:
 `pages`, `writtenAnswers`, `selfChecks` or `questions`. The CLI prints the same as a
 warning to stderr and still exits with status 0. Learners in such a course may find that
 long answers stop saving, so export SCORM 2004 when the LMS supports it. Written answers leave room for

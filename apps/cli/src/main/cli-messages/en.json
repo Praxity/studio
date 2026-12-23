@@ -288,10 +288,10 @@
 		"accessibilityWarning": "Warning: exported with {count} critical accessibility issue(s).",
 		"storageWarning": "Warning: a learner who completes this course may need about {length} characters of SCORM 1.2 progress storage, even compressed. SCORM 1.2 allows {limit}. {advice} When the storage is full, long answers may no longer save. Export to SCORM 2004 if your LMS supports it.",
 		"storage": {
-			"pages": "Most of it records which of the {count} pages a learner has visited.",
-			"writtenAnswers": "Most of it holds the learner's answers to {count, plural, one {# written question} other {# written questions}}.",
-			"selfChecks": "Most of it holds the learner's answers to {count, plural, one {# self-check} other {# self-checks}}. You can store self-check answers on the learner's device only.",
-			"questions": "Most of it holds the learner's results and answers for {count, plural, one {# question} other {# questions}}."
+			"pages": "The largest share of that storage records which of the {count} pages a learner has visited.",
+			"writtenAnswers": "The largest share of that storage holds the learner's answers to {count, plural, one {# written question} other {# written questions}}.",
+			"selfChecks": "The largest share of that storage holds the learner's answers to {count, plural, one {# self-check} other {# self-checks}}. You can store self-check answers on the learner's device only.",
+			"questions": "The largest share of that storage holds the learner's results and answers for {count, plural, one {# question} other {# questions}}."
 		},
 		"notDirectory": "Not a directory",
 		"outputDirectory": "Output path is a directory"

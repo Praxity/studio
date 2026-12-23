@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { expect, it, vi } from "vitest";
+import { VariableStore } from "../../shared-blocks/src/logic/variable-store";
 import { parseScorm12SuspendData } from "../src/scorm/scorm12-suspend-data";
 import { fullStore, noise } from "./fixtures/full-save";
 import {
@@ -255,6 +256,75 @@ it("keeps room for the record of every rule that counts once", () => {
 	const r = Object.fromEntries(countedRuleKeys.map((key) => [key, 1]));
 	expect(page.runtime.setSuspendData(JSON.stringify({ ...saved, r }))).toBe(true);
 	for (const id of ids) open(id).leave();
+	expect(values["cmi.core.lesson_status"]).toBe("completed");
+});
+
+it("adds the points of every rule after a written answer fills the storage", () => {
+	const ids = pageIds(60);
+	const questions = numbered(8, (id) => match(id, 4));
+	const names = Array.from({ length: 12 }, (_, index) => `points for topic ${index}`);
+	const countedRuleKeys = names.map((name) => uuid(name).slice(-12));
+	const { open, values } = launch(ids, {
+		...requiring(questions),
+		countedRuleKeys,
+		boundedVariableNames: names,
+	});
+	const store = (page: ReturnType<typeof open>) =>
+		new VariableStore(
+			names.map((name) => ({ name, dataType: "number" })),
+			page.runtime,
+		);
+	open(ids[0]).type(uuid("open"), written, noise);
+	for (const [index, id] of ids.entries()) {
+		const page = open(id);
+		if (names[index]) {
+			const variables = store(page);
+			variables.counted[countedRuleKeys[index]] = 1;
+			expect(variables.set(names[index], 100 + index)).toBe(true);
+			expect(variables.set(names[0], 1000 + index)).toBe(true);
+		}
+		if (questions[index]) page.submit(questions[index]);
+		page.leave();
+	}
+	const kept = store(open(ids[0]));
+	expect(names.map((name) => kept.get(name))).toEqual([
+		1011, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111,
+	]);
+	expect(rows(values)).toHaveLength(8);
+	expect(values["cmi.core.lesson_status"]).toBe("completed");
+});
+
+it("keeps room for pages and results when a text variable grows", () => {
+	const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+	const ids = pageIds(60);
+	const questions = numbered(8, (id) => match(id, 4));
+	const { open, values } = launch(ids, {
+		...requiring(questions),
+		boundedVariableNames: ["points"],
+	});
+	const store = (page: ReturnType<typeof open>) =>
+		new VariableStore(
+			[
+				{ name: "note", dataType: "text" },
+				{ name: "points", dataType: "number" },
+			],
+			page.runtime,
+		);
+	const first = open(ids[0]);
+	let length = 0;
+	for (let step = 4096; step >= 1; step /= 2)
+		if (store(first).set("note", noise.slice(0, length + step))) length += step;
+	expect(length).toBeGreaterThan(100);
+	expect(warn).toHaveBeenCalled();
+	expect(store(first).set("points", 5)).toBe(true);
+	for (const [index, id] of ids.entries()) {
+		const page = open(id);
+		if (questions[index]) page.submit(questions[index]);
+		page.leave();
+	}
+	const kept = store(open(ids[0]));
+	expect([kept.get("note"), kept.get("points")]).toEqual([noise.slice(0, length), 5]);
+	expect(rows(values)).toHaveLength(8);
 	expect(values["cmi.core.lesson_status"]).toBe("completed");
 });
 

@@ -444,6 +444,7 @@ export interface Scorm12CourseRecords {
 	deckGateIds?: string[];
 	requiredResultIds?: string[];
 	countedRuleKeys?: string[];
+	boundedVariableNames?: string[];
 }
 
 export function scorm12SavedLength(
@@ -461,14 +462,22 @@ const COURSE_ROOM = 192;
 const PLAIN_RESULT_ROOM = 800;
 export const RESULT_ROOM = 120;
 
+function reserveRecord(names: string[], saved: Record<string, unknown> = {}) {
+	const kept = Object.entries(saved).filter(
+		([name, value]) => typeof value === "string" || !names.includes(name),
+	);
+	return { ...Object.fromEntries(names.map((name) => [name, 1])), ...Object.fromEntries(kept) };
+}
+
 export function scorm12CourseRoom({
 	pageIdMap,
 	deckGateIds,
 	requiredResultIds = [],
 	countedRuleKeys = [],
+	boundedVariableNames = [],
 }: Scorm12CourseRecords): (next: Scorm12SuspendData, stored: () => Scorm12SuspendData) => void {
 	const size = (data: Scorm12SuspendData, required: string[]) => {
-		const custom = JSON.parse(data.custom || "{}");
+		const { deck, r, v, ...custom } = JSON.parse(data.custom || "{}");
 		const drafts = Object.entries<{ checked?: boolean; submitted?: unknown } | null>(
 			custom.blockState ?? {},
 		).flatMap(([id, state]) => (state?.checked === false || state?.submitted === null ? [id] : []));
@@ -479,10 +488,9 @@ export function scorm12CourseRoom({
 			visitedPages: [...new Set([...data.visitedPages, ...Object.keys(pageIdMap)])],
 			custom: JSON.stringify({
 				...custom,
-				...(deckGateIds && { deck: { released: deckGateIds } }),
-				...(countedRuleKeys.length && {
-					r: { ...Object.fromEntries(countedRuleKeys.map((key) => [key, 1])), ...custom.r },
-				}),
+				deck: deckGateIds ? { released: deckGateIds } : deck,
+				r: reserveRecord(countedRuleKeys, r),
+				v: reserveRecord(boundedVariableNames, v),
 			}),
 		};
 		return scorm12SavedLength(

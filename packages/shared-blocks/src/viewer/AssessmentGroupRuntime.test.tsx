@@ -163,6 +163,37 @@ it("saves one journal answer and restores it before the required plan is answere
 	delete window.__praxityBlockState;
 });
 
+it.each([
+	["not-saved", false],
+	["saved", true],
+] as const)(
+	"says the group's responses are saved only when no member was refused (%s)",
+	async (status, announced) => {
+		const values = new Map<string, unknown>();
+		const refused = (id: string) => id === "plan" && status === "not-saved";
+		window.__praxityBlockState = {
+			get: (id) => values.get(id) as never,
+			set: (id, value) => {
+				if (!refused(id)) values.set(id, value);
+			},
+			stageSubmission: (_, write) => write(),
+			getSaveResult: (id) =>
+				refused(id)
+					? { status: "not-saved", code: "runtime-write-failed" }
+					: { status: "saved", destination: "lms" },
+		};
+		render(<JournalHarness />);
+		for (const name of status === "saved" ? [/reflection/i] : [/reflection/i, /plan/i])
+			fireEvent.change(screen.getByRole("textbox", { name }), { target: { value: "My response" } });
+		fireEvent.click(await screen.findByRole("button", { name: "Check all" }));
+		await waitFor(() => expect(values.get("journal")).toMatchObject({ completed: false }));
+		const group = document.querySelector("[data-assessment-group-status]");
+		if (announced) await waitFor(() => expect(group).toHaveTextContent("Responses saved"));
+		else expect(group).not.toHaveTextContent("Responses saved");
+		delete window.__praxityBlockState;
+	},
+);
+
 function Harness({
 	onlyOpen = false,
 	rerenderOnSubmit = false,

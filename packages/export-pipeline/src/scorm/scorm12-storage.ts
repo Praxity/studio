@@ -37,7 +37,6 @@ export interface Scorm12StorageEstimate {
 	atRisk: boolean;
 	estimatedLength: number;
 	limit: number;
-	reportingSelfCheckCount: number;
 	largest?: { kind: StorageUse; count: number };
 }
 
@@ -45,6 +44,31 @@ interface SavedRecord {
 	kind: StorageUse;
 	row: InteractionRecord;
 	state?: object;
+}
+
+function fullAnswer(response: AssessmentBlockData["response"] | undefined): unknown {
+	switch (response?.type) {
+		case "matching":
+			return Object.fromEntries(response.pairs.map(({ id, correctMatch }) => [id, correctMatch]));
+		case "categorize":
+			return Object.fromEntries(
+				categorizeItems(response.categories).map(({ key, correctCategoryId }) => [
+					key,
+					correctCategoryId,
+				]),
+			);
+		case "sequence":
+			return response.items.map(({ id }) => id);
+		case "matrix":
+			return Object.fromEntries(
+				response.statements.map(({ id, correctValues }) => [
+					id,
+					correctValues?.length
+						? correctValues
+						: response.scalePoints.slice(0, 1).map(({ value }) => value),
+				]),
+			);
+	}
 }
 
 function savedQuestion(
@@ -66,23 +90,8 @@ function savedQuestion(
 	});
 	if (assessmentType === "textResponse")
 		return { state: saved(sampleText(ESTIMATED_WRITTEN_LENGTH, seed), false) };
-	if (response?.type === "matching")
-		return {
-			state: saved(
-				Object.fromEntries(response.pairs.map(({ id, correctMatch }) => [id, correctMatch])),
-			),
-		};
-	if (response?.type === "categorize")
-		return {
-			state: saved(
-				Object.fromEntries(
-					categorizeItems(response.categories).map(({ key, correctCategoryId }) => [
-						key,
-						correctCategoryId,
-					]),
-				),
-			),
-		};
+	const placed = fullAnswer(response);
+	if (placed) return { state: saved(placed) };
 	if (assessmentType !== "choice" || response?.type !== "choice") return {};
 	const correct = response.options.filter(({ isCorrect }) => isCorrect).map(({ id }) => id);
 	const answer = correct.length ? correct : response.options.slice(0, 1).map(({ id }) => id);
@@ -113,7 +122,8 @@ function savedSelfCheck(block: PraxityBlock, seed: number) {
 export function estimateScorm12Storage(course: { blocks: PraxityBlock[] }): Scorm12StorageEstimate {
 	const pages = splitBlocksIntoPages(course.blocks, "").map(({ id }) => id);
 	const policy = compileBlockStatePolicy(course.blocks);
-	const { countedRuleKeys = [] } = scorm12SavedIds(course.blocks, []);
+	const { countedRuleKeys = [], boundedVariableNames = [] } = scorm12SavedIds(course.blocks, []);
+	const ones = (names: string[]) => Object.fromEntries(names.map((name) => [name, 1]));
 	const saved = flattenLogicBlocks(course.blocks).flatMap((block, index): SavedRecord[] => {
 		const row = { id: block.id, response: "", timestamp: ESTIMATED_TIMESTAMP };
 		if (block.type === "selfCheck" && policy[block.id] === "lms")
@@ -139,13 +149,12 @@ export function estimateScorm12Storage(course: { blocks: PraxityBlock[] }): Scor
 		const attempt: Scorm12SuspendData = {
 			visitedPages: without === "pages" ? [] : pages,
 			interactions: measured.map(({ row }) => row),
-			...(states.length || countedRuleKeys.length
+			...(states.length || countedRuleKeys.length || boundedVariableNames.length
 				? {
 						custom: JSON.stringify({
 							...(states.length ? { blockState: Object.fromEntries(states) } : {}),
-							...(countedRuleKeys.length
-								? { r: Object.fromEntries(countedRuleKeys.map((key) => [key, 1])) }
-								: {}),
+							...(countedRuleKeys.length ? { r: ones(countedRuleKeys) } : {}),
+							...(boundedVariableNames.length ? { v: ones(boundedVariableNames) } : {}),
 						}),
 					}
 				: {}),
@@ -175,7 +184,6 @@ export function estimateScorm12Storage(course: { blocks: PraxityBlock[] }): Scor
 		atRisk,
 		estimatedLength,
 		limit: SCORM12_SUSPEND_DATA_LIMIT,
-		reportingSelfCheckCount: counts.selfChecks,
 		...(largest ? { largest: { kind: largest.kind, count: largest.count } } : {}),
 	};
 }
@@ -183,17 +191,21 @@ export function estimateScorm12Storage(course: { blocks: PraxityBlock[] }): Scor
 export function scorm12SavedIds(
 	blocks: PraxityBlock[],
 	requiredIds: string[],
-): Pick<Scorm12CourseRecords, "requiredResultIds" | "countedRuleKeys"> {
+): Omit<Scorm12CourseRecords, "pageIdMap" | "deckGateIds"> {
 	const required = new Set(requiredIds);
 	const countedRuleKeys: string[] = [];
+	const boundedVariableNames = new Set<string>();
 	for (const { id, type, data } of flattenLogicBlocks(blocks)) {
 		if (type === "assessmentGroup" && required.has(id) && data.mode !== "oneOf")
 			for (const member of data.memberBlockIds as string[]) required.add(member);
 		if (type === "logic" && isCountingRule((data.actions ?? []) as LogicAction[]))
 			countedRuleKeys.push(countedRuleKey(id));
+		if (type === "variable" && data.dataType !== "text")
+			boundedVariableNames.add(String(data.variableName));
 	}
 	return {
 		...(required.size ? { requiredResultIds: [...required] } : {}),
 		...(countedRuleKeys.length ? { countedRuleKeys } : {}),
+		...(boundedVariableNames.size ? { boundedVariableNames: [...boundedVariableNames] } : {}),
 	};
 }

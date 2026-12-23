@@ -162,14 +162,26 @@ describe("Praxity CLI", () => {
 	});
 
 	it.each([
-		["pages", 250, "Most of it records which of the 250 pages a learner has visited."],
-		["writtenAnswers", 1, "Most of it holds the learner's answers to 1 written question."],
+		[
+			"pages",
+			250,
+			"The largest share of that storage records which of the 250 pages a learner has visited.",
+		],
+		[
+			"writtenAnswers",
+			1,
+			"The largest share of that storage holds the learner's answers to 1 written question.",
+		],
 		[
 			"selfChecks",
 			2,
-			"Most of it holds the learner's answers to 2 self-checks. You can store self-check answers on the learner's device only.",
+			"The largest share of that storage holds the learner's answers to 2 self-checks. You can store self-check answers on the learner's device only.",
 		],
-		["questions", 40, "Most of it holds the learner's results and answers for 40 questions."],
+		[
+			"questions",
+			40,
+			"The largest share of that storage holds the learner's results and answers for 40 questions.",
+		],
 	])("warns that %s can fill SCORM 1.2 progress storage", async (kind, count, advice) => {
 		const root = await mkdtemp(path.join(os.tmpdir(), "praxity-cli-"));
 		tempDirs.push(root);
@@ -179,7 +191,6 @@ describe("Praxity CLI", () => {
 			atRisk: true,
 			estimatedLength: 11548,
 			limit: 4096,
-			reportingSelfCheckCount: kind === "selfChecks" ? count : 0,
 			largest: { kind, count },
 		};
 		mocks.exportProject.mockResolvedValue({
@@ -214,7 +225,6 @@ describe("Praxity CLI", () => {
 				atRisk: false,
 				estimatedLength: 700,
 				limit: 4096,
-				reportingSelfCheckCount: 0,
 			},
 		});
 		const fits = await runPraxityCli(

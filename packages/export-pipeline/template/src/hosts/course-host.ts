@@ -51,6 +51,7 @@ export interface CourseHostConfig extends Partial<AdmittedChoiceStateFacts> {
 	scoredAssessmentIds?: string[];
 	requiredResultIds?: string[];
 	countedRuleKeys?: string[];
+	boundedVariableNames?: string[];
 	pageRole: "content" | "glossary" | "resources";
 	strings: Record<string, string>;
 	blockStatePolicy?: Record<string, "device" | "lms">;

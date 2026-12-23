@@ -73,6 +73,9 @@ export function decodeCoreCourseConfig(
 			? { requiredResultIds: value.requiredResultIds }
 			: {}),
 		...(isStringArray(value.countedRuleKeys) ? { countedRuleKeys: value.countedRuleKeys } : {}),
+		...(isStringArray(value.boundedVariableNames)
+			? { boundedVariableNames: value.boundedVariableNames }
+			: {}),
 		pageRole,
 		strings: value.strings,
 	};
