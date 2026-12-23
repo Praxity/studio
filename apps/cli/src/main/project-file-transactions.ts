@@ -946,7 +946,6 @@ export interface ProjectFileChange {
 	content: string | Uint8Array | null;
 	expectedContent?: string | Uint8Array | null;
 	head?: boolean;
-	conflictMessage?: string;
 }
 
 export interface ProjectFilePlanOptions {
@@ -1369,7 +1368,6 @@ async function installFile(
 	temporary: string,
 	assertOwnership: () => void,
 	expectedHash: string | null,
-	conflictMessage?: string,
 	rollbackChecksum?: string,
 	forwardSource?: string,
 	checksum?: string,
@@ -1399,10 +1397,7 @@ async function installFile(
 		if (byteHash(await currentBytes(root, target)) !== expectedHash) {
 			if (expectedHash === null)
 				throw new ProjectTargetConflictError(file.path, "File already exists", "EEXIST");
-			throw new ProjectTargetConflictError(
-				file.path,
-				conflictMessage ?? "File changed on disk since it was opened",
-			);
+			throw new ProjectTargetConflictError(file.path, "File changed on disk since it was opened");
 		}
 		assertOwnership();
 		if (rollbackChecksum) await publishMarker(root, `${capture}.intent`, rollbackChecksum);
@@ -1416,7 +1411,7 @@ async function installFile(
 					await restoreCapture(root, capture, to);
 					throw new ProjectTargetConflictError(
 						file.path,
-						conflictMessage ?? "Project recovery conflict: captured outside edit",
+						"Project recovery conflict: captured outside edit",
 					);
 				}
 				if (rollbackChecksum) await publishMarker(root, `${capture}.displaced`, rollbackChecksum);
@@ -1681,7 +1676,6 @@ async function recoverProjectFileJournal(root: string, assertOwnership: () => vo
 					join(stage, `rollback-${index}`),
 					assertOwnership,
 					file.toHash,
-					undefined,
 					journal.checksum,
 					undefined,
 					journal.checksum,
@@ -1798,9 +1792,7 @@ export async function applyProjectFilePlan(
 		targets.add(key);
 		const from = await currentBytes(root, target);
 		if (change.expectedContent !== undefined && encode(change.expectedContent) !== encode(from))
-			throw new ProjectFileConflictError(
-				change.conflictMessage ?? "File changed on disk since it was opened",
-			);
+			throw new ProjectFileConflictError("File changed on disk since it was opened");
 		if (from !== null) await access(target, constants.W_OK);
 		const mode = from === null ? 0o666 & ~process.umask() : (await lstat(target)).mode & 0o7777;
 		const to = change.content === null ? null : Buffer.from(change.content);
@@ -1875,13 +1867,11 @@ export async function applyProjectFilePlan(
 				await options.onStep?.({ kind: "staged", index: offset + item });
 		}
 		await publishMarker(root, join(stage, "ready"), journal.checksum);
-		for (const [index, file] of files.entries()) {
+		for (const file of files) {
 			if (byteHash(await currentBytes(root, join(root, file.path))) !== file.fromHash) {
 				if (file.from === null)
 					throw Object.assign(new Error("File already exists"), { code: "EEXIST" });
-				throw new ProjectFileConflictError(
-					changes[index].conflictMessage ?? "File changed on disk since it was opened",
-				);
+				throw new ProjectFileConflictError("File changed on disk since it was opened");
 			}
 		}
 		const order = files
@@ -1901,7 +1891,6 @@ export async function applyProjectFilePlan(
 				join(stage, `install-${index}`),
 				() => assertProjectFileTransactionOwnership(root),
 				file.fromHash,
-				changes[index].conflictMessage,
 				undefined,
 				stagedPath(root, plan, index),
 				journal.checksum,
@@ -1958,7 +1947,6 @@ export async function applyProjectFilePlan(
 						join(stage, `rollback-${index}`),
 						() => assertProjectFileTransactionOwnership(root),
 						file.toHash,
-						undefined,
 						journal.checksum,
 						undefined,
 						journal.checksum,

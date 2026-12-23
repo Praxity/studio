@@ -47,7 +47,6 @@ const io = vi.hoisted(() => ({
 	allSnapshotChangeTime: false,
 	fineChangeTimeAdvance: 0n,
 	betweenReads: undefined as (() => Promise<void>) | undefined,
-	sourceRead: undefined as (() => Promise<void>) | undefined,
 }));
 vi.mock("node:fs/promises", async (importOriginal) => {
 	const fs = await importOriginal<typeof import("node:fs/promises")>();
@@ -57,11 +56,6 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 			const path = String(args[0]).replaceAll("\\", "/");
 			if (io.root && path === `${io.root}/.praxity/identity/course.json`) {
 				if (++io.courseReads === 2) await io.betweenReads?.();
-			}
-			if (io.root && path === `${io.root}/lesson.prax` && io.sourceRead) {
-				const hook = io.sourceRead;
-				io.sourceRead = undefined;
-				await hook();
 			}
 			const handle = await fs.open(...args);
 			const changeTime =
@@ -129,7 +123,6 @@ afterEach(async () => {
 		allSnapshotChangeTime: false,
 		fineChangeTimeAdvance: 0n,
 		betweenReads: undefined,
-		sourceRead: undefined,
 	});
 	vi.restoreAllMocks();
 	for (const [root, id] of paragraphIds) {

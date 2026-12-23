@@ -550,7 +550,6 @@ Sharing failures retain bounded retries and expected-byte checks.
 The target is absent between capture and installation. Studio's authored-file readers,
 including file discovery, watcher reads, metadata baselines and asset opens,
 must hold the course admission through their path checks and reads.
-The lesson writer also checks the old editor's required save baseline under that lock.
 Outside readers can still observe the capture gap. Replacing
 the target with a rename after capture would overwrite a concurrent outside creation.
 
