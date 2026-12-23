@@ -880,9 +880,9 @@ for (const [project, relativeFile, name] of [
 		"preserves both refusal and cleanup errors without acknowledging a failed stage",
 	],
 	[
-		"editor-core",
-		"packages/editor-core/src/__tests__/parse-debounce.test.tsx",
-		"PraxityEditor parse debouncing > parses immediately on initial load",
+		"shared-blocks",
+		"packages/shared-blocks/tests/required-indicator.test.tsx",
+		"RequiredIndicator > has an aria-hidden plain asterisk marker",
 	],
 	[
 		"desktop",
@@ -892,7 +892,10 @@ for (const [project, relativeFile, name] of [
 ]) {
 	test(`real workspace reporter confirms ${relativeFile} with intact mocks`, () => {
 		const file = resolve(root, relativeFile);
-		const projectRoot = resolve(root, project === "desktop" ? "apps/cli" : "packages/editor-core");
+		const projectRoot = resolve(
+			root,
+			project === "desktop" ? "apps/cli" : "packages/shared-blocks",
+		);
 		const pendingDir = mkdtempSync(resolve(tmpdir(), "slow-workspace-"));
 		const pendingFile = resolve(pendingDir, "pending.json");
 		try {

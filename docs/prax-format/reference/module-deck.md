@@ -188,30 +188,12 @@ this policy does not change the authored grammar or saved-state schema.
 
 ## Studio presentation metadata
 
-This section describes the Design panel kept in editor-core. No current Studio app opens it:
-`praxity studio` opens the Read preview. To set these values, edit `moduleDeck` and `design` in
-`course.yaml`.
+To choose Pages or Guided slides, set `moduleDeck` in `course.yaml`. Set the options below under
+`design.deck` in `course.yaml`, or in one lesson's frontmatter to override the course for that lesson.
 
-Studio's Design panel places Presentation above Theme. Course format offers Pages
-and Guided slides and saves the choice as `moduleDeck` in `course.yaml`.
-Edit settings for selects Course defaults or This module. Course defaults save
-under `design` in `course.yaml`; This module writes lesson-level overrides.
-Existing module overrides take precedence over course defaults.
-Changing format applies its presentation defaults at course level and preserves
-module overrides. Changing an option retains the format name with a Modified
-indicator. Reset defaults restores the selected scope's presentation defaults
-without changing its theme, assessment gates, or narration follow/auto-advance
-preferences.
-
-Selecting Guided slides opens the transcript initially on wide layouts, includes links to other
-modules, and shows the course/module header. The Include links to other modules switch maps to
-`deck.outlineDetail`. Selecting Pages writes `navArchetype: steps` (one page per step),
-opens the course outline initially and shows the header; Show page sections enables
-`navFloatingToc` for long pages. A Pages course with any other archetype shows the
-Modified indicator, and Reset defaults sets it back to `steps`. Pages
-always retains links to other modules. Turning off Show outline sidebar when module starts
-keeps an outline menu available. Glossary page is also in Presentation. Previously authored navigation values remain
-readable, but the panel offers only these two presentation families.
+`deck.outlineDetail` controls whether Guided slides include links to other modules. In a Pages
+course, `navArchetype: steps` gives one page per step, and `navFloatingToc` adds page sections for
+long pages. Pages always keep links to other modules.
 
 Studio-specific YAML options and authoring steps are documented in
 [Studio Help: Edit YAML settings](https://praxity.io/en/help/studio/yaml-settings).

@@ -14,7 +14,7 @@ Praxity Studio hosts grammar 4 projects through the standalone CLI and local Rea
 
 - `apps/cli/` owns the standalone CLI, Read preview server, filesystem access, preview services and export commands.
 - `packages/content-model/` owns dependency-free block data types, constants, and inline grammar formatting.
-- `packages/editor-core/` owns the grammar editor, panels, document store, accessibility checker, and adapter-backed editor features.
+- `packages/editor-core/` owns the accessibility checker, theme resolution, editor session protocol and interface messages.
 - `packages/grammar/` owns grammar 4 tokenization, the lossless tree, schema and `readLesson()` renderer projection. Hosts retain source bytes; source edits do not regenerate the document from renderer blocks.
 - `packages/shared-blocks/` owns renderers, viewer navigation, logic evaluation, and published-viewer strings. It re-exports content-model types for compatibility.
 - `packages/format-renderers/` owns native course PDF rendering and shared Typst escaping and typography.

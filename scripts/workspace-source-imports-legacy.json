@@ -73,9 +73,6 @@
 		"@praxity/grammar/src/operations/contract.ts",
 		"@praxity/grammar/src/v4/tree/index.ts"
 	],
-	"packages/editor-core/src/components/design-system-panel.tsx": [
-		"@praxity/grammar/src/nav-archetype-layout.ts"
-	],
 	"packages/editor-core/src/frame-bridge/protocol.ts": [
 		"@praxity/grammar/src/operations/contract.ts"
 	],
