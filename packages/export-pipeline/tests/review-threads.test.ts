@@ -1348,7 +1348,7 @@ it("keyed refresh retains focus, reply text, selection and scroll; an older resp
 		}).then(() => response);
 	});
 	dom.window.dispatchEvent(new dom.window.Event("focus"));
-	await settle();
+	await vi.waitFor(() => expect(release).toBeDefined());
 	await server.mutate("reply", thread.id, "Agent update");
 	await refresh();
 	release(new Response());

@@ -9,14 +9,12 @@ import { truncateInteractionResponse } from "../interaction-response";
 import { LocalStorageRuntime } from "../local-storage-runtime";
 import { appendPrivateScorm12Interaction } from "../private-scorm12-policy";
 import {
-	fitScorm12SuspendData,
-	parseScorm12SuspendData,
 	preflightScorm12SuspendData,
 	SCORM12_SUSPEND_DATA_LIMIT,
+	type Scorm12CourseRecords,
 	type Scorm12SuspendData,
-	type Scorm12SuspendDataCodec,
 	scorm12CompactSuspendDataCodec,
-	serializeScorm12SuspendData,
+	scorm12CourseRoom,
 } from "../scorm12-suspend-data";
 import {
 	assessmentEvidenceMetadata,
@@ -59,7 +57,7 @@ interface SCORM12API {
 	LMSGetDiagnostic(errorCode: string): string;
 }
 
-export { SCORM12_SUSPEND_DATA_LIMIT, type Scorm12SuspendData, serializeScorm12SuspendData };
+export { SCORM12_SUSPEND_DATA_LIMIT, type Scorm12SuspendData };
 
 export class Scorm12Runtime implements SCORMRuntime {
 	readonly destinations = LMS_DESTINATIONS;
@@ -89,16 +87,19 @@ export class Scorm12Runtime implements SCORMRuntime {
 	private submission?: { blockId: string; data: Scorm12SuspendData };
 	private reportingSubmission = false;
 	private readonly suspendData = new SuspendDataReader<Scorm12SuspendData>(
-		(raw) => (this.suspendDataCodec?.parse ?? parseScorm12SuspendData)(raw),
+		(raw) => scorm12CompactSuspendDataCodec.parse(raw),
 		() => ({ visitedPages: [], interactions: [] }),
 		"1.2",
 	);
+	private readonly requireCourseRoom?: ReturnType<typeof scorm12CourseRoom>;
 	private heldDrafts?: LocalStorageRuntime;
 	private heldMemory = new Map<string, LearnerStateValue>();
 	constructor(
 		private readonly courseId?: string,
-		private readonly suspendDataCodec?: Scorm12SuspendDataCodec,
-	) {}
+		courseRecords?: Scorm12CourseRecords,
+	) {
+		if (courseRecords) this.requireCourseRoom = scorm12CourseRoom(courseRecords);
+	}
 	getUnsavedBlockState(blockId: string) {
 		return this.heldMemory.has(blockId)
 			? this.heldMemory.get(blockId)
@@ -242,7 +243,7 @@ export class Scorm12Runtime implements SCORMRuntime {
 		if (!isRating)
 			data.interactions = recordInteraction(data.interactions, {
 				id,
-				response: storedResponse,
+				response: "",
 				correct,
 				score,
 				...assessmentEvidenceMetadata(options),
@@ -250,7 +251,8 @@ export class Scorm12Runtime implements SCORMRuntime {
 			});
 		this.reportingSubmission = true;
 		try {
-			if (!isRating && !this.saveSuspendPayload(data)) throw new Error("ESCORM12STORAGE");
+			if (!isRating && !this.saveSuspendPayload(data, options?.assessmentType === "textResponse"))
+				throw new Error("ESCORM12STORAGE");
 			this.blockSaveResults.delete(id);
 		} catch (error) {
 			this.blockSaveResults.set(id, { status: "not-saved", code: "runtime-write-failed" });
@@ -394,11 +396,13 @@ export class Scorm12Runtime implements SCORMRuntime {
 		return val === "" ? null : val;
 	}
 
-	setSuspendData(data: string): boolean {
+	setSuspendData(data: string, savedDraftId?: string): boolean {
 		this.ensureInitialized();
 		const payload = this.loadSuspendPayload();
 		payload.custom = data;
-		return this.saveSuspendPayload(payload);
+		const saved = this.saveSuspendPayload(payload, true);
+		if (saved && savedDraftId && !this.submission) this.blockSaveResults.delete(savedDraftId);
+		return saved;
 	}
 
 	getSuspendData(): string | null {
@@ -518,7 +522,7 @@ export class Scorm12Runtime implements SCORMRuntime {
 		);
 	}
 
-	private saveSuspendPayload(data: Scorm12SuspendData): boolean {
+	private saveSuspendPayload(data: Scorm12SuspendData, keepCourseRoom = false): boolean {
 		if (this.suspendData.unreadable) return false;
 		if (this.submission && !this.reportingSubmission) {
 			this.submission.data = data;
@@ -526,13 +530,15 @@ export class Scorm12Runtime implements SCORMRuntime {
 		}
 		if (data.custom) data.custom = filterPrivateSuspendData(data.custom, this.blockStatePolicy);
 		data = JSON.parse(filterPrivateSuspendData(JSON.stringify(data), this.blockStatePolicy));
-		const serialized = this.suspendDataCodec
-			? preflightScorm12SuspendData(
-					data,
-					this.suspendDataCodec.serialize(data),
-					this.suspendDataCodec.parse,
-				)
-			: fitScorm12SuspendData(data);
+		const serialized = preflightScorm12SuspendData(
+			data,
+			scorm12CompactSuspendDataCodec.serialize(data),
+			scorm12CompactSuspendDataCodec.parse,
+		);
+		if (keepCourseRoom)
+			this.requireCourseRoom?.(data, () =>
+				this.suspendData.load(() => this.readSuspendData(), this.session),
+			);
 		return this.lmsSetValue("cmi.suspend_data", serialized);
 	}
 }

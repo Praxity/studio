@@ -170,7 +170,8 @@ it.each([70, 89])("restores all %i selected option UUIDs", (count) => {
 				{} as Window,
 			).get("q"),
 		).toEqual(saved);
-		expect(reload.getInteractions()).toMatchObject([{ id: "q", response: report.responseText }]);
+		expect(reload.getInteractions()).toMatchObject([{ id: "q" }]);
+		expect(values["cmi.interactions.0.student_response"]).toBe(report.responseText);
 	} finally {
 		dom.window.close();
 	}
@@ -315,7 +316,7 @@ it.each(["refused write", "oversized response", "callback refuses", "callback th
 			runtime.trackInteraction("q", "go", false, 0, { assessmentType: "choice" });
 			expect(provider.getSaveResult?.("q")?.status).toBe("saved");
 			expect(provider.get("q")).toEqual(answer(["go"]) as LearnerStateValue);
-			expect(runtime.getInteractions()).toMatchObject([{ id: "q", response: "go", score: 0 }]);
+			expect(runtime.getInteractions()).toMatchObject([{ id: "q", correct: false, score: 0 }]);
 		} finally {
 			dom.window.close();
 		}

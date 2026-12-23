@@ -952,16 +952,14 @@ export async function runPraxityCli(args: string[], runtime: CliRuntime): Promis
 							}),
 						]
 					: []),
-				...("scorm12Storage" in result && result.scorm12Storage?.atRisk
+				...("scorm12Storage" in result && result.scorm12Storage?.largest
 					? [
 							t("refusals.storageWarning", {
 								length: result.scorm12Storage.estimatedLength,
 								limit: result.scorm12Storage.limit,
-								advice: t(
-									result.scorm12Storage.reportingSelfCheckCount > 0
-										? "refusals.storageAnswers"
-										: "refusals.storageCourse",
-								),
+								advice: t(`refusals.storage.${result.scorm12Storage.largest.kind}`, {
+									count: result.scorm12Storage.largest.count,
+								}),
 							}),
 						]
 					: []),

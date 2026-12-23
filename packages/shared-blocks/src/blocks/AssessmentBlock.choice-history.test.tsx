@@ -139,7 +139,8 @@ it.each(
 				: /Cette question a été modifiée/,
 		);
 		expect(screen.getByRole(multiple ? "group" : "radiogroup")).toHaveAccessibleDescription(notice);
-		expect(document.querySelector('[aria-live], [role="status"], [role="alert"]')).toBeNull();
+		expect(document.querySelector('[aria-live], [role="alert"]')).toBeNull();
+		expect(screen.getByRole("status")).toBeEmptyDOMElement();
 		for (const input of screen.getAllByRole(role)) expect(input).toBeDisabled();
 		expect(runtime.getBlockState("question")).toEqual(previous);
 		const storedBytes = () =>

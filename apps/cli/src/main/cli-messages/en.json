@@ -286,9 +286,13 @@
 		"accessibilityBlocked": "Critical accessibility issues blocked export.",
 		"accessibilityFailed": "Praxity export failed: {count} critical accessibility issue(s).",
 		"accessibilityWarning": "Warning: exported with {count} critical accessibility issue(s).",
-		"storageWarning": "Warning: a full attempt needs about {length} characters of SCORM 1.2 progress storage, which holds {limit}. {advice}",
-		"storageAnswers": "Progress and answer text may exceed SCORM 1.2's storage limit. Export to SCORM 2004 if your LMS supports it, or use device-only mode for self-check answers.",
-		"storageCourse": "This course may be too long for SCORM 1.2. Progress may stop saving partway through. Export to SCORM 2004 if your LMS supports it.",
+		"storageWarning": "Warning: a learner who completes this course may need about {length} characters of SCORM 1.2 progress storage, even compressed. SCORM 1.2 allows {limit}. {advice} When the storage is full, long answers may no longer save. Export to SCORM 2004 if your LMS supports it.",
+		"storage": {
+			"pages": "The largest share of that storage records which of the {count} pages a learner has visited.",
+			"writtenAnswers": "The largest share of that storage holds the learner's answers to {count, plural, one {# written question} other {# written questions}}.",
+			"selfChecks": "The largest share of that storage holds the learner's answers to {count, plural, one {# self-check} other {# self-checks}}. You can store self-check answers on the learner's device only.",
+			"questions": "The largest share of that storage holds the learner's results and answers for {count, plural, one {# question} other {# questions}}."
+		},
 		"notDirectory": "Not a directory",
 		"outputDirectory": "Output path is a directory"
 	},

@@ -207,7 +207,7 @@ it.each(cases)(
 		fireEvent(window, new Event("praxity:scorm-session-ended"));
 		expect(lms.values).toEqual(beforeNotification);
 		expect(transfers()).toEqual(transfersBefore);
-		expect(screen.queryByRole("status")).toBeNull();
+		for (const status of screen.getAllByRole("status")) expect(status).toBeEmptyDOMElement();
 		if (data === choice) fireEvent.click(screen.getByRole("radio", { name: /Stop/ }));
 		else fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: "Wet floor" } });
 		provider.set("uncommitted", { answer: "Keep this other draft" });
@@ -276,7 +276,7 @@ it.each(cases)(
 		const reopenedView = mount(false);
 		expect(reopened.provider.get("earlier")).toEqual({ answer: "Earlier saved answer" });
 		expect(reopened.provider.get("uncommitted")).toBeUndefined();
-		expect(screen.queryByRole("status")).toBeNull();
+		for (const status of screen.getAllByRole("status")) expect(status).toBeEmptyDOMElement();
 		if (data === choice) expect(screen.getByRole("radio", { name: /Stop/ })).not.toBeChecked();
 		else expect(screen.getByRole("textbox")).toHaveValue("");
 		reopenedView.unmount();

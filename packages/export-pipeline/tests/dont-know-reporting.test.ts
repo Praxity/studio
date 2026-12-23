@@ -80,7 +80,7 @@ it.each(["scorm12", "scorm2004"])(
 		if (format === "scorm2004")
 			expect(set).toHaveBeenCalledWith("cmi.interactions.0.description", "{lang=fr}Que faire ?");
 		expect(runtime.getInteractions()[0]).toMatchObject({
-			response: "dont-know",
+			response: format === "scorm12" ? "" : "dont-know",
 			correct: false,
 			score: 0,
 		});

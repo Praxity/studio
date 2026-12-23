@@ -98,6 +98,8 @@ function launch(format: (typeof formats)[number], restoredRows?: InteractionReco
 }
 
 describe.each(formats)("%s interaction log", (format) => {
+	const kept = (response: string) => (format === "scorm12" ? "" : response);
+
 	it("retains the last scored row from restored append history after an unscored submission", () => {
 		const rows = [
 			{ id: "a", response: "old", correct: true, score: 100, timestamp: 1 },
@@ -110,7 +112,7 @@ describe.each(formats)("%s interaction log", (format) => {
 			runtime.getInteractions().map(({ id, response, score }) => [id, response, score]),
 		).toEqual([
 			["a", "new", 0],
-			["a", "unscored", undefined],
+			["a", kept("unscored"), undefined],
 		]);
 		expect(
 			new CourseTracker(runtime, { totalPages: 1, completionMethod: "quiz" }).calculateScore(),
@@ -127,9 +129,9 @@ describe.each(formats)("%s interaction log", (format) => {
 			contentSignature: signature,
 		});
 		expect(runtime.getInteractions()).toMatchObject([
-			{ id: "b", response: "other", score: 50 },
-			{ id: "a", response: "scored", score: 0, contentSignature: signature },
-			{ id: "a", response: "latest", contentSignature: signature },
+			{ id: "b", response: kept("other"), score: 50 },
+			{ id: "a", response: kept("scored"), score: 0, contentSignature: signature },
+			{ id: "a", response: kept("latest"), contentSignature: signature },
 		]);
 		expect(runtime.getInteractions().at(-1)?.score).toBeUndefined();
 		expect(
@@ -137,8 +139,8 @@ describe.each(formats)("%s interaction log", (format) => {
 		).toBe(25);
 		runtime.trackInteraction("a", "replacement", true, 80);
 		expect(runtime.getInteractions().map(({ id, response }) => [id, response])).toEqual([
-			["b", "other"],
-			["a", "replacement"],
+			["b", kept("other")],
+			["a", kept("replacement")],
 		]);
 	});
 

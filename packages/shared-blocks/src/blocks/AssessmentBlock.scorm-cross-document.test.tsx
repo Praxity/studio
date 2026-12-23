@@ -338,7 +338,7 @@ for (const format of ["scorm12", "scorm2004"] as const) {
 		page(fresh.player, format);
 		expect(fresh.calls.filter((call) => call === "initialize")).toHaveLength(1);
 		expect(window.__praxityBlockState?.get("earlier")).toEqual({ answer: "Saved before refusal" });
-		expect(mount().queryByRole("status")).toBeNull();
+		for (const status of mount().getAllByRole("status")) expect(status).toBeEmptyDOMElement();
 	});
 	it(`${format} 8 successful Finish still permits index and initialization`, () => {
 		vi.useFakeTimers();
@@ -348,7 +348,7 @@ for (const format of ["scorm12", "scorm2004"] as const) {
 		page(lms.player, format, true);
 		page(lms.player, format);
 		expect(lms.calls.filter((call) => call === "initialize")).toHaveLength(2);
-		expect(mount().queryByRole("status")).toBeNull();
+		for (const status of mount().getAllByRole("status")) expect(status).toBeEmptyDOMElement();
 	});
 	for (const mode of ["all", "oneOf"] as const)
 		for (const locale of ["en", "fr"] as const)
