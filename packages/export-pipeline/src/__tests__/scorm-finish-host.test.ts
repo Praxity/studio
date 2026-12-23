@@ -617,3 +617,149 @@ describe("SCORM 2004 view-only launch", () => {
 		expect(notices()[0].nextElementSibling?.tagName).toBe("H1");
 	});
 });
+
+describe.each(["scorm12", "scorm2004"] as const)("%s course replaced by its author", (format) => {
+	const statusKey = format === "scorm12" ? "cmi.core.lesson_status" : "cmi.completion_status";
+	const ids = (letters: string) => [...letters];
+	const visit = (
+		values: Record<string, string>,
+		pages: string[],
+		pageId: string,
+		course: Record<string, unknown> = {},
+		act: (dom: JSDOM) => void = () => {},
+	) => {
+		const slugs = pages.map((id) => `${id}-title`);
+		const lms = launch(format, {
+			values,
+			course: {
+				pageId,
+				currentPage: pages.indexOf(pageId) + 1,
+				totalPages: pages.length,
+				currentSlug: `${pageId}-title`,
+				availableSlugs: slugs,
+				pageIdMap: Object.fromEntries(pages.map((id, index) => [id, slugs[index]])),
+				...course,
+			},
+		});
+		const { dom } = lms.page();
+		act(dom);
+		unload(dom);
+		return lms.values;
+	};
+	const visitAll = (
+		values: Record<string, string>,
+		pages: string[],
+		opened: string[],
+		course: Record<string, unknown> = {},
+	) => opened.reduce((saved, id) => visit(saved, pages, id, course), values);
+	const otherStatusWrites = (values: Record<string, string>, pages: string[], course = {}) => {
+		const lms = launch(format, {
+			values,
+			course: {
+				pageId: pages[0],
+				totalPages: pages.length,
+				currentSlug: pages[0],
+				availableSlugs: pages,
+				pageIdMap: Object.fromEntries(pages.map((id) => [id, id])),
+				...course,
+			},
+		});
+		unload(lms.page().dom);
+		return lms.calls.filter(
+			([name, key, value]) => name === "set" && key === statusKey && value !== values[statusKey],
+		);
+	};
+
+	it.each([
+		["pages were removed", "abcdefghij", "abcdef", "efghij", "ghij"],
+		["pages were swapped for new ones", "abcdefghij", "abcdefghi", "cdefghijkl", "jkl"],
+		["one opened page was removed", "abcd", "abc", "bcd", "d"],
+	])("completes only after every current page opens when %s", (_name, old, seen, now, left) => {
+		let values = visitAll({}, ids(old), ids(seen));
+		values = visit(values, ids(now), now[0]);
+		for (const id of left) {
+			expect(values[statusKey]).toBe("incomplete");
+			values = visit(values, ids(now), id);
+		}
+		expect(values[statusKey]).toBe("completed");
+	});
+
+	it("applies a percentage rule to current pages only", () => {
+		const course = { completionMethod: "percentage", completionThreshold: 75 };
+		let values = visitAll({}, ids("abcd"), ids("ab"), course);
+		values = visit(values, ids("cdef"), "c", course);
+		values = visit(values, ids("cdef"), "d", course);
+		expect(values[statusKey]).toBe("incomplete");
+		values = visit(values, ids("cdef"), "e", course);
+		expect(values[statusKey]).toBe("completed");
+	});
+
+	it("still counts moved and renamed pages, and visits saved under a page's file name", () => {
+		const course = {
+			availableSlugs: ["new-name", "b-title", "c-title"],
+			pageIdMap: { c: "c-title", a: "new-name", b: "b-title" },
+		};
+		const values = visitAll({}, ids("abc"), ids("a"));
+		const saved = JSON.parse(values["cmi.suspend_data"]);
+		saved.visitedPages.push("b-title");
+		values["cmi.suspend_data"] = JSON.stringify(saved);
+		expect(visit(values, ids("cab"), "c", course)[statusKey]).toBe("completed");
+	});
+
+	it("leaves a completed status alone when new pages arrive", () => {
+		const values = visitAll({}, ids("abc"), ids("abc"));
+		expect(values[statusKey]).toBe("completed");
+		expect(otherStatusWrites(values, ids("cde"))).toEqual([]);
+		expect(
+			otherStatusWrites(values, ids("cde"), {
+				completionMethod: "percentage",
+				completionThreshold: 80,
+			}),
+		).toEqual([]);
+	});
+
+	it("completes again after a wrong then a right answer to a required question", () => {
+		const course = { requiredAssessmentIds: ["check"] };
+		const values = visit(
+			visitAll({}, ids("abc"), ids("bc"), course),
+			ids("abc"),
+			"a",
+			course,
+			(dom) => answer(dom, "check"),
+		);
+		expect(values[statusKey]).toBe("completed");
+		const wrong = { correct: false, score: 0, attemptsUsed: 1, maxAttempts: 3 };
+		const failed = visit(values, ids("acd"), "a", course, (dom) => answer(dom, "check", wrong));
+		expect(failed[statusKey]).toBe(format === "scorm12" ? "incomplete" : "completed");
+		const retried = visit(values, ids("acd"), "a", course, (dom) => {
+			answer(dom, "check", wrong);
+			answer(dom, "check", { attemptsUsed: 2, maxAttempts: 3 });
+		});
+		expect(retried[statusKey]).toBe("completed");
+	});
+
+	it("keeps a finished course with a pass mark finished, including after a retry", () => {
+		const course = {
+			passMark: 80,
+			scoredAssessmentIds: ["check"],
+			requiredAssessmentIds: ["check"],
+		};
+		const finished = format === "scorm12" ? "passed" : "completed";
+		const values = visit(
+			visitAll({}, ids("abc"), ids("ab"), course),
+			ids("abc"),
+			"c",
+			course,
+			(dom) => answer(dom, "check"),
+		);
+		expect(values[statusKey]).toBe(finished);
+		for (const now of ["cde", "abcde"])
+			expect(otherStatusWrites(values, ids(now), course)).toEqual([]);
+
+		const retried = visit(values, ids("cde"), "c", course, (dom) => {
+			answer(dom, "check", { correct: false, score: 0, attemptsUsed: 1, maxAttempts: 3 });
+			answer(dom, "check", { attemptsUsed: 2, maxAttempts: 3 });
+		});
+		expect(retried[statusKey]).toBe(finished);
+	});
+});
