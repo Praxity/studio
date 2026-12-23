@@ -374,9 +374,11 @@ export function initDeck(): (() => void) | undefined {
 		gateNotice.hidden = !gateTarget;
 		if (gateTarget) {
 			const heading = gateHeading();
-			const title = (
-				heading?.querySelector(".praxity-assessment-stem-content") ?? heading
-			)?.textContent?.trim();
+			const title = heading?.matches(".praxity-sr-only")
+				? ""
+				: (
+						heading?.querySelector(".praxity-assessment-stem-content") ?? heading
+					)?.textContent?.trim();
 			gateNotice.textContent = `${t.goToRequiredActivity}${title ? `: ${title}` : ""}`;
 		}
 	};
@@ -1208,6 +1210,7 @@ export function initDeck(): (() => void) | undefined {
 		if (!owned()) return;
 		if (inspection) return;
 		const detail = (event as CustomEvent).detail;
+		if (detail?.assessmentType === "rating") return;
 		player?.pause();
 		if (event.defaultPrevented) return;
 		const gate = pages[current].gates.find((item) => item.id === detail?.blockId);

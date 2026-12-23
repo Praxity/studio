@@ -320,7 +320,7 @@ it("D14 recorded card deletion retires its descendants without a retirement gate
 		(await loadIdentityStore(root)).snapshots.flatMap((snapshot) => Object.entries(snapshot.nodes)),
 	);
 	expect(nodes[body.id]?.status).toBe("retired");
-	const session = await createStudioProjectSession(root, "test");
+	const session = await createStudioProjectSession(root);
 	sessions.push(session);
 	expect(
 		await withProjectFileTransaction(
@@ -2561,7 +2561,7 @@ it.each(["service"])(
 
 it("C03 maps generated page-title RPC saves to the owning page subject", async () => {
 	const { root, service } = await fixture({ "lesson.prax": canvasSource });
-	const session = await createStudioProjectSession(root, "test");
+	const session = await createStudioProjectSession(root);
 	sessions.push(session);
 	const snapshot = (await service.canvasTextSnapshot()) as Awaited<
 		ReturnType<OperationService["canvasTextSnapshot"]>
@@ -2798,10 +2798,8 @@ const projectedChoiceSource =
 	"# P\n::: choice ==Pick== {scored}\nRead first.\n$$\nx^2\n$$\nThen @source{N} more.\n(x) Yes\n( ) No\n:::\n";
 const compilerMetadata = /_inlineTrees|referenceTrivia|generatedBy/;
 
-it("keeps compile-only choice trees out of narration and editor RPC payloads", async () => {
+it("keeps compile-only choice trees out of narration and canvas text snapshots", async () => {
 	const { root, service } = await fixture({ "lesson.prax": projectedChoiceSource });
-	const session = await createStudioProjectSession(root, "test");
-	sessions.push(session);
 	const document = (await readNarrationAuthoring(root)).documents.find(
 		(doc) => doc.filename === "lesson.prax",
 	);
@@ -2813,22 +2811,6 @@ it("keeps compile-only choice trees out of narration and editor RPC payloads", a
 		),
 	).toBe(true);
 	expect(JSON.stringify(narration)).not.toMatch(compilerMetadata);
-	for (const method of ["editorSnapshot", "canvasTextSnapshot", "courseReadLesson", "courseLoad"]) {
-		const args =
-			method === "courseReadLesson"
-				? { courseDir: root, filename: "lesson.prax" }
-				: method === "courseLoad"
-					? { courseDir: root }
-					: {};
-		expect(
-			JSON.stringify(
-				method === "canvasTextSnapshot"
-					? await service.canvasTextSnapshot()
-					: await session.invoke(method, args),
-			),
-			method,
-		).not.toMatch(compilerMetadata);
-	}
 	expect(JSON.stringify(await service.canvasTextSnapshot())).not.toMatch(compilerMetadata);
 });
 

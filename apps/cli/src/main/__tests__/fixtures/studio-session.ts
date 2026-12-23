@@ -6,7 +6,6 @@ import {
 } from "../../../shared/project-write-errors";
 import { DEFAULT_APP_SETTINGS } from "../../../shared/types";
 import { CoursePreviewService } from "../../course-preview-service";
-import { CoursePreviewStateStore } from "../../course-preview-state-store";
 import { createStudioProjectSession, StudioSessionError } from "../../studio/project-session";
 import { startStudioReadOnlyServer } from "../../studio/read-only-server";
 import { prepareStudioTemporaryOutputs } from "../../studio/temporary-outputs";
@@ -55,21 +54,25 @@ export async function sessionResult(
 	}
 }
 
+export function sequencePreview() {
+	return {
+		buildCanvas: async (_session: unknown, sequence: number) => sequence,
+		invalidateAssets() {},
+		dispose: async () => {},
+	} as unknown as CoursePreviewService;
+}
+
 export async function retainedSession(
 	projectDir: string,
 	options: {
 		exportAssetsDir?: string;
 		editorOrigin?: string;
-		typstExecutablePath?: string;
 		locale?: "en" | "fr";
-		appVersion?: string;
 	} = {},
 ) {
 	const readOnly = await startStudioReadOnlyServer({
-		projectDir,
 		getEditorOrigin: () => options.editorOrigin ?? "http://127.0.0.1:9000",
 	});
-	const values = new Map<string, string>();
 	const temporary = options.exportAssetsDir
 		? await prepareStudioTemporaryOutputs(projectDir)
 		: undefined;
@@ -82,31 +85,10 @@ export async function retainedSession(
 				inheritWorkspaceSettings: false,
 				manifestPolicy: "read-only",
 				temporaryRoot: temporary?.directory,
-				stateStore: new CoursePreviewStateStore({
-					get: (key) => values.get(key),
-					set: (key, value) => {
-						values.set(key, value);
-					},
-				}),
 				hostCourseArtifact: readOnly.hostCourseArtifact,
 			})
 		: undefined;
-	const session = await createStudioProjectSession(
-		projectDir,
-		options.appVersion ?? "0.3.0",
-		preview,
-		options.exportAssetsDir
-			? {
-					projectDir,
-					exportAssetsDir: options.exportAssetsDir,
-					temporaryRoot: temporary?.directory,
-					recordOutputStage: temporary?.recordOutputStage,
-					typstExecutablePath: options.typstExecutablePath,
-					registerDownload: readOnly.registerDownload,
-				}
-			: undefined,
-		options.locale,
-	);
+	const session = await createStudioProjectSession(projectDir, preview, options.locale);
 	return {
 		session,
 		readOnly,

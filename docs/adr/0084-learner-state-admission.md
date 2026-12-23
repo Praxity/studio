@@ -143,6 +143,13 @@ An observation, a proposed write and a confirmed write carry different authority
   permits an explicit learner discard, as required by the learning-patterns CONTRACTS.md admission
   and passive-restore table.
 
+### `packages/shared-blocks/src/viewer/assessment-group-runtime.ts`
+
+- `showResults`: A group's pass mark applies to the share of right answers when none of its questions is
+  scored. A group submitted under this rule saves `comparesCorrectShare`. A completed group without it
+  was submitted when the pass mark was ignored, and keeps that result on reopening. Owner decision,
+  2026-12-22.
+
 ## Sources
 
 The comments and corresponding implementations in the files named above at commit

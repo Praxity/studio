@@ -15,7 +15,6 @@ import { DEFAULT_APP_SETTINGS } from "../../shared/types";
 import cliEn from "../cli-messages/en.json" with { type: "json" };
 import cliFr from "../cli-messages/fr.json" with { type: "json" };
 import { CoursePreviewService } from "../course-preview-service";
-import { CoursePreviewStateStore } from "../course-preview-state-store";
 import { assertPlainIdentityStore } from "../identity-store";
 import { assertAllowedProjectRoot } from "../path-security";
 import {
@@ -49,11 +48,9 @@ const STUDIO_IDENTITY = z
 export interface StudioServerOptions {
 	locale?: "en" | "fr";
 	projectDir: string;
-	appVersion: string;
 	port?: number;
 	onPortFallback?: () => void;
 	exportAssetsDir?: string;
-	typstExecutablePath?: string;
 	review?: Parameters<typeof startStudioReadOnlyServer>[0]["review"];
 	writeNotice?: (text: string) => void;
 }
@@ -192,13 +189,11 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
 		let preview: CoursePreviewService | undefined;
 		await withProjectFileTransaction(projectRoot, assertPlainIdentityStore, "write", false);
 		const readOnly = await startStudioReadOnlyServer({
-			projectDir: projectRoot,
 			preferredPort: explicitPort === undefined || options.review ? port + 1000 : undefined,
 			review: options.review,
 			getEditorOrigin: () => origin,
 			getCanvasHead: () => preview?.canvasHead(),
 		});
-		const values = new Map<string, string>();
 		const exportAssetsDir = options.exportAssetsDir;
 		let temporary: Awaited<ReturnType<typeof prepareStudioTemporaryOutputs>> | undefined;
 		try {
@@ -218,33 +213,12 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
 					temporaryRoot: temporary?.directory,
 					reviewAnswers: options.review !== undefined,
 					adviceLocale: locale,
-					stateStore: new CoursePreviewStateStore({
-						get: (key) => values.get(key),
-						set: (key, value) => {
-							values.set(key, value);
-						},
-					}),
 					hostCourseArtifact: readOnly.hostCourseArtifact,
 				})
 			: undefined;
 		let session: Awaited<ReturnType<typeof createStudioProjectSession>>;
 		try {
-			session = await createStudioProjectSession(
-				options.projectDir,
-				options.appVersion,
-				preview,
-				exportAssetsDir
-					? {
-							projectDir: projectRoot,
-							exportAssetsDir,
-							temporaryRoot: temporary?.directory,
-							recordOutputStage: temporary?.recordOutputStage,
-							typstExecutablePath: options.typstExecutablePath,
-							registerDownload: readOnly.registerDownload,
-						}
-					: undefined,
-				locale,
-			);
+			session = await createStudioProjectSession(options.projectDir, preview, locale);
 		} catch (error) {
 			try {
 				await readOnly.close();
@@ -568,7 +542,6 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
 			close() {
 				closePromise ??= (async () => {
 					closing = true;
-					session.cancelExport();
 					const stopped = new Promise<void>((resolve, rejectClose) =>
 						server.close((error) => (error ? rejectClose(error) : resolve())),
 					);

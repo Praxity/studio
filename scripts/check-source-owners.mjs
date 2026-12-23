@@ -75,7 +75,6 @@ export const selfCheckAuthorOwners = [
 	"apps/cli/src/main/identity-store.ts",
 	"apps/cli/src/main/lesson-source.ts",
 	"apps/cli/src/main/operations/",
-	"apps/cli/src/main/studio/preview-scheduler.ts",
 	"apps/cli/src/shared/editor-session.ts",
 	"apps/cli/src/shared/self-check-narration-advice.ts",
 ];
@@ -993,10 +992,7 @@ export function checkSelfCheckOwners(path, source, program) {
 			return;
 		if (
 			path === "apps/cli/src/main/studio/project-session.ts" &&
-			[
-				"goodLessons.set(file, structuredClone(read))",
-				"lessons.set(file, good ? structuredClone(good) : { ...read, blocks: [], pages: [] })",
-			].includes(expression)
+			expression === "lessons.set(file, { ...read, blocks: [], pages: [] })"
 		)
 			return;
 		if (

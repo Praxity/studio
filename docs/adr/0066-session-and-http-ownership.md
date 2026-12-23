@@ -22,6 +22,12 @@ The browser identity confirmation form and session-only draft receipts are retir
 
 2026-11-22: The unused canvas renderer and bundle are removed. CLI and preview startup no longer require an editor asset directory. Inspection and review assets retain their packaging and provenance.
 
+2026-12-22: The author methods that only the deleted editor called are removed, with
+the compile scheduler, export service, draft-state store and the learner host's
+media and download routes. `canvasPreviewBuild` is the session's one method; any
+other name returns `method_not_allowed`. The watcher still admits outside changes,
+advances the preview sequence and invalidates cached identities and assets.
+
 ### src/main/cli.ts
 
 - `writeIdentityNotice`: Standalone hosts flush this notice before identity replacement.
@@ -74,8 +80,6 @@ The browser identity confirmation form and session-only draft receipts are retir
 
 ### src/main/operations/block-inspection.ts
 
-- `readEditorSnapshot`: One complete I4 read view supplies both outline identity and exact source
-  ranges.
 - `readBlockInventory`: Source addresses are one-based tree paths, qualified by the lesson path.
 - `readBlockInventory`: Publishing allocates visible page filenames across the manifest's lesson
   order.
@@ -182,13 +186,6 @@ browser source-write transport. Its former constraints remain historical rationa
 - `addStudioReviewBootstrap`: Hash the captured source set; the manifest does not map lesson IDs to
   source paths.
 
-### src/main/studio/export-service.ts
-
-- `close`: The admitted RPC owns and reports any job error. Shutdown drains that same promise after
-  cancellation, without reporting it twice.
-- `perform`: Compiler cancellation is wrapped by exportProject. Output/cleanup failures must still
-  surface, even when cancellation happened too.
-
 ### src/main/studio/identity-review.ts
 
 - `URL_REFUSALS`: These grammar messages name what to use instead and never quote the source, so the
@@ -205,7 +202,6 @@ Historical owner, removed on 2026-11-22 with browser narration registration.
 
 ### src/main/studio/preview-diagnostics.ts
 
-- `previewDiagnostics`: Preserve localization and source metadata without copying authored operands.
 - `CanvasPracticeDiagnostic`: Content-free practice refusal from a canvas build: code and source
   position only.
 - `file`: Absent when only compiled output identified the violation.
@@ -213,35 +209,6 @@ Historical owner, removed on 2026-11-22 with browser narration registration.
   source position. References, block IDs and upstream messages stay on the server.
 - `canvasPracticeDiagnostics`: Compiled-only refusals have no source span; never invent one.
 - `canvasSourceLocation`: One pass keeps a file name such as "{line}.prax" literal.
-
-### src/main/studio/preview-scheduler.ts
-
-2026-11-22: Draft rendering, settlement, subscription epochs, committed fragments and queued commit refreshes below are historical. Their browser callers are retired. Page compilation, outside refresh, diagnostics and stale-result fencing remain current.
-
-- `PreviewScheduler`: Session compiler. Admitted inputs enter here; filesystem and revision
-  ownership remain in the host and operation service. One job yields one event-loop turn.
-- `renderDraft`: Null means the latest admission removed this page; undefined uses context facts.
-- `renderDraft`: Grammar requires a page boundary. It belongs only to this in-memory parse; a draft
-  introducing another boundary is an escaping edit.
-- `renderDraft`: Replace the entire source node, retaining sibling pages and real file coordinates.
-  A field without a trailing newline must not swallow its sibling.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-- `renderDraft`: Container drafts need the same child identities as editSource's durable plan. Leaf
-  and type-changing drafts keep P3a's small parse: a new container has no previous child identities
-  to retain. Neither path touches a file.
-- `renderDraft`: Layout regions have no standalone node fragment. The durable path and whole-page
-  compile still handle them.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-- Retired 2026-11-22, `renderSmallEdit`: A suppressed event's RPC response may belong to an obsolete renderer. Keep its
-  fragments eligible for the current subscription's page patch.
-- `enqueueRefresh`: Queue full input/context preparation with page compilation. A newer complete
-  admitted input replaces any refresh that has not started.
-- `selectPage`: `sent` tracks a page, not a frame: a newly selected frame may lack what an earlier
-  one received.
-- `refresh`: A patched page cannot follow a changed page list; its frame needs a new document.
-- Retired 2026-11-22, `refresh`: Fence running work before sending an optimistic fragment for the new seq.
 
 ### src/main/studio/project-session.ts
 
@@ -261,10 +228,6 @@ Current startup recovery, watcher admission, Read compilation and diagnostics re
   diagnostics still describe the current disk revision.
 - `previewInput`: This reader contains no authored source or content. Fence both the compiler
   projection and its source-admission tree.
-- `refreshPreview`: Fence the entire retained course: references may cross lessons.
-- `refreshPreview`: Without watcher hints, any asset may have changed before this admission.
-- `refreshPreview`: An invalid unlisted lesson has no preview page. Report its diagnostics on the
-  retained course without blocking valid jobs.
 - Retired 2026-11-22, `createStudioProjectSession`: Writers keep invalid lessons opaque; preview still needs their
   transient read identities.
 - `createStudioProjectSession`: Fence the whole course: a cross-lesson refusal may name only the
@@ -314,8 +277,6 @@ Current startup recovery, watcher admission, Read compilation and diagnostics re
   later responses.
 - `handle`: Relative learner links keep this namespace, including their captured resources.
 - `handle`: Bearer credentials, including the editor capability, have no meaning here.
-- `handle`: Keep the descriptor, not the mutable path, after admission ends.
-- `handle`: Admission can fail during release after the descriptor was opened.
 - `handle`: Canvas and binary asset reads get only this exact, read-only origin grant.
 - `handle`: A released document's bookmark must not override its retained slide fragment.
 - `handle`: Omit a fragment so native navigation carries a deck's current slide.
@@ -442,8 +403,6 @@ The same-site document guard remains on Read launch and one-use admission.
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
 - `close`: HTTP's callback must not gate cancellation or owned-file cleanup.
-- `close`: Existing preview leases can be released while an unrelated export is still draining.
-- `close`: Admitted preview builds may finish during close; release their late leases too.
 
 ### src/main/studio/temporary-outputs.ts
 
@@ -455,15 +414,13 @@ The same-site document guard remains on Read launch and one-use admission.
   deleting active outputs.
 - `prepareStudioTemporaryOutputs`: Receipts contain machine-local paths; keep them out of the
   course's Git history.
-- `recordOutputStage`: Persist before opening the stage, so even a hard exit leaves a recovery
-  receipt.
 
 ### 2026-11-22 lifecycle fixture decision
 
 - The lifecycle bundle calls the real project-session interface through a test-only
   stdin/stdout adapter after browser RPC retirement. It preserves each launcher's
   original IPC or PID-watch contract, so test commands cannot accidentally turn a
-  no-IPC watchdog check into an IPC-disconnect check. Production has no such adapter. The export and preview methods driven by this fixture are unreachable from the browser; retire the fixture commands with those internal APIs.
+  no-IPC watchdog check into an IPC-disconnect check. Production has no such adapter. The adapter drives `canvasPreviewBuild`, the method Read launch uses.
 
 Sources: the named symbols and their comments at commit
 `bed54f6109aa4ae868c981f53233a5ee9c5afdd7`, with the corresponding

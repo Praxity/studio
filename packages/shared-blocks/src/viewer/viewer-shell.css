@@ -3375,7 +3375,6 @@ html.praxity-shell-ready [data-a11y-toolbar] {
 	margin: 0;
 	min-width: 80px;
 	flex: 1 1 80px;
-	accent-color: var(--praxity-color-accent);
 }
 
 .praxity-narration-position input[type="range"]:focus-visible {
