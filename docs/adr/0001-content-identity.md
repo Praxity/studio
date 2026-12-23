@@ -75,6 +75,7 @@ Identity resolution must preserve history when identical source, moved content a
 - `matchSimilar.oldSiblings.sort`: An absent pending record can share an ordinal and start with a shifted sibling.
 - `matchSimilar.score`: Integer weights keep the inclusive .90 boundary exact when L=1 and A=0.
 - `matchSimilar.otherOld`: Keep sub-threshold competitors. Filtering them first defeats the mutual margin.
+- `matchSimilar.RELEVANT_SCORE`: A match needs .90 and a .15 margin, so a competitor below .75 can never change the result. Pairs under .74 are dropped, and `profileScore` skips the trigram comparison when token overlap alone rules a pair out. This keeps matching fast after large edits without changing any accepted match.
 - `matchSimilar`: One machine epsilon compensates for subtraction at an exact .15 margin.
 
 ### `packages/content-identity/src/resolve.ts`

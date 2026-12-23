@@ -3080,8 +3080,15 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 }
 
 .praxity-block-assessment {
-	container-type: inline-size;
-	container-name: assessment-content;
+	container: assessment-content / inline-size;
+}
+
+.praxity-block.praxity-block-assessment,
+.praxity-block-assessment:has(
+	.praxity-categorize-table th:nth-child(5),
+	.praxity-matrix-table th:nth-child(6)
+) {
+	container-name: assessment-content answer-table;
 }
 
 .praxity-block-assessment .mantine-Input-input {
@@ -4195,7 +4202,8 @@ html.praxity-assessment-group-ready [data-group-oneof-unselected] {
 	font-family: var(--praxity-font-family);
 }
 
-.praxity-assessment-baseline > fieldset {
+.praxity-assessment-baseline > fieldset,
+.praxity-categorize {
 	min-inline-size: 0;
 }
 
@@ -4259,7 +4267,6 @@ html.praxity-assessment-group-ready [data-group-oneof-unselected] {
 
 .praxity-categorize-table,
 .praxity-matrix-table {
-	min-width: 100%;
 	background: var(--paper);
 	border: 0 !important;
 }
@@ -4276,14 +4283,21 @@ html.praxity-assessment-group-ready [data-group-oneof-unselected] {
 	width: 44%;
 }
 
-@container assessment-content (width >= 600px) {
-	.praxity-categorize-table-wrap {
+@container answer-table (width >= 590px) {
+	.praxity-categorize-table-wrap,
+	.praxity-matrix-table-wrap {
 		margin-inline: calc(
 			var(--radius-box) -
 			var(--radius-control) -
 			var(--praxity-activity-padding-inline, 0px)
 		);
 		border-radius: var(--radius-control);
+	}
+
+	@container assessment-content (width < 40rem) {
+		.praxity-categorize-table {
+			table-layout: auto;
+		}
 	}
 }
 
@@ -4340,33 +4354,22 @@ html.praxity-assessment-group-ready [data-group-oneof-unselected] {
 	color: var(--praxity-color-text);
 }
 
-.praxity-categorize-table th,
-.praxity-matrix-table th {
-	font-weight: 500;
-}
-
 .praxity-categorize-table thead th,
 .praxity-matrix-table thead th {
 	background: var(--praxity-color-surface, var(--praxity-color-background));
 	font-size: var(--type-body);
 	font-weight: var(--weight-strong);
+	line-height: var(--leading-body);
 	text-align: center;
 }
 
 .praxity-categorize-table thead th:not(:first-child),
 .praxity-matrix-table thead th:not(:first-child) {
 	min-width: min-content;
+	padding-inline: var(--space-1);
 	overflow-wrap: normal;
 	word-break: normal;
 	hyphens: none;
-}
-
-.praxity-categorize-table thead th:not(:first-child) {
-	padding-inline: var(--space-1);
-}
-
-.praxity-matrix-table thead th {
-	line-height: var(--leading-body);
 }
 
 .praxity-categorize-table tbody th,
@@ -4383,19 +4386,11 @@ html.praxity-assessment-group-ready [data-group-oneof-unselected] {
 	text-align: center;
 }
 
-.praxity-categorize-table .praxity-assessment-table-control {
-	min-width: var(--target-size);
-	min-height: var(--target-size);
-	cursor: pointer;
-}
-
 .praxity-categorize-category-header {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	gap: var(--praxity-spacing-xs, var(--space-2));
-	font-weight: var(--weight-strong);
-	line-height: var(--leading-body);
 }
 
 .praxity-categorize-category-header > :where(span) {
@@ -4411,13 +4406,7 @@ html.praxity-assessment-group-ready [data-group-oneof-unselected] {
 	background: var(--praxity-color-background);
 }
 
-@container assessment-content (width < 600px) {
-	.praxity-categorize-table,
-	.praxity-matrix-table {
-		width: 100%;
-		min-width: 0;
-	}
-	.praxity-categorize-table .praxity-categorize-item-heading,
+@container answer-table (width < 590px) {
 	.praxity-matrix-statement-column {
 		width: auto;
 	}

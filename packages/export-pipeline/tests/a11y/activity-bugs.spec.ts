@@ -90,22 +90,23 @@ for (const locale of ["en", "fr"])
 		});
 	}
 
-test("tables center 44px answer targets at 600px and stack below it", async ({ page }) => {
+test("tables center 44px answer targets at 590px, and stack below it or with too many columns", async ({
+	page,
+}) => {
 	await open(page);
 	for (const type of ["categorize", "matrix"]) {
 		const table = page.locator(`.praxity-${type}-table`);
-		for (const width of [600, 599]) {
+		for (const width of [590, 589]) {
 			await table.evaluate((node, width) => {
-				const block = node.closest<HTMLElement>(".praxity-block-assessment");
+				const block = node.closest<HTMLElement>(".praxity-block");
 				if (!block) throw new Error("Missing assessment");
 				block.style.width = `${width}px`;
-				block.style.boxSizing = "content-box";
 			}, width);
 			await expect(table.locator("thead")).toHaveCSS(
 				"position",
-				width === 600 ? "static" : "absolute",
+				width === 590 ? "static" : "absolute",
 			);
-			if (width === 600) {
+			if (width === 590) {
 				const geometry = await table.locator("tbody td").evaluateAll((cells) =>
 					cells.map((cell) => {
 						const target = cell.querySelector("label");
@@ -133,9 +134,43 @@ test("tables center 44px answer targets at 600px and stack below it", async ({ p
 				}
 			}
 		}
-		await table.evaluate((node) =>
-			node.closest<HTMLElement>(".praxity-block-assessment")?.removeAttribute("style"),
+		const overflow = await table.evaluate(
+			(node, labels) => {
+				const block = node.closest<HTMLElement>(".praxity-block");
+				const row = node.querySelector("thead tr");
+				if (!block || !row || !node.parentElement) throw new Error("Missing answer table");
+				block.style.width = "590px";
+				const added = Array.from({ length: labels.length + 1 - row.children.length }, () =>
+					row.appendChild(document.createElement("th")),
+				);
+				const headings = [...row.children].slice(1);
+				const names = headings.map((heading) => [...heading.childNodes]);
+				headings.forEach((heading, index) => heading.replaceChildren(labels[index]));
+				const overflow = node.parentElement.scrollWidth - node.parentElement.clientWidth;
+				headings.forEach((heading, index) => heading.replaceChildren(...names[index]));
+				for (const heading of added) heading.remove();
+				return overflow;
+			},
+			type === "categorize"
+				? ["Environnemental", "Environnemental", "Environnemental"]
+				: ["Insuffisant", "En développement", "Compétent", "Exemplaire"],
 		);
+		expect(overflow, `long ${type} answers fit their columns`).toBe(0);
+		await table.evaluate(
+			(node, columns) => {
+				const block = node.closest<HTMLElement>(".praxity-block");
+				const row = node.querySelector("thead tr");
+				if (!block || !row) throw new Error("Missing answer table");
+				block.style.width = "590px";
+				while (row.children.length < columns) row.append(document.createElement("th"));
+			},
+			type === "categorize" ? 5 : 6,
+		);
+		await expect(table.locator("thead")).toHaveCSS("position", "absolute");
+		await table.evaluate((node) => {
+			for (const cell of node.querySelectorAll("thead th:empty:not(:first-child)")) cell.remove();
+			node.closest<HTMLElement>(".praxity-block")?.removeAttribute("style");
+		});
 		for (const width of [1440, 390]) {
 			await page.setViewportSize({ width, height: 900 });
 			await table.scrollIntoViewIfNeeded();

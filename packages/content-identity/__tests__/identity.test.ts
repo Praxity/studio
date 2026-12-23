@@ -546,5 +546,6 @@ describe("I1 lexical L for I2 and D8", () => {
 		expect(lexicalScore("", "")).toBe(1);
 		expect(lexicalScore("ab", "ac")).toBe(0);
 		expect(lexicalScore("one", "two")).toBe(0);
+		expect(lexicalScore("J\u030c", "\u01f0")).toBe(0.5);
 	});
 });
