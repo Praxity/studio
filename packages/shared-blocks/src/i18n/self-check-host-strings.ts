@@ -70,6 +70,11 @@ export function getSelfCheckActivationStrings(locale: string) {
 	return selfCheckActivationStrings[resolveLocale(locale)];
 }
 
+export const comparedAnswerShown = {
+	en: "Your earlier answer is shown.",
+	fr: "Votre réponse précédente est affichée.",
+} as const;
+
 export const savedAnswerStrings = {
 	en: {
 		loading: "Checking for a saved answer. You can write here in a moment.",

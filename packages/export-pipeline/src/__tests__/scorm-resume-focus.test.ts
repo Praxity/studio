@@ -56,6 +56,15 @@ describe("SCORM resume cue", () => {
 		expect(heading?.getAttribute("tabindex")).toBe("-1");
 	});
 
+	it.each(["textarea", "input", "select"])("leaves a learner in the %s they are using", (field) => {
+		document.body.innerHTML = `<main><h1>Build from a composition</h1><${field}></${field}></main>`;
+		const using = document.querySelector<HTMLElement>(field);
+		using?.focus();
+		focusScormResumePage(document, pageCue);
+		expect(document.activeElement).toBe(using);
+		expect(document.querySelector("h1")?.textContent).toBe(pageCue.summary);
+	});
+
 	it("preserves authored title nodes, heading level, IDs and descriptions", () => {
 		document.body.innerHTML =
 			'<main><h2 id="author-title" aria-describedby="description">Build from a <em id="term">composition</em></h2><p id="description">Authored description</p></main>';

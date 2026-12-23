@@ -1,4 +1,6 @@
+import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
 import type { getDistractorPresentationStrings } from "@praxity/shared-blocks/i18n/practice-host-strings";
+import { comparedAnswerShown } from "@praxity/shared-blocks/i18n/self-check-host-strings";
 import { captureLearnerBlockState } from "@praxity/shared-blocks/learner-block-state";
 import { requestSelfCheckFrame } from "@praxity/shared-blocks/self-check-consumers";
 import {
@@ -101,6 +103,7 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 		const roots = [...doc.querySelectorAll<HTMLElement>("[data-write-distractors]")];
 		let disposed = false;
 		let session: Session | undefined;
+		let draftReady = false;
 		let lifetime: SelfCheckLifetime | undefined;
 		const activeLifetime = (
 			captured: SelfCheckLifetime | undefined,
@@ -369,7 +372,8 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 				positionNotice();
 				if (
 					(!mount.readDone && mount.restoreStatus !== "unavailable") ||
-					(mount.restoreStatus === "pending" && revealed)
+					(mount.restoreStatus === "pending" &&
+						(revealed || owner.answers.closed("writeDistractors", root)))
 				) {
 					revealed?.suspend();
 					for (const button of [check, retry, reset]) button.setAttribute("aria-disabled", "true");
@@ -378,7 +382,18 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 					return;
 				}
 				rebindView = false;
-				owner.answers.open("writeDistractors");
+				const checked = mount.checkedAnswer && !mount.restoreWriteHold;
+				const keptBelow =
+					mount.readDone && mount.restoreWriteHold && mount.restoreStatus !== "pending";
+				if (keptBelow && doc.activeElement === answer && root.querySelector("[data-saved-answer]"))
+					announce(
+						mount.restoreStatus === "out-of-date" ? ui.distractorsChanged : ui.distractorsInvalid,
+					);
+				owner.answers.open(
+					"writeDistractors",
+					[root],
+					checked ? comparedAnswerShown[resolveLocale(root.lang)] : keptBelow ? "" : undefined,
+				);
 				if (replayRefusal) {
 					replayRefusal = false;
 					void dispatch({ type: "check", blockId });
@@ -387,7 +402,6 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 				const ready = mount.readDone || mount.restoreStatus === "unavailable";
 				baseline.hidden = true;
 				container.hidden = !ready;
-				const checked = mount.checkedAnswer && !mount.restoreWriteHold;
 				answer.readOnly = checked;
 				if (answer.value !== mount.value.answer) answer.value = mount.value.answer;
 				check.setAttribute(
@@ -495,7 +509,7 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 			return {
 				ready() {
 					if (!projectScope()) return;
-					owner.answers.open("writeDistractors");
+					owner.answers.open("writeDistractors", [root]);
 					answer.readOnly = false;
 					baseline.hidden = true;
 					container.hidden = false;
@@ -620,18 +634,30 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 			if (starting) return starting;
 			for (const control of controls) control.pending();
 			if (retry) owner.answers.retry("writeDistractors");
-			starting = Promise.race([owner.answers.detached("writeDistractors"), loadSupport(retry)])
+			starting = (
+				draftReady
+					? loadSupport(retry)
+					: Promise.race([owner.answers.detached("writeDistractors"), loadSupport(retry)])
+			)
 				.then((adapter) => {
+					draftReady = true;
 					if (!activeLifetime(next) || lifetime !== next) return undefined;
 					const active = adapter.createWriteDistractorsSession(references, {
 						provider: next.provider,
 						current: () => activeLifetime(next),
 						deferStart: true,
 						async admit(reference, _retry, ticket) {
-							const adapter = await loadCheckSupport(_retry);
+							const root = roots.find((root) => root.dataset.distractorId === reference.blockId);
+							const waiting = <T>(loading: Promise<T>) =>
+								root && owner.answers.closed("writeDistractors", root)
+									? Promise.race([loading, owner.answers.detached("writeDistractors")]).finally(
+											() => owner.answers.retry("writeDistractors"),
+										)
+									: loading;
+							const adapter = await waiting(loadCheckSupport(_retry));
 							if (!activeLifetime(next) || !ticket.current())
 								throw new Error("EWRITEDISTRACTORSCANCELLED");
-							const rules = await adapter.loadWriteDistractorsAsset(reference, doc);
+							const rules = await waiting(adapter.loadWriteDistractorsAsset(reference, doc));
 							if (!activeLifetime(next) || !ticket.current())
 								throw new Error("EWRITEDISTRACTORSCANCELLED");
 							presentations.set(reference.blockId, rules);

@@ -23,10 +23,15 @@ function refusal() {
 export function createAnswerLock(doc: Document, view: Window & typeof globalThis) {
 	const locked = new Set<AnswerActivity>();
 	const detached = new Set<AnswerActivity>();
+	const opened = new Set<HTMLElement>();
 	const refusals = { selfCheck: refusal(), writeDistractors: refusal() };
 	const roots = (activity: AnswerActivity) => [
 		...doc.querySelectorAll<HTMLElement>(ROOTS[activity]),
 	];
+	const closed = (activity: AnswerActivity) =>
+		locked.has(activity) ? roots(activity).filter((root) => !opened.has(root)) : [];
+	const field = (root: HTMLElement) => root.querySelector("textarea");
+	const line = (root: HTMLElement) => root.querySelector<HTMLElement>("[data-saved-answer]");
 	let slow = false,
 		failed = false;
 	let loadingTimer: number | undefined, unlockTimer: number | undefined;
@@ -48,8 +53,8 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 		if (live && live.textContent !== notice.textContent) live.textContent = notice.textContent;
 	};
 	const notify = (root: HTMLElement, status?: "loading" | "unavailable") => {
-		const answer = root.querySelector("textarea");
-		let notice = root.querySelector<HTMLElement>("[data-saved-answer]");
+		const answer = field(root);
+		let notice = line(root);
 		if (!answer || (!status && !notice)) return;
 		const described = new Set((answer.getAttribute("aria-describedby") ?? "").split(/\s+/));
 		described.delete("");
@@ -70,8 +75,8 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 	};
 	const sweep = () => {
 		for (const activity of locked)
-			for (const root of roots(activity)) {
-				const answer = root.querySelector("textarea");
+			for (const root of closed(activity)) {
+				const answer = field(root);
 				if (answer) answer.readOnly = true;
 				if (slow) notify(root, "loading");
 			}
@@ -82,30 +87,33 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 		view.clearTimeout(unlockTimer);
 		slow = false;
 	};
-	const open = (activity: AnswerActivity) => {
-		if (!locked.delete(activity)) return;
-		let announcement = "",
+	const open = (activity: AnswerActivity, boxes = closed(activity), message?: string) => {
+		if (!locked.has(activity)) return;
+		let announcement: string | undefined,
 			checking = false;
 		const live = region();
-		for (const root of roots(activity)) {
-			const answer = root.querySelector("textarea");
+		for (const root of boxes) {
+			if (opened.has(root)) continue;
+			opened.add(root);
+			const answer = field(root);
 			const strings = savedAnswerStrings[resolveLocale(root.lang)];
 			if (answer) answer.readOnly = false;
 			checking ||= live?.textContent === strings.loading;
-			if (doc.activeElement === answer && root.querySelector("[data-saved-answer]"))
-				announcement = strings.ready;
+			if (doc.activeElement === answer && line(root)) announcement = message ?? strings.ready;
 			notify(root);
 		}
 		const done = checking && !doc.querySelector('[data-saved-answer="loading"]');
-		if (live && (announcement || done)) live.textContent = announcement;
+		if (live && (announcement !== undefined || done)) live.textContent = announcement ?? "";
+		if (!closed(activity).length) locked.delete(activity);
 		settle();
 	};
 	const detach = (activity: AnswerActivity) => {
-		if (!locked.has(activity)) return;
+		const boxes = closed(activity);
+		if (!boxes.length) return;
 		detached.add(activity);
 		refusals[activity].refuse();
 		open(activity);
-		for (const root of roots(activity)) notify(root, "unavailable");
+		for (const root of boxes) notify(root, "unavailable");
 	};
 	const detachAll = () => {
 		if (doc.readyState === "loading") {
@@ -119,6 +127,7 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 	};
 	const lock = () => {
 		const idle = !locked.size;
+		opened.clear();
 		for (const activity of ACTIVITIES)
 			if (!detached.has(activity) && (doc.readyState === "loading" || roots(activity).length))
 				locked.add(activity);
@@ -155,18 +164,31 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 		lock,
 		open,
 		detach,
+		closed: (activity: AnswerActivity, root: HTMLElement) => closed(activity).includes(root),
 		detached: (activity: AnswerActivity) => refusals[activity].refused,
 		retry(activity: AnswerActivity) {
 			if (detached.delete(activity)) refusals[activity] = refusal();
 		},
 		enter(target: Element) {
-			for (const activity of locked) {
-				const root = target.closest<HTMLElement>(ROOTS[activity]);
-				if (root && target.matches("textarea")) notify(root, "loading");
-			}
+			for (const activity of locked)
+				for (const root of closed(activity)) {
+					if (target !== field(root)) continue;
+					const notice = line(root);
+					if (notice) notice.dataset.savedAnswer = "";
+					notify(root, "loading");
+				}
 		},
 		unavailable(root: HTMLElement, failed: boolean) {
+			const live = region(),
+				text = line(root)?.textContent;
 			notify(root, failed ? "unavailable" : undefined);
+			if (
+				!failed &&
+				live &&
+				live.textContent === text &&
+				!doc.querySelector('[data-saved-answer="unavailable"]')
+			)
+				live.textContent = "";
 		},
 		dispose() {
 			for (const activity of [...locked]) open(activity);
