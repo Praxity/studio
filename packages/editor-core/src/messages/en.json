@@ -2,6 +2,20 @@
 	"narrationAdvice": {
 		"selfCheckSpoiler": "Line {line}: this narration script quotes the self-check model or a hint. Learners can hear it before comparing their answer."
 	},
+	"logicAdvice": {
+		"otherPage": {
+			"message": "Line {line}: the condition {condition} can't read the block \"{name}\", because that block is on another page (\"{page}\", {pagePath} line {pageLine}). The condition always treats it as unanswered",
+			"hint": "On that page, add a rule that reads \"{name}\" and sets a variable. Then test the variable in this condition."
+		},
+		"jump": {
+			"message": "Line {line}: jump @{name} finds no block or heading with that name on another published page, so Next opens the following page",
+			"hint": "Name a block or heading on the page you want to open, then use that name after jump."
+		},
+		"unknownBlock": {
+			"message": "Line {line}: no published block has the name \"{name}\"",
+			"hint": "Check the spelling and capital letters, or add the name to the block."
+		}
+	},
 	"shell": {
 		"regions": {
 			"topBar": "Top bar",
@@ -1640,6 +1654,14 @@
 			"ignored-lesson-layout-setting": {
 				"title": "Ignored lesson layout",
 				"description": "{path} in this lesson is ignored, because the steps layout applies to a whole course. {reason, select, lessonSteps {To use steps for the whole course, set design.navArchetype: steps in course.yaml.} courseSteps {This course selects steps in course.yaml.} other {To restore the previous layouts, set design.navLayout: sidebar in course.yaml.}}"
+			},
+			"block-setting-without-effect": {
+				"title": "The {block} setting \"{setting}\" changes nothing in the published course (lines: {lines})",
+				"description": "Delete the setting."
+			},
+			"block-setting-pdf-only": {
+				"title": "The {block} setting \"{setting}\" only changes a PDF export (lines: {lines})",
+				"description": "Delete the setting if you don't export this course as a PDF."
 			},
 			"ignored-font-setting": {
 				"title": "Ignored font setting",
@@ -4076,6 +4098,7 @@
 			"unknown-cast-speaker": "The speaker is not in the course cast",
 			"unknown-logic-name": "The logic target is unknown",
 			"duplicate-logic-name": "The logic name is repeated",
+			"logic-block-other-page": "The condition reads a block on another page",
 			"unknown-page-style": "The page style is unknown",
 			"invalid-course-metadata": "The course settings are invalid",
 			"spaces-around-equals": "Remove spaces around the setting’s equals sign",

@@ -24,13 +24,11 @@ import {
 	assertNodeCheckPartition,
 	assertNoRetiredCommands,
 	assertNoRetiredRunner,
-	assertSlowConfirmation,
 	browserRunner,
 	couldBeSelfHosted,
 	isPrivateWorkflow,
 	nodePartitionFixture,
 	retentionFixture,
-	runsSlowReporter,
 	stepArguments,
 	workflowFunction,
 } from "./ci-test-support.mjs";
@@ -503,7 +501,7 @@ const browserInputPaths = [
 	"packages/export-pipeline/tests/scorm-cloud/learner-simulation.ts",
 	"apps/cli/scripts/standalone-cli-paths.mjs",
 	"packages/editor-core/test-support/**/*",
-	"scripts/slow-tests-reporter.mjs",
+	"scripts/vitest-sequencer.ts",
 	"vitest.workspace.ts",
 ];
 const safeBrowserReferences = [
@@ -724,7 +722,7 @@ const bash =
 
 test("root Node checks run once while Vitest shards bypass the local test prefix", () => {
 	const nodeJob = ci.jobs["node-checks"];
-	assert.ok(nodeJob, "Root checks need their own job, outside the four Vitest shards");
+	assert.ok(nodeJob, "Root checks need their own job, outside the three Vitest shards");
 	assert.equal(nodeJob.strategy, undefined);
 	assertNodeCheckPartition(nodeJob);
 	const nodeSteps = Object.values(ci.jobs).flatMap((job) =>
@@ -751,7 +749,7 @@ test("root Node checks run once while Vitest shards bypass the local test prefix
 		ci.jobs.test.steps.some(
 			(step) =>
 				step.run ===
-				"bash scripts/run-vitest-isolated.sh pnpm exec vitest run --config vitest.workspace.ts --shard=${{ matrix.shard }}/4",
+				"pnpm exec vitest run --config vitest.workspace.ts --shard=${{ matrix.shard }}/3",
 		),
 	);
 	const local = JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8"));
@@ -866,10 +864,6 @@ for (const [name, original, replacement] of [
 
 test("test shards have busy-runner headroom but retain a finite job deadline", () => {
 	assert.equal(ci.jobs.test["timeout-minutes"], 15);
-	const first = ci.jobs.test.steps[0];
-	assert.equal(first.name, "Set confirmation deadline");
-	assert.equal(Number(first.run.match(/\+ (\d+) \* 60 - 45/)[1]), ci.jobs.test["timeout-minutes"]);
-	assert.match(first.run, /CI_JOB_DEADLINE_MS=.*date \+%s.*\* 1000.*GITHUB_ENV/);
 });
 
 test("fast checks validate every workflow with pinned, verified actionlint and retain its failure", () => {
@@ -987,8 +981,8 @@ test("machine-path checks run on every PR, including docs-only changes", () => {
 test("Linux Vitest shards prepare the native PDF compiler and Poppler before tests", () => {
 	const job = ci.jobs.test;
 	assert.equal(job["runs-on"], "ubuntu-24.04");
-	assert.deepEqual(job.strategy.matrix.shard, [1, 2, 3, 4]);
-	assert.equal(job.name, "Test ${{ matrix.shard }}/4");
+	assert.deepEqual(job.strategy.matrix.shard, [1, 2, 3]);
+	assert.equal(job.name, "Test ${{ matrix.shard }}/3");
 	const run = job.steps.findIndex((step) => step.run?.includes("vitest run"));
 	for (const command of [
 		"pnpm --filter @praxity/cli prepare:typst",
@@ -1144,11 +1138,8 @@ pdftotext() {
 function assertShardTmpfs(job) {
 	const prepare = job.steps.findIndex((step) => step.id === "test-tmpfs");
 	const run = job.steps.findIndex((step) => step.run?.includes("vitest run"));
-	const confirm = job.steps.findIndex(
-		(step) => step.name === "Confirm slow tests after Vitest exits",
-	);
 	const cleanup = job.steps.findIndex((step) => step.name === "Clean Test tmpfs");
-	assert.ok(prepare >= 0 && prepare < run && run < confirm && confirm < cleanup);
+	assert.ok(prepare >= 0 && prepare < run && run < cleanup);
 	const step = job.steps[prepare];
 	assert.equal(step.if, "needs.changes.outputs.code == 'true'");
 	assert.match(step.run, /mktemp -d \/dev\/shm\/vitest\.XXXXXX/);
@@ -1998,16 +1989,6 @@ test("browser fallback defaults to free hosted runners and never routes fork PRs
 		for (const [name, job] of Object.entries(config.jobs)) assertForkRunner(job, name);
 });
 
-test("slow-test allowlist checks compare the complete Git base, including JSON-only edits", () => {
-	assert.equal(
-		ci.env.SLOW_TESTS_BASE,
-		"${{ github.event.pull_request.base.sha || github.event.before || github.sha }}",
-	);
-	assert.equal(changed(filters(ci).code, ["scripts/slow-tests.json"]), true);
-	const checkout = ci.jobs.test.steps.find((step) => step.uses?.startsWith("actions/checkout@"));
-	assert.equal(checkout.with["fetch-depth"], 0);
-});
-
 const allWorkflows = readdirSync(new URL("../../../.github/workflows/", import.meta.url))
 	.filter(
 		(name) =>
@@ -2166,80 +2147,6 @@ test("the frozen Electron QA suite and its workflow commands are removed", () =>
 	assert.equal(desktop.scripts.e2e, undefined);
 	assert.equal(desktop.scripts["e2e:stage"], undefined);
 	for (const [name, config] of allWorkflows) assertNoRetiredCommands(name, config);
-});
-
-test("every Linux Vitest job confirms after process exit, including failed shards", () => {
-	for (const [, config] of allWorkflows) assertSlowConfirmation(config);
-});
-
-test("confirmation policy catches missing, premature, success-only and unbounded confirmation", () => {
-	for (const jobName of ["test", "affected-test", "format-contracts"]) {
-		for (const mutate of [
-			(job) => {
-				delete job.env.SLOW_TESTS_PROCESS_GROUPS_FILE;
-			},
-			(job) => {
-				const step = job.steps.find((step) => runsSlowReporter(step));
-				step.run = step.run.replace("bash scripts/run-vitest-isolated.sh ", "");
-			},
-			(job) =>
-				job.steps.splice(
-					job.steps.findIndex((step) => step.run?.includes("node scripts/confirm-slow-tests.mjs")),
-					1,
-				),
-			(job) => {
-				const index = job.steps.findIndex((step) =>
-					step.run?.includes("node scripts/confirm-slow-tests.mjs"),
-				);
-				job.steps.unshift(...job.steps.splice(index, 1));
-			},
-			(job) => {
-				job.steps.find((step) => step.run?.includes("node scripts/confirm-slow-tests.mjs")).if =
-					"success()";
-			},
-			(job) => {
-				delete job.env.SLOW_TESTS_PENDING_FILE;
-			},
-			(job) => {
-				job.steps[0].run = job.steps[0].run.replace("- 45", "- 0");
-			},
-		]) {
-			const broken = structuredClone(ci);
-			mutate(broken.jobs[jobName]);
-			assert.throws(() => assertSlowConfirmation(broken), jobName);
-		}
-	}
-});
-
-test("all Linux workflows detect Vitest aliases and default config consumers", () => {
-	for (const command of [
-		"pnpm test",
-		"pnpm run test",
-		"pnpm test:gates",
-		"pnpm test:affected --select-only\npnpm test",
-		"pnpm vitest run",
-		"pnpm exec vitest run",
-		"vitest run",
-		"pnpm exec vitest --config vitest.config.ts",
-		"node run-tests.mjs --config vitest.workspace.ts",
-		"pnpm test:affected --vitest-only --affected-only",
-	]) {
-		assert.equal(runsSlowReporter({ run: command }), true, command);
-		const job = structuredClone(ci.jobs.test);
-		job.steps = job.steps.filter((step) => !step.run?.includes("confirm-slow-tests.mjs"));
-		job.steps.find((step) => step.run?.includes("pnpm exec vitest run")).run = command;
-		assert.throws(() => assertSlowConfirmation({ jobs: { otherWorkflow: job } }), command);
-		for (const runner of ["macos-15", "windows-latest"]) {
-			job["runs-on"] = runner;
-			assert.doesNotThrow(() => assertSlowConfirmation({ jobs: { otherWorkflow: job } }));
-		}
-	}
-	for (const command of [
-		"pnpm test:cli",
-		"pnpm test:scorm-adl",
-		"pnpm test:affected --vitest-only --select-only --base main",
-	])
-		assert.equal(runsSlowReporter({ run: command }), false, command);
 });
 
 test("Node 26 proves the Linux npm tarball after building on the developer pin", () => {

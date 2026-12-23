@@ -9,8 +9,8 @@ import AdmZip from "adm-zip";
 import { build } from "esbuild";
 import { afterAll, assert, beforeAll, beforeEach, expect, it } from "vitest";
 import { directorySnapshot } from "../../test-utils/directory-snapshot";
+import { writeStoredDrafts } from "../../test-utils/draft-fixture";
 import { initializeCourseIdentity } from "../identity-store";
-import { LocalEditorStore } from "../operations/local-editor-store";
 import { openReviewStore } from "../studio/review-store";
 
 const checkout = fileURLToPath(new URL("../../../../../", import.meta.url));
@@ -40,7 +40,7 @@ beforeAll(async () => {
 			contents: `
 				import { readFile } from 'node:fs/promises';
 				import { runPraxityCli } from './src/main/cli';
-				import { writeLessonSource } from './src/main/lesson-source';
+				import { saveLessonFixture } from './src/test-utils/identity-fixture';
 				import { initializeCourseIdentity } from './src/main/identity-store';
 				import { withProjectFileTransaction } from './src/main/project-file-transactions';
 				import { openReviewStore } from './src/main/studio/review-store';
@@ -59,12 +59,11 @@ beforeAll(async () => {
 				    const principal = await store.principalFor('author', 'local-cli');
 				    await store[args[1]](principal, {});
 				} else if (action === 'server-save') {
-				    await startStudioServer({ projectDir: args[0], appVersion: 'test' });
+				    await startStudioServer({ projectDir: args[0] });
 				} else if (action === 'temporary-save') {
 				    await prepareStudioTemporaryOutputs(args[0]);
 				} else if (action === 'save') {
-					const expected = await readFile(args[0] + '/lesson.prax', 'utf8');
-					await writeLessonSource(args[0], 'lesson.prax', args[1], expected);
+					await saveLessonFixture(args[0], 'lesson.prax', args[1]);
 				} else if (action === 'read') {
 					await readFile(args[0]);
 				} else {
@@ -106,28 +105,26 @@ beforeAll(async () => {
 	readOnlyCourse = await createCourse("read-only");
 	await initializeCourseIdentity(readOnlyCourse, ["lesson.prax"]);
 	await openReviewStore(readOnlyCourse);
-	expect(
-		await new LocalEditorStore(readOnlyCourse).draftPut({
-			draft: {
-				id: "recoverable",
-				file: "lesson.prax",
-				scope: "file",
-				target: { kind: "node", nodeId: null, path: [], fingerprint: "a".repeat(64) },
-				baseRevision: "b".repeat(64),
-				expectedText: source,
-				editableText: source,
-				baseText: source,
-				text: draftText,
-				selection: [0, 0],
-				generation: 1,
-				status: "held",
-				diagnostics: [],
-				changedAt: 10,
-				validatedGeneration: 1,
-				persistedGeneration: 1,
-			},
-		}),
-	).toMatchObject({ ok: true });
+	await writeStoredDrafts(readOnlyCourse, [
+		{
+			id: "recoverable",
+			file: "lesson.prax",
+			scope: "file",
+			target: { kind: "node", nodeId: null, path: [], fingerprint: "a".repeat(64) },
+			baseRevision: "b".repeat(64),
+			expectedText: source,
+			editableText: source,
+			baseText: source,
+			text: draftText,
+			selection: [0, 0],
+			generation: 1,
+			status: "held",
+			diagnostics: [],
+			changedAt: 10,
+			validatedGeneration: 1,
+			persistedGeneration: 1,
+		},
+	]);
 	readOnlySnapshot = await directorySnapshot(readOnlyCourse);
 	const inventory = runWithGrants(false, "inspect", readOnlyCourse, "--text-fields", "--json");
 	expect(inventory.status, inventory.stderr || inventory.stdout).toBe(0);

@@ -23,16 +23,6 @@ Author transports, source editing and test adapters preserve ownership rather th
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
 
-### src/main/__tests__/fixtures/editor-snapshot.ts
-
-- `nodeMetadataBudget` in `src/main/__tests__/fixtures/editor-snapshot.ts` is 832 bytes per
-  serialized node. It leaves room for `write-distractors`, the longest schema type, plus maximum
-  offsets and escaped labels. The test "bounds the longest schema type, maximum offsets and escaped
-  labels by construction" in `src/main/__tests__/editor-snapshot.test.ts` pins that case at 769
-  bytes before further escaped-label checks. A size threshold must not reject a supported feature.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-
 ### src/main/__tests__/fixtures/journal-writer.ts
 
 - `link`: A pending Promise alone does not keep Node alive. Hold the IPC channel open until the
@@ -104,18 +94,6 @@ Author transports, source editing and test adapters preserve ownership rather th
 - `file`: These contracts exercise real bytes, admissions, journals and cleanup. The journal suites
   own flush ordering, failure and crash durability.
 
-### src/main/__tests__/preview-session.test.ts
-
-- `withCountingFlushes`: Real journal bytes, admissions and recovery remain; journal-flush tests own
-  durability.
-- `applyNoteTone`: These cases exercise commit results and rendering; journal tests cover real
-  flushes.
-- `{ session, result }`: Two durable commits: Intel Mac max 6590.8 ms, Linux CI 335 ms; allow twice
-  the slower run.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-- `{ root, session, events }`: timeout: docs/context/testing-strategy.md; run 38146537167
-
 ### src/main/__tests__/project-lock-ownership.test.ts
 
 - `project`: Compile once; each contender still runs the real writer in a separate process.
@@ -144,23 +122,11 @@ Author transports, source editing and test adapters preserve ownership rather th
 - `busyStarted`: The real lock deadline is 5 s. Contention setup belongs outside the <2 s assertion
   case.
 
-### src/main/__tests__/studio-editor-snapshot.test.ts
-
-- `withCountingFlushes`: Journal flush tests own durability; these scenarios keep real bytes,
-  admission and watchers.
-- `flushes`: Journal tests own durability; real HTTP callbacks retain this server's flush scope.
-- `flushes`: Journal tests own durability; watcher callbacks retain this session's flush scope.
-
 ### src/main/__tests__/studio-review-launch.test.ts
 
 - `{ host }`: Node never sends HEAD bodies, so only the status exercises this handler.
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
-
-### src/main/__tests__/write-distractors-publication.test.ts
-
-- `{ root, session }`: Author snapshots retain source and source-outline labels; generic blocks/data
-  have no snapshot channel. Inspection is a separate prompt-only projection.
 
 ### src/shared/course-manifest.ts
 
@@ -171,37 +137,17 @@ Author transports, source editing and test adapters preserve ownership rather th
 
 ### src/shared/edit-cli-schema.ts
 
-- `editCliOutputSchema`: Schema 1 omits session transaction/history IDs and executable inverses.
+- `editCliOutputSchema`: Schema 1 omits transaction IDs and inverse records.
   Operation vocabulary and eligibility still belong to grammar's contract and the registry.
 
 ### src/shared/editor-session.ts
 
-- `EditorSnapshot`: Decoded author outline. The plain JSON wire omits paths and derives page IDs
-  from parents.
-- `labelBytes`: JSON escaping (notably control characters and lone surrogates) also consumes wire
-  bytes.
-- `snapshotKinds`: Exhaustive against the grammar's type: adding a tree kind requires its transport
-  bound here.
-- `sourceLimit`: Snapshot transport shares the existing IPC source ceiling and bounds
-  offsets/indexes with it.
-- `snapshotNodeSchema`: Preserve the outline revision and source fingerprint even when they differ.
-- `snapshotNodeSchema`: Expected start/end, editable start/end; the source owns UTF-16 range
-  validation.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-- `snapshotLessonSchema`: The source-range owner validates containment; no derived text enters the
-  payload.
-- `editorSnapshotSchema`: Plain author JSON only. Both lesson and node seeds retain durable-only
-  write targets.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-- `prepareEditorSnapshot`: Plain JSON transport: local child indexes plus parent IDs replace
-  depth-dependent paths.
-- `editorDraftSeed`: Node membership binds its ranges to the admitted lesson that owns its source.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
 - `safeJson`: Zod can discard __proto__ while cloning. Reject it, inherited objects and prototype
   names before a schema or YAML setter can interpret them.
+- `draftSchema`: Describes drafts that older versions stored. `expectedText` is the exact owned slice,
+  with its closer and original line endings; `editableText` leaves out a container's closer.
+  `outside` holds a changed source version beside the author's text. Records without
+  `persistenceVersion` predate it.
 - Retired 2026-11-22, `StudioEditorBridge`: Rooted browser editor APIs; persistence carries the controller's exact
   draft.
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
@@ -212,27 +158,6 @@ Author transports, source editing and test adapters preserve ownership rather th
   markers.
 - `file`: Detect a deleted or renamed source file; never a replacement for identity admission.
 - `editorSeq`: Sequence captured before compiling this retained author artifact.
-- `allLessonPages`: A captured module-deck document renders every page of this lesson.
-
-### src/shared/editor-source.ts
-
-- `unchangedLines`: Anchor the unchanged suffix before diffing, so adjacent repeated blank lines
-  keep their own endings when one is edited. Only the changed region needs a trace.
-- `preserveEditorLineEndings`: Apply LF editor line edits to the raw baseline, retaining each line's
-  own terminator. Explicit CR bytes are already a raw replacement. The editor represents the final
-  newline as an empty final paragraph, so its presence or removal is authoritative.
-- `preserveEditorLineEndings`: Pair edited lines between unchanged anchors; new lines inherit the
-  local style.
-
-### src/shared/keyboard-shortcuts.ts
-
-- `LEGACY_SHORTCUTS`: Digits follow each ribbon top-to-bottom, so the number matches what the eye
-  counts. They used to be arbitrary, Design was 1, Accessibility 2, Compositions 3, and Blocks (the
-  most-used panel) had no binding at all.
-- `LEGACY_BROWSER_UNAVAILABLE_SHORTCUT_IDS`: These combinations address browser tabs, windows,
-  navigation, print, bookmarks or zoom.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
 
 ### src/shared/module-deck.ts
 
@@ -283,10 +208,6 @@ Author transports, source editing and test adapters preserve ownership rather th
   location.
 - `selfCheckNarrationAdvice`: Grammar already reports this draft error. Identity/accessor failures
   must still refuse.
-
-### src/shared/types.ts
-
-- `manifestSource`: Exact raw bytes belonging to this loaded snapshot, after any loader migration.
 
 ### src/test-utils/admission-filesystem.ts
 

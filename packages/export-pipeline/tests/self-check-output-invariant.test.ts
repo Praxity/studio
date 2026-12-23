@@ -19,13 +19,15 @@ import type { PraxityBlock } from "@praxity/shared-blocks/types";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
 import AdmZip from "adm-zip";
 import { JSDOM } from "jsdom";
-import { beforeAll, expect, it, vi } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 import { runPraxityCli } from "../../../apps/cli/src/main/cli";
 import { buildCourseExportInput } from "../../../apps/cli/src/main/export/build-export-input-from-project";
 import { ProjectAssetInventory } from "../../../apps/cli/src/main/export/project-asset-inventory";
 import { resolveLessonSources } from "../../../apps/cli/src/main/lesson-source";
-import { openProjectAsset, resolveProjectAsset } from "../../../apps/cli/src/main/project-assets";
-import { PreviewScheduler } from "../../../apps/cli/src/main/studio/preview-scheduler";
+import {
+	createProjectAssetAdmission,
+	resolveProjectAsset,
+} from "../../../apps/cli/src/main/project-assets";
 import {
 	type NarrationSidecarV2,
 	resolveLessonNarration,
@@ -255,59 +257,6 @@ beforeAll(async () => {
 			}
 		}
 
-		const scheduled = { ...structuredClone(input), seq: 1 };
-		scheduled.content = scheduled.content.map((page) => ({
-			...page,
-			blocks: page.blocks.map((block) =>
-				block.type === "selfCheck"
-					? {
-							...block,
-							data: {
-								...block.data,
-								content: { ...(block.data.content as object), task: "Write another answer." },
-							},
-						}
-					: block,
-			),
-		}));
-		scheduled.selfCheckContents = scheduled.selfCheckContents?.map((entry) => {
-			const block = scheduled.content
-				.flatMap((page) => page.blocks)
-				.find((block) => block.id === entry.blockId);
-			return block?.type === "selfCheck"
-				? selfCheckContentInput(entry.blockId, {
-						...entry.content,
-						task: (block.data.content as { task: string }).task,
-					})
-				: entry;
-		});
-		vi.useFakeTimers();
-		const events: unknown[] = [];
-		const scheduler = await PreviewScheduler.create(input, (event) => events.push(event));
-		try {
-			for (const page of scheduler.context().pages) {
-				scheduler.selectPage(page.id);
-				await vi.runAllTimersAsync();
-			}
-			await scheduler.refresh(scheduled, {});
-			await vi.runAllTimersAsync();
-			expect(events.some((event) => (event as { type: string }).type === "pageCompiled")).toBe(
-				true,
-			);
-			scan("scheduler/events", JSON.stringify(events));
-			scan("scheduler/projection", JSON.stringify(scheduler.context().pages));
-			for (const page of scheduler.context().pages) {
-				scheduler.selectPage(page.id);
-				await vi.runAllTimersAsync();
-				const compiled = scheduler.lastGood(page.id);
-				expect(compiled).toBeDefined();
-				if (!compiled) throw new Error("Missing scheduled page");
-				scanHtml("scheduler/page", compiled.html);
-			}
-		} finally {
-			scheduler.close();
-			vi.useRealTimers();
-		}
 		let diagnostic: unknown;
 		try {
 			await createCourseContext({
@@ -453,7 +402,7 @@ beforeAll(async () => {
 				try {
 					for (const admit of [
 						() => resolveProjectAsset(root, alias),
-						() => openProjectAsset(root, alias),
+						() => createProjectAssetAdmission(root).open(alias),
 						() => new ProjectAssetInventory(root).read(),
 						() => buildCourseExportInput(previewOptions),
 					]) {

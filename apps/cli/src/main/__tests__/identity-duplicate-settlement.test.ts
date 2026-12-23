@@ -10,6 +10,7 @@ import {
 } from "@praxity/content-identity";
 import { readLesson } from "@praxity/grammar";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { saveLessonFixture } from "../../test-utils/identity-fixture";
 import { projectDiskSnapshot } from "../../test-utils/interrupted-project-write";
 import { runPraxityCli } from "../cli";
 import {
@@ -18,11 +19,7 @@ import {
 	persistCourseIdentity,
 	resolveCourseIdentity,
 } from "../identity-store";
-import {
-	resolveLessonSources,
-	resolveLessonSourcesForWrite,
-	writeLessonSource,
-} from "../lesson-source";
+import { resolveLessonSources, resolveLessonSourcesForWrite } from "../lesson-source";
 import { OperationService } from "../operations/operation-service";
 import { withProjectFileTransaction } from "../project-file-transactions";
 import { createStudioProjectSession } from "../studio/project-session";
@@ -229,7 +226,7 @@ describe.each([
 		await writeFile(join(template, "b.prax"), `${second}\nOther.\n`);
 		await legacyPendingStore(template);
 		const beforeOpen = await projectDiskSnapshot(template);
-		await (await createStudioProjectSession(template, "test")).close();
+		await (await createStudioProjectSession(template)).close();
 		expect(await projectDiskSnapshot(template)).toEqual(beforeOpen);
 	});
 	afterAll(async () => {
@@ -391,7 +388,7 @@ describe("temporary sibling edit history", () => {
 			await writeFile(join(root, "one.prax"), next);
 			await legacyPendingStore(root);
 			const beforeOpen = await projectDiskSnapshot(root);
-			const opened = await createStudioProjectSession(root, "test");
+			const opened = await createStudioProjectSession(root);
 			await opened.close();
 			expect(await projectDiskSnapshot(root)).toEqual(beforeOpen);
 			const saved = await nodes(root);
@@ -524,9 +521,9 @@ async function pendingTemplate() {
 	);
 	if (!original) throw new Error("Missing original repeated block");
 	await writeFile(join(root, "one.prax"), duplicate);
-	const session = await createStudioProjectSession(root, "test");
+	const session = await createStudioProjectSession(root);
 	try {
-		await writeLessonSource(root, "one.prax", duplicate, duplicate);
+		await saveLessonFixture(root, "one.prax", duplicate);
 	} finally {
 		await session.close();
 	}
@@ -553,14 +550,14 @@ it("plain init refuses page IDs after removing a same-titled page and later addi
 	await writeFile(join(root, "one.prax"), `${intro}\n${y}`);
 	await legacyPendingStore(root);
 	const beforeRemovedOpen = await projectDiskSnapshot(root);
-	await (await createStudioProjectSession(root, "test")).close();
+	await (await createStudioProjectSession(root)).close();
 	expect(await projectDiskSnapshot(root)).toEqual(beforeRemovedOpen);
 	const removed = await nodes(root);
 	expect(pages.map((id) => removed[id].status)).toEqual(["pending", "pending"]);
 	await writeFile(join(root, "one.prax"), `${intro}\n${y}\n${z}`);
 	await legacyPendingStore(root);
 	const beforeAddedOpen = await projectDiskSnapshot(root);
-	await (await createStudioProjectSession(root, "test")).close();
+	await (await createStudioProjectSession(root)).close();
 	expect(await projectDiskSnapshot(root)).toEqual(beforeAddedOpen);
 	const before = await projectDiskSnapshot(root);
 	expect((await init(root)).exitCode).toBe(1);
@@ -582,7 +579,7 @@ it.each([false, true])(
 		expect((await init(root)).exitCode).toBe(0);
 		const initial = await nodes(root);
 		await writeFile(join(root, "one.prax"), `# First\n\n${repeated}\nLast anchor.\n`);
-		await (await createStudioProjectSession(root, "test")).close();
+		await (await createStudioProjectSession(root)).close();
 		await writeFile(join(root, "one.prax"), original);
 		expect((await init(root)).exitCode).toBe(0);
 		const restored = await nodes(root);
@@ -597,85 +594,61 @@ it.each([false, true])(
 describe.each(["deleteBlocks", "editSource"])("donor settlement through %s", (operation) => {
 	const templates: string[] = [];
 	let template: Awaited<ReturnType<typeof fixture>>;
+	let root: string;
+	let discarded: string[];
 	beforeAll(async () => {
 		template = await fixture(templates);
-		const opened = await createStudioProjectSession(template.root, "test");
+		const opened = await createStudioProjectSession(template.root);
 		await opened.close();
+		root = await mkdtemp(join(tmpdir(), "identity-duplicate-operation-"));
+		templates.push(root);
+		await cp(template.root, root, { recursive: true });
+		const session = new CourseIdentitySession(root);
+		const current = await resolveCourseIdentity(root, {
+			lessonPaths: ["one.prax"],
+			identitySession: session,
+		});
+		discarded = Object.entries(await nodes(root))
+			.filter(
+				([id, node]) =>
+					node.status === "pending" && !isDurableIdentity(id, node, current.activeHistoryIds),
+			)
+			.map(([id]) => id);
+		expect(discarded).toHaveLength(2);
+		const copy = current.identity.sourceMappings.find((m) => m.path.join() === "0,2");
+		if (!copy) throw new Error("Missing stored copy target");
+		const changed = await new OperationService(root, session).apply({
+			transactionId: randomUUID(),
+			operation,
+			files: [{ path: "one.prax", baseRevision: digest(duplicate) }],
+			targets: [
+				{
+					file: "one.prax",
+					ref: { kind: "node", nodeId: copy.id, path: copy.path, fingerprint: copy.fingerprint },
+					expectedText: duplicate.slice(copy.span.start, copy.span.end),
+				},
+			],
+			args: operation === "editSource" ? { text: "Distinct copy.\n" } : {},
+		});
+		expect(changed).toMatchObject({ ok: true });
 	});
 	afterAll(async () => {
 		await Promise.all(templates.map((path) => rm(path, { recursive: true, force: true })));
 	});
-	describe.each([false, true])("replay history=%s", (replay) => {
-		let root: string;
-		let discarded: string[];
-		let service: OperationService;
-		let historyId: string;
-		let settledSource: string;
-		beforeAll(async () => {
-			root = await mkdtemp(join(tmpdir(), "identity-duplicate-operation-"));
-			templates.push(root);
-			await cp(template.root, root, { recursive: true });
-			const session = new CourseIdentitySession(root);
-			const current = await resolveCourseIdentity(root, {
-				lessonPaths: ["one.prax"],
-				identitySession: session,
-			});
-			discarded = Object.entries(await nodes(root))
-				.filter(
-					([id, node]) =>
-						node.status === "pending" && !isDurableIdentity(id, node, current.activeHistoryIds),
-				)
-				.map(([id]) => id);
-			expect(discarded).toHaveLength(2);
-			const copy = current.identity.sourceMappings.find((m) => m.path.join() === "0,2");
-			if (!copy) throw new Error("Missing stored copy target");
-			service = new OperationService(root, session, async () => undefined);
-			const changed = await service.apply({
-				transactionId: randomUUID(),
-				operation,
-				files: [{ path: "one.prax", baseRevision: digest(duplicate) }],
-				targets: [
-					{
-						file: "one.prax",
-						ref: { kind: "node", nodeId: copy.id, path: copy.path, fingerprint: copy.fingerprint },
-						expectedText: duplicate.slice(copy.span.start, copy.span.end),
-					},
-				],
-				args: operation === "editSource" ? { text: "Distinct copy.\n" } : {},
-			});
-			expect(changed).toMatchObject({ ok: true });
-			if (!changed.ok) throw new Error("Operation refused");
-			historyId = changed.historyId;
-			settledSource = await readFile(join(root, "one.prax"), "utf8");
-		});
-		it("preserves the donor through init", async () => {
-			const { donor } = template;
-			const assertState = async (status: "active" | "pending") => {
-				const stored = await nodes(root);
-				const admitted = await resolveCourseIdentity(root, { lessonPaths: ["one.prax"] });
-				expect(stored[donor].status).toBe(status);
-				expect(discarded.map((id) => stored[id].status)).toEqual(["retired", "retired"]);
-				expect(
-					discarded.map((id) => isDurableIdentity(id, stored[id], admitted.activeHistoryIds)),
-				).toEqual([false, false]);
-			};
-			await assertState("active");
-			for (const direction of replay ? (["undo", "redo"] as const) : []) {
-				expect(
-					await service.historyApply({
-						transactionId: randomUUID(),
-						historyId,
-						direction,
-					}),
-				).toMatchObject({ ok: true });
-				await assertState(direction === "undo" ? "pending" : "active");
-				expect(await readFile(join(root, "one.prax"), "utf8")).toBe(
-					direction === "undo" ? duplicate : settledSource,
-				);
-			}
-			expect((await init(root)).exitCode).toBe(0);
-			await assertState("active");
-		});
+	it("preserves the donor through init", async () => {
+		const { donor } = template;
+		const assertState = async () => {
+			const stored = await nodes(root);
+			const admitted = await resolveCourseIdentity(root, { lessonPaths: ["one.prax"] });
+			expect(stored[donor].status).toBe("active");
+			expect(discarded.map((id) => stored[id].status)).toEqual(["retired", "retired"]);
+			expect(
+				discarded.map((id) => isDurableIdentity(id, stored[id], admitted.activeHistoryIds)),
+			).toEqual([false, false]);
+		};
+		await assertState();
+		expect((await init(root)).exitCode).toBe(0);
+		await assertState();
 	});
 });
 
@@ -699,7 +672,7 @@ it.each(["removed", "added"])(
 		);
 		await legacyPendingStore(root);
 		const beforeOpen = await projectDiskSnapshot(root);
-		const session = await createStudioProjectSession(root, "test");
+		const session = await createStudioProjectSession(root);
 		await session.close();
 		expect(await projectDiskSnapshot(root)).toEqual(beforeOpen);
 		const pending = await nodes(root);
@@ -764,7 +737,7 @@ it.each([
 		await writeFile(join(root, "one.prax"), intermediate);
 		await legacyPendingStore(root);
 		const beforeOpen = await projectDiskSnapshot(root);
-		const session = await createStudioProjectSession(root, "test");
+		const session = await createStudioProjectSession(root);
 		try {
 			expect(await projectDiskSnapshot(root)).toEqual(beforeOpen);
 			expect((await nodes(root))[donor].status).toBe("pending");
@@ -780,7 +753,7 @@ it.each([
 					matchText: "Unclosed.",
 				});
 			const grammar = anchoredSource.replace("computer,", "computre,") + retainedText;
-			await writeLessonSource(root, "one.prax", grammar, intermediate);
+			await saveLessonFixture(root, "one.prax", grammar);
 			expect((await nodes(root))[donor].status).toBe("active");
 			if (retained)
 				expect((await nodes(root))[retained[0]]).toMatchObject({
@@ -800,7 +773,7 @@ it.each(["narration", "review", "retained review run"])(
 	"refuses changed %s durability facts before persistence",
 	async (artifact) => {
 		const { root, donor } = await fixture();
-		const opened = await createStudioProjectSession(root, "test");
+		const opened = await createStudioProjectSession(root);
 		await opened.close();
 		const store = await loadIdentityStore(root);
 		const snapshot = store.snapshots[0];
@@ -876,7 +849,7 @@ it.each(["journal", "head"] as const)(
 	"guards artifact facts through the %s checkpoint",
 	async (checkpoint) => {
 		const { root, donor } = await fixture();
-		const opened = await createStudioProjectSession(root, "test");
+		const opened = await createStudioProjectSession(root);
 		await opened.close();
 		const store = await loadIdentityStore(root);
 		const snapshot = store.snapshots[0];
@@ -936,15 +909,15 @@ it.each(["removed", "reworded"])(
 	"settles through real Studio source save with the copy %s",
 	async (change) => {
 		const { root, donor } = await fixture();
-		const first = await createStudioProjectSession(root, "test");
+		const first = await createStudioProjectSession(root);
 		await first.close();
 		expect((await nodes(root))[donor].status).toBe("pending");
 		const saved = await projectDiskSnapshot(root);
-		const session = await createStudioProjectSession(root, "test");
+		const session = await createStudioProjectSession(root);
 		try {
 			expect(await projectDiskSnapshot(root)).toEqual(saved);
 			const grammar = change === "removed" ? base : `${base}\nA distinct copy.\n`;
-			await writeLessonSource(root, "one.prax", grammar, duplicate);
+			await saveLessonFixture(root, "one.prax", grammar);
 			const current = await nodes(root);
 			expect(current[donor].status).toBe("active");
 			expect(Object.values(current).filter((node) => node.status === "pending")).toEqual([]);
@@ -959,7 +932,7 @@ it.each(["removed", "reworded"])(
 
 it("passes validated history to read admissions without changing the saved store", async () => {
 	const { root, donor } = await fixture();
-	const session = await createStudioProjectSession(root, "test");
+	const session = await createStudioProjectSession(root);
 	await session.close();
 	await writeFile(join(root, "one.prax"), base);
 	const saved = await projectDiskSnapshot(root);
@@ -977,7 +950,7 @@ it.each(["narration", "review", "retained review run"])(
 	"protects a pending ID referenced by %s",
 	async (artifact) => {
 		const { root, donor } = await fixture();
-		const session = await createStudioProjectSession(root, "test");
+		const session = await createStudioProjectSession(root);
 		await session.close();
 		const store = await loadIdentityStore(root);
 		const snapshot = store.snapshots[0];

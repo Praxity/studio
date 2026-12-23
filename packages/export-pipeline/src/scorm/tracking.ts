@@ -31,6 +31,7 @@ type TrackerOutcome = CourseOutcome & { result?: CourseResult | null };
 export class CourseTracker {
 	private runtime: SCORMRuntime;
 	private config: TrackingConfig;
+	private pageRuleHeld = false;
 
 	constructor(runtime: SCORMRuntime, config: TrackingConfig) {
 		this.runtime = runtime;
@@ -119,11 +120,22 @@ export class CourseTracker {
 	}
 
 	private pageRuleMet(): boolean {
-		const aliases = this.config.pageAliases ?? {};
-		const visited = new Set(this.runtime.getVisitedPages().map((id) => aliases[id] ?? id)).size;
+		const aliases = this.config.pageAliases;
+		const pages = aliases && new Set(Object.values(aliases));
+		const visited = new Set(
+			this.runtime
+				.getVisitedPages()
+				.map((id) => aliases?.[id] ?? id)
+				.filter((id) => !pages || pages.has(id)),
+		).size;
 		if (this.config.completionMethod === "allPages") return visited >= this.config.totalPages;
 		const threshold = this.config.completionThreshold ?? DEFAULT_COMPLETION_THRESHOLD * 100;
 		return (visited / this.config.totalPages) * 100 >= threshold;
+	}
+
+	private pageRuleMetOrHeld(): boolean {
+		this.pageRuleHeld ||= ["completed", "passed"].includes(this.runtime.getCompletion());
+		return this.pageRuleHeld || this.pageRuleMet();
 	}
 
 	private hasPassMark(): boolean {
@@ -212,9 +224,9 @@ export class CourseTracker {
 			(id) => latest.get(id)?.correct === true,
 		);
 		if (intent === "check" && !authored) {
+			const pagesMet = !legacyQuiz && this.pageRuleMetOrHeld();
 			if (!requiredMet) return { completion: "incomplete", forceCompletion: true };
-			if (!legacyQuiz)
-				return this.pageRuleMet() ? { completion: "completed", forceCompletion: true } : {};
+			if (!legacyQuiz) return pagesMet ? { completion: "completed", forceCompletion: true } : {};
 			if (!interactions.length) return {};
 		}
 		const ids = authored
@@ -242,7 +254,7 @@ export class CourseTracker {
 			return {
 				score: this.config.reportOutcome !== false ? result?.score : undefined,
 			};
-		const completionMet = authored ? requiredMet && this.pageRuleMet() : true;
+		const completionMet = authored ? this.pageRuleMetOrHeld() && requiredMet : true;
 		const success = result ? (result.passed ? "passed" : "failed") : "unknown";
 		const courseFailure = result
 			? !result.passed && (!this.runtime.setSuccess || this.retryPending(result))

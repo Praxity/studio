@@ -10,8 +10,10 @@ import type {
 import { applyOperation } from "@praxity/operations";
 import { withoutInlineProjectionMetadata } from "@praxity/shared-blocks/inline-markdown";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
+import { canvasTextFields } from "../../test-utils/canvas-text-fields";
 import { persistFixtureIdentity } from "../../test-utils/identity-fixture";
 import {
+	CourseIdentitySession,
 	identityWriteRetirements,
 	loadIdentityStore,
 	persistCourseIdentity,
@@ -19,7 +21,7 @@ import {
 } from "../identity-store";
 import { resolveLessonSources, resolveLessonSourcesForWrite } from "../lesson-source";
 import { readNarrationAuthoring, writeNarrationAuthoring } from "../narration-authoring";
-import { readBlockInventory } from "../operations/block-inspection";
+import { inspectTextFields, readBlockInventory } from "../operations/block-inspection";
 import { OperationService } from "../operations/operation-service";
 import { withProjectFileTransaction } from "../project-file-transactions";
 import { createStudioProjectSession } from "../studio/project-session";
@@ -205,32 +207,10 @@ it("T1 acknowledges committed operations when journal cleanup fails", async () =
 	expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(
 		source.replace("tone=info", "tone=warning"),
 	);
+	await withProjectFileTransaction(root, async () => {}, "write");
 	expect(
-		(
-			await service.historyApply({
-				transactionId: randomUUID(),
-				historyId: result.historyId,
-				direction: "undo",
-			})
-		).ok,
-	).toBe(true);
-	expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(source);
-});
-
-it("S1 public results cannot mutate the server-owned inverse", async () => {
-	const { root, service } = await fixture();
-	const result = await service.apply(await request(root));
-	if (!result.ok) throw new Error("Operation refused");
-	result.inverse.files[0].edits[0].text = "corrupted";
-	expect(
-		(
-			await service.historyApply({
-				transactionId: randomUUID(),
-				historyId: result.historyId,
-				direction: "undo",
-			})
-		).ok,
-	).toBe(true);
+		await service.apply({ ...(await request(root)), args: { name: "tone", value: "info" } }),
+	).toMatchObject({ ok: true });
 	expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(source);
 });
 
@@ -285,26 +265,6 @@ it("D10 all members refuse together when a second owned slice changes", async ()
 	expect(await bytes(root)).toEqual(before);
 });
 
-it("D14 deleting and undoing a card restores every descendant ID", async () => {
-	const { root, service } = await fixture();
-	const input = await request(root);
-	const original = (await resolveLessonSources(root)).identity.sourceMappings;
-	const deleted = await service.apply({ ...input, operation: "deleteBlocks", args: {} });
-	if (!deleted.ok) throw new Error(`Deletion refused: ${deleted.code}`);
-	expect(await readFile(join(root, "lesson.prax"), "utf8")).not.toContain(card);
-	expect(
-		(
-			await service.historyApply({
-				transactionId: randomUUID(),
-				historyId: deleted.historyId,
-				direction: "undo",
-			})
-		).ok,
-	).toBe(true);
-	expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(source);
-	expect((await resolveLessonSources(root)).identity.sourceMappings).toEqual(original);
-});
-
 it("D14 recorded card deletion retires its descendants without a retirement gate", async () => {
 	const { root, service } = await fixture();
 	const body = (await resolveLessonSources(root)).identity.sourceMappings.find(
@@ -320,7 +280,7 @@ it("D14 recorded card deletion retires its descendants without a retirement gate
 		(await loadIdentityStore(root)).snapshots.flatMap((snapshot) => Object.entries(snapshot.nodes)),
 	);
 	expect(nodes[body.id]?.status).toBe("retired");
-	const session = await createStudioProjectSession(root, "test");
+	const session = await createStudioProjectSession(root);
 	sessions.push(session);
 	expect(
 		await withProjectFileTransaction(
@@ -332,7 +292,7 @@ it("D14 recorded card deletion retires its descendants without a retirement gate
 	).toEqual([]);
 });
 
-it("S1 rejects forged history, direct inverse payloads and transaction replay", async () => {
+it("S1 rejects direct inverse payloads and transaction replay", async () => {
 	const { root, service } = await fixture();
 	const input = await request(root);
 	const applied = await service.apply(input);
@@ -347,21 +307,6 @@ it("S1 rejects forged history, direct inverse payloads and transaction replay", 
 			args: { operation: applied },
 		}),
 	).toMatchObject({ ok: false, code: "not-allowed" });
-	expect(
-		await service.historyApply({
-			transactionId: randomUUID(),
-			historyId: randomUUID(),
-			direction: "undo",
-		}),
-	).toMatchObject({ ok: false, code: "not-allowed" });
-	expect(
-		await service.historyApply({
-			transactionId: randomUUID(),
-			historyId: applied.historyId,
-			direction: "undo",
-			operation: applied,
-		}),
-	).toMatchObject({ ok: false, code: "invalid-args" });
 	expect(await bytes(root)).toEqual(before);
 });
 
@@ -383,16 +328,6 @@ it("S1 the first page returns every persisted reader identity", async () => {
 	expect(
 		new Set((await resolveLessonSources(root)).identity.sourceMappings.map((node) => node.id)),
 	).toEqual(new Set(applied.mapping.flatMap((mapping) => (mapping.newId ? [mapping.newId] : []))));
-	expect(
-		(
-			await service.historyApply({
-				transactionId: randomUUID(),
-				historyId: applied.historyId,
-				direction: "undo",
-			})
-		).ok,
-	).toBe(true);
-	expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe("");
 });
 
 async function fixture(files: Record<string, string> = { "lesson.prax": source }) {
@@ -548,52 +483,14 @@ it("D10 refuses an orphaned ID rather than adopting the node at its path", async
 	expect(await service.apply(input)).toMatchObject({ ok: false, code: "orphaned" });
 });
 
-it("D14 undo and redo preserve IDs and unrelated outside bytes", async () => {
+it("D14 refuses an edit after an unrecorded outside paragraph retirement without changing any bytes", async () => {
 	const { root, service } = await fixture();
-	const input = await request(root);
-	const applied = await service.apply(input);
-	if (!applied.ok) throw new Error("Operation refused");
-	const outside = `${source}\nAn independently added paragraph.\n`;
-	await writeFile(join(root, "lesson.prax"), outside.replace("tone=info", "tone=warning"));
-	const undone = await service.historyApply({
-		transactionId: randomUUID(),
-		historyId: applied.historyId,
-		direction: "undo",
-	});
-	expect(undone, JSON.stringify(undone)).toMatchObject({ ok: true });
-	expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(outside);
-	expect((await request(root)).targets[0].ref).toMatchObject({
-		nodeId: input.targets[0].ref.kind === "node" ? input.targets[0].ref.nodeId : null,
-	});
-	const redone = await service.historyApply({
-		transactionId: randomUUID(),
-		historyId: applied.historyId,
-		direction: "redo",
-	});
-	expect(redone.ok).toBe(true);
-	expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(
-		outside.replace("tone=info", "tone=warning"),
-	);
-});
-
-it("D14 refuses undo after an unrecorded outside paragraph retirement without changing any bytes", async () => {
-	const { root, service } = await fixture();
-	const applied = await service.apply(await request(root));
-	if (!applied.ok) throw new Error("Operation refused");
 	await writeFile(
 		join(root, "lesson.prax"),
-		source
-			.replace("tone=info", "tone=warning")
-			.replace("A separate paragraph.", "An independently edited paragraph."),
+		source.replace("A separate paragraph.", "An independently edited paragraph."),
 	);
 	const before = await bytes(root);
-	await expect(
-		service.historyApply({
-			transactionId: randomUUID(),
-			historyId: applied.historyId,
-			direction: "undo",
-		}),
-	).resolves.toMatchObject({
+	expect(await service.apply(await request(root))).toMatchObject({
 		ok: false,
 		code: "identity-retirement-pending",
 		retirements: [
@@ -609,7 +506,7 @@ it("D14 refuses undo after an unrecorded outside paragraph retirement without ch
 });
 
 it.each(["title aliases", "slug rename"])(
-	"D14 undo and redo preserve unrelated page metadata after %s",
+	"D14 later edits preserve unrelated page metadata after %s",
 	async (change) => {
 		const { root, service } = await fixture();
 		const applied = await service.apply(await request(root));
@@ -644,13 +541,9 @@ it.each(["title aliases", "slug rename"])(
 			change === "title aliases"
 				? { slug: "safety", aliases: ["updated-safety"] }
 				: { slug: "outside-slug", aliases: ["safety"] };
-		for (const direction of ["undo", "redo"] as const) {
+		for (const tone of ["info", "warning"]) {
 			expect(
-				await service.historyApply({
-					transactionId: randomUUID(),
-					historyId: applied.historyId,
-					direction,
-				}),
+				await service.apply({ ...(await request(root)), args: { name: "tone", value: tone } }),
 			).toMatchObject({ ok: true });
 			const current = await resolveLessonSources(root);
 			const node = current.identity.snapshots
@@ -658,113 +551,12 @@ it.each(["title aliases", "slug rename"])(
 				.find(([id]) => id === page.nodeId)?.[1];
 			expect(node).toMatchObject(expected);
 			expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(
-				direction === "undo" ? source : source.replace("tone=info", "tone=warning"),
+				source.replace("tone=info", `tone=${tone}`),
 			);
 		}
 	},
 	10_000,
 );
-
-it("D14 refuses undo when written aliases changed despite unchanged written source", async () => {
-	const { root, service } = await fixture();
-	const rename = await request(root, "lesson.prax", [0]);
-	const applied = await service.apply({
-		...rename,
-		operation: "setPageTitle",
-		args: { title: "Updated safety" },
-	});
-	if (!applied.ok) throw new Error(`Operation refused: ${applied.code}`);
-	const outside = new OperationService(root);
-	for (const title of ["Outside safety", "Updated safety"]) {
-		const input = await request(root, "lesson.prax", [0]);
-		expect(
-			await outside.apply({ ...input, operation: "setPageTitle", args: { title } }),
-		).toMatchObject({ ok: true });
-	}
-	expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(
-		source.replace("# Safety", "# Updated safety"),
-	);
-	const before = await bytes(root);
-	expect(
-		await service.historyApply({
-			transactionId: randomUUID(),
-			historyId: applied.historyId,
-			direction: "undo",
-		}),
-	).toMatchObject({ ok: false, code: "conflict" });
-	expect(await bytes(root)).toEqual(before);
-});
-
-it("D14 undo and redo preserve an unrelated cross-file move and its IDs", async () => {
-	const second = "# Second\n\nExisting content.\n";
-	const { root, service } = await fixture({ "lesson.prax": source, "second.prax": second });
-	const applied = await service.apply(await request(root));
-	if (!applied.ok) throw new Error(`Operation refused: ${applied.code}`);
-	const current = await resolveLessonSources(root);
-	const move = await request(root, "lesson.prax", [0, 1], current);
-	const ref = move.targets[0].ref;
-	if (ref.kind !== "node") throw new Error("Missing moved node ref");
-	const movedIds = current.identity.sourceMappings
-		.filter((node) => node.file === "lesson.prax" && ref.path.every((v, i) => node.path[i] === v))
-		.map((node) => node.id);
-	const page = current.identity.sourceMappings.find(
-		(node) => node.file === "second.prax" && node.path.join() === "0",
-	);
-	const last = current.identity.sourceMappings.find(
-		(node) => node.file === "second.prax" && node.path.join() === "0,0",
-	);
-	if (!page || !last) throw new Error("Missing insertion boundary");
-	move.operation = "moveBlocks";
-	move.args = {};
-	move.files.push({ path: "second.prax", baseRevision: digest(second) });
-	move.targets.push({
-		file: "second.prax",
-		ref: { kind: "insertion", parentId: page.id, after: last.id, before: null },
-	});
-	expect(await new OperationService(root).apply(move)).toMatchObject({ ok: true });
-	const movedSource = await readFile(join(root, "second.prax"), "utf8");
-	for (const direction of ["undo", "redo"] as const) {
-		expect(
-			await service.historyApply({
-				transactionId: randomUUID(),
-				historyId: applied.historyId,
-				direction,
-			}),
-		).toMatchObject({ ok: true });
-		expect(await readFile(join(root, "second.prax"), "utf8")).toBe(movedSource);
-		expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(
-			direction === "undo"
-				? `# Safety\n\n${card}\n`
-				: `# Safety\n\n${card.replace("tone=info", "tone=warning")}\n`,
-		);
-		const resolved = await resolveLessonSources(root);
-		for (const id of movedIds)
-			expect(resolved.identity.sourceMappings.find((node) => node.id === id)?.file).toBe(
-				"second.prax",
-			);
-	}
-});
-
-it("D14 refuses undo when the written slice changed", async () => {
-	const { root, service } = await fixture();
-	const applied = await service.apply(await request(root));
-	if (!applied.ok) throw new Error("Operation refused");
-	await writeFile(
-		join(root, "lesson.prax"),
-		source
-			.replace("tone=info", "tone=warning")
-			.replace("Keep the exit clear.", "Keep every exit clear."),
-	);
-	const before = await bytes(root);
-	expect(
-		await service.historyApply({
-			transactionId: randomUUID(),
-			historyId: applied.historyId,
-			direction: "undo",
-		}),
-	).toMatchObject({ ok: false, code: "conflict" });
-	expect(await bytes(root)).toEqual(before);
-});
 
 const moveCases = ["block within page", "block across pages", "page within lesson"] as const;
 type MoveCase = (typeof moveCases)[number];
@@ -809,148 +601,37 @@ async function moveFixture(kind: MoveCase, direction: "up" | "down" = "down") {
 		.map((node) => node.id);
 	const applied = await service.apply(input);
 	if (!applied.ok) throw new Error(`Move refused: ${applied.code}`);
-	return { root, service, applied, movedIds, movedId: ref.nodeId };
+	return { root, movedIds, movedId: ref.nodeId };
 }
 
 it.each(
 	moveCases.flatMap((kind) => (["up", "down"] as const).map((direction) => ({ kind, direction }))),
-)(
-	"D14 move undo and redo restore $kind moving $direction with the same IDs",
-	async ({ kind, direction }) => {
-		const { root, service, applied, movedIds, movedId } = await moveFixture(kind, direction);
-		const movedSource = await readFile(join(root, "lesson.prax"), "utf8");
-		const movedPath =
-			kind === "page within lesson"
+)("D14 moving a $kind $direction keeps the same IDs", async ({ kind, direction }) => {
+	const { root, movedIds, movedId } = await moveFixture(kind, direction);
+	const movedSource = await readFile(join(root, "lesson.prax"), "utf8");
+	const movedPath =
+		kind === "page within lesson"
+			? direction === "down"
+				? [1]
+				: [0]
+			: kind === "block across pages"
 				? direction === "down"
-					? [1]
-					: [0]
-				: kind === "block across pages"
-					? direction === "down"
-						? [1, 1]
-						: [0, 2]
-					: direction === "down"
-						? [0, 1]
-						: [0, 0];
-		expect(
-			(await resolveLessonSources(root)).identity.sourceMappings.find((node) => node.id === movedId)
-				?.path,
-		).toEqual(movedPath);
-		expect(movedSource).not.toBe(moveSource);
-		for (const historyDirection of ["undo", "redo"] as const) {
-			const result = await service.historyApply({
-				transactionId: randomUUID(),
-				historyId: applied.historyId,
-				direction: historyDirection,
-			});
-			expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
-			expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(
-				historyDirection === "undo" ? moveSource : movedSource,
-			);
-			const current = await resolveLessonSources(root);
-			for (const id of movedIds)
-				expect(current.identity.sourceMappings.some((node) => node.id === id)).toBe(true);
-			expect(current.identity.sourceMappings.find((node) => node.id === movedId)?.path).toEqual(
-				historyDirection === "redo"
-					? movedPath
-					: kind === "page within lesson"
-						? direction === "down"
-							? [0]
-							: [1]
-						: kind === "block across pages" && direction === "up"
-							? [1, 0]
-							: direction === "down"
-								? [0, 0]
-								: [0, 1],
-			);
-		}
-	},
-);
+					? [1, 1]
+					: [0, 2]
+				: direction === "down"
+					? [0, 1]
+					: [0, 0];
+	expect(
+		(await resolveLessonSources(root)).identity.sourceMappings.find((node) => node.id === movedId)
+			?.path,
+	).toEqual(movedPath);
+	expect(movedSource).not.toBe(moveSource);
+	const current = await resolveLessonSources(root);
+	for (const id of movedIds)
+		expect(current.identity.sourceMappings.some((node) => node.id === id)).toBe(true);
+});
 
-it.each(
-	moveCases.flatMap((kind) =>
-		(["undo", "redo"] as const).flatMap((direction) =>
-			(["moved node", "neighbour text", "next neighbour text", "neighbour order"] as const).map(
-				(change) => ({
-					kind,
-					direction,
-					change,
-				}),
-			),
-		),
-	),
-)(
-	"D14 move $direction refuses $kind after outside $change changes",
-	async ({ kind, direction, change }) => {
-		const { root, service, applied, movedId } = await moveFixture(kind);
-		if (direction === "redo") {
-			expect(
-				await service.historyApply({
-					transactionId: randomUUID(),
-					historyId: applied.historyId,
-					direction: "undo",
-				}),
-			).toMatchObject({ ok: true });
-		}
-		const current = await resolveLessonSources(root);
-		const moved = current.identity.sourceMappings.find((node) => node.id === movedId);
-		if (!moved) throw new Error("Missing moved node");
-		const neighbourPath =
-			kind === "page within lesson"
-				? [direction === "undo" ? 0 : 1]
-				: kind === "block across pages"
-					? [1, 0]
-					: [0, direction === "undo" ? 0 : 1];
-		const nextNeighbourPath =
-			kind === "page within lesson"
-				? [2]
-				: kind === "block across pages"
-					? [1, direction === "undo" ? 2 : 1]
-					: [0, 2];
-		const targetPath =
-			change === "moved node"
-				? moved.path
-				: change === "next neighbour text"
-					? nextNeighbourPath
-					: neighbourPath;
-		const outsideInput = await request(root, "lesson.prax", targetPath, current);
-		if (change === "neighbour order") {
-			outsideInput.operation = kind === "page within lesson" ? "movePage" : "moveBlocks";
-			outsideInput.args = { direction: "down" };
-			if (kind === "block across pages" && direction === "redo") {
-				const page = current.identity.sourceMappings.find((node) => node.path.join() === "2");
-				const last = current.identity.sourceMappings.find((node) => node.path.join() === "2,0");
-				if (!page || !last) throw new Error("Missing outside destination");
-				outsideInput.args = {};
-				outsideInput.targets.push({
-					file: "lesson.prax",
-					ref: { kind: "insertion", parentId: page.id, after: last.id, before: null },
-				});
-			}
-		} else {
-			outsideInput.operation = kind === "page within lesson" ? "setPageTitle" : "setText";
-			outsideInput.args =
-				kind === "page within lesson"
-					? { title: "Outside title" }
-					: {
-							field: outsideInput.targets[0].expectedText?.startsWith(":::") ? "subject" : "text",
-							text: "An outside edit.",
-						};
-		}
-		const outside = await new OperationService(root).apply(outsideInput);
-		expect(outside, JSON.stringify(outside)).toMatchObject({ ok: true });
-		const before = await bytes(root);
-		expect(
-			await service.historyApply({
-				transactionId: randomUUID(),
-				historyId: applied.historyId,
-				direction,
-			}),
-		).toMatchObject({ ok: false, code: "conflict" });
-		expect(await bytes(root)).toEqual(before);
-	},
-);
-
-it("T1 moves between lessons and restores both files in one history entry", async () => {
+it("T1 moves between lessons in one write", async () => {
 	const second = "# Second\n\nExisting content.\n";
 	const { root, service } = await fixture({ "lesson.prax": source, "second.prax": second });
 	const input = await request(root);
@@ -983,17 +664,6 @@ it("T1 moves between lessons and restores both files in one history entry", asyn
 			(node) => node.id === ref.nodeId,
 		)?.file,
 	).toBe("second.prax");
-	expect(
-		(
-			await service.historyApply({
-				transactionId: randomUUID(),
-				historyId: moved.historyId,
-				direction: "undo",
-			})
-		).ok,
-	).toBe(true);
-	expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(source);
-	expect(await readFile(join(root, "second.prax"), "utf8")).toBe(second);
 });
 
 it.each(["top", "file", "target", "ref", "args"])(
@@ -1083,7 +753,7 @@ it.each(captionStarts.flatMap((start) => [17, 29].map((seed) => ({ start, seed }
 		const ids = [...original.lessons.values()].flatMap((lesson) => [...lesson.nodes.keys()]);
 		let random = seed;
 		for (let step = 0; step < 2; step++) {
-			const fields = (await service.canvasTextSnapshot()).fields;
+			const fields = await canvasTextFields(root);
 			const expected = ["missing", "blank", "duplicate", "empty"].includes(start)
 				? []
 				: start === "two runs"
@@ -1151,9 +821,7 @@ it.each([
 ])("C08a caption request refuses $code without writes", async ({ forged, code }) => {
 	const initial = "# Page\n\n::: video https://example.com/clip.mp4\ncaption: Caption.\n:::\n";
 	const { root, service } = await fixture({ "lesson.prax": initial });
-	const field = (await service.canvasTextSnapshot()).fields.find(
-		(field) => field.text === "Caption.",
-	);
+	const field = (await canvasTextFields(root)).find((field) => field.text === "Caption.");
 	if (!field) throw new Error("Missing caption");
 	const before = await bytes(root);
 	expect(
@@ -1170,9 +838,7 @@ it("C08a refuses a combined figure edit and a changed-file caption with zero wri
 	const initial =
 		"# Page\n\n::: figure\n![Alt](https://example.com/image.png)\nFirst caption.\n\nSecond caption.\n:::\n";
 	const { root, service } = await fixture({ "lesson.prax": initial });
-	const field = (await service.canvasTextSnapshot()).fields.find(
-		(field) => field.text === "First caption.",
-	);
+	const field = (await canvasTextFields(root)).find((field) => field.text === "First caption.");
 	const resolved = await resolveLessonSources(root);
 	const figure = [...resolved.lessons.values()]
 		.flatMap((lesson) => [...lesson.nodes.values()])
@@ -1204,8 +870,9 @@ it("C08a unstored ambiguous captions refuse with zero writes", async () => {
 		"# Page\n\n::: figure\n![Alt](https://example.com/image.png)\nSame caption.\n:::\n\n::: figure\n![Alt](https://example.com/image.png)\nSame caption.\n:::\n";
 	const { root } = await fixture({ "lesson.prax": initial });
 	await rm(join(root, ".praxity"), { recursive: true });
-	const service = new OperationService(root);
-	const field = (await service.canvasTextSnapshot()).fields.filter(
+	const session = new CourseIdentitySession(root);
+	const service = new OperationService(root, session);
+	const field = (await canvasTextFields(root, session)).filter(
 		(field) => field.text === "Same caption.",
 	)[1];
 	if (!field) throw new Error("Missing caption binding");
@@ -1234,9 +901,7 @@ it.each(["\n", "\r\n", "\r", "mixed"])(
 		const before = await resolveLessonSources(root);
 		const ids = [...before.lessons.values()].flatMap((lesson) => [...lesson.nodes.keys()]);
 		const mappings = before.identity.sourceMappings.map(({ id, path }) => ({ id, path }));
-		const options = (await service.canvasTextSnapshot()).fields.filter(
-			(field) => field.kind === "option",
-		);
+		const options = (await canvasTextFields(root)).filter((field) => field.kind === "option");
 		expect(options.map(({ field, text }) => ({ field, text }))).toEqual([
 			{ field: "text", text: "Same label" },
 			{ field: "text", text: "Same label" },
@@ -1256,15 +921,6 @@ it.each(["\n", "\r\n", "\r", "mixed"])(
 		const after = await resolveLessonSources(root, {}, { strict: true });
 		expect([...after.lessons.values()].flatMap((lesson) => [...lesson.nodes.keys()])).toEqual(ids);
 		expect(after.identity.sourceMappings.map(({ id, path }) => ({ id, path }))).toEqual(mappings);
-		if (!result.ok) throw new Error("Expected committed label");
-		expect(
-			await service.historyApply({
-				transactionId: randomUUID(),
-				historyId: result.historyId,
-				direction: "undo",
-			}),
-		).toMatchObject({ ok: true });
-		expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(initial);
 	},
 );
 
@@ -1300,7 +956,7 @@ it("C06c1 adds option records without changing existing reader IDs or learner da
 });
 
 it.each(["Third *advice*.", "Fourth."])(
-	"C06c1 saves %s through its option binding and returns fresh scoped fields",
+	"C06c1 saves %s through its option binding and shows the new feedback",
 	async (text) => {
 		const initial = `${allOptionFeedback}\n# Other page\n\nOther text.\n`;
 		const { root, service } = await fixture({ "lesson.prax": initial });
@@ -1308,9 +964,9 @@ it.each(["Third *advice*.", "Fourth."])(
 		const originalLesson = before.lessons.get("lesson.prax");
 		if (!originalLesson) throw new Error("Missing fixture lesson");
 		const ids = [...originalLesson.nodes.keys()];
-		const snapshot = await service.canvasTextSnapshot();
-		const options = snapshot.fields.filter((field) => field.kind === "option");
-		const rows = snapshot.fields.filter((field) => field.feedback);
+		const snapshot = await canvasTextFields(root);
+		const options = snapshot.filter((field) => field.kind === "option");
+		const rows = snapshot.filter((field) => field.feedback);
 		expect(rows.map((field) => field.text)).toEqual([
 			"First.",
 			"Second.",
@@ -1326,17 +982,15 @@ it.each(["Third *advice*.", "Fourth."])(
 		const field = rows.find((field) => field.text === text);
 		if (!field) throw new Error("Missing later option feedback");
 		expect(originalLesson.nodes.get(field.nodeId)?.role).toBe("option-feedback");
-		const result = await service.canvasTextApply(
-			{ ...canvasInput(field, "Revised **advice**."), field: "value" },
-			field,
-		);
+		const result = await service.canvasTextApply({
+			...canvasInput(field, "Revised **advice**."),
+			field: "value",
+		});
 		expect(result).toMatchObject({ ok: true });
-		if (!result.ok) throw new Error("Feedback save refused");
-		expect(result.fields).toEqual((await service.canvasTextSnapshot(field)).fields);
 		expect(
-			result.fields?.find((candidate) => candidate.nodeId === field.nodeId)?.feedback?.html,
+			(await canvasTextFields(root)).find((candidate) => candidate.nodeId === field.nodeId)
+				?.feedback?.html,
 		).toBe("Revised <strong>advice</strong>.");
-		expect(result.fields?.some((candidate) => candidate.text === "Other text.")).toBe(false);
 		expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(
 			initial.replace(text, "Revised **advice**."),
 		);
@@ -1347,11 +1001,11 @@ it.each(["Third *advice*.", "Fourth."])(
 );
 
 it("C06c1 presents promoted option feedback with the learner's inline renderer", async () => {
-	const { service } = await fixture({
+	const { root } = await fixture({
 		"lesson.prax":
 			"# Page\n\n::: choice Q\n(x) A\nfeedback: [x](javascript:alert(1)) advice.\n( ) B\nfeedback: [x](javascript:alert(1)) advice.\n( ) C\nfeedback: Third *advice*.\n:::\n",
 	});
-	const rows = (await service.canvasTextSnapshot()).fields.filter((field) => field.feedback);
+	const rows = (await canvasTextFields(root)).filter((field) => field.feedback);
 	expect(rows.map((field) => field.feedback?.html)).toEqual([
 		"<p><a>x</a> advice.</p>",
 		"<p><a>x</a> advice.</p>",
@@ -1386,10 +1040,10 @@ it.each([
 ])(
 	"C06c1 presents authored question feedback once per owner for $parts",
 	async ({ parts, marker, expected }) => {
-		const { root, service } = await fixture({
+		const { root } = await fixture({
 			"lesson.prax": `# Page\n\n::: choice Q\n${parts}${marker} A\n( ) B\n:::\n`,
 		});
-		const rows = (await service.canvasTextSnapshot()).fields.filter((field) => field.feedback);
+		const rows = (await canvasTextFields(root)).filter((field) => field.feedback);
 		expect(
 			rows.map((field) => [
 				field.text,
@@ -1444,9 +1098,7 @@ it.each(feedbackCases)("C07a $name feedback edits its actual authored owner", as
 	const { root, service } = await fixture({ "lesson.prax": initial });
 	const original = await resolveLessonSources(root);
 	const ids = [...original.lessons.values()].flatMap((lesson) => [...lesson.nodes.keys()]);
-	const fields = (await service.canvasTextSnapshot()).fields.filter(
-		(field) => field.kind === "part",
-	);
+	const fields = (await canvasTextFields(root)).filter((field) => field.kind === "part");
 	expect(fields.map((field) => field.text)).toEqual(scenario.expected);
 	for (const [index, field] of fields.entries()) {
 		expect(field.field).toBe("value");
@@ -1477,7 +1129,7 @@ it.each(feedbackCases)("C07a $name feedback edits its actual authored owner", as
 
 it("C07a refuses forged fields, markers, option lines and stale feedback with zero writes", async () => {
 	const { root, service } = await fixture({ "lesson.prax": choiceSource });
-	const fields = (await service.canvasTextSnapshot()).fields;
+	const fields = await canvasTextFields(root);
 	const option = fields.find((field) => field.kind === "option");
 	const feedback = fields.find((field) => field.kind === "part");
 	if (!option || !feedback) throw new Error("Missing choice bindings");
@@ -1523,7 +1175,7 @@ it.each(
 	async ({ lang, parts }) => {
 		const initial = `---\nlang: ${lang}\n---\n# Page\n\n::: choice Pick {dontKnow}\n${parts}(x) First\n( ) Second\n:::\n`;
 		const { root, service } = await fixture({ "lesson.prax": initial });
-		const fields = (await service.canvasTextSnapshot()).fields;
+		const fields = await canvasTextFields(root);
 		expect(fields.map((field) => field.kind).sort()).toEqual(["option", "option", "page"]);
 		const page = fields.find((field) => field.kind === "page");
 		if (!page) throw new Error("Missing page binding");
@@ -1547,9 +1199,7 @@ it("C07a preserves wrapped label and authored feedback bytes and identities", as
 	const { root, service } = await fixture({ "lesson.prax": initial });
 	const before = await resolveLessonSources(root);
 	const ids = [...before.lessons.values()].flatMap((lesson) => [...lesson.nodes.keys()]);
-	const options = (await service.canvasTextSnapshot()).fields.filter(
-		(field) => field.kind === "option",
-	);
+	const options = (await canvasTextFields(root)).filter((field) => field.kind === "option");
 	const option = options.find((field) => field.text === "First *label*\r\n  wrapped label");
 	if (!option) throw new Error("Missing wrapped option");
 	expect(
@@ -1560,7 +1210,7 @@ it("C07a preserves wrapped label and authored feedback bytes and identities", as
 	).toMatchObject({ ok: true });
 	let expected = initial.replace("First *label*", "Longer **label**");
 	expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(expected);
-	const feedback = (await service.canvasTextSnapshot()).fields.find(
+	const feedback = (await canvasTextFields(root)).find(
 		(field) => field.text === "First advice.\r\n  Continued advice.",
 	);
 	if (!feedback) throw new Error("Missing wrapped feedback");
@@ -1588,7 +1238,7 @@ it.each(["option", "part"])(
 	"C07a ordinary setText shares %s admission and exact bytes",
 	async (kind) => {
 		const { root, service } = await fixture({ "lesson.prax": choiceSource });
-		const field = (await service.canvasTextSnapshot()).fields.find((field) => field.kind === kind);
+		const field = (await canvasTextFields(root)).find((field) => field.kind === kind);
 		if (!field) throw new Error("Missing scalar field");
 		const current = await resolveLessonSources(root);
 		const owner = current.identity.sourceMappings.find((mapping) => mapping.id === field.ownerId);
@@ -1672,9 +1322,7 @@ it.each(["feedback", "correct", "incorrect"])(
 	async (name) => {
 		const initial = `# Page\r\n\r\n::: choice Q\r\n${name}:\r\n(x) A\r\n( ) B\r\n:::\r\n`;
 		const { root, service } = await fixture({ "lesson.prax": initial });
-		expect(
-			(await service.canvasTextSnapshot()).fields.filter((field) => field.kind === "part"),
-		).toEqual([]);
+		expect((await canvasTextFields(root)).filter((field) => field.kind === "part")).toEqual([]);
 		const input = await request(root, "lesson.prax", [0, 0, 0]);
 		expect(
 			await service.apply({
@@ -1740,7 +1388,7 @@ it.each(["never", "immediate", "after-submit", "after-all", "deferred"])(
 		const initial =
 			"# Page\n\n::: choice Q\nfeedback: Shared\n(x) A\nfeedback: Option\n( ) B\n:::\n";
 		const { root, service } = await fixture({ "lesson.prax": initial });
-		const fields = (await service.canvasTextSnapshot()).fields;
+		const fields = await canvasTextFields(root);
 		const generic = fields.find((field) => field.text === "Shared");
 		const option = fields.find((field) => field.text === "Option");
 		if (!generic || !option) throw new Error("Missing feedback owners");
@@ -1756,8 +1404,7 @@ it.each(["never", "immediate", "after-submit", "after-all", "deferred"])(
 			initial.replace("feedback: Option", `feedback: ${text}`),
 		);
 		expect(
-			(await service.canvasTextSnapshot()).fields.find((field) => field.nodeId === option.nodeId)
-				?.text,
+			(await canvasTextFields(root)).find((field) => field.nodeId === option.nodeId)?.text,
 		).toBe(text);
 	},
 );
@@ -1768,7 +1415,7 @@ it.each([
 ])("C07a review feedback retains continuation structure for $old", async ({ old, text }) => {
 	const initial = `# Page\n\n::: choice Q\n(x) A\nfeedback: ${old}\n( ) B\n:::\n`;
 	const { root, service } = await fixture({ "lesson.prax": initial });
-	const field = (await service.canvasTextSnapshot()).fields.find((field) => field.kind === "part");
+	const field = (await canvasTextFields(root)).find((field) => field.kind === "part");
 	if (!field) throw new Error("Missing feedback");
 	const before = await bytes(root);
 	expect(
@@ -1782,9 +1429,7 @@ it.each(["correct", "incorrect"])(
 	async (name) => {
 		const initial = `# Page\n\n::: choice Q\n${name}: Advice\n(x) A\n( ) B\n:::\n`;
 		const { root, service } = await fixture({ "lesson.prax": initial });
-		const field = (await service.canvasTextSnapshot()).fields.find(
-			(field) => field.kind === "part",
-		);
+		const field = (await canvasTextFields(root)).find((field) => field.kind === "part");
 		if (!field) throw new Error("Missing result feedback");
 		expect(
 			await service.canvasTextApply({ ...canvasInput(field, "never"), field: "value" }),
@@ -1804,13 +1449,11 @@ it.each(["correct", "incorrect", "feedback"])(
 		expect(
 			Object.values(before.identity.snapshots[0].nodes).filter((node) => node.type === "blank"),
 		).toHaveLength(2);
-		const snapshot = await service.canvasTextSnapshot();
-		expect(snapshot.fields.map((field) => field.text)).not.toContain(
+		const snapshot = await canvasTextFields(root);
+		expect(snapshot.map((field) => field.text)).not.toContain(
 			"Verify {isolation} and {authorization}.",
 		);
-		const feedback = snapshot.fields.find(
-			(field) => field.kind === "part" && field.text === "Advice",
-		);
+		const feedback = snapshot.find((field) => field.kind === "part" && field.text === "Advice");
 		expect(feedback).toBeDefined();
 		if (!feedback) throw new Error("Missing fill-blank feedback");
 		expect(
@@ -1834,10 +1477,9 @@ it("C07a ambiguous unstored feedback refuses without source or identity writes",
 		"# Page\n\n::: choice Pick\nfeedback: Same advice.\n(x) First\n( ) Second\n:::\n\n::: choice Pick\nfeedback: Same advice.\n(x) First\n( ) Second\n:::\n";
 	const { root } = await fixture({ "lesson.prax": initial });
 	await rm(join(root, ".praxity"), { recursive: true });
-	const service = new OperationService(root);
-	const fields = (await service.canvasTextSnapshot()).fields.filter(
-		(field) => field.kind === "part",
-	);
+	const session = new CourseIdentitySession(root);
+	const service = new OperationService(root, session);
+	const fields = (await canvasTextFields(root, session)).filter((field) => field.kind === "part");
 	const feedback = fields[2];
 	if (!feedback) throw new Error("Missing second activity feedback");
 	const before = await bytes(root);
@@ -1873,11 +1515,12 @@ it.each(choiceModelStarts.flatMap((start) => [17, 29].map((seed) => ({ start, se
 		let model = render();
 		const { root } = await fixture({ "lesson.prax": model });
 		if (start === "unstored") await rm(join(root, ".praxity"), { recursive: true });
-		const service = new OperationService(root);
+		const session = new CourseIdentitySession(root);
+		const service = new OperationService(root, session);
 		let random = seed;
 		for (let step = 0; step < 2; step++) {
 			random = (Math.imul(random, 1664525) + 1013904223) >>> 0;
-			const fields = (await service.canvasTextSnapshot()).fields;
+			const fields = await canvasTextFields(root, session);
 			const options = fields
 				.filter((field) => field.kind === "option")
 				.sort((a, b) => a.range.start - b.range.start);
@@ -1942,7 +1585,7 @@ it.each(choiceModelStarts.flatMap((start) => [17, 29].map((seed) => ({ start, se
 			model = render();
 			expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(model);
 			const saved = await bytes(root);
-			const current = (await service.canvasTextSnapshot()).fields.find(
+			const current = (await canvasTextFields(root, session)).find(
 				(field) => field.kind === target.kind && field.range.start === target.range.start,
 			);
 			if (!current) throw new Error("Missing saved model field");
@@ -1993,11 +1636,11 @@ it.each(proseFixtures)(
 		const original = await resolveLessonSources(root);
 		const ids = [...original.lessons.values()].flatMap((lesson) => [...lesson.nodes.keys()]);
 		const mappings = original.identity.sourceMappings.map(({ id, path }) => ({ id, path }));
-		const snapshot = await service.canvasTextSnapshot();
+		const snapshot = await canvasTextFields(root);
 		expect(
-			snapshot.fields.filter((field) => field.kind === "list-entry").map((field) => field.text),
+			snapshot.filter((field) => field.kind === "list-entry").map((field) => field.text),
 		).toEqual(["Parent", "Child", "Sibling"]);
-		const paragraph = snapshot.fields.find((field) => field.text === text);
+		const paragraph = snapshot.find((field) => field.text === text);
 		if (!paragraph) throw new Error("Missing paragraph field");
 		expect(paragraph).toMatchObject({
 			field: "text",
@@ -2013,9 +1656,7 @@ it.each(proseFixtures)(
 		).toMatchObject({ ok: true });
 		const expected = prefix + replacement + suffix;
 		expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(expected);
-		const child = (await service.canvasTextSnapshot()).fields.find(
-			(field) => field.text === "Child",
-		);
+		const child = (await canvasTextFields(root)).find((field) => field.text === "Child");
 		if (!child) throw new Error("Missing leaf field");
 		expect(
 			await service.canvasTextApply({
@@ -2037,9 +1678,9 @@ it.each(proseFixtures)(
 it("C06a refuses structure, controls, empty deletion and forged fields with zero writes", async () => {
 	const initial = "# Page\n\nOriginal paragraph\nwrap.\n\n- Parent\n  - Child\n- Sibling\n";
 	const { root, service } = await fixture({ "lesson.prax": initial });
-	const snapshot = await service.canvasTextSnapshot();
-	const paragraph = snapshot.fields.find((field) => field.kind === "body");
-	const leaf = snapshot.fields.find((field) => field.text === "Child");
+	const snapshot = await canvasTextFields(root);
+	const paragraph = snapshot.find((field) => field.kind === "body");
+	const leaf = snapshot.find((field) => field.text === "Child");
 	if (!paragraph || !leaf) throw new Error("Missing prose bindings");
 	const before = await bytes(root);
 	for (const [text, code] of [
@@ -2087,14 +1728,12 @@ it("C06a refuses structure, controls, empty deletion and forged fields with zero
 	expect(await bytes(root)).toEqual(before);
 });
 
-it("C06a permits prose wraps in paragraphs and leaf entries, retaining their IDs through undo", async () => {
+it("C06a permits prose wraps in paragraphs and leaf entries, retaining their IDs", async () => {
 	const initial = "# Page\r\n\r\nParagraph.\r\n\r\n7. First\r\n   wrapped\r\n8. Last";
 	const { root, service } = await fixture({ "lesson.prax": initial });
 	const before = await resolveLessonSources(root);
 	const ids = before.identity.sourceMappings.map(({ id, path }) => ({ id, path }));
-	const paragraph = (await service.canvasTextSnapshot()).fields.find(
-		(field) => field.text === "Paragraph.",
-	);
+	const paragraph = (await canvasTextFields(root)).find((field) => field.text === "Paragraph.");
 	if (!paragraph) throw new Error("Missing single-line paragraph");
 	expect(
 		await service.canvasTextApply({
@@ -2102,34 +1741,15 @@ it("C06a permits prose wraps in paragraphs and leaf entries, retaining their IDs
 			field: "text",
 		}),
 	).toMatchObject({ ok: true });
-	const leaf = (await service.canvasTextSnapshot()).fields.find(
-		(field) => field.text === "First\r\n   wrapped",
-	);
+	const leaf = (await canvasTextFields(root)).find((field) => field.text === "First\r\n   wrapped");
 	if (!leaf) throw new Error("Missing wrapped leaf");
 	const result = await service.canvasTextApply({
 		...canvasInput(leaf, "Edited\n   wrapped\n   again"),
 		field: "text",
 	});
 	expect(result).toMatchObject({ ok: true });
-	if (!result.ok) throw new Error(result.code);
 	expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(
 		"# Page\r\n\r\nParagraph\r\nwith a wrap.\r\n\r\n7. Edited\r\n   wrapped\r\n   again\r\n8. Last",
-	);
-	expect(
-		(await resolveLessonSources(root)).identity.sourceMappings.map(({ id, path }) => ({
-			id,
-			path,
-		})),
-	).toEqual(ids);
-	expect(
-		await service.historyApply({
-			transactionId: randomUUID(),
-			historyId: result.historyId,
-			direction: "undo",
-		}),
-	).toMatchObject({ ok: true });
-	expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(
-		"# Page\r\n\r\nParagraph\r\nwith a wrap.\r\n\r\n7. First\r\n   wrapped\r\n8. Last",
 	);
 	expect(
 		(await resolveLessonSources(root)).identity.sourceMappings.map(({ id, path }) => ({
@@ -2142,7 +1762,7 @@ it("C06a permits prose wraps in paragraphs and leaf entries, retaining their IDs
 it("C06a admits resolved paragraph lines that resemble unknown named parts", async () => {
 	const initial = "# Page\n\ntip: Keep *clear*.\n";
 	const { root, service } = await fixture({ "lesson.prax": initial });
-	const paragraph = (await service.canvasTextSnapshot()).fields.find(
+	const paragraph = (await canvasTextFields(root)).find(
 		(field) => field.text === "tip: Keep *clear*.",
 	);
 	if (!paragraph) throw new Error("Missing resolved named prose");
@@ -2158,11 +1778,11 @@ it("C06a admits resolved paragraph lines that resemble unknown named parts", asy
 it("C06a protected bodies stay unavailable and stale prose requests write nothing", async () => {
 	const initial = "# Page\n\nParagraph.\n\n```\ncode\n```\n\n> Quote\n";
 	const { root, service } = await fixture({ "lesson.prax": initial });
-	const snapshot = await service.canvasTextSnapshot();
-	expect(
-		snapshot.fields.filter((field) => field.kind === "body").map((field) => field.text),
-	).toEqual(["Paragraph."]);
-	const paragraph = snapshot.fields.find((field) => field.text === "Paragraph.");
+	const snapshot = await canvasTextFields(root);
+	expect(snapshot.filter((field) => field.kind === "body").map((field) => field.text)).toEqual([
+		"Paragraph.",
+	]);
+	const paragraph = snapshot.find((field) => field.text === "Paragraph.");
 	if (!paragraph) throw new Error("Missing prose");
 	await writeFile(join(root, "lesson.prax"), initial.replace("Quote", "Outside"));
 	const before = await bytes(root);
@@ -2181,9 +1801,7 @@ it("C06a review keeps parent list text available to CLI/agents and inspect, with
 	);
 	if (!parent) throw new Error("Missing parent list entry");
 	expect(parent.operations).toContain("setText");
-	expect((await service.canvasTextSnapshot()).fields.map((field) => field.text)).toContain(
-		"Parent",
-	);
+	expect((await canvasTextFields(root)).map((field) => field.text)).toContain("Parent");
 	const before = await resolveLessonSources(root);
 	expect(
 		await service.apply({
@@ -2216,8 +1834,8 @@ it("C06a review excludes fill-blank sentences and forged saves never change blan
 		(record) => record.node.kind === "body" && record.node.raw.startsWith("Verify"),
 	);
 	if (!body) throw new Error("Missing fill-blank body");
-	const snapshot = await service.canvasTextSnapshot();
-	expect(snapshot.fields.map((field) => field.text)).not.toContain(
+	const snapshot = await canvasTextFields(root);
+	expect(snapshot.map((field) => field.text)).not.toContain(
 		"Verify {isolation} and {authorization}.",
 	);
 	const before = await bytes(root);
@@ -2241,7 +1859,7 @@ it("C06a review excludes fill-blank sentences and forged saves never change blan
 		).toMatchObject({ ok: false, code: "orphaned" });
 		expect(await bytes(root)).toEqual(before);
 	}
-	const paragraph = snapshot.fields.find((field) => field.text === "Ordinary paragraph.");
+	const paragraph = snapshot.find((field) => field.text === "Ordinary paragraph.");
 	if (!paragraph) throw new Error("Missing ordinary paragraph");
 	expect(
 		await service.canvasTextApply({
@@ -2264,7 +1882,7 @@ it.each([
 ])("C06a review preserves surviving mixed wraps from %j to %j", async (body, text, expected) => {
 	const initial = `# Page\n\n${body}\n\nOutside.\n`;
 	const { root, service } = await fixture({ "lesson.prax": initial });
-	const field = (await service.canvasTextSnapshot()).fields.find((field) => field.text === body);
+	const field = (await canvasTextFields(root)).find((field) => field.text === body);
 	if (!field) throw new Error("Missing mixed paragraph");
 	expect(
 		await service.canvasTextApply({ ...canvasInput(field, text), field: "text" }),
@@ -2328,22 +1946,23 @@ it.each(
 		await writeFile(join(root, "course.yaml"), "title: Test\nlessons: [lesson.prax]\n");
 		await writeFile(join(root, "lesson.prax"), initial);
 		if (start !== "unstored" && start !== "empty") await persistFixtureIdentity(root);
-		const service = new OperationService(root);
+		const session = new CourseIdentitySession(root);
+		const service = new OperationService(root, session);
 		let model = initial;
 		let second = "Same paragraph.";
 		let durable = start !== "unstored" && start !== "empty";
 		let state = seed;
 		for (let step = 0; step < 4; step++) {
-			const snapshot = await service.canvasTextSnapshot();
+			const snapshot = await canvasTextFields(root, session);
 			expect(
-				snapshot.fields.filter((field) => field.kind === "list-entry").map((field) => field.text),
+				snapshot.filter((field) => field.kind === "list-entry").map((field) => field.text),
 			).toEqual(model ? ["Parent", "Child", "Sibling"] : []);
-			const paragraphs = snapshot.fields.filter((field) => field.kind === "body");
+			const paragraphs = snapshot.filter((field) => field.kind === "body");
 			expect(paragraphs.map((field) => field.text)).toEqual(
 				model ? ["Same paragraph.", second] : [],
 			);
 			if (!model) {
-				expect(snapshot.fields).toEqual([]);
+				expect(snapshot).toEqual([]);
 				model =
 					"# Page\n\nSame paragraph.\n\n::: note\nSame paragraph.\n:::\n\n- Parent\n  - Child\n- Sibling\n";
 				await writeFile(join(root, "lesson.prax"), model);
@@ -2393,9 +2012,7 @@ const canvasInput = (
 
 it("C04 distinguishes author input refusals and guards the captured text, without writes", async () => {
 	const { root, service } = await fixture({ "lesson.prax": canvasSource });
-	const field = (await service.canvasTextSnapshot()).fields.find(
-		(field) => field.kind === "heading",
-	);
+	const field = (await canvasTextFields(root)).find((field) => field.kind === "heading");
 	if (!field) throw new Error("Missing heading");
 	const before = await bytes(root);
 	for (const [text, code] of [
@@ -2425,9 +2042,7 @@ it("break-ui B trims heading edges during canvas admission and writes the trimme
 	const { root, service } = await fixture({
 		"lesson.prax": canvasSource.replace("Keep *clear*", "Original"),
 	});
-	const field = (await service.canvasTextSnapshot()).fields.find(
-		(field) => field.kind === "heading",
-	);
+	const field = (await canvasTextFields(root)).find((field) => field.kind === "heading");
 	if (!field) throw new Error("Missing heading");
 	expect(await service.canvasTextApply(canvasInput(field, "Keep *clear* "))).toMatchObject({
 		ok: true,
@@ -2441,8 +2056,8 @@ it("C03 changes only heading subject bytes, retaining every reader ID and unrela
 	await writeFile(join(root, ".praxity", "local", "sentinel.json"), "untouched\n");
 	const original = await resolveLessonSources(root);
 	const ids = [...original.lessons.values()].flatMap((lesson) => [...lesson.nodes.keys()]);
-	const snapshot = await service.canvasTextSnapshot();
-	const field = snapshot.fields.find((field) => field.kind === "heading");
+	const snapshot = await canvasTextFields(root);
+	const field = snapshot.find((field) => field.kind === "heading");
 	if (!field) throw new Error("Missing heading field");
 	expect(field).toMatchObject({
 		field: "subject",
@@ -2487,9 +2102,7 @@ it("C03 changes only heading subject bytes, retaining every reader ID and unrela
 
 it("C03 refuses another-block disk edit without watcher delivery or identity writes", async () => {
 	const { root, service } = await fixture({ "lesson.prax": canvasSource });
-	const field = (await service.canvasTextSnapshot()).fields.find(
-		(field) => field.kind === "heading",
-	);
+	const field = (await canvasTextFields(root)).find((field) => field.kind === "heading");
 	if (!field) throw new Error("Missing heading field");
 	await writeFile(
 		join(root, "lesson.prax"),
@@ -2509,9 +2122,7 @@ it.each(["service"])(
 		const { root, service } = await fixture({ "lesson.prax": canvasSource });
 
 		const invoke = (args: unknown) => service.canvasTextApply(args);
-		const field = (await service.canvasTextSnapshot()).fields.find(
-			(field) => field.kind === "heading",
-		);
+		const field = (await canvasTextFields(root)).find((field) => field.kind === "heading");
 		if (!field) throw new Error("Missing heading field");
 		const input = canvasInput(field);
 		const { baseRevision: _hash, ...withoutHash } = input;
@@ -2561,12 +2172,10 @@ it.each(["service"])(
 
 it("C03 maps generated page-title RPC saves to the owning page subject", async () => {
 	const { root, service } = await fixture({ "lesson.prax": canvasSource });
-	const session = await createStudioProjectSession(root, "test");
+	const session = await createStudioProjectSession(root);
 	sessions.push(session);
-	const snapshot = (await service.canvasTextSnapshot()) as Awaited<
-		ReturnType<OperationService["canvasTextSnapshot"]>
-	>;
-	const field = snapshot.fields.find((field) => field.kind === "page");
+	const snapshot = await canvasTextFields(root);
+	const field = snapshot.find((field) => field.kind === "page");
 	if (!field) throw new Error("Missing page-title field");
 	const original = await resolveLessonSources(root);
 	const lesson = original.lessons.get("lesson.prax");
@@ -2590,8 +2199,7 @@ it("C03 maps generated page-title RPC saves to the owning page subject", async (
 		})),
 	).toEqual(original.identity.sourceMappings.map(({ id, path }) => ({ id, path })));
 	expect(
-		(await service.canvasTextSnapshot()).fields.find((candidate) => candidate.kind === "page")
-			?.nodeId,
+		(await canvasTextFields(root)).find((candidate) => candidate.kind === "page")?.nodeId,
 	).toBe(field.nodeId);
 });
 
@@ -2604,7 +2212,7 @@ it("C03 refuses non-heading nodes and ambiguous unstored source mappings", async
 		.flatMap((lesson) => [...lesson.nodes.values()])
 		.find((record) => record.node.kind === "body");
 	if (!body) throw new Error("Missing body");
-	const field = (await service.canvasTextSnapshot()).fields[0];
+	const field = (await canvasTextFields(root))[0];
 	if (!field) throw new Error("Missing title");
 	const before = await bytes(root);
 	expect(await service.canvasTextApply({ ...canvasInput(field), nodeId: body.id })).toMatchObject({
@@ -2615,8 +2223,9 @@ it("C03 refuses non-heading nodes and ambiguous unstored source mappings", async
 	roots.push(bare);
 	await writeFile(join(bare, "course.yaml"), "title: Test\nlessons: [lesson.prax]\n");
 	await writeFile(join(bare, "lesson.prax"), "# Safety\n\n## Same\n\n## Same\n");
-	const bareService = new OperationService(bare);
-	const ambiguous = (await bareService.canvasTextSnapshot()).fields.find(
+	const bareSession = new CourseIdentitySession(bare);
+	const bareService = new OperationService(bare, bareSession);
+	const ambiguous = (await canvasTextFields(bare, bareSession)).find(
 		(field) => field.kind === "heading",
 	);
 	if (!ambiguous) throw new Error("Missing runtime heading");
@@ -2646,14 +2255,15 @@ it.each(
 		await writeFile(join(root, "course.yaml"), "title: Test\nlessons: [lesson.prax]\n");
 		await writeFile(join(root, "lesson.prax"), initial);
 		if (start.startsWith("stored")) await persistFixtureIdentity(root);
-		const service = new OperationService(root);
+		const session = new CourseIdentitySession(root);
+		const service = new OperationService(root, session);
 		let model = initial;
 		const capture = async () => {
-			const snapshot = await service.canvasTextSnapshot();
-			expect(snapshot.fields.map((field) => field.kind).sort()).toEqual(
+			const snapshot = await canvasTextFields(root, session);
+			expect(snapshot.map((field) => field.kind).sort()).toEqual(
 				model ? ["body", "heading", "page"] : [],
 			);
-			for (const field of snapshot.fields) expect(field.baseRevision).toBe(digest(model));
+			for (const field of snapshot) expect(field.baseRevision).toBe(digest(model));
 			return snapshot;
 		};
 		let captured = await capture();
@@ -2667,7 +2277,7 @@ it.each(
 			const action = prefix[step] ?? (random() >>> 16) % 4;
 			if (action === 0) captured = await capture();
 			else if (action === 1) {
-				const outsideId = (await service.canvasTextSnapshot()).fields.find(
+				const outsideId = (await canvasTextFields(root, session)).find(
 					(field) => field.kind === "body",
 				)?.nodeId;
 				model =
@@ -2677,11 +2287,10 @@ it.each(
 				await writeFile(join(root, "lesson.prax"), model);
 				if (outsideId)
 					expect(
-						(await service.canvasTextSnapshot()).fields.find((field) => field.kind === "body")
-							?.nodeId,
+						(await canvasTextFields(root, session)).find((field) => field.kind === "body")?.nodeId,
 					).toBe(outsideId);
 			} else {
-				const field = captured.fields.find((field) => field.kind === "heading");
+				const field = captured.find((field) => field.kind === "heading");
 				const text = `Saved ${step}`;
 				const hash = field?.baseRevision ?? digest(initial);
 				const expectedApply = Boolean(field) && hash === digest(model) && action !== 3;
@@ -2705,88 +2314,22 @@ it.each(
 	},
 );
 
-it("C05-r1 scopes canvas snapshots and writes to the served page, across and within lessons", async () => {
-	const { root, service } = await fixture({
-		"lesson.prax":
-			"---\ntitle: Scoped pages\n---\n\n# Alpha\n\n## Alpha heading\n\n# Beta\n\n## Beta heading\n",
-		"other.prax": "# Gamma\n\n## Gamma heading\n",
-	});
-	const all = await service.canvasTextSnapshot();
-	const alpha = all.fields.find((field) => field.text === "Alpha");
-	if (!alpha) throw new Error("Missing page title");
-	const scoped = await service.canvasTextSnapshot(alpha);
-	expect(scoped.fields.map((field) => field.text)).toEqual(["Alpha", "Alpha heading"]);
-	const before = await bytes(root);
-	for (const text of ["Beta heading", "Gamma heading"]) {
-		const other = all.fields.find((field) => field.text === text);
-		if (!other) throw new Error("Missing other heading");
-		expect(await service.canvasTextApply(canvasInput(other, "Forbidden"), alpha)).toMatchObject({
-			ok: false,
-			code: "not-allowed",
-		});
-		expect(await bytes(root)).toEqual(before);
-	}
-	expect(await service.canvasTextApply(canvasInput(alpha, "Alpha saved"), alpha)).toMatchObject({
-		ok: true,
-	});
-	expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(
-		"---\ntitle: Scoped pages\n---\n\n# Alpha saved\n\n## Alpha heading\n\n# Beta\n\n## Beta heading\n",
-	);
-});
-
-it("admits every slide in a captured deck lesson and refuses another lesson", async () => {
-	const { root, service } = await fixture({
-		"lesson.prax": "# Alpha\n\n## Alpha heading\n\n# Beta\n\n## Beta heading\n",
-		"other.prax": "# Gamma\n\n## Gamma heading\n",
-	});
-	const all = await service.canvasTextSnapshot();
-	const alpha = all.fields.find((field) => field.text === "Alpha");
-	const beta = all.fields.find((field) => field.text === "Beta heading");
-	const gamma = all.fields.find((field) => field.text === "Gamma heading");
-	if (!alpha || !beta || !gamma) throw new Error("Missing fixture heading");
-	const scope = { ...alpha, allLessonPages: true };
-	expect((await service.canvasTextSnapshot(scope)).fields.map((field) => field.text)).toEqual([
-		"Alpha",
-		"Alpha heading",
-		"Beta",
-		"Beta heading",
-	]);
-	const before = await bytes(root);
-	expect(await service.canvasTextApply(canvasInput(gamma, "Forbidden"), scope)).toMatchObject({
-		ok: false,
-		code: "not-allowed",
-	});
-	expect(await bytes(root)).toEqual(before);
-	expect(await service.canvasTextApply(canvasInput(beta, "Beta saved"), scope)).toMatchObject({
-		ok: true,
-	});
-	expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(
-		"# Alpha\n\n## Alpha heading\n\n# Beta\n\n## Beta saved\n",
-	);
-	const stale = await bytes(root);
-	expect(await service.canvasTextApply(canvasInput(alpha, "Must refuse"), scope)).toMatchObject({
-		ok: false,
-		code: "stale",
-	});
-	expect(await bytes(root)).toEqual(stale);
-});
-
-it("C05-r1 captured page identity survives an agent inserting an earlier page", async () => {
+it("C05-r1 page identity survives an agent inserting an earlier page", async () => {
 	const initial = "# Alpha\n\n## Alpha heading\n";
 	const { root, service } = await fixture({ "lesson.prax": initial });
-	const alpha = (await service.canvasTextSnapshot()).fields.find((field) => field.text === "Alpha");
+	const alpha = (await canvasTextFields(root)).find((field) => field.text === "Alpha");
 	if (!alpha) throw new Error("Missing Alpha page");
 	await writeFile(join(root, "lesson.prax"), "# Inserted\n\nInserted body.\n\n" + initial);
 	const before = await bytes(root);
-	const current = await service.canvasTextSnapshot(alpha);
-	expect(current.fields.map((field) => field.text)).toEqual(["Alpha", "Alpha heading"]);
+	const current = await canvasTextFields(root);
+	expect(current.find((field) => field.nodeId === alpha.nodeId)?.text).toBe("Alpha");
 	expect(
-		await service.canvasTextApply(canvasInput(alpha, "Must refuse old revision"), alpha),
+		await service.canvasTextApply(canvasInput(alpha, "Must refuse old revision")),
 	).toMatchObject({ ok: false, code: "stale" });
 	expect(await bytes(root)).toEqual(before);
-	const fresh = current.fields.find((field) => field.text === "Alpha heading");
+	const fresh = current.find((field) => field.text === "Alpha heading");
 	if (!fresh) throw new Error("Missing current Alpha heading");
-	expect(await service.canvasTextApply(canvasInput(fresh, "Alpha saved"), alpha)).toMatchObject({
+	expect(await service.canvasTextApply(canvasInput(fresh, "Alpha saved"))).toMatchObject({
 		ok: true,
 	});
 	expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(
@@ -2798,10 +2341,8 @@ const projectedChoiceSource =
 	"# P\n::: choice ==Pick== {scored}\nRead first.\n$$\nx^2\n$$\nThen @source{N} more.\n(x) Yes\n( ) No\n:::\n";
 const compilerMetadata = /_inlineTrees|referenceTrivia|generatedBy/;
 
-it("keeps compile-only choice trees out of narration and editor RPC payloads", async () => {
-	const { root, service } = await fixture({ "lesson.prax": projectedChoiceSource });
-	const session = await createStudioProjectSession(root, "test");
-	sessions.push(session);
+it("keeps compile-only choice trees out of narration and canvas text snapshots", async () => {
+	const { root } = await fixture({ "lesson.prax": projectedChoiceSource });
 	const document = (await readNarrationAuthoring(root)).documents.find(
 		(doc) => doc.filename === "lesson.prax",
 	);
@@ -2813,29 +2354,13 @@ it("keeps compile-only choice trees out of narration and editor RPC payloads", a
 		),
 	).toBe(true);
 	expect(JSON.stringify(narration)).not.toMatch(compilerMetadata);
-	for (const method of ["editorSnapshot", "canvasTextSnapshot", "courseReadLesson", "courseLoad"]) {
-		const args =
-			method === "courseReadLesson"
-				? { courseDir: root, filename: "lesson.prax" }
-				: method === "courseLoad"
-					? { courseDir: root }
-					: {};
-		expect(
-			JSON.stringify(
-				method === "canvasTextSnapshot"
-					? await service.canvasTextSnapshot()
-					: await session.invoke(method, args),
-			),
-			method,
-		).not.toMatch(compilerMetadata);
-	}
-	expect(JSON.stringify(await service.canvasTextSnapshot())).not.toMatch(compilerMetadata);
+	expect(JSON.stringify(await inspectTextFields(root))).not.toMatch(compilerMetadata);
 });
 
-it("keeps compile-only choice trees out of recorded-operation evidence and undo snapshots", async () => {
-	const { root, service } = await fixture({ "lesson.prax": projectedChoiceSource });
+it("keeps compile-only choice trees out of recorded-operation evidence and source snapshots", async () => {
+	const { root } = await fixture({ "lesson.prax": projectedChoiceSource });
 	const current = await resolveLessonSources(root);
-	const field = (await service.canvasTextSnapshot()).fields.find((field) => field.text === "Yes");
+	const field = (await canvasTextFields(root)).find((field) => field.text === "Yes");
 	const mapping = current.identity.sourceMappings.find((mapping) => mapping.id === field?.nodeId);
 	if (!field || !mapping) throw new Error("Missing choice option");
 	const planned = applyOperation(
@@ -2868,7 +2393,7 @@ it("keeps compile-only choice trees out of recorded-operation evidence and undo 
 	expect(JSON.stringify(planned)).not.toMatch(compilerMetadata);
 });
 
-it("keeps compile-only choice trees out of journal bytes, sidecars and committed undo", async () => {
+it("keeps compile-only choice trees out of journal bytes, sidecars and a later write", async () => {
 	const { root, service } = await fixture({ "lesson.prax": projectedChoiceSource });
 	const narration = await readNarrationAuthoring(root);
 	const document = narration.documents[0];
@@ -2884,7 +2409,7 @@ it("keeps compile-only choice trees out of journal bytes, sidecars and committed
 		],
 	};
 	await writeNarrationAuthoring(root, narration.sidecar, narration.source);
-	const field = (await service.canvasTextSnapshot()).fields.find((field) => field.text === "Yes");
+	const field = (await canvasTextFields(root)).find((field) => field.text === "Yes");
 	if (!field) throw new Error("Missing choice option");
 	faults.cleanup = true;
 	const applied = await service.canvasTextApply({ ...canvasInput(field, "Yep"), field: "text" });
@@ -2902,20 +2427,13 @@ it("keeps compile-only choice trees out of journal bytes, sidecars and committed
 			expect(Buffer.from(encoded ?? "", "base64").toString("utf8")).not.toMatch(compilerMetadata);
 	for (const [path, encoded] of Object.entries(disk))
 		expect(Buffer.from(encoded, "base64").toString("utf8"), path).not.toMatch(compilerMetadata);
-	for (const direction of ["undo", "redo"] as const) {
-		const result = await service.historyApply({
-			transactionId: randomUUID(),
-			historyId: applied.historyId,
-			direction,
-		});
-		expect(result).toMatchObject({ ok: true });
-		expect(JSON.stringify(result)).not.toMatch(compilerMetadata);
-		expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(
-			direction === "undo"
-				? projectedChoiceSource
-				: projectedChoiceSource.replace("(x) Yes", "(x) Yep"),
-		);
-	}
+	await withProjectFileTransaction(root, async () => {}, "write");
+	const saved = (await canvasTextFields(root)).find((field) => field.text === "Yep");
+	if (!saved) throw new Error("Missing saved choice option");
+	const result = await service.canvasTextApply({ ...canvasInput(saved, "Yes"), field: "text" });
+	expect(result).toMatchObject({ ok: true });
+	expect(JSON.stringify(result)).not.toMatch(compilerMetadata);
+	expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(projectedChoiceSource);
 	for (const [path, encoded] of Object.entries(await bytes(root)))
 		expect(Buffer.from(encoded, "base64").toString("utf8"), path).not.toMatch(compilerMetadata);
 });

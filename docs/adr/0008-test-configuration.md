@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. The Vitest configuration sections record existing behaviour; the dated sections record the CLI rename decisions.
+Accepted. The Vitest configuration sections record existing behaviour; the dated sections record later decisions.
 
 ## Context
 
@@ -24,15 +24,13 @@ Sources: the corresponding comments and implementations at commit `bed54f6109aa4
 
 Decided 2026-11-22. The executable host lives in `apps/cli`, with private workspace package `@praxity/cli`, because Studio no longer contains an editor app. Distribution remains `@praxity/studio`, binary `praxity` and output `dist/studio-cli`. The Vitest project keeps the name `desktop` because the macOS nightly test job selects `--project=desktop`. Keep filenames such as `desktop-design.ts`, the `desktop` mode value and message keys such as `desktop.identity`; these are separate contracts.
 
-### Slow-test allowlist path migration
+### Two-second test check: dropped
 
-Decided 2026-11-22. The validator uses `priorStudioAppPath` from `scripts/studio-app-layout.mjs` for the fixed, one-way move from `apps/desktop/` to `apps/cli/`. Its path sets are projected from file/name keys, so the shared owner handles the prefix and old-entry removal rules while the validator checks every field except `file` for equality. Exact keys take precedence and destinations stay unique. Dated entries still undergo date and run validation; expiry follows the decision below. Other additions remain subject to the existing shrink-only and dated-addition rules. Once the base no longer contains an old key, the migration cannot restore it.
+Dropped by the owner on 2026-12-22. CI used to fail when a test that wasn't on an allowlist took over 2 seconds, both in its shard and when rerun alone. The check protected speed, not behaviour.
 
-### Expired slow-test allowances
+The reporter, the confirmation step, the allowlist `scripts/slow-tests.json` and the clean-up of leftover Vitest processes before confirmation are removed. The rule against duplicate test names in a file is removed too: confirmation selected tests by name, and nothing else needs unique names. This replaces the owner's decisions of 2026-10-12 (macOS reports timings without failing), 2026-10-18 (dated allowances) and 2026-11-15 (an expired allowance warns), and the allowlist path migration of 2026-11-22.
 
-Recorded 2026-11-25, following the owner's decision of 2026-11-15. An existing dated slow-test allowance stays effective after 14 UTC calendar days. The reporter warns once per expired entry at initialization, naming its file, full test name, `added` date and `backlog` pointer. The dated backlog entry remains the record for follow-up. Expiry must not prevent unrelated tests from running.
-
-The CI base comparison still refuses additions, renames, conversions from plain entries and date renewals whose `added` date is already more than 14 days old. Plain entries remain shrink-only, and dated entries retain their required metadata, date and run validation and one-way CLI path migration rules. Renewing a date still requires a different run.
+Vitest's test and hook timeouts stay. `FileTimingReporter` still prints file timings, because the shard split uses them.
 
 ## Consequences
 

@@ -484,63 +484,6 @@ test("source-owner command rejects a relative T1 content-identity import", () =>
 	assert.match(result.stderr, /T1 must not import identity-/u);
 });
 
-for (const name of ["planInverseGroup", "consumeInverseGroupIdentity"]) {
-	for (const path of [
-		"apps/cli/src/renderer/planted.ts",
-		"apps/cli/src/shared/editor-session.ts",
-		"apps/cli/src/main/identity-store.ts",
-	]) {
-		for (const source of [
-			`import { ${name} as candidate } from "@praxity/operations";`,
-			`export { ${name} } from "@praxity/operations";`,
-			`import * as operations from "@praxity/operations"; operations.${name}();`,
-			`import { ${name} } from "../../packages/operations/src/inverse.ts";`,
-		]) {
-			test(`group history ownership refuses ${name} in ${path}: ${source}`, () => {
-				assert.match(checkIdentityWriterImports(path, source).join("\n"), /group|belongs only/u);
-			});
-		}
-	}
-	test(`group history ownership permits named service import of ${name}`, () => {
-		assert.deepEqual(
-			checkIdentityWriterImports(
-				"apps/cli/src/main/operations/operation-service.ts",
-				`import { ${name} } from "@praxity/operations";`,
-			),
-			[],
-		);
-	});
-}
-
-for (const source of [
-	'import * as operations from "@praxity/operations";',
-	'export * from "@praxity/operations";',
-	'const operations = await import("@praxity/operations");',
-	'const operations = await import("@praxity/operations/src/inverse.ts");',
-]) {
-	for (const path of [
-		"apps/cli/src/renderer/planted.ts",
-		"apps/cli/src/main/operations/operation-service.ts",
-	]) {
-		test(`group history ownership refuses whole-module access in ${path}: ${source}`, () => {
-			assert.match(
-				checkIdentityWriterImports(path, source).join("\n"),
-				/import group history capabilities by name/u,
-			);
-		});
-	}
-}
-
-test("group history ownership permits ordinary operations imports", () => {
-	assert.deepEqual(
-		checkIdentityWriterImports(
-			"apps/cli/src/shared/editor-session.ts",
-			'import { applyOperation, type OperationSourceFile } from "@praxity/operations";',
-		),
-		[],
-	);
-});
-
 for (const writer of [
 	"resolveCourseIdentity",
 	"persistCourseIdentity",
@@ -554,7 +497,7 @@ for (const writer of [
 	]) {
 		test(`identity writer ownership refuses reader access: ${source}`, () => {
 			assert.ok(
-				checkIdentityWriterImports("apps/cli/src/main/studio/preview-scheduler.ts", source).length >
+				checkIdentityWriterImports("apps/cli/src/main/studio/read-only-server.ts", source).length >
 					0,
 			);
 		});
@@ -568,9 +511,7 @@ for (const source of [
 ]) {
 	test(`identity writer ownership refuses whole-module reader access: ${source}`, () => {
 		assert.match(
-			checkIdentityWriterImports("apps/cli/src/main/studio/preview-scheduler.ts", source).join(
-				"\n",
-			),
+			checkIdentityWriterImports("apps/cli/src/main/studio/read-only-server.ts", source).join("\n"),
 			/import identity writers by name/u,
 		);
 	});
@@ -589,8 +530,7 @@ for (const source of [
 ]) {
 	test(`identity writer ownership refuses loader and test helper bypass: ${source}`, () => {
 		assert.ok(
-			checkIdentityWriterImports("apps/cli/src/main/studio/preview-scheduler.ts", source).length >
-				0,
+			checkIdentityWriterImports("apps/cli/src/main/studio/read-only-server.ts", source).length > 0,
 		);
 	});
 }
@@ -603,7 +543,7 @@ test("identity writer ownership CLI confines direct identity fixture writes to t
 			["apps/cli/src/test-utils/identity-fixture.ts", "export function writeIdentityFixture() {}"],
 			["apps/cli/src/main/identity-store.ts", "export function resolveCourseIdentity() {}"],
 			[
-				"apps/cli/src/main/studio/preview-scheduler.ts",
+				"apps/cli/src/main/studio/read-only-server.ts",
 				'import { writeIdentityFixture } from "../../test-utils/identity-fixture";\nimport { createRequire } from "node:module"; const load = createRequire(import.meta.url); const spec = "../identity-store"; load(spec)[key];',
 			],
 		]) {
@@ -680,7 +620,7 @@ for (const path of [
 test("identity writer ownership permits read interfaces and named writer owners", () => {
 	assert.deepEqual(
 		checkIdentityWriterImports(
-			"apps/cli/src/main/studio/preview-scheduler.ts",
+			"apps/cli/src/main/studio/read-only-server.ts",
 			'import { resolveLessonSources } from "../lesson-source";',
 		),
 		[],
@@ -719,7 +659,7 @@ test("identity writer ownership CLI follows aliased barrel exports", () => {
 				'export { resolveCourseIdentity as admitted } from "../identity-store";',
 			],
 			[
-				"apps/cli/src/main/studio/preview-scheduler.ts",
+				"apps/cli/src/main/studio/read-only-server.ts",
 				'import * as owner from "../operations/operation-service"; owner.admitted();',
 			],
 		]) {
@@ -732,7 +672,7 @@ test("identity writer ownership CLI follows aliased barrel exports", () => {
 			encoding: "utf8",
 		});
 		assert.equal(result.status, 1);
-		assert.match(result.stderr, /preview-scheduler\.ts:1: import identity writers by name/u);
+		assert.match(result.stderr, /read-only-server\.ts:1: import identity writers by name/u);
 	} finally {
 		rmSync(root, { recursive: true });
 	}
@@ -2068,16 +2008,16 @@ test("workspace src guard permits public entries, relative internals and same-pa
 });
 
 test("workspace src legacy exceptions permit only their exact caller and specifier", () => {
-	const source = 'import { normalizeLineEndings } from "@praxity/grammar/src/line-endings.ts";';
-	assert.deepEqual(checkWorkspaceSourceImports("apps/cli/src/shared/editor-source.ts", source), []);
+	const source = 'import { readLesson } from "@praxity/grammar/src/read-lesson.ts";';
+	assert.deepEqual(checkWorkspaceSourceImports("apps/cli/src/main/identity-store.ts", source), []);
 	assert.equal(
 		checkWorkspaceSourceImports("packages/editor-core/src/planted.ts", source).length,
 		1,
 	);
 	assert.equal(
 		checkWorkspaceSourceImports(
-			"apps/cli/src/shared/editor-source.ts",
-			source.replace("line-endings.ts", "private.ts"),
+			"apps/cli/src/main/identity-store.ts",
+			source.replace("read-lesson.ts", "private.ts"),
 		).length,
 		1,
 	);

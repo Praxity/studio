@@ -172,6 +172,107 @@ it("dates a journal only when saved, preserves its date at restore, and keeps it
 	}
 });
 
+it("doesn't say where a private answer is kept in a view-only launch, which keeps nothing", () => {
+	installLearnerBlockState();
+	const data = {
+		assessmentType: "textResponse",
+		gradingMode: "none",
+		private: true,
+		feedback: {},
+		stem: [{ id: "stem", type: "text", data: { content: "Reflect" } }],
+		response: { type: "textResponse", inputType: "short" },
+	} as AssessmentBlockData;
+	const saved = render(<PreviewAssessmentBlock blockId="private" data={data} />, {
+		wrapper: Wrapper,
+	});
+	expect(screen.getByText(/Your LMS keeps a copy/)).toBeVisible();
+	saved.unmount();
+	Object.assign(window.__praxityBlockState ?? {}, {
+		getSaveResult: () => ({ status: "saved", destination: "memory" }),
+	});
+	render(<PreviewAssessmentBlock blockId="private" data={data} />, { wrapper: Wrapper });
+	expect(screen.getByRole("textbox")).toBeVisible();
+	expect(screen.queryByText(/Your LMS keeps a copy/)).toBeNull();
+});
+
+it.each(
+	(
+		[
+			{
+				type: "matching",
+				pairs: [
+					{ id: "a", prompt: "Red", correctMatch: "Stop" },
+					{ id: "b", prompt: "Green", correctMatch: "Go" },
+				],
+			},
+			{
+				type: "categorize",
+				categories: [
+					{ id: "a", name: "Fruit", items: ["Apple"] },
+					{ id: "b", name: "Tool", items: ["Saw"] },
+				],
+			},
+			{ type: "fillBlank", blanks: [{ id: "a", answer: "Lima" }] },
+			{
+				type: "sequence",
+				items: [
+					{ id: "a", label: "First", correctPosition: 0 },
+					{ id: "b", label: "Second", correctPosition: 1 },
+				],
+			},
+		] as const
+	).flatMap((response) =>
+		(["none", "graded"] as const).map((gradingMode) => ({ response, gradingMode })),
+	),
+)(
+	"hides every mark of a $gradingMode $response.type question only when feedback is off",
+	({ response, gradingMode }) => {
+		const text = (feedbackEnabled: boolean | undefined) => {
+			installLearnerBlockState();
+			window.__praxityBlockState?.set("marks", {
+				version: 1,
+				kind: "assessment",
+				assessmentType: response.type,
+				attemptCount: 1,
+				checked: true,
+				correct: false,
+				completed: gradingMode === "graded",
+				interacted: true,
+				answer:
+					response.type === "matching"
+						? { a: "Go", b: "Stop" }
+						: response.type === "categorize"
+							? { '["Apple",0]': "b", '["Saw",0]': "a" }
+							: response.type === "fillBlank"
+								? { a: "Quito" }
+								: ["b", "a"],
+			} as never);
+			const { container, unmount } = render(
+				<PreviewAssessmentBlock
+					blockId="marks"
+					data={
+						{
+							assessmentType: response.type,
+							stem: [{ id: "stem", type: "text", data: { content: "Question" } }],
+							response,
+							feedback: {},
+							gradingMode,
+							...(feedbackEnabled === undefined ? {} : { feedbackEnabled }),
+						} as unknown as AssessmentBlockData
+					}
+				/>,
+				{ wrapper: Wrapper },
+			);
+			const shown = container.textContent ?? "";
+			unmount();
+			return shown;
+		};
+		expect(text(undefined)).toMatch(/Incorrect|Should be|0 of 2 correct/);
+		expect(text(false)).toContain("Completed");
+		expect(text(false)).not.toMatch(/Incorrect|Should be|of 2 correct/);
+	},
+);
+
 it("keeps a journal entry without a saved date in a view-only launch", () => {
 	const { values } = installLearnerBlockState();
 	Object.assign(window.__praxityBlockState ?? {}, {
@@ -518,7 +619,7 @@ describe("I don't know", () => {
 		expect(view.container.querySelector('[data-choice-result="unknown"]')?.textContent).toContain(
 			'You chose "I don\'t know"',
 		);
-		expect(screen.queryByText("Not quite")).toBeNull();
+		expect(screen.queryByText("Incorrect")).toBeNull();
 		expect(screen.getByText("Correct answer")).toBeTruthy();
 		expect(screen.getByText("Here is why.")).toBeTruthy();
 		expect(view.container.querySelector('[data-result="unknown"]')).toHaveAttribute(
@@ -594,9 +695,35 @@ describe("assessment review states", () => {
 			expect(summary).toHaveTextContent(/^1 of 2 attempts usedTry again$/);
 			expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
 			expect(screen.getByRole("button", { name: "Try again" })).toHaveAccessibleDescription(
-				"Not quite",
+				"Incorrect",
 			);
-			expect(document.querySelector("[data-option-feedback]")).toHaveTextContent("Not quite");
+			expect(document.querySelector("[data-option-feedback]")).toHaveTextContent("Incorrect");
+		},
+	);
+	it.each([
+		["en", undefined, "Wrong answer", "Incorrect"],
+		["en", undefined, "Right answer", "Correct"],
+		["fr", undefined, "Wrong answer", "Incorrect"],
+		["en", false, "Wrong answer", ""],
+	])(
+		"says whether an unscored %s answer is right when the author wrote no feedback (feedbackEnabled %s, %s)",
+		(lang, feedbackEnabled, answer, verdict) => {
+			const data = makeChoiceData({ feedbackEnabled, feedback: {} });
+			const { container } = render(
+				<Wrapper>
+					<LocaleContext.Provider value={lang}>
+						<PreviewAssessmentBlock data={data} blockId="no-feedback" />
+					</LocaleContext.Provider>
+				</Wrapper>,
+			);
+			fireEvent.click(getRadio(answer));
+			fireEvent.click(screen.getByRole("button", { name: lang === "fr" ? "Vérifier" : "Check" }));
+			expect(
+				Array.from(
+					container.querySelectorAll(".praxity-choice-status"),
+					(status) => status.textContent,
+				).join(),
+			).toBe(verdict);
 		},
 	);
 	it("reveals the verdict without authored option feedback when feedback is disabled", () => {
@@ -609,7 +736,7 @@ describe("assessment review states", () => {
 		);
 		fireEvent.click(getRadio("Wrong answer"));
 		fireEvent.click(screen.getByRole("button", { name: "Check" }));
-		expect(screen.getAllByText("Not quite")).toHaveLength(1);
+		expect(screen.getAllByText("Incorrect")).toHaveLength(1);
 		expect(screen.queryByText("Compare the two responses.")).not.toBeInTheDocument();
 	});
 	it.each([false, true])(
@@ -657,7 +784,7 @@ describe("assessment review states", () => {
 		);
 		expect(
 			restored.container.querySelector('[data-node-id="a"] [data-option-feedback]'),
-		).toHaveTextContent("Not quite");
+		).toHaveTextContent("Incorrect");
 		expect(getRadio("Wrong answer")).not.toBeChecked();
 		expect(getRadio("Wrong answer")).not.toBeDisabled();
 	});
@@ -672,11 +799,11 @@ describe("assessment review states", () => {
 		fireEvent.click(getRadio("Wrong answer"));
 		fireEvent.click(screen.getByRole("button", { name: "Check" }));
 		const wrong = container.querySelector('[data-node-id="a"]');
-		expect(wrong).toHaveTextContent("Not quite");
+		expect(wrong).toHaveTextContent("Incorrect");
 		expect(wrong).toHaveTextContent("Compare the two responses.");
 		expect(container.querySelector('[data-node-id="b"]')).not.toHaveTextContent("Correct answer");
 		fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-		expect(wrong).toHaveTextContent("Not quite");
+		expect(wrong).toHaveTextContent("Incorrect");
 		fireEvent.click(getRadio("Wrong answer"));
 		fireEvent.click(screen.getByRole("button", { name: "Check" }));
 		expect(container.querySelector('[data-node-id="b"]')).toHaveTextContent("Correct answer");
@@ -759,14 +886,14 @@ describe("parsed assessment feedback", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Check" }));
 		expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
 		expect(screen.getByRole("button", { name: "Try again" })).toHaveAccessibleDescription(
-			"Not quite First reply.",
+			"Incorrect First reply.",
 		);
 		view.rerender(
 			<PreviewAssessmentBlock data={{ ...data, attempts: 3 }} blockId="rich-feedback" />,
 		);
 		expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
 		expect(screen.getByRole("button", { name: "Try again" })).toHaveAccessibleDescription(
-			"Not quite First reply.",
+			"Incorrect First reply.",
 		);
 		data.feedback.incorrect = [
 			{ id: "explanation", type: "text", data: { content: "<p>Other reply.</p>" } },
@@ -774,7 +901,7 @@ describe("parsed assessment feedback", () => {
 		view.rerender(<PreviewAssessmentBlock data={data} blockId="rich-feedback" />);
 		expect(screen.getByText("Other reply.")).toBeVisible();
 		expect(screen.getByRole("button", { name: "Try again" })).toHaveAccessibleDescription(
-			"Not quite Other reply.",
+			"Incorrect Other reply.",
 		);
 		expect(screen.queryByText("First reply.")).toBeNull();
 	});
@@ -1494,10 +1621,51 @@ describe("PreviewAssessmentBlock — choice", () => {
 		expect(stem).toBeTruthy();
 		expect(privacyLabel).toBeTruthy();
 		expect(stem?.contains(privacyLabel)).toBe(false);
-		expect(privacyLabel?.textContent).toBe("Your reflection is private");
+		expect(privacyLabel?.textContent).toBe(
+			"Your answer isn't in the answer report. Your LMS keeps a copy with your saved progress.",
+		);
 		fireEvent.change(screen.getByRole("textbox"), { target: { value: "A private thought" } });
 		expect(screen.getByRole("button", { name: "Complete reflection" })).toBeInTheDocument();
 	});
+
+	it.each([
+		["en", true, "none", "Your answer is saved on this device only."],
+		["fr", true, "none", "Votre réponse est enregistrée sur cet appareil seulement."],
+		[
+			"fr",
+			false,
+			"none",
+			"Votre réponse ne figure pas dans le rapport de réponses. Votre LMS en garde une copie avec votre progression.",
+		],
+		[
+			"en",
+			false,
+			"completion",
+			"Your answer isn't in the answer report. Your LMS keeps a copy with your saved progress.",
+		],
+	] as const)(
+		"says where a private %s answer is kept (device %s, %s)",
+		(lang, onDevice, gradingMode, text) => {
+			const data = {
+				assessmentType: "textResponse",
+				stem: [{ id: "s1", type: "text", data: { content: "<p>Notes</p>" } }],
+				response: { type: "textResponse", inputType: "short" },
+				feedback: {},
+				gradingMode,
+			} as AssessmentBlockData;
+			const view = (value: AssessmentBlockData) => (
+				<Wrapper>
+					<LocaleContext.Provider value={lang}>
+						<PreviewAssessmentBlock data={value} blockId="kept" privateAnswerOnDevice={onDevice} />
+					</LocaleContext.Provider>
+				</Wrapper>
+			);
+			const { rerender } = render(view({ ...data, private: true } as AssessmentBlockData));
+			expect(screen.getByText(text)).toBeVisible();
+			rerender(view(data));
+			expect(screen.queryByText(text)).toBeNull();
+		},
+	);
 
 	it("uses an authored reflection button label", () => {
 		render(
@@ -1596,7 +1764,7 @@ describe("PreviewAssessmentBlock — choice", () => {
 		expect(container.querySelector("[data-assessment-feedback]")).toHaveTextContent(
 			"1 of 1 attempts used",
 		);
-		expect(screen.queryByText("Not quite")).not.toBeInTheDocument();
+		expect(screen.queryByText("Incorrect")).not.toBeInTheDocument();
 		expect(container.querySelector("[data-block-id='survey']")).toHaveAttribute(
 			"data-completed",
 			"true",
@@ -1715,7 +1883,7 @@ describe("PreviewAssessmentBlock — choice", () => {
 			fireEvent.click(getRadio("Wrong answer"));
 			fireEvent.click(screen.getByRole("button", { name: "Check" }));
 
-			expect(screen.getAllByText("Not quite")).toHaveLength(1);
+			expect(screen.getAllByText("Incorrect")).toHaveLength(1);
 			expect(screen.getByText("Not quite.")).toBeTruthy();
 		});
 
@@ -1838,7 +2006,7 @@ describe("PreviewAssessmentBlock — choice", () => {
 			fireEvent.click(screen.getByRole("button", { name: "Submit" }));
 
 			expect(feedback).toHaveTextContent("1 of 1 attempts used");
-			expect(document.querySelector("[data-option-feedback]")).toHaveTextContent("Not quite");
+			expect(document.querySelector("[data-option-feedback]")).toHaveTextContent("Incorrect");
 			expect(feedback?.querySelector("[data-feedback-details]")).toBeNull();
 			expect(feedback).not.toHaveTextContent("Not quite.");
 		});
@@ -1926,6 +2094,113 @@ describe("PreviewAssessmentBlock — hotspot", () => {
 		fireEvent.click(screen.getByRole("button", { name: /Submit|Check/ }));
 		expect(container.querySelector("[data-score]")).toHaveAttribute("data-score", "10");
 		expect(container.querySelector("[data-passed]")).toHaveAttribute("data-passed", "true");
+	});
+
+	const spots = (gaugeCorrect: boolean) =>
+		adaptGrammarPreviewBlocks(
+			readBlockSource(`::: hotspot Select the faults {scored points=10 attempts=2}
+![Equipment controls](/assets/controls.png)
+- Valve {x=30 y=40 correct}
+- Gauge {x=60 y=50${gaugeCorrect ? " correct" : ""}}
+- Lamp {x=80 y=20}
+:::
+`).blocks,
+		)[0];
+	const showSpots = (block: ReturnType<typeof spots>, locale = "en") =>
+		render(
+			<Wrapper>
+				<LocaleContext.Provider value={locale}>
+					<PreviewAssessmentBlock
+						data={block.data as unknown as AssessmentBlockData}
+						blockId="spots"
+					/>
+				</LocaleContext.Provider>
+			</Wrapper>,
+		);
+	const spot = (name: string) => screen.getByRole("button", { name });
+
+	it("accepts every correct spot, reports each one and restores the answer", () => {
+		const block = spots(true);
+		const ids = (block.data.response as { hotspots: { id: string }[] }).hotspots.map(
+			({ id }) => id,
+		);
+		const { values } = installLearnerBlockState();
+		const reports: Array<{ responseText: string }> = [];
+		const collect = (event: Event) => reports.push((event as CustomEvent).detail);
+		document.addEventListener("praxity:assessment-response", collect);
+		const first = showSpots(block);
+		fireEvent.click(spot("Valve"));
+		fireEvent.click(spot("Lamp"));
+		fireEvent.click(spot("Gauge"));
+		fireEvent.click(spot("Lamp"));
+		expect(spot("Valve")).toHaveAttribute("aria-pressed", "true");
+		expect(spot("Gauge")).toHaveAttribute("aria-pressed", "true");
+		expect(spot("Lamp")).toHaveAttribute("aria-pressed", "false");
+		fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+		document.removeEventListener("praxity:assessment-response", collect);
+		expect(first.container.querySelector("[data-score]")).toHaveAttribute("data-score", "10");
+		expect(reports.map(({ responseText }) => responseText)).toEqual([
+			[ids[0], ids[1]].sort().join("[,]"),
+		]);
+		expect(values.get("spots")).toMatchObject({ correct: true, attemptCount: 1 });
+		first.unmount();
+		const second = showSpots(block);
+		expect(spot("Valve")).toHaveAttribute("aria-pressed", "true");
+		expect(spot("Gauge")).toHaveAttribute("aria-pressed", "true");
+		expect(second.container.querySelector("[data-score]")).toHaveAttribute("data-score", "10");
+	});
+
+	it("marks one of two correct spots as wrong", () => {
+		const { container } = showSpots(spots(true));
+		fireEvent.click(spot("Valve"));
+		fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+		expect(container.querySelector("[data-result]")).toHaveAttribute("data-result", "incorrect");
+	});
+
+	it("restores a wrong answer saved when only one spot could be selected", () => {
+		const block = spots(true);
+		const [valve] = (block.data.response as { hotspots: { id: string }[] }).hotspots;
+		const saved = {
+			version: 1,
+			kind: "assessment",
+			assessmentType: "hotspot",
+			attemptCount: 1,
+			checked: true,
+			correct: false,
+			completed: false,
+			interacted: true,
+			answer: [valve.id],
+		};
+		const { write } = installLearnerBlockState({ spots: saved });
+		Element.prototype.scrollIntoView = vi.fn();
+		const { container } = showSpots(block);
+		expect(spot("Valve")).toHaveAttribute("aria-pressed", "true");
+		expect(container.querySelector("[data-attempted]")).toHaveAttribute("data-result", "incorrect");
+		expect(write).not.toHaveBeenCalled();
+		fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+		fireEvent.click(spot("Valve"));
+		fireEvent.click(spot("Gauge"));
+		fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+		expect(container.querySelector("[data-score]")).toHaveAttribute("data-score", "10");
+	});
+
+	it.each([
+		["en", true, "3 regions. Select all that apply."],
+		["en", false, "3 regions. Select a region."],
+		["fr", true, "3 zones. Sélectionnez toutes les zones applicables."],
+		["fr", false, "3 zones. Sélectionnez une zone."],
+	])("prompts in %s when several spots are correct: %s", (locale, several, prompt) => {
+		const { container } = showSpots(spots(several), locale);
+		expect(screen.getByRole("group", { name: prompt })).toBeInTheDocument();
+		expect(container.querySelector(".praxity-hotspot-caption")).toHaveTextContent(prompt);
+	});
+
+	it("keeps one selection when one spot is correct", () => {
+		showSpots(spots(false));
+		fireEvent.click(spot("Valve"));
+		fireEvent.click(spot("Gauge"));
+		expect(spot("Valve")).toHaveAttribute("aria-pressed", "false");
+		expect(spot("Gauge")).toHaveAttribute("aria-pressed", "true");
 	});
 
 	it("discards a completed answer when its hotspot was removed", () => {
@@ -2115,7 +2390,7 @@ describe("PreviewAssessmentBlock — fill blank", () => {
 		expect(card).toHaveAttribute("data-score", "0");
 		expect(card).toHaveAttribute("data-passed", "false");
 		expect(screen.getByRole("textbox")).toHaveAttribute("aria-invalid", "true");
-		expect(container.querySelector("[data-assessment-feedback]")).toHaveTextContent("Not quite");
+		expect(container.querySelector("[data-assessment-feedback]")).toHaveTextContent("Incorrect");
 	});
 
 	it("normalizes case, surrounding and internal whitespace, and canonical Unicode", () => {
@@ -2134,6 +2409,88 @@ describe("PreviewAssessmentBlock — fill blank", () => {
 			"data-passed",
 			"true",
 		);
+	});
+
+	it.each([
+		{ attempts: 1, completed: true },
+		{ attempts: 2, completed: false },
+	])(
+		"keeps an answer saved as wrong over a curly apostrophe with $attempts attempts",
+		({ attempts, completed }) => {
+			const saved = {
+				version: 1,
+				kind: "assessment",
+				assessmentType: "fillBlank",
+				attemptCount: 1,
+				checked: true,
+				correct: false,
+				completed,
+				interacted: true,
+				answer: { b1: "l'employeur" },
+			};
+			const { values, write } = installLearnerBlockState({ "fill-blank-apostrophe": saved });
+			const reported = vi.fn();
+			document.addEventListener("praxity:assessment-response", reported);
+			try {
+				const { container } = render(
+					<Wrapper>
+						<PreviewAssessmentBlock
+							data={makeFillBlankData([{ id: "b1", answer: "l\u2019employeur" }], { attempts })}
+							blockId="fill-blank-apostrophe"
+						/>
+					</Wrapper>,
+				);
+				const card = container.querySelector("[data-block-id='fill-blank-apostrophe']");
+				expect(screen.getByRole("textbox")).toHaveValue("l'employeur");
+				expect(screen.getByRole("textbox")).toHaveAttribute("aria-invalid", "true");
+				expect(card).toHaveAttribute("data-attempted", "true");
+				expect(card).toHaveAttribute("data-result", "incorrect");
+				expect(card).toHaveAttribute("data-score", "0");
+				expect(reported).not.toHaveBeenCalled();
+				expect(write).not.toHaveBeenCalled();
+				expect(values.get("fill-blank-apostrophe")).toEqual(saved);
+
+				const retry = screen.queryByRole("button", { name: "Try again" });
+				expect(Boolean(retry)).toBe(!completed);
+				if (!retry) return;
+				fireEvent.click(retry);
+				submitFillBlank(["L'employeur"]);
+				expect(card).toHaveAttribute("data-result", "correct");
+				expect(screen.getByRole("textbox")).not.toHaveAttribute("aria-invalid");
+				expect(values.get("fill-blank-apostrophe")).toMatchObject({
+					attemptCount: 2,
+					correct: true,
+					answer: { b1: "L'employeur" },
+				});
+			} finally {
+				document.removeEventListener("praxity:assessment-response", reported);
+			}
+		},
+	);
+
+	it("still drops a wrong verdict when the author has since accepted the answer", () => {
+		installLearnerBlockState({
+			"fill-blank-rekeyed": {
+				version: 1,
+				kind: "assessment",
+				assessmentType: "fillBlank",
+				attemptCount: 1,
+				checked: true,
+				correct: false,
+				completed: true,
+				interacted: true,
+				answer: { b1: "licence" },
+			},
+		});
+		render(
+			<Wrapper>
+				<PreviewAssessmentBlock
+					data={makeFillBlankData([{ id: "b1", answer: "licence" }])}
+					blockId="fill-blank-rekeyed"
+				/>
+			</Wrapper>,
+		);
+		expect(screen.getByRole("textbox")).toHaveValue("");
 	});
 
 	it("accepts a configured alternative", () => {
@@ -2400,6 +2757,175 @@ describe("PreviewAssessmentBlock — categorize", () => {
 	});
 });
 
+describe("questions submitted with a part left empty", () => {
+	const cases = [
+		{
+			type: "matching",
+			response: (parts: string[]) => ({
+				type: "matching",
+				inputMethod: "dropdown",
+				pairs: parts.map((id) => ({ id, prompt: `Prompt ${id}`, correctMatch: `Match ${id}` })),
+			}),
+			answerFirst: () => {
+				Element.prototype.scrollIntoView = vi.fn();
+				fireEvent.click(screen.getByRole("combobox", { name: "Match for: Prompt a" }));
+				fireEvent.click(screen.getByRole("option", { name: "Match a" }));
+			},
+			answer: { a: "Match a" },
+			shown: () =>
+				(screen.getByRole("combobox", { name: "Match for: Prompt a" }) as HTMLInputElement)
+					.value === "Match a",
+			result: "incorrect",
+		},
+		{
+			type: "categorize",
+			response: (parts: string[]) => ({
+				type: "categorize",
+				categories: [
+					{ id: "all", name: "All", items: parts },
+					{ id: "none", name: "None", items: [] },
+				],
+			}),
+			answerFirst: () => fireEvent.click(screen.getByRole("radio", { name: "a: All" })),
+			answer: { [JSON.stringify(["a", 0])]: "all" },
+			shown: () => (screen.getByRole("radio", { name: "a: All" }) as HTMLInputElement).checked,
+			result: "incorrect",
+		},
+		{
+			type: "matrix",
+			response: (parts: string[]) => ({
+				type: "matrix",
+				statements: parts.map((id) => ({ id, text: id })),
+				scalePoints: [
+					{ value: 1, label: "Low" },
+					{ value: 2, label: "High" },
+				],
+			}),
+			answerFirst: () => fireEvent.click(screen.getByRole("radio", { name: "a: High" })),
+			answer: { a: [2] },
+			shown: () => (screen.getByRole("radio", { name: "a: High" }) as HTMLInputElement).checked,
+			result: null,
+		},
+		{
+			type: "fillBlank",
+			response: (parts: string[]) => ({
+				type: "fillBlank",
+				blanks: parts.map((id) => ({ id, answer: `word ${id}` })),
+			}),
+			answerFirst: () =>
+				fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: "word a" } }),
+			answer: { a: "word a" },
+			shown: () => (screen.getAllByRole("textbox")[0] as HTMLInputElement).value === "word a",
+			result: "incorrect",
+		},
+	];
+	const show = (question: (typeof cases)[number], parts: string[]) =>
+		render(
+			<Wrapper>
+				<PreviewAssessmentBlock
+					data={
+						{
+							assessmentType: question.type,
+							stem: [{ id: "stem", type: "text", data: { content: "Question" } }],
+							response: question.response(parts),
+							feedback: {},
+							gradingMode: question.type === "matrix" ? "none" : "exact",
+							attempts: 1,
+						} as unknown as AssessmentBlockData
+					}
+					blockId="partial"
+				/>
+			</Wrapper>,
+		);
+	const card = () => document.querySelector("[data-block-id='partial']");
+
+	it.each(cases)("$type keeps its answers, verdict and attempt", (question) => {
+		const { values, write } = installLearnerBlockState();
+		const first = show(question, ["a", "b", "c"]);
+		question.answerFirst();
+		fireEvent.click(screen.getByRole("button", { name: /Submit|Check/ }));
+		expect(values.get("partial")).toMatchObject({
+			checked: true,
+			attemptCount: 1,
+			answer: question.answer,
+			parts: 3,
+		});
+		first.unmount();
+		write.mockClear();
+		show(question, ["a", "b", "c"]);
+		expect(question.shown()).toBe(true);
+		expect(card()).toHaveAttribute("data-attempted", "true");
+		expect(card()).toHaveAttribute("data-completed", "true");
+		expect(card()?.getAttribute("data-result") ?? null).toBe(question.result);
+		expect(screen.queryByRole("button", { name: /Submit|Check/ })).toBeNull();
+		expect(write).not.toHaveBeenCalled();
+	});
+
+	it.each(
+		cases.flatMap((question) => [
+			{ ...question, change: "adds", parts: ["a", "b", "c", "d"] },
+			{ ...question, change: "removes", parts: ["a", "b"] },
+		]),
+	)("$type starts again when the author $change an unanswered part", (question) => {
+		installLearnerBlockState();
+		const first = show(question, ["a", "b", "c"]);
+		question.answerFirst();
+		fireEvent.click(screen.getByRole("button", { name: /Submit|Check/ }));
+		first.unmount();
+		show(question, question.parts);
+		expect(question.shown()).toBe(false);
+		expect(card()).not.toHaveAttribute("data-attempted");
+	});
+
+	it.each(cases)("$type saves no part count with a complete answer", (question) => {
+		const { values } = installLearnerBlockState();
+		show(question, ["a"]);
+		question.answerFirst();
+		fireEvent.click(screen.getByRole("button", { name: /Submit|Check/ }));
+		expect(values.get("partial")).toMatchObject({ checked: true, answer: question.answer });
+		expect(values.get("partial")).not.toHaveProperty("parts");
+	});
+
+	it.each(cases)("$type restores a complete answer saved without a part count", (question) => {
+		installLearnerBlockState({
+			partial: {
+				version: 1,
+				kind: "assessment",
+				assessmentType: question.type,
+				attemptCount: 1,
+				checked: true,
+				correct: question.type !== "matrix",
+				completed: true,
+				interacted: true,
+				answer: question.answer,
+			},
+		});
+		const first = show(question, ["a"]);
+		expect(question.shown()).toBe(true);
+		expect(card()).toHaveAttribute("data-attempted", "true");
+		first.unmount();
+		show(question, ["a", "b"]);
+		expect(question.shown()).toBe(false);
+		expect(card()).not.toHaveAttribute("data-attempted");
+	});
+
+	it("restores a blank the learner typed in and then cleared", () => {
+		installLearnerBlockState();
+		const question = cases[3];
+		const first = show(question, ["a", "b"]);
+		question.answerFirst();
+		const second = () => screen.getAllByRole("textbox")[1];
+		fireEvent.change(second(), { target: { value: "x" } });
+		fireEvent.change(second(), { target: { value: "" } });
+		fireEvent.click(screen.getByRole("button", { name: /Submit|Check/ }));
+		first.unmount();
+		show(question, ["a", "b"]);
+		expect(question.shown()).toBe(true);
+		expect(second()).toHaveValue("");
+		expect(card()).toHaveAttribute("data-attempted", "true");
+	});
+});
+
 describe("fill-blank native selections", () => {
 	function data(style: "dropdown" | "word-bank", extra = ""): AssessmentBlockData {
 		return adaptGrammarPreviewBlocks(
@@ -2638,7 +3164,7 @@ it.each([
 		expect(
 			view.container.querySelector("[data-option-feedback], [data-feedback-explanation]")
 				?.textContent,
-		).toContain("Not quite");
+		).toContain("Incorrect");
 		expect(state.write).not.toHaveBeenCalled();
 	} finally {
 		view.unmount();

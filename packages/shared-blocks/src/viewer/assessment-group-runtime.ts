@@ -3,6 +3,7 @@ import type { ChoiceGroupSubmission } from "../choice-learner-state";
 import { assessmentSessionEndedNotices } from "../i18n/assessment-session-ended-notice";
 import { getCourseReviewNotice } from "../i18n/course-review-notice";
 import { journalDownloadLabels } from "../i18n/journal-download-labels";
+import { labelWithSeparator } from "../i18n/label-separator";
 import { resolveLocale } from "../i18n/locale";
 import {
 	learnerRuntime,
@@ -38,6 +39,10 @@ export interface AssessmentGroupLabels {
 	assessmentGroupCheckAll: string;
 	assessmentGroupChooseOne: string;
 	assessmentGroupQuestionFallback: string;
+	assessmentGroupNotAnswered: string;
+	correct: string;
+	incorrect: string;
+	dontKnow: string;
 	assessmentGroupRequiredError: string;
 	assessmentGroupSaved: string;
 	downloadResponseAs: string;
@@ -65,6 +70,10 @@ const DEFAULT_LABELS: Omit<AssessmentGroupLabels, "assessmentSessionEndedNotice"
 	assessmentGroupCheckAll: "Check all",
 	assessmentGroupChooseOne: "Choose one",
 	assessmentGroupQuestionFallback: "Question {index}",
+	assessmentGroupNotAnswered: "Not answered",
+	correct: "Correct",
+	incorrect: "Incorrect",
+	dontKnow: "I don't know",
 	assessmentGroupRequiredError: "Answer all required questions before submitting.",
 	assessmentGroupSaved: "Responses saved",
 	...journalDownloadLabels.en,
@@ -91,6 +100,7 @@ export interface AssessmentGroupMeta {
 	buttonLabel: string;
 	isGraded: boolean;
 	layout: BlockLayoutMode | null;
+	comparesCorrectShare?: boolean;
 }
 
 export function assessmentGroupHasProgress(members: readonly PraxityBlock[]): boolean {
@@ -145,6 +155,7 @@ interface SavedAssessmentGroupState {
 	mode: AssessmentGroupBlockData["mode"];
 	selectedMemberId: string | null;
 	completed: boolean;
+	comparesCorrectShare?: boolean;
 }
 
 function readAssessmentGroupState(group: AssessmentGroupMeta): SavedAssessmentGroupState | null {
@@ -180,6 +191,7 @@ function writeAssessmentGroupState(
 		mode: group.mode,
 		selectedMemberId,
 		completed,
+		...(completed && group.comparesCorrectShare ? { comparesCorrectShare: true } : {}),
 	};
 	const view = window.__praxityBlockState?.getChoiceDependencyView?.();
 	const prepared = view?.prepareGroupState?.(readLearnerBlockState(group.id), next, submitted);
@@ -272,7 +284,7 @@ function getCommittedResult(memberEl: HTMLElement): HTMLElement {
 	);
 }
 
-function focusRequiredMember(memberEl: HTMLElement, messageId: string) {
+function markRequiredMember(memberEl: HTMLElement, messageId: string, moveFocus: boolean) {
 	const target =
 		memberEl.querySelector<HTMLElement>(
 			'input:not([type="hidden"]):not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled]):not([aria-disabled="true"]),[role="radio"][tabindex],[role="checkbox"][tabindex],[role="combobox"],[tabindex]:not([tabindex="-1"])',
@@ -286,11 +298,13 @@ function focusRequiredMember(memberEl: HTMLElement, messageId: string) {
 		"aria-describedby",
 		[target.getAttribute("aria-describedby"), messageId].filter(Boolean).join(" "),
 	);
-	if (!target.matches("input,select,textarea,button,[tabindex],a")) {
-		target.tabIndex = -1;
+	if (moveFocus) {
+		if (!target.matches("input,select,textarea,button,[tabindex],a")) {
+			target.tabIndex = -1;
+		}
+		scrollElementIntoView(target, { block: "center" });
+		target.focus({ preventScroll: true });
 	}
-	scrollElementIntoView(target, { block: "center" });
-	target.focus({ preventScroll: true });
 	return () => {
 		for (const [attribute, value] of previous) {
 			if (value === null) target.removeAttribute(attribute);
@@ -299,9 +313,52 @@ function focusRequiredMember(memberEl: HTMLElement, messageId: string) {
 	};
 }
 
+interface GroupMember {
+	id: string;
+	el: HTMLElement;
+	hidesResult: boolean;
+}
+
+function isSubmitted(member: GroupMember): boolean {
+	const card = getCommittedResult(member.el);
+	return card.getAttribute("data-completed") === "true" || card.hasAttribute("data-result");
+}
+
+function isMissing(member: GroupMember): boolean {
+	return (
+		!isSubmitted(member) &&
+		getCommittedResult(member.el).getAttribute("data-assessment-answered") !== "true"
+	);
+}
+
+function needsAnswer(member: GroupMember): boolean {
+	return isMissing(member) && !member.el.closest("[hidden]");
+}
+
+function memberResult(member: GroupMember, labels: AssessmentGroupLabels) {
+	const card = getCommittedResult(member.el);
+	const result = card.getAttribute("data-result");
+	if (!result)
+		return card.getAttribute("data-assessment-answered") === "false" &&
+			!card.hasAttribute("data-assessment-started") &&
+			card.getAttribute("data-completed") !== "true"
+			? { result: "unanswered", label: labels.assessmentGroupNotAnswered }
+			: null;
+	if (member.hidesResult) return null;
+	return {
+		result,
+		label:
+			result === "correct"
+				? labels.correct
+				: result === "unknown"
+					? labels.dontKnow
+					: labels.incorrect,
+	};
+}
+
 function showResults(
 	group: AssessmentGroupMeta,
-	members: Array<{ id: string; el: HTMLElement }>,
+	members: GroupMember[],
 	root: HTMLElement,
 	labels: AssessmentGroupLabels,
 	emitCompletion = true,
@@ -352,11 +409,17 @@ function showResults(
 
 	const hasGradedMembers = gradedCount > 0;
 	const percent = hasGradedMembers ? Math.round(totalScore / gradedCount) : 0;
-	const passed = hasGradedMembers
-		? group.passingScore === null
-			? allMembersPassed
-			: percent >= group.passingScore
-		: allMembersPassed;
+	if (emitCompletion)
+		group.comparesCorrectShare =
+			group.passingScore !== null && !group.isGraded && hasCheckedMembers;
+	const share =
+		hasGradedMembers || !group.comparesCorrectShare
+			? percent
+			: Math.round((correctCount / checkedCount) * 100);
+	const passed =
+		group.passingScore !== null && (hasGradedMembers || group.comparesCorrectShare)
+			? share >= group.passingScore
+			: allMembersPassed;
 	const completedCount = members.filter(
 		(member) => getCommittedResult(member.el).getAttribute("data-completed") === "true",
 	).length;
@@ -374,12 +437,7 @@ function showResults(
 			.replace("{completed}", String(completedCount))
 			.replace("{total}", String(members.length));
 	}
-	const submitted = members
-		.filter((member) => requiredIds.has(member.id))
-		.every((member) => {
-			const card = getCommittedResult(member.el);
-			return card.getAttribute("data-completed") === "true" || card.hasAttribute("data-result");
-		});
+	const submitted = members.filter((member) => requiredIds.has(member.id)).every(isSubmitted);
 	if (!submitted) return false;
 	const completed = members
 		.filter((member) => requiredIds.has(member.id))
@@ -543,7 +601,19 @@ function showResults(
 			scrollElementIntoView(heading, { block: "start" });
 			heading.focus({ preventScroll: true });
 		});
-		review.append(link);
+		const row = root.ownerDocument.createElement("div");
+		row.append(link);
+		const outcome = memberResult(member, labels);
+		if (outcome) {
+			const status = root.ownerDocument.createElement("span");
+			status.className = "praxity-choice-status";
+			status.dataset.result = outcome.result;
+			status.id = `praxity-ag-result-${member.id}`;
+			status.textContent = outcome.label;
+			link.setAttribute("aria-describedby", status.id);
+			row.append(" ", status);
+		}
+		review.append(row);
 	}
 	if (!results.contains(score)) results.replaceChildren(score);
 	results.querySelector(".praxity-ag-review-links")?.remove();
@@ -684,12 +754,14 @@ function initAssessmentGroupLifetime(
 		if (disposed || !activation()) return;
 		for (const group of groups) {
 			const restored = readOnly ? null : readAssessmentGroupState(group);
+			group.comparesCorrectShare = restored?.comparesCorrectShare === true;
 			const members = group.memberBlockIds
 				.map((id) => {
 					const el = root.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(id)}"]`);
-					return el ? { id, el } : null;
+					const data = blocks.find((block) => block.id === id)?.data;
+					return el ? { id, el, hidesResult: data?.feedbackEnabled === false } : null;
 				})
-				.filter((member): member is { id: string; el: HTMLElement } => member !== null);
+				.filter((member): member is GroupMember => member !== null);
 
 			if (members.length === 0) continue;
 			const memberBlocks = blocks.filter((block) => group.memberBlockIds.includes(block.id));
@@ -936,6 +1008,26 @@ function initAssessmentGroupLifetime(
 				});
 			}
 
+			let clearMemberValidation: (() => void) | undefined;
+			cleanup.push(() => clearMemberValidation?.());
+			const clearMissing = () => {
+				submitContainer.querySelector(".praxity-ag-required-error")?.remove();
+				for (const { el } of members) el.classList.remove("praxity-required-ring");
+				clearMemberValidation?.();
+				clearMemberValidation = undefined;
+			};
+			const showMissing = (missing: GroupMember[], moveFocus = true) => {
+				clearMissing();
+				const error = root.ownerDocument.createElement("p");
+				error.id = requiredMessageId;
+				error.className = "praxity-ag-required-error";
+				error.setAttribute("role", "alert");
+				error.textContent = labels.assessmentGroupRequiredError;
+				submitContainer.prepend(error);
+				for (const { el } of missing) el.classList.add("praxity-required-ring");
+				clearMemberValidation = markRequiredMember(missing[0].el, requiredMessageId, moveFocus);
+			};
+
 			if (group.mode === "oneOf") {
 				const restoredSelectedId = members.some(
 					(member) => member.id === restored?.selectedMemberId,
@@ -963,6 +1055,10 @@ function initAssessmentGroupLifetime(
 				options.className = "praxity-assessment-group-options";
 				picker.append(options);
 
+				const lockPicker = (locked: boolean) =>
+					picker.querySelectorAll<HTMLInputElement>("input").forEach((input) => {
+						input.disabled = locked;
+					});
 				const setSelected = (id: string) => {
 					selectedId = id;
 					picker.querySelectorAll<HTMLInputElement>("input").forEach((input) => {
@@ -1014,6 +1110,7 @@ function initAssessmentGroupLifetime(
 					if (readOnly) return;
 					const onChange = () => {
 						const current = selfCheckEpochTicket(root.ownerDocument);
+						clearMissing();
 						setSelected(member.id);
 						writeAssessmentGroupState(group, member.id, false, current);
 					};
@@ -1030,12 +1127,7 @@ function initAssessmentGroupLifetime(
 						members[0]?.el.closest<HTMLElement>(".praxity-block") ?? members[0]?.el;
 					firstWrapper?.parentElement?.insertBefore(picker, firstWrapper);
 				}
-				if (existingPicker)
-					cleanup.push(() =>
-						picker.querySelectorAll<HTMLInputElement>("input").forEach((radio) => {
-							radio.disabled = true;
-						}),
-					);
+				if (existingPicker) cleanup.push(() => lockPicker(true));
 				else cleanup.push(() => picker.remove());
 				if (readOnly) continue;
 
@@ -1047,9 +1139,8 @@ function initAssessmentGroupLifetime(
 					if (!member) return;
 					status.textContent = "";
 					status.classList.add("praxity-sr-only");
-					picker.querySelectorAll<HTMLInputElement>("input").forEach((input) => {
-						input.disabled = true;
-					});
+					clearMissing();
+					lockPicker(true);
 					clickHiddenSubmit(member.el, current, group.showResultsSummary);
 					if (!current()) return;
 					deferSubmission(
@@ -1061,6 +1152,9 @@ function initAssessmentGroupLifetime(
 								current()
 							) {
 								writeAssessmentGroupState(group, selectedId, true, current);
+							} else if (current() && !isSubmitted(member)) {
+								lockPicker(false);
+								if (needsAnswer(member)) showMissing([member]);
 							}
 						},
 						100,
@@ -1070,14 +1164,10 @@ function initAssessmentGroupLifetime(
 				submitButton.addEventListener("click", onSubmit);
 				cleanup.push(() => submitButton.removeEventListener("click", onSubmit));
 				if (restored?.completed && restoredSelectedId) {
-					picker.querySelectorAll<HTMLInputElement>("input").forEach((input) => {
-						input.disabled = true;
-					});
+					lockPicker(true);
 					const member = members.find((candidate) => candidate.id === selectedId);
 					if (member && !showResults(group, [member], root, labels, false)) {
-						picker.querySelectorAll<HTMLInputElement>("input").forEach((input) => {
-							input.disabled = false;
-						});
+						lockPicker(false);
 						writeAssessmentGroupState(group, selectedId, false, activation);
 					}
 				} else if (restored?.completed) {
@@ -1087,44 +1177,24 @@ function initAssessmentGroupLifetime(
 			}
 
 			if (readOnly) continue;
-			let clearMemberValidation: (() => void) | undefined;
-			cleanup.push(() => clearMemberValidation?.());
 			const onSubmit = () => {
 				const current = selfCheckEpochTicket(root.ownerDocument);
 				if (!current() || disposed || refuseEndedSession()) return;
 				status.textContent = "";
 				status.classList.add("praxity-sr-only");
-				clearMemberValidation?.();
-				clearMemberValidation = undefined;
-				const unanswered = members.filter((member) => {
-					const result = getCommittedResult(member.el);
-					const hasSelected = result.getAttribute("data-assessment-answered") === "true";
-					const hasCompleted = result.getAttribute("data-completed") === "true";
-					return !hasSelected && !hasCompleted;
-				});
-				if (group.requireAll) {
-					if (unanswered.length > 0) {
-						submitContainer.querySelector(".praxity-ag-required-error")?.remove();
-						const error = root.ownerDocument.createElement("p");
-						error.id = requiredMessageId;
-						error.className = "praxity-ag-required-error";
-						error.setAttribute("role", "alert");
-						error.textContent = labels.assessmentGroupRequiredError;
-						submitContainer.prepend(error);
-						unanswered.forEach((member) => {
-							member.el.classList.add("praxity-required-ring");
-						});
-						clearMemberValidation = focusRequiredMember(unanswered[0].el, requiredMessageId);
-						return;
-					}
+				clearMissing();
+				if (!results.querySelector(".praxity-ag-results-score")) results.textContent = "";
+				const unanswered = members.filter(needsAnswer);
+				if (group.requireAll && unanswered.length > 0) {
+					showMissing(unanswered);
+					return;
 				}
 
-				submitContainer.querySelector(".praxity-ag-required-error")?.remove();
 				const focusGroupResults =
-					group.showResultsSummary && unanswered.every((member) => !requiredIds.has(member.id));
+					group.showResultsSummary &&
+					members.every((member) => !requiredIds.has(member.id) || !isMissing(member));
 				for (const member of members) {
 					if (!current()) return;
-					member.el.classList.remove("praxity-required-ring");
 					member.el.removeAttribute("aria-invalid");
 					if (
 						scoreRequiredIds.has(member.id) ||
@@ -1149,27 +1219,74 @@ function initAssessmentGroupLifetime(
 						);
 						if (completed) {
 							writeAssessmentGroupState(group, null, true, current);
-						} else if (
-							completed !== null &&
-							current() &&
-							!group.isGraded &&
-							members.some(
-								(member) => getCommittedResult(member.el).getAttribute("data-completed") === "true",
-							)
-						) {
-							writeAssessmentGroupState(group, null, false, current);
-							if (!current()) return;
-							learnerRuntime(current)?.commit?.();
-							if (refuseEndedSession()) return;
-							if (current() && !results.querySelector(".praxity-ag-results-score")) {
+						} else if (completed !== null && current()) {
+							const messages: string[] = [];
+							const hasScore = results.querySelector(".praxity-ag-results-score") !== null;
+							if (
+								!group.isGraded &&
+								members.some(
+									(member) =>
+										getCommittedResult(member.el).getAttribute("data-completed") === "true",
+								)
+							) {
+								writeAssessmentGroupState(group, null, false, current);
+								if (!current()) return;
+								learnerRuntime(current)?.commit?.();
+								if (refuseEndedSession() || !current()) return;
 								const receipt = window.__praxityBlockState?.getSaveResult?.(group.id);
-								const message =
-									receipt?.status === "saved" && receipt.destination === "memory"
-										? getCourseReviewNotice(root.ownerDocument.documentElement.lang)
-										: labels.assessmentGroupSaved;
-								results.textContent = message;
-								status.textContent = message;
+								if (!hasScore)
+									messages.push(
+										receipt?.status === "saved" && receipt.destination === "memory"
+											? getCourseReviewNotice(root.ownerDocument.documentElement.lang)
+											: labels.assessmentGroupSaved,
+									);
 							}
+							const missing = members.filter(
+								(member) => requiredIds.has(member.id) && needsAnswer(member),
+							);
+							const notAnswered = missing.filter(
+								(member) => memberResult(member, labels)?.result === "unanswered",
+							);
+							if (
+								notAnswered.length > 0 &&
+								scoreRequiredIds.size === 0 &&
+								(messages.length === 0 || assessmentGroupHasProgress(memberBlocks))
+							)
+								messages.push(
+									labelWithSeparator(
+										labels.assessmentGroupNotAnswered,
+										root.ownerDocument.documentElement.lang,
+									) +
+										notAnswered
+											.map((member) =>
+												getQuestionLabel(
+													member.el,
+													members.indexOf(member),
+													labels.assessmentGroupQuestionFallback,
+													labels.assessmentGroupQuestionReview,
+												),
+											)
+											.join("; "),
+								);
+							else if (
+								missing.length > 0 &&
+								scoreRequiredIds.size === 0 &&
+								messages.length === 0 &&
+								progress?.textContent
+							)
+								messages.push(progress.textContent);
+							const message = messages.join(" · ");
+							if (hasScore) status.classList.toggle("praxity-sr-only", !message);
+							else results.textContent = message;
+							status.textContent = message;
+							if (missing.length > 0 && scoreRequiredIds.size > 0)
+								showMissing(
+									missing,
+									!members.some(
+										(member) =>
+											isSubmitted(member) && member.el.contains(root.ownerDocument.activeElement),
+									),
+								);
 						}
 					},
 					100,

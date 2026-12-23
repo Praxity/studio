@@ -83,24 +83,11 @@ describe.each(sourceEditCorpus)("byte contract: $name", (entry) => {
 					...f.dependencies,
 				}),
 			).toMatchObject({ ok: false, code: "stale" });
-			const undo = applyOperation(
-				[{ path: "lesson.prax", source: next }],
-				{
-					transactionId: "undo",
-					operation: "applyInverse",
-					targets: [],
-					args: { operation: result },
-					files: [{ path: "lesson.prax", baseRevision: digest(next) }],
-				},
-				{ identity: result.identity, clipboard: result.clipboard, ...f.dependencies },
-			);
-			expect(undo.ok, JSON.stringify(undo)).toBe(true);
-			if (!undo.ok) throw new Error(undo.code);
 			expect(
 				Buffer.from(
 					applyEdits(
 						next,
-						undo.files.flatMap((file) => file.edits),
+						result.inverse.files.flatMap((file) => file.edits),
 					),
 				),
 			).toEqual(Buffer.from(entry.source));

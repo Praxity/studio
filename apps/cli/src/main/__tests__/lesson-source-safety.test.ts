@@ -13,14 +13,11 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { saveLessonFixture } from "../../test-utils/identity-fixture";
 import { resolveCourseIdentity } from "../identity-store";
-import {
-	parseLessonSource,
-	readLessonSource,
-	renameProjectSource,
-	writeLessonSource,
-} from "../lesson-source";
+import { parseLessonSource, readLessonSource } from "../lesson-source";
 import * as pathSecurity from "../path-security";
+import { writeProjectFiles } from "../project-file-transactions";
 
 const temporaryDirectories: string[] = [];
 async function project() {
@@ -72,9 +69,9 @@ async function metadata(root: string) {
 		),
 	};
 }
-async function save(root: string, filename: string, source: string, expected?: string) {
+async function save(root: string, filename: string, source: string) {
 	await assertMatched(root, filename, source);
-	await writeLessonSource(root, filename, source, expected);
+	await saveLessonFixture(root, filename, source);
 	const parsed = await parseLessonSource(root, filename, source);
 	savedIds.set(`${root}/${filename}`, [...parsed.nodes.keys()]);
 	return {
@@ -256,9 +253,12 @@ describe("grammar 4 source and identity transaction safety", () => {
 		await save(root, "one.prax", lesson);
 		await save(root, "two.prax", lesson);
 		const before = await readFile(await metadataPath(root), "utf8");
-		await expect(renameProjectSource(root, "one.prax", "two.prax")).rejects.toThrow(
-			"already exist",
-		);
+		await expect(
+			writeProjectFiles(root, [
+				{ path: "two.prax", content: lesson, expectedContent: null },
+				{ path: "one.prax", content: null, expectedContent: lesson },
+			]),
+		).rejects.toThrow("changed on disk");
 		expect(await readFile(await metadataPath(root), "utf8")).toBe(before);
 		expect(await readFile(join(root, "one.prax"), "utf8")).toBe(lesson);
 		expect(await readFile(join(root, "two.prax"), "utf8")).toBe(lesson);
@@ -267,6 +267,11 @@ describe("grammar 4 source and identity transaction safety", () => {
 		await symlink(outside, join(escaped, ".praxity"));
 		await expect(save(escaped, "lesson.prax", lesson)).rejects.toThrow();
 		expect(await readdir(outside)).toEqual([]);
-		await expect(save(root, "../escape.prax", lesson)).rejects.toThrow("Invalid lesson filename");
+		await expect(save(root, "../escape.prax", lesson)).rejects.toThrow(
+			"unsafe relative lesson path",
+		);
+		await expect(parseLessonSource(root, "../escape.prax", lesson)).rejects.toThrow(
+			"Invalid lesson filename",
+		);
 	}, 20_000);
 });

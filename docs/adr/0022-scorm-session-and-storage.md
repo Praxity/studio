@@ -60,6 +60,10 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
 - A page can complete before an assessment submits in the same save. Transfer status after its score; Cornerstone locks transcript score at completion. Governed code: `packages/export-pipeline/src/scorm/api/scorm12.ts`, `flushCompletion`.
 
+- In the Pages layout, commit on arrival when that visit completes a course without a pass mark. Mobile browsers fire no `pagehide` or `beforeunload` when a learner switches apps and then closes the browser, so a completion held for departure can be lost after the page has said "Course complete". Other visits send no commit on arrival. Courses with a pass mark, including `completionMethod: "quiz"`, keep waiting, because an early completion can lock the transcript score. While a completion has been sent without an accepted Commit, the end page doesn't claim completion. Governed code: `packages/export-pipeline/template/src/hosts/course-host.ts`, `recordVisit`; `packages/export-pipeline/src/scorm/api/session.ts`, `completionUnsaved`.
+
+  Evidence: [MDN, pagehide](https://developer.mozilla.org/en-US/docs/Web/API/Window/pagehide_event).
+
 - Persist the attempt across a window close; page navigation only commits. A failed attempt stays suspended so the learner can resume it and retry toward the pass mark. Governed code: `packages/export-pipeline/src/scorm/api/scorm12.ts`, `prepareExit`.
 
 - String() guards against LMS implementations that return numbers. Governed code: `packages/export-pipeline/src/scorm/api/scorm12.ts`, `throwIfError`.
@@ -208,6 +212,8 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
   Evidence: the code comment this replaced (commit bed54f6); not independently verified.
 
+- Count only visits to pages in the current export, because an LMS can keep saved visits after an author replaces the package. The lower count must not take back a finished course with a pass mark, whose status is written on every check, so a `completed` or `passed` status the LMS holds stands as proof that the page rule was met. The tracker keeps that proof while its page is open, so a wrong retry followed by a right one finishes the course again. Governed code: `packages/export-pipeline/src/scorm/tracking.ts`, `pageRuleMet` and `pageRuleMetOrHeld`.
+
 - A partial authored score would let the LMS judge pass/fail early. Governed code: `packages/export-pipeline/src/scorm/tracking.ts`, `outcome`.
 
   Evidence: the code comment this replaced (commit bed54f6); not independently verified.
@@ -215,6 +221,10 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 - Success first, so a completion report carries the current result. Reporting it on every check also tells the runtime a pass mark is active (see SCORM 2004 exit). Governed code: `packages/export-pipeline/src/scorm/tracking.ts`, `outcome`.
 
   Evidence: the code comment this replaced (commit bed54f6); not independently verified.
+
+- Report a rating as a neutral interaction once the learner has stayed on a value for half a second, or as soon as they touch, click or tab to anything outside it. `pagehide` is too late, because the page's learner session has already ended. Each report makes the LMS commit, so reporting every step of a slider would commit up to ten times. SCORM 2004 uses `likert`. SCORM 1.2 uses `numeric`, because its `likert` answer holds one character and a scale can reach 10. A restored rating is never sent, so reopening a course doesn't add to its record. SCORM 1.2 keeps no copy of the report in suspend data, whose 4,096 characters the saved value already uses, so a rating is reported only when the LMS gives `cmi.interactions._count`. Checklists and signatures stay unreported. Governed code: `packages/export-pipeline/template/src/islands/island-rating.ts`, `enhanceRatingRoot`.
+
+  Evidence: owner decision, 2026-12-22.
 
 ## Consequences
 

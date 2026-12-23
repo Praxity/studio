@@ -945,7 +945,7 @@ for (const version of ["1.2", "2004"] as const) {
 					expect(runtime.getCompletion()).toBe(
 						passMark && version === "1.2" ? "incomplete" : "completed",
 					);
-					expect(api.calls.some(([name]) => name === commit)).toBe(false);
+					expect(api.calls.some(([name]) => name === commit)).toBe(!passMark);
 					dom.window.document.dispatchEvent(
 						new dom.window.CustomEvent("praxity:assessment-response", {
 							detail: {
@@ -1120,6 +1120,7 @@ describe("SCORM runtime strict LMS contracts", () => {
 			g.document = dom.window.document;
 			g.CSS = { escape: (value: string) => value };
 			g.CustomEvent = dom.window.CustomEvent;
+			dom.window.Element.prototype.scrollIntoView = () => {};
 			initializeCourseHost(
 				{ format: "scorm12", createRuntime: () => new Scorm12Runtime() },
 				{

@@ -2,7 +2,8 @@ import { constants } from "node:fs";
 import fsp from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import { basename, join } from "node:path";
-import { writeLessonSource } from "../../lesson-source";
+import { saveLessonFixture } from "../../../test-utils/identity-fixture";
+
 import {
 	applyProjectFilePlan,
 	defaultProjectFileFlushes,
@@ -231,12 +232,7 @@ try {
 		};
 		syncBuiltinESMExports();
 		const source = await fsp.readFile(join(root, "lesson.prax"), "utf8");
-		await writeLessonSource(
-			root,
-			"lesson.prax",
-			source.replace("Old words.", "New words."),
-			source,
-		);
+		await saveLessonFixture(root, "lesson.prax", source.replace("Old words.", "New words."));
 	} else if (stop === "binary" || stop === "first-head") {
 		const changes =
 			stop === "binary"

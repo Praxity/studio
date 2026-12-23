@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
@@ -13,6 +13,7 @@ import { narrationTargetUnresolvedMessage } from "../../shared/project-write-err
 import {
 	persistLegacyPendingFixture,
 	readIdentityFixture,
+	saveLessonFixture,
 } from "../../test-utils/identity-fixture";
 import { runPraxityCli } from "../cli";
 import { buildCourseExportInput } from "../export/build-export-input-from-project";
@@ -22,7 +23,6 @@ import {
 	readLessonSource,
 	resolveLessonSources,
 	resolveLessonSourcesForWrite,
-	writeLessonSource,
 } from "../lesson-source";
 import {
 	cleanupNarrationRecordings,
@@ -153,12 +153,7 @@ it("N2 accept clears a flag while keeping the original recording and provenance"
 	expect(status.flagged.map((item: { target: string }) => item.target)).not.toContain(target);
 	expect(await readFile(join(root, "narration.yaml"), "utf8")).toContain("Old text.");
 	expect(await readFile(join(root, "assets/clip.mp3"))).toEqual(Buffer.from([0x49, 0x44, 0x33, 1]));
-	await writeLessonSource(
-		root,
-		"lesson.prax",
-		"# Welcome\n\nNew text!\n",
-		"# Welcome\n\nNew text.\n",
-	);
+	await saveLessonFixture(root, "lesson.prax", "# Welcome\n\nNew text!\n");
 	const changed = JSON.parse((await runPraxityCli(["narration", "status", root], runtime)).stdout);
 	expect(changed.flagged.map((item: { target: string }) => item.target)).toContain(target);
 }, 20_000);
@@ -216,6 +211,28 @@ it("N2 accept preserves every byte outside the target entry", async () => {
 	expect(edited.startsWith("# Keep this header\r\n")).toBe(true);
 	expect(edited.endsWith(suffix)).toBe(true);
 }, 15_000);
+it.each([
+	["an anchor", (source: string) => source.replace("courseId: ", "courseId: &course ")],
+	[
+		"a comment inside a flow list",
+		(source: string) =>
+			`${JSON.stringify(parseNarrationSidecarV2(source)).replace('"segments":[', '"segments":[ # Author note\n')}\n`,
+	],
+] as const)("N2 attach refuses a sidecar with %s without writes", async (_name, change) => {
+	const { root, target } = await fixture();
+	const path = join(root, "narration.yaml");
+	const original = change(await readFile(path, "utf8"));
+	await writeFile(path, original);
+	const entries = await readdir(root);
+	const result = await runPraxityCli(
+		["narration", "attach", target, "assets/clip.mp3", "--project", root],
+		runtime,
+	);
+	expect(result.exitCode).toBe(1);
+	expect(result.stderr).toContain("Plain YAML required");
+	expect(await readFile(path, "utf8")).toBe(original);
+	expect(await readdir(root)).toEqual(entries);
+});
 it("N2 attach refuses an asset junction escaping the project", async () => {
 	const { root, target } = await fixture();
 	const outside = await mkdtemp(join(tmpdir(), "n2-outside-"));
@@ -240,7 +257,7 @@ it("N2 attach refuses an asset junction escaping the project", async () => {
 
 it("N2 keeps cross-lesson entries linked in both status and the panel", async () => {
 	const { root } = await fixture();
-	await writeLessonSource(root, "second.prax", "# Second\n\nMoved text.\n");
+	await saveLessonFixture(root, "second.prax", "# Second\n\nMoved text.\n");
 	const view = await readNarrationAuthoring(root);
 	const first = view.documents.find((doc) => doc.filename === "lesson.prax");
 	const second = view.documents.find((doc) => doc.filename === "second.prax");
@@ -379,7 +396,7 @@ it.each(["en", "fr"] as const)(
 		expect(segment.target.id).toMatch(/^rt-/);
 		expect(segment.target.id).not.toBe(savedTarget);
 
-		const session = await createStudioProjectSession(root, "test", undefined, undefined, locale);
+		const session = await createStudioProjectSession(root, undefined, locale);
 		try {
 			const attemptedSource = JSON.stringify({
 				...sidecar,

@@ -45,6 +45,7 @@ import {
 import { buildExportCssBundle } from "./export-css.ts";
 import {
 	type CourseConfig,
+	collectRequiredAssessmentIds,
 	DEPLOYMENT_HEAD_MARKER,
 	escapeJsonForScript,
 	generateCourseCss,
@@ -54,6 +55,7 @@ import { generateHtmlPages } from "./html-pages.ts";
 import type { ModuleDeckOptions } from "./module-deck";
 import { optimizeResolvedImages } from "./optimize-resolved-images.ts";
 import { hasAnswerKeys } from "./patterns/choice/answer-key.ts";
+import type { MissingAsset } from "./preview/asset-references.ts";
 import { preparePageCompiler } from "./preview/compile-page.ts";
 import { createCourseContext, isDesktopExportInput } from "./preview/course-context.ts";
 import { preparePublishedImages } from "./published-images.ts";
@@ -104,6 +106,14 @@ export class EmptyCourseError extends Error {
 	readonly code = "EEMPTYCOURSE";
 	constructor(locale: string) {
 		super(getPreviewStrings(locale).emptyCourse);
+	}
+}
+
+export class PassMarkQuestionError extends Error {
+	constructor() {
+		super(
+			"A course passing score needs at least one required, automatically scored question. Add one or remove the passing score.",
+		);
 	}
 }
 
@@ -358,6 +368,7 @@ export interface CourseArtifactPage {
 
 export interface CourseArtifact {
 	readonly manifest: CourseArtifactManifest;
+	readonly missingAssets: readonly MissingAsset[];
 	dispose(): Promise<void>;
 }
 
@@ -509,6 +520,8 @@ interface CompiledCourseArtifact {
 		| "completionMethod"
 		| "courseHomeUrl"
 	>;
+	passMarkHasQuestion: boolean;
+	missingAssets: readonly MissingAsset[];
 	pageCount: number;
 	options: CompileCourseOptions;
 	manifest: CourseArtifactManifest;
@@ -1260,6 +1273,10 @@ async function compileCourseArtifact(
 				passingScore: normalizedCourse.passingScore,
 				completionMethod: normalizedCourse.completionMethod,
 			},
+			missingAssets: context.missingAssets,
+			passMarkHasQuestion:
+				normalizedCourse.passingScore === undefined ||
+				collectRequiredAssessmentIds(context.pages, "passingScore").length > 0,
 			pageCount,
 			options: { ...options },
 			manifest: await createCourseArtifactManifest(
@@ -1421,6 +1438,7 @@ async function deployCourseArtifact(
 	artifact: CompiledCourseArtifact,
 	target: CoursePackageDeploymentTarget,
 ): Promise<ExportResult> {
+	if (!artifact.passMarkHasQuestion) throw new PassMarkQuestionError();
 	const { course, options, pageCount } = artifact;
 	const reportProgress = (step: string, percent: number) => {
 		options.onProgress?.(step, percent);
@@ -1645,6 +1663,7 @@ export async function compileCourse(
 	let artifact: CourseArtifact;
 	artifact = Object.freeze({
 		manifest: compiled.manifest,
+		missingAssets: compiled.missingAssets,
 		dispose: async () => {
 			const retained = compiledArtifacts.get(artifact);
 			if (!retained) return;
@@ -1766,6 +1785,7 @@ function contentDocumentCount(artifact: CompiledCourseArtifact): number {
 		: artifact.pageCount;
 }
 
+export type { MissingAsset } from "./preview/asset-references.ts";
 export type { CompiledPage, Fragment } from "./preview/compile-page.ts";
 export {
 	compileDocument,
@@ -1773,7 +1793,6 @@ export {
 	compilePage,
 	renderNode,
 } from "./preview/compile-page.ts";
-export { type CompileJob, CompileQueue } from "./preview/compile-queue.ts";
 export type {
 	CourseContext,
 	CourseContextChanges,

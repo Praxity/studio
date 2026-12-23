@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { renameSync, symlinkSync } from "node:fs";
 import {
 	cp,
 	link,
@@ -19,15 +18,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as contentIdentity from "@praxity/content-identity";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { saveLessonFixture } from "../../test-utils/identity-fixture";
 import {
 	CourseIdentitySession,
 	IdentityStoreCache,
 	loadIdentityStore,
 	persistCourseIdentity,
 	resolveCourseIdentity,
-	withIdentityStoreReuse,
 } from "../identity-store";
-import { writeLessonSource } from "../lesson-source";
+
 import { withProjectFileTransaction } from "../project-file-transactions";
 
 const io = vi.hoisted(() => ({
@@ -48,7 +47,6 @@ const io = vi.hoisted(() => ({
 	allSnapshotChangeTime: false,
 	fineChangeTimeAdvance: 0n,
 	betweenReads: undefined as (() => Promise<void>) | undefined,
-	sourceRead: undefined as (() => Promise<void>) | undefined,
 }));
 vi.mock("node:fs/promises", async (importOriginal) => {
 	const fs = await importOriginal<typeof import("node:fs/promises")>();
@@ -58,11 +56,6 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 			const path = String(args[0]).replaceAll("\\", "/");
 			if (io.root && path === `${io.root}/.praxity/identity/course.json`) {
 				if (++io.courseReads === 2) await io.betweenReads?.();
-			}
-			if (io.root && path === `${io.root}/lesson.prax` && io.sourceRead) {
-				const hook = io.sourceRead;
-				io.sourceRead = undefined;
-				await hook();
 			}
 			const handle = await fs.open(...args);
 			const changeTime =
@@ -130,7 +123,6 @@ afterEach(async () => {
 		allSnapshotChangeTime: false,
 		fineChangeTimeAdvance: 0n,
 		betweenReads: undefined,
-		sourceRead: undefined,
 	});
 	vi.restoreAllMocks();
 	for (const [root, id] of paragraphIds) {
@@ -251,9 +243,7 @@ async function assertUnwritten(root: string, heads: { path: string; text: string
 
 it("rereads oversized history but validates it once in a clean public save", async () => {
 	const { root, validation, snapshotPaths } = await fixture(true);
-	const result = await writeLessonSource(root, filename, next, sources[2], {
-		requireExpectedSource: true,
-	});
+	const result = await saveLessonFixture(root, filename, next);
 	expect(result).toEqual({});
 	expect(await readFile(join(root, filename), "utf8")).toBe(next);
 	expect(io.courseReads).toBe(4);
@@ -270,14 +260,14 @@ describe("public save continuation", () => {
 	let root: string;
 	beforeAll(async () => {
 		({ root } = await fixture(true));
-		await writeLessonSource(root, filename, next, sources[2]);
+		await saveLessonFixture(root, filename, next);
 	});
 	it("validates only the appended snapshot across clean public saves", async () => {
 		const validation = vi.spyOn(contentIdentity, "parseIdentitySnapshotRecord");
 		validation.mockClear();
 		const last =
 			"# Practice\n\nA stable practice paragraph keeps its original identity through Revision five.\n";
-		expect(await writeLessonSource(root, filename, last, next)).toEqual({});
+		expect(await saveLessonFixture(root, filename, last)).toEqual({});
 		expect(validation).toHaveBeenCalledTimes(1);
 		expect(await readFile(join(root, filename), "utf8")).toBe(last);
 	});
@@ -292,15 +282,14 @@ describe("session save continuation", () => {
 		save = (source: string) =>
 			withProjectFileTransaction(
 				root,
-				() =>
-					withIdentityStoreReuse(async () => {
-						const resolved = await resolveCourseIdentity(root, {
-							lessonPaths: [filename],
-							sources: { [filename]: source },
-							identitySession,
-						});
-						return persistCourseIdentity(root, resolved);
-					}),
+				async () => {
+					const resolved = await resolveCourseIdentity(root, {
+						lessonPaths: [filename],
+						sources: { [filename]: source },
+						identitySession,
+					});
+					return persistCourseIdentity(root, resolved);
+				},
 				"write",
 			);
 		await save(next);
@@ -320,7 +309,7 @@ describe("session save continuation", () => {
 it("refuses a tampered old snapshot cached by a previous public save", async () => {
 	const { root, historical, validation } = await fixture(true);
 	io.fixedChangeTime = true;
-	await writeLessonSource(root, filename, next, sources[2]);
+	await saveLessonFixture(root, filename, next);
 	const directory = join(root, ".praxity/identity/lessons");
 	const heads = await Promise.all(
 		(await readdir(directory)).map(async (name) => {
@@ -330,9 +319,7 @@ it("refuses a tampered old snapshot cached by a previous public save", async () 
 	);
 	validation.mockClear();
 	await writeFile(historical.path, historical.text.replace("Revision one.", "Revision owe."));
-	await expect(writeLessonSource(root, filename, sources[0], next)).rejects.toThrow(
-		/hash mismatch/,
-	);
+	await expect(saveLessonFixture(root, filename, sources[0])).rejects.toThrow(/hash mismatch/);
 	expect(validation.mock.calls.some(([text]) => text.includes("Revision owe."))).toBe(true);
 	expect(await readFile(join(root, filename), "utf8")).toBe(next);
 	for (const head of heads) expect(await readFile(head.path, "utf8")).toBe(head.text);
@@ -343,9 +330,7 @@ it("revalidates an outside edit to a historical snapshot before refusing the sav
 	const { root, historical, validation, heads } = await fixture();
 	io.betweenReads = () =>
 		writeFile(historical.path, historical.text.replace("Revision one.", "Revision xxx."));
-	await expect(writeLessonSource(root, filename, next, sources[2])).rejects.toThrow(
-		/hash mismatch/,
-	);
+	await expect(saveLessonFixture(root, filename, next)).rejects.toThrow(/hash mismatch/);
 	expect(validation.mock.calls.length).toBeGreaterThan(3);
 	await assertUnwritten(root, heads);
 	expect(await readFile(historical.path, "utf8")).toContain("Revision xxx.");
@@ -361,9 +346,7 @@ it("detects a tampered byte despite unchanged size, filename and mtime", async (
 		await writeFile(historical.path, changed);
 		await utimes(historical.path, before.atime, before.mtime);
 	};
-	await expect(writeLessonSource(root, filename, next, sources[2])).rejects.toThrow(
-		/hash mismatch/,
-	);
+	await expect(saveLessonFixture(root, filename, next)).rejects.toThrow(/hash mismatch/);
 	expect((await stat(historical.path)).size).toBe(before.size);
 	expect(Math.floor((await stat(historical.path)).mtimeMs)).toBe(Math.floor(before.mtimeMs));
 	await assertUnwritten(root, heads);
@@ -378,7 +361,7 @@ it("freshly validates an added valid historical snapshot then refuses changed in
 		const hash = createHash("sha256").update(text).digest("hex");
 		await writeFile(join(root, `.praxity/identity/snapshots/${hash}.json`), text);
 	};
-	await expect(writeLessonSource(root, filename, next, sources[2])).rejects.toThrow(
+	await expect(saveLessonFixture(root, filename, next)).rejects.toThrow(
 		/files changed since resolution/,
 	);
 	expect(validation).toHaveBeenCalledTimes(4);
@@ -388,9 +371,7 @@ it("freshly validates an added valid historical snapshot then refuses changed in
 it("refuses a removed historical ancestor even when the current snapshot is intact", async () => {
 	const { root, historical, heads } = await fixture();
 	io.betweenReads = () => rm(historical.path);
-	await expect(writeLessonSource(root, filename, next, sources[2])).rejects.toThrow(
-		/missing parent snapshot/,
-	);
+	await expect(saveLessonFixture(root, filename, next)).rejects.toThrow(/missing parent snapshot/);
 	await assertUnwritten(root, heads);
 });
 
@@ -403,7 +384,7 @@ it("revalidates an identical-byte snapshot replacement from a different file han
 		await rename(replacement, historical.path);
 		expect((await stat(historical.path, { bigint: true })).ino).not.toBe(original.ino);
 	};
-	expect(await writeLessonSource(root, filename, next, sources[2])).toEqual({});
+	expect(await saveLessonFixture(root, filename, next)).toEqual({});
 	expect(validation).toHaveBeenCalledTimes(4);
 	expect(await readFile(join(root, filename), "utf8")).toBe(next);
 });
@@ -418,7 +399,7 @@ it("freshly validates a historical snapshot relinked to its original inode", asy
 		await link(saved, historical.path);
 		expect((await stat(historical.path, { bigint: true })).ino).toBe(before.ino);
 	};
-	expect(await writeLessonSource(root, filename, next, sources[2])).toEqual({});
+	expect(await saveLessonFixture(root, filename, next)).toEqual({});
 	expect(validation).toHaveBeenCalledTimes(4);
 });
 
@@ -474,16 +455,14 @@ for (const changeTime of [
 		io.changeTime = changeTime;
 		io.allSnapshotChangeTime = true;
 		const { root, validation } = await fixture(false, true);
-		let source = sources[2];
 		for (const updated of [
 			next,
 			"# Practice\n\nA stable practice paragraph keeps its original identity through Revision five.\n",
 		]) {
 			validation.mockClear();
-			expect(await writeLessonSource(root, filename, updated, source)).toEqual({});
+			expect(await saveLessonFixture(root, filename, updated)).toEqual({});
 			expect(validation).toHaveBeenCalledTimes(1);
 			expect(await readFile(join(root, filename), "utf8")).toBe(updated);
-			source = updated;
 		}
 	});
 }
@@ -530,7 +509,7 @@ it("reuses identical coarse history at persistence inside a public save", async 
 	const { root, historical, validation } = await fixture();
 	io.changeTime = "coarse";
 	io.changeTimePath = historical.path.replaceAll("\\", "/");
-	await writeLessonSource(root, filename, next, sources[2]);
+	await saveLessonFixture(root, filename, next);
 	validation.mockClear();
 	io.courseReads = 0;
 	io.betweenReads = async () => {
@@ -542,7 +521,7 @@ it("reuses identical coarse history at persistence inside a public save", async 
 	};
 	const last =
 		"# Practice\n\nA stable practice paragraph keeps its original identity through Revision five.\n";
-	expect(await writeLessonSource(root, filename, last, next)).toEqual({});
+	expect(await saveLessonFixture(root, filename, last)).toEqual({});
 	expect(validation.mock.calls.filter(([text]) => text === historical.text)).toHaveLength(0);
 	expect(validation).toHaveBeenCalledTimes(1);
 	expect(await readFile(join(root, filename), "utf8")).toBe(last);
@@ -565,15 +544,14 @@ it("reuses validated coarse history during post-save session seeding", async () 
 	io.changeTimePath = historical.path.replaceAll("\\", "/");
 	await withProjectFileTransaction(
 		root,
-		() =>
-			withIdentityStoreReuse(async () => {
-				const resolved = await resolveCourseIdentity(root, {
-					lessonPaths: [filename],
-					sources: { [filename]: next },
-					identitySession: new CourseIdentitySession(root),
-				});
-				expect((await persistCourseIdentity(root, resolved)).writeResult).toEqual({});
-			}),
+		async () => {
+			const resolved = await resolveCourseIdentity(root, {
+				lessonPaths: [filename],
+				sources: { [filename]: next },
+				identitySession: new CourseIdentitySession(root),
+			});
+			expect((await persistCourseIdentity(root, resolved)).writeResult).toEqual({});
+		},
 		"write",
 	);
 	expect(validation.mock.calls.filter(([text]) => text === historical.text)).toHaveLength(1);
@@ -586,9 +564,9 @@ it("freshly validates history after a snapshot directory case-only rename", asyn
 	io.betweenReads = () =>
 		rename(join(root, ".praxity/identity/snapshots"), join(root, ".praxity/identity/SNAPSHOTS"));
 	if (process.platform === "linux")
-		await expect(writeLessonSource(root, filename, next, sources[2])).rejects.toThrow();
+		await expect(saveLessonFixture(root, filename, next)).rejects.toThrow();
 	else {
-		expect(await writeLessonSource(root, filename, next, sources[2])).toEqual({});
+		expect(await saveLessonFixture(root, filename, next)).toEqual({});
 		expect(validation).toHaveBeenCalledTimes(6);
 	}
 });
@@ -597,58 +575,12 @@ it("freshly validates changed exact JSON bytes even when their canonical hash st
 	const { root, historical, validation, heads } = await fixture();
 	io.fixedChangeTime = true;
 	io.betweenReads = () => writeFile(historical.path, `${historical.text} `);
-	await expect(writeLessonSource(root, filename, next, sources[2])).rejects.toThrow(
+	await expect(saveLessonFixture(root, filename, next)).rejects.toThrow(
 		/files changed since resolution/,
 	);
 	expect(validation).toHaveBeenCalledTimes(4);
 	await assertUnwritten(root, heads);
 });
-
-for (const throws of [false, true]) {
-	it(`revokes in-flight resolution evidence when its scope ${throws ? "throws" : "returns"}`, async () => {
-		const { root, validation } = await fixture(true);
-		await withProjectFileTransaction(
-			root,
-			async () => {
-				let release!: () => void;
-				let signal!: () => void;
-				const gate = new Promise<void>((resolve) => {
-					release = resolve;
-				});
-				const reached = new Promise<void>((resolve) => {
-					signal = resolve;
-				});
-				let escaped!: Promise<unknown>;
-				io.sourceRead = async () => {
-					signal();
-					await gate;
-				};
-				const scope = withIdentityStoreReuse(async () => {
-					escaped = resolveCourseIdentity(root, {
-						lessonPaths: [filename],
-						sources: { [filename]: next },
-					}).then((result) => persistCourseIdentity(root, result));
-					await reached;
-					expect(validation).toHaveBeenCalledTimes(3);
-					if (throws) throw new Error("scope failed");
-				});
-				try {
-					if (throws) await expect(scope).rejects.toThrow("scope failed");
-					else await scope;
-				} finally {
-					await expect(
-						loadIdentityStore(root, { expectedCourseId: "00000000-0000-4000-8000-000000000000" }),
-					).rejects.toThrow(/namespace mismatch/);
-					release();
-				}
-				await escaped;
-				expect(validation).toHaveBeenCalledTimes(6);
-				expect(await readFile(join(root, filename), "utf8")).toBe(next);
-			},
-			"write",
-		);
-	});
-}
 
 it("freshly validates a course file case-only rename during a public save", async () => {
 	const { root, validation } = await fixture(true);
@@ -659,9 +591,9 @@ it("freshly validates a course file case-only rename during a public save", asyn
 			join(root, ".praxity/identity/COURSE.json"),
 		);
 	if (process.platform === "linux") {
-		await expect(writeLessonSource(root, filename, next, sources[2])).rejects.toThrow();
+		await expect(saveLessonFixture(root, filename, next)).rejects.toThrow();
 	} else {
-		expect(await writeLessonSource(root, filename, next, sources[2])).toEqual({});
+		expect(await saveLessonFixture(root, filename, next)).toEqual({});
 		expect(validation).toHaveBeenCalledTimes(6);
 		expect(await readFile(join(root, filename), "utf8")).toBe(next);
 	}
@@ -677,9 +609,7 @@ it.skipIf(process.platform === "win32")(
 			await rename(course, moved);
 			await symlink(moved, course);
 		};
-		await expect(writeLessonSource(root, filename, next, sources[2])).rejects.toThrow(
-			/symbolic|ELOOP/i,
-		);
+		await expect(saveLessonFixture(root, filename, next)).rejects.toThrow(/symbolic|ELOOP/i);
 		await assertUnwritten(root, heads);
 	},
 );
@@ -696,14 +626,20 @@ it.skipIf(process.platform === "win32")(
 			paths.map(async (path) => ({ path, bytes: await readFile(path) })),
 		);
 		await expect(
-			writeLessonSource(root, filename, next, sources[2], {
-				get additionalChanges() {
+			withProjectFileTransaction(
+				root,
+				async () => {
+					const resolved = await resolveCourseIdentity(root, {
+						lessonPaths: [filename],
+						sources: { [filename]: next },
+					});
 					const moved = join(root, ".praxity/identity/course-original.json");
-					renameSync(course, moved);
-					symlinkSync(moved, course);
-					return [];
+					await rename(course, moved);
+					await symlink(moved, course);
+					return persistCourseIdentity(root, resolved);
 				},
-			}),
+				"write",
+			),
 		).rejects.toMatchObject({
 			code: "EIDENTITY",
 			messageRef: {

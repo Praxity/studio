@@ -11,7 +11,6 @@ afterEach(async () => {
 async function fixture() {
 	let head: CanvasPreviewDescriptor | undefined;
 	const server = await startStudioReadOnlyServer({
-		projectDir: process.cwd(),
 		getEditorOrigin: () => "http://127.0.0.1:9000",
 		getCanvasHead: () => head,
 	});
@@ -84,7 +83,6 @@ it("retains captured scope after releasing files and redirects only known docume
 		lessonId: "one",
 		pageIndex: 1,
 		pageIds: ["first", "second"],
-		allLessonPages: true,
 		editorSeq: 1,
 		sourceRevisions: { "one.prax": "source" },
 	});
@@ -135,6 +133,26 @@ it.each([
 		expect(server.currentCanvasDocument(old.path)).toBe(
 			new URL(expected, newest.entryUrl).pathname,
 		);
+	},
+);
+
+it.each([
+	[0, "middle.html"],
+	[1, "first.html"],
+	[2, "first.html"],
+])(
+	"removing page %s opens the first surviving page, never its ordinal replacement",
+	async (index, expected) => {
+		const { server, host } = await fixture();
+		const pages = ["first", "middle", "last"].map((id) => ({ id, lessonId: "one", slug: id }));
+		const old = await host(1, pages);
+		await old.release();
+		const newest = await host(
+			2,
+			pages.filter((_, i) => i !== index),
+		);
+		const removed = new URL(`${pages[index].slug}.html`, old.entryUrl).pathname;
+		expect(server.currentCanvasDocument(removed)).toBe(new URL(expected, newest.entryUrl).pathname);
 	},
 );
 

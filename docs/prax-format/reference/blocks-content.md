@@ -31,8 +31,8 @@ Follow [use one callout per screen](../skill/learners.md#use-one-callout-per-scr
 | Setting | Values | Default | Purpose |
 |---|---|---|---|
 | `tone` | `note`, `info`, `tip`, `success`, `warning` | `note` | Select the tone. |
-| `style` | `outline`, `shaded` | `shaded` | Select the style. |
-| `icon` | icon | Omitted | Omit for the tone's icon, use a lowercase Tabler name to choose one, or none to suppress it. |
+| `style` | `outline`, `shaded` | `shaded` | No effect; Studio warns on export. |
+| `icon` | icon | Omitted | No effect; Studio warns on export. Only a `warning` note shows an icon. |
 
 ```prax
 # Example
@@ -52,7 +52,7 @@ The opener has no subject. Put the quotation in the body and its attribution in 
 
 | Setting | Values | Default | Purpose |
 |---|---|---|---|
-| `style` | `none`, `outline`, `shaded`, `primary`, `secondary` | Omitted | Select the style. |
+| `style` | `none`, `outline`, `shaded`, `primary`, `secondary` | Omitted | No effect; Studio warns on export. |
 | `source` | url | Omitted | Safe attribution URL. |
 
 | Part | Learner text |
@@ -314,7 +314,7 @@ The opener has no subject. Write a pipe table with each value in the first cell 
 | Setting | Values | Default | Purpose |
 |---|---|---|---|
 | `columns` | integer, at least 2, at most 4 | Omitted | Authored grid column count. Other counts are refused and the diagnostic names the line. |
-| `size` | `default`, `large`, `very-large` | `default` | Select the size. |
+| `size` | `default`, `large`, `very-large` | `default` | No effect; Studio warns on export. |
 
 | Part | Learner text |
 |---|---|

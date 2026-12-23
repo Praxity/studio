@@ -127,6 +127,22 @@ describe("legacy stemless hotspot", () => {
 		expect(doc.body.textContent).not.toMatch(/No question text|Question/);
 		expect(doc.querySelectorAll("button[disabled]")).toHaveLength(1);
 	});
+
+	it.each([
+		["", "2 regions. Select a region."],
+		[" correct", "2 regions. Select all that apply."],
+	])("names the image region for a second spot marked %j", (second, name) => {
+		const [block] = adaptGrammarPreviewBlocks(
+			readBlockSource(`::: hotspot Controls {scored}
+![Equipment controls](/assets/controls.png)
+- Valve {x=30 y=40 correct}
+- Gauge {x=60 y=50${second}}
+:::
+`).blocks,
+		);
+		const doc = new JSDOM(renderBlockHtml(block)).window.document;
+		expect(doc.querySelector(".praxity-hotspot-scroll")?.getAttribute("aria-label")).toBe(name);
+	});
 });
 
 describe("dialogue", () => {
@@ -599,6 +615,47 @@ describe("container labels", () => {
 		expect(html).toContain('aria-labelledby="assessment-group-title-journal"');
 	});
 
+	it.each(["Untitled Group", "Groupe sans titre"])(
+		"names an untitled group %s without showing a heading",
+		(untitledGroup) => {
+			const html = renderBlockHtml(
+				{
+					id: "quiz",
+					type: "assessmentGroup",
+					data: { memberBlockIds: ["q1"] },
+				} as unknown as PraxityBlock,
+				{ strings: { untitledGroup } },
+			);
+			expect(html).not.toMatch(/<h[1-6]/);
+			expect(html).toContain('aria-labelledby="assessment-group-title-quiz');
+			expect(html).toContain(
+				`<span id="assessment-group-title-quiz" class="praxity-assessment-group-title praxity-sr-only">${untitledGroup}</span>`,
+			);
+		},
+	);
+
+	it.each([
+		["with nothing to show", {}, true],
+		["with a pass mark", { passingScore: 50 }, false],
+		["with a question picker", { mode: "oneOf" }, false],
+		["with a title", { groupName: "Check" }, false],
+	])("hides an empty group header only: %s", (_, data, hidden) => {
+		const member = {
+			id: "q1",
+			type: "assessment",
+			data: { assessmentType: "textResponse", gradingMode: "none" },
+		} as unknown as PraxityBlock;
+		const html = renderBlockHtml(
+			{
+				id: "quiz",
+				type: "assessmentGroup",
+				data: { memberBlockIds: ["q1"], ...data },
+			} as unknown as PraxityBlock,
+			{ assessmentGroupMembers: [member] },
+		);
+		expect(html.includes('class="praxity-assessment-group-card praxity-sr-only"')).toBe(hidden);
+	});
+
 	it("renders readable accordion fallback with heading-wrapped disclosure buttons and tab shells", () => {
 		const accordion = renderBlockHtml({
 			id: "accordion-1",
@@ -1059,6 +1116,10 @@ describe("media blocks and the heading outline", () => {
 		expect(html).toContain('role="math"');
 		expect(html).toContain("katex");
 		const doc = new JSDOM(html).window.document;
+		const scroller = doc.querySelector(".praxity-math-block");
+		expect(scroller?.getAttribute("tabindex")).toBe("0");
+		expect(scroller?.getAttribute("role")).toBe("group");
+		expect(scroller?.getAttribute("aria-label")).toBe("Equation");
 		expect(doc.querySelectorAll("math")).toHaveLength(1);
 		expect(doc.querySelectorAll(".katex-html")).toHaveLength(0);
 		expect(html).not.toContain("$$");

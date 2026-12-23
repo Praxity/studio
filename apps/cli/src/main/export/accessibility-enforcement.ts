@@ -13,7 +13,11 @@ import { checkWriteDistractorsAccessibility } from "@praxity/editor-core/lib/a11
 import en from "@praxity/editor-core/messages/en" with { type: "json" };
 import fr from "@praxity/editor-core/messages/fr" with { type: "json" };
 import type { DesktopExportInput } from "@praxity/export-pipeline";
-import type { ReadLessonResult } from "@praxity/grammar";
+import {
+	type ReadLessonResult,
+	ruleTargetDiagnostics,
+	settingsWithoutEffect,
+} from "@praxity/grammar";
 import { matchingDesktopAssetPath } from "@praxity/shared-blocks/desktop-asset-path";
 import type { PraxityPage } from "@praxity/shared-blocks/types";
 import { createTranslator } from "use-intl/core";
@@ -22,27 +26,78 @@ export interface AuthorWarning {
 	code: string;
 	severity: "warning";
 	file: string;
+	line?: number;
 	message: string;
 	hint: string;
 }
 
-export function lessonTitleWarnings(
-	frontmatter: Record<string, unknown>,
+export function lessonAuthorWarnings(
+	lesson: Pick<ReadLessonResult, "frontmatter" | "tree">,
 	file: string,
 	locale: string,
+	pdf = false,
 ): AuthorWarning[] {
 	const t = createTranslator({
 		locale,
 		messages: locale === "fr" ? fr : en,
 		namespace: "a11yAudit",
 	});
-	return checkLessonTitleAccessibility(frontmatter, file).map((issue) => ({
-		code: issue.rule,
-		severity: "warning",
-		file,
-		message: t("rules.lesson-title.title"),
-		hint: t("rules.lesson-title.description"),
-	}));
+	const titles = checkLessonTitleAccessibility(lesson.frontmatter, file).map(
+		(issue): AuthorWarning => ({
+			code: issue.rule,
+			severity: "warning",
+			file,
+			message: t("rules.lesson-title.title"),
+			hint: t("rules.lesson-title.description"),
+		}),
+	);
+	const settings = settingsWithoutEffect(lesson)
+		.filter(({ pdfOnly }) => !pdf || !pdfOnly)
+		.map(({ block, setting, pdfOnly, lines }): AuthorWarning => {
+			const code = pdfOnly ? "block-setting-pdf-only" : "block-setting-without-effect";
+			return {
+				code,
+				severity: "warning",
+				file,
+				message: t(`rules.${code}.title`, { block, setting, lines: lines.join(", ") }),
+				hint: t(`rules.${code}.description`),
+			};
+		});
+	return [...titles, ...settings];
+}
+
+export function logicWarnings(
+	files: readonly string[],
+	lessons: ReadonlyMap<string, ReadLessonResult>,
+	locale: string,
+): AuthorWarning[] {
+	const t = createTranslator({
+		locale,
+		messages: locale === "fr" ? fr : en,
+		namespace: "logicAdvice",
+	});
+	const published = files.flatMap((path) => {
+		const read = lessons.get(path);
+		return read ? [{ path, read }] : [];
+	});
+	return ruleTargetDiagnostics(published).map(({ code, path, line, message }) => {
+		const advice =
+			code === "logic-block-other-page"
+				? "otherPage"
+				: message.args.kind === "page"
+					? "jump"
+					: "unknownBlock";
+		const args = Object.fromEntries(
+			Object.entries(message.args).map(([key, value]) => [key, String(value)]),
+		);
+		return {
+			code,
+			severity: "warning" as const,
+			file: path,
+			message: t(`${advice}.message`, { ...args, line: String(line) }),
+			hint: t(`${advice}.hint`, args),
+		};
+	});
 }
 
 export const ACCESSIBILITY_EXPORT_ERROR_PREFIX = "export_accessibility_blocked";

@@ -63,7 +63,7 @@ unissued evidence for that call. Operation resolution
 and CLI dry runs project mapping, focus, inverse guards and refusal members onto
 the same display bindings. Their read evidence grants no write authority. CLI
 output validation accepts runtime tokens only for dry runs; write requests and
-durable outputs retain UUID checks. Refused applies and history writes project
+durable outputs retain UUID checks. Refused applies project
 their members through I4's display bindings; unknown members are omitted.
 `resolveLessonSourcesForWrite()` discovers the manifest inside its write admission.
 Non-strict `resolveCourseIdentity()` also requires a write admission, so both
@@ -90,8 +90,8 @@ Historical browser transport: operation and history RPCs returned correspondence
 on the authenticated author origin. Sequence numbers and connection epochs fenced
 delayed replies without retrying writes. The controller applied pairs before reading
 durable seeds and omitted them from history. Browser RPC and event transport are
-retired. Internal session services still retain correspondence and guarded draft
-targets; they expose no browser write route.
+retired, with the session controller. The operation service still returns
+correspondence to its CLI caller.
 The store retains per-snapshot validation proofs within a 16 MiB payload budget
 and an eight-course LRU limit. Every load still reads the complete store through
 the existing path guards. A proof binds the exact admitted UTF-8 bytes' SHA-256,
@@ -113,12 +113,9 @@ Returned stores are copies.
 `IdentityStoreCache` supports explicit disposal and byte limits; zero bytes runs
 independent fresh validation. Disposal prevents in-flight reads from retaining
 records again. Git revision validation always runs fresh.
-`writeLessonSource()` also retains its first private validated store until that
-save completes, including stores larger than the global cache budget. Persistence
-still rereads every store file through the path guards. Exact inventory, bytes
+Persistence rereads every store file through the path guards. Exact inventory, bytes
 and opened-handle identity must match before reusing validation; changed stores
-use the existing validation and conflict checks. Success and refusal both release
-the save-local evidence and revoke its owner, including in-flight continuations.
+use the existing validation and conflict checks.
 The course file proof also includes its native directory entry spelling and
 symbolic-link status, so identical bytes from the same inode cannot hide entry changes.
 Read admissions retain recovery archives and never run recovery or create lock
@@ -141,11 +138,11 @@ retained state. Watcher errors and session close invalidate it explicitly. An
 unproven baseline or inventory change uses full admission. After persistence, the
 session seeds an unchanged admission from verified installed store bytes and its
 private lesson reads. Recorded operations can adopt the registry's single-use
-plan only against a store-issued base, exact source inventory and revisions,
-operation evidence and inverse metadata. Client-supplied resolutions cannot
-qualify. Forward plans also supply private reader descriptors from that same
+plan only against a store-issued base, exact source inventory, revisions
+and operation evidence. Client-supplied resolutions cannot
+qualify. Plans also supply private reader descriptors from that same
 parsed inventory. Admission copies them after checking the plan, so binding
-reader IDs does not describe the source again. Inverses retain fresh description.
+reader IDs does not describe the source again.
 Slug and alias reservations still cover the complete stored history.
 
 Validated store graphs remain private to I4; public store and resolution results
@@ -168,7 +165,8 @@ be promoted. New namespace directories belong to the same journal and are remove
 after interrupted preparation, even before readiness.
 
 Page slugs are allocated once using the shared slug formatter. Explicit renames
-retain aliases; every historical slug and alias stays reserved for its page.
+retain aliases, and refuse a slug or alias another page holds. Pages may share a
+saved slug after a Git merge or a discarded page; the course still opens.
 
 Grammar 4 projects a self-check's generic `data.content` as
 `{ task, parts: [{ id }] }`, with Studio settings beside it. The admitted read's
@@ -267,12 +265,7 @@ runtime assets and stylesheet names. Unresolved nodes arrive as a host-supplied
 map of node ID to parser message and source line; preview renders escaped error
 notes. Publication still refuses invalid source at admission.
 
-`CompileQueue` owns the per-page leading compile and trailing 100 ms quiet
-window, with a 400 ms maximum wait during continuous edits. `PreviewScheduler` retains the latest admitted context and page output,
-discards results superseded for that page, and yields between jobs. Studio's
-`previewSelectPage` RPC selects the visible page and returns navigation IDs;
-`previewStats` exposes compile counters and measured stage durations. Session
-events are `pageCompiled`, `compileFailed` and `pagesChanged`. `pageCompiled` carries the ordered page patch and changed `documentRegions`, which are outside the page order. Newer admitted revisions fence in-flight output and diagnostics; failures preserve the last good compiled page. Source edits use `praxity edit`, including `--rendered`, through the durable operation service. Browser draft rendering, optimistic node refresh and session write RPCs were retired on 2026-11-22. Their decision history remains in [ADR 0066](../adr/0066-session-and-http-ownership.md).
+Source edits use `praxity edit`, including `--rendered`, through the durable operation service. Browser draft rendering, optimistic node refresh and session write RPCs were retired on 2026-11-22, and the compile scheduler with its session events on 2026-12-22. Their decision history remains in [ADR 0066](../adr/0066-session-and-http-ownership.md).
 
 Read preview uses the canonical learner compiler. Review comments keep their own admission.
 
@@ -291,49 +284,11 @@ live evidence keeps its recovery archive. This check never writes review files.
 
 ### Operation service
 
-The author-only snapshot owner in `shared/editor-session.ts` keeps each lesson's
-source once in plain JSON, with expected and editable UTF-16 ranges per node.
-`prepareEditorSnapshot()` caps outline labels at 360 UTF-8 bytes, including a
-visible ellipsis when clipped, and cuts only at grapheme boundaries. JSON-escaped
-label bytes also fit that cap. Unknown directive types travel as their grammar
-tree kind. Nesting travels as parent IDs plus local child indexes; decoding
-restores full write paths and page IDs. Contract tests assert at most 832 wire
-metadata bytes per node; that budget never causes a runtime throw. Encode/decode
-timings are recorded without timing gates. CLI inventory is unchanged.
+`apps/cli/src/main/operations/operation-service.ts` owns the source operations
+behind `praxity edit`. No browser request can invoke a text write.
 
-Each lesson deliberately retains the existing IPC source ceiling of 5,000,000
-UTF-16 code units. A larger lesson refuses the entire snapshot.
-`editorSnapshotSchema.safeParse()` returns a typed failure with a `too_big` issue
-at `lessons.<index>.source` and a reason naming the 5,000,000-character limit;
-callers handle that result rather than using the throwing `parse()` API.
-The schema strictly validates both seed targets, target/ID agreement and range
-containment through the range owner. Bad parent links and duplicate IDs return
-named parse failures. Runtime IDs are display-only; unstored write targets remain
-null.
-`block-inspection.ts` assembles the author outline from one complete I4 read
-view in a rooted read transaction. Manifest order precedes unlisted lessons.
-`editorSnapshot` accepts strictly empty input through the internal session API.
-There is no browser RPC or event-stream route.
-The existing `editorChanged` event invalidates it after session writes and
-outside admissions, including preview failures. Its sequence and the snapshot's
-sequence come from the operation owner inside their admissions.
-The outline contains authored tree nodes. A generated page heading is the
-reader's virtual `title` role, not a second editable node. That reader ID remains
-in I4's complete source mappings. A host must use the page entry for page-title editing, rather than joining the raw heading
-fragment's reader ID to an outline row. This keeps every reader ID in its
-admitted mappings without inventing a second source target for the page line.
-The browser snapshot transport is removed. The rooted snapshot and text-operation
-methods remain available internally until the dead session APIs are pruned.
-
-`apps/cli/src/main/operations/operation-service.ts` owns session operations.
-An optional captured page scope still filters internal field bindings to a
-compiler-admitted page and refuses cross-page writes. Deck scope includes every
-page in its lesson. Read uses captured scope for review and revision fallback;
-no browser request can invoke a text write.
-
-The internal session retains `canvasTextSnapshot` with empty arguments and `canvasTextApply`
-with `{transactionId, operation: "setText", file, nodeId, baseRevision, expectedText, field, text}`.
-The snapshot returns raw inline text, its exact UTF-16 range, the whole-file
+`canvasTextApply` takes `{transactionId, operation: "setText", file, nodeId, baseRevision, expectedText, field, text}`.
+Its field bindings, from `canvasTextBindings`, carry raw inline text, its exact UTF-16 range, the whole-file
 SHA-256, and rendered and owning node IDs. The operation package's descriptor
 policy admits authored headings and generated page titles, subject only, plain
 paragraph body runs, list-entry text, authored choice option labels as `text`,
@@ -346,13 +301,12 @@ record, allocated after learner projection to preserve existing IDs and output.
 The grammar owns `AUTHOR_ONLY_READER_ROLES`. Strict export accepts an older
 snapshot missing only these records, with every persisted fact unchanged.
 Caption IDs occur in learner HTML and still require persistence.
-Snapshot part fields carry optional `feedback` presentation with sanitized learner
+Part fields carry optional `feedback` presentation with sanitized learner
 HTML and an option or question placement, on exactly one binding per source owner.
 The learner and bindings use `optionFeedbackHtml` to choose promoted grammar HTML
 or inline option feedback before sanitizing. Promoted feedback keeps its paragraph
 wrapper. Promoted option feedback is presented under its option; shared question feedback
-uses the `any` result. Successful `canvasTextApply` replies return the page-scoped
-`fields` after committing, including updated feedback HTML and source revisions.
+uses the `any` result.
 Figure captions retain a separate body ID and `text` binding per authored
 run. Their renderer projections carry those IDs beside the image, never the
 figure's ID as a combined text field. Missing, empty and duplicate media caption
@@ -406,8 +360,7 @@ Insertion points can supply ID-free `parentRef`, `afterRef` and `beforeRef`
 from snapshot node targets for unstored anchors. The insertion owner reuses
 node resolution, requires the current file revision and sibling adjacency,
 and normalizes accepted anchors to candidate IDs for operation evidence.
-Runtime IDs and contradictory ID/ref pairs refuse. Draft target comparison
-includes these anchors so two insertion drafts cannot share a slot accidentally.
+Runtime IDs and contradictory ID/ref pairs refuse.
 All targets resolve before the registry plans edits.
 
 Apply journals source, immutable snapshots and identity heads through I4 and T1.
@@ -415,74 +368,34 @@ A store-issued `operationBase` binds recorded evidence to a reconciled outside
 revision. Its immutable snapshots enter the same plan as the operation, so every
 parent remains readable after restart. Registry evidence contains the allocated
 descendant UUIDs, and the host enables reader roles even in an empty lesson.
-Successful applies return `historyId` and `writeResult`; cleanup warnings still
-acknowledge committed bytes. Executable history records stay inside the service. History
-checks current written slices and boundaries before applying all files together.
+Successful applies return `writeResult`; cleanup warnings still acknowledge
+committed bytes. The service keeps no undo history.
 
 This first service slice accepts lesson node and insertion targets. Clipboard
-operations await integration with the S2 local store. Stale insertion boundaries and absolute inline
+operations refuse with `not-allowed`. Stale insertion boundaries and absolute inline
 token offsets refuse with `stale`; rebasing them needs additional base guards.
 Manifest and course targets also await their host adapters. A mutation to an
 indirectly selected lesson requires that lesson's client revision binding.
 
-The internal session retains operation, local storage and metadata APIs; they
-have no browser transport. `LocalEditorStore` journals draft buckets at
-`.praxity/local/drafts/file-<sha256-of-filename>.json` and the clipboard at
-`.praxity/local/clipboard.json`. These versioned, strict records survive changes
-to the browser origin and server port. Schema 2 draft buckets contain the lesson
-filename and drafts, with no lesson identity. Unstored lessons use the same file
-bucket without allocating or persisting a provisional lesson UUID. Schema 1 UUID
-buckets remain readable; the next put or delete migrates that bucket atomically,
-including exact retries. Malformed or duplicate buckets refuse without losing
-their bytes. Draft IDs include a session UUID and are unique across windows.
-First-draft membership uses the manifest's on-disk lesson list inside the write
-admission, so corrupt identity metadata and retained write archives cannot block
-draft storage. Bucket updates and last-draft deletions guard the captured bytes;
-legacy deletion also validates the migration target's local path.
-Reuse for another file, scope or target returns a coded `conflict` refusal;
-An older generation returns `stale`. An exact retry at the same generation and
-`persistenceVersion` succeeds without rewriting a schema 2 bucket. Client acknowledgement
-and validation counters do not change that payload. A same-generation metadata
-update requires unchanged text, a higher `persistenceVersion`, and an
-`expectedVersion` matching the stored version. Missing legacy versions mean zero;
-competing metadata updates return `stale`. These checks hold the shared write admission.
-The retired browser controller tracked `persistedVersion` separately from `persistedGeneration`;
-its adapters passed the put effect's `expectedVersion` to `draftPut` and replied with its
-request ID and submitted generation. Identical in-flight blurs kept that request.
-The unmounted U7 project/lesson adapters, persistence queue, staged host and
-outline have been retired. The Read preview never mounts those
-adapters and never calls draft persistence or draft rendering. Existing local
-records remain untouched.
+`LocalEditorStore` reads drafts that older versions left at
+`.praxity/local/drafts/`. Nothing writes them any more. `praxity recovery list` reports
+them, `praxity recovery export-drafts` copies their exact text into a new folder,
+and `praxity studio` prints a notice when it finds any. No reader changes, migrates
+or deletes a stored record.
 
-The internal `LocalEditorStore.draftPersist` preserves storage diagnostics through
-its internal storage interface. Generation supersession, metadata competition and target reuse carry their
-distinct reasons and stored snapshot. The owner can compare that stored version
-with its retained prerequisite; the store does not invent missing predecessors.
-Corrupt buckets, unsafe local paths, missing membership and invalid requests retain
-their diagnostic cause. Unclassified execution failures stay unknown. Committed
-bytes with a cleanup warning still return success. The legacy draft APIs retain
-their success and throwing contracts, and storage acceptance predicates are unchanged.
+Both stored formats are strict and versioned:
 
-The browser session's draft persistence, receipt and reconciliation APIs were
-retired on 2026-11-22. `LocalEditorStore` remains the local recovery storage owner;
-`praxity recovery` lists and exports retained records.
+- Schema 2 files are named `file-<sha256-of-filename>.json` and hold the lesson
+  filename and its drafts.
+- Schema 1 files are named `<lesson-uuid>.json` and also hold that lesson UUID.
 
-Deleting one draft preserves its siblings. Listing and deletion retain orphaned
-drafts when a lesson disappears. Local paths refuse symlinks and case aliases.
-Local writes also journal `.praxity/local/.gitignore`, so author projects ignore
-the directory without needing a root ignore rule. Asset/export readers refuse
-aliases into it, including a local directory moved into assets by an outside writer.
-
-The browser `draftResolve` API was retired on 2026-11-22. Its historical contract
-used S1's node-ID or unique-fingerprint lookup under a read admission and returned
-`unchanged`, `changed`, `removed` or a refusal. It supplied guarded source without
-replacing draft text or persisting outside identity. The shared operation and
-local recovery owners remain.
-
-`packages/operations/src/ranges.ts` owns `draftText`, which validates UTF-16
-bounds and editable containment before slicing exact source strings.
-The author-only `editorDraftSeed` adapter in `shared/editor-session.ts` accepts
-a lesson's ranges and source, refusing a node outside that lesson's node list.
+A file whose name, schema or drafts don't match these rules is listed under
+`skippedDraftFiles` with its reason, and the other drafts stay available. Several
+files for one lesson are all returned. Orphaned drafts stay listed when their lesson
+disappears, and corrupt identity metadata or retained write archives don't block
+reading. Local paths refuse symlinks and case aliases. Asset and export readers refuse
+aliases into `.praxity/local/`, including a local directory moved into assets by an
+outside writer.
 
 The browser `manifestEdit` wrapper was removed on 2026-11-22. Historically it accepted a file, source SHA-256 `baseRevision`, YAML key path and
 JSON value. It refused stale revisions, edited `course.yaml` through `setYamlPath`
@@ -495,9 +408,7 @@ Grammar's `frontmatter-range.ts` owns BOM-aware fence detection for the lexer,
 metadata readers and source edits, retaining raw offsets for every line ending.
 `project-assets.ts` owns recursive asset listing and source/internal-file admission,
 shared by the cached export inventory and PDF asset reads. Both inventories retain
-symlink containment and cycle checks. The clipboard APIs currently store the
-cut record's file, text and node IDs; operation integration, retirement and
-clipboard history remain a separate slice.
+symlink containment and cycle checks.
 
 `praxity edit` translates one source-node selector into an S1 request. Dry runs
 use `resolve`; writes use `apply`. An explicit expected file revision is checked
@@ -637,19 +548,14 @@ from native bigint stats, preserving Windows file IDs without numeric rounding.
 Sharing failures retain bounded retries and expected-byte checks.
 
 The target is absent between capture and installation. Studio's authored-file readers,
-including file discovery, tree watcher snapshots, metadata baselines and asset opens,
-must hold the course admission through their path checks and reads. Browser save
-authorization shares the write admission; reconnect snapshots use one read admission.
-The lesson writer also checks the old editor's required save baseline under that lock.
-Media opens its descriptor under admission and then streams that inode without holding
-the lock for a download. Outside readers can still observe the capture gap. Replacing
+including file discovery, watcher reads, metadata baselines and asset opens,
+must hold the course admission through their path checks and reads.
+Outside readers can still observe the capture gap. Replacing
 the target with a rename after capture would overwrite a concurrent outside creation.
 
 `response-stream.ts` owns response cancellation and terminal errors across Node and
-Web streams. HTTP requests attach this owner before routing, including editor files
-and events. Preview revisions cancel pending opens and close their bodies before
-deployment disposal. Media, downloads and desktop assets transfer captured descriptors
-to their body streams; HEAD and rejected requests close them without creating a body.
+Web streams. HTTP requests attach this owner before routing. Preview revisions cancel pending
+opens and close their bodies before deployment disposal.
 
 Studio keeps displaced inodes through the admission that saves or recovers them.
 Later write admissions rename each verified archive to a fresh quarantine name,
@@ -808,12 +714,10 @@ The CLI authors narration v2 through `narration-authoring.ts`. Writes require a 
 
 `self-check-narration-advice.ts` is the declared author owner for self-check narration advice. It reads validated Content through grammar's accessor for enabled explicit scripts, including nested self-checks within the overridden segment. Grammar-invalid drafts skip advice. It returns only `ENARRATIONSELFCHECKSPOILER` and a one-based source line; UI and CLI owners translate using their display language. Matching ignores case, normalizes curly quotes and requires eight characters for whole fields, whole scripts and quoted excerpts. Narration authoring, preview, inspection and export carry that advice; the explicit script remains authored public content. Automatic speech and generic output walkers keep the admitted prompt projection. Pending and merge identity diagnostics never use container match text, which includes hidden descendants; criteria inside self-checks use their IDs instead of labels.
 
-The grammar parser and frozen editor normalize CRLF and lone CR line endings at their input boundaries.
+The grammar parser normalizes CRLF and lone CR line endings at its input boundary.
 Filesystem reads retain raw source for conflict checks. The shared `preserveLineEndings()` helper
-converts newline style without appending terminators to source fragments. Desktop editor saves use `shared/editor-source.ts`
-to restore the baseline's final newline. Authoring writers retain uniform LF or CRLF baselines. Mixed-ending
-replacements and granular file plans keep supplied bytes literally, including
-each line's own terminator. Editor save baselines acknowledge those same bytes.
+converts newline style without appending terminators to source fragments. File plans keep supplied bytes
+literally, including each line's own terminator.
 Course and narration YAML parsers normalize their input too; their writes
 retain the original file style.
 
@@ -837,14 +741,13 @@ learner listener. Generic browser RPC, session snapshot, event-stream and identi
 confirmation routes are removed. Review comments use their own learner-origin
 routes and capability.
 
-Standalone Studio cancellation reaches the atomic output write. Shutdown closes
-owned preview resources while admitted exports drain, with the existing ten-second
-forced-exit bound. Each browser session records ownership under
+Shutdown closes owned preview resources with a ten-second forced-exit bound. Each
+session records ownership under
 `.praxity/studio-tmp/<pid>-<uuid>/`. Compiler artifacts live in a named workspace
 outside the course, under the platform temp root; preview writes leave the course's
 disk snapshot unchanged. A matching `owner.pid` and workspace receipt mark ownership.
-An output-stage receipt is persisted before writing beside the export destination,
-keeping atomic replacement on its filesystem without creating exports on startup.
+Studio no longer exports, so it writes no output-stage receipt. Startup still reads
+the receipts an earlier version left beside an interrupted export.
 Startup removes marked directories and their recorded stages only when their
 owner is gone; active, unmarked and linked entries, malformed receipts, journal
 recovery bytes and completed exports are kept. Workspace receipts outside the
@@ -891,7 +794,7 @@ The main rendering contexts are:
 | HTML and SCORM islands runtime | `packages/export-pipeline/template/src/islands/` | Server-rendered blocks with targeted interactive islands |
 | HTML and SCORM static/no-JS runtime | `packages/export-pipeline/src/html-gen.ts` | Server-rendered semantic block HTML |
 
-Studio compiles the saved project into an immutable artifact. The Read preview loads that artifact as the top-level learner document. Browser Edit mode and its author projection are removed. The CLI session retains its preview scheduler. The old React frame host, detached Electron preview window and preview IPC are removed.
+Studio compiles the saved project into an immutable artifact. The Read preview loads that artifact as the top-level learner document. Browser Edit mode and its author projection are removed. The old React frame host, detached Electron preview window and preview IPC are removed.
 
 The shared `math/render-math.ts` owns inline and display equation output for compiled
 artifacts and shared block projections. It emits native MathML once, preserving the
@@ -954,8 +857,8 @@ Grammar's `to-blocks.ts` marks HTML-valued fields with `_htmlFields` on their ow
 Local browser media uses the read-only listener's admitted assets route. Export resolves local references into packaged files and rewrites URLs for published output. The Electron asset protocol is retired.
 
 `resolveProjectAsset()` admits public resources for asset listing, preview/export
-inventory and PDF reads. Browser editor media and inspection evidence hashing use the same admission
-through `openProjectAsset()`. Inspection marks refused assets as blocked with no
+inventory and PDF reads. Inspection evidence hashing uses the same admission
+through `createProjectAssetAdmission(root).open()`. Inspection marks refused assets as blocked with no
 digest. Admission refuses `.prax` files, the project's lesson source format, and
 Studio's `.praxity` storage, including
 identity snapshots, legacy identity metadata, accepted review sources, review
@@ -975,7 +878,7 @@ a source or internal file. Ordinary files need neither identity scan.
 Hardlinked files with unavailable file IDs refuse.
 An unresolvable source link or unreadable directory during that scan refuses with
 `asset-identity-unavailable`, naming only the requested asset and carrying no cause.
-`openProjectAsset()` also checks the opened inode before reading bytes.
+`open()` also checks the opened inode before reading bytes.
 Escaping or dangling root `.git`, `node_modules` and recovery-name links supply
 no internal canonical path and do not block contained public assets. An
 unresolvable `.praxity` store instead refuses with `asset-store-unavailable`,
@@ -1021,9 +924,8 @@ authored image description or localized group name.
 
 `rule-metadata.ts` is the reviewed catalog for every emitted source rule. Checker
 occurrences emit only `failed` or `cantTell`; absence of an occurrence is not a pass.
-`buildA11yOccurrenceId()` identifies one occurrence from its rule, page, block, and
-authored source location. The identifier is internal and must not depend on evidence
-wording or scan order.
+An occurrence's rule, page, block and authored source location identify it. They must
+not depend on evidence wording or scan order.
 
 Self-check advice takes an explicit author-source map as the third argument to
 `checkCourseAccessibility()`. `self-check-advice.ts` is the sole checker owner

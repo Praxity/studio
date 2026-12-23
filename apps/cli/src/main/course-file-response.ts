@@ -1,5 +1,3 @@
-import type { FileHandle } from "node:fs/promises";
-import { extname } from "node:path";
 import type { Readable } from "node:stream";
 import type { CourseArtifactByteRange, CourseArtifactFile } from "@praxity/export-pipeline";
 import { EMBED_FRAME_CSP_SOURCES } from "@praxity/shared-blocks/embed-url-utils";
@@ -33,32 +31,6 @@ export async function serveCourseFile(
 		response.headers.set("Access-Control-Allow-Origin", "null");
 	}
 	return response;
-}
-
-const MIME_TYPES: Record<string, string> = {
-	".aac": "audio/aac",
-	".avif": "image/avif",
-	".flac": "audio/flac",
-	".gif": "image/gif",
-	".jpeg": "image/jpeg",
-	".jpg": "image/jpeg",
-	".m4a": "audio/mp4",
-	".mp3": "audio/mpeg",
-	".mp4": "video/mp4",
-	".mov": "video/quicktime",
-	".ogg": "audio/ogg",
-	".ogv": "video/ogg",
-	".opus": "audio/ogg",
-	".png": "image/png",
-	".svg": "image/svg+xml",
-	".vtt": "text/vtt; charset=utf-8",
-	".wav": "audio/wav",
-	".webm": "video/webm",
-	".webp": "image/webp",
-};
-
-export function getMimeType(filePath: string): string {
-	return MIME_TYPES[extname(filePath).toLowerCase()] ?? "application/octet-stream";
 }
 
 function parseRange(
@@ -148,29 +120,4 @@ export async function serveFile(
 			? null
 			: await streams.body(() => open(range ?? undefined), request.signal);
 	return new Response(body as BodyInit | null, { status: range ? 206 : 200, headers });
-}
-
-export async function serveOpenedFile(
-	request: Request,
-	file: FileHandle,
-	metadata: Pick<CourseArtifactFile, "byteLength" | "mediaType" | "sha256">,
-	cacheControl = "no-cache",
-	streams = new ResponseStreamOwner(),
-): Promise<Response> {
-	let transferred = false;
-	try {
-		return await serveFile(
-			request,
-			metadata,
-			(range) => {
-				const stream = file.createReadStream(range);
-				transferred = true;
-				return stream;
-			},
-			cacheControl,
-			streams,
-		);
-	} finally {
-		if (!transferred) await file.close();
-	}
 }

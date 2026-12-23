@@ -5,10 +5,12 @@ import { join } from "node:path";
 import { compilePage, createCourseContext } from "@praxity/export-pipeline";
 import { applyOperation } from "@praxity/operations";
 import { afterEach, expect, it, vi } from "vitest";
+import { canvasTextFields } from "../../test-utils/canvas-text-fields";
 import { inspectProjectV1 } from "../export/inspect-project-v1";
 import {
 	assertIdentityExportable,
 	CourseIdentitySession,
+	identitySourceError,
 	persistCourseIdentity,
 	readCourseIdentity,
 	resolveCourseIdentity,
@@ -227,18 +229,6 @@ it(
 		expect(fresh?.nodeId).toMatch(/^rt-[a-f0-9]{32}$/);
 		expect(fresh?.target.ref).toMatchObject({ nodeId: null });
 		if (!fresh) throw new Error("Missing New");
-		expect(
-			await new OperationService(root).draftResolve({
-				draft: {
-					file: "a.prax",
-					scope: "node",
-					target: fresh.target.ref,
-					baseRevision: digest(inserted),
-					expectedText: fresh.source,
-					editableText: "::: note\nNew\n",
-				},
-			}),
-		).toMatchObject({ kind: "unchanged", seed: { target: { nodeId: null } } });
 		expect(await bytes(root)).toEqual(before);
 		await withProjectFileTransaction(
 			root,
@@ -282,14 +272,11 @@ it.each([false, true])(
 		}
 		const identitySession = new CourseIdentitySession(root);
 		const service = new OperationService(root, identitySession);
-		const captured = await service.canvasTextSnapshot();
-		const original = captured.fields.filter((field) => field.file === "broken.prax");
-		const scope = { ...original[0], pageIndex: 0 };
+		const captured = await canvasTextFields(root, identitySession);
+		const original = captured.filter((field) => field.file === "broken.prax");
 		let current = captured;
 		for (const text of ["Changed body.", "Changed again."]) {
-			const field = current.fields.find(
-				(field) => field.file === "valid.prax" && field.kind === "body",
-			);
+			const field = current.find((field) => field.file === "valid.prax" && field.kind === "body");
 			if (!field) throw new Error("Missing valid paragraph");
 			expect(
 				await service.canvasTextApply({
@@ -303,15 +290,21 @@ it.each([false, true])(
 					text,
 				}),
 			).toMatchObject({ ok: true });
-			current = await service.canvasTextSnapshot();
-			expect(current.fields.filter((field) => field.file === "broken.prax")).toEqual(original);
-			expect((await service.canvasTextSnapshot(scope)).sourceError?.code).toBe("detached-feedback");
+			current = await canvasTextFields(root, identitySession);
+			expect(current.filter((field) => field.file === "broken.prax")).toEqual(original);
+			expect(
+				identitySourceError(await resolveLessonSources(root, {}, { identitySession })),
+			).toMatchObject({ file: "broken.prax" });
 		}
 		await writeFile(join(root, "broken.prax"), broken.replace("correct: Feedback\n", ""));
-		const repaired = await service.canvasTextSnapshot(scope);
-		expect(repaired.lessonMissing).toBe(false);
-		expect(repaired.sourceError).toBeUndefined();
-		expect(repaired.fields).toHaveLength(4);
+		expect(
+			identitySourceError(await resolveLessonSources(root, {}, { identitySession })),
+		).toBeUndefined();
+		expect(
+			(await canvasTextFields(root, identitySession)).filter(
+				(field) => field.file === "broken.prax",
+			),
+		).toHaveLength(4);
 		expect(await readFile(join(root, "valid.prax"), "utf8")).toBe("# Valid\n\nChanged again.\n");
 	},
 );
@@ -376,4 +369,24 @@ it("an absent identity store gives inspect only runtime course, lesson and node 
 		}
 	}
 	expect(await bytes(root)).toEqual(before);
+});
+
+it("keeps the block inventory shape", async () => {
+	const { root } = await fixture();
+	expect(Object.keys(await readBlockInventory(root)).sort()).toEqual([
+		"blocks",
+		"files",
+		"schema",
+		"textFields",
+		"transientIdentity",
+	]);
+});
+
+it("keeps every reader ID in the admitted mappings", async () => {
+	const { root } = await fixture();
+	const admitted = await resolveLessonSources(root);
+	const mappings = new Set(admitted.identity.sourceMappings.map((mapping) => mapping.id));
+	const ids = [...admitted.lessons.values()].flatMap((lesson) => [...lesson.nodes.keys()]);
+	expect(ids.length).toBeGreaterThan(0);
+	expect(ids.filter((id) => !mappings.has(id))).toEqual([]);
 });

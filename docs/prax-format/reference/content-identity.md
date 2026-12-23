@@ -5,8 +5,8 @@ Opaque course, lesson, page, block and referenced-child UUIDs live in
 `.praxity/identity/`. A fingerprint describes content; it is not an entity ID.
 
 The pure `@praxity/content-identity` package owns the schema and matching rules,
-including the file schemas, canonical descriptors, operation mappings and undo
-interface. Hosts own file access and transaction durability.
+including the file schemas, canonical descriptors, operation mappings and inverse
+mappings. Hosts own file access and transaction durability.
 
 Identity schema 1 stores `course.json`, lesson heads named by lesson UUID, and
 immutable snapshots named by their canonical JSON SHA-256. Every snapshot has
@@ -14,6 +14,14 @@ the course namespace, lesson UUID, parent snapshot hashes, exact source hash,
 and node records. Nodes retain ownership, order, source spans, canonical content,
 fingerprints, revisions, status and lineage. Page records also preserve slugs and
 aliases. The learner-state owner may supply consumer revisions.
+
+Two pages can hold the same saved slug or alias. This happens when two branches
+each add a page with the same title and Git merges them, or when a page is added
+again after its first saved version was discarded. The store keeps both records,
+and both pages keep their IDs. Published file names come from current page titles,
+so they stay distinct. `praxity edit --page` refuses a slug that matches several
+pages and lists a `<lesson file>:<page>` selector for each. An explicit slug
+rename still refuses a slug or alias that another page holds.
 
 Each node may include `canonicalVersion: 2`; absence means the legacy descriptor.
 Course and head formats and snapshot schema remain at version 1. Parsers accept
@@ -47,8 +55,8 @@ See the [CLI workflow](../cli.md#initialize-content-identity).
 Reader projections without a separate source node are ordinary part records with
 `reader-role:*` types. These include page-title blocks, question stems, pair answers,
 generated rating levels and variables. Fill-blank projections use the blank node's
-identity. The host enables reader-role descriptors; matching, retirement and
-recorded undo remain in the identity owner.
+identity. The host enables reader-role descriptors; matching and
+retirement remain in the identity owner.
 
 Recorded modifications and moves keep IDs. Deliberate replacements and copies
 get fresh IDs. A split keeps its chosen survivor; a merge records absorbed IDs.
@@ -160,7 +168,9 @@ recommends keeping it or using a recorded canvas operation. Storage stays
 unchanged; there is no review link for a change absent from disk.
 
 The host supplies the complete lesson inventory. Cross-file block and page moves
-use the same course-wide matching rules. A unique unchanged file at a new path
+use the same course-wide matching rules. A page that moves to another lesson takes
+the retired records of its removed blocks with it, including list entries and
+other parts. A unique unchanged file at a new path
 keeps its lesson and entire ordered tree, including repeated nodes, slugs and
 aliases. Changed renames require conservative whole-lesson content evidence or
 unchanged metadata with a completely conserved descendant identity graph.

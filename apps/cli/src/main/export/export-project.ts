@@ -5,6 +5,7 @@ import {
 	type CoursePackageDeploymentTarget,
 	EmptyCourseError,
 	type ExportResult,
+	PassMarkQuestionError,
 	preparePublicationContext,
 } from "@praxity/export-pipeline";
 import { assertViewerAssetsReady } from "@praxity/export-pipeline/bundle-viewer";
@@ -29,7 +30,12 @@ import type { DesignWarning } from "../../shared/settings-inheritance";
 import type { ExportDiagnostic, Scorm2004Edition } from "../../shared/types";
 import { readCourseManifestData } from "../course-manifest-io";
 import { resolveLessonSources } from "../lesson-source";
-import { resolveCompletionSettings } from "../project-config";
+import { assertListedLessons } from "../missing-lessons";
+import {
+	passMarkQuestionMessage,
+	projectConfigWarnings,
+	resolveCompletionSettings,
+} from "../project-config";
 import { withProjectFileTransaction } from "../project-file-transactions";
 import { type AuthorWarning, assertExportAccessibility } from "./accessibility-enforcement";
 import { getMetricsFromBlocks } from "./block-metrics";
@@ -39,6 +45,7 @@ import {
 	NarrationUnlinkedError,
 	type ProjectExportInput,
 } from "./build-export-input-from-project";
+import { missingAssetWarnings } from "./export-warnings";
 import { resolvePdfAssets } from "./resolve-pdf-assets";
 import { resolveTypstExecutable } from "./resolve-typst-executable";
 
@@ -244,17 +251,19 @@ export async function exportProject(
 
 	let baseInput: ProjectExportInput;
 	let accessibilitySources: ReadLessonResult[] = [];
+	let lessons: ReadonlyMap<string, ReadLessonResult> = new Map();
 	let pdfAssets: Map<string, Uint8Array> | undefined;
 	try {
 		baseInput = await withProjectFileTransaction(
 			options.projectDir,
 			async () => {
+				const manifest = await readCourseManifestData(options.projectDir);
+				await assertListedLessons(options.projectDir, manifest, options.adviceLocale);
 				const admission = await resolveLessonSources(options.projectDir);
+				lessons = admission.lessons;
 				const selectedLesson =
 					options.lessonFilename ??
-					(options.scope === "lesson"
-						? (await readCourseManifestData(options.projectDir)).orderedLessons[0]
-						: undefined);
+					(options.scope === "lesson" ? manifest.orderedLessons[0] : undefined);
 				accessibilitySources = [...admission.lessons]
 					.filter(([filename]) => options.scope === "course" || filename === selectedLesson)
 					.map(([, read]) => read);
@@ -269,6 +278,7 @@ export async function exportProject(
 						: await resolveCompletionSettings(options);
 				const inputOptions = {
 					projectDir: options.projectDir,
+					adviceLocale: options.adviceLocale,
 					...completionSettings,
 					viewerVersionPath: path.join(options.exportAssetsDir, "viewer.version.json"),
 					lessonFilename: options.lessonFilename,
@@ -283,6 +293,11 @@ export async function exportProject(
 					options.scope === "course"
 						? await buildCourseExportInput({ ...inputOptions, scope: "course" })
 						: await buildExportInputFromProject(inputOptions);
+				if (options.format !== "pdf")
+					input.authorWarnings = [
+						...(await projectConfigWarnings(options.projectDir, options.adviceLocale)),
+						...(input.authorWarnings ?? []),
+					];
 				if (options.format === "pdf") {
 					try {
 						pdfAssets = await resolvePdfAssets(
@@ -395,6 +410,10 @@ export async function exportProject(
 			onProgress: options.onProgress,
 			temporaryRoot: options.temporaryRoot,
 		});
+		baseInput.authorWarnings = [
+			...(baseInput.authorWarnings ?? []),
+			...missingAssetWarnings(artifact.missingAssets, lessons, options.adviceLocale),
+		];
 		const format = toPipelineFormat(options.format);
 		const target: CoursePackageDeploymentTarget = {
 			format,
@@ -412,6 +431,10 @@ export async function exportProject(
 		}
 	} catch (error) {
 		if (error instanceof EmptyCourseError) throw error;
+		if (error instanceof PassMarkQuestionError)
+			throw new ProjectExportError("export_failed", passMarkQuestionMessage(options.adviceLocale), {
+				cause: error,
+			});
 		throw new ProjectExportError("export_failed", errorMessage(error), { cause: error });
 	}
 	const rawTitle = exportInput.frontmatter.title;

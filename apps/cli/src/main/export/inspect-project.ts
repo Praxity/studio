@@ -15,9 +15,14 @@ import {
 import { resolveDesignSettings } from "../../shared/settings-inheritance";
 import { readCourseManifestData } from "../course-manifest-io";
 import { parseLessonSource, resolveLessonSources } from "../lesson-source";
+import { missingLessonWarnings } from "../missing-lessons";
 import { readFileWithin } from "../path-security";
 import { withProjectFileTransaction } from "../project-file-transactions";
-import { type AuthorWarning, lessonTitleWarnings } from "./accessibility-enforcement";
+import {
+	type AuthorWarning,
+	lessonAuthorWarnings,
+	logicWarnings,
+} from "./accessibility-enforcement";
 import { readNarrationSidecar } from "./build-export-input-from-project";
 import { refuseUnsupportedDescriptions } from "./inspection-evidence";
 
@@ -69,26 +74,27 @@ export interface CourseInspection {
 export async function inspectProject(
 	projectDir: string,
 	studioVersion: string,
+	adviceLocale?: "en" | "fr",
 ): Promise<CourseInspection> {
 	return withProjectFileTransaction(projectDir, (root) =>
-		inspectProjectSnapshot(root, studioVersion),
+		inspectProjectSnapshot(root, studioVersion, adviceLocale),
 	);
 }
 
 async function inspectProjectSnapshot(
 	projectDir: string,
 	studioVersion: string,
+	adviceLocale?: "en" | "fr",
 ): Promise<CourseInspection> {
-	const { manifest, orderedLessons } = await readCourseManifestData(projectDir, {
-		requireManifest: true,
-	});
+	const data = await readCourseManifestData(projectDir, { requireManifest: true });
+	const { manifest, orderedLessons } = data;
 	const identity = await resolveLessonSources(projectDir);
 	const sidecar = await readNarrationSidecar(projectDir, identity.identity.course.courseId);
 	const lessons: InspectedLesson[] = [];
-	const warnings: CourseInspection["warnings"] = (manifest.castWarnings ?? []).map((message) => ({
-		blockId: "course.yaml",
-		message,
-	}));
+	const warnings: CourseInspection["warnings"] = [
+		...(await missingLessonWarnings(projectDir, data, adviceLocale)),
+		...(manifest.castWarnings ?? []).map((message) => ({ blockId: "course.yaml", message })),
+	];
 
 	for (const file of orderedLessons) {
 		const source = (await readFileWithin(
@@ -106,7 +112,7 @@ async function inspectProjectSnapshot(
 			manifest,
 			parsed.frontmatter as Record<string, unknown>,
 		).locale;
-		warnings.push(...lessonTitleWarnings(parsed.frontmatter, file, locale));
+		warnings.push(...lessonAuthorWarnings(parsed, file, locale));
 		for (const { source, ...warning } of resolveDesignSettings(null, manifest, parsed.frontmatter)
 			.designWarnings) {
 			const blockId = source === "course" ? "course.yaml" : file;
@@ -164,6 +170,7 @@ async function inspectProjectSnapshot(
 		});
 	}
 
+	warnings.push(...logicWarnings(orderedLessons, identity.lessons, manifest.locale ?? "en"));
 	return {
 		schema: INSPECT_SCHEMA,
 		studioVersion,

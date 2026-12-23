@@ -453,7 +453,7 @@ describe("AssessmentBlock feedback ARIA", () => {
 		const retry = screen.getByRole("button", { name: "Try again", exact: true });
 		expect(retry).toHaveFocus();
 		expect(retry).toHaveAccessibleName("Try again");
-		expect(retry).toHaveAccessibleDescription("Not quite First explanation. More explanation.");
+		expect(retry).toHaveAccessibleDescription("Incorrect First explanation. More explanation.");
 		expect(retry.getAttribute("aria-describedby")?.split(/\s+/)).toHaveLength(2);
 		const feedback = container.querySelector("[data-assessment-feedback]");
 		for (const attribute of ["role", "aria-label", "aria-labelledby", "tabindex", "aria-live"])
@@ -465,47 +465,50 @@ describe("AssessmentBlock feedback ARIA", () => {
 		for (const radio of screen.getAllByRole("radio")) expect(radio).toHaveAccessibleDescription("");
 	});
 	it.each([
-		["en", "Answer checked. Review the results above."],
-		["fr", "Réponse vérifiée. Consultez les résultats ci-dessus."],
-	] as const)("focuses a meaningful inline-only fill-blank summary in %s", (locale, summary) => {
-		const { container } = render(
-			<Wrapper>
-				<LocaleContext.Provider value={locale}>
-					<PreviewAssessmentBlock
-						blockId="inline-review"
-						data={{
-							...choiceData,
-							assessmentType: "fillBlank",
-							feedbackEnabled: false,
-							feedback: {},
-							response: { type: "fillBlank", blanks: [{ id: "a", answer: "Paris" }] },
-						}}
-					/>
-				</LocaleContext.Provider>
-			</Wrapper>,
-		);
-		fireEvent.change(screen.getByRole("textbox"), { target: { value: "London" } });
-		fireEvent.click(
-			screen.getByRole("button", { name: locale === "en" ? "Check" : getStrings("fr").check }),
-		);
-		const feedback = container.querySelector("[data-assessment-feedback]");
-		expect(feedback?.querySelector(".praxity-assessment-result")?.textContent).toBe(summary);
-		expect(screen.getByRole("button", { name: getStrings(locale).tryAgain })).toHaveFocus();
-		expect(
-			screen.getByRole("button", { name: getStrings(locale).tryAgain }),
-		).toHaveAccessibleDescription("");
-		expect(feedback).not.toHaveAttribute("role");
-		expect(feedback).not.toHaveAttribute("tabindex");
-		expect(feedback).not.toHaveAttribute("aria-live");
-		expect(feedback).not.toHaveAttribute("role", "status");
-		expect(container.querySelector(".praxity-fill-blank-status")).toHaveTextContent("Incorrect");
-		const retry = screen.getByRole("button", { name: getStrings(locale).tryAgain });
-		expect(feedback).toContainElement(retry);
-		fireEvent.click(retry);
-		expect(screen.getByRole("textbox")).toHaveFocus();
-		expect(screen.getByRole("textbox")).not.toHaveAttribute("readonly");
-		expect(container.querySelector('[aria-describedby*="feedback-inline-review"]')).toBeNull();
-	});
+		["en", "Completed"],
+		["fr", "Terminé"],
+	] as const)(
+		"focuses a meaningful summary when a fill-blank hides its result in %s",
+		(locale, summary) => {
+			const { container } = render(
+				<Wrapper>
+					<LocaleContext.Provider value={locale}>
+						<PreviewAssessmentBlock
+							blockId="inline-review"
+							data={{
+								...choiceData,
+								assessmentType: "fillBlank",
+								feedbackEnabled: false,
+								feedback: {},
+								response: { type: "fillBlank", blanks: [{ id: "a", answer: "Paris" }] },
+							}}
+						/>
+					</LocaleContext.Provider>
+				</Wrapper>,
+			);
+			fireEvent.change(screen.getByRole("textbox"), { target: { value: "London" } });
+			fireEvent.click(
+				screen.getByRole("button", { name: locale === "en" ? "Check" : getStrings("fr").check }),
+			);
+			const feedback = container.querySelector("[data-assessment-feedback]");
+			expect(feedback?.querySelector(".praxity-assessment-result")?.textContent).toBe(summary);
+			expect(screen.getByRole("button", { name: getStrings(locale).tryAgain })).toHaveFocus();
+			expect(
+				screen.getByRole("button", { name: getStrings(locale).tryAgain }),
+			).toHaveAccessibleDescription(summary);
+			expect(feedback).not.toHaveAttribute("role");
+			expect(feedback).not.toHaveAttribute("tabindex");
+			expect(feedback).not.toHaveAttribute("aria-live");
+			expect(feedback).not.toHaveAttribute("role", "status");
+			expect(container.querySelector(".praxity-fill-blank-status")).toBeNull();
+			const retry = screen.getByRole("button", { name: getStrings(locale).tryAgain });
+			expect(feedback).toContainElement(retry);
+			fireEvent.click(retry);
+			expect(screen.getByRole("textbox")).toHaveFocus();
+			expect(screen.getByRole("textbox")).not.toHaveAttribute("readonly");
+			expect(container.querySelector('[aria-describedby*="feedback-inline-review"]')).toBeNull();
+		},
+	);
 	it.each(["Paris", "London"])("separates the status from authored feedback for %s", (answer) => {
 		const { container } = render(
 			<Wrapper>
@@ -519,7 +522,7 @@ describe("AssessmentBlock feedback ARIA", () => {
 		const label = feedback?.querySelector(".praxity-sr-only");
 		expect(label?.textContent).toBe("Feedback: ");
 		expect(label?.childNodes).toHaveLength(1);
-		expect(feedback?.textContent).not.toMatch(/(Correct|Not quite)Feedback/);
+		expect(feedback?.textContent).not.toMatch(/(Correct|Incorrect)Feedback/);
 	});
 
 	it.each([true, false])(
@@ -555,7 +558,7 @@ describe("AssessmentBlock feedback ARIA", () => {
 			fireEvent.click(screen.getByRole("radio", { name: answer }));
 			fireEvent.click(screen.getByRole("button", { name: "Check" }));
 			expect(container.querySelector(".praxity-choice-status")?.textContent).toBe(
-				answer === "Paris" ? "Correct" : "Not quite",
+				answer === "Paris" ? "Correct" : "Incorrect",
 			);
 		},
 	);

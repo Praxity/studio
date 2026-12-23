@@ -558,7 +558,7 @@ test("a grouped choose-one check retries and releases without answering hidden a
 	const check = page.locator('[data-deck-slide="group-slide-3"]');
 	await expect(check).toBeVisible();
 	await expect(page.locator("#deck-next")).not.toHaveAttribute("aria-describedby");
-	await expect(page.locator("#deck-next")).toHaveAccessibleDescription("Next slide: Reflection");
+	await expect(page.locator("#deck-next")).toHaveAccessibleName("Next: Reflection");
 	await check.getByRole("radio", { name: "Second scenario", exact: true }).check();
 	await expect(check.getByRole("radio", { name: "Ask before helping", exact: true })).toBeHidden();
 	await check.getByRole("radio", { name: "Decide for someone", exact: true }).check();
@@ -645,7 +645,7 @@ test("script-only reading, attempt gate, pass gate, resume and module boundary",
 	const wrongOption = page
 		.locator('[data-deck-slide="slide-3"] .praxity-assessment-choice-option')
 		.filter({ has: page.getByRole("radio", { name: "Decide for someone", exact: true }) });
-	await expect(wrongOption.locator(".praxity-choice-status")).toHaveText("Not quite");
+	await expect(wrongOption.locator(".praxity-choice-status")).toHaveText("Incorrect");
 	await expect(wrongOption.locator(".praxity-choice-feedback")).toContainText("Try again.");
 	expect((await feedback.boundingBox())?.height).toBeGreaterThan(0);
 	await page.locator("#deck-next").click();
@@ -1450,7 +1450,7 @@ test("French controls work at a narrow width", async ({ page }) => {
 	await expect(page.locator(".praxity-deck")).toHaveAttribute("data-ready", "true");
 	await expect(page.locator("html")).toHaveAttribute("lang", "fr");
 	await expect(page.locator("#deck-narration")).toBeEmpty();
-	await page.getByRole("button", { name: "Diapositive suivante", exact: true }).click();
+	await page.getByRole("button", { name: "Suivant\u00a0: Practice", exact: true }).click();
 	await expect(page.locator("#deck-position")).toHaveText("2 / 4");
 	await clickDeckTool(page, "#deck-script-toggle");
 	await expect(page.locator("#deck-script .deck-panel-title")).toHaveText("Transcription");

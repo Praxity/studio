@@ -341,5 +341,5 @@ test("decorates inline feedback revealed after an assessment answer", async ({ p
 	).toBeFocused();
 	await expect(
 		block.locator("[data-assessment-retry], [data-assessment-continue]").first(),
-	).toHaveAccessibleDescription('Not quite Review "The calibration of a telescope".');
+	).toHaveAccessibleDescription('Incorrect Review "The calibration of a telescope".');
 });

@@ -67,7 +67,6 @@ export const selfCheckAuthorOwners = [
 	"packages/content-identity/src/",
 	"packages/content-identity/scripts/",
 	"packages/operations/src/",
-	"packages/editor-core/src/session/",
 	"packages/editor-core/src/lib/a11y/self-check-advice.ts",
 	"packages/editor-core/src/lib/a11y/retrieval-sheet-advice.ts",
 	"packages/editor-core/src/lib/a11y/highlight-advice.ts",
@@ -75,7 +74,6 @@ export const selfCheckAuthorOwners = [
 	"apps/cli/src/main/identity-store.ts",
 	"apps/cli/src/main/lesson-source.ts",
 	"apps/cli/src/main/operations/",
-	"apps/cli/src/main/studio/preview-scheduler.ts",
 	"apps/cli/src/shared/editor-session.ts",
 	"apps/cli/src/shared/self-check-narration-advice.ts",
 ];
@@ -993,10 +991,7 @@ export function checkSelfCheckOwners(path, source, program) {
 			return;
 		if (
 			path === "apps/cli/src/main/studio/project-session.ts" &&
-			[
-				"goodLessons.set(file, structuredClone(read))",
-				"lessons.set(file, good ? structuredClone(good) : { ...read, blocks: [], pages: [] })",
-			].includes(expression)
+			expression === "lessons.set(file, { ...read, blocks: [], pages: [] })"
 		)
 			return;
 		if (
@@ -1229,7 +1224,6 @@ const identityWriterOwners = {
 		"apps/cli/src/main/operations/operation-service.ts",
 	],
 	persistCourseIdentity: [
-		"apps/cli/src/main/lesson-source.ts",
 		"apps/cli/src/main/operations/operation-service.ts",
 		"apps/cli/src/main/export/build-export-input-from-project.ts",
 		"apps/cli/src/main/studio/project-session.ts",
@@ -1255,22 +1249,6 @@ export function checkIdentityWriterImports(path, source, program) {
 				module: /(?:^|\/)project-file-transactions(?:\.[cm]?[jt]s)?(?:[?#].*)?$/u,
 				barrels: [],
 				message: "protected archive deletion belongs only to I4",
-			},
-		),
-		...checkOwnedImports(
-			path,
-			source,
-			program,
-			{
-				planInverseGroup: ["apps/cli/src/main/operations/operation-service.ts"],
-				consumeInverseGroupIdentity: ["apps/cli/src/main/operations/operation-service.ts"],
-			},
-			{
-				definition: "packages/operations/src/index.ts",
-				module:
-					/(?:^@praxity\/operations(?:\/.*)?$|(?:^|\/)operations\/src\/(?:index|inverse)(?:\.[cm]?[jt]s)?(?:[?#].*)?$)/u,
-				barrels: [],
-				message: "import group history capabilities by name only in the operation service",
 			},
 		),
 		...checkOwnedImports(path, source, program, identityWriterOwners, {

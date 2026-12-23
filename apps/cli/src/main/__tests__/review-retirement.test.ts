@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
+import { canvasTextFields } from "../../test-utils/canvas-text-fields";
 import { persistFixtureIdentity } from "../../test-utils/identity-fixture";
 import { runPraxityCli } from "../cli";
 import { loadIdentityStore } from "../identity-store";
@@ -103,13 +104,11 @@ it.each(
 	const before = await hashes(root);
 	const service = new OperationService(root);
 	const session =
-		scenario.transport === "canvas RPC"
-			? await createStudioProjectSession(root, "test")
-			: undefined;
+		scenario.transport === "canvas RPC" ? await createStudioProjectSession(root) : undefined;
 	if (session) sessions.push(session);
 	expect(await hashes(root)).toEqual(before);
-	const snapshot = await service.canvasTextSnapshot();
-	const field = snapshot.fields.find((field) => field.text === scenario.old);
+	const fields = await canvasTextFields(root);
+	const field = fields.find((field) => field.text === scenario.old);
 	if (!field) throw new Error(`Missing ${scenario.kind} fixture field`);
 	const input = {
 		transactionId: randomUUID(),
@@ -166,8 +165,8 @@ it.each(
 	).toEqual([]);
 	expect(changed.filter((path) => path.startsWith(".praxity/identity/snapshots/"))).toHaveLength(1);
 	expect(changed.filter((path) => path.startsWith(".praxity/identity/lessons/"))).toHaveLength(1);
-	const updated = await service.canvasTextSnapshot();
-	expect(updated.fields.map((field) => [field.nodeId, field.ownerId])).toEqual(
-		snapshot.fields.map((field) => [field.nodeId, field.ownerId]),
+	const updated = await canvasTextFields(root);
+	expect(updated.map((field) => [field.nodeId, field.ownerId])).toEqual(
+		fields.map((field) => [field.nodeId, field.ownerId]),
 	);
 });

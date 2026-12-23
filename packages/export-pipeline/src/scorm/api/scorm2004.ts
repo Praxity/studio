@@ -42,7 +42,7 @@ function scormInteractionType(assessmentType?: string): string {
 	if (assessmentType === "assessmentGroup") return "other";
 	if (assessmentType === "textResponse" || assessmentType === "fillBlank") return "long-fill-in";
 	if (assessmentType === "sequence") return "sequencing";
-	if (assessmentType === "matrix") return "likert";
+	if (assessmentType === "matrix" || assessmentType === "rating") return "likert";
 	return assessmentType === "matching" || assessmentType === "likert" ? assessmentType : "choice";
 }
 
@@ -241,9 +241,10 @@ export class Scorm2004Runtime implements SCORMRuntime {
 	private flushCompletion(): boolean {
 		if (this.suspendData.unreadable) return true;
 		const pending = this.session?.pendingCompletion;
-		if (pending === undefined) return true;
+		if (pending === undefined || !this.session) return true;
+		this.session.completionUnsaved = true;
 		if (!this.setLmsValue("cmi.completion_status", pending)) return false;
-		if (this.session?.pendingCompletion === pending) delete this.session.pendingCompletion;
+		if (this.session.pendingCompletion === pending) delete this.session.pendingCompletion;
 		return true;
 	}
 
@@ -427,6 +428,10 @@ export class Scorm2004Runtime implements SCORMRuntime {
 			this.setSuccess(status);
 			this.session.pendingCompletion = "completed";
 		}
+	}
+
+	hasUnsavedCompletion(): boolean {
+		return this.session?.completionUnsaved === true;
 	}
 
 	getCompletion(): string {

@@ -16,7 +16,6 @@ async function resumePause(detail) {
 }
 const rawOpen = fs.open,
 	rawRename = fs.rename,
-	rawRm = fs.rm,
 	rawLink = fs.link,
 	rawMkdir = fs.mkdir;
 if (scenario.startsWith("marker:")) {
@@ -70,28 +69,6 @@ if (scenario === "recovery")
 		await rawRename(...args);
 		if (basename(String(args[1])) === "a.prax") await pause("restored first target");
 	};
-if (scenario === "delete")
-	fs.rm = async (...args) => {
-		await rawRm(...args);
-		if (String(args[0]) === join(root, "a.prax")) await pause("deleted source");
-	};
-if (scenario === "rename")
-	fs.link = async (...args) => {
-		await rawLink(...args);
-		if (String(args[1]) === join(root, "renamed.prax")) await pause("created rename target");
-	};
-if (scenario === "manifest")
-	fs.open = async (...args) => {
-		const file = await rawOpen(...args);
-		if (
-			["course.yaml", "install-0"].includes(basename(String(args[0]))) &&
-			Number(args[1]) & constants.O_TRUNC
-		) {
-			await file.write("title: PAR");
-			await pause("manifest staged partial");
-		}
-		return file;
-	};
 if (scenario === "capture-death")
 	fs.rename = async (...args) => {
 		await rawRename(...args);
@@ -123,17 +100,15 @@ try {
 		await mod.withProjectFileTransaction(root, async () => {
 			process.send({ admitted: true, bytes: await fs.readFile(join(root, "a.prax"), "utf8") });
 		});
-	else if (scenario === "manifest") {
-		const m = await import(`${repo}/apps/cli/src/main/course-manifest-io.ts`);
-		await m.readCourseManifestData(root);
-	} else if (scenario === "directory") {
-		const m = await import(new URL("../../lesson-source.ts", import.meta.url).href);
-		await m.renameProjectSource(root, "old", "new");
-	} else if (scenario === "delete" || scenario === "rename") {
-		const m = await import(`${repo}/apps/cli/src/main/lesson-source.ts`);
-		await (scenario === "delete"
-			? m.deleteLessonSource(root, "a.prax")
-			: m.renameProjectSource(root, "a.prax", "renamed.prax"));
+	else if (scenario === "directory") {
+		await mod.writeProjectFiles(
+			root,
+			[
+				{ path: "new/nested/asset.txt", content: "AUTHORED", expectedContent: null },
+				{ path: "old/nested/asset.txt", content: null, expectedContent: "AUTHORED" },
+			],
+			{ createDirectories: ["new", "new/nested"] },
+		);
 	} else
 		await mod.writeProjectFiles(
 			root,

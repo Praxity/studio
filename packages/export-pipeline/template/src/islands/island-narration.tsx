@@ -221,6 +221,7 @@ export function initNarrationIsland(scope: ParentNode = document): () => void {
 		const onVisibilityChange = () => renderPlayer();
 		const onAssessmentSubmit = (event: Event) => {
 			const current = selfCheckEpochTicket(document, event);
+			if ((event as CustomEvent).detail?.assessmentType === "rating") return;
 			if (current()) controller.current?.pause();
 		};
 		document.addEventListener("praxity:visibility-change", onVisibilityChange);

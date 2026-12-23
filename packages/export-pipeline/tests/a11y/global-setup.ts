@@ -24,7 +24,7 @@ import { moduleDeckFixture } from "../fixtures/module-deck";
 import { fixtureSelfCheckInputs } from "../fixtures/self-check";
 import { silentWav } from "../fixtures/silent-audio";
 import { runFixtureBuilds } from "./fixture-builds";
-import { activityBugsFixture } from "./fixtures/activity-bugs-fixture";
+import { activityBugsFixture, wideAnswersFixture } from "./fixtures/activity-bugs-fixture";
 import { activityCardsFixture } from "./fixtures/activity-cards-fixture";
 import { activityTypographyFixture } from "./fixtures/activity-typography-fixture";
 import {
@@ -32,6 +32,7 @@ import {
 	buildAssessmentReviewCourse,
 } from "./fixtures/assessment-review-fixture";
 import { buildChoiceControlAlignmentCourse } from "./fixtures/choice-control-alignment-fixture";
+import { codeReflowFixture } from "./fixtures/code-reflow-fixture";
 import { containerLayoutsFixture } from "./fixtures/container-layouts-fixture";
 import { designColorsTypographyFixtures } from "./fixtures/design-colors-typography-fixture";
 import { designContainerSurfaceFixtures } from "./fixtures/design-container-surfaces-fixture";
@@ -313,6 +314,10 @@ async function buildFixtures(
 			new AdmZip(result.zip).extractAllTo(resolve(distDir, `activity-bugs-${locale}`), true);
 		});
 	}
+	builds.push(async () => {
+		const result = await buildScormPackage(wideAnswersFixture(), { format: "html" });
+		new AdmZip(result.zip).extractAllTo(resolve(distDir, "wide-answers"), true);
+	});
 	for (const [locale, lessonTitle] of [
 		["en", "Lesson 1"],
 		["fr", "Leçon 1"],
@@ -475,6 +480,13 @@ async function buildFixtures(
 				});
 			}
 		}
+	}
+	for (const locale of ["en", "fr"] as const) {
+		builds.push(async () => {
+			const course = codeReflowFixture(locale);
+			const result = await buildScormPackage(course, { format: "html" });
+			new AdmZip(result.zip).extractAllTo(resolve(distDir, course.id), true);
+		});
 	}
 	for (const palette of ["ink", "forest", "plum", "clay", "clear"]) {
 		for (const colorMode of ["light", "dark"] as const) {

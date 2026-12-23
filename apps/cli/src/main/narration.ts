@@ -2,21 +2,19 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { narrationScriptText, validateNarrationCues } from "@praxity/shared-blocks/narration";
-import type {
-	NarrationSynthesisRequest,
-	NarrationSynthesisResult,
-	NarrationVoice,
-	SonioxRegion,
-} from "../shared/bridge";
 import {
 	buildNarrationVtt,
 	expandPronunciation,
 	lexiconFingerprint,
 	NARRATION_METADATA_VERSION,
 	NARRATION_RECIPE,
+	type NarrationSynthesisRequest,
+	type NarrationSynthesisResult,
+	type NarrationVoice,
 	normalizeNarrationScript,
 	parseNarrationProvenance,
 	SONIOX_MODEL,
+	type SonioxRegion,
 } from "../shared/narration";
 import { readFileWithin, resolveWritablePathWithin } from "./path-security";
 import { applyProjectFilePlan, withProjectFileTransaction } from "./project-file-transactions";

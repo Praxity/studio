@@ -1,20 +1,13 @@
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readLesson } from "@praxity/grammar";
 import { afterEach, expect, test } from "vitest";
-import { persistFixtureIdentity } from "../../test-utils/identity-fixture";
+import { persistFixtureIdentity, saveLessonFixture } from "../../test-utils/identity-fixture";
 import { buildCourseExportInput } from "../export/build-export-input-from-project";
 import { inspectProjectV1 } from "../export/inspect-project-v1";
-import {
-	deleteLessonSource,
-	parseLessonSource,
-	readLessonSource,
-	renameProjectSource,
-	resolveLessonSources,
-	writeLessonSource,
-} from "../lesson-source";
+import { parseLessonSource, readLessonSource, resolveLessonSources } from "../lesson-source";
 import { createStudioProjectSession } from "../studio/project-session";
 
 const roots: string[] = [];
@@ -31,7 +24,7 @@ test("Studio opens a fresh grammar 4 project with durable I4 identity and unchan
 	const source = "# Page\n\nFresh source.\n";
 	await writeFile(join(root, "lesson.prax"), source);
 	await writeFile(join(root, "course.yaml"), "title: Fresh\nlessons: [lesson.prax]\n");
-	const session = await createStudioProjectSession(root, "test");
+	const session = await createStudioProjectSession(root);
 	try {
 		const identity = await resolveLessonSources(root, {}, { strict: true });
 		expect(identity.lessons.get("lesson.prax")?.transientIds).toBe(false);
@@ -63,7 +56,7 @@ test("X1 reads and saves exact BOM and CRLF source bytes without source IDs", as
 	const before = hash(await readFile(file));
 	expect(await readLessonSource(root, "lesson.prax")).toBe(source);
 	expect(hash(await readFile(file))).toBe(before);
-	await writeLessonSource(root, "lesson.prax", source, source);
+	await saveLessonFixture(root, "lesson.prax", source);
 	expect(hash(await readFile(file))).toBe(before);
 	const parsed = await parseLessonSource(root, "lesson.prax", source);
 	expect(parsed.hasErrors).toBe(false);
@@ -79,7 +72,7 @@ test("X1 preview, export and Check/Trace inspection preserve saved source bytes 
 	const source = "---\r\ntitle: Café\r\n---\r\n# Page\r\n\r\n::: note\r\nUnchanged.\r\n:::\r\n";
 	await writeFile(join(root, "lesson.prax"), source);
 	await writeFile(join(root, "course.yaml"), "title: Course\nlessons: [lesson.prax]\n");
-	await writeLessonSource(root, "lesson.prax", source, source);
+	await saveLessonFixture(root, "lesson.prax", source);
 	const before = hash(await readFile(join(root, "lesson.prax")));
 	const options = {
 		projectDir: root,
@@ -99,7 +92,7 @@ test("X1 preview, export and Check/Trace inspection preserve saved source bytes 
 	expect(hash(await readFile(join(root, "lesson.prax")))).toBe(before);
 }, 15_000);
 
-test("X1 rename keeps sidecar identities and exact source; deletion retires them atomically", async () => {
+test("X1 a lesson file renamed by its author keeps its identities and exact source", async () => {
 	const root = await mkdtemp(join(tmpdir(), "x1-rename-"));
 	roots.push(root);
 	const source = "# Page\n\n::: note\nUnchanged.\n:::\n";
@@ -107,13 +100,11 @@ test("X1 rename keeps sidecar identities and exact source; deletion retires them
 	await writeFile(join(root, "course.yaml"), "title: Course\nlessons: [lesson.prax]\n");
 	await persistFixtureIdentity(root);
 	const before = await parseLessonSource(root, "lesson.prax", source);
-	await renameProjectSource(root, "lesson.prax", "renamed.prax");
+	await rename(join(root, "lesson.prax"), join(root, "renamed.prax"));
+	await writeFile(join(root, "course.yaml"), "title: Course\nlessons: [renamed.prax]\n");
+	await saveLessonFixture(root, "renamed.prax", source);
 	expect(await readLessonSource(root, "renamed.prax")).toBe(source);
 	const after = await parseLessonSource(root, "renamed.prax", source);
 	expect(after.lessonId).toBe(before.lessonId);
 	expect(after.blocks.map((block) => block.id)).toEqual(before.blocks.map((block) => block.id));
-	await expect(renameProjectSource(root, "renamed.prax", "../escape.prax")).rejects.toThrow();
-	await deleteLessonSource(root, "renamed.prax");
-	await expect(readFile(join(root, "renamed.prax"))).rejects.toMatchObject({ code: "ENOENT" });
-	expect(await readFile(join(root, "course.yaml"), "utf8")).toContain("[]");
 }, 14_532);

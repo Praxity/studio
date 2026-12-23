@@ -133,17 +133,24 @@ Interaction IDs remain the block IDs.
 
 The assessment renderer reports choices as lowercase label slugs, at most 250
 characters each, with numeric suffixes for collisions within the question.
-Multi-select responses join those identifiers with `[,]`. Internal option IDs
+Multi-select responses join those identifiers with `[,]`. Hotspot responses join
+the selected spot IDs the same way. Internal option IDs
 still own scoring and saved answer state. No correct-response patterns are
 currently written. Free-text responses retain their existing handling.
 
-In SCORM 2004 reports, the adapter replaces hyphens in choice slugs with
+In SCORM 2004 reports, the adapter replaces hyphens in choice slugs and spot IDs with
 underscores for [Moodle's short identifier check](https://github.com/moodle/moodle/blob/MOODLE_503_STABLE/public/mod/scorm/datamodels/scorm_13.js#L80-L119).
 For matching, `1[.]3[,]2[.]1` means the learner paired the first prompt with
 the third option and the second prompt with the first option. Both lists use
 authored order before shuffling. Count each distinct option once, starting
 with the correct matches and then the distractors. Group summaries use type
 `other` and include a percentage only when the group has a score.
+
+A rating is reported as a neutral answer holding the number chosen, counted from
+1. SCORM 2004 uses `likert`, and its description ends with the scale, such as
+`(1–5)`. SCORM 1.2 uses `numeric`, because its `likert` answer holds one character
+and a scale can reach 10. SCORM 1.2 saves no copy of the report in suspend data
+and needs `cmi.interactions._count` to report a rating.
 
 SCORM 1.2 reports these readable choice strings as `performance`, within the
 255-character CMIFeedback limit, including separators. The renderer budgets tokens
@@ -344,12 +351,25 @@ without waiting for page navigation or unload.
 
 SCORM completion decisions take effect immediately through `getCompletion()`. The
 adapters keep the pending completion value in the shared launch record and transfer
-it on commit, after that save's score and success writes. This covers page completion
-at host startup followed by an assessment submission before the first commit. A
+it on commit, after that save's score and success writes. In a course with a pass mark,
+this covers page completion at host startup followed by an assessment submission before
+the first commit. A
 retained utility adapter can flush the same value. A rejected completion transfer
 prevents commit or termination and keeps the pending value for retry; a new launch
 discards it. Explicit finish flushes pending completion before preparing its final
 status, preserving SCORM 1.2 pass/fail.
+
+In the Pages layout, the visit that completes a course without a pass mark commits on
+arrival, including a visit deferred until the page's self-checks are ready. Mobile
+browsers fire no `pagehide` when a learner switches apps and then closes the browser, so
+waiting for departure can lose the completion. Other visits send no commit on arrival,
+and neither does a course reopened after completion. Courses with a pass mark or
+`completionMethod: "quiz"` still wait for an answer or departure.
+
+If the LMS rejects a value during that save, the end page says "End of course" instead of
+"Course complete", and leaving the page tries the save again. If the LMS refuses the
+Commit itself, the end page also says "End of course", questions show the reopen notice,
+and Studio sends nothing more in that launch, as after any refused Commit.
 
 This order follows Cornerstone's documented transcript score locking when completion
 is sent. It does not delay the course's completion rule until every future assessment
@@ -403,6 +423,15 @@ New projects and exports without saved completion settings require every page to
 be visited, including the last page. `DEFAULT_COMPLETION_THRESHOLD` in
 `packages/content-model/src/constants.ts` owns this default. Explicitly saved
 project and app thresholds keep their values.
+
+The count takes only visits to pages in the current export. An LMS can keep a learner's
+saved visits when an author replaces the package, so a visit to a page the author removed
+or hid no longer counts. Renamed and moved pages keep their page ID and still count, and
+so do visits saved under a current page's file name. A course the LMS already holds as
+`completed` or `passed` stays that way when its pages change, with or without a pass mark.
+If a learner then gives a wrong answer that sets it back and leaves the page before
+correcting it, they must open the new pages to complete the course again.
+Studio sends no separate progress figure to an LMS.
 
 Studio project settings and IPC store completion thresholds as fractions (for example,
 `0.8` for 80%). The published learner runtime compares page-visit percentages from 0
@@ -469,8 +498,13 @@ has a finite score. Courses without a pass mark keep their existing completion b
   optional questions are excluded. Groups with every question required keep the same score.
 - The tracker and manifest use the same pass mark, rounded to two decimal places in
   percent, so the SCO and an LMS agree at the boundary.
-- Standalone HTML ignores a saved pass mark: it has no LMS to report to. An invalid
-  `passingScore` in `praxity.json` stops the export instead of silently dropping it.
+- Standalone HTML shows the result to the learner: it has no LMS to report to.
+- Every field in `praxity.json` is optional and has a default. Invalid JSON or an unusable
+  value in any known field stops HTML, SCORM and xAPI exports, and the Studio preview,
+  with a message that names the field. An unknown field only adds an export warning. The
+  field list is in `docs/prax-format/cli.md`, "Export settings".
+- The Studio preview accepts a pass mark in a course without a counted question and shows no
+  result. `deployCourse` refuses it for packaged exports.
 
 Regression coverage: `tests/tracking.test.ts` (decision timing, groups, retries, SCORM 1.2
 status), `build-desktop-mode.test.ts` (host config and both manifests from a real package),

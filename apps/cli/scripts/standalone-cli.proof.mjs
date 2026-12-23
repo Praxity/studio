@@ -386,10 +386,10 @@ test("portable CLI exports and preserves identities outside the checkout", async
 				resolveDir: path.join(checkout, "apps/cli"),
 				contents: `
 					import { readFile } from 'node:fs/promises';
-					import { writeLessonSource } from './src/main/lesson-source';
+					import { saveLessonFixture } from './src/test-utils/identity-fixture';
 					const course = process.argv[2];
 					const source = await readFile(course + '/lesson.prax', 'utf8');
-					await writeLessonSource(course, 'lesson.prax', source, source);
+					await saveLessonFixture(course, 'lesson.prax', source);
 				`,
 			},
 			outfile: author,

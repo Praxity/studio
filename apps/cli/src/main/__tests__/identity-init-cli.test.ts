@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { saveLessonFixture } from "../../test-utils/identity-fixture";
 import { runPraxityCli } from "../cli";
 import {
 	buildCourseExportInput,
@@ -20,7 +21,7 @@ import {
 } from "../export/build-export-input-from-project";
 import { estimateProjectScorm12Storage } from "../export/export-project";
 import { loadIdentityStore } from "../identity-store";
-import { writeLessonSource } from "../lesson-source";
+
 import { createStudioProjectSession } from "../studio/project-session";
 
 const runtime = { appVersion: "test", exportAssetsDir: "unused" };
@@ -214,13 +215,8 @@ describe.each([false, true])("duplicate re-derivation, saved pending=%s", (saved
 		);
 		await writeFile(join(root, "first.prax"), "# First\n\nRepeated.\n");
 		if (savedPending) {
-			const studio = await createStudioProjectSession(root, "test");
-			await writeLessonSource(
-				root,
-				"first.prax",
-				"# First\n\nRepeated.\n",
-				"# First\n\nRepeated.\n",
-			);
+			const studio = await createStudioProjectSession(root);
+			await saveLessonFixture(root, "first.prax", "# First\n\nRepeated.\n");
 			await studio.close();
 			expect(
 				(await loadIdentityStore(root)).snapshots.some((snapshot) =>
@@ -434,7 +430,7 @@ describe("Studio identity parity", () => {
 	});
 	it("initializes the same identity structure as Studio", async () => {
 		const studioRoot = await fixture(source);
-		const studio = await createStudioProjectSession(studioRoot, "test");
+		const studio = await createStudioProjectSession(studioRoot);
 		await studio.close();
 		const normalize = async (course: string) => {
 			const store = await loadIdentityStore(course);
@@ -470,7 +466,7 @@ describe("Studio identity parity", () => {
 	});
 	it("leaves CLI-initialized identity unchanged when Studio opens it", async () => {
 		const before = await files(root);
-		const session = await createStudioProjectSession(root, "test");
+		const session = await createStudioProjectSession(root);
 		try {
 			expect(await files(root)).toEqual(before);
 		} finally {

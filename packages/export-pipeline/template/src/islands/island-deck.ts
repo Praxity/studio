@@ -30,6 +30,7 @@ import { readCourseSessionTime } from "../../../src/course-session-time";
 import type { DeckPage } from "../../../src/module-deck";
 import { deckStrings, lessonLabel, lessonTitle } from "../../../src/module-deck-strings";
 import type { SCORMRuntime } from "../../../src/scorm/types";
+import { isKeyboardControl, keepsArrowKeys } from "../components/arrow-keys";
 import {
 	formatCourseSessionTime,
 	renderCourseCompletionResult,
@@ -373,9 +374,11 @@ export function initDeck(): (() => void) | undefined {
 		gateNotice.hidden = !gateTarget;
 		if (gateTarget) {
 			const heading = gateHeading();
-			const title = (
-				heading?.querySelector(".praxity-assessment-stem-content") ?? heading
-			)?.textContent?.trim();
+			const title = heading?.matches(".praxity-sr-only")
+				? ""
+				: (
+						heading?.querySelector(".praxity-assessment-stem-content") ?? heading
+					)?.textContent?.trim();
 			gateNotice.textContent = `${t.goToRequiredActivity}${title ? `: ${title}` : ""}`;
 		}
 	};
@@ -438,7 +441,7 @@ export function initDeck(): (() => void) | undefined {
 				"previous",
 				otherLesson.previous
 					? lessonLabel(config.sourceLocale, "previousLessonTo", pages, otherLesson.previous)
-					: t.previous,
+					: t.previousLabel,
 			],
 			[
 				"next",
@@ -448,7 +451,7 @@ export function initDeck(): (() => void) | undefined {
 						? t.backToCourse
 						: current === lastLocal
 							? lessonLabel(config.sourceLocale, "finishLessonTo", pages, pages[firstLocal])
-							: t.next,
+							: t.nextLabel,
 			],
 		] as const) {
 			const destinationLesson = otherLesson[id];
@@ -474,8 +477,12 @@ export function initDeck(): (() => void) | undefined {
 					: id === "next" && current === lastLocal
 						? ""
 						: (pages[current + (id === "previous" ? (completing ? 0 : -1) : 1)]?.title ?? "");
-			if (adjacentTitle?.textContent && !destinationLesson)
-				button.title = `${label}: ${adjacentTitle.textContent}`;
+			if (adjacentTitle?.textContent && !destinationLesson) {
+				button.title = interpolate(id === "previous" ? t.previousLessonTo : t.nextLessonTo, {
+					title: adjacentTitle.textContent,
+				});
+				button.setAttribute("aria-label", button.title);
+			}
 			if (id === "next") button.classList.toggle("deck-finish", current === lastLocal);
 		}
 		updateBoundaryNavigation(
@@ -1171,16 +1178,14 @@ export function initDeck(): (() => void) | undefined {
 			key.metaKey ||
 			key.shiftKey ||
 			!(key.target instanceof Element) ||
-			key.target.closest(
-				'nav,form,input,textarea,select,button,a,summary,audio,video,[contenteditable]:not([contenteditable="false"]),[role="button"],[role="textbox"],[role="slider"],[role="spinbutton"],[role="radiogroup"],[role="radio"],[role="listbox"],[role="combobox"],[role="menu"],[role="menubar"],[role="tablist"],[role="tree"],[role="treegrid"],[role="grid"],[role="scrollbar"],[role="toolbar"],[data-praxity-swipe-ignore]',
-			)
+			isKeyboardControl(key.target)
 		)
 			return;
 		if (key.key === " ") {
 			if (!completing && !key.repeat && player?.togglePlayback()) key.preventDefault();
 			return;
 		}
-		if (config.navKeyboardArrows === false) return;
+		if (config.navKeyboardArrows === false || keepsArrowKeys(key.target)) return;
 		const rtl = document.documentElement.dir === "rtl";
 		if (key.key === (rtl ? "ArrowLeft" : "ArrowRight")) {
 			key.preventDefault();
@@ -1209,6 +1214,7 @@ export function initDeck(): (() => void) | undefined {
 		if (!owned()) return;
 		if (inspection) return;
 		const detail = (event as CustomEvent).detail;
+		if (detail?.assessmentType === "rating") return;
 		player?.pause();
 		if (event.defaultPrevented) return;
 		const gate = pages[current].gates.find((item) => item.id === detail?.blockId);

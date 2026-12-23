@@ -2,13 +2,15 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Draft } from "@praxity/editor-core/session";
 import { afterEach, expect, it } from "vitest";
+import type { Draft } from "../../shared/editor-session";
+import { writeStoredDrafts } from "../../test-utils/draft-fixture";
 import { persistFixtureIdentity } from "../../test-utils/identity-fixture";
 import { buildCourseExportInput } from "../export/build-export-input-from-project";
 import { resolveLessonSources } from "../lesson-source";
-import { LocalEditorStore } from "../operations/local-editor-store";
+import { listProjectAssets } from "../project-assets";
 import { createStudioProjectSession } from "../studio/project-session";
+import { sequencePreview } from "./fixtures/studio-session";
 
 const roots: string[] = [];
 const sessions: { close(): Promise<void> }[] = [];
@@ -24,7 +26,7 @@ async function fixture() {
 	);
 	await writeFile(join(root, "lesson.prax"), source);
 	await persistFixtureIdentity(root);
-	const session = await createStudioProjectSession(root, "test");
+	const session = await createStudioProjectSession(root, sequencePreview());
 	sessions.push(session);
 	const current = await resolveLessonSources(root);
 	const mapping = current.identity.sourceMappings.find((node) =>
@@ -62,24 +64,21 @@ afterEach(async () => {
 	await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
-it("assetList lists nested files and refuses symlinks leaving the root", async () => {
-	const { root, session } = await fixture();
+it("listProjectAssets lists nested files and refuses symlinks leaving the root", async () => {
+	const { root } = await fixture();
 	await mkdir(join(root, "assets", "nested"), { recursive: true });
 	await writeFile(join(root, "assets", "one.png"), "image");
 	await writeFile(join(root, "assets", "nested", "two.mp3"), "audio");
-	expect(await session.invoke("assetList", {})).toEqual([
-		"assets/nested/two.mp3",
-		"assets/one.png",
-	]);
+	expect(await listProjectAssets(root)).toEqual(["assets/nested/two.mp3", "assets/one.png"]);
 	const outside = await mkdtemp(join(tmpdir(), "studio-assets-outside-"));
 	roots.push(outside);
 	await symlink(outside, join(root, "assets", "escape"), "junction");
-	await expect(session.invoke("assetList", {})).rejects.toThrow("Path traversal blocked");
+	await expect(listProjectAssets(root)).rejects.toThrow("Path traversal blocked");
 });
 
 it(".praxity/local never enters an export, including an asset alias", async () => {
 	const { root, draft } = await fixture();
-	await new LocalEditorStore(root).draftPut({ draft });
+	await writeStoredDrafts(root, [draft]);
 	const versionPath = join(root, "viewer.version.json");
 	await writeFile(versionPath, '{"viewerSourceHash":"test"}');
 	const options = {
@@ -102,8 +101,8 @@ it(".praxity/local never enters an export, including an asset alias", async () =
 it.each(["list", "export"])(
 	"%s refuses local data whose canonical directory moved into assets",
 	async (operation) => {
-		const { root, session, draft } = await fixture();
-		await new LocalEditorStore(root).draftPut({ draft });
+		const { root, draft } = await fixture();
+		await writeStoredDrafts(root, [draft]);
 		await mkdir(join(root, "assets"));
 		await rename(join(root, ".praxity", "local"), join(root, "assets", "private"));
 		await symlink(join(root, "assets", "private"), join(root, ".praxity", "local"), "junction");
@@ -111,7 +110,7 @@ it.each(["list", "export"])(
 		await writeFile(versionPath, '{"viewerSourceHash":"test"}');
 		const result =
 			operation === "list"
-				? session.invoke("assetList", {})
+				? listProjectAssets(root)
 				: buildCourseExportInput({
 						projectDir: root,
 						completionThreshold: 0.8,
@@ -151,12 +150,30 @@ it("refuses retired session APIs without changing course source", async () => {
 		"narrationAuthoringWrite",
 		"narrationStatus",
 		"previewRenderDraft",
+		"configRead",
+		"projectReadTree",
+		"courseLoad",
+		"courseReadLesson",
+		"previewSelectPage",
+		"previewStats",
+		"editorSnapshot",
+		"assetList",
+		"coursePreviewBuild",
+		"coursePreviewRelease",
+		"coursePreviewStateRead",
+		"coursePreviewStateActivate",
+		"coursePreviewStateReset",
+		"coursePreviewStatePersist",
+		"exportScorm",
+		"cancelExport",
+		"setAccessibilityExportEnforcement",
 	]) {
-		expect(session.registeredMethods).not.toContain(method);
 		await expect(session.invoke(method, {})).rejects.toMatchObject({
 			status: 404,
 			code: "method_not_allowed",
+			message: "Method is not available",
 		});
 	}
+	expect(await session.invoke("canvasPreviewBuild", {})).toBe(0);
 	expect(await readFile(join(root, "lesson.prax"))).toEqual(before);
 });

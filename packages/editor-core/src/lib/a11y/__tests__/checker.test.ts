@@ -2,11 +2,14 @@ import { readLesson } from "@praxity/grammar";
 import type { PraxityBlock, PraxityPage } from "@praxity/shared-blocks/types";
 import { describe, expect, it } from "vitest";
 import {
+	type A11yIssue,
 	checkCourseAccessibility,
 	checkDesignSystemAccessibility,
 	type DesignSystemConfig,
 } from "../checker";
-import { buildA11yOccurrenceId } from "../occurrence-id";
+
+const sourceOccurrence = ({ rule, pageId, blockId, sourceLocation }: A11yIssue) =>
+	JSON.stringify([rule, pageId, blockId, sourceLocation]);
 
 describe("checkCourseAccessibility", () => {
 	it.each(["", "---\ntitle: '  '\n---\n"])("warns once for an untitled lesson %j", (metadata) => {
@@ -123,7 +126,7 @@ describe("checkCourseAccessibility", () => {
 			"data.actions[0].reason",
 			"data.actions[1].reason",
 		]);
-		expect(new Set(issues.map(buildA11yOccurrenceId)).size).toBe(2);
+		expect(new Set(issues.map(sourceOccurrence)).size).toBe(2);
 	});
 
 	it("keeps repeated findings in one block independently identifiable", () => {
@@ -153,7 +156,7 @@ describe("checkCourseAccessibility", () => {
 			},
 		];
 
-		const ids = checkCourseAccessibility(pages).issues.map(buildA11yOccurrenceId);
+		const ids = checkCourseAccessibility(pages).issues.map(sourceOccurrence);
 		expect(new Set(ids).size).toBe(ids.length);
 	});
 

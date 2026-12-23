@@ -19,6 +19,6 @@ regexes = ['''(?i)(?:label)?key["']?\s*(?:[:=]|[!=]==?)\s*["'](?:grammar|op|iden
 [[allowlists]]
 description = "Export output SHA-256 baselines"
 condition = "AND"
-paths = ['''^packages/export-pipeline/src/__tests__/build-desktop-mode\.test\.ts$''']
+paths = ['''^(?:b/)?packages/export-pipeline/src/__tests__/build-desktop-mode\.test\.ts$''']
 regexTarget = "line"
 regexes = ['''^\s*"(?:pages|guided|deck|module-deck)/(?:html|scorm12|scorm2004|xapi|pdf)": "[0-9a-f]{64}",?\s*$''']

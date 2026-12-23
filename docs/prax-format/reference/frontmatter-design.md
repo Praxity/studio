@@ -353,7 +353,7 @@ learner's selected appearance. Keep both files with the project.
   values, so it can override them. Praxity's contrast and reflow validation cannot vouch
   for styles introduced here; authors must validate that CSS. `praxity inspect --design`
   names it but doesn't apply it.
-- `componentDefaults` (object)
+- `componentDefaults` (object). Export warnings about block settings that change nothing cover lesson files, not these defaults.
 
 Component defaults apply to omitted block settings, including nested blocks.
 An explicit setting on a block takes precedence, even when it selects the normal

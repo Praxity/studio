@@ -139,6 +139,7 @@ export {
 	WriteDistractorsContentError,
 	withLessonIds,
 } from "./read-lesson.ts";
+export { ruleTargetDiagnostics } from "./rule-target-diagnostics.ts";
 export type { SourceEdit } from "./source-edit.ts";
 export {
 	applyEdits,
@@ -177,6 +178,7 @@ export {
 } from "./utils.ts";
 export { lineColumn } from "./v4/lex/index.ts";
 export { type CourseDiagnostic, type CourseLesson, validateCourse } from "./v4/schema.ts";
+export { type SettingWithoutEffect, settingsWithoutEffect } from "./v4/settings-without-effect.ts";
 export {
 	createTransientIdAllocator,
 	type LessonIdAllocator,

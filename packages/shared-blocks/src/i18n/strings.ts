@@ -85,7 +85,6 @@ export interface LearnerStrings {
 	rowsCorrect: string;
 	correct: string;
 	incorrect: string;
-	notQuite: string;
 	dontKnow: string;
 	dontKnowChosen: string;
 	assessmentGroupUnknown: string;
@@ -99,7 +98,8 @@ export interface LearnerStrings {
 	assessmentSessionEndedNotice: string;
 	showAnswer: string;
 	yourAnswer: string;
-	reflectionPrivateLabel: string;
+	privateAnswerLms: string;
+	privateAnswerDevice: string;
 
 	previousCard: string;
 	nextCard: string;
@@ -151,6 +151,7 @@ export interface LearnerStrings {
 	tabbedContentSections: string;
 	copyCodeToClipboard: string;
 	codeRegion: string;
+	equationRegion: string;
 	copyLabel: string;
 	copiedToClipboard: string;
 	codeExample: string;
@@ -243,6 +244,7 @@ export interface LearnerStrings {
 	hotspotLabel: string;
 	hotspotSelectionCount: string;
 	hotspotSelectionPrompt: string;
+	hotspotMultipleSelectionPrompt: string;
 	labeledGraphicClickToReveal: string;
 	labeledGraphicSequentialInstruction: string;
 	labeledGraphicProgress: string;
@@ -294,6 +296,7 @@ export interface LearnerStrings {
 	assessmentGroupCheckSelected: string;
 	assessmentGroupCheckAll: string;
 	assessmentGroupQuestionFallback: string;
+	assessmentGroupNotAnswered: string;
 	assessmentGroupScore: string;
 	assessmentGroupPassed: string;
 	assessmentGroupNotPassed: string;
@@ -408,7 +411,6 @@ const en: LearnerStrings = {
 	rowsCorrect: "{correct} of {total} correct",
 	correct: "Correct",
 	incorrect: "Incorrect",
-	notQuite: "Not quite",
 	dontKnow: DONT_KNOW_LABELS.en,
 	dontKnowChosen: 'You chose "I don\'t know"',
 	assessmentGroupUnknown: ', {unknown} "I don\'t know"',
@@ -423,7 +425,9 @@ const en: LearnerStrings = {
 	assessmentSessionEndedNotice: assessmentSessionEndedNotices.en,
 	showAnswer: "Show answer",
 	yourAnswer: "Your answer",
-	reflectionPrivateLabel: "Your reflection is private",
+	privateAnswerLms:
+		"Your answer isn't in the answer report. Your LMS keeps a copy with your saved progress.",
+	privateAnswerDevice: "Your answer is saved on this device only.",
 
 	previousCard: "Previous card",
 	nextCard: "Next card",
@@ -475,6 +479,7 @@ const en: LearnerStrings = {
 	tabbedContentSections: "Tabbed content sections",
 	copyCodeToClipboard: "Copy code to clipboard",
 	codeRegion: "Code",
+	equationRegion: "Equation",
 	copyLabel: "Copy",
 	copiedToClipboard: "Copied to clipboard",
 	codeExample: "Code example: {title}",
@@ -568,6 +573,7 @@ const en: LearnerStrings = {
 	hotspotLabel: "Hotspot {index}",
 	hotspotSelectionCount: "{selected} of {total} regions selected",
 	hotspotSelectionPrompt: "{total} regions. Select a region.",
+	hotspotMultipleSelectionPrompt: "{total} regions. Select all that apply.",
 	labeledGraphicClickToReveal: "Select the numbered pins to explore",
 	labeledGraphicSequentialInstruction:
 		"Explore the numbered pins in order. Later pins become available after the preceding pin.",
@@ -620,6 +626,7 @@ const en: LearnerStrings = {
 	assessmentGroupCheckSelected: "Check selected",
 	assessmentGroupCheckAll: "Check all",
 	assessmentGroupQuestionFallback: "Question {index}",
+	assessmentGroupNotAnswered: "Not answered",
 	assessmentGroupScore: "Score: {score}%",
 	assessmentGroupPassed: "Passed",
 	assessmentGroupNotPassed: "Not passed",
@@ -732,7 +739,6 @@ const fr: LearnerStrings = {
 	rowsCorrect: "{correct} sur {total} corrects",
 	correct: "Correct",
 	incorrect: "Incorrect",
-	notQuite: "Pas tout à fait",
 	dontKnow: DONT_KNOW_LABELS.fr,
 	dontKnowChosen: "Vous avez choisi « Je ne sais pas »",
 	assessmentGroupUnknown: ", {unknown} « Je ne sais pas »",
@@ -747,7 +753,9 @@ const fr: LearnerStrings = {
 	assessmentSessionEndedNotice: assessmentSessionEndedNotices.fr,
 	showAnswer: "Afficher la réponse",
 	yourAnswer: "Votre réponse",
-	reflectionPrivateLabel: "Votre réflexion est privée",
+	privateAnswerLms:
+		"Votre réponse ne figure pas dans le rapport de réponses. Votre LMS en garde une copie avec votre progression.",
+	privateAnswerDevice: "Votre réponse est enregistrée sur cet appareil seulement.",
 
 	previousCard: "Carte précédente",
 	nextCard: "Carte suivante",
@@ -799,6 +807,7 @@ const fr: LearnerStrings = {
 	tabbedContentSections: "Sections de contenu à onglets",
 	copyCodeToClipboard: "Copier le code dans le presse-papiers",
 	codeRegion: "Code",
+	equationRegion: "Équation",
 	copyLabel: "Copier",
 	copiedToClipboard: "Copié dans le presse-papiers",
 	codeExample: "Exemple de code : {title}",
@@ -892,6 +901,7 @@ const fr: LearnerStrings = {
 	hotspotLabel: "Zone sensible {index}",
 	hotspotSelectionCount: "{selected} zones sélectionnées sur {total}",
 	hotspotSelectionPrompt: "{total} zones. Sélectionnez une zone.",
+	hotspotMultipleSelectionPrompt: "{total} zones. Sélectionnez toutes les zones applicables.",
 	labeledGraphicClickToReveal: "Sélectionnez les épingles numérotées pour explorer",
 	labeledGraphicSequentialInstruction:
 		"Explorez les épingles numérotées dans l'ordre. Les épingles suivantes deviennent disponibles après la précédente.",
@@ -944,6 +954,7 @@ const fr: LearnerStrings = {
 	assessmentGroupCheckSelected: "Vérifier la sélection",
 	assessmentGroupCheckAll: "Tout vérifier",
 	assessmentGroupQuestionFallback: "Question {index}",
+	assessmentGroupNotAnswered: "Sans réponse",
 	assessmentGroupScore: "Score : {score} %",
 	assessmentGroupPassed: "Réussi",
 	assessmentGroupNotPassed: "Non réussi",

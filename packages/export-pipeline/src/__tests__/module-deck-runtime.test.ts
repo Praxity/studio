@@ -2,6 +2,7 @@
 import { readLesson as readSource } from "@praxity/grammar";
 import { createChoiceDependencyView } from "@praxity/shared-blocks/choice-learner-state";
 import { admitChoiceStateFacts } from "@praxity/shared-blocks/choice-state-facts";
+import type { PraxityBlock } from "@praxity/shared-blocks/types";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
 import { createElement, useState } from "react";
 import { flushSync } from "react-dom";
@@ -21,6 +22,7 @@ import {
 import { moduleDeckFixture } from "../../tests/fixtures/module-deck";
 import { type DeckPage, deckPageData } from "../module-deck";
 import { enhanceHighlight } from "../patterns/highlight/enhance";
+import { renderBlockHtml } from "../render-block-html";
 import { Scorm12Runtime } from "../scorm/api/scorm12";
 import { LocalStorageRuntime } from "../scorm/local-storage-runtime";
 import { CourseTracker } from "../scorm/tracking";
@@ -200,7 +202,7 @@ function setup(audio = true, localCount = 3) {
 	<aside id="deck-outline-sidebar"><button id="deck-outline-close">Close</button><h2 id="deck-outline-title" tabindex="-1">Outline</h2><nav id="deck-outline">${pages.map((page) => `<a data-deck-page="${page.id}" href="${page.moduleSlug}.html#${page.id}">${page.title}</a>`).join("")}</nav></aside>
 	<aside id="deck-sidebar"><button id="deck-sidebar-close">Close</button><section id="deck-script"><h2 id="deck-script-title" tabindex="-1">Script</h2><div data-deck-enhanced hidden><button id="deck-follow" aria-pressed="true">Follow narration</button></div><div id="deck-resume-follow-row" hidden><button id="deck-resume-follow">Resume following</button></div><span id="deck-follow-status" role="status"></span><div id="deck-script-scroll" tabindex="0">${pages.map((page) => `<section data-deck-reading="${page.id}"><p data-deck-segment="${page.segments[0].id}" data-block-id="${page.segments[0].id}">${page.title}</p></section>`).join("")}</div></section></aside><button id="deck-script-toggle">Script</button><button id="deck-outline-toggle">Outline</button>
 	<span id="deck-more-position"></span><div id="deck-more-playback"></div><div id="deck-narration"></div><p id="deck-status"></p><p id="deck-position"></p><span id="deck-position-label"></span><span id="deck-announcement"></span>
-	<div><button id="deck-advance" role="switch" aria-checked="true">Auto-advance</button></div><button id="deck-previous">Previous</button><button id="deck-next">Next</button></div>`;
+	<div><button id="deck-advance" role="switch" aria-checked="true">Auto-advance</button></div><button id="deck-previous"><span class="deck-navigation-label">Previous</span><span class="deck-adjacent-title"></span></button><button id="deck-next"><span class="deck-navigation-label">Next</span><span class="deck-adjacent-title"></span></button></div>`;
 	const runtime = {
 		getSuspendData: vi.fn(() => "{}"),
 		getVisitedPages: vi.fn((): string[] => []),
@@ -1057,6 +1059,12 @@ it.each([false, true])(
 			});
 			expect(locked()).toBe(unreadable ? "true" : "false");
 			expect(pause).toHaveBeenCalledOnce();
+			reportLearnerBlockResponse({
+				blockId: "rating",
+				assessmentType: "rating",
+				responseText: "3",
+			});
+			expect(pause).toHaveBeenCalledOnce();
 			if (unreadable) expect(values.get("cmi.suspend_data")).toBe(original);
 		} finally {
 			docSpy.mockRestore();
@@ -1449,6 +1457,16 @@ it("uses the assessment question for the gate action without its required marker
 	expect(document.querySelector(".deck-gate-notice")?.textContent).toBe(
 		"Go to required activity: First question?",
 	);
+});
+
+it("leaves the hidden name of an untitled group out of the gate action", () => {
+	setup();
+	const slide = document.querySelector('[data-deck-slide="slide-1"]');
+	assert(slide);
+	slide.innerHTML = `<div data-block-id="check"><span class="praxity-assessment-group-title praxity-sr-only">Untitled Group</span></div>`;
+	cleanup = initDeck();
+	(document.getElementById("deck-next") as HTMLButtonElement).click();
+	expect(document.querySelector(".deck-gate-notice")?.textContent).toBe("Go to required activity");
 });
 
 it("keeps generic guidance visible when a locked outline target has no current activity", () => {
@@ -1982,6 +2000,55 @@ it("respects authored keyboard opt-out and leaves widget or handled arrow keys a
 	expect(location.hash).toBe("#slide-2");
 });
 
+it.each(["ltr", "rtl"])(
+	"leaves arrow keys to a focused table, code block or equation in %s",
+	(dir) => {
+		const { runtime } = setup();
+		runtime.getInteractions.mockReturnValue([{ id: "check", correct: true }]);
+		document.documentElement.dir = dir;
+		cleanup = initDeck();
+		const press = (target: Element | null, key: string) => {
+			assert(target);
+			const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+			target.dispatchEvent(event);
+			return event.defaultPrevented;
+		};
+		const [next, previous] =
+			dir === "rtl" ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
+		try {
+			press(document.body, next);
+			expect(location.hash).toBe("#slide-2");
+			const slide = document.querySelector('[data-deck-slide="slide-2"]');
+			assert(slide);
+			slide.innerHTML = `<h2 tabindex="-1">Heading</h2>${[
+				{ id: "table", type: "table", data: { headers: ["A", "B"], rows: [["1", "2"]] } },
+				{ id: "code", type: "code", data: { code: "const value = 1;", language: "js" } },
+				{ id: "equation", type: "equation", data: { latex: "a + b = c" } },
+			]
+				.map((block) => renderBlockHtml(block as PraxityBlock))
+				.join("")}`;
+			for (const selector of [
+				'[role="region"]:has(table)',
+				'pre[role="region"]',
+				"[data-math-latex]",
+			]) {
+				for (const key of [next, previous]) {
+					expect(press(slide.querySelector(selector), key), `${selector} ${key}`).toBe(false);
+					expect(location.hash).toBe("#slide-2");
+				}
+				expect(press(slide.querySelector(selector), " ")).toBe(true);
+			}
+			expect(press(document.getElementById("deck-script-scroll"), previous)).toBe(true);
+			expect(location.hash).toBe("#slide-1");
+			press(document.body, next);
+			expect(press(slide.querySelector("h2"), previous)).toBe(true);
+			expect(location.hash).toBe("#slide-1");
+		} finally {
+			document.documentElement.removeAttribute("dir");
+		}
+	},
+);
+
 it("resets slide and transcript scroll on a logical move, preserving same-slide seeks", () => {
 	const { runtime } = setup();
 	runtime.getInteractions.mockReturnValue([{ id: "check", correct: true }]);
@@ -2018,7 +2085,7 @@ it.each(["en", "fr"])("uses gated boundary controls and localized labels in %s",
 	const next = document.getElementById("deck-next") as HTMLButtonElement;
 	expect(previous.disabled).toBe(true);
 	expect(next.getAttribute("aria-label")).toBe(
-		locale === "fr" ? "Diapositive suivante" : "Next slide",
+		locale === "fr" ? "Suivant\u00a0: Slide 2" : "Next: Slide 2",
 	);
 	next.click();
 	expect(next.disabled).toBe(false);

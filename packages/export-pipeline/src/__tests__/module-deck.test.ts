@@ -466,7 +466,7 @@ describe("module deck compiler", () => {
 			expect(first).not.toContain('<p data-block-id="slide-1:page-title">');
 			expect(first).not.toContain('class="deck-script-seek"');
 			expect(first).not.toMatch(/data-deck-reading="[^"]+"[^>]*><h2>/);
-			expect(first).toContain('class="praxity-nav-prev" aria-label="Previous slide"');
+			expect(first).toContain('class="praxity-nav-prev" title="Previous"');
 			expect(first).toContain('"deck":true');
 			expect(first).toContain('<body class="praxity-layout-slides">');
 			expect(result.pages[0].runtime.presentation).toBe("module-deck");

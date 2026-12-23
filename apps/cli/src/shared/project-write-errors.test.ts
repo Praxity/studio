@@ -103,7 +103,6 @@ it("has no question marks inside words in French catalogs or message modules", (
 	expect(paths).toContain("packages/editor-core/src/messages/fr.json");
 	expect(paths).toContain("apps/cli/src/shared/preview-messages.ts");
 	expect(paths).toContain("packages/shared-blocks/src/i18n/strings.ts");
-	expect(paths).toContain("apps/cli/src/shared/keyboard-shortcuts.ts");
 	expect(paths).toContain("packages/shared-blocks/src/i18n/completion-gate-strings.ts");
 	const failures = sources.flatMap(({ path, text }) => {
 		const words = damagedSourceWords(text, path);

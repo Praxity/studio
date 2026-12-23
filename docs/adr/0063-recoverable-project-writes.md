@@ -204,10 +204,6 @@ Project saves coordinate participating processes and retain evidence of interrup
   belongs to an outside editor; preserve it while refusing this plan.
 - `writeProjectFiles`: Compare every file before staging; install one recoverable course change
   under the OS lock.
-- `projectTextReplacement`: Frozen editor callers emit LF. Only uniform baselines need style
-  adaptation; mixed bytes are literal.
-- `writeProjectTextFile`: Compare and replace under the same lock as identity and course
-  transactions.
 
 ### src/main/project-protected-paths.ts
 

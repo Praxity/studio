@@ -1,0 +1,221 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { persistFixtureIdentity } from "../../test-utils/identity-fixture";
+import { runPraxityCli } from "../cli";
+import { buildCourseExportInput } from "../export/build-export-input-from-project";
+
+let projectDir: string;
+
+beforeEach(async () => {
+	projectDir = await mkdtemp(path.join(os.tmpdir(), "praxity-logic-warnings-"));
+	await writeFile(path.join(projectDir, "viewer-version.json"), JSON.stringify({ version: "t" }));
+});
+
+afterEach(() => rm(projectDir, { recursive: true, force: true }));
+
+const lesson = (title: string, ...lines: string[]) =>
+	["---", `title: ${title}`, "---", ...lines, ""].join("\n");
+const rule = (condition: string, action: string) => [
+	"::: rule",
+	`if: ${condition}`,
+	`then: ${action}`,
+	":::",
+];
+
+async function course(locale: string, lessons: Record<string, string>) {
+	await writeFile(
+		path.join(projectDir, "course.yaml"),
+		`title: Course\nlocale: ${locale}\nlessons: [${Object.keys(lessons).join(", ")}]\n`,
+	);
+	for (const [file, source] of Object.entries(lessons))
+		await writeFile(path.join(projectDir, file), source);
+	await persistFixtureIdentity(projectDir);
+}
+
+async function inspected(schema: string) {
+	const result = await runPraxityCli(["inspect", projectDir, "--schema", schema], {
+		appVersion: "0.2.0",
+		exportAssetsDir: "/studio/export-assets",
+	});
+	expect(result.exitCode, result.stderr).toBe(0);
+	return JSON.parse(result.stdout).warnings;
+}
+
+async function exported(scope: "course" | "lesson") {
+	const input = await buildCourseExportInput({
+		projectDir,
+		scope,
+		completionThreshold: 0,
+		viewerVersionPath: path.join(projectDir, "viewer-version.json"),
+	});
+	return input.authorWarnings;
+}
+
+const warning = (code: string, file: string, message: string, hint: string) => ({
+	code,
+	severity: "warning",
+	file,
+	message,
+	hint,
+});
+
+const jumps = {
+	"start.prax": lesson(
+		"Start",
+		"# Start",
+		"::: note Here {name=here}",
+		"Text.",
+		":::",
+		...rule("block:here.isCompleted is true", "jump @help"),
+		...rule("block:here.isCompleted is true", "jump @here"),
+		...rule("block:here.isCompleted is true", "jump @secret"),
+		...rule("block:here.isCompleted is true", "jump @nowhere"),
+		...rule("block:absent.isCompleted is true", "show @here"),
+		"# Hidden {hide}",
+		"::: note Secret {name=secret}",
+		"Text.",
+		":::",
+		...rule("block:secret.isCompleted is true", "jump @secret"),
+	),
+	"second.prax": lesson("Second", "# Second", "## Help {name=help}", "Text."),
+};
+
+it.each([
+	[
+		"en",
+		(line: number, name: string) =>
+			`Line ${line}: jump @${name} finds no block or heading with that name on another published page, so Next opens the following page`,
+		"Name a block or heading on the page you want to open, then use that name after jump.",
+		'Line 25: no published block has the name "absent"',
+		"Check the spelling and capital letters, or add the name to the block.",
+	],
+	[
+		"fr",
+		(line: number, name: string) =>
+			`Ligne ${line} : jump @${name} ne trouve aucun bloc ni titre de ce nom sur une autre page publiée. Suivant ouvre donc la page qui suit`,
+		"Nommez un bloc ou un titre de la page à ouvrir, puis utilisez ce nom après jump.",
+		"Ligne 25 : aucun bloc publié ne porte le nom « absent »",
+		"Vérifiez l'orthographe et les majuscules, ou ajoutez ce nom au bloc.",
+	],
+] as const)(
+	"warns in %s about rule targets that can't be found",
+	async (locale, jump, jumpHint, unknown, unknownHint) => {
+		await course(locale, jumps);
+		const expected = [
+			warning("unknown-logic-name", "start.prax", jump(14, "here"), jumpHint),
+			warning("unknown-logic-name", "start.prax", jump(18, "secret"), jumpHint),
+			warning("unknown-logic-name", "start.prax", jump(22, "nowhere"), jumpHint),
+			warning("unknown-logic-name", "start.prax", unknown, unknownHint),
+		];
+		expect(await inspected("0")).toEqual(expected);
+		expect(await inspected("1")).toEqual(expected);
+		expect(await exported("course")).toEqual(expected);
+	},
+);
+
+it("checks a single exported lesson against its own pages", async () => {
+	await course("en", jumps);
+	const messages = (await exported("lesson"))?.map((entry) => entry.message.split(" finds")[0]);
+	expect(messages).toEqual([
+		"Line 10: jump @help",
+		"Line 14: jump @here",
+		"Line 18: jump @secret",
+		"Line 22: jump @nowhere",
+		'Line 25: no published block has the name "absent"',
+	]);
+});
+
+const readers = {
+	"start.prax": lesson(
+		"Start",
+		"# First page",
+		"::: choice Ready? {name=ready}",
+		"(x) Yes",
+		"( ) No",
+		":::",
+		"::: self-check Compare {name=compare}",
+		"model: The data arrived late. Tuesday works.",
+		":: Reason",
+		"missed: Explain the delay.",
+		"evidence: The data arrived late.",
+		":: Date",
+		"missed: Propose a date.",
+		"evidence: Tuesday",
+		":::",
+	),
+	"second.prax": lesson(
+		"Second",
+		"# Second page",
+		"::: note Local {name=local}",
+		"Text.",
+		":::",
+		...rule('block:ready.result is "correct"', "show @local"),
+		...rule("block:compare.isCompleted is true", "show @local"),
+		...rule("block:local.isCompleted is true", "show @local"),
+		'::: note Shown {visible="block:ready.isAttempted is true"}',
+		"Text.",
+		":::",
+	),
+};
+
+it.each([
+	[
+		"en",
+		(line: number, condition: string) =>
+			`Line ${line}: the condition ${condition} can't read the block "ready", because that block is on another page ("First page", start.prax line 4). The condition always treats it as unanswered`,
+		'On that page, add a rule that reads "ready" and sets a variable. Then test the variable in this condition.',
+	],
+	[
+		"fr",
+		(line: number, condition: string) =>
+			`Ligne ${line} : la condition ${condition} ne peut pas lire le bloc « ready », car il se trouve sur une autre page (« First page », start.prax, ligne 4). La condition le traite toujours comme sans réponse`,
+		"Sur cette autre page, ajoutez une règle qui lit « ready » et définit une variable. Testez ensuite la variable dans cette condition.",
+	],
+] as const)(
+	"warns in %s when a condition reads a block on another page",
+	async (locale, message, hint) => {
+		await course(locale, readers);
+		const expected = [
+			warning(
+				"logic-block-other-page",
+				"second.prax",
+				message(9, 'block:ready.result is "correct"'),
+				hint,
+			),
+			warning(
+				"logic-block-other-page",
+				"second.prax",
+				message(20, "block:ready.isAttempted is true"),
+				hint,
+			),
+		];
+		expect(await inspected("0")).toEqual(expected);
+		expect(await inspected("1")).toEqual(expected);
+		expect(await exported("course")).toEqual(expected);
+	},
+);
+
+it("says a condition's block isn't published when only a hidden page holds it", async () => {
+	await course("en", {
+		"start.prax": lesson(
+			"Start",
+			"# Start",
+			"::: note Here {name=here}",
+			"Text.",
+			":::",
+			...rule("block:secret.isCompleted is true", "show @here"),
+			"# Hidden {hide}",
+			"::: note Secret {name=secret}",
+			"Text.",
+			":::",
+		),
+	});
+	expect(await inspected("1")).toMatchObject([
+		{
+			code: "unknown-logic-name",
+			message: expect.stringContaining('no published block has the name "secret"'),
+		},
+	]);
+});

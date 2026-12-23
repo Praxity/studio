@@ -216,10 +216,10 @@ Studio prints its ready URL and serves the learner page in Read mode. `--no-open
 prints the URL without opening a browser. `--port` accepts a loopback port from
 1 to 65535. An explicit `--port` always wins; a busy `--port` refuses startup.
 
-Without `--port`, Studio derives a Studio port in 45000–45999 from the canonical
+Without `--port`, Studio derives a Studio port in 28000–28999 from the canonical
 course directory, using the first four SHA-256 bytes as an unsigned big-endian
-integer, modulo 1000, plus 45000. Windows paths are lowercased before hashing.
-The separate learner listener prefers that port plus 1000, in 46000–46999.
+integer, modulo 1000, plus 28000. Windows paths are lowercased before hashing.
+The separate learner listener prefers that port plus 1000, in 29000–29999.
 Both origins stay stable across restarts at the same course path, without running
 `praxity init` or writing port metadata. Moving the course changes its default.
 Different paths can hash to the same ports. These ranges avoid Rubato's reserved
@@ -228,10 +228,14 @@ cannot bind, including when busy or reserved by the OS, Studio uses an OS-assign
 Studio port and prints a localized notice on stderr. Its learner preference stays
 unchanged.
 
-These default ranges overlap Linux's default ephemeral range, 32768–60999.
-Automatic port assignments for other listeners or connections can temporarily
-occupy a preferred port and cause a fallback. See the kernel's
+These default ranges sit below Linux's default ephemeral range, 32768–60999, so
+automatic port assignments for other programs don't take a course's preferred
+ports. See the kernel's
 [`ip_local_port_range` documentation](https://docs.kernel.org/networking/ip-sysctl.html#ip-variables).
+Earlier versions used ports 17000 higher for courses opened without `--port`.
+Unsent comment drafts from then stay in the browser at the old address. To reach
+them, start Studio once with `--review --port` and the course's default Studio
+port (28000–28999) plus 17000.
 
 With `--review --port N`, the separate learner listener prefers `N + 1000`, so
 browser-local comment drafts survive a restart on the same browser origin. If
@@ -303,7 +307,8 @@ pages in manifest lesson order, including reserved utility filenames. Hidden pag
 and pages in unlisted lessons have `slug: null` because course export omits them.
 `identitySlug` retains the identity store's allocated page slug, which survives
 heading edits and changes only through an explicit identity slug rename. It is
-separate from the export filename. This field is an additive schema-1 extension;
+separate from the export filename. Two pages can share one `identitySlug` after a
+Git merge, or when a page is added again after its first version was discarded. This field is an additive schema-1 extension;
 consumers should tolerate added fields. Page selectors match current titles,
 export slugs, page numbers and identity slugs together, with no precedence.
 If these identify different pages, selection refuses without writes.
@@ -412,7 +417,7 @@ prints one schema-1 object. Success has `schema`, `ok: true`, `dryRun`, `operati
 follow the shared operation contract. Refusal has `schema`, `ok: false`, `code`
 and localized `message`; operational failures also have `details.reason`.
 The strict consumer schema is `apps/cli/src/shared/edit-cli-schema.ts`.
-Session transaction IDs, history IDs and executable inverse records are omitted.
+Transaction IDs and inverse records are omitted.
 Newly allocated identities can differ between dry runs.
 
 The exit-code table is owned by `editExitCodes` in `apps/cli/src/main/edit-cli.ts`
@@ -782,7 +787,34 @@ The input is a complete project directory with:
 - `course.yaml`, including the ordered lesson list;
 - every listed `.prax` lesson;
 - any local files referenced under `assets/`;
-- optional `praxity.json` export settings.
+- optional [`praxity.json` export settings](#export-settings).
+
+Export stops when `course.yaml` lists a lesson that isn't in the course folder, and names
+every missing lesson. Names must match exactly. When a file differs only by capital letters,
+by the way its accents are stored or by its folder, the message names that file. It doesn't
+look inside another course in a subfolder. Lesson files belong next to `course.yaml`, not in a
+folder, and their names end in `.prax`, in small letters. Studio refuses to open such a course with the
+same message. If a lesson goes missing while Studio is running, the preview shows the message
+the next time it is opened. `praxity inspect` still reads the other lessons and adds a `lesson-missing` warning for each missing one.
+
+HTML and SCORM export continues when a file that a lesson uses isn't in `assets/`, and adds an
+`asset-missing` warning for each one. It checks:
+
+- every local image, video and audio file, including hotspot images and corner images;
+- every link to `assets/`, whatever the file type, including links that start with `../assets/`;
+- links to a relative path outside `assets/` that end in one of these file types: `pdf`, `doc`,
+  `docx`, `xls`, `xlsx`, `ppt`, `pptx`, `odt`, `ods`, `odp`, `rtf`, `csv`, `mp3`, `mp4`, `wav`,
+  `ogg`, `webm`, `avi`, `mov`, `flac`, `zip`, `tar`, `gz`, `rar`, `7z`, `epub` or `mobi`.
+
+It doesn't check web addresses, data URLs, links to pages, other links that start with `../`,
+code samples or unused files. The path must match exactly, so `assets//guide.pdf` and
+`assets/./guide.pdf` give a warning even when `assets/guide.pdf` is there. A link may encode
+characters: `assets/my%20file.zip` finds `assets/my file.zip`.
+A missing narration recording, caption file, avatar, logo or PDF image still stops the export.
+
+HTML and SCORM export keeps a recording whose text or voice settings changed after it was made,
+or that needs review. It adds one `narration-outdated` warning per lesson with the number of those
+recordings. Run `praxity narration status` to list them.
 
 ## Course cast
 
@@ -804,16 +836,49 @@ without changing the key used by lessons. Define speakers in the course cast; lo
 Invalid sides warn and are ignored. Without a side, the first speaker in a dialogue uses start and other speakers use end.
 
 Course and lesson settings take precedence over an immediate parent
-`workspace.praxity.yaml`. Fixed defaults apply when neither defines a value.
-`praxity.json` can also set a pass mark, `export.passingScore`, as a fraction such as
-`0.8`. SCORM and xAPI exports then report passed or failed from the learner's score on
-required questions marked `scored: true`, once every one has been answered.
-`praxity.json` supplies the completion threshold when valid; otherwise the fixed
-threshold is `1`, so learners must visit every page, including the last page.
-Saved explicit thresholds keep their value. The command does not read Studio's
-global settings.
+`workspace.praxity.yaml`. Fixed defaults apply when neither defines a value. The
+command does not read Studio's global settings.
 
 The CLI resolves [identity sidecars](reference/content-identity.md) in `.praxity/identity/`. It does not add machine IDs to lesson source or course YAML. Preserve `.praxity` and narration.yaml with the project.
+
+## Export settings
+
+`praxity.json`, next to `course.yaml`, sets when a course is complete and when a learner
+passes. The file is optional, and so is every field in it. This file sets only a pass
+mark:
+
+```json
+{ "export": { "passingScore": 0.8 } }
+```
+
+| Field | Value | When left out |
+|---|---|---|
+| `export.passingScore` | Pass mark: a fraction above `0` through `1` | No pass mark. The course reports completion only |
+| `export.completionThreshold` | Share of pages a learner must visit: a fraction from `0` through `1` | `1`: every page, including the last |
+| `export.requireKnowledgeChecks` | `true` or `false`. With `true`, learners must also pass every required, automatically scored question | `false` |
+| `export.format` | `"scorm-1.2"`, `"scorm-2004"` or `"html"`. `praxity export` uses `--format` instead | `"scorm-1.2"` |
+| `version` | A whole number of `1` or more | `1` |
+
+With a pass mark, SCORM and xAPI exports report passed or failed from the learner's score
+on required questions marked `scored: true`, once every one has been answered. An HTML
+export shows the result to the learner. You can set the pass mark before you write the
+questions: Studio opens the course, and the export stops until the course has at least one
+such question.
+
+If `praxity.json` isn't valid JSON, or one of these fields has an unusable value, HTML and
+SCORM exports stop and Studio doesn't open the course. The message names each field and
+what to write. PDF exports don't read the file.
+
+A field that isn't in the table has no effect. HTML and SCORM exports still finish, with a
+warning that names the field and, when only its place or its capital letters are wrong, the
+name to use. There is no warning for `badge` and `cloud`, which earlier versions of Studio
+wrote.
+
+Earlier versions ignored the whole file, without a message, when it left out `version`,
+`export.format` or `export.completionThreshold`, or when one value was unusable. If your
+file was ignored, its settings apply the next time you export: the course can start to
+report passed or failed, and its completion rule can change. Packages you already exported
+don't change.
 
 ## Validate authored lessons
 
@@ -885,6 +950,12 @@ uses tab storage for the same course, learner and damaged attempt, including
 self-check drafts whose comparison remains unavailable. Completion and
 score reporting are suppressed until a readable launch.
 
+The success JSON has a `warnings` array when the author should check something. `asset-missing`
+and `narration-outdated` warnings are
+`{ "code", "severity": "warning", "file", "line", "message", "hint" }`, and their message and hint
+also go to stderr. `line` is present on `asset-missing` when Studio knows where the content
+that uses the file starts. Warnings don't change the exit status or `accessibility.status`.
+
 Human-readable failures, PDF diagnostics, override warnings, and SCORM 1.2 storage
 warnings go to stderr.
 Export emits no progress messages and sends no telemetry. `--help` and `--version`
@@ -903,15 +974,10 @@ Stable error codes are:
 
 Course practice admission failures include the source file, line, column and
 diagnostic code in the message. `--lang en|fr` selects the author advice language
-independently of the course language. The retained internal Studio export service accepts an optional
-`locale: "en" | "fr"` for the same advice, defaulting to English.
+independently of the course language.
 
-For write-distractors tracking or gating refusals, the internal Studio service returns error
-code `practice-no-tracking`; the CLI returns `export_failed`. Private-choice
-practice-only refusals retain `export_failed` in both hosts. The difference comes
-from the internal service's explicit mapping of `practice-no-tracking` to a structured export
-error; the other cases use the generic export failure handler. Their messages
-retain the admission diagnostic code and source location.
+Practice-only refusals, including write-distractors tracking or gating, return
+`export_failed`. Their messages retain the admission diagnostic code and source location.
 
 `write-distractors` exports as optional, device-private practice. Native PDF creates a prompt-only workbook; `--include-answer-sheet` adds the author answers and labelled options. Course logic, required/gated containers, assessment groups and unsupported settings remain refused.
 
@@ -994,7 +1060,12 @@ block starts in its lesson file, or `null` when it cannot be located. Nested blo
 appear inside their container's `data`. Narration from `narration.yaml` is merged
 into the page and block `data` it belongs to. `sha256` hashes the lesson source.
 Dialogue blocks have `type: "dialogue"` and resolved turns in `data.turns`, including `side` when set.
-`warnings` lists dialogue speaker resolution notices as `{ "blockId", "message" }`.
+`warnings` lists dialogue speaker resolution notices as `{ "blockId", "message" }`, and
+missing lessons as `{ "code": "lesson-missing", "severity", "file", "message", "hint" }`.
+Lesson titles, block settings and rules that need attention have `code`, `severity`, `file`,
+`message` and `hint`. For rules, `unknown-logic-name`
+means a rule names a block that isn't published or a jump finds no other page to open.
+`logic-block-other-page` means a condition reads a block on another page.
 
 Schema `praxity-inspect/0` is experimental. Block `data` mirrors the parsed grammar
 ([block reference](reference/blocks.json)) and may change between Studio versions.
@@ -1165,7 +1236,8 @@ assessments include `blankStyle`, a shared `wordBank`, and `blanks` with `answer
 Each answer rule declares `match: "literal"`
 or `"wildcard"`; a wildcard also retains its authored pattern after the leading `~`,
 including escapes for literal `*` or `?`. Typed comparisons normalize Unicode, case
-and whitespace; selectable choices compare literal values. These records use deterministic snapshot
+and whitespace, and treat curly and straight apostrophes and quotation marks as the
+same; selectable choices compare literal values. These records use deterministic snapshot
 refs. Answer values are evidence only and must not be added to visible prose.
 Matrix statements/scale points and open response types do not imply correctness.
 

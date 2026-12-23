@@ -4,7 +4,7 @@ import {
 	normalizeLineEndings,
 	type PronunciationConfig,
 } from "@praxity/grammar";
-import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import { parse as parseYaml } from "yaml";
 
 export interface CourseManifest {
 	title: string;
@@ -101,22 +101,6 @@ export function parseCourseManifest(yamlContent: string, locale = "en"): CourseM
 		...(Object.hasOwn(raw, "cast") ? { castRaw: raw.cast } : {}),
 		...(castWarnings.length ? { castWarnings } : {}),
 	};
-}
-
-export function serializeCourseManifest(manifest: CourseManifest): string {
-	const obj: Record<string, unknown> = { title: manifest.title };
-	if (manifest.description) obj.description = manifest.description;
-	if (manifest.locale) obj.locale = manifest.locale;
-	if (manifest.courseHomeUrl !== undefined) obj.courseHomeUrl = manifest.courseHomeUrl;
-	if (manifest.narrationEnabled !== undefined) obj.narrationEnabled = manifest.narrationEnabled;
-	if (manifest.moduleDeck !== undefined) obj.moduleDeck = manifest.moduleDeck;
-	if (manifest.theme) obj.theme = manifest.theme;
-	if (manifest.lessons.length > 0) obj.lessons = manifest.lessons;
-	if (Object.keys(manifest.design).length > 0) obj.design = manifest.design;
-	if (manifest.pronunciation) obj.pronunciation = manifest.pronunciation;
-	if (Object.hasOwn(manifest, "castRaw")) obj.cast = manifest.castRaw;
-	else if (manifest.cast && Object.keys(manifest.cast).length) obj.cast = manifest.cast;
-	return stringifyYaml(obj);
 }
 
 export function validateManifest(

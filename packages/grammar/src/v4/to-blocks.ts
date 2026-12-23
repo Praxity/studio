@@ -420,7 +420,7 @@ export function toBlocks(
 			...(proseChildren(node).length ? { description: proseChildren(node) } : {}),
 			feedback,
 			...(feedback.correct || feedback.incorrect ? { feedbackEnabled: true } : {}),
-			...(partText(node, "feedback") && !feedback.correct && !feedback.incorrect
+			...(partText(node, "feedback") === "never" && !feedback.correct && !feedback.incorrect
 				? { feedbackEnabled: false }
 				: {}),
 			gradingMode: assessmentGradingMode(s.scored),
@@ -552,45 +552,48 @@ export function toBlocks(
 				break;
 			case "hotspot": {
 				const image = node.children.find((child) => child.kind === "image");
+				const imageId = image ? id(image) : undefined;
+				const hotspots = node.children
+					.filter((child) => child.kind === "spot")
+					.map((spot) => {
+						const geometry = Object.fromEntries(
+							(spot.bodySettings ?? []).map((entry) => [
+								entry.name,
+								settingValue(entry.value.value, SPOT_SETTINGS[entry.name]?.type),
+							]),
+						);
+						const coords =
+							geometry.shape === "polygon"
+								? String(geometry.points)
+										.split(/[,\s]+/)
+										.filter(Boolean)
+										.map(Number)
+								: geometry.shape === "rect"
+									? [geometry.x, geometry.y, geometry.w, geometry.h]
+									: geometry.shape === "ellipse"
+										? [geometry.x, geometry.y, geometry.rx, geometry.ry]
+										: [geometry.x, geometry.y, 6];
+						return {
+							id: id(spot),
+							label: value(spot),
+							shape:
+								geometry.shape === "rect" || geometry.shape === "polygon"
+									? geometry.shape
+									: "ellipse",
+							coords,
+							isCorrect: geometry.correct === true,
+							indicator: { type: "number" },
+						};
+					});
 				response = {
 					type: "hotspot",
 					image: String(image?.source?.value ?? ""),
 					imageAlt: String(image?.alt?.value ?? ""),
-					imageId: image ? id(image) : undefined,
+					imageId,
 					mode: "select",
-					selectionMode: "single",
-					hotspots: node.children
-						.filter((child) => child.kind === "spot")
-						.map((spot) => {
-							const geometry = Object.fromEntries(
-								(spot.bodySettings ?? []).map((entry) => [
-									entry.name,
-									settingValue(entry.value.value, SPOT_SETTINGS[entry.name]?.type),
-								]),
-							);
-							const coords =
-								geometry.shape === "polygon"
-									? String(geometry.points)
-											.split(/[,\s]+/)
-											.filter(Boolean)
-											.map(Number)
-									: geometry.shape === "rect"
-										? [geometry.x, geometry.y, geometry.w, geometry.h]
-										: geometry.shape === "ellipse"
-											? [geometry.x, geometry.y, geometry.rx, geometry.ry]
-											: [geometry.x, geometry.y, 6];
-							return {
-								id: id(spot),
-								label: value(spot),
-								shape:
-									geometry.shape === "rect" || geometry.shape === "polygon"
-										? geometry.shape
-										: "ellipse",
-								coords,
-								isCorrect: geometry.correct === true,
-								indicator: { type: "number" },
-							};
-						}),
+					selectionMode:
+						hotspots.filter(({ isCorrect }) => isCorrect).length > 1 ? "multiple" : "single",
+					hotspots,
 				};
 				delete common.description;
 				if (proseChildren(node).some((child) => child.type !== "image"))

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Records existing behavior; no executable change.
+Accepted. Records existing behavior, except `escapeAttributeBrackets`, which was added later.
 
 ## Context
 
@@ -60,6 +60,11 @@ The course preview frame and sanitized learner HTML have different admission rul
   the one exception: the links-only mode keeps `<a href>` so authored downloads and references
   work, because HTML does not activate a label for clicks on a link inside it. It strips every
   other control and labelable element.
+
+- `escapeAttributeBrackets`: Tooltip, icon and math matching expects no raw `>` inside a tag, and
+  browser versions differ in whether `innerHTML` escapes it. Apply it to every HTML string this
+  module reads back from a parsed tree. Split attributes on the space `innerHTML` writes, not on
+  `\s`, because a `data-*` name can contain other Unicode spaces.
 
 ### `packages/shared-blocks/src/write-distractors-prompt.ts`
 

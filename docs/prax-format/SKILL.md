@@ -79,7 +79,7 @@ Each row links to a complete grammar-4 lesson. Media paths are placeholders; add
 | `self-check` | Compare a written answer with criteria and a model. | [self-check/en.prax](examples/self-check/en.prax) |
 | `rating` | Ask learners to select a value on a labelled scale. | [patterns/assessment-variants.prax](examples/patterns/assessment-variants.prax) |
 | `matrix` | Ask several questions that share one rating scale. | [patterns/matrix-likert.prax](examples/patterns/matrix-likert.prax) |
-| `hotspot` | Ask learners to select a region of an image. | [patterns/hotspot-regions.prax](examples/patterns/hotspot-regions.prax) |
+| `hotspot` | Ask learners to select one or more regions of an image. | [patterns/hotspot-regions.prax](examples/patterns/hotspot-regions.prax) |
 | `group` | Submit related assessment questions together. | [patterns/assessment-choice.prax](examples/patterns/assessment-choice.prax) |
 | `checklist` | Let learners check off tasks. | [full-featured.prax](examples/full-featured.prax) |
 | `signature` | Collect a drawn or typed acknowledgement. | [patterns/multicol-signature.prax](examples/patterns/multicol-signature.prax) |

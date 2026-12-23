@@ -141,6 +141,7 @@ export type RenderBlockHtmlStrings = Pick<
 	| "moveDown"
 	| "hotspotLabel"
 	| "hotspotSelectionPrompt"
+	| "hotspotMultipleSelectionPrompt"
 	| "typeYourAnswer"
 	| "questionLabel"
 	| "optionLabel"
@@ -211,6 +212,7 @@ export type RenderBlockHtmlStrings = Pick<
 	| "uploadComparisonImages"
 	| "copyCodeToClipboard"
 	| "codeRegion"
+	| "equationRegion"
 	| "copyLabel"
 >;
 
@@ -247,6 +249,7 @@ const DEFAULT_RENDER_STRINGS: RenderBlockHtmlStrings = {
 	moveDown: "Move {label} down",
 	hotspotLabel: "Hotspot {index}",
 	hotspotSelectionPrompt: getStrings("en").hotspotSelectionPrompt,
+	hotspotMultipleSelectionPrompt: getStrings("en").hotspotMultipleSelectionPrompt,
 	typeYourAnswer: "Type your answer...",
 	questionLabel: "Question",
 	optionLabel: "Option {index}",
@@ -319,6 +322,7 @@ const DEFAULT_RENDER_STRINGS: RenderBlockHtmlStrings = {
 	uploadComparisonImages: "Upload two images to compare",
 	copyCodeToClipboard: "Copy code to clipboard",
 	codeRegion: "Code",
+	equationRegion: "Equation",
 	copyLabel: "Copy",
 };
 
@@ -789,12 +793,12 @@ function renderCode(block: PraxityBlock, strings: RenderBlockHtmlStrings, readin
 	return `<div class="praxity-code-container"><div class="praxity-code-header">${title ? `<span class="praxity-code-title-text">${escapeHtml(title)}</span>` : ""}<span class="praxity-code-language-badge">${escapeHtml(displayLanguage)}</span>${reading ? "" : `<button type="button" class="praxity-code-copy-btn" data-code-copy aria-label="${escapeHtml(strings.copyCodeToClipboard)}">${escapeHtml(strings.copyLabel)}</button>`}</div><div class="praxity-code-body">${reading ? "" : '<div aria-live="polite" aria-atomic="true" class="praxity-sr-only" data-code-copy-status></div>'}${codeBody}</div></div>`;
 }
 
-function renderEquation(block: PraxityBlock): string {
+function renderEquation(block: PraxityBlock, strings: RenderBlockHtmlStrings): string {
 	const data = block.data as Record<string, unknown>;
 	const latex = typeof data.latex === "string" ? data.latex : "";
 	const html = renderMath(latex, true);
 	return html
-		? `<div class="praxity-math-block" data-math-latex="${escapeHtml(latex)}"><div>${html}</div></div>`
+		? `<div class="praxity-math-block" role="group" tabindex="0" aria-label="${escapeHtml(strings.equationRegion)}" data-math-latex="${escapeHtml(latex)}"><div>${html}</div></div>`
 		: "";
 }
 
@@ -842,6 +846,10 @@ function renderTable(
 		: ` aria-label="${escapeHtml(strings.dataTable)}"`;
 	const headerRow = data.highlightHeaderRow !== false;
 	const headerCol = data.highlightHeaderCol === true;
+	const isNumeric = (field: (string | number)[]) =>
+		/^[+\-−]?(?:\d+(?:[, \u00a0\u202f]\d{3})*(?:\.\d+)?|\d+(?:\.\d{3})*(?:,\d+)?)(?:%)?$/u.test(
+			htmlToPlainText(renderInlineField(data, field)).trim(),
+		);
 	const renderCells = (cells: string[], rowIndex?: number) =>
 		cells
 			.map((_cell, index) => {
@@ -852,14 +860,15 @@ function renderTable(
 				const alignment = data.columnAlignments?.[index];
 				const field = rowIndex === undefined ? ["headers", index] : ["rows", rowIndex, index];
 				const content = renderInlineField(data, field);
-				const numeric =
-					/^[+\-−]?(?:\d+(?:[, \u00a0\u202f]\d{3})*(?:\.\d+)?|\d+(?:\.\d{3})*(?:,\d+)?)(?:%)?$/u.test(
-						htmlToPlainText(content).trim(),
-					);
+				const numeric = isNumeric(field);
+				const headsNumbers =
+					isColumnHeader &&
+					rows.length > 0 &&
+					rows.every((_row, row) => isNumeric(["rows", row, index]));
 				const align =
 					alignment === "center" || alignment === "right" || alignment === "left"
 						? alignment
-						: numeric
+						: numeric || headsNumbers
 							? "end"
 							: "left";
 				return `<${tag}${scope}${numeric ? ' data-numeric="true"' : ""} style="text-align:${align}">${content}</${tag}>`;
@@ -1574,7 +1583,7 @@ function renderAssessment(
 		} else if (response.type === "hotspot") {
 			const image = sanitizeUrl(typeof response.image === "string" ? response.image : "");
 			const hotspots = Array.isArray(response.hotspots) ? response.hotspots : [];
-			controls = `<div role="group" class="praxity-hotspot-scroll" aria-label="${escapeHtml(interpolate(strings.hotspotSelectionPrompt, { total: hotspots.length }))}" tabindex="0"><div class="praxity-hotspot-image" style="position:relative;display:inline-block;max-width:100%">${image && image !== "#" ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(response.imageAlt ?? "")}" style="display:block;max-width:100%" />` : ""}${hotspots
+			controls = `<div role="group" class="praxity-hotspot-scroll" aria-label="${escapeHtml(interpolate(response.selectionMode === "multiple" ? strings.hotspotMultipleSelectionPrompt : strings.hotspotSelectionPrompt, { total: hotspots.length }))}" tabindex="0"><div class="praxity-hotspot-image" style="position:relative;display:inline-block;max-width:100%">${image && image !== "#" ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(response.imageAlt ?? "")}" style="display:block;max-width:100%" />` : ""}${hotspots
 				.map((spot, index) => {
 					const shape = spot.shape ?? "ellipse";
 					const geometry = hotspotGeometry(shape, spot.coords);
@@ -1713,7 +1722,7 @@ function renderAssessmentGroup(
 	const count = Array.isArray(data.memberBlockIds)
 		? data.memberBlockIds.filter((id) => typeof id === "string").length
 		: 0;
-	const title = renderInlineField(data, "groupName") || escapeHtml(strings.untitledGroup);
+	const title = renderInlineField(data, "groupName");
 	const headingLevel = normalizeHeadingLevel(
 		normalizeHeadingLevel(data._headingLevel, 2) +
 			Math.max(0, Math.trunc(Number(data.headingOffset ?? 0)) || 0),
@@ -1759,10 +1768,13 @@ function renderAssessmentGroup(
 			: "";
 
 	const heading = renderHeadingLabels(
-		`<h${headingLevel} id="${escapeHtml(titleId)}" class="praxity-assessment-group-title">${title}</h${headingLevel}>`,
+		title
+			? `<h${headingLevel} id="${escapeHtml(titleId)}" class="praxity-assessment-group-title">${title}</h${headingLevel}>`
+			: `<span id="${escapeHtml(titleId)}" class="praxity-assessment-group-title praxity-sr-only">${escapeHtml(strings.untitledGroup)}</span>`,
 		lessonHeading,
 	);
-	return `<div class="praxity-assessment-group-card" role="group" aria-labelledby="${escapeHtml(labelledBy)}" data-assessment-group-header="${escapeHtml(block.id)}"><div class="praxity-assessment-group-header-content">${heading}<div class="praxity-assessment-group-metadata">${showProgress ? `<span id="${escapeHtml(progressId)}" data-assessment-group-progress>${escapeHtml(progress)}</span>` : ""}${passingScore ? `<span id="${escapeHtml(passingScoreId)}">${escapeHtml(passingScore)}</span>` : ""}${points ? `<span id="${escapeHtml(pointsId)}">${escapeHtml(points)}</span>` : ""}</div></div>${picker}</div>`;
+	const empty = !title && !showProgress && !passingScore && !points && !picker;
+	return `<div class="praxity-assessment-group-card${empty ? " praxity-sr-only" : ""}" role="group" aria-labelledby="${escapeHtml(labelledBy)}" data-assessment-group-header="${escapeHtml(block.id)}"><div class="praxity-assessment-group-header-content">${heading}<div class="praxity-assessment-group-metadata">${showProgress ? `<span id="${escapeHtml(progressId)}" data-assessment-group-progress>${escapeHtml(progress)}</span>` : ""}${passingScore ? `<span id="${escapeHtml(passingScoreId)}">${escapeHtml(passingScore)}</span>` : ""}${points ? `<span id="${escapeHtml(pointsId)}">${escapeHtml(points)}</span>` : ""}</div></div>${picker}</div>`;
 }
 
 function renderChecklist(block: PraxityBlock, strings: RenderBlockHtmlStrings): string {
@@ -2142,7 +2154,7 @@ function renderSemanticContent(
 		case "code":
 			return renderCode(block, strings, reading);
 		case "equation":
-			return renderEquation(block);
+			return renderEquation(block, strings);
 		case "button":
 			return renderButton(block, strings, reading);
 		case "table":

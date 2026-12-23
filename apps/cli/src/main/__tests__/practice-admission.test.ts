@@ -15,15 +15,11 @@ import { exportProject } from "../export/export-project";
 import { resolveLessonSources } from "../lesson-source";
 import { OperationService } from "../operations/operation-service";
 import { canvasPracticeRefusalText } from "../studio/preview-diagnostics";
-import { PreviewScheduler } from "../studio/preview-scheduler";
-import {
-	createStudioProjectSession,
-	type StudioEvent,
-	type StudioSessionError,
-} from "../studio/project-session";
+import { createStudioProjectSession, type StudioSessionError } from "../studio/project-session";
 
 const mocks = vi.hoisted(() => ({
 	watcher: undefined as import("node:events").EventEmitter | undefined,
+	createCourseContext: vi.fn(),
 	compileCourse: vi.fn(),
 	deployCourse: vi.fn(),
 	host: vi.fn(),
@@ -43,11 +39,16 @@ vi.mock("@praxity/export-pipeline/bundle-viewer", async (original) => ({
 	...(await original<typeof import("@praxity/export-pipeline/bundle-viewer")>()),
 	assertViewerAssetsReady: vi.fn(),
 }));
-vi.mock("@praxity/export-pipeline", async (original) => ({
-	...(await original<typeof import("@praxity/export-pipeline")>()),
-	compileCourse: mocks.compileCourse,
-	deployCourse: mocks.deployCourse,
-}));
+vi.mock("@praxity/export-pipeline", async (original) => {
+	const actual = await original<typeof import("@praxity/export-pipeline")>();
+	return {
+		...actual,
+		createCourseContext: (...args: Parameters<typeof actual.createCourseContext>) =>
+			mocks.createCourseContext(...args) ?? actual.createCourseContext(...args),
+		compileCourse: mocks.compileCourse,
+		deployCourse: mocks.deployCourse,
+	};
+});
 
 const roots: string[] = [];
 let cliRoot: string;
@@ -140,7 +141,6 @@ function preview(projectDir: string) {
 		getExportAssetsDir: () => path.join(projectDir, "export-assets"),
 		getWorkspacePath: () => null,
 		getFallbackCompletionThreshold: () => 0.8,
-		stateStore: {} as never,
 		hostCourseArtifact: mocks.host,
 		inheritWorkspaceSettings: false,
 	});
@@ -174,8 +174,10 @@ async function prepareExportAdapter(root: string) {
 	await writeFile(path.join(root, "export-assets", "viewer.version.json"), '{"version":"test"}');
 	mocks.compileCourse.mockResolvedValue({
 		manifest: { courseId: "test", revision: "r", pages: [{ id: "page", slug: "page" }] },
+		missingAssets: [],
 		dispose: async () => {},
 	});
+	mocks.host.mockResolvedValue({ entryUrl: "http://localhost/course", release: async () => {} });
 	mocks.deployCourse.mockResolvedValue({
 		zip: Buffer.from("published"),
 		pageCount: 1,
@@ -185,81 +187,51 @@ async function prepareExportAdapter(root: string) {
 	});
 }
 
+async function expectCanvasBuild(
+	session: Awaited<ReturnType<typeof createStudioProjectSession>>,
+	attempts: string,
+) {
+	const built = session.invoke("canvasPreviewBuild", {});
+	if (attempts === "2") {
+		await built;
+		expect(mocks.compileCourse).toHaveBeenCalled();
+	} else {
+		await expect(built).rejects.toMatchObject({
+			code: "choice-invalid-attempts",
+			diagnostics: [expect.objectContaining(attemptsDiagnostic)],
+		});
+		expect(mocks.compileCourse).not.toHaveBeenCalled();
+	}
+}
+
 it.each(["2.5", "'2'", "2"])(
-	"startup opens choice attempts=%s and fences only invalid input",
+	"startup opens choice attempts=%s and the canvas refuses only invalid input",
 	async (attempts) => {
 		const root = await fixture();
 		await writeFile(path.join(root, "lesson.prax"), attemptsSource(attempts));
-		const session = await createStudioProjectSession(root, "test");
+		await prepareExportAdapter(root);
+		const session = await createStudioProjectSession(root, preview(root));
 		sessions.push(session);
-		const events: StudioEvent[] = [];
-		session.subscribe((event) => events.push(event));
-		expect(await session.invoke("editorSnapshot", {})).toBeDefined();
-		if (attempts === "2")
-			expect(events.filter((event) => event.type === "compileFailed")).toEqual([]);
-		else {
-			expect(events).toContainEqual(
-				expect.objectContaining({
-					type: "compileFailed",
-					seq: 0,
-					diagnostics: [expect.objectContaining(attemptsDiagnostic)],
-				}),
-			);
-			expect(events.some((event) => event.type === "pageCompiled")).toBe(false);
-		}
+		await expectCanvasBuild(session, attempts);
 	},
 );
 
 it.each(["2.5", "'2'", "2"])(
-	"outside choice attempts=%s refreshes or retains the last good preview",
+	"outside choice attempts=%s reaches the next canvas build and a repair recovers it",
 	async (attempts) => {
 		const root = await fixture(attemptsSource("0"));
-		const session = await createStudioProjectSession(root, "test");
+		await prepareExportAdapter(root);
+		const session = await createStudioProjectSession(root, preview(root));
 		sessions.push(session);
-		const events: StudioEvent[] = [];
-		session.subscribe((event) => events.push(event));
-		await session.invoke("previewSelectPage", {});
-		await vi.waitFor(() =>
-			expect(events.some((event) => event.type === "pageCompiled")).toBe(true),
-		);
-		events.length = 0;
+		await session.invoke("canvasPreviewBuild", {});
+		mocks.compileCourse.mockClear();
 		await writeFile(path.join(root, "lesson.prax"), attemptsSource(attempts));
 		mocks.watcher?.emit("all", "change", path.join(root, "lesson.prax"));
-		if (attempts === "2") {
-			await vi.waitFor(() =>
-				expect(events).toContainEqual(
-					expect.objectContaining({
-						type: "pageCompiled",
-						patch: expect.objectContaining({ seq: 1 }),
-					}),
-				),
-			);
-			expect(events.filter((event) => event.type === "compileFailed")).toEqual([]);
-		} else {
-			await vi.waitFor(() =>
-				expect(events).toContainEqual(
-					expect.objectContaining({
-						type: "compileFailed",
-						diagnostics: [expect.objectContaining(attemptsDiagnostic)],
-					}),
-				),
-			);
-			expect(events.some((event) => event.type === "pageCompiled")).toBe(false);
-			expect(await session.invoke("previewStats", {})).toMatchObject({ contextSeq: 0 });
-			await writeFile(path.join(root, "lesson.prax"), attemptsSource("2"));
-			mocks.watcher?.emit("all", "change", path.join(root, "lesson.prax"));
-			await vi.waitFor(() =>
-				expect(events).toContainEqual(
-					expect.objectContaining({
-						type: "pageCompiled",
-						patch: expect.objectContaining({ seq: 2 }),
-					}),
-				),
-			);
-			const replay: StudioEvent[] = [];
-			session.subscribe((event) => replay.push(event));
-			expect(replay.filter((event) => event.type === "compileFailed")).toEqual([]);
-		}
+		await expectCanvasBuild(session, attempts);
+		if (attempts === "2") return;
+		await writeFile(path.join(root, "lesson.prax"), attemptsSource("2"));
+		mocks.watcher?.emit("all", "change", path.join(root, "lesson.prax"));
+		await expectCanvasBuild(session, "2");
 	},
 );
 
@@ -367,94 +339,24 @@ it.each([21, 22] as const)(
 				diagnostics: expect.arrayContaining([expect.objectContaining(diagnostic(line))]),
 			});
 		}
-		await expect(preview(root).build()).rejects.toMatchObject({
+		await expect(preview(root).buildCanvas()).rejects.toMatchObject({
 			code: "practice-no-tracking",
 			diagnostics: [expect.objectContaining(diagnostic(line))],
 		});
-		const session = await createStudioProjectSession(root, "test");
+		const session = await createStudioProjectSession(root, preview(root));
 		sessions.push(session);
-		const events: StudioEvent[] = [];
-		session.subscribe((event) => events.push(event));
-		expect(events).toContainEqual(
-			expect.objectContaining({
-				type: "compileFailed",
-				seq: 0,
-				diagnostics: [expect.objectContaining(diagnostic(line))],
-			}),
-		);
-		expect(events.some((event) => event.type === "pageCompiled")).toBe(false);
-		expect(await session.invoke("editorSnapshot", {})).toBeDefined();
-		expect(JSON.stringify(events)).not.toMatch(/HIDDEN/);
+		await expect(session.invoke("canvasPreviewBuild", {})).rejects.toMatchObject({
+			status: 422,
+			code: "practice_refused",
+			message: expect.not.stringMatching(/HIDDEN/),
+			details: {
+				diagnostics: [{ code: "practice-no-tracking", file: "lesson.prax", line, column: 1 }],
+			},
+		});
 		expect(mocks.compileCourse).not.toHaveBeenCalled();
 		expect(mocks.host).not.toHaveBeenCalled();
 	},
 );
-
-it.each([21, 22] as const)(
-	"emits structured compileFailed diagnostics for an outside %s:1 violation",
-	async (line) => {
-		const root = await fixture();
-		const session = await createStudioProjectSession(root, "test");
-		sessions.push(session);
-		const events: StudioEvent[] = [];
-		session.subscribe((event) => events.push(event));
-		const source = fixtureSource(line);
-		await writeFile(path.join(root, "lesson.prax"), source);
-		mocks.watcher?.emit("all", "change", path.join(root, "lesson.prax"));
-		await vi.waitFor(() =>
-			expect(events).toContainEqual(
-				expect.objectContaining({
-					type: "compileFailed",
-					diagnostics: [
-						expect.objectContaining({
-							...diagnostic(line),
-							span: {
-								start: source.indexOf(line === 21 ? "if:" : "then:"),
-								end: expect.any(Number),
-							},
-						}),
-					],
-				}),
-			),
-		);
-		const serialized = JSON.stringify(events.filter((event) => event.type === "compileFailed"));
-		expect(serialized).not.toMatch(/HIDDEN|selectedOption/);
-		expect(await session.invoke("previewStats", {})).toMatchObject({ contextSeq: 0 });
-	},
-);
-
-it("emits the practice-only code with source coordinates from the backend", async () => {
-	const root = await fixture();
-	const session = await createStudioProjectSession(root, "test");
-	sessions.push(session);
-	const events: StudioEvent[] = [];
-	session.subscribe((event) => events.push(event));
-	await writeFile(
-		path.join(root, "lesson.prax"),
-		`# Page\n${choice.replace("private name", "private required name")}`,
-	);
-	mocks.watcher?.emit("all", "change", path.join(root, "lesson.prax"));
-	await vi.waitFor(() =>
-		expect(events).toContainEqual(
-			expect.objectContaining({
-				type: "compileFailed",
-				diagnostics: [
-					expect.objectContaining({
-						code: "private-choice-practice-only",
-						file: "lesson.prax",
-						line: 2,
-						column: 1,
-						span: { start: 7, end: expect.any(Number) },
-						messageRef: {
-							key: "grammar.v4.private-choice-practice-only",
-							args: { line: 2, column: 1 },
-						},
-					}),
-				],
-			}),
-		),
-	);
-});
 
 it("canvas builds refuse both practice codes with content-free source locations", async () => {
 	const root = await fixture();
@@ -462,7 +364,7 @@ it("canvas builds refuse both practice codes with content-free source locations"
 		path.join(root, "lesson.prax"),
 		fixtureSource(21).replace("private name", "private required name"),
 	);
-	const session = await createStudioProjectSession(root, "test", preview(root));
+	const session = await createStudioProjectSession(root, preview(root));
 	sessions.push(session);
 	const failure = (await session
 		.invoke("canvasPreviewBuild", {})
@@ -503,7 +405,7 @@ it.each([
 		const manifest = (locale: string) =>
 			`title: Admission\nlocale: ${locale}\nlessons:\n  - lesson.prax\n`;
 		await writeFile(path.join(root, "course.yaml"), manifest(initial));
-		const session = await createStudioProjectSession(root, "test", preview(root));
+		const session = await createStudioProjectSession(root, preview(root));
 		sessions.push(session);
 		await writeFile(path.join(root, "course.yaml"), manifest(current));
 		await writeFile(
@@ -524,7 +426,7 @@ it("compiled-only canvas refusals keep the code without inventing a location", a
 	mocks.compileCourse.mockRejectedValue(
 		new PracticeAdmissionError("practice-no-tracking", "HIDDEN-ID", "pages[0].blocks[1]"),
 	);
-	const session = await createStudioProjectSession(root, "test", preview(root));
+	const session = await createStudioProjectSession(root, preview(root));
 	sessions.push(session);
 	const failure = (await session
 		.invoke("canvasPreviewBuild", {})
@@ -576,20 +478,19 @@ it("practice-only violations block export and full preview; startup opens fenced
 	};
 	for (const format of ["html", "scorm-1.2", "scorm-2004", "xapi", "pdf"] as const)
 		await expect(exportProject({ ...options(root), format })).rejects.toMatchObject(expected);
-	await expect(preview(root).build()).rejects.toMatchObject(expected);
-	const session = await createStudioProjectSession(root, "test");
+	await expect(preview(root).buildCanvas()).rejects.toMatchObject(expected);
+	const session = await createStudioProjectSession(root, preview(root));
 	sessions.push(session);
-	const events: StudioEvent[] = [];
-	session.subscribe((event) => events.push(event));
-	expect(events).toContainEqual(
-		expect.objectContaining({
-			type: "compileFailed",
-			seq: 0,
-			diagnostics: expected.diagnostics,
-		}),
-	);
-	expect(JSON.stringify(events)).not.toMatch(/HIDDEN/);
-	expect(await session.invoke("editorSnapshot", {})).toBeDefined();
+	await expect(session.invoke("canvasPreviewBuild", {})).rejects.toMatchObject({
+		status: 422,
+		code: "practice_refused",
+		message: expect.not.stringMatching(/HIDDEN/),
+		details: {
+			diagnostics: [
+				{ code: "private-choice-practice-only", file: "lesson.prax", line: 2, column: 1 },
+			],
+		},
+	});
 	expect(mocks.compileCourse).not.toHaveBeenCalled();
 });
 
@@ -643,6 +544,7 @@ it("existing duplicate-logic-name stays non-blocking for export, full preview an
 	const dispose = vi.fn();
 	mocks.compileCourse.mockResolvedValue({
 		manifest: { courseId: "test", revision: "r", pages: [{ id: "page", slug: "page" }] },
+		missingAssets: [],
 		dispose,
 	});
 	mocks.deployCourse.mockResolvedValue({
@@ -655,45 +557,16 @@ it("existing duplicate-logic-name stays non-blocking for export, full preview an
 	const result = await exportProject({ ...options(root), format: "html" });
 	expect(result.zip.toString()).toBe("published");
 	expect(mocks.compileCourse).toHaveBeenCalledOnce();
-	const session = await createStudioProjectSession(root, "test");
+	const session = await createStudioProjectSession(root);
 	sessions.push(session);
 	mocks.host.mockResolvedValue({ entryUrl: "http://localhost/course", release: async () => {} });
 	const service = preview(root);
-	const built = await service.build();
+	const built = await service.buildCanvas();
 	expect(built.entryUrl).toBe("http://localhost/course");
-	await service.release(built.leaseId);
+	await service.dispose();
 	expect(mocks.compileCourse).toHaveBeenCalledTimes(2);
 	expect(mocks.host).toHaveBeenCalledOnce();
 });
-
-it.each(["outside change"] as const)(
-	"compiled %s failures keep localization metadata",
-	async (site) => {
-		const root = await fixture();
-		const session = await createStudioProjectSession(root, "test");
-		sessions.push(session);
-		const error = new PracticeAdmissionError("practice-no-tracking", "node", "data.actions", "fr");
-		const events: StudioEvent[] = [];
-		session.subscribe((event) => events.push(event));
-		vi.spyOn(PreviewScheduler.prototype, "refresh").mockRejectedValue(error);
-		await writeFile(path.join(root, "lesson.prax"), `${publicSource}\nChanged.\n`);
-		mocks.watcher?.emit("all", "change", path.join(root, "lesson.prax"));
-		await vi.waitFor(() =>
-			expect(events).toContainEqual(
-				expect.objectContaining({
-					type: "compileFailed",
-					diagnostics: [
-						expect.objectContaining({
-							code: "practice-no-tracking",
-							message: error.message,
-							messageRef: { key: "grammar.v4.practice-no-tracking", args: {} },
-						}),
-					],
-				}),
-			),
-		);
-	},
-);
 
 it("startup fences cross-lesson violations and resumes preview after a repair", async () => {
 	const root = await fixture(`${publicSource}${choice}`);
@@ -705,73 +578,45 @@ it("startup fences cross-lesson violations and resumes preview after a repair", 
 		path.join(root, "course.yaml"),
 		"title: Admission\nlessons:\n  - lesson.prax\n  - reader.prax\n",
 	);
-	const session = await createStudioProjectSession(root, "test");
+	await prepareExportAdapter(root);
+	mocks.compileCourse.mockResolvedValue({
+		manifest: { courseId: "test", revision: "r", pages: [{ id: "page", slug: "page" }] },
+		dispose: vi.fn(),
+	});
+	mocks.host.mockResolvedValue({ entryUrl: "http://localhost/course", release: async () => {} });
+	const session = await createStudioProjectSession(root, preview(root));
 	sessions.push(session);
-	const events: StudioEvent[] = [];
-	session.subscribe((event) => events.push(event));
-	expect(events).toContainEqual(
-		expect.objectContaining({
-			type: "compileFailed",
-			seq: 0,
-			diagnostics: [
-				expect.objectContaining({
-					code: "practice-no-tracking",
-					file: "reader.prax",
-					line: 3,
-					column: 1,
-				}),
-			],
-		}),
-	);
-	expect(events.some((event) => event.type === "pageCompiled")).toBe(false);
+	await expect(session.invoke("canvasPreviewBuild", {})).rejects.toMatchObject({
+		status: 422,
+		code: "practice_refused",
+		details: {
+			diagnostics: [{ code: "practice-no-tracking", file: "reader.prax", line: 3, column: 1 }],
+		},
+	});
+	expect(mocks.compileCourse).not.toHaveBeenCalled();
 	await writeFile(path.join(root, "lesson.prax"), publicSource);
 	await writeFile(path.join(root, "reader.prax"), "# Reader\nRepaired.\n");
 	mocks.watcher?.emit("all", "change", path.join(root, "reader.prax"));
-	await vi.waitFor(() =>
-		expect(events).toContainEqual(
-			expect.objectContaining({ type: "pageCompiled", patch: expect.objectContaining({ seq: 1 }) }),
-		),
-	);
-	const reconnected: StudioEvent[] = [];
-	session.subscribe((event) => reconnected.push(event));
-	expect(reconnected.filter((event) => event.type === "compileFailed")).toEqual([]);
+	expect(await session.invoke("canvasPreviewBuild", {})).toMatchObject({
+		entryUrl: "http://localhost/course",
+	});
 });
 
-it("compiled-only startup refusals open fenced and retain localization metadata", async () => {
+it("compiled-only startup refusals open the session with every lesson fenced", async () => {
 	const root = await fixture();
-	const error = new PracticeAdmissionError(
-		"private-choice-practice-only",
-		"node",
-		"moduleDeck.gates.node",
-		"fr",
+	mocks.createCourseContext.mockRejectedValueOnce(
+		new PracticeAdmissionError(
+			"private-choice-practice-only",
+			"node",
+			"moduleDeck.gates.node",
+			"fr",
+		),
 	);
-	const create = vi.spyOn(PreviewScheduler, "create").mockRejectedValueOnce(error);
-	const session = await createStudioProjectSession(root, "test");
-	sessions.push(session);
-	const events: StudioEvent[] = [];
-	session.subscribe((event) => events.push(event));
-	expect(create).toHaveBeenCalledTimes(2);
-	expect(events).toContainEqual(
-		expect.objectContaining({
-			type: "compileFailed",
-			seq: 0,
-			diagnostics: [
-				{
-					code: "private-choice-practice-only",
-					message: error.message,
-					messageRef: { key: "grammar.v4.private-choice-practice-only", args: {} },
-				},
-			],
-		}),
-	);
-	expect(events.some((event) => event.type === "pageCompiled")).toBe(false);
-	expect(await session.invoke("editorSnapshot", {})).toBeDefined();
-	const identity = await resolveLessonSources(root);
-	await expect(
-		session.invoke("previewSelectPage", {
-			pageId: identity.lessons.get("lesson.prax")?.pages[0].id,
-		}),
-	).rejects.toThrow("Unknown preview page");
+	sessions.push(await createStudioProjectSession(root));
+	const inputs = mocks.createCourseContext.mock.calls.map(([input]) => JSON.stringify(input));
+	expect(inputs).toHaveLength(2);
+	expect(inputs[0]).toContain("publicText");
+	expect(inputs[1]).not.toContain("publicText");
 });
 
 async function textEdit(root: string, text: string, type = "text") {
@@ -808,31 +653,27 @@ async function textEdit(root: string, text: string, type = "text") {
 
 it("an editor commit repairs a logic refusal and publishes the retained private choice", async () => {
 	const root = await fixture(fixtureSource(21));
-	const session = await createStudioProjectSession(root, "test");
+	await prepareExportAdapter(root);
+	mocks.compileCourse.mockResolvedValue({
+		manifest: { courseId: "test", revision: "r", pages: [{ id: "page", slug: "page" }] },
+		dispose: vi.fn(),
+	});
+	mocks.host.mockResolvedValue({ entryUrl: "http://localhost/course", release: async () => {} });
+	const session = await createStudioProjectSession(root, preview(root));
 	sessions.push(session);
-	const events: StudioEvent[] = [];
-	session.subscribe((event) => events.push(event));
-	expect(events).toContainEqual(
-		expect.objectContaining({
-			type: "compileFailed",
-			diagnostics: [expect.objectContaining(diagnostic(21))],
-		}),
-	);
+	await expect(session.invoke("canvasPreviewBuild", {})).rejects.toMatchObject({
+		code: "practice_refused",
+		details: {
+			diagnostics: [{ code: "practice-no-tracking", file: "lesson.prax", line: 21, column: 1 }],
+		},
+	});
 	const operation = await textEdit(root, "::: text\nRepaired.\n", "logic");
 	expect(await new OperationService(root).apply(operation)).toMatchObject({ ok: true });
 	mocks.watcher?.emit("all", "change", path.join(root, "lesson.prax"));
-	await vi.waitFor(async () =>
-		expect(await session.invoke("previewStats", {})).toMatchObject({ contextSeq: 1 }),
-	);
-	const replay: StudioEvent[] = [];
-	session.subscribe((event) => replay.push(event));
-	expect(replay.filter((event) => event.type === "compileFailed")).toEqual([]);
+	expect(await session.invoke("canvasPreviewBuild", {})).toMatchObject({
+		entryUrl: "http://localhost/course",
+	});
 	expect(await readFile(path.join(root, "lesson.prax"), "utf8")).toContain(choice);
 	const remaining = (await resolveLessonSources(root)).lessons.get("lesson.prax");
 	expect(remaining?.errors).toEqual([]);
-	await vi.waitFor(() =>
-		expect(events).toContainEqual(
-			expect.objectContaining({ type: "pageCompiled", patch: expect.objectContaining({ seq: 1 }) }),
-		),
-	);
 });

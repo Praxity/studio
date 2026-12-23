@@ -9,7 +9,7 @@ lang: en
 
 ## Compare monthly totals
 
-::: stats {columns=2 size=large}
+::: stats {columns=2}
 | 6 | checks completed in March |
 | 8 | checks completed in April |
 :::

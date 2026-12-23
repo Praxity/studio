@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
+import { canvasTextFields } from "../../test-utils/canvas-text-fields";
 import {
 	identityRetirements,
 	identitySourceError,
@@ -62,7 +63,7 @@ async function fixture(
 	await writeFile(join(projectDir, "first.prax"), before);
 	await initializeCourseIdentity(projectDir, ["first.prax"]);
 	await writeFile(join(projectDir, "first.prax"), after);
-	return { projectDir, appVersion: "test" };
+	return { projectDir };
 }
 
 async function bytes(root: string, prefix = ""): Promise<Record<string, string>> {
@@ -80,7 +81,7 @@ it.each(cases)(
 	async (_name, before, after) => {
 		const { projectDir } = await fixture(before, after);
 		const original = await bytes(projectDir);
-		const session = await createStudioProjectSession(projectDir, "test");
+		const session = await createStudioProjectSession(projectDir);
 		sessions.push(session);
 		expect(await bytes(projectDir)).toEqual(original);
 		const retirements = await withProjectFileTransaction(
@@ -93,9 +94,6 @@ it.each(cases)(
 		expect(retirements.every((node) => node.file === "first.prax" && node.line === null)).toBe(
 			true,
 		);
-		expect((await session.readSnapshot()).project.grammar).toBe(after);
-		expect(await bytes(projectDir)).toEqual(original);
-
 		expect(await bytes(projectDir)).toEqual(original);
 		await session.close();
 		sessions.splice(sessions.indexOf(session), 1);
@@ -112,7 +110,7 @@ it.each([
 		Object.entries(snapshot.nodes),
 	);
 	const original = await bytes(projectDir);
-	const session = await createStudioProjectSession(projectDir, "test");
+	const session = await createStudioProjectSession(projectDir);
 	sessions.push(session);
 	expect(
 		await withProjectFileTransaction(
@@ -133,7 +131,7 @@ it.each([
 	const stable = await bytes(projectDir);
 	await session.close();
 	sessions.pop();
-	const reopened = await createStudioProjectSession(projectDir, "test");
+	const reopened = await createStudioProjectSession(projectDir);
 	sessions.push(reopened);
 	expect(
 		await withProjectFileTransaction(
@@ -176,9 +174,8 @@ it("validates malformed frontmatter before confirmation and opens it without per
 	const malformed = "---\ntitle: Broken\n\n# Changed\n";
 	const { projectDir } = await fixture(paragraph, malformed);
 	const before = await bytes(projectDir);
-	const session = await createStudioProjectSession(projectDir, "test");
+	const session = await createStudioProjectSession(projectDir);
 	sessions.push(session);
-	expect((await session.readSnapshot()).project.grammar).toBe(malformed);
 	const retirements = await withProjectFileTransaction(
 		projectDir,
 		async () => identityWriteRetirements(await resolveLessonSourcesForWrite(projectDir)),
@@ -269,13 +266,7 @@ it.each([
 				),
 			);
 		const before = await authored();
-		const session = await createStudioProjectSession(
-			projectDir,
-			"test",
-			undefined,
-			undefined,
-			locale as "en" | "fr",
-		);
+		const session = await createStudioProjectSession(projectDir, undefined, locale as "en" | "fr");
 		sessions.push(session);
 		const { retirements, problem } = await withProjectFileTransaction(
 			projectDir,
@@ -397,40 +388,15 @@ it("admits Read and a retained service edit to a valid lesson while another stay
 	const html = await document.text();
 	expect(html).toContain("Heading");
 	expect(await bytes(join(projectDir, ".praxity/identity"))).toEqual(original);
-	const session = await createStudioProjectSession(projectDir, "test");
+	const session = await createStudioProjectSession(projectDir);
 	sessions.push(session);
-	const firstHead = (await loadIdentityStore(projectDir)).heads.find(
-		(head) => head.path === "first.prax",
-	);
-	if (!firstHead) throw new Error("Missing valid lesson identity");
-	const firstSnapshot = JSON.parse(
-		await readFile(
-			join(projectDir, ".praxity/identity/snapshots", `${firstHead.head}.json`),
-			"utf8",
-		),
-	);
 	const service = new OperationService(projectDir);
-	const rpc = async (method: string, args: unknown) => {
-		const result =
-			method === "canvasTextSnapshot"
-				? await service.canvasTextSnapshot({
-						file: "first.prax",
-						lessonId: firstSnapshot.lessonId,
-						pageId: "first",
-						pageIndex: 0,
-					})
-				: await service.canvasTextApply(args);
-		return { status: 200, json: async () => ({ ok: true, result }) };
-	};
-	const snapshotResponse = await rpc("canvasTextSnapshot", {});
-	expect(snapshotResponse.status).toBe(200);
-	const snapshot = (await snapshotResponse.json()).result as {
-		fields: { file: string; nodeId: string; field: string; text: string; baseRevision: string }[];
-	};
-	expect(snapshot.fields.every((field) => field.file === "first.prax")).toBe(true);
-	const heading = snapshot.fields.find((field) => field.text === "Heading");
+	const fields = (await canvasTextFields(projectDir)).filter(
+		(field) => field.file === "first.prax",
+	);
+	const heading = fields.find((field) => field.text === "Heading");
 	if (!heading) throw new Error("Missing valid heading fixture binding");
-	const saved = await rpc("canvasTextApply", {
+	const saved = await service.canvasTextApply({
 		transactionId: randomUUID(),
 		operation: "setText",
 		file: heading.file,
@@ -440,8 +406,7 @@ it("admits Read and a retained service edit to a valid lesson while another stay
 		expectedText: heading.text,
 		text: "Saved heading",
 	});
-	expect(saved.status).toBe(200);
-	expect(await saved.json()).toMatchObject({ ok: true, result: { ok: true } });
+	expect(saved).toMatchObject({ ok: true });
 	expect(await readFile(join(projectDir, "first.prax"), "utf8")).toBe(
 		first.replace("## Heading", "## Saved heading"),
 	);
