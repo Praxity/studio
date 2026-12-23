@@ -60,6 +60,8 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
 - The last learner to open a `runtime` page is recorded in the browser, and a page opened for someone else loads again when it sees a different name. The server's refusal alone isn't enough. It can be lost when the page closes or goes offline, which would leave the second person's answer waiting under the first one's name, and written answers never reach the server to be refused. Governed code: `packages/export-pipeline/template/src/hosts/page-learner.ts`, `followPageLearner`.
 
+- Browsers refill a page's fields when someone presses Back, even when the server sent a new page for a different learner. Chromium skips a field with `autocomplete="off"`. WebKit ignores that on a `textarea` and looks at its form, so a `textarea` without a form joins a hidden one. Firefox keeps nothing for a page served `no-store`. Governed code: `packages/export-pipeline/template/src/hosts/page-learner.ts`, `keepInputsOutOfHistory`.
+
 - The sign-in notices are native modal dialogs. Each page layout stacks its own bars and panels, and only the browser's top layer is above all of them. Governed code: `packages/export-pipeline/template/src/hosts/runtime-answers.ts`, `signInNotice`.
 
 - An answer is stored before it is first sent, because a page can close before any reply. Each has its own storage key, so two tabs can't overwrite each other's answers, and its own ID, so the server can ignore a second copy. Governed code: `packages/export-pipeline/template/src/hosts/runtime-answers.ts`, `sendRuntimeAnswers`.

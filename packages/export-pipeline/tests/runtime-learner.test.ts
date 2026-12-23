@@ -52,6 +52,8 @@ async function visit(learner?: string) {
 				}),
 			),
 		fetch,
+		show: () => window.dispatchEvent(new window.Event("pageshow")),
+		body: window.document.body,
 	};
 }
 afterEach(() => {
@@ -69,6 +71,17 @@ it("keeps each learner's saved work apart on a shared computer", async () => {
 	const again = await visit("robin");
 	expect(again.saved()).toEqual(["Robin's answer", "Robin's answer", ["practice"]]);
 	expect(robin.fetch).not.toHaveBeenCalled();
+});
+
+it("closes a page left open once someone else opens the course", async () => {
+	const robin = await visit("robin");
+	robin.show();
+	expect(robin.body.inert).toBeFalsy();
+	await visit("alex");
+	robin.answer();
+	expect(robin.fetch).not.toHaveBeenCalled();
+	robin.show();
+	expect(robin.body.inert).toBe(true);
 });
 
 it("works without a server that names the learner, and sends nothing", async () => {

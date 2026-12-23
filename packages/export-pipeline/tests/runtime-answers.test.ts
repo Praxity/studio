@@ -336,8 +336,39 @@ it.each(["storage", "pageshow", "visibilitychange"])(
 		openPage("alex");
 		await page.fire(name, target);
 		expect(page.reloads()).toBe(1);
+		expect(page.document.body.inert).toBe(true);
+		expect(page.document.documentElement.style.visibility).toBe("hidden");
 	},
 );
+
+it("doesn't open its own page again and again when the browser can't record its learner", async () => {
+	openPage("robin");
+	const setItem = vi.spyOn(Object.getPrototypeOf(storage), "setItem").mockImplementation(() => {
+		throw new DOMException("Full", "QuotaExceededError");
+	});
+	const page = openPage("alex");
+	await page.fire("pageshow");
+	expect(page.reloads()).toBe(0);
+	await page.answer();
+	setItem.mockRestore();
+	expect(questions()).toEqual([["alex", "question"]]);
+});
+
+it("keeps what a learner typed out of the browser's history, which refills a page after Back", async () => {
+	const { document } = openPage();
+	const main = document.querySelector("main") as HTMLElement;
+	main.innerHTML = '<textarea></textarea><input type="radio"><form><textarea></textarea></form>';
+	await settle();
+	const controls = [...main.querySelectorAll<HTMLTextAreaElement>("textarea,input")];
+	expect(controls.map((control) => control.getAttribute("autocomplete"))).toEqual([
+		"off",
+		"off",
+		"off",
+	]);
+	expect(
+		[controls[0], controls[2]].map((control) => control.form?.getAttribute("autocomplete")),
+	).toEqual(["off", "off"]);
+});
 
 it("ignores a stored answer it can't read", async () => {
 	storage.setItem("praxity-answer:robin:broken", "{");
