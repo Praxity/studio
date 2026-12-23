@@ -196,6 +196,15 @@ function plainText(html: string): string {
 	return (root.textContent ?? "").replace(/[ \t\r\n\f]+/g, " ").trim();
 }
 
+const TAG_WITH_ATTRIBUTES_RE = /<[a-z][^ >]*(?: [^ =>]+="[^"]*")+/giu;
+
+function escapeAttributeBrackets(html: string): string {
+	return html.replace(
+		TAG_WITH_ATTRIBUTES_RE,
+		(tag) => `<${tag.slice(1).replaceAll("<", "&lt;").replaceAll(">", "&gt;")}`,
+	);
+}
+
 const TOOLTIP_TRIGGER_RE =
 	/<([a-z][\w-]*)([^>]*\bdata-tooltip-content="([^"]*)"[^>]*)>([\s\S]*?)<\/\1>/giu;
 
@@ -227,12 +236,16 @@ function sanitizedHtml(
 	html: string,
 	options?: { renderInlineIcons?: boolean; interactive?: boolean | "links" },
 ): string {
-	const sanitized = DOMPurify.sanitize(preserveInlineIconSvg(html), HTML_POLICY);
+	const sanitized = escapeAttributeBrackets(
+		DOMPurify.sanitize(preserveInlineIconSvg(html), HTML_POLICY),
+	);
 	let withTooltipFallbacks = addTooltipFallbacks(sanitized);
 	if (options?.interactive === false || options?.interactive === "links") {
-		withTooltipFallbacks = DOMPurify.sanitize(
-			withTooltipFallbacks,
-			options.interactive === false ? NONINTERACTIVE_POLICY : LINKS_ONLY_POLICY,
+		withTooltipFallbacks = escapeAttributeBrackets(
+			DOMPurify.sanitize(
+				withTooltipFallbacks,
+				options.interactive === false ? NONINTERACTIVE_POLICY : LINKS_ONLY_POLICY,
+			),
 		);
 	}
 	return options?.renderInlineIcons === false
@@ -271,9 +284,9 @@ function headingContent(html: string): HeadingContent {
 		/^(p|div|h[1-6])$/.test(first.localName) &&
 		!containsBlock(first)
 	) {
-		const heading = first.innerHTML;
+		const heading = escapeAttributeBrackets(first.innerHTML);
 		first.remove();
-		return { heading, body: root.innerHTML.trim() };
+		return { heading, body: escapeAttributeBrackets(root.innerHTML.trim()) };
 	}
 	const heading = root.ownerDocument.createElement("span");
 	while (root.firstChild) {
@@ -285,5 +298,8 @@ function headingContent(html: string): HeadingContent {
 			break;
 		heading.appendChild(node);
 	}
-	return { heading: heading.innerHTML.trim(), body: root.innerHTML.trim() };
+	return {
+		heading: escapeAttributeBrackets(heading.innerHTML.trim()),
+		body: escapeAttributeBrackets(root.innerHTML.trim()),
+	};
 }

@@ -22,11 +22,24 @@ An observation, a proposed write and a confirmed write carry different authority
 
 - `append`: Internal continuations join the FIFO without invalidating their originating turn.
 
+### `packages/shared-blocks/src/assessment-saved-state.ts`
+
+- `admitSavedAssessmentState`: A submitted answer can leave a part empty, so its entry count cannot
+  show whether the author added or removed a part. A submitted match, categorize, matrix or
+  fill-in-the-blank record with fewer entries than parts saves the question's part count as
+  `parts`. Records without it are complete, so their entry count serves.
+
 ### `packages/shared-blocks/src/block-state-policy.ts`
 
 - `filterPrivateSuspendData`: Filter private block answers from round trips through logic/deck
   custom state and older suspend records. Preserve unrelated bytes exactly when nothing private was
   removed.
+
+### `packages/shared-blocks/src/blocks/AssessmentBlock.tsx`
+
+- `isWrongOnlyByQuoteStyle`: Typed blanks once treated curly and straight quotes as different
+  characters. An answer recorded as wrong for that reason alone restores with its recorded verdict
+  and attempt count, which the LMS already holds. The next submission uses the current comparison.
 
 ### `packages/shared-blocks/src/choice-learner-state.ts`
 

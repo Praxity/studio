@@ -98,7 +98,7 @@ for (const mode of ["full", "no-js"] as const) {
 			await block.scrollIntoViewIfNeeded();
 			if (mode === "full") await expect(block).toHaveAttribute("data-hydrated", "");
 			const scroller = block.locator(".praxity-hotspot-scroll");
-			await expect(scroller).toHaveAccessibleName("3 regions. Select a region.");
+			await expect(scroller).toHaveAccessibleName("3 regions. Select all that apply.");
 			const buttons = scroller.locator("button");
 			await expect(buttons).toHaveCount(3);
 			const targets = await buttons.evaluateAll((elements) =>
@@ -131,6 +131,9 @@ for (const mode of ["full", "no-js"] as const) {
 				await expect(last).toBeInViewport();
 				expect(await scroller.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
 				await page.keyboard.press("Enter");
+				await expect(last).toHaveAttribute("aria-pressed", "true");
+				await buttons.first().click();
+				await expect(buttons.first()).toHaveAttribute("aria-pressed", "true");
 				await expect(last).toHaveAttribute("aria-pressed", "true");
 			}
 		});
