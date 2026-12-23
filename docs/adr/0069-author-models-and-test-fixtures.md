@@ -83,12 +83,6 @@ Author transports, source editing and test adapters preserve ownership rather th
 - The elapsed-time assertion in `inspectBlocks` coverage: In-process inspection measured 83 ms; 5 s
   leaves shared-runner margin. Old inventory took 129 s.
 
-### src/main/__tests__/inspection-csp.test.ts
-
-- `server`: WebKit matches 'self' against nothing once the iframe sandbox makes the origin opaque.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-
 ### src/main/__tests__/lesson-source-safety.test.ts
 
 - `OWNER_ONLY_MODE`: Windows maps chmod onto the read-only attribute alone: writable files report
@@ -203,15 +197,6 @@ Author transports, source editing and test adapters preserve ownership rather th
   independently verified.
 - `prepareEditorSnapshot`: Plain JSON transport: local child indexes plus parent IDs replace
   depth-dependent paths.
-- `admittedLessonRead`: The admitted source and display bindings own the parse, never a draft or
-  presentation.
-- `admittedLessonRead`: Frontmatter reader roles belong to the lesson, never to executable nodes.
-- `readEditorLesson`: Raw reader callers own their result; projections keep the admitted parse
-  private.
-- `editorLessonOutline`: Outline names and page views use the same admitted reader as lesson
-  dispatch.
-- `editorLessonProjection`: Dispatch projects the admitted lesson even when it has no presented
-  document.
 - `editorDraftSeed`: Node membership binds its ranges to the admitted lesson that owns its source.
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.

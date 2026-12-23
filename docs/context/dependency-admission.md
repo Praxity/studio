@@ -9,9 +9,8 @@ fields. The initial baseline refers to the pin audit in PR #1670.
 When this check passes on an unmodified workflow, installed learning-patterns
 files reached by static Node-side discovery match the SHA-256 and full source
 commit in the manifest, with non-empty reviewer, date and receipt fields. Every
-learning-patterns input consumed by the learner viewer build, the CLI Node bundle
-and the Studio inspection frame must also match
-its admitted hash and execution role. The check fails closed in the normal flow
+learning-patterns input consumed by the learner viewer build and the CLI Node
+bundle must also match its admitted hash and execution role. The check fails closed in the normal flow
 and catches unrecorded or accidental changes to installed library bytes, including
 pin, lockfile, patch and ordinary import changes. The real gate is the Studio merge process requiring green CI.
 PR CI requires the fetched base verifier and shared admission module. Missing base
@@ -35,12 +34,12 @@ Run `node scripts/check-learning-patterns.mjs` after a frozen install. It never
 executes upstream modules. It scans tracked and untracked non-ignored source/CSS/
 JSON files throughout the repository, excluding only `node_modules`. Static
 imports and upstream transitive metafiles establish conservative Node admission,
-including test imports. Actual learner, CLI and Studio browser bundle inputs are authoritative
+including test imports. Actual learner and CLI bundle inputs are authoritative
 for bundled inputs. `bundleViewer` checks every build, covering source publish,
 cache preparation, the course-HTML tool and desktop preparation; CLI packaging
-checks its own Node metafile and the collected Vite browser inputs too.
-`prebuild-viewer` checks the inspection-frame esbuild metafile with the
-`studio-browser` role before accepting its assets. Viewer hashing includes the policy, manifest and
+checks its own Node metafile too. The `studio-browser` role in the manifest
+belonged to the deleted inspection frame. It stays because the reviewed digest
+covers roles, and the next regeneration drops it. Viewer hashing includes the policy, manifest and
 actual installed bytes, so cache lookup cannot conceal installed-byte drift.
 
 Non-literal and template imports refuse unless their exact file and expression
@@ -85,11 +84,10 @@ no base-source claim for the candidate head.
 1. Review the full old-to-new upstream diff and existing native consumers. Update
    the one catalog pin, lockfile and frozen installation.
 2. Run `node --import tsx scripts/check-learning-patterns.mjs --regenerate`. It discovers Node
-   inputs, captures real viewer and inspection-frame inputs in disposable builds and writes their
+   inputs, captures real viewer inputs in a disposable build and writes their
    union. Every reviewer/date/receipt field is cleared, so verification refuses
-   until review. Explicit `--bundle-inputs <json> --inspection-inputs <json>` accepts retained
-   real input lists for regeneration; both lists are required, and subsequent real
-   build admission remains mandatory.
+   until review. Explicit `--bundle-inputs <json>` accepts a retained real input list for
+   regeneration; the subsequent real build admission remains mandatory.
 3. Run `node scripts/check-learning-patterns.mjs --digest`. It prints the full pin
    and SHA-256 of the files projected to `path`, `sha256`, `sourceCommit`, `roles`,
    sorted with `localeCompare(..., "en")`, serialized with `JSON.stringify` and no

@@ -55,7 +55,6 @@ Ownership guards and equivalence checks must fail closed without confusing gener
 - `checkSelfCheckOwners.visit.member`: Pattern modules cannot hide Content keys in exported constants or strings.
 - `displayIdOwners`: Runtime recognition in the durable parser only improves its refusal message. Display acceptance belongs to narration hashing and private read matching.
 - `checkProductionImports.visit.name`: Desktop uses ESM imports so runtime loaders cannot bypass writer ownership.
-- `checkProductionImports.visit`: The frame barrel evaluates page-lens CSS; Node owners use the pure view entry.
 - `checkDormantChoiceImports`: Choice admission is confined to the state owner, host binding and recovery UI.
 - `checkOutcomeOwners.visit`: Reject references too: aliases and Reflect.apply must not bypass ownership.
 - `checkOutcomeOwners.visit.internalSuccess`: An adapter may translate its own combined status into its own success field.

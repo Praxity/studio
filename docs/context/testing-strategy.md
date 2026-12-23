@@ -8,9 +8,9 @@ Vitest-only selection ignores Markdown under `docs/context/` and runs the gramma
 project for Markdown under `docs/prax-format/`. Fixtures, setup dependencies and
 unknown non-source inputs still require full Vitest.
 The browser-editor shards discover the remaining `*.spec.ts` files, including
-Read, review and inspection trust checks.
+Read and review checks.
 The stopped U7 staged host, outline and source-host browser specs are retired;
-shared frame/inspection, transport and published-output tests remain.
+published-output tests remain.
 
 Local runs stop at the first failed step, list the steps left unrun and include
 that count in the summary. CI always runs every selected step and the complete
@@ -301,7 +301,7 @@ breaks the proof shows up within a day.
 | `operations` | Exact source edits, identity mappings and undo, including the 1,000-seed byte gate |
 | `shared-blocks` | Block renderers, navigation, grammar adaptation, and logic |
 | `export-pipeline` | HTML generation, package structure, SCORM runtime contracts, and published output |
-| `editor-core` | Editing session, inspection frame, themes, and accessibility checker |
+| `editor-core` | Editing session, themes, and accessibility checker |
 | `format-renderers` | Native course PDF and shared Typst helpers |
 | `desktop` | Main process, preload bridge, renderer hooks, security, and export integration |
 
@@ -533,7 +533,7 @@ Rustici-backed suites test compatibility, not conformance claims:
 
 ## Browser authoring journeys
 
-`pnpm --filter @praxity/cli e2e:browser-editor --workers=2` runs headless Read, review and inspection journeys in Chromium, Firefox and WebKit. They cover Read navigation, review comments, recovery and inspection security. CLI tests cover source edits, including `praxity edit --rendered`, narration, identity and export. The legacy shell, prerequisite UI and Electron-only cases are removed. Mixed filesystem, identity and inspection suites retain their browser/service assertions.
+`pnpm --filter @praxity/cli e2e:browser-editor --workers=2` runs headless Read and review journeys in Chromium, Firefox and WebKit. They cover Read navigation, review comments and recovery. CLI tests cover source edits, including `praxity edit --rendered`, narration, identity and export. The legacy shell, prerequisite UI and Electron-only cases are removed. Mixed filesystem, identity and inspection suites retain their browser/service assertions.
 
 CI's `browser-editor` job runs Chromium and WebKit on Ubuntu four-CPU runners,
 with three shards per engine and two workers per shard; PRs run Chromium only. The Electron binary-install step and Xvfb wrapper are removed.

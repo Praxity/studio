@@ -308,7 +308,7 @@ Current startup recovery, watcher admission, Read compilation and diagnostics re
 ### src/main/studio/read-only-server.ts
 
 - `handle`: Learner preview shares this origin. Never let it install a worker that can replace
-  inspection responses.
+  later responses.
 - `handle`: Relative learner links keep this namespace, including their captured resources.
 - `handle`: Bearer credentials, including the editor capability, have no meaning here.
 - `handle`: Keep the descriptor, not the mutable path, after admission ends.

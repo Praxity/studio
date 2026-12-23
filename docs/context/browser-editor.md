@@ -1,6 +1,6 @@
 # Local Read preview and review comments
 
-Studio runs through the standalone CLI and local Read preview. `pnpm build:cli` packages the retained inspection and review assets with their provenance. The retired canvas renderer and its bundle are removed; preview startup needs no editor asset directory.
+Studio runs through the standalone CLI and local Read preview. `pnpm build:cli` packages the review assets with their provenance. The retired canvas renderer and its bundle are removed; preview startup needs no editor asset directory.
 
 `praxity studio <folder> [--review] [--port <n>] [--no-open]` starts a foreground server. The printed ready URL opens `/`, which enters Read mode on the separate learner origin. Source changes use `praxity edit`, including `--rendered`. Browser Edit mode, its author document, generic RPC transport and identity confirmation endpoint are removed. Ctrl+C closes listeners, subscriptions and watchers and waits for admitted file operations. Export, inspect, identity and narration use the standalone CLI.
 
@@ -159,8 +159,7 @@ pin tips end at cap height; graphic pins keep their captured point. The
 frozen `window.PraxityReview` interface exposes only read-only DOM capture and
 resolution functions for page tests; the transport stays private to the client.
 It starts no legacy share request. Every course-file response admits only
-same-origin scripts through `script-src 'self'`; inspection keeps its nonce-only
-policy. This deliberately tightens ordinary Read headers as well as review and
+same-origin scripts through `script-src 'self'`. This deliberately tightens ordinary Read headers as well as review and
 artifact headers. The `frame-src` provider list is unchanged. Review tools share
 the learner document's JavaScript realm with the Praxity runtime, so any script
 in that realm can read the comment capability and feedback. Compiled HTML/SCORM
@@ -197,7 +196,7 @@ Read launches use an explicit empty fragment before leaving the launch origin.
 Concurrent document navigations share an in-flight build; invalid document
 admissions retry through the root without author credentials.
 
-Captured Read artifacts retain page/deck playback, inspection and revision fallback.
+Captured Read artifacts retain page/deck playback and revision fallback.
 The project keeps the newest build and three older revisions. Released Read URLs
 redirect to the matching page in the current head, then the lesson's first page,
 then the course's first page, preserving query and deck fragments. Ordinary Read
@@ -240,8 +239,7 @@ caller-supplied capability. Requests use `X-Praxity-Review`, never Authorization
 cookies or query credentials. The store admits its local reviewer with `local-preview` provenance;
 every list uses the store's visibility policy. No author API gains a route or
 accepts this capability. Captured artifact bytes are unchanged. Course-file
-responses, with or without review enabled, use `script-src 'self'`; inspection
-keeps its nonce-only policy. No third-party script source is admitted.
+responses, with or without review enabled, use `script-src 'self'`. No third-party script source is admitted.
 
 | Review route | Method | Success |
 | --- | --- | --- |
