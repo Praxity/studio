@@ -2008,16 +2008,16 @@ test("workspace src guard permits public entries, relative internals and same-pa
 });
 
 test("workspace src legacy exceptions permit only their exact caller and specifier", () => {
-	const source = 'import { normalizeLineEndings } from "@praxity/grammar/src/line-endings.ts";';
-	assert.deepEqual(checkWorkspaceSourceImports("apps/cli/src/shared/editor-source.ts", source), []);
+	const source = 'import { readLesson } from "@praxity/grammar/src/read-lesson.ts";';
+	assert.deepEqual(checkWorkspaceSourceImports("apps/cli/src/main/identity-store.ts", source), []);
 	assert.equal(
 		checkWorkspaceSourceImports("packages/editor-core/src/planted.ts", source).length,
 		1,
 	);
 	assert.equal(
 		checkWorkspaceSourceImports(
-			"apps/cli/src/shared/editor-source.ts",
-			source.replace("line-endings.ts", "private.ts"),
+			"apps/cli/src/main/identity-store.ts",
+			source.replace("read-lesson.ts", "private.ts"),
 		).length,
 		1,
 	);

@@ -6,7 +6,7 @@ import { buildScormPackage } from "@praxity/export-pipeline";
 import AdmZip from "adm-zip";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildExportInputFromProject } from "../../main/export/build-export-input-from-project";
-import { writeLessonSource } from "../../main/lesson-source";
+import { saveLessonFixture } from "../../test-utils/identity-fixture";
 
 const { JSDOM } = createRequire(import.meta.url)("jsdom") as {
 	JSDOM: new (html: string) => { window: { document: Document } };
@@ -51,7 +51,7 @@ async function scaffoldHtmlProject(): Promise<string> {
 		"title: HTML Export Fidelity Test\nlessons:\n  - course.prax\n",
 		"utf-8",
 	);
-	await writeLessonSource(projectDir, "course.prax", source, source);
+	await saveLessonFixture(projectDir, "course.prax", source);
 	await writeFile(join(projectDir, "assets", "placeholder.png"), Buffer.from("PNG-STUB"));
 	return projectDir;
 }

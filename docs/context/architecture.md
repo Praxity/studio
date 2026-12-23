@@ -113,12 +113,9 @@ Returned stores are copies.
 `IdentityStoreCache` supports explicit disposal and byte limits; zero bytes runs
 independent fresh validation. Disposal prevents in-flight reads from retaining
 records again. Git revision validation always runs fresh.
-`writeLessonSource()` also retains its first private validated store until that
-save completes, including stores larger than the global cache budget. Persistence
-still rereads every store file through the path guards. Exact inventory, bytes
+Persistence rereads every store file through the path guards. Exact inventory, bytes
 and opened-handle identity must match before reusing validation; changed stores
-use the existing validation and conflict checks. Success and refusal both release
-the save-local evidence and revoke its owner, including in-flight continuations.
+use the existing validation and conflict checks.
 The course file proof also includes its native directory entry spelling and
 symbolic-link status, so identical bytes from the same inode cannot hide entry changes.
 Read admissions retain recovery archives and never run recovery or create lock
@@ -553,7 +550,6 @@ Sharing failures retain bounded retries and expected-byte checks.
 The target is absent between capture and installation. Studio's authored-file readers,
 including file discovery, watcher reads, metadata baselines and asset opens,
 must hold the course admission through their path checks and reads.
-The lesson writer also checks the old editor's required save baseline under that lock.
 Outside readers can still observe the capture gap. Replacing
 the target with a rename after capture would overwrite a concurrent outside creation.
 
@@ -718,12 +714,10 @@ The CLI authors narration v2 through `narration-authoring.ts`. Writes require a 
 
 `self-check-narration-advice.ts` is the declared author owner for self-check narration advice. It reads validated Content through grammar's accessor for enabled explicit scripts, including nested self-checks within the overridden segment. Grammar-invalid drafts skip advice. It returns only `ENARRATIONSELFCHECKSPOILER` and a one-based source line; UI and CLI owners translate using their display language. Matching ignores case, normalizes curly quotes and requires eight characters for whole fields, whole scripts and quoted excerpts. Narration authoring, preview, inspection and export carry that advice; the explicit script remains authored public content. Automatic speech and generic output walkers keep the admitted prompt projection. Pending and merge identity diagnostics never use container match text, which includes hidden descendants; criteria inside self-checks use their IDs instead of labels.
 
-The grammar parser and frozen editor normalize CRLF and lone CR line endings at their input boundaries.
+The grammar parser normalizes CRLF and lone CR line endings at its input boundary.
 Filesystem reads retain raw source for conflict checks. The shared `preserveLineEndings()` helper
-converts newline style without appending terminators to source fragments. Desktop editor saves use `shared/editor-source.ts`
-to restore the baseline's final newline. Authoring writers retain uniform LF or CRLF baselines. Mixed-ending
-replacements and granular file plans keep supplied bytes literally, including
-each line's own terminator. Editor save baselines acknowledge those same bytes.
+converts newline style without appending terminators to source fragments. File plans keep supplied bytes
+literally, including each line's own terminator.
 Course and narration YAML parsers normalize their input too; their writes
 retain the original file style.
 

@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { fixtureTmpdir } from "../../test-utils/fixture-temp";
 import { runPraxityCli } from "../cli";
 import { resolveLessonSources } from "../lesson-source";
-import { withProjectFileTransaction, writeProjectTextFile } from "../project-file-transactions";
+import { withProjectFileTransaction, writeProjectFiles } from "../project-file-transactions";
 
 const roots: string[] = [];
 let writerRoot: string;
@@ -155,7 +155,9 @@ it("releases on SIGKILL and cleans stages for every target without an owner jour
 	await exited;
 	expect(await readFile(join(root, "course.yaml"), "utf8")).toBe("title: Original\n");
 	const started = performance.now();
-	await writeProjectTextFile(root, "course.yaml", "title: Recovered\n", "title: Original\n");
+	await writeProjectFiles(root, [
+		{ path: "course.yaml", content: "title: Recovered\n", expectedContent: "title: Original\n" },
+	]);
 	if (process.platform !== "darwin") expect(performance.now() - started).toBeLessThan(2000);
 	expect(await readFile(join(root, "course.yaml"), "utf8")).toBe("title: Recovered\n");
 	expect(await readdir(join(root, ".praxity"))).toEqual([]);
@@ -176,7 +178,9 @@ it("times out a hung owner with a busy error, preserves bytes, and permits retry
 	expect(await readFile(join(root, "course.yaml"), "utf8")).toBe("title: Original\n");
 	holder.child.send({ resume: true });
 	await holder.message("done");
-	await writeProjectTextFile(root, "course.yaml", "title: Retry\n", "title: Original\n");
+	await writeProjectFiles(root, [
+		{ path: "course.yaml", content: "title: Retry\n", expectedContent: "title: Original\n" },
+	]);
 }, 20_000);
 
 it("does not consult wall time or schedule heartbeat filesystem mutations", async () => {
@@ -215,7 +219,9 @@ for (const marker of ["course.yaml", ".praxity", "praxity.json"]) {
 		if (marker === ".praxity") await mkdir(join(nested, marker));
 		else await writeFile(join(nested, marker), "title: Child\n");
 		await writeFile(join(stage, "course.yaml"), "RECOVERY BYTES");
-		await writeProjectTextFile(root, "course.yaml", "title: Parent\n", "title: Original\n");
+		await writeProjectFiles(root, [
+			{ path: "course.yaml", content: "title: Parent\n", expectedContent: "title: Original\n" },
+		]);
 		expect(await readFile(join(stage, "course.yaml"), "utf8")).toBe("RECOVERY BYTES");
 	});
 }
@@ -242,7 +248,9 @@ for (const marker of ["course.yaml", ".praxity", "praxity.json"])
 			if (marker === ".praxity") await mkdir(join(nested, marker.toUpperCase()));
 			else await writeFile(join(nested, marker.toUpperCase()), "title: Child\n");
 			await writeFile(join(stage, "course.yaml"), "RECOVERY BYTES");
-			await writeProjectTextFile(root, "course.yaml", "title: Parent\n", "title: Original\n");
+			await writeProjectFiles(root, [
+				{ path: "course.yaml", content: "title: Parent\n", expectedContent: "title: Original\n" },
+			]);
 			expect(await readFile(join(stage, "course.yaml"), "utf8")).toBe("RECOVERY BYTES");
 			const inventory = await runPraxityCli(["recovery", "list", nested], {
 				appVersion: "test",

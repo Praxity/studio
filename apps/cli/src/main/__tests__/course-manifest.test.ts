@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
 	type CourseManifest,
 	parseCourseManifest,
-	serializeCourseManifest,
 	validateManifest,
 } from "../../shared/course-manifest";
 
@@ -13,12 +12,9 @@ describe("parseCourseManifest", () => {
 		"?course=1",
 		"#overview",
 		"https://example.org/course?a=1&b=2",
-	])("round-trips courseHomeUrl %s", (courseHomeUrl) => {
+	])("reads courseHomeUrl %s", (courseHomeUrl) => {
 		const manifest = parseCourseManifest(`courseHomeUrl: '${courseHomeUrl}'`);
 		expect(manifest.courseHomeUrl).toBe(courseHomeUrl);
-		expect(parseCourseManifest(serializeCourseManifest(manifest)).courseHomeUrl).toBe(
-			courseHomeUrl,
-		);
 	});
 	it.each([
 		"javascript:alert(1)",
@@ -51,31 +47,28 @@ describe("parseCourseManifest", () => {
 	});
 	it("leaves courseHomeUrl absent by default", () => {
 		expect(parseCourseManifest("title: Course").courseHomeUrl).toBeUndefined();
-		expect(serializeCourseManifest(parseCourseManifest("title: Course"))).toBe("title: Course\n");
 	});
-	it("parses, validates and preserves cast", () => {
+	it("parses and validates cast", () => {
 		const manifest = parseCourseManifest(
 			"title: T\nlessons: [a.prax]\ncast:\n  roger:\n    name: Roger\n    avatar: assets/roger.png\n    side: end\n  'bad key':\n    name: X\n",
 		);
 		expect(manifest.cast).toEqual({
 			roger: { name: "Roger", avatar: "assets/roger.png", side: "end" },
 		});
-		expect(parseCourseManifest(serializeCourseManifest(manifest)).cast).toEqual(manifest.cast);
 		expect(() => parseCourseManifest("title: T\ncast: 3\n")).not.toThrow();
 	});
-	it("keeps invalid authored cast entries available for serialization", () => {
+	it("warns about an invalid cast entry and keeps the valid ones", () => {
 		const manifest = parseCourseManifest(
 			"title: T\ncast:\n  good:\n    name: Good\n  nameless:\n    avatar: assets/missing.png\n",
 		);
 		expect(manifest.cast).toEqual({ good: { name: "Good" } });
 		expect(manifest.castWarnings?.join(" ")).toContain("nameless");
-		expect(serializeCourseManifest(manifest)).toContain("nameless:");
 	});
-	it("round-trips the deck opt-in and rejects malformed persisted values", () => {
+	it("reads the deck opt-in and rejects malformed persisted values", () => {
 		expect(parseCourseManifest("title: Old course").moduleDeck).toBeUndefined();
 		for (const enabled of [true, false]) {
 			const manifest = parseCourseManifest(`title: Course\nmoduleDeck: ${enabled}`);
-			expect(parseCourseManifest(serializeCourseManifest(manifest)).moduleDeck).toBe(enabled);
+			expect(manifest.moduleDeck).toBe(enabled);
 		}
 		for (const value of ["yes", "{}", "[]", "1", "null"])
 			expect(() => parseCourseManifest(`moduleDeck: ${value}`)).toThrow(
@@ -146,25 +139,5 @@ describe("validateManifest", () => {
 		};
 		const result = validateManifest(manifest, ["a.prax", "b.prax"]);
 		expect(result.duplicates).toEqual(["a.prax"]);
-	});
-});
-
-describe("serializeCourseManifest", () => {
-	it("round-trips through parse and serialize", () => {
-		const original: CourseManifest = {
-			title: "Safety Training",
-			description: "A course",
-			locale: "en",
-			theme: "brand-theme",
-			lessons: ["intro.prax", "hazards.prax"],
-			design: { accentHue: 200 },
-		};
-		const yaml = serializeCourseManifest(original);
-		const parsed = parseCourseManifest(yaml);
-		expect(yaml).not.toContain("id:");
-		expect(parsed.title).toBe(original.title);
-		expect(parsed.lessons).toEqual(original.lessons);
-		expect(parsed.design).toEqual(original.design);
-		expect(yaml).not.toContain("badge:");
 	});
 });

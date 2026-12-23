@@ -1224,7 +1224,6 @@ const identityWriterOwners = {
 		"apps/cli/src/main/operations/operation-service.ts",
 	],
 	persistCourseIdentity: [
-		"apps/cli/src/main/lesson-source.ts",
 		"apps/cli/src/main/operations/operation-service.ts",
 		"apps/cli/src/main/export/build-export-input-from-project.ts",
 		"apps/cli/src/main/studio/project-session.ts",

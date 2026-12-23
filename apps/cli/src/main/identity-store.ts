@@ -1,4 +1,3 @@
-import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import type { BigIntStats, Dirent } from "node:fs";
 import { lstat, readdir } from "node:fs/promises";
@@ -162,27 +161,6 @@ type LoadStoreOptions = Pick<
 	ResolveCourseIdentityOptions,
 	"expectedCourseId" | "established" | "approvedConversion"
 > & { expectedFiles?: ReadonlyMap<string, string> };
-interface IdentityStoreReuseOwner {
-	active: boolean;
-	stores: Map<ResolvedCourseIdentity, LoadedIdentityStore>;
-}
-interface AdmittedIdentityStore {
-	owner: IdentityStoreReuseOwner;
-	loaded: LoadedIdentityStore;
-}
-const admissionStores = new AsyncLocalStorage<IdentityStoreReuseOwner>();
-
-export async function withIdentityStoreReuse<T>(work: () => Promise<T>): Promise<T> {
-	const owner: IdentityStoreReuseOwner = { active: true, stores: new Map() };
-	return admissionStores.run(owner, async () => {
-		try {
-			return await work();
-		} finally {
-			owner.active = false;
-			owner.stores.clear();
-		}
-	});
-}
 type ParsedSnapshotRecord = ReturnType<typeof parseIdentitySnapshotRecord>;
 interface SnapshotProof {
 	byteHash: string;
@@ -300,23 +278,9 @@ function validatedStore(
 	options: Pick<LoadStoreOptions, "expectedCourseId">,
 	state: StoreCacheState,
 	installed?: LoadedIdentityStore,
-	admitted?: AdmittedIdentityStore,
 ): LoadedIdentityStore {
 	const expectedCourseId = options.expectedCourseId;
 	const captured = { expectedCourseId };
-	if (
-		admitted?.owner.active &&
-		admissionStores.getStore() === admitted.owner &&
-		sameFiles(admitted.loaded.files, files) &&
-		sameFiles(admitted.loaded.fileHandles, fileHandles) &&
-		(expectedCourseId === undefined || expectedCourseId === admitted.loaded.store.course?.courseId)
-	)
-		return {
-			...admitted.loaded,
-			files,
-			fileHandles,
-			reservations: new Map(admitted.loaded.reservations),
-		};
 	if (
 		installed &&
 		sameFiles(installed.files, files) &&
@@ -944,10 +908,9 @@ async function loadStore(
 	cache = defaultStoreCache,
 	state = required(storeCaches.get(cache), "store cache"),
 	installed?: LoadedIdentityStore,
-	admitted?: AdmittedIdentityStore,
 ): Promise<LoadedIdentityStore> {
 	try {
-		return await loadStoreWithin(root, options, cache, state, installed, admitted);
+		return await loadStoreWithin(root, options, cache, state, installed);
 	} catch (error) {
 		discardStoreRecord(state, root);
 		throw error;
@@ -960,7 +923,6 @@ async function loadStoreWithin(
 	cache: IdentityStoreCache,
 	state: StoreCacheState,
 	installed?: LoadedIdentityStore,
-	admitted?: AdmittedIdentityStore,
 ): Promise<LoadedIdentityStore> {
 	const files = new Map<string, string>();
 	const fileHandles = new Map<string, string>();
@@ -1051,7 +1013,6 @@ async function loadStoreWithin(
 		options,
 		state,
 		installed,
-		admitted,
 	);
 	if (options.expectedFiles && !sameFiles(capturedFiles, options.expectedFiles))
 		throw new ProjectFileConflictError("Identity: files changed since resolution");
@@ -1985,7 +1946,6 @@ async function resolveAdmittedCourseIdentity(
 		courseDir,
 		async (root) => {
 			if (!readSession && !options.strict) await assertPlainIdentityStore(root);
-			const reuseOwner = admissionStores.getStore();
 			const session = options.identitySession;
 			const sessionState = session ? identitySessions.get(session) : undefined;
 			if (
@@ -2035,10 +1995,6 @@ async function resolveAdmittedCourseIdentity(
 					current = await loadStore(root, options);
 				}
 			} else current = await loadStore(root, { ...options, expectedFiles });
-			const admitted =
-				reuseOwner?.active && admissionStores.getStore() === reuseOwner
-					? { ...current, reservations: new Map(current.reservations) }
-					: undefined;
 			if (approved && current.store.course)
 				throw new Error("Identity: conversion cannot replace an existing modern lineage");
 			const { files } = current;
@@ -2421,18 +2377,10 @@ async function resolveAdmittedCourseIdentity(
 				ids: providers,
 				transientIds: !options.strict,
 			};
-			if (
-				!readSession &&
-				admitted &&
-				reuseOwner?.active &&
-				admissionStores.getStore() === reuseOwner
-			)
-				reuseOwner.stores.set(result, admitted);
 			const writeActive =
 				!readSession && !options.strict
 					? bindProjectWriteLifetime(root, () => {
 							baselines.delete(result);
-							reuseOwner?.stores.delete(result);
 							expiredCandidates.add(result);
 						})
 					: undefined;
@@ -2568,10 +2516,6 @@ export async function persistCourseIdentity(
 	assertProjectWritesAllowed();
 	assertCandidateLifetime(result);
 	const baseline = baselines.get(result);
-	const owner = admissionStores.getStore();
-	const loaded = owner?.active ? owner.stores.get(result) : undefined;
-	const admitted = owner && loaded ? { owner, loaded } : undefined;
-	owner?.stores.delete(result);
 	const payload = {
 		identity: structuredClone(result.identity),
 		lessons: structuredClone(result.lessons),
@@ -2699,14 +2643,10 @@ export async function persistCourseIdentity(
 				if (root !== baseline.root)
 					throw new Error("Identity: resolution belongs to another course directory");
 				await assertPlainIdentityStore(root);
-				const current = await loadStore(
-					root,
-					{ ...baseline.options, expectedFiles: baseline.files },
-					defaultStoreCache,
-					undefined,
-					undefined,
-					admitted,
-				);
+				const current = await loadStore(root, {
+					...baseline.options,
+					expectedFiles: baseline.files,
+				});
 				if (!sameFiles(current.files, baseline.files))
 					throw new ProjectFileConflictError("Identity: files changed since resolution");
 				await assertArtifactsUnchanged();

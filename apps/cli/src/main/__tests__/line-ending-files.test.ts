@@ -1,23 +1,23 @@
+import { randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, expect, it } from "vitest";
-import { preserveEditorLineEndings } from "../../shared/editor-source";
 import { serializeNarrationSidecarV2 } from "../../shared/narration-sidecar";
-import { persistFixtureIdentity, readIdentityFixture } from "../../test-utils/identity-fixture";
+import { canvasTextFields } from "../../test-utils/canvas-text-fields";
+import {
+	persistFixtureIdentity,
+	readIdentityFixture,
+	saveLessonFixture,
+} from "../../test-utils/identity-fixture";
 import { narrationFixture } from "../../test-utils/narration-fixture";
-import { planManifestLessons, readCourseManifestData } from "../course-manifest-io";
+import { readCourseManifestData } from "../course-manifest-io";
 import { buildCourseExportInput } from "../export/build-export-input-from-project";
 import { exportProject } from "../export/export-project";
 import { inspectProjectV1 } from "../export/inspect-project-v1";
 import { loadIdentityStore } from "../identity-store";
-import {
-	readLessonSource,
-	renameProjectSource,
-	resolveLessonSources,
-	writeLessonSource,
-} from "../lesson-source";
-import { writeProjectTextFile } from "../project-file-transactions";
+import { readLessonSource, resolveLessonSources } from "../lesson-source";
+import { OperationService } from "../operations/operation-service";
 
 const roots: string[] = [];
 async function project() {
@@ -40,9 +40,9 @@ it("writes submitted lesson bytes literally, including mixed endings and removed
 	const original = "\uFEFF# First\r\n\nBody.\r\n\nUnchanged.\n";
 	await writeFile(join(root, "lesson.prax"), original);
 	const edited = "\uFEFF# First\r\n\nBody. Typed.\r\n\nUnchanged.\n";
-	await writeLessonSource(root, "lesson.prax", edited, original);
+	await saveLessonFixture(root, "lesson.prax", edited);
 	expect(await readFile(join(root, "lesson.prax"))).toEqual(Buffer.from(edited));
-	await writeLessonSource(root, "lesson.prax", edited.slice(0, -1), edited);
+	await saveLessonFixture(root, "lesson.prax", edited.slice(0, -1));
 	expect(await readFile(join(root, "lesson.prax"))).toEqual(Buffer.from(edited.slice(0, -1)));
 }, 20_000);
 
@@ -51,7 +51,7 @@ it("does not normalize an explicit lesson replacement or restore its removed new
 	const original = "# First\r\n\r\nBody.\r\n";
 	const edited = "# First\n\nBody. Typed.";
 	await writeFile(join(root, "lesson.prax"), original);
-	await writeLessonSource(root, "lesson.prax", edited, original);
+	await saveLessonFixture(root, "lesson.prax", edited);
 	expect(await readFile(join(root, "lesson.prax"))).toEqual(Buffer.from(edited));
 });
 
@@ -65,12 +65,7 @@ for (const source of [
 			const root = await project();
 			const original = source.replace(/\n/g, eol);
 			await writeFile(join(root, "lesson.prax"), original);
-			await writeLessonSource(
-				root,
-				"lesson.prax",
-				original.replace(/\r?\n$/, ` Edit.${eol}`),
-				original,
-			);
+			await saveLessonFixture(root, "lesson.prax", original.replace(/\r?\n$/, ` Edit.${eol}`));
 			expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(
 				original.replace(/\r?\n$/, ` Edit.${eol}`),
 			);
@@ -79,23 +74,8 @@ for (const source of [
 	);
 }
 
-it("saves a CRLF lesson without adding machine data to authored source", async () => {
-	const root = await project();
-	const original = "# Welcome\r\n\r\nBody.\r\n";
-	await writeFile(join(root, "lesson.prax"), original);
-	await writeLessonSource(
-		root,
-		"lesson.prax",
-		preserveEditorLineEndings("# Welcome\n\nEdited body.\n", original),
-		original,
-	);
-	expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(
-		"# Welcome\r\n\r\nEdited body.\r\n",
-	);
-});
-
 it.each(["\n", "\r\n"])(
-	"preserves existing lesson line endings through consecutive editor saves and identity migration, %j",
+	"preserves existing lesson line endings through consecutive text edits and identity migration, %j",
 	async (eol) => {
 		const root = await project();
 		const legacy =
@@ -115,15 +95,22 @@ it.each(["\n", "\r\n"])(
 		expect(baseline).not.toContain("id: page-");
 		expect(baseline).not.toContain("id: block-");
 		for (const word of ["First edit.", "Second edit."]) {
-			const draft = baseline
-				.replace(/\r\n/g, "\n")
-				.replace(/(?:Original words\.|First edit\.)/, word);
-			await writeLessonSource(
-				root,
-				"lesson.prax",
-				preserveEditorLineEndings(draft, baseline),
-				baseline,
+			const field = (await canvasTextFields(root)).find(
+				(field) => field.nodeId === originalParagraph[0],
 			);
+			if (!field) throw new Error("Missing card text field");
+			expect(
+				await new OperationService(root).canvasTextApply({
+					transactionId: randomUUID(),
+					operation: "setText",
+					file: field.file,
+					nodeId: field.nodeId,
+					baseRevision: field.baseRevision,
+					expectedText: field.text,
+					field: field.field,
+					text: field.text.replace(/(?:Original words\.|First edit\.)/, word),
+				}),
+			).toMatchObject({ ok: true });
 			baseline = await readLessonSource(root, "lesson.prax");
 			expectStyle(baseline, eol);
 			expect(baseline).toContain(word);
@@ -143,26 +130,7 @@ it.each(["\n", "\r\n"])(
 	20_000,
 );
 
-it.each(["course.yaml", "narration.yaml"])(
-	"preserves CRLF through the public text writer, %s",
-	async (filename) => {
-		const root = await project();
-		const original =
-			filename === "course.yaml"
-				? "title: Original\r\nlessons: []\r\n"
-				: "version: 1\r\nlessons: {}\r\n";
-		await writeFile(join(root, filename), original);
-		await writeProjectTextFile(
-			root,
-			filename,
-			`${original.replace(/\r\n/g, "\n")}# Edited\n`,
-			original,
-		);
-		expectStyle(await readFile(join(root, filename), "utf8"), "\r\n");
-	},
-);
-
-it("loads CRLF lesson metadata and preserves manifest style through ID, add and rename writes", async () => {
+it("loads CRLF lesson metadata and keeps manifest bytes when a lesson is added", async () => {
 	const root = await project();
 	await writeFile(join(root, "course.yaml"), "title: Course\r\nlessons: [lesson.prax]\r\n");
 	await writeFile(
@@ -176,25 +144,15 @@ it("loads CRLF lesson metadata and preserves manifest style through ID, add and 
 	expectStyle(course.manifestSource ?? "", "\r\n");
 	await persistFixtureIdentity(root);
 	const source = "# Added\r\n\r\nBody.\r\n";
-	await writeLessonSource(root, "added.prax", source, undefined, {
-		createOnly: true,
-		additionalChanges: await planManifestLessons(root, (lessons) => [...lessons, "added.prax"]),
-	});
+	await saveLessonFixture(root, "added.prax", source);
 	expect(await readFile(join(root, "course.yaml"), "utf8")).toBe(
-		'title: Course\r\nlessons: ["lesson.prax","added.prax"]\r\n',
+		"title: Course\r\nlessons: [lesson.prax]\r\n",
 	);
 	expect(await readFile(join(root, "added.prax"), "utf8")).toBe(source);
-	const before = await readIdentityFixture(root);
-	await renameProjectSource(root, "added.prax", "renamed.prax");
-	expect(await readFile(join(root, "course.yaml"), "utf8")).toBe(
-		'title: Course\r\nlessons: ["lesson.prax","renamed.prax"]\r\n',
-	);
-	expect(await readFile(join(root, "renamed.prax"), "utf8")).toBe(source);
-	await expect(readFile(join(root, "added.prax"))).rejects.toMatchObject({ code: "ENOENT" });
-	expect((await readIdentityFixture(root)).lessonIds).toEqual({
-		"lesson.prax": before.lessonIds["lesson.prax"],
-		"renamed.prax": before.lessonIds["added.prax"],
-	});
+	expect(Object.keys((await readIdentityFixture(root)).lessonIds).sort()).toEqual([
+		"added.prax",
+		"lesson.prax",
+	]);
 }, 14_242);
 
 it("exports a CRLF course with LF-authored narration anchors and zero unlinked entries", async () => {

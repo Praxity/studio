@@ -159,16 +159,6 @@ Author transports, source editing and test adapters preserve ownership rather th
 - `file`: Detect a deleted or renamed source file; never a replacement for identity admission.
 - `editorSeq`: Sequence captured before compiling this retained author artifact.
 
-### src/shared/editor-source.ts
-
-- `unchangedLines`: Anchor the unchanged suffix before diffing, so adjacent repeated blank lines
-  keep their own endings when one is edited. Only the changed region needs a trace.
-- `preserveEditorLineEndings`: Apply LF editor line edits to the raw baseline, retaining each line's
-  own terminator. Explicit CR bytes are already a raw replacement. The editor represents the final
-  newline as an empty final paragraph, so its presence or removal is authoritative.
-- `preserveEditorLineEndings`: Pair edited lines between unchanged anchors; new lines inherit the
-  local style.
-
 ### src/shared/module-deck.ts
 
 - `moduleDeckOptions`: Resolve authored choices only after the main process overlays durable

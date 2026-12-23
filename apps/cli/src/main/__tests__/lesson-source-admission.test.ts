@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, it, vi } from "vitest";
-import { resolveLessonSources, writeLessonSource } from "../lesson-source";
+import { saveLessonFixture } from "../../test-utils/identity-fixture";
+import { resolveLessonSources } from "../lesson-source";
 
 const inventory = vi.hoisted(() => ({ pause: undefined as (() => Promise<void>) | undefined }));
 vi.mock("../course-manifest-io", async (importOriginal) => {
@@ -94,7 +95,7 @@ for (const strict of [false, true]) {
 	it(`keeps inventory and identity in one read admission, strict=${strict}`, async () => {
 		const root = await mkdtemp(join(tmpdir(), "identity-admission-"));
 		roots.push(root);
-		await writeLessonSource(root, "lesson-0.prax", "# First\n");
+		await saveLessonFixture(root, "lesson-0.prax", "# First\n");
 		const original = await resolveLessonSources(root, {}, { strict: true });
 		const second = await writer(root);
 		const captured = barrier();
