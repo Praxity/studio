@@ -20,20 +20,6 @@ function choice(id: string, data: Record<string, unknown> = {}): PraxityBlock {
 }
 
 describe("estimateScorm12Storage", () => {
-	it("budgets the answer a rating reports", () => {
-		const estimate = (blocks: PraxityBlock[]) => estimateScorm12Storage({ blocks }).estimatedLength;
-		const row = JSON.stringify({
-			id: "ready",
-			response: "x".repeat(32),
-			correct: true,
-			score: 100,
-			timestamp: 1800000000000,
-		});
-		expect(estimate([text("body"), { id: "ready", type: "rating", data: {} }])).toBe(
-			estimate([text("body")]) + row.length,
-		);
-	});
-
 	it("budgets the saved choice and its row, rather than just the row", () => {
 		const block = choice("q", {
 			response: {

@@ -1103,6 +1103,30 @@ it.each([
 	},
 );
 
+it("keeps the old rule for a group whose only scored question was skipped", async () => {
+	installLearnerBlockState();
+	const blocks = ungradedGroup(50, ["correct", "incorrect", "unanswered"]);
+	const dispose = initAssessmentGroups({
+		blocks: blocks.map((block) =>
+			block.id === "q2"
+				? ({ ...block, data: { gradingMode: "exact", required: false } } as PraxityBlock)
+				: block,
+		),
+		root: document.body,
+	});
+	try {
+		await vi.waitFor(() => expect(document.querySelector(".praxity-ag-submit-btn")).not.toBeNull());
+		document.querySelector<HTMLButtonElement>(".praxity-ag-submit-btn")?.click();
+		await vi.waitFor(() =>
+			expect(document.querySelector(".praxity-ag-results-score")?.textContent).toBe(
+				"1 of 2 correct · Not passed",
+			),
+		);
+	} finally {
+		dispose();
+	}
+});
+
 it("keeps the result of an unscored group submitted before its pass mark counted", async () => {
 	const values = installLearnerBlockState();
 	const saved = {

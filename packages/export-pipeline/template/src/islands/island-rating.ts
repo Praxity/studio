@@ -98,6 +98,7 @@ function enhanceRatingRoot(root: HTMLElement): () => void {
 
 	let reportTimer: ReturnType<typeof setSelfCheckTimeout> | undefined;
 	let pendingReport: (() => void) | undefined;
+	let reportedValue: number | undefined;
 	const report = () => {
 		clearTimeout(reportTimer);
 		const send = pendingReport;
@@ -109,7 +110,8 @@ function enhanceRatingRoot(root: HTMLElement): () => void {
 		const title = fieldset.querySelector("legend")?.cloneNode(true) as HTMLElement | undefined;
 		title?.querySelector(".praxity-required-indicator")?.remove();
 		pendingReport = () => {
-			if (!current()) return;
+			if (value === reportedValue || !current()) return;
+			reportedValue = value;
 			reportLearnerBlockResponse({
 				blockId,
 				assessmentType: "rating",
@@ -120,9 +122,17 @@ function enhanceRatingRoot(root: HTMLElement): () => void {
 		};
 		reportTimer = setSelfCheckTimeout(report, SETTLED_AFTER_MS, current);
 	};
-	window.addEventListener("pagehide", report);
+	const reportOnLeaving = (event: Event) => {
+		const next = event instanceof FocusEvent ? event.relatedTarget : event.target;
+		if (!(next instanceof Node) || !root.contains(next)) report();
+	};
+	root.addEventListener("focusout", reportOnLeaving);
+	document.addEventListener("pointerdown", reportOnLeaving, true);
+	window.addEventListener("beforeunload", report);
 	cleanups.push(() => {
-		window.removeEventListener("pagehide", report);
+		root.removeEventListener("focusout", reportOnLeaving);
+		document.removeEventListener("pointerdown", reportOnLeaving, true);
+		window.removeEventListener("beforeunload", report);
 		clearTimeout(reportTimer);
 	});
 

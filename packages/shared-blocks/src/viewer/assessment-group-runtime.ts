@@ -357,7 +357,7 @@ function showResults(
 	const percent = hasGradedMembers ? Math.round(totalScore / gradedCount) : 0;
 	if (emitCompletion)
 		group.comparesCorrectShare =
-			group.passingScore !== null && !hasGradedMembers && hasCheckedMembers;
+			group.passingScore !== null && !group.isGraded && hasCheckedMembers;
 	const share =
 		hasGradedMembers || !group.comparesCorrectShare
 			? percent

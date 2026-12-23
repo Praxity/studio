@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import type { ChoiceResponse, PraxityBlock } from "@praxity/shared-blocks/types";
 import { build } from "esbuild";
 import { JSDOM } from "jsdom";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { assert, beforeAll, describe, expect, it, vi } from "vitest";
 import { generateHtmlPage } from "../src/html-gen";
 import { parseScorm12SuspendData } from "../src/scorm/scorm12-suspend-data";
 
@@ -204,6 +204,10 @@ async function launch(
 			LMSCommit: () => "true",
 			LMSGetValue: (key: string) => {
 				lastError = "0";
+				if (key === "cmi.interactions._count")
+					return String(
+						[...data.keys()].filter((name) => /^cmi\.interactions\.\d+\.id$/.test(name)).length,
+					);
 				return data.get(key) ?? "";
 			},
 			LMSSetValue: (key: string, value: string) => {
@@ -580,14 +584,43 @@ describe.each([
 		course.dom.window.close();
 	});
 
-	it("sends a rating when the learner leaves the page straight away", async () => {
+	it.each(["pointerdown", "focusout", "beforeunload"])(
+		"sends a rating once, as soon as the learner turns away from it (%s)",
+		async (type) => {
+			const course = await launch([rating], format);
+			const { window } = course.dom;
+			const input = window.document.querySelector<HTMLInputElement>(
+				'[data-island="rating"] input[value="4"]',
+			);
+			assert(input);
+			input.click();
+			input.dispatchEvent(new window.Event("pointerdown", { bubbles: true }));
+			expect(interactionKeys(course.data)).toEqual([]);
+			const turnAway = () => {
+				if (type === "beforeunload") window.dispatchEvent(new window.Event(type));
+				else if (type === "focusout")
+					input.dispatchEvent(new window.FocusEvent(type, { bubbles: true }));
+				else window.document.body.dispatchEvent(new window.Event(type, { bubbles: true }));
+			};
+			turnAway();
+			expect(course.data.get(`cmi.interactions.0.${response}`)).toBe("4");
+			input.dispatchEvent(new window.Event("change"));
+			turnAway();
+			expect(course.data.has("cmi.interactions.1.id")).toBe(false);
+			course.dom.window.close();
+		},
+	);
+
+	it("leaves the saved progress of SCORM 1.2 free for other answers", async () => {
+		if (format !== "scorm12") return;
 		const course = await launch([rating], format);
 		course.dom.window.document
 			.querySelector<HTMLInputElement>('[data-island="rating"] input[value="4"]')
 			?.click();
-		expect(interactionKeys(course.data)).toEqual([]);
-		course.dom.window.dispatchEvent(new course.dom.window.Event("pagehide"));
-		expect(course.data.get(`cmi.interactions.0.${response}`)).toBe("4");
+		await vi.waitFor(() => expect(course.data.has("cmi.interactions.0.id")).toBe(true));
+		const saved = JSON.parse(course.data.get("cmi.suspend_data") ?? "{}");
+		expect(saved.interactions).toEqual([]);
+		expect(JSON.parse(saved.custom).blockState).toEqual({ ready: { value: 4 } });
 		course.dom.window.close();
 	});
 
@@ -601,7 +634,7 @@ describe.each([
 			)?.value,
 		).toBe("3");
 		await new Promise((resolve) => setTimeout(resolve, 600));
-		course.dom.window.dispatchEvent(new course.dom.window.Event("pagehide"));
+		course.dom.window.dispatchEvent(new course.dom.window.Event("beforeunload"));
 		expect(interactionKeys(course.data)).toEqual([]);
 		course.dom.window.close();
 	});

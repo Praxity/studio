@@ -145,6 +145,12 @@ authored order before shuffling. Count each distinct option once, starting
 with the correct matches and then the distractors. Group summaries use type
 `other` and include a percentage only when the group has a score.
 
+A rating is reported as a neutral answer holding the number chosen, counted from
+1. SCORM 2004 uses `likert`, and its description ends with the scale, such as
+`(1–5)`. SCORM 1.2 uses `numeric`, because its `likert` answer holds one character
+and a scale can reach 10. SCORM 1.2 saves no copy of the report in suspend data
+and needs `cmi.interactions._count` to report a rating.
+
 SCORM 1.2 reports these readable choice strings as `performance`, within the
 255-character CMIFeedback limit, including separators. The renderer budgets tokens
 against all options in the question, preserving stable, unique identifiers as the
