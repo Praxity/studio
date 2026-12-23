@@ -18,6 +18,12 @@ Display identities and caller-owned objects cannot authorize persisted identity 
 - `snapshotRecords`: Private canonical facts for validated current heads.
 - `withIdentityStoreReuse`: Retain private validation only until this save completes, independently
   of the global budget.
+- `recordSlug` and `reserveSlug`: Loading a store and installing a save record every saved slug and
+  alias, even when two pages hold the same one. Git can merge two branches that each added a page
+  with the same title, and a discarded snapshot can hold the slug of a page that was added again.
+  Refusing either store would lock the course with no command to repair it, and only `inspect` and
+  `edit --page` read saved slugs. Explicit renames, and slugs allocated by the store for pages
+  without one, still refuse or avoid a slug that another page holds.
 - `record`: Only current heads need the full graph and canonical bytes.
 - `IdentityStoreCache`: Owns validated records privately; zero bytes selects independent fresh
   validation.
@@ -40,7 +46,8 @@ Display identities and caller-owned objects cannot authorize persisted identity 
 - `operationPlan`: Single-use registry evidence, bound to the store-issued operation base.
 - `restore`: A guarded inverse restores consumer metadata through the identity owner.
 - `established`: Hosts with release evidence outside the course directory must set this.
-- `slugRenames`: Explicit URL changes; old slugs remain reserved aliases.
+- `slugRenames`: Explicit slug changes; old slugs remain aliases, and another page's rename cannot
+  take them.
 - `approvedConversion`: Explicit grammar-3 conversion starts a lineage using these approved store
   files.
 - `activeHistoryIds`: Validated historical and author-artifact facts for the identity owner's

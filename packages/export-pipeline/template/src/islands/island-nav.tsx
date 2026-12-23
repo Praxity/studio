@@ -488,12 +488,14 @@ export function initNavigationIsland(): void {
 				"error" in time
 					? strings.courseTimeUnavailable
 					: formatCourseSessionTime(time, document.documentElement.lang || "en", strings);
-			if (heading)
-				heading.textContent = /^(complet|pass|fail)ed$/.test(
-					learnerRuntime(mount)?.getCompletion?.() ?? "",
-				)
-					? strings.courseComplete
-					: strings.endOfCourse;
+			if (heading) {
+				const runtime = learnerRuntime(mount);
+				heading.textContent =
+					/^(complet|pass|fail)ed$/.test(runtime?.getCompletion?.() ?? "") &&
+					!runtime?.hasUnsavedCompletion?.()
+						? strings.courseComplete
+						: strings.endOfCourse;
+			}
 		}
 		if (strings)
 			renderCourseCompletionResult(

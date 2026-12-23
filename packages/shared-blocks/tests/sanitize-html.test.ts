@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { htmlToPlainText, sanitizeHtml } from "../src/sanitize";
+import { encodeInlineIconNodes } from "@praxity/content-model/inline-icons";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { processMathSpans } from "../src/math/process-math-spans";
+import { htmlToPlainText, sanitizeHtml, splitHeadingContent } from "../src/sanitize";
+import { writeRawAttributeBrackets } from "./fixtures/raw-attribute-brackets";
 
 describe("htmlToPlainText", () => {
 	it("decodes entities once and preserves French non-breaking spaces", () => {
@@ -44,5 +47,69 @@ describe("sanitizeHtml", () => {
 
 		expect(fallback?.textContent).toBe(" (Safe)");
 		expect(fallback?.children).toHaveLength(0);
+	});
+});
+
+describe("`>` in attribute values", () => {
+	const field = (attributes: string, name = "title") =>
+		`<span ${name}="a > b" ${attributes}>word</span>`;
+	const icon = `data-praxity-inline-icon="star" data-praxity-inline-icon-nodes="${encodeInlineIconNodes([["path", { d: "M1 1" }]])}"`;
+	const math = 'class="praxity-math-inline" data-math-latex="x"';
+	const parse = (html: string) => {
+		const root = document.createElement("div");
+		root.innerHTML = html;
+		return root;
+	};
+	let restore = () => {};
+
+	beforeEach(() => {
+		restore = writeRawAttributeBrackets();
+	});
+	afterEach(() => restore());
+
+	it("keeps the tooltip", () => {
+		const root = parse(sanitizeHtml(field('data-tooltip-content="5 > 3"')));
+		expect(root.querySelector(".inline-tooltip-fallback")?.textContent).toBe(" (5 > 3)");
+		expect(root.querySelector("[title]")?.getAttribute("title")).toBe("a > b");
+	});
+
+	it.each([undefined, { interactive: false }, { interactive: "links" as const }])(
+		"keeps the icon with options %o",
+		(options) => {
+			const root = parse(sanitizeHtml(field(icon), options));
+			expect(root.querySelectorAll("svg path")).toHaveLength(1);
+		},
+	);
+
+	it.each([undefined, { interactive: false }, { interactive: "links" as const }])(
+		"keeps the math with options %o",
+		(options) => {
+			const root = parse(processMathSpans(sanitizeHtml(field(math), options)));
+			expect(root.querySelectorAll("math")).toHaveLength(1);
+		},
+	);
+
+	it.each(["heading", "body"] as const)("keeps the math in a split %s", (part) => {
+		const html = part === "heading" ? field(math) : `<p>Heading</p><div>${field(math)}</div>`;
+		const root = parse(processMathSpans(splitHeadingContent(html)[part]));
+		expect(root.querySelectorAll("math")).toHaveLength(1);
+	});
+
+	it("keeps the math when a data attribute name contains a wide space", () => {
+		const root = parse(processMathSpans(sanitizeHtml(field(math, "data-x\u3000y"))));
+		expect(root.querySelectorAll("math")).toHaveLength(1);
+	});
+
+	it("keeps the value in ordinary links, images and quotes", () => {
+		const root = parse(
+			sanitizeHtml(
+				'<a href="https://example.com/?a=1&amp;b=2" title="a > b">Link</a><img src="a.png" alt="x -> y"><em title="He said &quot;hi&quot; &amp;lt;">Text &lt;</em>',
+			),
+		);
+		expect(root.querySelector("a")?.getAttribute("href")).toBe("https://example.com/?a=1&b=2");
+		expect(root.querySelector("a")?.getAttribute("title")).toBe("a > b");
+		expect(root.querySelector("img")?.getAttribute("alt")).toBe("x -> y");
+		expect(root.querySelector("em")?.getAttribute("title")).toBe('He said "hi" &lt;');
+		expect(root.querySelector("em")?.textContent).toBe("Text <");
 	});
 });

@@ -217,6 +217,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
 					manifestPolicy: "read-only",
 					temporaryRoot: temporary?.directory,
 					reviewAnswers: options.review !== undefined,
+					adviceLocale: locale,
 					stateStore: new CoursePreviewStateStore({
 						get: (key) => values.get(key),
 						set: (key, value) => {

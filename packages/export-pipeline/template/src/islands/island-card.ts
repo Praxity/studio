@@ -9,6 +9,7 @@ import {
 	setSelfCheckTimeout,
 	shouldAttachIslandAutomatically,
 } from "@praxity/shared-blocks/self-check-consumers";
+import { keepsArrowKeys } from "../components/arrow-keys";
 import { updateBoundaryNavigation } from "../components/navigation-boundary-focus";
 
 type CardStrings = Record<string, string>;
@@ -329,6 +330,8 @@ function enhanceCardRoot(root: HTMLElement): () => void {
 		const owned = selfCheckEpochTicket(root.ownerDocument);
 		if (shouldPersist) manualNavigation();
 		if (index < 0 || index >= slides.length) return;
+		if (index !== current && slides[current].contains(document.activeElement))
+			root.focus({ preventScroll: true });
 		cards.forEach((card, cardIndex) => {
 			if (card) setFlipped(card, false, cardIndex);
 		});
@@ -384,11 +387,15 @@ function enhanceCardRoot(root: HTMLElement): () => void {
 		cleanups.push(() => dot.removeEventListener("click", click));
 	}
 	const keydown = (event: KeyboardEvent) => {
-		if ((event.target as Element).closest("[data-card-root]") !== root) return;
-		if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+		const target = event.target as Element;
+		if (event.defaultPrevented || target.closest("[data-card-root]") !== root) return;
+		if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+		if (!controls?.contains(target) && keepsArrowKeys(target)) return;
+		const rtl = document.documentElement.dir === "rtl";
+		if (event.key === (rtl ? "ArrowLeft" : "ArrowRight") || event.key === "ArrowDown") {
 			event.preventDefault();
 			goTo(current + 1, true, true);
-		} else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+		} else if (event.key === (rtl ? "ArrowRight" : "ArrowLeft") || event.key === "ArrowUp") {
 			event.preventDefault();
 			goTo(current - 1, true, true);
 		}

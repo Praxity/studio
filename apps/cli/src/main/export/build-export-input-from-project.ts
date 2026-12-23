@@ -74,7 +74,11 @@ import {
 } from "../path-security";
 import { listProjectAssets } from "../project-assets";
 import { withProjectFileTransaction } from "../project-file-transactions";
-import { type AuthorWarning, lessonTitleWarnings } from "./accessibility-enforcement";
+import {
+	type AuthorWarning,
+	lessonTitleWarnings,
+	logicWarnings,
+} from "./accessibility-enforcement";
 import { ProjectAssetInventory } from "./project-asset-inventory";
 
 export class ProjectLessonPreparation {
@@ -577,7 +581,10 @@ async function buildLessonInputFromProject(
 
 	return {
 		warnings,
-		authorWarnings: lessonTitleWarnings(parsedLesson.frontmatter, targetLesson, resolved.locale),
+		authorWarnings: [
+			...lessonTitleWarnings(parsedLesson.frontmatter, targetLesson, resolved.locale),
+			...logicWarnings([targetLesson], identity.lessons, resolved.locale),
+		],
 		...selfChecks,
 		designWarnings: resolved.designWarnings.map(({ source, ...warning }) => ({
 			...warning,
@@ -928,7 +935,10 @@ async function buildCourseInputSnapshot(
 	return {
 		warnings,
 		designWarnings,
-		authorWarnings,
+		authorWarnings: [
+			...authorWarnings,
+			...logicWarnings(orderedLessons, identity.lessons, combinedLocale),
+		],
 		selfCheckContents,
 		writeDistractorsContents,
 		...(unresolvedNodes.size ? { unresolvedNodes } : {}),

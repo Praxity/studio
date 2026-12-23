@@ -1,3 +1,4 @@
+import { getStrings } from "@praxity/shared-blocks/i18n/strings";
 import type { LearnerBlockStateRuntime } from "@praxity/shared-blocks/learner-block-state";
 import { navigatePage, navigatePageAction } from "@praxity/shared-blocks/viewer/navigate-page";
 import { JSDOM } from "jsdom";
@@ -39,8 +40,14 @@ function launch(
 		if (lastError !== "0") return "";
 		return values[key] ?? "";
 	};
+	let refusedStatus: string | undefined;
+	let refusalThrows = false;
 	const set = (key: string, value: string) => {
 		record("set", key, value);
+		if (value === refusedStatus) {
+			if (refusalThrows) throw new Error("status refused");
+			return "false";
+		}
 		values[key] = value;
 		return "true";
 	};
@@ -74,7 +81,7 @@ function launch(
 					GetDiagnostic: () => "",
 				};
 	const lms = { [format === "scorm12" ? "API" : "API_1484_11"]: api };
-	const page = (role = "content", slug = "one") => {
+	const page = (role = "content", slug = "one", ready?: () => void) => {
 		const config = {
 			version: 1,
 			courseId: "finish",
@@ -101,6 +108,7 @@ function launch(
 		vi.stubGlobal("window", dom.window);
 		vi.stubGlobal("document", dom.window.document);
 		vi.stubGlobal("sessionStorage", dom.window.sessionStorage);
+		if (ready) dom.window.addEventListener("praxity:runtime-ready", ready);
 		const started = format === "scorm12" ? initializeScorm12Host() : initializeScorm2004Host();
 		const runtime = (dom.window as unknown as { __praxityRuntime: SCORMRuntime }).__praxityRuntime;
 		const state = (dom.window as unknown as { __praxityBlockState: LearnerBlockStateRuntime })
@@ -120,6 +128,10 @@ function launch(
 		},
 		allowCommit: () => {
 			commitSucceeds = true;
+		},
+		refuseStatus: (status?: string, throws = false) => {
+			refusedStatus = status;
+			refusalThrows = throws;
 		},
 	};
 }
@@ -210,6 +222,145 @@ describe.each(["scorm12", "scorm2004"] as const)("%s explicit finish host", (for
 		expect(values["cmi.suspend_data"]).toBe(saved);
 		expect(calls.filter(([name]) => name === "initialize")).toHaveLength(1);
 		expect(calls.filter(([name]) => name === "terminate")).toHaveLength(0);
+	});
+});
+
+describe.each(["scorm12", "scorm2004"] as const)("%s completion on arrival", (format) => {
+	const statusKey = format === "scorm12" ? "cmi.core.lesson_status" : "cmi.completion_status";
+	const commits = (calls: string[][]) => calls.filter(([name]) => name === "commit").length;
+	const finalize = ({ state }: { state: LearnerBlockStateRuntime }) =>
+		state.finalizeLearner?.({ revision: 1, current: () => true });
+	const endPageHeading = async (dom: JSDOM) => {
+		const doc = dom.window.document;
+		doc.body.insertAdjacentHTML(
+			"beforeend",
+			'<div id="praxity-course-meta" data-course-id="finish"></div><h2 id="praxity-completion-heading"></h2><p data-course-time></p>',
+		);
+		Object.assign(dom.window, { __PRAXITY_STRINGS__: getStrings("en"), matchMedia });
+		vi.stubGlobal("matchMedia", matchMedia);
+		vi.stubGlobal("requestAnimationFrame", () => 0);
+		const { initNavigationIsland } = await import("../../template/src/islands/island-nav");
+		initNavigationIsland();
+		return doc.getElementById("praxity-completion-heading")?.textContent;
+	};
+	const matchMedia = () => ({
+		matches: false,
+		addEventListener: () => {},
+		removeEventListener: () => {},
+	});
+
+	it("commits only the visit that completes the course", async () => {
+		const lms = launch(format);
+		lms.page();
+		expect(commits(lms.calls)).toBe(0);
+		expect(lms.values[statusKey]).toBe("incomplete");
+
+		const last = lms.page("content", "two");
+		expect(commits(lms.calls)).toBe(1);
+		expect(lms.calls.at(-1)).toEqual(["commit"]);
+		expect(lms.values[statusKey]).toBe("completed");
+		expect(JSON.parse(lms.values["cmi.suspend_data"]).visitedPages).toEqual(["one", "two"]);
+		expect(await endPageHeading(last.dom)).toBe("Course complete");
+
+		lms.page();
+		lms.page("content", "two");
+		expect(commits(lms.calls)).toBe(1);
+		unload(last.dom);
+		expect(commits(lms.calls)).toBe(3);
+		expect(lms.calls.filter(([name]) => name === "terminate")).toHaveLength(0);
+	});
+
+	it("commits a deferred visit when that visit completes the course", () => {
+		const lms = launch(format, { course: { deferVisits: true } });
+		finalize(lms.page());
+		expect(commits(lms.calls)).toBe(0);
+		const last = lms.page("content", "two");
+		expect(commits(lms.calls)).toBe(0);
+		finalize(last);
+		expect(commits(lms.calls)).toBe(1);
+		expect(lms.values[statusKey]).toBe("completed");
+	});
+
+	it.each([
+		["a pass mark", { passMark: 80, scoredAssessmentIds: ["check"] }],
+		["the legacy quiz rule", { completionMethod: "quiz" }],
+	])("holds completion until the learner leaves in a course with %s", (_name, course) => {
+		const lms = launch(format, {
+			course,
+			values: {
+				"cmi.suspend_data": JSON.stringify({
+					visitedPages: ["one"],
+					interactions: [
+						{ id: "check", response: "A", correct: true, score: 100, timestamp: 1_760_000_000_000 },
+					],
+				}),
+			},
+		});
+		const last = lms.page("content", "two");
+		expect(commits(lms.calls)).toBe(0);
+		expect(lms.values[statusKey]).toBe("incomplete");
+		unload(last.dom);
+		expect(lms.values[statusKey]).toBe(format === "scorm12" ? "passed" : "completed");
+	});
+
+	it.each(["completed", ...(format === "scorm12" ? ["passed"] : [])])(
+		"sends no commit on arrival when the LMS reopens a %s course",
+		(status) => {
+			const lms = launch(format, {
+				values: {
+					[statusKey]: status,
+					"cmi.suspend_data": JSON.stringify({ visitedPages: ["one", "two"], interactions: [] }),
+				},
+			});
+			lms.page();
+			lms.page("content", "two");
+			expect(commits(lms.calls)).toBe(0);
+			expect(lms.values[statusKey]).toBe(status);
+		},
+	);
+
+	it("does not claim completion after the LMS refuses the commit", async () => {
+		const lms = launch(format);
+		lms.page();
+		lms.failCommit();
+		const last = lms.page("content", "two");
+		expect(last.started).toBe(true);
+		expect(commits(lms.calls)).toBe(1);
+		expect(last.state.getSaveResult?.("check")).toEqual({
+			status: "not-saved",
+			code: "commit-refused",
+		});
+		expect(await endPageHeading(last.dom)).toBe("End of course");
+	});
+
+	it("does not claim completion the LMS refused, and sends it again on leaving", async () => {
+		const lms = launch(format);
+		lms.page();
+		lms.refuseStatus("completed");
+		const last = lms.page("content", "two");
+		expect(last.started).toBe(true);
+		expect(commits(lms.calls)).toBe(0);
+		expect(await endPageHeading(last.dom)).toBe("End of course");
+
+		lms.refuseStatus();
+		unload(last.dom);
+		expect(lms.values[statusKey]).toBe("completed");
+		expect(commits(lms.calls)).toBe(2);
+		expect(await endPageHeading(lms.page("content", "two").dom)).toBe("Course complete");
+	});
+
+	it("still starts the page when the LMS throws on completion", () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const lms = launch(format);
+		lms.page();
+		lms.refuseStatus("completed", true);
+		const ready = vi.fn();
+		const last = lms.page("content", "two", ready);
+		expect(ready).toHaveBeenCalledOnce();
+		lms.refuseStatus();
+		unload(last.dom);
+		expect(lms.values[statusKey]).toBe("completed");
+		warn.mockRestore();
 	});
 });
 

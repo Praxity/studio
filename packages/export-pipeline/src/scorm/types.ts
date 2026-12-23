@@ -31,6 +31,7 @@ export interface SCORMRuntime {
 	getInteractionEvidence?(): InteractionEvidence[] | null;
 	setCompletion(status: "incomplete" | "completed" | "passed" | "failed"): void;
 	getCompletion(): string;
+	hasUnsavedCompletion?(): boolean;
 	setSuccess?(status: "passed" | "failed" | "unknown"): void;
 	getSuccess?(): string;
 	setCourseFailure?(failed: boolean): void;

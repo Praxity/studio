@@ -309,7 +309,8 @@ must remain adjacent siblings under their parent. Studio requires the current
 file revision for insertion boundaries and never treats runtime display IDs
 as write authority.
 Title changes retain the page ID and persistent slug, adding a unique title alias.
-Identity owns slug allocation and reserves historical slugs and aliases. Page moves
+Identity owns slug allocation. An explicit slug rename refuses historical slugs and
+aliases of other pages; loading a store accepts slugs that pages share. Page moves
 retain every subtree ID, slug and alias. Merge removes the selected title, absorbs
 its page ID into the previous page and keeps all blocks in order with their IDs.
 It adds a blank separator when deleting the title would join adjacent paragraphs.
