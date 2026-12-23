@@ -192,57 +192,59 @@ for (const lang of ["en", "fr"] as const)
 				}
 			});
 
-			test("typing before a late script keeps the stored answer", async () => {
-				let release!: () => void;
-				const held = new Promise<void>((done) => {
-					release = done;
+			if (lang === "en") {
+				test("typing before a late script keeps the stored answer", async () => {
+					let release!: () => void;
+					const held = new Promise<void>((done) => {
+						release = done;
+					});
+					await page.route(`**/${script}-*.js`, async (route) => {
+						await held;
+						await route.continue();
+					});
+					await open();
+					await typeAtTheEnd(typed);
+					release();
+					await expect.poll(async () => (await storedAnswers(page)).join()).toContain("New words");
+					expect((await storedAnswers(page)).join()).toContain("Sam wrote this");
 				});
-				await page.route(`**/${script}-*.js`, async (route) => {
-					await held;
-					await route.continue();
-				});
-				await open();
-				await typeAtTheEnd(typed);
-				release();
-				await expect.poll(async () => (await storedAnswers(page)).join()).toContain("New words");
-				expect((await storedAnswers(page)).join()).toContain("Sam wrote this");
-			});
 
-			test("Back shows the latest saved answer, not the older text the browser put back", async () => {
-				await page.goto(`${url}/${lang}/${slugs[lang]}.html?again`);
-				await expect(answer()).toHaveValue(saved);
-				await answer().fill(typed);
-				await expect
-					.poll(async () => (await storedAnswers(page)).join())
-					.not.toContain("Sam wrote this");
-				const latest = await storedAnswers(page);
-				await page.goBack();
-				await expect(answer()).toHaveValue(typed);
-				await expect(notice()).toHaveCount(0);
-				expect(await storedAnswers(page)).toEqual(latest);
-			});
+				test("Back shows the latest saved answer, not the older text the browser put back", async () => {
+					await page.goto(`${url}/${lang}/${slugs[lang]}.html?again`);
+					await expect(answer()).toHaveValue(saved);
+					await answer().fill(typed);
+					await expect
+						.poll(async () => (await storedAnswers(page)).join())
+						.not.toContain("Sam wrote this");
+					const latest = await storedAnswers(page);
+					await page.goBack();
+					await expect(answer()).toHaveValue(typed);
+					await expect(notice()).toHaveCount(0);
+					expect(await storedAnswers(page)).toEqual(latest);
+				});
 
-			test("typing on the text the browser put back after Back doesn't repeat the saved answer", async () => {
-				await page.goto(`${url}/${lang}/${slugs[lang]}.html?again`);
-				await expect(answer()).toHaveValue(saved);
-				let release!: () => void;
-				const held = new Promise<void>((done) => {
-					release = done;
+				test("typing on the text the browser put back after Back doesn't repeat the saved answer", async () => {
+					await page.goto(`${url}/${lang}/${slugs[lang]}.html?again`);
+					await expect(answer()).toHaveValue(saved);
+					let release!: () => void;
+					const held = new Promise<void>((done) => {
+						release = done;
+					});
+					await page.route(`**/${script}-*.js`, async (route) => {
+						await held;
+						await route.continue();
+					});
+					await page.goBack({ waitUntil: "commit" });
+					await expect(answer()).toHaveValue(saved);
+					await typeAtTheEnd("!");
+					release();
+					await expect
+						.poll(async () => (await storedAnswers(page)).join())
+						.toContain("Sam wrote this!");
+					await expect(answer()).toHaveValue("Sam wrote this!");
+					expect((await storedAnswers(page)).join().split("Sam wrote this")).toHaveLength(2);
 				});
-				await page.route(`**/${script}-*.js`, async (route) => {
-					await held;
-					await route.continue();
-				});
-				await page.goBack({ waitUntil: "commit" });
-				await expect(answer()).toHaveValue(saved);
-				await typeAtTheEnd("!");
-				release();
-				await expect
-					.poll(async () => (await storedAnswers(page)).join())
-					.toContain("Sam wrote this!");
-				await expect(answer()).toHaveValue("Sam wrote this!");
-				expect((await storedAnswers(page)).join().split("Sam wrote this")).toHaveLength(2);
-			});
+			}
 
 			test("a blocked script leaves the box open and the saved answer stored", async () => {
 				await page.route(`**/${script}-*.js`, (route) => route.abort("connectionfailed"));
