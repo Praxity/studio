@@ -420,7 +420,7 @@ export function toBlocks(
 			...(proseChildren(node).length ? { description: proseChildren(node) } : {}),
 			feedback,
 			...(feedback.correct || feedback.incorrect ? { feedbackEnabled: true } : {}),
-			...(partText(node, "feedback") && !feedback.correct && !feedback.incorrect
+			...(partText(node, "feedback") === "never" && !feedback.correct && !feedback.incorrect
 				? { feedbackEnabled: false }
 				: {}),
 			gradingMode: assessmentGradingMode(s.scored),

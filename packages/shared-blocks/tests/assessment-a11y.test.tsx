@@ -453,7 +453,7 @@ describe("AssessmentBlock feedback ARIA", () => {
 		const retry = screen.getByRole("button", { name: "Try again", exact: true });
 		expect(retry).toHaveFocus();
 		expect(retry).toHaveAccessibleName("Try again");
-		expect(retry).toHaveAccessibleDescription("Not quite First explanation. More explanation.");
+		expect(retry).toHaveAccessibleDescription("Incorrect First explanation. More explanation.");
 		expect(retry.getAttribute("aria-describedby")?.split(/\s+/)).toHaveLength(2);
 		const feedback = container.querySelector("[data-assessment-feedback]");
 		for (const attribute of ["role", "aria-label", "aria-labelledby", "tabindex", "aria-live"])
@@ -519,7 +519,7 @@ describe("AssessmentBlock feedback ARIA", () => {
 		const label = feedback?.querySelector(".praxity-sr-only");
 		expect(label?.textContent).toBe("Feedback: ");
 		expect(label?.childNodes).toHaveLength(1);
-		expect(feedback?.textContent).not.toMatch(/(Correct|Not quite)Feedback/);
+		expect(feedback?.textContent).not.toMatch(/(Correct|Incorrect)Feedback/);
 	});
 
 	it.each([true, false])(
@@ -555,7 +555,7 @@ describe("AssessmentBlock feedback ARIA", () => {
 			fireEvent.click(screen.getByRole("radio", { name: answer }));
 			fireEvent.click(screen.getByRole("button", { name: "Check" }));
 			expect(container.querySelector(".praxity-choice-status")?.textContent).toBe(
-				answer === "Paris" ? "Correct" : "Not quite",
+				answer === "Paris" ? "Correct" : "Incorrect",
 			);
 		},
 	);

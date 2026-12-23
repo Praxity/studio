@@ -986,6 +986,68 @@ it("reports aggregate attempts and threshold passes while keeping retry submissi
 	document.removeEventListener("praxity:assessment-group-complete", onComplete);
 });
 
+it.each([
+	["en", ["Correct", "Incorrect", "I don't know", "Not answered", null, null]],
+	["fr", ["Correct", "Incorrect", "Je ne sais pas", "Sans réponse", null, null]],
+] as const)(
+	"shows the %s result of each question beside its review link",
+	async (lang, expected) => {
+		installLearnerBlockState();
+		const ids = ["right", "wrong", "unsure", "skipped", "silent", "open"];
+		document.body.innerHTML = ids.map((id) => assessmentMember(id)).join("");
+		const results = {
+			right: "correct",
+			wrong: "incorrect",
+			unsure: "unknown",
+			silent: "incorrect",
+		};
+		for (const [id, result] of [...Object.entries(results), ["open", ""]]) {
+			const card = document.querySelector(`[data-assessment-display][data-block-id="${id}"]`);
+			assert(card);
+			card.setAttribute("data-assessment-answered", "true");
+			if (result) card.setAttribute("data-result", result);
+			else card.setAttribute("data-completed", "true");
+		}
+		const dispose = initAssessmentGroups({
+			blocks: [
+				{
+					id: "group",
+					type: "assessmentGroup",
+					data: { memberBlockIds: ids, showResultsSummary: true },
+				},
+				...ids.map((id) => ({
+					id,
+					type: "assessment",
+					data: {
+						gradingMode: "none",
+						required: id !== "skipped",
+						...(id === "silent" ? { feedbackEnabled: false } : {}),
+					},
+				})),
+			] as PraxityBlock[],
+			labels: getStrings(lang),
+			root: document.body,
+		});
+		try {
+			await vi.waitFor(() =>
+				expect(document.querySelector(".praxity-ag-submit-btn")).not.toBeNull(),
+			);
+			document.querySelector<HTMLButtonElement>(".praxity-ag-submit-btn")?.click();
+			await vi.waitFor(() =>
+				expect(document.querySelectorAll(".praxity-ag-review-links a")).toHaveLength(6),
+			);
+			expect(
+				Array.from(document.querySelectorAll(".praxity-ag-review-links a"), (link) => {
+					const id = link.getAttribute("aria-describedby");
+					return id ? document.getElementById(id)?.textContent : null;
+				}),
+			).toEqual(expected);
+		} finally {
+			dispose();
+		}
+	},
+);
+
 it("reports failed ungraded knowledge checks without labelling them completed or inventing scores", async () => {
 	const blocks = [
 		{ id: "group", type: "assessmentGroup", data: { mode: "oneOf", memberBlockIds: ["check"] } },

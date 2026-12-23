@@ -38,6 +38,10 @@ export interface AssessmentGroupLabels {
 	assessmentGroupCheckAll: string;
 	assessmentGroupChooseOne: string;
 	assessmentGroupQuestionFallback: string;
+	assessmentGroupNotAnswered: string;
+	correct: string;
+	incorrect: string;
+	dontKnow: string;
 	assessmentGroupRequiredError: string;
 	assessmentGroupSaved: string;
 	downloadResponseAs: string;
@@ -65,6 +69,10 @@ const DEFAULT_LABELS: Omit<AssessmentGroupLabels, "assessmentSessionEndedNotice"
 	assessmentGroupCheckAll: "Check all",
 	assessmentGroupChooseOne: "Choose one",
 	assessmentGroupQuestionFallback: "Question {index}",
+	assessmentGroupNotAnswered: "Not answered",
+	correct: "Correct",
+	incorrect: "Incorrect",
+	dontKnow: "I don't know",
 	assessmentGroupRequiredError: "Answer all required questions before submitting.",
 	assessmentGroupSaved: "Responses saved",
 	...journalDownloadLabels.en,
@@ -299,9 +307,35 @@ function focusRequiredMember(memberEl: HTMLElement, messageId: string) {
 	};
 }
 
+interface GroupMember {
+	id: string;
+	el: HTMLElement;
+	hidesResult: boolean;
+}
+
+function memberResult(member: GroupMember, labels: AssessmentGroupLabels) {
+	const card = getCommittedResult(member.el);
+	const result = card.getAttribute("data-result");
+	if (!result)
+		return card.getAttribute("data-assessment-answered") === "false" &&
+			card.getAttribute("data-completed") !== "true"
+			? { result: "unanswered", label: labels.assessmentGroupNotAnswered }
+			: null;
+	if (member.hidesResult) return null;
+	return {
+		result,
+		label:
+			result === "correct"
+				? labels.correct
+				: result === "unknown"
+					? labels.dontKnow
+					: labels.incorrect,
+	};
+}
+
 function showResults(
 	group: AssessmentGroupMeta,
-	members: Array<{ id: string; el: HTMLElement }>,
+	members: GroupMember[],
 	root: HTMLElement,
 	labels: AssessmentGroupLabels,
 	emitCompletion = true,
@@ -543,7 +577,19 @@ function showResults(
 			scrollElementIntoView(heading, { block: "start" });
 			heading.focus({ preventScroll: true });
 		});
-		review.append(link);
+		const row = root.ownerDocument.createElement("div");
+		row.append(link);
+		const outcome = memberResult(member, labels);
+		if (outcome) {
+			const status = root.ownerDocument.createElement("span");
+			status.className = "praxity-choice-status";
+			status.dataset.result = outcome.result;
+			status.id = `praxity-ag-result-${member.id}`;
+			status.textContent = outcome.label;
+			link.setAttribute("aria-describedby", status.id);
+			row.append(" ", status);
+		}
+		review.append(row);
 	}
 	if (!results.contains(score)) results.replaceChildren(score);
 	results.querySelector(".praxity-ag-review-links")?.remove();
@@ -687,9 +733,10 @@ function initAssessmentGroupLifetime(
 			const members = group.memberBlockIds
 				.map((id) => {
 					const el = root.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(id)}"]`);
-					return el ? { id, el } : null;
+					const data = blocks.find((block) => block.id === id)?.data;
+					return el ? { id, el, hidesResult: data?.feedbackEnabled === false } : null;
 				})
-				.filter((member): member is { id: string; el: HTMLElement } => member !== null);
+				.filter((member): member is GroupMember => member !== null);
 
 			if (members.length === 0) continue;
 			const memberBlocks = blocks.filter((block) => group.memberBlockIds.includes(block.id));

@@ -41,13 +41,9 @@ for (const locale of ["en", "fr"])
 					name: locale === "en" ? "Try again" : "Réessayer",
 					exact: true,
 				}),
-			).toHaveAccessibleDescription(
-				`${locale === "en" ? "Not quite" : "Pas tout à fait"} Consider how the other person feels.`,
-			);
+			).toHaveAccessibleDescription("Incorrect Consider how the other person feels.");
 			expect(Math.abs((await page.evaluate(() => scrollY)) - before)).toBeLessThanOrEqual(1);
-			await expect(wrong.locator("[data-option-feedback]")).toContainText(
-				locale === "en" ? "Not quite" : "Pas tout à fait",
-			);
+			await expect(wrong.locator("[data-option-feedback]")).toContainText("Incorrect");
 			await expect(wrong.locator(".praxity-choice-feedback")).toContainText(
 				"Let the other person finish.",
 			);

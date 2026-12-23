@@ -527,3 +527,39 @@ describe("readable interaction reports from a rendered course", () => {
 		}
 	});
 });
+
+it.each([
+	[
+		"scorm12",
+		"Votre réponse ne figure pas dans le rapport de réponses. Votre LMS en garde une copie avec votre progression.",
+	],
+	[
+		"scorm2004",
+		"Votre réponse ne figure pas dans le rapport de réponses. Votre LMS en garde une copie avec votre progression.",
+	],
+	["xapi", "Votre réponse est enregistrée sur cet appareil seulement."],
+	["standalone", "Votre réponse est enregistrée sur cet appareil seulement."],
+])("tells the learner where a private answer is kept in a %s course", async (format, text) => {
+	const { dom } = await launch(
+		[
+			{
+				id: "private",
+				type: "assessment",
+				data: {
+					assessmentType: "textResponse",
+					stem: [{ id: "stem", type: "text", data: { content: "Notes" } }],
+					gradingMode: "none",
+					private: true,
+					response: { type: "textResponse", inputType: "short" },
+				},
+			},
+		],
+		format,
+	);
+	await vi.waitFor(() =>
+		expect(
+			dom.window.document.querySelector(".praxity-assessment-reflection-label")?.textContent,
+		).toBe(text),
+	);
+	dom.window.close();
+});

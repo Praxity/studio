@@ -82,6 +82,13 @@ Assessment controls must preserve native semantics, question descriptions and de
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
 
+- `PreviewAssessmentBlock`: Say Correct or Incorrect whenever Studio can check an answer, scored or
+  not, with or without authored feedback. Only `feedback: never` hides it. The wrong mark reads
+  "Incorrect" in English and French, never "Not quite" or "Pas tout à fait". A private written
+  answer says where it is kept: the LMS's saved progress in SCORM courses, the device elsewhere.
+
+  Evidence: owner decision, 2026-12-22.
+
 - `PreviewAssessmentBlock`: Grammar's compatibility projection also promotes option feedback into
   the overall field. Once shown beside that option, do not repeat it below.
 

@@ -85,7 +85,6 @@ export interface LearnerStrings {
 	rowsCorrect: string;
 	correct: string;
 	incorrect: string;
-	notQuite: string;
 	dontKnow: string;
 	dontKnowChosen: string;
 	assessmentGroupUnknown: string;
@@ -99,7 +98,8 @@ export interface LearnerStrings {
 	assessmentSessionEndedNotice: string;
 	showAnswer: string;
 	yourAnswer: string;
-	reflectionPrivateLabel: string;
+	privateAnswerLms: string;
+	privateAnswerDevice: string;
 
 	previousCard: string;
 	nextCard: string;
@@ -294,6 +294,7 @@ export interface LearnerStrings {
 	assessmentGroupCheckSelected: string;
 	assessmentGroupCheckAll: string;
 	assessmentGroupQuestionFallback: string;
+	assessmentGroupNotAnswered: string;
 	assessmentGroupScore: string;
 	assessmentGroupPassed: string;
 	assessmentGroupNotPassed: string;
@@ -408,7 +409,6 @@ const en: LearnerStrings = {
 	rowsCorrect: "{correct} of {total} correct",
 	correct: "Correct",
 	incorrect: "Incorrect",
-	notQuite: "Not quite",
 	dontKnow: DONT_KNOW_LABELS.en,
 	dontKnowChosen: 'You chose "I don\'t know"',
 	assessmentGroupUnknown: ', {unknown} "I don\'t know"',
@@ -423,7 +423,9 @@ const en: LearnerStrings = {
 	assessmentSessionEndedNotice: assessmentSessionEndedNotices.en,
 	showAnswer: "Show answer",
 	yourAnswer: "Your answer",
-	reflectionPrivateLabel: "Your reflection is private",
+	privateAnswerLms:
+		"Your answer isn't in the answer report. Your LMS keeps a copy with your saved progress.",
+	privateAnswerDevice: "Your answer is saved on this device only.",
 
 	previousCard: "Previous card",
 	nextCard: "Next card",
@@ -620,6 +622,7 @@ const en: LearnerStrings = {
 	assessmentGroupCheckSelected: "Check selected",
 	assessmentGroupCheckAll: "Check all",
 	assessmentGroupQuestionFallback: "Question {index}",
+	assessmentGroupNotAnswered: "Not answered",
 	assessmentGroupScore: "Score: {score}%",
 	assessmentGroupPassed: "Passed",
 	assessmentGroupNotPassed: "Not passed",
@@ -732,7 +735,6 @@ const fr: LearnerStrings = {
 	rowsCorrect: "{correct} sur {total} corrects",
 	correct: "Correct",
 	incorrect: "Incorrect",
-	notQuite: "Pas tout à fait",
 	dontKnow: DONT_KNOW_LABELS.fr,
 	dontKnowChosen: "Vous avez choisi « Je ne sais pas »",
 	assessmentGroupUnknown: ", {unknown} « Je ne sais pas »",
@@ -747,7 +749,9 @@ const fr: LearnerStrings = {
 	assessmentSessionEndedNotice: assessmentSessionEndedNotices.fr,
 	showAnswer: "Afficher la réponse",
 	yourAnswer: "Votre réponse",
-	reflectionPrivateLabel: "Votre réflexion est privée",
+	privateAnswerLms:
+		"Votre réponse ne figure pas dans le rapport de réponses. Votre LMS en garde une copie avec votre progression.",
+	privateAnswerDevice: "Votre réponse est enregistrée sur cet appareil seulement.",
 
 	previousCard: "Carte précédente",
 	nextCard: "Carte suivante",
@@ -944,6 +948,7 @@ const fr: LearnerStrings = {
 	assessmentGroupCheckSelected: "Vérifier la sélection",
 	assessmentGroupCheckAll: "Tout vérifier",
 	assessmentGroupQuestionFallback: "Question {index}",
+	assessmentGroupNotAnswered: "Sans réponse",
 	assessmentGroupScore: "Score : {score} %",
 	assessmentGroupPassed: "Réussi",
 	assessmentGroupNotPassed: "Non réussi",

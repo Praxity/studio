@@ -465,7 +465,7 @@ function ChoicePreview({
 														? reviewedIds.has(option.id)
 															? s.correct
 															: s.correctAnswer
-														: s.notQuite}
+														: s.incorrect}
 											</span>
 											{feedback && (
 												<span
@@ -1621,6 +1621,7 @@ export function PreviewAssessmentBlock({
 	choiceResponseLimit,
 	compiledChoiceFacts,
 	passGate = false,
+	privateAnswerOnDevice = false,
 }: BlockProps<AssessmentBlockData> & {
 	transformImageUrl?: (url: string) => string;
 	groupedDownloadSubmit?: boolean;
@@ -1628,6 +1629,7 @@ export function PreviewAssessmentBlock({
 	choiceResponseLimit?: number;
 	compiledChoiceFacts?: ChoiceAssessmentFacts;
 	passGate?: boolean;
+	privateAnswerOnDevice?: boolean;
 }) {
 	const [mountCurrent] = useState(() => selfCheckEpochTicket());
 	const writeCurrent = useRef(mountCurrent);
@@ -1662,8 +1664,8 @@ export function PreviewAssessmentBlock({
 	const points =
 		typeof data.points === "number" && Number.isFinite(data.points) ? data.points : null;
 	const journal = isJournal(data);
-	const isReflection =
-		assessmentType === "textResponse" && gradingMode === "none" && data.private === true;
+	const isPrivateAnswer = assessmentType === "textResponse" && data.private === true;
+	const isReflection = isPrivateAnswer && gradingMode === "none";
 	const assessmentDisplay =
 		(data as AssessmentBlockData & { display?: string }).display === "scenario"
 			? "scenario"
@@ -1688,6 +1690,7 @@ export function PreviewAssessmentBlock({
 		assessmentType === "sequence" ||
 		assessmentType === "categorize" ||
 		(assessmentType === "fillBlank" && hasKnownFillBlankAnswer);
+	const feedbackEnabled = data.feedbackEnabled ?? (isGraded || canAutoScore);
 	const { revealAnswers, maxAttempts: localMaxAttempts } = assessmentStatePolicy(
 		data,
 		canAutoScore,
@@ -2317,10 +2320,7 @@ export function PreviewAssessmentBlock({
 						)}
 						reviewedIds={reviewedChoiceIds}
 						data={data}
-						showVerdict={
-							reviewedUnknown ||
-							(canAutoScore && ((data.feedbackEnabled ?? isGraded) || revealAnswers))
-						}
+						showVerdict={reviewedUnknown || (canAutoScore && (feedbackEnabled || revealAnswers))}
 						showAuthoredFeedback={authoredFeedbackEnabled}
 						stemText={stemPlainText}
 						describedBy={joinIds(
@@ -2329,9 +2329,7 @@ export function PreviewAssessmentBlock({
 						)}
 						required={effectiveRequired}
 						feedbackDescribedBy={
-							isChecked && (revealAnswers || (data.feedbackEnabled ?? isGraded))
-								? feedbackId
-								: undefined
+							isChecked && (revealAnswers || feedbackEnabled) ? feedbackId : undefined
 						}
 					/>
 				);
@@ -2621,7 +2619,7 @@ export function PreviewAssessmentBlock({
 		}
 		return () => action?.removeAttribute("aria-describedby");
 	}, [continueTarget, feedbackId, feedbackMarkup, isChecked, questionStemId]);
-	const authoredFeedbackEnabled = unknownAnswer || (data.feedbackEnabled ?? isGraded);
+	const authoredFeedbackEnabled = unknownAnswer || feedbackEnabled;
 	const isCompletionOnly =
 		gradingMode !== "none" && assessmentType === "fillBlank" && !hasKnownFillBlankAnswer;
 	const showResultStatus =
@@ -2687,11 +2685,11 @@ export function PreviewAssessmentBlock({
 
 	const questionMeta = (
 		<>
-			{(assessmentDisplay === "reflection" || (isGraded && points !== null)) && (
+			{(isPrivateAnswer || (isGraded && points !== null)) && (
 				<div className="praxity-assessment-question-meta">
-					{assessmentDisplay === "reflection" && (
+					{isPrivateAnswer && (
 						<Text component="div" className="praxity-assessment-reflection-label" size="xs">
-							{s.reflectionPrivateLabel}
+							{privateAnswerOnDevice ? s.privateAnswerDevice : s.privateAnswerLms}
 						</Text>
 					)}
 					{isGraded && points !== null && (
@@ -2855,7 +2853,7 @@ export function PreviewAssessmentBlock({
 											) : (
 												<IconCheck size={18} aria-hidden="true" />
 											)}
-											{canAutoScore ? (isCorrectAnswer ? s.correct : s.notQuite) : s.completed}
+											{canAutoScore ? (isCorrectAnswer ? s.correct : s.incorrect) : s.completed}
 										</Text>
 									)}
 									{authoredFeedbackEnabled && feedbackHtml && (

@@ -8,7 +8,9 @@ Ask learners to choose one or more answers. See the [example](../examples/patter
 
 The subject is the question. Write at least two nonempty options. `( )` and `(x)` allow one selection and at most one correct option. `[ ]` and `[x]` allow several selections. Keep the marker kind consistent. A choice with no correct option is an ungraded poll or reflection. It completes on submission, contributes no score, and does not require a correct result, even with scored or required. Its LMS result is neutral. Page completion rules still apply.
 
-Put question parts before the first option. Put an option's `feedback:` directly after that option or its indented continuation, with no blank line. Each option owns at most one feedback part. Result-specific question feedback overrides option feedback; generic question feedback supplies a missing result. Timing words such as immediate and never are not feedback text.
+Put question parts before the first option. Put an option's `feedback:` directly after that option or its indented continuation, with no blank line. Each option owns at most one feedback part. Result-specific question feedback overrides option feedback; generic question feedback supplies a missing result. Timing words such as `immediate` and `never` are not feedback text.
+
+After a learner checks an answer, Studio shows Correct or Incorrect whenever the question has a right answer, even if it is unscored and you wrote no feedback. Write `feedback: never` before the first option to hide the result. `feedbackMode=reveal` still shows it.
 
 [Shared block settings](blocks.md#shared-block-settings) apply.
 
@@ -192,6 +194,8 @@ The description keeps every paragraph, ordered or unordered list, nested list an
 
 HTML, previews, narration and PDF retain the complete description. Interaction reporting sends the question and description as plain text in authored order. Learners see the complete question and description, SCORM 2004 reports shorten that text to 250 characters, and xAPI reports keep it whole. The SCORM 2004 summary is localized and ends with an ellipsis when shortened. SCORM 1.2 has no interaction description field; its learner page still contains the complete description. Private responses send no interaction. Their text still saves in the LMS's saved progress; this setting does not make free-response storage device-only. Choice privacy has a separate device-only contract.
 
+A private question tells learners where the answer is kept. In SCORM courses: "Your answer isn't in the answer report. Your LMS keeps a copy with your saved progress." In HTML and xAPI courses: "Your answer is saved on this device only."
+
 [Shared block settings](blocks.md#shared-block-settings) apply.
 
 [Shared question settings and parts](blocks.md#shared-question-settings-and-parts) apply.
@@ -306,6 +310,8 @@ Point uses x and y. Rect uses x, y, w and h. Ellipse uses x, y, rx and ry. Polyg
 ## group
 
 Submit related assessment questions together. See the [example](../examples/patterns/assessment-choice.prax).
+
+The results list every question with a link back to it and Correct, Incorrect, I don't know or Not answered. An answered question with no right answer, or with `feedback: never`, shows only its link. Set `showResultsSummary=false` to leave the results out. When every question is optional, the results appear once all of them are answered.
 
 The subject is an optional group title. Nest assessment blocks, each with its own closer. Text, headings, images, dividers and tables can introduce questions. At least one direct assessment is required. Nested groups and item containers are errors. A pass gate needs automatically checked answers; a oneOf pass group needs one in each selectable question. Passing score also requires checked content.
 
