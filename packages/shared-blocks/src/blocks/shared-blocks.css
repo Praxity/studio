@@ -4282,8 +4282,9 @@ html.praxity-assessment-group-ready [data-group-oneof-unselected] {
 	width: 44%;
 }
 
-@container answer-table (width >= 600px) {
-	.praxity-categorize-table-wrap {
+@container answer-table (width >= 590px) {
+	.praxity-categorize-table-wrap,
+	.praxity-matrix-table-wrap {
 		margin-inline: calc(
 			var(--radius-box) -
 			var(--radius-control) -
@@ -4357,23 +4358,17 @@ html.praxity-assessment-group-ready [data-group-oneof-unselected] {
 	background: var(--praxity-color-surface, var(--praxity-color-background));
 	font-size: var(--type-body);
 	font-weight: var(--weight-strong);
+	line-height: var(--leading-body);
 	text-align: center;
 }
 
 .praxity-categorize-table thead th:not(:first-child),
 .praxity-matrix-table thead th:not(:first-child) {
 	min-width: min-content;
+	padding-inline: var(--space-1);
 	overflow-wrap: normal;
 	word-break: normal;
 	hyphens: none;
-}
-
-.praxity-categorize-table thead th:not(:first-child) {
-	padding-inline: var(--space-1);
-}
-
-.praxity-matrix-table thead th {
-	line-height: var(--leading-body);
 }
 
 .praxity-categorize-table tbody th,
@@ -4412,7 +4407,7 @@ html.praxity-assessment-group-ready [data-group-oneof-unselected] {
 	background: var(--praxity-color-background);
 }
 
-@container answer-table (width < 600px) {
+@container answer-table (width < 590px) {
 	.praxity-matrix-statement-column {
 		width: auto;
 	}
