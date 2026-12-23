@@ -21,7 +21,7 @@ SCORM 1.2 and standalone HTML remain supported. xAPI code remains experimental a
 
 From 2026-11-21, Praxity-authored Studio code, including earlier versions and the exported course player, is available under MIT. Use, embedding and resale are permitted under that licence. See [LICENSING.md](../../LICENSING.md). Rubato host/UI remains MIT.
 
-Projects stay on the author's machine as readable `.prax` files, course metadata, and assets. Authoring, preview, and export work offline. Read preview and published output use the same canonical compiler: server-rendered HTML with only the planned islands. Review comments and inspection use a script-stripped projection of that compiler output. Source changes use `praxity edit`, including `--rendered` for rendered text fields.
+Projects stay on the author's machine as readable `.prax` files, course metadata, and assets. Authoring, preview, and export work offline. Read preview and published output use the same canonical compiler: server-rendered HTML with only the planned islands. Source changes use `praxity edit`, including `--rendered` for rendered text fields.
 
 The default slide theme is part of the product: restrained typography, generous space, one accent colour, and pre-validated accessible states. Brand themes override tokens. Named slide styles compose controlled layout primitives instead of arbitrary CSS, so exports can keep checking contrast and reflow.
 

@@ -87,7 +87,6 @@ for (const [platform, arch] of [
 		await mkdir(path.join(outputDir, "typst/fonts"));
 		await writeFile(path.join(outputDir, "typst/fonts/LICENSE"), "font notice");
 		await writeFile(path.join(outputDir, "export-assets", "viewer.css"), "body {}");
-		await writeFile(path.join(outputDir, "export-assets", "inspection-frame.js"), "void 0;");
 		await writeFile(path.join(outputDir, "legal", "LICENSE"), "legal notice");
 		await writeFile(path.join(outputDir, "praxity.mjs"), "console.log('CLI');");
 		const payload = await inventoryPayload(outputDir, repoDir, { platform, arch });
@@ -96,7 +95,6 @@ for (const [platform, arch] of [
 		assert.deepEqual(
 			payload.files.map((file) => [file.path, file.component]),
 			[
-				["export-assets/inspection-frame.js", "studio-browser-editor"],
 				["export-assets/viewer.css", "course-delivery-runtime-and-inputs"],
 				["legal/LICENSE", "operative-legal-notice"],
 				["praxity.mjs", "studio-module"],

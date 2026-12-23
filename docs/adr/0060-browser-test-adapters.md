@@ -99,84 +99,11 @@ Browser tests need native engine behaviour while controlling races at external b
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
 
-### e2e/browser-editor/fixtures/hostile-course.ts
-
-- `installHostileMarkup`: Course scripts never run in the Page lens, so only markup and CSS stay
-  hostile there. `evaluate` bypasses CSP: use it to plant DOM, never to simulate course code.
-- `installHostileMarkup`: Declarative invokers open a modal dialog or a popover in the top layer
-  without script, above the cover and the handles. They sit above the cover to take clicks.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-- `installHostileMarkup`: Course elements earlier in the document that guess the handles'
-  description ids would win aria-describedby and rewrite what assistive technology reads.
-- `installHostileMarkup`: A course stylesheet loads before the lens mounts; any later position
-  stands in for it.
-- `HOSTILE_HANDLE_CSS`: Course CSS that knows the lens markup and tries to hide, shrink, move, clip
-  or cover every handle and its focus ring, directly, through pseudo-elements, custom properties and
-  cascade layers, through clipping, zooming, inert and hidden ancestors whose nodes set visibility
-  back to visible, and by hiding each node while its handle has state. Ancestor display:none and
-  scale(0) are absent: they collapse the node itself, and a node without a box keeps a hidden
-  handle.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-- `HOSTILE_STATE_CSS`: Course CSS that removes a node from layout while its handle, the node's
-  preceding sibling, has state: focus, top-layer display, hover, selection or an open menu. Showing
-  a handle would hide its node, and hiding the handle show it again. HOSTILE_HANDLE_CSS uses
-  visibility for the same selectors, which keeps the layout, except `:focus`: focus cannot be undone
-  for measurement, so a focused block hidden this way hides its items and their handles too .
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-- `drainMessages`: A parent round trip drains earlier window envelopes without an arbitrary wait.
-- `forgeLearnerDocumentMessages`: A learner page loaded into the lens frame runs before the host
-  tears it down. It posts through the same WindowProxy with origin "null". `evaluate` in the lens
-  document stands in for that page's script; the bridge itself is not attacked.
-
-### e2e/browser-editor/frame-bridge.spec.ts
-
-- `reactivated`: WebKit can refuse control focus while a redundant window focus transitions.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-
 ### e2e/browser-editor/global-setup.ts
 
 - `drainRoutes`: Route handlers can still need Studio after the test's final assertion.
 - `startJourney`: Retain the build and authored test files as evidence; never copy the ready URL to
   disk.
-
-### e2e/browser-editor/inspection-csp.spec.ts
-
-- `courseResources`: CourseArtifactFrame's sandbox makes the inspection origin opaque from creation,
-  unlike the CSP sandbox alone. WebKit then matches 'self' against nothing, so read the course
-  resources it gates.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-- `frame`: CourseArtifactFrame keys its iframe by mode, so learner preview is a new element with the
-  browser learner sandbox. Re-pointing the inspection element instead could leave macOS Chromium's
-  frame handle closed just after the learner page committed.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-
-### e2e/browser-editor/lens-reveal.spec.ts
-
-- `source`: The real compiled course runs in the Page lens with course scripts blocked, so
-  interactive blocks keep their static server form. Every handle stays reachable by Tab : later card
-  slides and conditional blocks are laid open, and focusing a tab's handle shows its panel .
-- `renderedHandle`: Reads the painted handle: computed box-shadow and zoom report unzoomed values,
-  so this checks pixels. `ring` is the nearest distance to the focus colour 2-4px outside the left
-  edge; `glyph` the largest distance from the paper colour inside the glyph.
-- `pair`: Top-layer handles paint in the order they were shown, whatever their z-index. Find two
-  handles whose hit extensions meet outside both buttons: whichever has focus paints on top there,
-  so one of the two directions needs the focused handle re-shown.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-- `slack`: Targets must not overlap. A 24 px circle centred on a target must not intersect another
-  target; circles of two undersized targets must not intersect each other. Firefox rounds fixed
-  positions by under 0.001px.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-- `misplaced`: The course's back face rises in with a transform, which makes it the handles'
-  containing block until the animation ends. Replay it slowly and place the handles mid-animation,
-  as a render during the reveal does.
 
 ### e2e/browser-editor/playwright.config.ts
 

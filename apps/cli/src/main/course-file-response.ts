@@ -1,30 +1,23 @@
-import { randomBytes } from "node:crypto";
 import type { FileHandle } from "node:fs/promises";
 import { extname } from "node:path";
 import type { Readable } from "node:stream";
 import type { CourseArtifactByteRange, CourseArtifactFile } from "@praxity/export-pipeline";
 import { EMBED_FRAME_CSP_SOURCES } from "@praxity/shared-blocks/embed-url-utils";
-import { stripInspectionMarkup } from "@praxity/shared-blocks/inspection-markup";
 import { ResponseStreamOwner } from "./response-stream";
 
-function courseCsp(nonce?: string, self = "'self'") {
-	return [
-		`default-src ${self}`,
-		nonce ? `script-src 'nonce-${nonce}'` : "script-src 'self'",
-		"script-src-attr 'none'",
-		`style-src ${self} 'unsafe-inline'`,
-		`img-src ${self} https: data:`,
-		`media-src ${self} https: data:`,
-		`font-src ${self} data:`,
-		`connect-src ${self}`,
-		`frame-src ${EMBED_FRAME_CSP_SOURCES.join(" ")}`,
-		"object-src 'none'",
-		"base-uri 'none'",
-		...(nonce ? ["sandbox allow-scripts"] : []),
-	].join("; ");
-}
-
-export const COURSE_CSP = courseCsp();
+export const COURSE_CSP = [
+	"default-src 'self'",
+	"script-src 'self'",
+	"script-src-attr 'none'",
+	"style-src 'self' 'unsafe-inline'",
+	"img-src 'self' https: data:",
+	"media-src 'self' https: data:",
+	"font-src 'self' data:",
+	"connect-src 'self'",
+	`frame-src ${EMBED_FRAME_CSP_SOURCES.join(" ")}`,
+	"object-src 'none'",
+	"base-uri 'none'",
+].join("; ");
 
 export async function serveCourseFile(
 	request: Request,
@@ -32,52 +25,14 @@ export async function serveCourseFile(
 	open: (range?: CourseArtifactByteRange) => Promise<Readable> | Readable,
 	cacheControl: string,
 	streams: ResponseStreamOwner,
-	getInspectionScript?: () => Promise<string>,
-	inspectionOrigin?: string,
 ): Promise<Response> {
-	const url = new URL(request.url);
-	const inspection = url.searchParams.get("praxity-inspect") === "1";
-	const nonce = inspection ? randomBytes(32).toString("base64") : undefined;
-	const csp = courseCsp(nonce, inspection ? inspectionOrigin : undefined);
-	if (!inspection || !file.mediaType.startsWith("text/html")) {
-		const response = await serveFile(request, file, open, cacheControl, streams);
-		response.headers.set("Content-Security-Policy", csp);
-		response.headers.set("Vary", "Origin");
-		if (request.headers.get("origin") === "null") {
-			response.headers.set("Access-Control-Allow-Origin", "null");
-		}
-		return response;
+	const response = await serveFile(request, file, open, cacheControl, streams);
+	response.headers.set("Content-Security-Policy", COURSE_CSP);
+	response.headers.set("Vary", "Origin");
+	if (request.headers.get("origin") === "null") {
+		response.headers.set("Access-Control-Allow-Origin", "null");
 	}
-	const headers = { "Content-Security-Policy": csp, "Cache-Control": "no-store" };
-	if (request.method !== "GET" && request.method !== "HEAD")
-		return new Response("Method not allowed", {
-			status: 405,
-			headers: { ...headers, Allow: "GET, HEAD" },
-		});
-	if (!getInspectionScript) throw new Error("Inspection bridge is unavailable");
-	const script = await getInspectionScript();
-	const { JSDOM } = await import("jsdom");
-	const body = await streams.body(() => open(), request.signal);
-	const html = await new Response(body).text();
-	const dom = new JSDOM(html, { runScripts: "outside-only" });
-	try {
-		const doc = dom.window.document;
-		stripInspectionMarkup(doc);
-		const bridge = doc.createElement("script");
-		bridge.setAttribute("nonce", nonce ?? "");
-		bridge.textContent = script.replace(/<\/script/gi, "<\\/script");
-		doc.head.prepend(bridge);
-		const output = dom.serialize();
-		return new Response(request.method === "HEAD" ? null : output, {
-			headers: {
-				...headers,
-				"Content-Type": file.mediaType,
-				"Content-Length": String(Buffer.byteLength(output)),
-			},
-		});
-	} finally {
-		dom.window.close();
-	}
+	return response;
 }
 
 const MIME_TYPES: Record<string, string> = {

@@ -15,8 +15,6 @@ import {
 	verifyLearningPatterns,
 } from "./learning-patterns-admission.mjs";
 
-import { studioAppDirectory } from "./studio-app-layout.mjs";
-
 export * from "./learning-patterns-admission.mjs";
 
 const verifierPath = "scripts/check-learning-patterns.mjs";
@@ -81,7 +79,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
 				regenerate: { type: "boolean" },
 				digest: { type: "boolean" },
 				"bundle-inputs": { type: "string" },
-				"inspection-inputs": { type: "string" },
 			},
 		});
 		const root = path.resolve(
@@ -94,12 +91,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
 			const manifest = await inventoryLearningPatterns(root);
 			await writeFile(path.join(root, manifestPath), `${JSON.stringify(manifest, null, "\t")}\n`);
 			let inputs;
-			let inspectionInputs;
-			if (values["bundle-inputs"] || values["inspection-inputs"]) {
-				if (!values["bundle-inputs"] || !values["inspection-inputs"])
-					throw new Error("Retained inputs require both --bundle-inputs and --inspection-inputs");
+			if (values["bundle-inputs"]) {
 				inputs = JSON.parse(await readFile(values["bundle-inputs"], "utf8"));
-				inspectionInputs = JSON.parse(await readFile(values["inspection-inputs"], "utf8"));
 			} else {
 				const directory = await mkdtemp(path.join(tmpdir(), "learning-patterns-inventory-"));
 				try {
@@ -111,35 +104,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
 					} catch (error) {
 						if (error.code !== "LEARNING_PATTERNS_ADMISSION" || !inputs) throw error;
 					}
-					const appDirectory = await studioAppDirectory(root);
-					const { bundleInspectionFrame } =
-						appDirectory === "apps/desktop"
-							? await import("../apps/desktop/scripts/prebuild-viewer.ts")
-							: await import("../apps/cli/scripts/prebuild-viewer.ts");
-					try {
-						await bundleInspectionFrame(root, directory, (files) => {
-							inspectionInputs = files;
-						});
-					} catch (error) {
-						if (error.code !== "LEARNING_PATTERNS_ADMISSION" || !inspectionInputs) throw error;
-					}
 				} finally {
 					await rm(directory, { recursive: true });
 				}
 			}
-			const bundled = [];
-			for (const [role, files] of [
-				["learner-bundle", inputs],
-				["studio-browser", inspectionInputs],
-			])
-				bundled.push(
-					...(await learningPatternsBundleInventory(
-						root,
-						[{ inputs: Object.fromEntries(files.map((file) => [file, {}])) }],
-						role,
-						process.cwd(),
-					)),
-				);
+			const bundled = await learningPatternsBundleInventory(
+				root,
+				[{ inputs: Object.fromEntries(inputs.map((file) => [file, {}])) }],
+				"learner-bundle",
+				process.cwd(),
+			);
 			for (const input of bundled) {
 				let file = manifest.files.find((file) => file.path === input.path);
 				if (!file) {

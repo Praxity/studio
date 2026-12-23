@@ -13,12 +13,7 @@ import {
 } from "../../../packages/export-pipeline/src/export-assets";
 import { assertLearningPatternsBundleInputs } from "../../../scripts/learning-patterns-admission.mjs";
 import { STANDALONE_NODE_RANGE } from "../src/main/node-runtime";
-import {
-	filesIn,
-	inventoryPayload,
-	packagePraxFormat,
-	STUDIO_BROWSER_COMPONENT,
-} from "./standalone-cli-packaging.mjs";
+import { filesIn, inventoryPayload, packagePraxFormat } from "./standalone-cli-packaging.mjs";
 import { portablePath } from "./standalone-cli-paths.mjs";
 
 const legalFiles = ["LICENSE", "LICENSING.md"];
@@ -56,7 +51,6 @@ async function recordInput(
 	inputFiles.add(resolved);
 	const roles = inputRoles.get(resolved) ?? new Set<string>();
 	roles.add(portablePath(resolved).includes("/node_modules/") ? "third-party" : role);
-	if (role === STUDIO_BROWSER_COMPONENT) roles.add(role);
 	inputRoles.set(resolved, roles);
 	const match = resolved.match(/^(.*[/\\]node_modules[/\\](?:@[^/\\]+[/\\])?[^/\\]+)/);
 	if (match) packageRoots.add(match[1]);
@@ -154,11 +148,6 @@ await copyRuntimePackage(
 	outputDir,
 );
 const assetFiles = new Set(await preparedExportAssetPaths(assetsDir));
-assetFiles.add("inspection-frame.js");
-for (const file of JSON.parse(
-	await readFile(path.join(assetsDir, "inspection-frame.inputs.json"), "utf8"),
-) as string[])
-	await recordInput(path.join(repoDir, file), STUDIO_BROWSER_COMPONENT);
 await copyRuntimePackage("jsdom", path.join(desktopDir, "package.json"), outputDir);
 await assertLearningPatternsBundleInputs(
 	repoDir,

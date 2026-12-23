@@ -68,8 +68,6 @@ export const selfCheckAuthorOwners = [
 	"packages/content-identity/scripts/",
 	"packages/operations/src/",
 	"packages/editor-core/src/session/",
-	"packages/editor-core/src/frame-bridge/",
-	"packages/editor-core/src/components/",
 	"packages/editor-core/src/lib/a11y/self-check-advice.ts",
 	"packages/editor-core/src/lib/a11y/retrieval-sheet-advice.ts",
 	"packages/editor-core/src/lib/a11y/highlight-advice.ts",
@@ -1336,30 +1334,6 @@ function checkProductionImports(path, source, program) {
 			failures.push(
 				`${path}:${line}: T1 must not import identity- modules; use the protected-path leaf`,
 			);
-		}
-		const typeOnly = ts.isImportDeclaration(node)
-			? node.importClause?.isTypeOnly ||
-				(!node.importClause?.name &&
-					node.importClause?.namedBindings &&
-					ts.isNamedImports(node.importClause.namedBindings) &&
-					node.importClause.namedBindings.elements.length > 0 &&
-					node.importClause.namedBindings.elements.every((binding) => binding.isTypeOnly))
-			: ts.isExportDeclaration(node) &&
-				(node.isTypeOnly ||
-					(node.exportClause &&
-						ts.isNamedExports(node.exportClause) &&
-						node.exportClause.elements.length > 0 &&
-						node.exportClause.elements.every((binding) => binding.isTypeOnly)));
-		if (
-			/^apps\/cli\/src\/(?:shared|main)\//u.test(path) &&
-			target &&
-			/^(?:@praxity\/editor-core\/frame-bridge|.*\/editor-core\/src\/frame-bridge)(?:\/index(?:\.[cm]?[jt]s)?)?(?:[?#].*)?$/u.test(
-				target,
-			) &&
-			!typeOnly
-		) {
-			const line = file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1;
-			failures.push(`${path}:${line}: Node source must import the pure frame-bridge/view entry`);
 		}
 		const declarations = specifier
 			? (checker?.getSymbolAtLocation(specifier)?.declarations ?? [])
