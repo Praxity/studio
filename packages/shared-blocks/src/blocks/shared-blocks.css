@@ -4202,7 +4202,8 @@ html.praxity-assessment-group-ready [data-group-oneof-unselected] {
 	font-family: var(--praxity-font-family);
 }
 
-.praxity-assessment-baseline > fieldset {
+.praxity-assessment-baseline > fieldset,
+.praxity-categorize {
 	min-inline-size: 0;
 }
 
@@ -4390,8 +4391,6 @@ html.praxity-assessment-group-ready [data-group-oneof-unselected] {
 	flex-direction: column;
 	align-items: center;
 	gap: var(--praxity-spacing-xs, var(--space-2));
-	font-weight: var(--weight-strong);
-	line-height: var(--leading-body);
 }
 
 .praxity-categorize-category-header > :where(span) {
