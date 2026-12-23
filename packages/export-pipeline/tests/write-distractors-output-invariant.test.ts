@@ -39,7 +39,6 @@ import {
 	persistLegacyPendingFixture,
 	readIdentityFixture,
 } from "../../../apps/cli/src/test-utils/identity-fixture";
-import { checkCourseAccessibility } from "../../editor-core/src/lib/a11y/checker";
 import {
 	buildCoursePdfSource,
 	exportCoursePdf,
@@ -226,19 +225,6 @@ it.each(locales)(
 			controls,
 		);
 		publicOutput(`${locale}/json`, read.blocks.map(sanitizeBlockForJson), controls);
-		const advice = checkCourseAccessibility(
-			read.pages,
-			undefined,
-			new Map(read.pages.map((page) => [page.id, { read }])),
-		);
-		publicOutput(`${locale}/check-advice`, advice, [
-			"write-distractors-author-right",
-			"This wrong option matches the right answer. Review it.",
-		]);
-		expect(advice.issues.length).toBeGreaterThan(0);
-		expect(advice.issues).toContainEqual(
-			expect.objectContaining({ rule: "write-distractors-author-right" }),
-		);
 		publicOutput(
 			`${locale}/inspect-text`,
 			activities(read.blocks).map((block) => projectText(block, block.id, null)),

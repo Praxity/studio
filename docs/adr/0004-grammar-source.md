@@ -95,7 +95,7 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 
 ### `packages/grammar/src/nav-archetype-presets.ts`
 
-- `NavToggleValues`: The nav toggles each archetype implies when the author has not overridden them. These presets live in `grammar` rather than `editor-core` because both sides of the pipeline need them and they must not drift: the desktop editor resolves them for the live preview, and `export-pipeline`'s `desktop-design.ts` resolves them for the published package. While the exporter had its own sidebar-shaped default table, a course whose only nav setting was `navArchetype: slides` exported with `navOutline: true`, `navEdgeArrows: false`, `navHamburgerMenu: false`, `navSlideCounter: false` and `navProgressStyle: bar`, the slides layout class with sidebar navigation, so the published slides had no edge arrows, no hamburger outline, no counter and no dots.
+- `NavToggleValues`: The nav toggles each archetype implies when the author has not overridden them. These presets live in `grammar` because two packages need them and they must not drift: `grammar` takes the allowed page navigation overrides from them, and `export-pipeline`'s `desktop-design.ts` resolves them for the Read preview and the published package. While the exporter had its own sidebar-shaped default table, a course whose only nav setting was `navArchetype: slides` exported with `navOutline: true`, `navEdgeArrows: false`, `navHamburgerMenu: false`, `navSlideCounter: false` and `navProgressStyle: bar`, the slides layout class with sidebar navigation, so the published slides had no edge arrows, no hamburger outline, no counter and no dots.
 
 ### `packages/grammar/src/operations/contract.ts`
 
@@ -150,7 +150,7 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 
 ### `packages/grammar/src/practice-diagnostics.ts`
 
-- `messages`: Compiler/reader diagnostic copy. Kept outside learner bundles and content-free. The `op.diagnostic` entries in `packages/editor-core/src/messages/` use the same frozen EN/FR messages.
+- `messages`: Compiler/reader diagnostic copy. Kept outside learner bundles and content-free. The `op.diagnostic` entries in `apps/cli/src/shared/messages/` use the same frozen EN/FR messages.
 - `practiceFieldMessages`: Default-English field diagnostics for grammar/CLI. Runtime refusal copy lives in the bilingual catalogue in this file; `op.diagnostic` holds the French copy.
 
 ### `packages/grammar/src/read-lesson.ts`

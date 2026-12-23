@@ -10,7 +10,7 @@ import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages"
 import AdmZip from "adm-zip";
 import { JSDOM } from "jsdom";
 import handler from "serve-handler";
-import { deriveSectionPalettes } from "../../../editor-core/src/lib/themes/resolve-theme";
+import { deriveSectionPalettes } from "../../../shared-blocks/src/themes/resolve-theme";
 import {
 	buildScormPackage,
 	type CourseExportInput,

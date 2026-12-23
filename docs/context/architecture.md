@@ -12,11 +12,10 @@ Praxity Studio hosts grammar 4 projects through the standalone CLI and local Rea
   -> local project files
 ```
 
-- `apps/cli/` owns the standalone CLI, Read preview server, filesystem access, preview services and export commands.
+- `apps/cli/` owns the standalone CLI, Read preview server, filesystem access, preview services, export commands, the accessibility checker, default project settings and interface messages.
 - `packages/content-model/` owns dependency-free block data types, constants, and inline grammar formatting.
-- `packages/editor-core/` owns the accessibility checker, theme resolution, editor session protocol and interface messages.
 - `packages/grammar/` owns grammar 4 tokenization, the lossless tree, schema and `readLesson()` renderer projection. Hosts retain source bytes; source edits do not regenerate the document from renderer blocks.
-- `packages/shared-blocks/` owns renderers, viewer navigation, logic evaluation, and published-viewer strings. It re-exports content-model types for compatibility.
+- `packages/shared-blocks/` owns renderers, viewer navigation, logic evaluation, design colours and section palettes, and published-viewer strings. It re-exports content-model types for compatibility.
 - `packages/format-renderers/` owns native course PDF rendering and shared Typst escaping and typography.
 
 Course PDF export skips empty or malformed content blocks and returns localized diagnostics to the CLI. It still fails for content integrity guards, missing assets, and compiler errors.
@@ -885,7 +884,7 @@ When adding an asset-bearing field, update every asset traversal and rewrite pat
 
 ## Accessibility evidence
 
-The `editor-core` accessibility checker is browser-free and source-aware. It evaluates
+The accessibility checker in `apps/cli/src/main/accessibility/` is browser-free and source-aware. It evaluates
 authored pages, blocks, asset analysis, and design tokens; rendered HTML, browser
 behaviour, and assistive-technology testing remain separate evidence.
 

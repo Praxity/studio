@@ -95,9 +95,9 @@ importers:
       '@praxity/content-identity':
         specifier: workspace:*
         version: link:../../packages/content-identity
-      '@praxity/editor-core':
+      '@praxity/content-model':
         specifier: workspace:*
-        version: link:../../packages/editor-core
+        version: link:../../packages/content-model
       '@praxity/export-pipeline':
         specifier: workspace:*
         version: link:../../packages/export-pipeline
@@ -128,6 +128,12 @@ importers:
       chokidar:
         specifier: ^4.0.3
         version: 4.0.3
+      gifuct-js:
+        specifier: 2.1.2
+        version: 2.1.2
+      learning-patterns:
+        specifier: 'catalog:'
+        version: https://codeload.github.com/Praxity/learning-patterns/tar.gz/b3f82d2415982da20dda28b61770d7e85084901b
       picomatch:
         specifier: ^4.0.5
         version: 4.0.5
@@ -174,37 +180,6 @@ importers:
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
-
-  packages/editor-core:
-    dependencies:
-      '@praxity/content-model':
-        specifier: workspace:*
-        version: link:../content-model
-      '@praxity/export-pipeline':
-        specifier: workspace:*
-        version: link:../export-pipeline
-      '@praxity/grammar':
-        specifier: workspace:*
-        version: link:../grammar
-      '@praxity/shared-blocks':
-        specifier: workspace:*
-        version: link:../shared-blocks
-      gifuct-js:
-        specifier: 2.1.2
-        version: 2.1.2
-      learning-patterns:
-        specifier: 'catalog:'
-        version: https://codeload.github.com/Praxity/learning-patterns/tar.gz/b3f82d2415982da20dda28b61770d7e85084901b
-      use-intl:
-        specifier: ^4.13.6
-        version: 4.13.6(react@19.2.4)
-    devDependencies:
-      typescript:
-        specifier: ^5.7.0
-        version: 5.9.3
-      vitest:
-        specifier: ^4.1.12
-        version: 4.1.12(@opentelemetry/api@1.9.0)(@types/node@24.12.0)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.2.6(@types/node@24.12.0)(esbuild@0.28.2)(jiti@2.6.1)(tsx@4.23.12)(yaml@2.8.3))
 
   packages/export-pipeline:
     dependencies:

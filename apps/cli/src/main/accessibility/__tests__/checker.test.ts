@@ -2013,28 +2013,34 @@ describe("checkCourseAccessibility", () => {
 			[{ kind: "captions", src: "javascript:evil.vtt" }],
 			[{ kind: "captions", src: "/assets/../private.vtt" }],
 			[{ kind: "descriptions", src: "/assets/description.vtt" }],
-		])("still flags an unusable track collection %j", (captionTracks) => {
-			const pages: PraxityPage[] = [
-				{
-					id: "p1",
-					title: "Video",
-					blocks: [
-						{
-							id: "b1",
-							type: "video",
-							data: {
-								src: "/assets/intro.mp4",
-								caption: "Visible description",
-								captionTracks,
+		])(
+			"still flags an unusable track collection %j",
+			(captionTracks?: {
+				kind: string;
+				src: string;
+			} | null) => {
+				const pages: PraxityPage[] = [
+					{
+						id: "p1",
+						title: "Video",
+						blocks: [
+							{
+								id: "b1",
+								type: "video",
+								data: {
+									src: "/assets/intro.mp4",
+									caption: "Visible description",
+									captionTracks,
+								},
 							},
-						},
-					],
-				},
-			];
-			expect(
-				checkCourseAccessibility(pages).issues.some((issue) => issue.rule === "video-captions"),
-			).toBe(true);
-		});
+						],
+					},
+				];
+				expect(
+					checkCourseAccessibility(pages).issues.some((issue) => issue.rule === "video-captions"),
+				).toBe(true);
+			},
+		);
 
 		it("checks a direct video stored as a typed source", () => {
 			const pages: PraxityPage[] = [
@@ -3397,7 +3403,7 @@ describe("checkCourseAccessibility", () => {
 
 		describe("theme contrast", () => {
 			it("flags text/background contrast below 4.5:1", () => {
-				const ds: DesignSystemConfig = {
+				const ds = {
 					colors: {
 						background: "#ffffff",
 						text: "#999999",
@@ -3407,7 +3413,7 @@ describe("checkCourseAccessibility", () => {
 						success: "#16a34a",
 						error: "#dc2626",
 					},
-				};
+				} as DesignSystemConfig;
 				const issues = checkDesignSystemAccessibility(ds);
 				const issue = issues.find((i) => i.rule === "theme-text-on-background-contrast");
 				expect(issue).toBeDefined();
@@ -3415,7 +3421,7 @@ describe("checkCourseAccessibility", () => {
 			});
 
 			it("flags button text/background contrast below 4.5:1", () => {
-				const ds: DesignSystemConfig = {
+				const ds = {
 					colors: {
 						background: "#ffffff",
 						text: "#1a1a1a",
@@ -3425,7 +3431,7 @@ describe("checkCourseAccessibility", () => {
 						success: "#16a34a",
 						error: "#dc2626",
 					},
-				};
+				} as DesignSystemConfig;
 				const issues = checkDesignSystemAccessibility(ds);
 				const issue = issues.find((i) => i.rule === "theme-button-text-contrast");
 				expect(issue).toBeDefined();
@@ -3433,7 +3439,7 @@ describe("checkCourseAccessibility", () => {
 			});
 
 			it("flags accent/background contrast below 3:1", () => {
-				const ds: DesignSystemConfig = {
+				const ds = {
 					colors: {
 						background: "#ffffff",
 						text: "#1a1a1a",
@@ -3443,7 +3449,7 @@ describe("checkCourseAccessibility", () => {
 						success: "#16a34a",
 						error: "#dc2626",
 					},
-				};
+				} as DesignSystemConfig;
 				const issues = checkDesignSystemAccessibility(ds);
 				const issue = issues.find((i) => i.rule === "theme-accent-on-background-contrast");
 				expect(issue).toBeDefined();

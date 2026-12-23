@@ -8,7 +8,6 @@ export const workspaceProjects = [
 	"packages/operations",
 	"packages/shared-blocks",
 	"packages/export-pipeline",
-	"packages/editor-core",
 	"packages/format-renderers",
 	"packages/review-share",
 

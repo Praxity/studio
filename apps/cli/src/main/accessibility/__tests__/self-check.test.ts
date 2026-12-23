@@ -1,7 +1,7 @@
 import { readLesson } from "@praxity/grammar";
 import { describe, expect, it } from "vitest";
-import en from "../../../messages/en.json";
-import fr from "../../../messages/fr.json";
+import en from "../../../shared/messages/en.json";
+import fr from "../../../shared/messages/fr.json";
 import { checkCourseAccessibility, collectAllBlocksDeep } from "../checker";
 import { RULE_METADATA } from "../rule-metadata";
 
@@ -161,7 +161,7 @@ describe("self-check author advice through the checker", () => {
 		"self-check-criterion-length",
 		"self-check-hint-actionable",
 		"self-check-evidence-overlap",
-	])("has EN/FR metadata for %s", (rule) => {
+	] as const)("has EN/FR metadata for %s", (rule) => {
 		expect(RULE_METADATA[rule]).toMatchObject({
 			category: "assessmentInteraction",
 			exportPolicy: "review",

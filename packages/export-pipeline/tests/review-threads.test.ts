@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { afterEach, expect, it, vi } from "vitest";
-import reviewEn from "../../editor-core/src/messages/en.json" with { type: "json" };
+import reviewEn from "../../../apps/cli/src/shared/messages/en.json" with { type: "json" };
 import {
 	create,
 	listThreads,

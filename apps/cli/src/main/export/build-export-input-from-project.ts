@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { deserialize, serialize } from "node:v8";
-import { deriveSectionPalettes } from "@praxity/editor-core/lib/themes/resolve-theme.ts";
 import {
 	type DesktopExportInput,
 	type SelfCheckContentInput,
@@ -33,6 +32,7 @@ import {
 	resolveNarrationEnabled,
 } from "@praxity/shared-blocks/narration";
 import { resolveDesignTokens } from "@praxity/shared-blocks/themes/resolve-design-tokens";
+import { deriveSectionPalettes } from "@praxity/shared-blocks/themes/resolve-theme";
 import type { PraxityBlock } from "@praxity/shared-blocks/types";
 import {
 	BUILT_IN_SLIDE_STYLES,

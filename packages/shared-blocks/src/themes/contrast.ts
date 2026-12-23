@@ -1,8 +1,4 @@
-import {
-	contrastRatioFromLuminances,
-	linearRgbLuminance,
-	srgbToLinear,
-} from "@praxity/shared-blocks/color-math";
+import { contrastRatioFromLuminances, linearRgbLuminance, srgbToLinear } from "../color-math";
 
 export function parseHex(hex: string): [number, number, number] | null {
 	const cleaned = hex.replace("#", "");

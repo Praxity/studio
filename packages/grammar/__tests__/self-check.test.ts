@@ -13,7 +13,7 @@ const source = (body: string, settings = "", task = "Task") =>
 	`# P\n::: self-check ${task}${settings}\n${body}\n:::\n`;
 const validBody = "model: Model\n:: Criterion\nmissed: Hint";
 const copy = JSON.parse(
-	readFileSync(new URL("../../editor-core/src/messages/en.json", import.meta.url), "utf8"),
+	readFileSync(new URL("../../../apps/cli/src/shared/messages/en.json", import.meta.url), "utf8"),
 ).op.diagnostic;
 const read = (text: string) =>
 	readLesson(text, {
@@ -88,7 +88,7 @@ describe("self-check declaration through the public reader", () => {
 	])("%s diagnostics are localized and content-free", (locale, correctness, pass) => {
 		const catalog = JSON.parse(
 			readFileSync(
-				new URL(`../../editor-core/src/messages/${locale}.json`, import.meta.url),
+				new URL(`../../../apps/cli/src/shared/messages/${locale}.json`, import.meta.url),
 				"utf8",
 			),
 		).op.diagnostic;

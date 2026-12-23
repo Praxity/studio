@@ -1,5 +1,5 @@
-import type { SectionPaletteName } from "@praxity/shared-blocks/constants";
-import { getContrastRatio as contrastRatio, relativeLuminanceFromHex } from "../a11y/contrast";
+import type { SectionPaletteName } from "../constants";
+import { getContrastRatio as contrastRatio, relativeLuminanceFromHex } from "./contrast";
 import { ensureContrast, gamutClipOklch, oklchToSrgb, srgbToOklch } from "./oklch";
 
 export interface SectionPalette {
