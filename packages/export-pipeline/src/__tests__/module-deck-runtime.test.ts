@@ -1059,6 +1059,12 @@ it.each([false, true])(
 			});
 			expect(locked()).toBe(unreadable ? "true" : "false");
 			expect(pause).toHaveBeenCalledOnce();
+			reportLearnerBlockResponse({
+				blockId: "rating",
+				assessmentType: "rating",
+				responseText: "3",
+			});
+			expect(pause).toHaveBeenCalledOnce();
 			if (unreadable) expect(values.get("cmi.suspend_data")).toBe(original);
 		} finally {
 			docSpy.mockRestore();

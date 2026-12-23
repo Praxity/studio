@@ -290,7 +290,9 @@ describe("private choice course logic boundary", () => {
 	});
 	it("keeps require and private field reads for ordinary choices and optional containers", () => {
 		const activity = `# P\n::: accordion Container {name=outer}\n:: Item\n${choice("name=priv private=false")}:::\n`;
-		expect(course(at20("if: @priv.isCompleted is true", "require @outer"), activity)).toEqual([]);
+		expect(
+			course(at20("if: @priv.isCompleted is true", "require @outer"), activity).map((d) => d.code),
+		).toEqual(["logic-block-other-page"]);
 	});
 	it.each(["en", "fr"] as const)("uses exact %s messages with no authored content", (locale) => {
 		for (const [code, message] of Object.entries(text[locale]))

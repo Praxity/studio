@@ -13,19 +13,16 @@ import { startStudioServer } from "../../studio/server";
 const root = await fsp.mkdtemp(join(tmpdir(), "studio-stream-process-"));
 const projectDir = join(root, "project");
 await fsp.mkdir(join(projectDir, "assets"), { recursive: true });
-await fsp.mkdir(join(projectDir, "exports"));
 await fsp.writeFile(join(projectDir, "lesson.prax"), "# Lesson\n\nBody.\n");
 const bytes = Buffer.alloc(32 * 1024 * 1024, "x");
 const asset = join(projectDir, "assets", "large.mp4");
-const download = join(projectDir, "exports", "large.zip");
 await fsp.writeFile(asset, bytes);
-await fsp.writeFile(download, bytes);
 
 const descriptors: { fd: number; closed: boolean; closeCalls: number }[] = [];
 const open = fsp.open;
 fsp.open = async (...args) => {
 	const file = await open(...args);
-	if ([asset, download].includes(String(args[0]))) {
+	if (String(args[0]) === asset) {
 		const descriptor = { fd: file.fd, closed: false, closeCalls: 0 };
 		descriptors.push(descriptor);
 		const close = file.close.bind(file);
@@ -54,13 +51,13 @@ function midBody(url: string, headers?: Record<string, string>): Promise<Incomin
 }
 
 await persistFixtureIdentity(projectDir);
-const server = await startStudioReadOnlyServer({ projectDir, getEditorOrigin: () => "" });
-const editor = await startStudioServer({ projectDir, appVersion: "0.3.0" });
+const server = await startStudioReadOnlyServer({ getEditorOrigin: () => "" });
+const editor = await startStudioServer({ projectDir });
 const openResponse = (url: string) => midBody(url);
 const deploymentStreams = new Set<import("node:stream").Readable>();
 let latestPreviewStream: import("node:stream").Readable | undefined;
 const deployment: CoursePreviewDeployment = {
-	format: "electron-preview",
+	format: "standalone",
 	courseToken: "a".repeat(32),
 	manifest: {
 		version: 1,
@@ -72,13 +69,16 @@ const deployment: CoursePreviewDeployment = {
 		pageCount: 1,
 		pages: [],
 		files: [
-			{
-				path: "index.html",
-				byteLength: bytes.length,
-				mediaType: "text/html",
-				sha256: "c".repeat(64),
-			},
-		],
+			["index.html", "text/html"],
+			["large.mp4", "video/mp4"],
+			["large.zip", "application/zip"],
+			["second.zip", "application/zip"],
+		].map(([path, mediaType]) => ({
+			path,
+			byteLength: bytes.length,
+			mediaType,
+			sha256: "c".repeat(64),
+		})),
 	},
 	openFile: async (_path, range) => {
 		const file = await fsp.open(asset, "r");
@@ -99,13 +99,9 @@ const deployment: CoursePreviewDeployment = {
 	},
 };
 const hosted = await server.hostCourseArtifact(deployment);
-const downloadUrl = server.registerDownload(download, "large.zip", bytes.length);
-const urls = [
-	hosted.entryUrl,
-	`${server.mediaBaseUrl}assets/large.mp4`,
-	downloadUrl,
-	server.registerDownload(download, "second.zip", bytes.length),
-];
+const urls = ["index.html", "large.mp4", "large.zip", "second.zip"].map(
+	(name) => new URL(name, hosted.entryUrl).href,
+);
 try {
 	const failed = await midBody(hosted.entryUrl);
 	const failedClosed = new Promise<void>((resolve) => failed.once("close", resolve));
@@ -117,18 +113,12 @@ try {
 		const responses = await Promise.all(urls.map(openResponse));
 		for (const response of responses) response.destroy();
 	}
-	const interruptedDownload = await midBody(
-		server.registerDownload(download, "second.zip", bytes.length),
-	);
-	interruptedDownload.destroy();
 	const preview = await midBody(hosted.entryUrl);
 	await hosted.release();
 	preview.destroy();
-	const closingPreview = await server.hostCourseArtifact(deployment);
+	await server.hostCourseArtifact(deployment);
 	const active = await Promise.all(
-		Array.from({ length: 16 }, (_, index) =>
-			openResponse(index % 4 === 0 ? closingPreview.entryUrl : urls[index % 4]),
-		),
+		Array.from({ length: 16 }, (_, index) => openResponse(urls[index % 4])),
 	);
 	await Promise.all([server.close(), editor.close()]);
 	for (const response of active) response.destroy();

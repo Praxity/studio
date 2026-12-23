@@ -303,7 +303,8 @@ pages in manifest lesson order, including reserved utility filenames. Hidden pag
 and pages in unlisted lessons have `slug: null` because course export omits them.
 `identitySlug` retains the identity store's allocated page slug, which survives
 heading edits and changes only through an explicit identity slug rename. It is
-separate from the export filename. This field is an additive schema-1 extension;
+separate from the export filename. Two pages can share one `identitySlug` after a
+Git merge, or when a page is added again after its first version was discarded. This field is an additive schema-1 extension;
 consumers should tolerate added fields. Page selectors match current titles,
 export slugs, page numbers and identity slugs together, with no precedence.
 If these identify different pages, selection refuses without writes.
@@ -929,15 +930,10 @@ Stable error codes are:
 
 Course practice admission failures include the source file, line, column and
 diagnostic code in the message. `--lang en|fr` selects the author advice language
-independently of the course language. The retained internal Studio export service accepts an optional
-`locale: "en" | "fr"` for the same advice, defaulting to English.
+independently of the course language.
 
-For write-distractors tracking or gating refusals, the internal Studio service returns error
-code `practice-no-tracking`; the CLI returns `export_failed`. Private-choice
-practice-only refusals retain `export_failed` in both hosts. The difference comes
-from the internal service's explicit mapping of `practice-no-tracking` to a structured export
-error; the other cases use the generic export failure handler. Their messages
-retain the admission diagnostic code and source location.
+Practice-only refusals, including write-distractors tracking or gating, return
+`export_failed`. Their messages retain the admission diagnostic code and source location.
 
 `write-distractors` exports as optional, device-private practice. Native PDF creates a prompt-only workbook; `--include-answer-sheet` adds the author answers and labelled options. Course logic, required/gated containers, assessment groups and unsupported settings remain refused.
 
@@ -1021,6 +1017,9 @@ appear inside their container's `data`. Narration from `narration.yaml` is merge
 into the page and block `data` it belongs to. `sha256` hashes the lesson source.
 Dialogue blocks have `type: "dialogue"` and resolved turns in `data.turns`, including `side` when set.
 `warnings` lists dialogue speaker resolution notices as `{ "blockId", "message" }`.
+Rule warnings have `code`, `severity`, `file`, `message` and `hint`: `unknown-logic-name`
+means a rule names a block that isn't published or a jump finds no other page to open.
+`logic-block-other-page` means a condition reads a block on another page.
 
 Schema `praxity-inspect/0` is experimental. Block `data` mirrors the parsed grammar
 ([block reference](reference/blocks.json)) and may change between Studio versions.

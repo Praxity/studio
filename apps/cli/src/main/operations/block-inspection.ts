@@ -10,10 +10,8 @@ import { definitionOf } from "@praxity/grammar/src/v4/tree/index.ts";
 import { draftRange, locateTree } from "@praxity/operations/src/ranges.ts";
 import { buildSlugMap } from "@praxity/shared-blocks/viewer/page-slug";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
-import { type EditorSnapshot, prepareEditorSnapshot } from "../../shared/editor-session";
 import { readCourseManifestData } from "../course-manifest-io";
 import {
-	type CourseIdentitySession,
 	loadIdentityStore,
 	planReadIdentity,
 	type ResolvedCourseIdentity,
@@ -24,93 +22,6 @@ import { withProjectFileTransaction } from "../project-file-transactions";
 import { canvasTextBindings } from "./canvas-text-bindings";
 
 const digest = (source: string) => createHash("sha256").update(source).digest("hex");
-
-export async function readEditorSnapshot(
-	root: string,
-	identitySession: CourseIdentitySession,
-	sequence: () => number,
-) {
-	return withProjectFileTransaction(
-		root,
-		async (admitted) => {
-			const seq = sequence();
-			const current = await resolveLessonSources(admitted, {}, { identitySession });
-			const stored = await loadIdentityStore(admitted);
-			const storedIds = new Set(
-				stored.snapshots.flatMap((snapshot) => Object.keys(snapshot.nodes)),
-			);
-			const records = new Map(
-				current.identity.snapshots.flatMap((snapshot) => Object.entries(snapshot.nodes)),
-			);
-			const { orderedLessons, unlistedLessons } = await readCourseManifestData(admitted);
-			const snapshot: EditorSnapshot = {
-				schema: 1,
-				seq,
-				transientIdentity: current.transientIds,
-				lessons: [...orderedLessons, ...unlistedLessons].map((file) => {
-					const lesson = current.lessons.get(file);
-					if (!lesson) throw new Error("Missing inspected lesson");
-					const mappings = current.identity.sourceMappings.filter(
-						(mapping) => mapping.file === file,
-					);
-					const byPath = new Map(mappings.map((mapping) => [mapping.path.join(), mapping]));
-					const lessonMapping = byPath.get("");
-					const lessonRecord = lessonMapping && records.get(lessonMapping.id);
-					if (!lessonMapping || !lessonRecord) throw new Error("Missing inspected lesson identity");
-					const source = lesson.tree.stream.source;
-					const target = (mapping: (typeof mappings)[number]) => ({
-						kind: "node" as const,
-						nodeId: storedIds.has(mapping.id) ? mapping.id : null,
-						path: mapping.path,
-						fingerprint: mapping.fingerprint,
-					});
-					return {
-						id: lessonMapping.id,
-						file,
-						source,
-						baseRevision: digest(source),
-						listed: orderedLessons.includes(file),
-						label: lessonRecord.label,
-						revision: lessonRecord.revision,
-						seed: {
-							target: target(lessonMapping),
-							expected: { start: 0, end: source.length },
-							editable: { start: 0, end: source.length },
-							scope: "file" as const,
-						},
-						nodes: locateTree(lesson.tree).flatMap((entry) => {
-							if (!entry.path.length || entry.node.kind === "frontmatter") return [];
-							const mapping = byPath.get(entry.path.join());
-							const record = mapping && records.get(mapping.id);
-							const page = byPath.get(String(entry.path[0]));
-							if (!mapping || !record || !page) throw new Error("Missing inspected node identity");
-							return [
-								{
-									id: mapping.id,
-									parentId: record.parent === lessonMapping.id ? null : record.parent,
-									pageId: page.id,
-									kind: entry.node.kind,
-									type: entry.node.type ?? entry.node.kind,
-									label: record.label,
-									revision: record.revision,
-									seed: {
-										target: target(mapping),
-										expected: { start: mapping.span.start, end: mapping.span.end },
-										editable: draftRange(entry.node),
-										scope: "node" as const,
-									},
-								},
-							];
-						}),
-					};
-				}),
-			};
-			return prepareEditorSnapshot(snapshot);
-		},
-		"read",
-		false,
-	);
-}
 
 export async function readBlockInventory(root: string, includeOperations = false) {
 	const {

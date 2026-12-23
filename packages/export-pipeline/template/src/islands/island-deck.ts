@@ -1210,6 +1210,7 @@ export function initDeck(): (() => void) | undefined {
 		if (!owned()) return;
 		if (inspection) return;
 		const detail = (event as CustomEvent).detail;
+		if (detail?.assessmentType === "rating") return;
 		player?.pause();
 		if (event.defaultPrevented) return;
 		const gate = pages[current].gates.find((item) => item.id === detail?.blockId);

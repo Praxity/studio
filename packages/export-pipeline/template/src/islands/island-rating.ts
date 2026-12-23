@@ -1,3 +1,4 @@
+import { reportLearnerBlockResponse } from "@praxity/shared-blocks/learner-block-response";
 import {
 	readLearnerBlockState,
 	writeLearnerBlockState,
@@ -5,11 +6,14 @@ import {
 import {
 	dispatchSelfCheckEvent,
 	selfCheckEpochTicket,
+	setSelfCheckTimeout,
 	shouldAttachIslandAutomatically,
 } from "@praxity/shared-blocks/self-check-consumers";
 import { bindDeckControls } from "../components/deck-control-activation";
 
 type RatingBlockState = { value: number };
+
+const SETTLED_AFTER_MS = 500;
 
 function readRestoredRatingValue(blockId: string, options: HTMLInputElement[]): number | undefined {
 	if (!blockId) return undefined;
@@ -92,6 +96,46 @@ function enhanceRatingRoot(root: HTMLElement): () => void {
 		}
 	};
 
+	let reportTimer: ReturnType<typeof setSelfCheckTimeout> | undefined;
+	let pendingReport: (() => void) | undefined;
+	let reportedValue: number | undefined;
+	const report = () => {
+		clearTimeout(reportTimer);
+		const send = pendingReport;
+		pendingReport = undefined;
+		send?.();
+	};
+	const settle = (value: number, current: () => boolean) => {
+		clearTimeout(reportTimer);
+		const title = fieldset.querySelector("legend")?.cloneNode(true) as HTMLElement | undefined;
+		title?.querySelector(".praxity-required-indicator")?.remove();
+		pendingReport = () => {
+			if (value === reportedValue || !current()) return;
+			reportedValue = value;
+			reportLearnerBlockResponse({
+				blockId,
+				assessmentType: "rating",
+				responseText: String(value),
+				questionText: `${title?.textContent?.trim() ?? ""} (1–${options.length})`.trim(),
+				language: root.ownerDocument.documentElement.lang,
+			});
+		};
+		reportTimer = setSelfCheckTimeout(report, SETTLED_AFTER_MS, current);
+	};
+	const reportOnLeaving = (event: Event) => {
+		const next = event instanceof FocusEvent ? event.relatedTarget : event.target;
+		if (!(next instanceof Node) || !root.contains(next)) report();
+	};
+	root.addEventListener("focusout", reportOnLeaving);
+	document.addEventListener("pointerdown", reportOnLeaving, true);
+	window.addEventListener("beforeunload", report);
+	cleanups.push(() => {
+		root.removeEventListener("focusout", reportOnLeaving);
+		document.removeEventListener("pointerdown", reportOnLeaving, true);
+		window.removeEventListener("beforeunload", report);
+		clearTimeout(reportTimer);
+	});
+
 	const choose = (input: HTMLInputElement, current: () => boolean) => {
 		sync();
 		dispatchSelfCheckEvent(
@@ -104,6 +148,7 @@ function enhanceRatingRoot(root: HTMLElement): () => void {
 		const value = Number(input.value);
 		if (blockId && Number.isFinite(value)) {
 			writeLearnerBlockState(blockId, { value } satisfies RatingBlockState, current);
+			settle(value, current);
 		}
 	};
 	for (const [index, input] of options.entries()) {

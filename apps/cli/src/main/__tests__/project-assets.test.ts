@@ -6,7 +6,6 @@ import { assetInspector } from "../export/inspection-evidence";
 import { ProjectAssetInventory } from "../export/project-asset-inventory";
 import { resolvePdfAssets } from "../export/resolve-pdf-assets";
 import { listProjectAssets, openProjectAsset, resolveProjectAsset } from "../project-assets";
-import { startStudioReadOnlyServer } from "../studio/read-only-server";
 
 let root: string;
 const fsProbe = vi.hoisted(() => ({
@@ -553,23 +552,3 @@ it("documents that a renamed independent source copy has no source file identity
 		).toString(),
 	).toBe("intentionally duplicated public text");
 });
-
-for (const [file] of privateFiles) {
-	it(`refuses hardlinked ${file} through browser media admission`, async (context) => {
-		const source = join(root, file);
-		await mkdir(dirname(source), { recursive: true });
-		await writeFile(source, "PRIVATE_MODEL_HINT_AND_REVIEW_EVIDENCE");
-		await makeLink("hardlink", source, join(root, "assets/alias.txt"), context);
-		const server = await startStudioReadOnlyServer({
-			projectDir: root,
-			getEditorOrigin: () => "http://127.0.0.1:1",
-		});
-		try {
-			const response = await fetch(`${server.mediaBaseUrl}assets/alias.txt`);
-			expect(response.status).toBe(404);
-			expect(await response.text()).toBe("");
-		} finally {
-			await server.close();
-		}
-	});
-}

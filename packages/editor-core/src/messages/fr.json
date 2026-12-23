@@ -2,6 +2,20 @@
 	"narrationAdvice": {
 		"selfCheckSpoiler": "Ligne {line} : ce script de narration cite le modèle ou un indice de l'autoévaluation. Les apprenants peuvent l'entendre avant de comparer leur réponse."
 	},
+	"logicAdvice": {
+		"otherPage": {
+			"message": "Ligne {line} : la condition {condition} ne peut pas lire le bloc « {name} », car il se trouve sur une autre page (« {page} », {pagePath}, ligne {pageLine}). La condition le traite toujours comme sans réponse",
+			"hint": "Sur cette autre page, ajoutez une règle qui lit « {name} » et définit une variable. Testez ensuite la variable dans cette condition."
+		},
+		"jump": {
+			"message": "Ligne {line} : jump @{name} ne trouve aucun bloc ni titre de ce nom sur une autre page publiée. Suivant ouvre donc la page qui suit",
+			"hint": "Nommez un bloc ou un titre de la page à ouvrir, puis utilisez ce nom après jump."
+		},
+		"unknownBlock": {
+			"message": "Ligne {line} : aucun bloc publié ne porte le nom « {name} »",
+			"hint": "Vérifiez l'orthographe et les majuscules, ou ajoutez ce nom au bloc."
+		}
+	},
 	"shell": {
 		"regions": {
 			"topBar": "Barre supérieure",
@@ -4076,6 +4090,7 @@
 			"unknown-cast-speaker": "L’intervenant n’appartient pas à la distribution du cours",
 			"unknown-logic-name": "La cible de la règle est inconnue",
 			"duplicate-logic-name": "Le nom de la règle est répété",
+			"logic-block-other-page": "La condition lit un bloc d’une autre page",
 			"unknown-page-style": "Le style de la page est inconnu",
 			"invalid-course-metadata": "Les réglages du cours sont invalides",
 			"spaces-around-equals": "Retirez les espaces autour du signe égal du réglage",

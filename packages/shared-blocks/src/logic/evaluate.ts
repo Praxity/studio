@@ -143,7 +143,7 @@ export function resolveOperand(
 }
 
 export function isCompoundOperation(
-	value: string | number | boolean | CompoundOperation,
+	value: string | number | boolean | CompoundOperation | undefined,
 ): value is CompoundOperation {
 	return typeof value === "object" && value !== null && "operation" in value && "operand" in value;
 }
