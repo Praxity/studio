@@ -86,7 +86,7 @@ The draft-rendering, commit-refresh and subscription-epoch requirements below de
 
 - [ ] CLI source and rendered text edits change only the selected source bytes, identity snapshots and lesson heads. No edit writes review metadata; existing review files stay byte-identical, including malformed retired records. Test every editable text kind through CLI, including `praxity edit --rendered`, plus source UUIDs and addresses. Revision guards never choose selector intent. Rendered admission is explicit when IDs coincide.
 
-- [ ] Retained review and inspection assets keep their inventory and provenance checks. Missing, empty or substituted assets refuse startup; real packaged bytes still start. The removed canvas bundle requires no digest or embedded-entry check.
+- [ ] Retained review assets keep their inventory and provenance checks. Missing, empty or substituted assets refuse startup; real packaged bytes still start. The removed canvas bundle requires no digest or embedded-entry check.
 
 - [ ] Every registry operation refuses inherited argument and setting names such as `__proto__`, `constructor` and `toString` through service and CLI, without throwing or writing.
 - [ ] Every refusal code has English and French copy and an exit-code class; missing and ambiguous targets have distinct codes and statuses.

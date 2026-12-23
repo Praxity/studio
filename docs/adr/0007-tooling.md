@@ -215,6 +215,10 @@ Ownership guards and equivalence checks must fail closed without confusing gener
 
 - `module initialization`: Mirrors docs/prax-format to the public github.com/Praxity/prax-format repository. Studio's docs/prax-format is the only place the spec is edited; the public repo receives it at release time through a PR opened by this script.  Usage: pnpm sync:prax-format --version 0.2.1 [--ref origin/main] [--target ../prax-format] [--dry-run] [--no-push]  Files are copied from committed blobs at --ref, so local edits in the Studio checkout never leak into the mirror. docs/prax-format/scripts/ stays private, and dotfiles in the public repo (for example .github/) are left alone.
 
+### `packages/editor-core/vitest.config.ts`
+
+- `test`: Collect co-located test files too. The previous `__tests__`-only pattern silently skipped more test files than it ran, including the a11y checker's, which is how an image-alt regression reached the publish gate.
+
 ### `scripts/vitest-processes.mjs`
 
 - `clearVitestProcessGroups`: Only the dedicated setsid groups recorded by this job may be signalled.
