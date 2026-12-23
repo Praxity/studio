@@ -94,7 +94,7 @@ Right:  Required fields are marked only by a red outline.
         Criterion: 1.4.1 Use of Color (Level A)
 ```
 
-The in-editor checker addresses authors in the same order. Its readers are course designers, not developers, and a bare SC number gives them nothing to act on.
+The source checker addresses authors in the same order. Its readers are course designers, not developers, and a bare SC number gives them nothing to act on.
 
 ### 6. Device-neutral language
 
