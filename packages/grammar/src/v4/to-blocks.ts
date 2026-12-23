@@ -2,6 +2,7 @@ import {
 	assessmentFeedbackText,
 	assessmentGradingMode,
 	decodeEscapes,
+	nestedBlockHtml,
 	parseFillBlankContent,
 } from "@praxity/content-model";
 import { escapeHtml } from "@praxity/content-model/constants";
@@ -237,21 +238,17 @@ export function toBlocks(
 	const boundInline = (node: TreeNode, raw: string, role?: string) =>
 		`<span data-node-id="${escapeHtml(id(node, role))}">${inline(displayText(raw))}</span>`;
 	const bodyHtml = (child: PraxityBlock): string => {
-		let content = typeof child.data.content === "string" ? child.data.content : "";
+		let content = nestedBlockHtml(child);
 		if (child.type === "heading") {
 			const level = Number(child.data.level);
 			content = `<h${level}>${content.replace(/^<p>|<\/p>$/g, "")}</h${level}>`;
 		}
-		if (child.type === "image")
-			content = `<img src="${escapeHtml(String(child.data.src ?? ""))}" alt="${escapeHtml(String(child.data.alt ?? ""))}">`;
 		if (child.type === "table") {
 			const headers = child.data.headers as string[];
 			const rows = child.data.rows as string[][];
 			content = `<table><thead><tr>${headers.map((cell) => `<th>${inline(cell)}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td>${inline(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 		}
 		if (child.type === "divider") content = "<hr>";
-		if (child.type === "code")
-			content = `<pre><code>${escapeHtml(String(child.data.code ?? ""))}</code></pre>`;
 		if (child.type === "equation") content = inline(`$${String(child.data.latex ?? "")}$`);
 		return `<div data-node-id="${escapeHtml(child.id)}">${content}</div>`;
 	};
@@ -343,7 +340,9 @@ export function toBlocks(
 				(child) =>
 					["body", "heading", "table", "image"].includes(child.kind) ||
 					child.type === "text" ||
-					(node.type === "free-response" && child.kind === "list"),
+					(child.kind === "list" &&
+						(node.type === "free-response" ||
+							(!child.ordered && ["order", "rating"].includes(node.type ?? "")))),
 			)
 			.flatMap(convert);
 	const proseHtml = (node: TreeNode, exclude?: TreeNode) =>
@@ -972,6 +971,7 @@ export function toBlocks(
 				return [
 					block(node, "rating", {
 						...inlineHtmlFields({ label: inline(authoredSubject(node)) }),
+						...(proseChildren(node).length ? { description: proseChildren(node) } : {}),
 						scale: scale(node),
 						maxValue: scale(node).length,
 						feedback: partText(node, "feedback"),

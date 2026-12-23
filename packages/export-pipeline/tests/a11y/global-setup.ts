@@ -32,6 +32,7 @@ import {
 	buildAssessmentReviewCourse,
 } from "./fixtures/assessment-review-fixture";
 import { buildChoiceControlAlignmentCourse } from "./fixtures/choice-control-alignment-fixture";
+import { codeReflowFixture } from "./fixtures/code-reflow-fixture";
 import { containerLayoutsFixture } from "./fixtures/container-layouts-fixture";
 import { designColorsTypographyFixtures } from "./fixtures/design-colors-typography-fixture";
 import { designContainerSurfaceFixtures } from "./fixtures/design-container-surfaces-fixture";
@@ -479,6 +480,13 @@ async function buildFixtures(
 				});
 			}
 		}
+	}
+	for (const locale of ["en", "fr"] as const) {
+		builds.push(async () => {
+			const course = codeReflowFixture(locale);
+			const result = await buildScormPackage(course, { format: "html" });
+			new AdmZip(result.zip).extractAllTo(resolve(distDir, course.id), true);
+		});
 	}
 	for (const palette of ["ink", "forest", "plum", "clay", "clear"]) {
 		for (const colorMode of ["light", "dark"] as const) {

@@ -6,5 +6,6 @@ export * from "./fill-blank";
 export * from "./inline-icons";
 export * from "./inline-markdown";
 export * from "./inline-tree";
+export * from "./nested-block-html";
 export * from "./page-slug";
 export * from "./types";

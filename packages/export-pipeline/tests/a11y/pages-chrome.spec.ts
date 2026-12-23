@@ -20,8 +20,8 @@ for (const width of [1280, 768, 390]) {
 		await waitForHydration(page);
 		const nav = page.locator("#praxity-page-nav");
 		await nav.scrollIntoViewIfNeeded();
-		const previous = nav.getByRole("link", { name: "Previous page: Rich Content & Typography" });
-		const next = nav.getByRole("link", { name: "Next page: Container Blocks" });
+		const previous = nav.getByRole("link", { name: "Previous Rich Content & Typography" });
+		const next = nav.getByRole("link", { name: "Next Container Blocks" });
 		await expect(previous).toContainText("Rich Content & Typography");
 		await expect(next).toContainText("Container Blocks");
 		const position = nav.getByText("Page 2 of 10", { exact: true });

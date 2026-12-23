@@ -509,9 +509,6 @@ describe("viewer stylesheet ownership", () => {
 			/html\.praxity-js \.praxity-mobile-top-bar:has\(\.praxity-native-menu-toggle\)\s*\{[^}]*display:\s*block;/s,
 		);
 		expect(viewerCss).toMatch(/\.praxity-hamburger\[hidden\]\s*\{[^}]*display:\s*none;/s);
-		expect(viewerCss).toMatch(
-			/\[dir="rtl"\] \.praxity-outline-drawer\s*\{[^}]*transform:\s*translateX\(100%\);/s,
-		);
 		expect(viewerCss).toMatch(/\.praxity-edge-arrow--prev\s*\{[^}]*inset-inline-start:/s);
 		expect(viewerCss).toMatch(/\.praxity-edge-arrow--next\s*\{[^}]*inset-inline-end:/s);
 	});

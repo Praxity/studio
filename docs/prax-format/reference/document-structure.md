@@ -122,7 +122,7 @@ Use Markdown paragraphs, lists, pipe tables, block quotes, code fences and `$$` 
 
 A list starts with `- ` or `1. `. A numbered list starts at its first authored number; later numbers do not change its sequence. Indent continuation lines to the item's text column, two spaces after `- `, three after `1. `, four after `10. `. Blank lines keep a list going. An unindented non-item line ends it.
 
-Code fences open with at least three backticks and close with at least that many. Code, math and block-quote contents shield structural line shapes. Prefix a structural line with a backslash to make it literal. See [inline escapes](inline-formatting.md#escaping).
+Code fences open with at least three backticks and close with at least that many. Code, math and block-quote contents shield structural line shapes. Prefix a structural line with a backslash to make it literal. See [inline escapes](inline-formatting.md#escaping). In a list item, a note or a `::: quote`, long lines wrap. On the page itself and in cards, columns, tabs and accordions, the code block scrolls sideways in its own box, which learners can reach with the keyboard.
 
 ## Named page styles and corner artwork
 

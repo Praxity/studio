@@ -269,6 +269,7 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 - `toBlocks.block.resolved`: Schema defaults remain available to semantic decisions in the schema. Runtime metadata contains authored settings only, under the existing renderer names.
 - `toBlocks.block`: For a choice node, retain the `private` setting only when it is `true`. Otherwise delete `rest.private` so a false or omitted setting adds neither a new renderer-data key nor privacy-policy membership.
 - `toBlocks.bodyHtml`: HTML-valued prose containers keep Markdown's native block elements. Their current renderer interface is a string, so retain each source wrapper here.
+- `toBlocks.proseChildren`: A bulleted list in an order or rating question is prose, because their answers are numbered. In a matrix, bullets are the statements.
 - `toBlocks.assessment.common`: Retain the source of compatibility-promoted option feedback so the activity renderer can place it beside that option without repetition.
 - `toBlocks.assessment.safeTemplate`: Escape protected braces in the legacy template so its blank scanner agrees with the schema. Raw spelling remains in the lossless tree.
 - `toBlocks.table`: Preserve grammar 4 inline semantics beside the raw cell values used by sorting and charts. The display preparer still accepts legacy Markdown.

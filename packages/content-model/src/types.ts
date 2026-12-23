@@ -585,6 +585,7 @@ export interface RatingBlockData {
 	scale?: { value: number; label: string }[];
 	maxValue: number;
 	label?: string;
+	description?: PraxityBlock[];
 	feedback?: string;
 	required?: boolean;
 }

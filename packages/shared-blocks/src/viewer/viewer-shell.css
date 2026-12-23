@@ -1616,108 +1616,14 @@ body.praxity-layout-slides .praxity-native-outline[data-nav-drawer] {
 	outline-offset: var(--focus-offset);
 }
 
-.praxity-outline-drawer {
-	position: fixed;
-	inset-block: 0;
-	inset-inline-start: 0;
-	z-index: 230;
-	width: min(320px, 85vw);
-	max-width: min(320px, 85vw);
-	height: 100vh;
-	overflow-y: auto;
-	color: var(--praxity-color-text);
-	background: var(--praxity-color-navigation-surface, var(--praxity-color-background));
-	border-inline-end: 1px solid var(--praxity-color-border);
-	box-shadow: none;
-	transform: translateX(-100%);
-	visibility: hidden;
-	pointer-events: none;
-	transition:
-		transform var(--duration-state) var(--ease-in-out),
-		visibility 0ms linear var(--duration-state);
-}
-
-[dir="rtl"] .praxity-outline-drawer {
-	box-shadow: none;
-	transform: translateX(100%);
-}
-
-.praxity-outline-drawer[data-open="true"] {
-	transform: translateX(0);
-	visibility: visible;
-	pointer-events: auto;
-	transition-delay: 0ms;
-}
-
-.praxity-outline-drawer__header {
-	display: flex;
-	align-items: flex-start;
-	justify-content: space-between;
-	gap: var(--space-4);
-	padding: var(--space-3) var(--space-4);
-	border-bottom: 1px solid var(--praxity-color-border);
-}
-
-.praxity-outline-drawer__title,
-.praxity-outline-drawer__meta {
-	margin: 0;
-}
-
-.praxity-outline-drawer__title {
-	font-size: var(--type-body);
-	line-height: var(--leading-heading);
-}
-
-.praxity-outline-drawer__meta {
-	margin-top: var(--space-1);
-	font-size: var(--type-small);
-	color: var(--praxity-color-text-light);
-}
-
-.praxity-outline-drawer__close {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	flex: 0 0 44px;
-	width: 44px;
-	height: 44px;
-	margin: 0;
-	padding: 0;
-	color: inherit;
-	font: inherit;
-	font-size: var(--type-h3);
-	background: transparent;
-	border: 0;
-	border-radius: var(--radius-control);
-	cursor: pointer;
-	transition:
-		background var(--duration-press) var(--ease-out),
-		transform var(--duration-press) var(--ease-out);
-}
-
-.praxity-outline-drawer__close:active {
-	transform: scale(0.97);
-}
-
 @media (hover: hover) and (pointer: fine) {
-	.praxity-hamburger:hover,
-	.praxity-outline-drawer__close:hover {
+	.praxity-hamburger:hover {
 		background: var(--praxity-color-background-alt);
 	}
 }
 
-.praxity-outline-drawer__close:focus-visible {
-	outline: var(--focus-width) solid var(--accent);
-	outline-offset: var(--focus-offset);
-}
-
 @media (prefers-reduced-motion: reduce) {
-	.praxity-outline-drawer {
-		transition: none;
-	}
-
-	.praxity-hamburger,
-	.praxity-outline-drawer__close {
+	.praxity-hamburger {
 		transition: none;
 	}
 }
