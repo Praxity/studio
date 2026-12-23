@@ -60,6 +60,7 @@ export class CoursePreviewService {
 			manifestPolicy?: "read-only";
 			temporaryRoot?: string;
 			reviewAnswers?: boolean;
+			adviceLocale?: "en" | "fr";
 		},
 	) {}
 
@@ -111,6 +112,7 @@ export class CoursePreviewService {
 					...(await resolveCompletionSettings({
 						projectDir: root,
 						fallbackCompletionThreshold: this.options.getFallbackCompletionThreshold(),
+						adviceLocale: this.options.adviceLocale,
 					})),
 					viewerVersionPath: path.join(exportAssetsDir, "viewer.version.json"),
 					workspacePath,

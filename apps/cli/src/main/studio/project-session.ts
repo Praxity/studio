@@ -44,7 +44,11 @@ import {
 	resolveLessonSourcesForWrite,
 } from "../lesson-source";
 import { assertAllowedProjectRoot, resolveExistingPathWithin } from "../path-security";
-import { readProjectConfig, resolveCompletionSettings } from "../project-config";
+import {
+	ProjectConfigError,
+	readProjectConfig,
+	resolveCompletionSettings,
+} from "../project-config";
 import { withProjectFileTransaction } from "../project-file-transactions";
 import { sourceErrorMessage } from "./identity-review";
 import {
@@ -134,7 +138,7 @@ export async function createStudioProjectSession(
 			root,
 			async () => {
 				await optionalInput("praxity.json");
-				return readProjectConfig(root);
+				return readProjectConfig(root, messageLocale);
 			},
 			"read",
 		);
@@ -162,6 +166,7 @@ export async function createStudioProjectSession(
 				...(await resolveCompletionSettings({
 					projectDir: root,
 					fallbackCompletionThreshold: DEFAULT_APP_SETTINGS.defaultCompletionThreshold,
+					adviceLocale: messageLocale,
 				})),
 			},
 			{ ...identity, lessons },
@@ -314,6 +319,8 @@ export async function createStudioProjectSession(
 					throw new StudioSessionError(422, error.code, sourceErrorMessage(locale, error));
 				if (error instanceof EmptyCourseError)
 					throw new StudioSessionError(422, error.code, error.message);
+				if (error instanceof ProjectConfigError)
+					throw new StudioSessionError(422, "project_invalid", error.message);
 				throw error;
 			}
 		},

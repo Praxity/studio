@@ -212,6 +212,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
 					manifestPolicy: "read-only",
 					temporaryRoot: temporary?.directory,
 					reviewAnswers: options.review !== undefined,
+					adviceLocale: locale,
 					hostCourseArtifact: readOnly.hostCourseArtifact,
 				})
 			: undefined;
