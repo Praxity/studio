@@ -202,6 +202,8 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
   Evidence: the code comment this replaced (commit bed54f6); not independently verified.
 
+- Count only visits to pages in the current export, because an LMS can keep saved visits after an author replaces the package. The lower count must not take back a finished course with a pass mark, whose status is written on every check, so a `completed` or `passed` status the LMS holds stands as proof that the page rule was met. The tracker keeps that proof while its page is open, so a wrong retry followed by a right one finishes the course again. Governed code: `packages/export-pipeline/src/scorm/tracking.ts`, `pageRuleMet` and `pageRuleMetOrHeld`.
+
 - A partial authored score would let the LMS judge pass/fail early. Governed code: `packages/export-pipeline/src/scorm/tracking.ts`, `outcome`.
 
   Evidence: the code comment this replaced (commit bed54f6); not independently verified.
