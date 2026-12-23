@@ -49,3 +49,24 @@ it("does not interpolate untrusted table options into attributes", () => {
 	} as unknown as PraxityBlock);
 	expect(html).not.toContain("onmouseover");
 });
+
+it("aligns a heading with its column when every cell is a number", () => {
+	const render = (data: object) =>
+		renderBlockHtml({ id: "table", type: "table", data } as unknown as PraxityBlock);
+	const html = render({
+		headers: ["Tool", "Loans", "Notes"],
+		rows: [
+			["Drill", "12", "3"],
+			["Sander", "1,250", "None"],
+		],
+	});
+	expect(html).toContain('<th scope="col" style="text-align:left">Tool</th>');
+	expect(html).toContain('<th scope="col" style="text-align:end">Loans</th>');
+	expect(html).toContain('<th scope="col" style="text-align:left">Notes</th>');
+	expect(render({ headers: ["Loans"], rows: [["12"]], columnAlignments: ["center"] })).toContain(
+		'<th scope="col" style="text-align:center">Loans</th>',
+	);
+	expect(render({ headers: ["Loans"], rows: [] })).toContain(
+		'<th scope="col" style="text-align:left">Loans</th>',
+	);
+});

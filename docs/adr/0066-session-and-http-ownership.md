@@ -364,7 +364,8 @@ below record the retired browser author transport. Their original reasoning is
 preserved; they do not require routes, tokens or event streams in the Read host.
 The same-site document guard remains on Read launch and one-use admission.
 
-- `DEFAULT_PORT_START`: Avoid Rubato's reserved 41700-41999 ports and their +1000 learner ports.
+- `DEFAULT_PORT_START`: Avoid Rubato's reserved 41700-41999 ports and their +1000 learner ports, and
+  stay below Linux's automatic port range (32768-60999).
 - `STUDIO_IDENTITY`: Escape untrusted terminal controls before this value can enter any message.
 - `identifyStudio`: An occupied port is untrusted. Never follow redirects or let its response stall
   startup.
