@@ -134,6 +134,8 @@ Recall cards keep the prompt visible. "I have my answer" reveals the answer belo
 
 `advance=N` never starts on load and never loops. In Pages and slides without playable narration, "Play cards" starts from the current card, or the first card when the last is showing. "Pause cards", manual navigation, or reaching the last card stops the pass. The control changes its command name to "Pause cards" while playing. French uses "Lire les cartes" and "Mettre les cartes en pause".
 
+In the slides layout, arrow keys change the card when focus is on the card set or its controls. Left and Right follow the reading direction. Questions, text boxes, links and buttons inside a card, including "I have my answer", keep their own arrow keys.
+
 In a [module deck](module-deck.md), a slide with narration audio uses the narration controls instead. Cards turn every N seconds while narration plays and automatic advancement is enabled in More. Pausing narration or turning that setting off stops the cards. Resuming narration waits a fresh N seconds from the current card. Narration ending stops the pass. Narration cues targeting individual cards take precedence over `advance`. Word timings for a whole cards block highlight the Transcript and leave the playthrough active.
 
 Automatic turns announce the card position through the same channel as manual navigation and keep focus in place. A pass stops before hiding focused card content or disabling its focused Next control. Reduced motion makes each turn instant. Without JavaScript and in print, all cards remain readable and the playthrough control is absent.

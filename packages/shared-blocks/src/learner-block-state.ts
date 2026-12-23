@@ -47,6 +47,7 @@ declare global {
 			getValue?: (key: string) => string | null;
 			setCompletion?: (status: string) => void;
 			getCompletion?: () => string;
+			hasUnsavedCompletion?: () => boolean;
 			commit?: () => void;
 		};
 	}

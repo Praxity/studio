@@ -168,7 +168,8 @@ be promoted. New namespace directories belong to the same journal and are remove
 after interrupted preparation, even before readiness.
 
 Page slugs are allocated once using the shared slug formatter. Explicit renames
-retain aliases; every historical slug and alias stays reserved for its page.
+retain aliases, and refuse a slug or alias another page holds. Pages may share a
+saved slug after a Git merge or a discarded page; the course still opens.
 
 Grammar 4 projects a self-check's generic `data.content` as
 `{ task, parts: [{ id }] }`, with Studio settings beside it. The admitted read's

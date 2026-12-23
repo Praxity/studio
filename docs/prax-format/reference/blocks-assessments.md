@@ -159,7 +159,7 @@ Start an item with `:: Title`. Its title is required. The next item or container
 
 Ask learners to complete missing words. See the [example](../examples/patterns/fill-blank-styles.prax).
 
-The subject is the question. Body prose needs at least one blank. Typed blanks accept `{colour|color}` alternatives, `{~permit*}` wildcard patterns, or open `____` blanks. Dropdown blanks need distinct choices and at least one starred correct answer, such as `{red|*blue}`. Word-bank answers must appear in `bank:`; repeated answers need enough occurrences. Escape a pipe within a word as `\|`. Open blanks cannot use feedbackMode=reveal. Variables, glossary terms, escaped braces and code are not blanks.
+The subject is the question. Body prose needs at least one blank. Typed blanks accept `{colour|color}` alternatives, `{~permit*}` wildcard patterns, or open `____` blanks. Typed answers ignore case, extra spaces and the difference between curly and straight apostrophes or quotation marks. To test that difference, use a dropdown blank. Dropdown blanks need distinct choices and at least one starred correct answer, such as `{red|*blue}`. Word-bank answers must appear in `bank:`; repeated answers need enough occurrences. Escape a pipe within a word as `\|`. Open blanks cannot use feedbackMode=reveal. Variables, glossary terms, escaped braces and code are not blanks.
 
 [Shared block settings](blocks.md#shared-block-settings) apply.
 
@@ -270,9 +270,9 @@ The subject is the question. Write a numbered scale of 2 to 10 labels, then at l
 
 ## hotspot
 
-Ask learners to select a region of an image. See the [example](../examples/patterns/hotspot-regions.prax).
+Ask learners to select one or more regions of an image. See the [example](../examples/patterns/hotspot-regions.prax).
 
-The subject is the question. Put exactly one image before a nonempty flat bullet list of spots. Each spot is `- Label {settings}`. At least one spot must be correct. Coordinates are percentages of the image. Shapes must stay inside its bounds. See the spot settings below.
+The subject is the question. Put exactly one image before a nonempty flat bullet list of spots. Each spot is `- Label {settings}`. At least one spot must be correct. When several are, learners are asked to select all that apply, and the answer is right only when they select every correct spot and no other. Coordinates are percentages of the image. Shapes must stay inside its bounds. See the spot settings below.
 
 [Shared block settings](blocks.md#shared-block-settings) apply.
 
