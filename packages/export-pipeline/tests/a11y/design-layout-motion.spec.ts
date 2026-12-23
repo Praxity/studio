@@ -270,167 +270,153 @@ test("choice keys select without translating or fading", async ({ page }) => {
 	await expect(radio).toBeFocused();
 });
 
-for (const mode of ["small", "full"]) {
-	const query = mode === "small" ? "?minimal=1&praxity-small-preview=1" : "";
-	for (const [key, values, selector, property, expected] of [
-		[
-			"density",
-			["compact", "comfortable", "spacious"],
-			".praxity-card-body--outline",
-			"paddingLeft",
-			["0px", "0px", "0px"],
-		],
-		[
-			"borderRadius",
-			[0, 3, 6, 10],
-			".praxity-card-item",
-			"borderTopLeftRadius",
-			["0px", "0px", "0px", "0px"],
-		],
-		["shadowIntensity", ["flat", "subtle", "elevated"], ".praxity-card-item", "boxShadow", null],
-	] as const) {
-		test(`${mode} retired ${key} keeps fixed card ${property}`, async ({ page }) => {
-			const observed: string[] = [];
-			for (const value of values) {
-				await page.goto(
-					`${readTestEnv().url}/design-layout-${key}-${value}/layout-audit.html${query}`,
-				);
-				const target = page.locator(selector).first();
-				await expect(target).toBeVisible();
-				observed.push(
-					await target.evaluate(
-						(element, property) => getComputedStyle(element)[property],
-						property,
-					),
-				);
-			}
-			if (expected) expect(observed).toEqual(expected);
-			else {
-				expect(observed[0]).toBe("none");
-				expect(observed).toEqual(values.map(() => "none"));
-			}
-		});
-	}
-	for (const [key, values, selector] of [
-		["blockSpacing", ["compact", "default", "spacious"], '[data-block-type="text"]'],
-		["sectionGap", [24, 48, 80], '[data-heading-level="2"]'],
-	] as const) {
-		test(`${mode} retired ${key} keeps fixed semantic flow geometry`, async ({ page }) => {
-			const gaps: number[] = [];
-			for (const value of values) {
-				await page.goto(
-					`${readTestEnv().url}/design-layout-${key}-${value}/layout-audit.html${query}`,
-				);
-				const target =
-					key === "blockSpacing" ? page.locator(selector).nth(1) : page.locator(selector).first();
-				gaps.push(
-					await target.evaluate((element) => {
-						const previous = element.previousElementSibling;
-						if (!previous) throw new Error("Missing preceding block");
-						return element.getBoundingClientRect().top - previous.getBoundingClientRect().bottom;
-					}),
-				);
-			}
-			expect(gaps[0]).toBeGreaterThan(0);
-			expect(gaps).toEqual([
-				key === "blockSpacing" ? 16 : 64,
-				key === "blockSpacing" ? 16 : 64,
-				key === "blockSpacing" ? 16 : 64,
-			]);
-		});
-	}
-	test(`${mode} saved content widths keep the fixed reading measure and reflow narrowly`, async ({
-		page,
-	}) => {
-		for (const width of [580, 690, 800]) {
-			await page.setViewportSize({ width: 1280, height: 800 });
-			await page.goto(
-				`${readTestEnv().url}/design-layout-contentMaxWidth-${width}/layout-audit.html${query}`,
+for (const [key, values, selector, property, expected] of [
+	[
+		"density",
+		["compact", "comfortable", "spacious"],
+		".praxity-card-body--outline",
+		"paddingLeft",
+		["0px", "0px", "0px"],
+	],
+	[
+		"borderRadius",
+		[0, 3, 6, 10],
+		".praxity-card-item",
+		"borderTopLeftRadius",
+		["0px", "0px", "0px", "0px"],
+	],
+	["shadowIntensity", ["flat", "subtle", "elevated"], ".praxity-card-item", "boxShadow", null],
+] as const) {
+	test(`retired ${key} keeps fixed card ${property}`, async ({ page }) => {
+		const observed: string[] = [];
+		for (const value of values) {
+			await page.goto(`${readTestEnv().url}/design-layout-${key}-${value}/layout-audit.html`);
+			const target = page.locator(selector).first();
+			await expect(target).toBeVisible();
+			observed.push(
+				await target.evaluate((element, property) => getComputedStyle(element)[property], property),
 			);
-			const paragraph = page.locator('[data-block-type="text"]').first();
-			const geometry = await paragraph.evaluate((element) => {
-				const content = element.closest(".praxity-page-content");
-				if (!content) throw new Error("Missing content column");
-				const style = getComputedStyle(content);
-				return {
-					column: content.getBoundingClientRect().width,
-					paragraph: element.getBoundingClientRect().width,
-					padding: Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight),
-				};
-			});
-			const measure = await paragraph.evaluate((element) => {
-				const probe = document.createElement("div");
-				probe.style.width = "66ch";
-				element.append(probe);
-				const measure = probe.getBoundingClientRect().width;
-				probe.remove();
-				return measure;
-			});
-			expect(geometry.column - geometry.padding).toBeCloseTo(measure, 0);
-			expect(geometry.paragraph).toBeCloseTo(measure, 0);
-			await page.setViewportSize({ width: 360, height: 800 });
-			expect(
-				await paragraph.evaluate((element) => element.getBoundingClientRect().width),
-			).toBeLessThanOrEqual(360);
-			expect(
-				await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
-			).toBeLessThanOrEqual(1);
 		}
-	});
-	for (const reducedMotion of ["no-preference", "reduce"] as const) {
-		test(`${mode} entrance modes respect ${reducedMotion}`, async ({ page }) => {
-			await page.emulateMedia({ reducedMotion });
-			await page.setViewportSize({ width: 1024, height: 250 });
-			for (const entrance of ["none", "fade", "slide", "scale"]) {
-				await page.goto(
-					`${readTestEnv().url}/design-layout-motionEntrance-${entrance}/layout-audit.html${query}`,
-				);
-				const target = page.locator('[data-block-type="sequence"]');
-				if (mode === "small" || reducedMotion === "reduce" || entrance === "none") {
-					await expect(target).toHaveCSS("opacity", "1");
-					await expect(target).toHaveCSS("transform", "none");
-					await target.scrollIntoViewIfNeeded();
-					expect(await target.evaluate((element) => element.getAnimations())).toEqual([]);
-				} else {
-					await expect(target).toHaveAttribute("data-entrance", "pending");
-					await expect(target).toHaveCSS("opacity", "0");
-					await expect(target).toHaveCSS(
-						"transform",
-						entrance === "fade"
-							? "none"
-							: entrance === "slide"
-								? "matrix(1, 0, 0, 1, 0, 12)"
-								: "matrix(0.985, 0, 0, 0.985, 0, 0)",
-					);
-					await target.scrollIntoViewIfNeeded();
-					await expect(target).toHaveAttribute("data-entrance", "visible");
-					await expect(target).toHaveCSS("transition-duration", "0.2s, 0.2s");
-					await expect(target).toHaveCSS("opacity", "1");
-					await expect(target).toHaveCSS("transform", "none");
-					await page.locator('[data-block-type="text"]').first().scrollIntoViewIfNeeded();
-					await target.scrollIntoViewIfNeeded();
-					await expect(target).toHaveCSS("opacity", "1");
-				}
-			}
-		});
-	}
-	test(`${mode} sequential stagger delays successive items only in active motion`, async ({
-		page,
-	}) => {
-		await page.emulateMedia({ reducedMotion: "no-preference" });
-		for (const stagger of ["none", "sequential"]) {
-			await page.goto(
-				`${readTestEnv().url}/design-layout-motionStagger-${stagger}/layout-audit.html${query}`,
-			);
-			const items = page.locator(".praxity-sequence-item");
-			await items.last().scrollIntoViewIfNeeded();
-			await expect(items.last()).toHaveCSS("opacity", "1");
-			const delays = await items.evaluateAll((elements) =>
-				elements.map((element) => getComputedStyle(element).transitionDelay),
-			);
-			expect(delays).toEqual(
-				mode === "full" && stagger === "sequential" ? ["0s", "0.01s"] : ["0s", "0s"],
-			);
+		if (expected) expect(observed).toEqual(expected);
+		else {
+			expect(observed[0]).toBe("none");
+			expect(observed).toEqual(values.map(() => "none"));
 		}
 	});
 }
+for (const [key, values, selector] of [
+	["blockSpacing", ["compact", "default", "spacious"], '[data-block-type="text"]'],
+	["sectionGap", [24, 48, 80], '[data-heading-level="2"]'],
+] as const) {
+	test(`retired ${key} keeps fixed semantic flow geometry`, async ({ page }) => {
+		const gaps: number[] = [];
+		for (const value of values) {
+			await page.goto(`${readTestEnv().url}/design-layout-${key}-${value}/layout-audit.html`);
+			const target =
+				key === "blockSpacing" ? page.locator(selector).nth(1) : page.locator(selector).first();
+			gaps.push(
+				await target.evaluate((element) => {
+					const previous = element.previousElementSibling;
+					if (!previous) throw new Error("Missing preceding block");
+					return element.getBoundingClientRect().top - previous.getBoundingClientRect().bottom;
+				}),
+			);
+		}
+		expect(gaps[0]).toBeGreaterThan(0);
+		expect(gaps).toEqual([
+			key === "blockSpacing" ? 16 : 64,
+			key === "blockSpacing" ? 16 : 64,
+			key === "blockSpacing" ? 16 : 64,
+		]);
+	});
+}
+test("saved content widths keep the fixed reading measure and reflow narrowly", async ({
+	page,
+}) => {
+	for (const width of [580, 690, 800]) {
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.goto(
+			`${readTestEnv().url}/design-layout-contentMaxWidth-${width}/layout-audit.html`,
+		);
+		const paragraph = page.locator('[data-block-type="text"]').first();
+		const geometry = await paragraph.evaluate((element) => {
+			const content = element.closest(".praxity-page-content");
+			if (!content) throw new Error("Missing content column");
+			const style = getComputedStyle(content);
+			return {
+				column: content.getBoundingClientRect().width,
+				paragraph: element.getBoundingClientRect().width,
+				padding: Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight),
+			};
+		});
+		const measure = await paragraph.evaluate((element) => {
+			const probe = document.createElement("div");
+			probe.style.width = "66ch";
+			element.append(probe);
+			const measure = probe.getBoundingClientRect().width;
+			probe.remove();
+			return measure;
+		});
+		expect(geometry.column - geometry.padding).toBeCloseTo(measure, 0);
+		expect(geometry.paragraph).toBeCloseTo(measure, 0);
+		await page.setViewportSize({ width: 360, height: 800 });
+		expect(
+			await paragraph.evaluate((element) => element.getBoundingClientRect().width),
+		).toBeLessThanOrEqual(360);
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+		).toBeLessThanOrEqual(1);
+	}
+});
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+	test(`entrance modes respect ${reducedMotion}`, async ({ page }) => {
+		await page.emulateMedia({ reducedMotion });
+		await page.setViewportSize({ width: 1024, height: 250 });
+		for (const entrance of ["none", "fade", "slide", "scale"]) {
+			await page.goto(
+				`${readTestEnv().url}/design-layout-motionEntrance-${entrance}/layout-audit.html`,
+			);
+			const target = page.locator('[data-block-type="sequence"]');
+			if (reducedMotion === "reduce" || entrance === "none") {
+				await expect(target).toHaveCSS("opacity", "1");
+				await expect(target).toHaveCSS("transform", "none");
+				await target.scrollIntoViewIfNeeded();
+				expect(await target.evaluate((element) => element.getAnimations())).toEqual([]);
+			} else {
+				await expect(target).toHaveAttribute("data-entrance", "pending");
+				await expect(target).toHaveCSS("opacity", "0");
+				await expect(target).toHaveCSS(
+					"transform",
+					entrance === "fade"
+						? "none"
+						: entrance === "slide"
+							? "matrix(1, 0, 0, 1, 0, 12)"
+							: "matrix(0.985, 0, 0, 0.985, 0, 0)",
+				);
+				await target.scrollIntoViewIfNeeded();
+				await expect(target).toHaveAttribute("data-entrance", "visible");
+				await expect(target).toHaveCSS("transition-duration", "0.2s, 0.2s");
+				await expect(target).toHaveCSS("opacity", "1");
+				await expect(target).toHaveCSS("transform", "none");
+				await page.locator('[data-block-type="text"]').first().scrollIntoViewIfNeeded();
+				await target.scrollIntoViewIfNeeded();
+				await expect(target).toHaveCSS("opacity", "1");
+			}
+		}
+	});
+}
+test("sequential stagger delays successive items only in active motion", async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: "no-preference" });
+	for (const stagger of ["none", "sequential"]) {
+		await page.goto(
+			`${readTestEnv().url}/design-layout-motionStagger-${stagger}/layout-audit.html`,
+		);
+		const items = page.locator(".praxity-sequence-item");
+		await items.last().scrollIntoViewIfNeeded();
+		await expect(items.last()).toHaveCSS("opacity", "1");
+		const delays = await items.evaluateAll((elements) =>
+			elements.map((element) => getComputedStyle(element).transitionDelay),
+		);
+		expect(delays).toEqual(stagger === "sequential" ? ["0s", "0.01s"] : ["0s", "0s"]);
+	}
+});

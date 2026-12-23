@@ -8,13 +8,12 @@ import {
 import { readTestEnv } from "./helpers";
 
 for (const serialized of [false, true]) {
-	for (const mode of ["small", "full", "no-js"] as const) {
+	for (const mode of ["full", "no-js"] as const) {
 		test.describe(`hotspot ${serialized ? "saved" : "heading"} ${mode}`, () => {
 			test.use({ javaScriptEnabled: mode !== "no-js" });
 			test("retains a real learner question and named response group", async ({ page }) => {
-				const query = mode === "small" ? "?minimal=1&praxity-small-preview=1" : "";
 				await page.goto(
-					`${readTestEnv().url}/authoring-catalog/${catalogSlug("hotspot", serialized)}.html${query}`,
+					`${readTestEnv().url}/authoring-catalog/${catalogSlug("hotspot", serialized)}.html`,
 				);
 				const block = page.locator('[data-block-type="assessment"]');
 				if (mode === "full") await expect(block).toHaveAttribute("data-hydrated", "");
@@ -34,56 +33,44 @@ for (const serialized of [false, true]) {
 	}
 }
 
-for (const mode of ["small", "full"] as const) {
-	test(`${mode} equation starter renders one visible named MathML expression`, async ({ page }) => {
-		await page.goto(
-			`${readTestEnv().url}/authoring-catalog/${catalogSlug("equation")}.html${mode === "small" ? "?minimal=1&praxity-small-preview=1" : ""}`,
-		);
-		const block = page.locator('[data-block-type="equation"]');
-		await expect(block.locator("math")).toHaveCount(1);
-		await expect(block.locator("math")).toBeVisible();
-		await expect(block.locator(".katex-html")).toHaveCount(0);
-		await expect(block.locator('[role="math"]')).toHaveAttribute("aria-label", /.+/);
+test("equation starter renders one visible named MathML expression", async ({ page }) => {
+	await page.goto(`${readTestEnv().url}/authoring-catalog/${catalogSlug("equation")}.html`);
+	const block = page.locator('[data-block-type="equation"]');
+	await expect(block.locator("math")).toHaveCount(1);
+	await expect(block.locator("math")).toBeVisible();
+	await expect(block.locator(".katex-html")).toHaveCount(0);
+	await expect(block.locator('[role="math"]')).toHaveAttribute("aria-label", /.+/);
+});
+
+for (const keyword of ["card", "columns", "comparison", "sequence", "tabs", "accordion"]) {
+	test(`${keyword} stays inside the content area`, async ({ page }) => {
+		const entry = AUTHORING_CATALOG.find((item) => item.keyword === keyword);
+		if (!entry) throw new Error(`Missing ${keyword} catalog entry`);
+		await page.goto(`${readTestEnv().url}/authoring-catalog/${catalogSlug(keyword)}.html`);
+		const block = page.locator(`[data-block-type="${entry.type}"]`).first();
+		await block.scrollIntoViewIfNeeded();
+		const bounds = await block.evaluate((element) => {
+			const parent = element.parentElement;
+			if (!parent) throw new Error("Block has no content parent");
+			const style = getComputedStyle(parent);
+			const area = parent.getBoundingClientRect();
+			const rect = element.getBoundingClientRect();
+			return {
+				left: rect.left,
+				right: rect.right,
+				start: area.left + Number.parseFloat(style.paddingLeft),
+				end: area.right - Number.parseFloat(style.paddingRight),
+				overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+			};
+		});
+		expect(bounds.left).toBeGreaterThanOrEqual(bounds.start - 1);
+		expect(bounds.right).toBeLessThanOrEqual(bounds.end + 1);
+		expect(bounds.overflow).toBeLessThanOrEqual(1);
 	});
 }
 
-for (const mode of ["small", "full"] as const) {
-	for (const keyword of ["card", "columns", "comparison", "sequence", "tabs", "accordion"]) {
-		test(`${mode} preview keeps ${keyword} inside the content area`, async ({ page }) => {
-			const entry = AUTHORING_CATALOG.find((item) => item.keyword === keyword);
-			if (!entry) throw new Error(`Missing ${keyword} catalog entry`);
-			const query = mode === "small" ? "?minimal=1&praxity-small-preview=1" : "";
-			await page.goto(
-				`${readTestEnv().url}/authoring-catalog/${catalogSlug(keyword)}.html${query}`,
-			);
-			const block = page.locator(`[data-block-type="${entry.type}"]`).first();
-			await block.scrollIntoViewIfNeeded();
-			const bounds = await block.evaluate((element) => {
-				const parent = element.parentElement;
-				if (!parent) throw new Error("Block has no content parent");
-				const style = getComputedStyle(parent);
-				const area = parent.getBoundingClientRect();
-				const rect = element.getBoundingClientRect();
-				return {
-					left: rect.left,
-					right: rect.right,
-					start: area.left + Number.parseFloat(style.paddingLeft),
-					end: area.right - Number.parseFloat(style.paddingRight),
-					overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-				};
-			});
-			expect(bounds.left).toBeGreaterThanOrEqual(bounds.start - 1);
-			expect(bounds.right).toBeLessThanOrEqual(bounds.end + 1);
-			expect(bounds.overflow).toBeLessThanOrEqual(1);
-		});
-	}
-}
-
-test("matrix starter works by keyboard after hydration and stays inert in small preview", async ({
-	page,
-}) => {
-	const url = `${readTestEnv().url}/authoring-catalog/${catalogSlug("matrix")}.html`;
-	await page.goto(url);
+test("matrix starter works by keyboard after hydration", async ({ page }) => {
+	await page.goto(`${readTestEnv().url}/authoring-catalog/${catalogSlug("matrix")}.html`);
 	const block = page.locator('[data-block-type="assessment"]');
 	await block.scrollIntoViewIfNeeded();
 	await expect(block).toHaveAttribute("data-hydrated", "");
@@ -91,11 +78,6 @@ test("matrix starter works by keyboard after hydration and stays inert in small 
 	await radio.focus();
 	await page.keyboard.press("Space");
 	await expect(radio).toBeChecked();
-
-	await page.goto(`${url}?minimal=1&praxity-small-preview=1`);
-	await expect(block.getByRole("table")).toBeVisible();
-	await expect(block.getByRole("radio").first()).toBeDisabled();
-	await expect(block).not.toHaveAttribute("data-hydrated", "");
 });
 
 test("matching starter opens its choices after hydration", async ({ page }) => {
@@ -109,74 +91,95 @@ test("matching starter opens its choices after hydration", async ({ page }) => {
 	await expect(input).toHaveValue("Right item 1");
 });
 
+for (const entry of AUTHORING_CATALOG.filter((entry) => entry.type === "assessment")) {
+	test(`${entry.keyword} assessment keeps its border, background and padding`, async ({ page }) => {
+		await page.goto(`${readTestEnv().url}/authoring-catalog/${catalogSlug(entry.keyword)}.html`);
+		const block = page.locator('[data-island="assessment"]');
+		await block.scrollIntoViewIfNeeded();
+		await expect(block).toHaveAttribute("data-hydrated", "");
+		const card = block.locator(".praxity-block-assessment:not(.praxity-block)");
+		await expect(card).toBeVisible();
+		const appearance = await card.evaluate((node) => {
+			const { border, backgroundColor, padding } = getComputedStyle(node);
+			return { border, backgroundColor, padding };
+		});
+		expect(appearance.border).toMatch(/^1px solid /);
+		expect(appearance.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+		expect(Number.parseFloat(appearance.padding)).toBeGreaterThan(0);
+	});
+}
+
 for (const entry of AUTHORING_VISUAL_CASES) {
-	test(`${entry.keyword} ${entry.parameter} respects the current compiled appearance`, async ({
-		page,
-	}) => {
-		const appearances: Record<
-			string,
-			{
-				background: string;
-				border: string;
-				shadow: string;
-				size: string;
-				transform: string;
-				opacity: string;
-				transition: string;
+	test.describe(() => {
+		test.use({ javaScriptEnabled: entry.parameter !== "transition" });
+		test(`${entry.keyword} ${entry.parameter} respects the current compiled appearance`, async ({
+			page,
+		}) => {
+			const appearances: Record<
+				string,
+				{
+					background: string;
+					border: string;
+					shadow: string;
+					size: string;
+					transform: string;
+					opacity: string;
+					transition: string;
+				}
+			> = {};
+			for (const value of entry.values) {
+				await page.goto(
+					`${readTestEnv().url}/authoring-catalog/${visualCaseSlug(entry.keyword, entry.parameter, value)}.html`,
+				);
+				const target = page.locator(entry.selector).first();
+				await expect(target).toHaveCount(1);
+				appearances[value] = await target.evaluate((element) => {
+					const style = getComputedStyle(element);
+					return {
+						background: style.backgroundColor,
+						border: `${style.borderTopWidth} ${style.borderTopStyle} ${style.borderTopColor}`,
+						shadow: style.boxShadow,
+						size: style.fontSize,
+						transform: style.transform,
+						opacity: style.opacity,
+						transition: style.transitionDuration,
+					};
+				});
 			}
-		> = {};
-		for (const value of entry.values) {
-			await page.goto(
-				`${readTestEnv().url}/authoring-catalog/${visualCaseSlug(entry.keyword, entry.parameter, value)}.html?minimal=1&praxity-small-preview=1`,
-			);
-			const target = page.locator(entry.selector).first();
-			await expect(target).toHaveCount(1);
-			appearances[value] = await target.evaluate((element) => {
-				const style = getComputedStyle(element);
-				return {
-					background: style.backgroundColor,
-					border: `${style.borderTopWidth} ${style.borderTopStyle} ${style.borderTopColor}`,
-					shadow: style.boxShadow,
-					size: style.fontSize,
-					transform: style.transform,
-					opacity: style.opacity,
-					transition: style.transitionDuration,
-				};
-			});
-		}
-		if (entry.keyword === "note") {
-			for (const appearance of Object.values(appearances)) {
-				expect(appearance.background).toBe("rgba(0, 0, 0, 0)");
-				expect(appearance.border).toMatch(/^1px solid /);
-				expect(appearance.shadow).toBe("none");
-				expect(appearance.size).toBe("19px");
+			if (entry.keyword === "note") {
+				for (const appearance of Object.values(appearances)) {
+					expect(appearance.background).toBe("rgba(0, 0, 0, 0)");
+					expect(appearance.border).toMatch(/^1px solid /);
+					expect(appearance.shadow).toBe("none");
+					expect(appearance.size).toBe("19px");
+				}
+			} else if (entry.keyword === "stats") {
+				for (const appearance of Object.values(appearances)) {
+					expect(appearance.size).toBe("22px");
+					expect(appearance.background).toBe("rgba(0, 0, 0, 0)");
+					expect(appearance.shadow).toBe("none");
+				}
+			} else if (entry.keyword === "card" && ["style", "shadow"].includes(entry.parameter)) {
+				expect(
+					new Set(Object.values(appearances).map((appearance) => JSON.stringify(appearance))).size,
+				).toBe(1);
+			} else if (entry.parameter === "shadow") {
+				expect(appearances.none.shadow).toBe("none");
+				expect(appearances.subtle.shadow).not.toBe("none");
+				expect(appearances.elevated.shadow).not.toBe(appearances.subtle.shadow);
+			} else if (entry.parameter === "transition") {
+				for (const appearance of Object.values(appearances)) {
+					expect(appearance.transition).toBe("0s");
+					expect(appearance.opacity).toBe("1");
+					expect(appearance.transform).toBe("none");
+				}
+			} else {
+				const signatures = Object.values(appearances).map(
+					({ background, border }) => `${background};${border}`,
+				);
+				expect(new Set(signatures).size).toBe(entry.values.length);
 			}
-		} else if (entry.keyword === "stats") {
-			for (const appearance of Object.values(appearances)) {
-				expect(appearance.size).toBe("22px");
-				expect(appearance.background).toBe("rgba(0, 0, 0, 0)");
-				expect(appearance.shadow).toBe("none");
-			}
-		} else if (entry.keyword === "card" && ["style", "shadow"].includes(entry.parameter)) {
-			expect(
-				new Set(Object.values(appearances).map((appearance) => JSON.stringify(appearance))).size,
-			).toBe(1);
-		} else if (entry.parameter === "shadow") {
-			expect(appearances.none.shadow).toBe("none");
-			expect(appearances.subtle.shadow).not.toBe("none");
-			expect(appearances.elevated.shadow).not.toBe(appearances.subtle.shadow);
-		} else if (entry.parameter === "transition") {
-			for (const appearance of Object.values(appearances)) {
-				expect(appearance.transition).toBe("0s");
-				expect(appearance.opacity).toBe("1");
-				expect(appearance.transform).toBe("none");
-			}
-		} else {
-			const signatures = Object.values(appearances).map(
-				({ background, border }) => `${background};${border}`,
-			);
-			expect(new Set(signatures).size).toBe(entry.values.length);
-		}
+		});
 	});
 }
 

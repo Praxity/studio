@@ -543,7 +543,7 @@ not prove runtime behavior.
 
 The isolated authoring catalog in
 `packages/export-pipeline/tests/fixtures/authoring-catalog.ts` feeds static and real
-compiled-artifact contracts, then Chromium/WebKit small/full preview tests. Keep
+compiled-artifact contracts, then Chromium/WebKit tests of the published page. Keep
 expected content independent of production metadata. Use local assets, fail on
 missing required fixtures, and await the target lazy island before interacting.
 Visual option cases check computed appearance and geometry with the compiled CSS.
@@ -597,6 +597,5 @@ identity, SCORM, and accessibility suites remain separate gates.
 
 Design-panel browser contracts use compiled desktop fixtures for colours,
 typography, layout, motion, navigation, brand assets, component defaults, and
-section separators. Check painted properties and geometry in small and full
-preview; record intentional small-preview suppression of navigation and motion.
+section separators. Check painted properties and geometry on the published page.
 Panel tests cover control changes and serialization, while browser journeys check source saves, live preview and compiled export.

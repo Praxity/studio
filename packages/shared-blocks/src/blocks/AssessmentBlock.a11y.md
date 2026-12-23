@@ -124,7 +124,7 @@ scroll width. These layout measurements do not establish screen-reader behavior.
 
 # Matrix and categorize column sizing, 2026-09-29
 
-Keep French option headers whole in published output, the module deck, and small preview.
+Keep French option headers whole in published output and the module deck.
 
 - Rejected: automatic hyphenation. It split words that had room to stay whole.
 - Rejected: a 24 px radio input minimum. It changed small-preview row geometry
