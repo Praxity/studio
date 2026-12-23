@@ -2,6 +2,16 @@
 	"narrationAdvice": {
 		"selfCheckSpoiler": "Ligne {line} : ce script de narration cite le modèle ou un indice de l'autoévaluation. Les apprenants peuvent l'entendre avant de comparer leur réponse."
 	},
+	"logicAdvice": {
+		"jump": {
+			"message": "Ligne {line} : jump @{name} ne trouve aucun bloc ni titre de ce nom sur une autre page publiée. Suivant ouvre donc la page qui suit",
+			"hint": "Nommez un bloc ou un titre de la page à ouvrir, puis utilisez ce nom après jump."
+		},
+		"unknownBlock": {
+			"message": "Ligne {line} : aucun bloc publié ne porte le nom « {name} »",
+			"hint": "Vérifiez l'orthographe et les majuscules, ou ajoutez ce nom au bloc."
+		}
+	},
 	"shell": {
 		"regions": {
 			"topBar": "Barre supérieure",

@@ -40,8 +40,10 @@ Conditions accept is, isNot, >, <, >=, <=, contains, isEmpty, isNotEmpty and isA
 
 To calculate a total from the current answers instead, put a rule that sets the variable above the rules that add to it. Each time `set` runs, the `add` and `subtract` rules below it whose conditions are true apply again to the new value.
 
+While its rule is true, `jump @name` makes Next open the page that holds the block or heading with that name. The target can be in another lesson of the exported course, but it must be on a different page from the rule, and that page must be published. Otherwise Next opens the following page.
+
 The optional because clause is a JSON double-quoted string. Escape quotes, backslashes and control characters with JSON escapes. The reason explains the unavailable Continue control. Without a reason, a localized fallback cannot describe your prerequisite.
 
 Conditional visibility uses braces, as in `::: note Hint {visible="attempts >= 3"}`. Put learner text in the body. Use hide for initially hidden content shown by rules.
 
-Course validation checks referenced variables, block names and fields. Unknown actions fail visibly. Use the [Continue gate pattern](../examples/patterns/continue-gate.prax) and [scenario feedback pattern](../examples/patterns/scenario-feedback.prax) for complete examples. Guided module decks and static PDF workbooks refuse unsupported dynamic logic.
+Course validation checks referenced variables, block names and fields. Unknown actions fail visibly. Export and `praxity inspect` still succeed, with a warning, when a rule names a block that isn't published or a jump finds no other page to open. Use the [Continue gate pattern](../examples/patterns/continue-gate.prax) and [scenario feedback pattern](../examples/patterns/scenario-feedback.prax) for complete examples. Guided module decks and static PDF workbooks refuse unsupported dynamic logic.

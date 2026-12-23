@@ -1945,6 +1945,10 @@ export function validateCourse(
 	const practiceContainerNames = new Set<string>();
 	const mentions: { lesson: CourseLesson; node: Extract<InlineNode, { kind: "term" }> }[] = [];
 	const nodes = new Map<CourseLesson, TreeNode[]>();
+	const pageOf = new Map<TreeNode, TreeNode>();
+	const namePages = new Map<string, Set<TreeNode>>();
+	const isHidden = (page: TreeNode) =>
+		page.settings.some((s) => s.name === "hide" && s.value.value === true);
 	const practiceAncestors = new Map<CourseLesson, ReadonlySet<TreeNode>>();
 	const inline = new Map<CourseLesson, InlineNode[]>();
 	const metadata = new Map<CourseLesson, Record<string, unknown>>();
@@ -1984,6 +1988,8 @@ export function validateCourse(
 		);
 		const all = descendants(lesson.tree.root);
 		nodes.set(lesson, all);
+		for (const page of lesson.tree.root.children)
+			if (page.kind === "page") for (const node of descendants(page)) pageOf.set(node, page);
 		const practiceOwners = new Set<TreeNode>();
 		const literalPracticeAncestors = new Set<TreeNode>();
 		for (let index = all.length - 1; index >= 0; index--) {
@@ -2014,6 +2020,8 @@ export function validateCourse(
 			if (!setting) continue;
 			const name = String(setting.value.value);
 			const first = names.get(name);
+			const page = pageOf.get(node);
+			if (page) namePages.set(name, (namePages.get(name) ?? new Set()).add(page));
 			if (!first && node.type === "self-check") selfCheckNames.add(name);
 			if (
 				isPrivateChoice(node) ||
@@ -2083,6 +2091,13 @@ export function validateCourse(
 			if (kind === "block" ? !names.has(name) : !Object.hasOwn(variables, name))
 				report(lesson, "unknown-logic-name", start, { name, kind });
 		};
+		const checkJump = (name: string, rule: TreeNode, start: number) => {
+			const page = pageOf.get(rule);
+			if (page && isHidden(page)) return;
+			const pages = [...(namePages.get(name) ?? [])];
+			if (pages.includes(page as TreeNode) || !pages.some((candidate) => !isHidden(candidate)))
+				report(lesson, "unknown-logic-name", start, { name, kind: "page" });
+		};
 		const checkCondition = (value: string, start: number, span?: SourceSpan) => {
 			const condition = parseLogicConditionExpression(value);
 			const match = /^(variable|block):(.+)$/.exec(condition.source);
@@ -2136,11 +2151,13 @@ export function validateCourse(
 						for (const target of action?.targets ?? []) {
 							if (action?.type === "require" && practiceContainerNames.has(target))
 								report(lesson, "practice-no-tracking", part.span.start);
-							checkName(
-								target,
-								action?.type === "setVariable" ? "variable" : "block",
-								part.span.start,
-							);
+							if (action?.type === "jumpToPage") checkJump(target, node, part.span.start);
+							else
+								checkName(
+									target,
+									action?.type === "setVariable" ? "variable" : "block",
+									part.span.start,
+								);
 						}
 					}
 				}
