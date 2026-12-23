@@ -10,6 +10,7 @@ export interface ScormSessionState extends RuntimeCommitPreparation {
 	successTracked?: boolean;
 	courseFailure?: boolean;
 	pendingCompletion?: "incomplete" | "completed" | "passed" | "failed";
+	completionUnsaved?: boolean;
 	attemptId?: string;
 	viewOnlyMemory?: Map<string, string> | null;
 }
@@ -36,7 +37,10 @@ export function commitScormSession(
 ): boolean {
 	const view = win as unknown as Window & typeof globalThis;
 	try {
-		if (commit() === "true") return true;
+		if (commit() === "true") {
+			state.completionUnsaved = false;
+			return true;
+		}
 	} catch {}
 	state.closed = state.commitRefused = true;
 	state.terminationSucceeded = false;
@@ -90,7 +94,7 @@ export function writeSessionState(
 	};
 	if (initialized && !state.initialized) {
 		state.startedAt = state.pendingCompletion = state.courseFailure = undefined;
-		state.viewOnlyMemory = undefined;
+		state.viewOnlyMemory = state.completionUnsaved = undefined;
 	}
 	state.initialized = initialized && !state.closed;
 	storeSessionState(api, state, win);

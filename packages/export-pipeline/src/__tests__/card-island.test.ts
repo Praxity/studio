@@ -233,6 +233,134 @@ describe("card island", () => {
 		document.removeEventListener("praxity:block-interaction", interaction);
 	});
 
+	describe("arrow keys in a slides card set", () => {
+		const press = (target: Element | null, key: string, modifiers: KeyboardEventInit = {}) => {
+			assert(target instanceof HTMLElement);
+			target.focus();
+			const event = new KeyboardEvent("keydown", {
+				key,
+				bubbles: true,
+				cancelable: true,
+				...modifiers,
+			});
+			target.dispatchEvent(event);
+			return event;
+		};
+		const enhance = () => {
+			const text = (id: string, content: string) => ({ id, type: "text", data: { content } });
+			document.body.innerHTML = renderBlockHtml(
+				{
+					id: "cards",
+					type: "card",
+					data: {
+						layout: "single",
+						items: [
+							{
+								id: "one",
+								front: [text("prompt", "Prompt")],
+								back: [text("answer", "Answer")],
+							},
+							{ id: "two", front: [text("second", "Second")] },
+							{ id: "three", front: [text("third", "Third")] },
+						],
+					},
+				} as unknown as PraxityBlock,
+				{ enabledIslands: new Set(["card"]) },
+			);
+			const answer = document.querySelector('[data-block-id="answer"]');
+			assert(answer);
+			answer.innerHTML =
+				'<input type="radio" name="pick"><input type="radio" name="pick"><textarea></textarea><p tabindex="-1">Feedback</p>';
+			const cleanup = initCardEnhancements();
+			const root = document.querySelector<HTMLElement>("[data-card-root]");
+			const flip = document.querySelector<HTMLButtonElement>("[data-card-flip]");
+			assert(root && flip);
+			flip.click();
+			return {
+				cleanup,
+				root,
+				flip,
+				position: () => root.querySelector("[data-card-counter]")?.textContent,
+			};
+		};
+
+		afterEach(() => {
+			document.documentElement.removeAttribute("dir");
+		});
+
+		it.each(["ltr", "rtl"])("leaves them to a question, text box or answer button in %s", (dir) => {
+			document.documentElement.dir = dir;
+			const { cleanup, root, flip, position } = enhance();
+			for (const target of [root.querySelector("input"), root.querySelector("textarea"), flip])
+				for (const key of ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"]) {
+					expect(press(target, key).defaultPrevented).toBe(false);
+					expect(position()).toBe("1 / 3");
+					expect(document.activeElement).toBe(target);
+				}
+			cleanup();
+		});
+
+		it("changes the card from the card set and each of its controls", () => {
+			const { cleanup, root, position } = enhance();
+			for (const target of [
+				root,
+				root.querySelector("[data-card-next]"),
+				root.querySelector('[data-card-goto="0"]'),
+			]) {
+				expect(press(target, "ArrowRight").defaultPrevented).toBe(true);
+				expect(position()).toBe("2 / 3");
+				press(target, "ArrowLeft");
+				expect(position()).toBe("1 / 3");
+				press(target, "ArrowDown");
+				expect(position()).toBe("2 / 3");
+				press(target, "ArrowUp");
+				expect(position()).toBe("1 / 3");
+			}
+			cleanup();
+		});
+
+		it("leaves browser shortcuts such as Alt+Left alone", () => {
+			const { cleanup, root, position } = enhance();
+			press(root, "ArrowRight");
+			for (const modifier of ["altKey", "ctrlKey", "metaKey", "shiftKey"])
+				expect(press(root, "ArrowLeft", { [modifier]: true }).defaultPrevented).toBe(false);
+			expect(position()).toBe("2 / 3");
+			cleanup();
+		});
+
+		it.each([
+			"praxity-hotspot-scroll",
+			"praxity-matrix-table-wrap",
+			"praxity-categorize-table-wrap",
+		])("leaves them to a focused %s", (name) => {
+			const { cleanup, root, position } = enhance();
+			const scroller = root.querySelector('[tabindex="-1"]');
+			assert(scroller);
+			scroller.className = name;
+			expect(press(scroller, "ArrowRight").defaultPrevented).toBe(false);
+			expect(position()).toBe("1 / 3");
+			cleanup();
+		});
+
+		it("follows the reading direction in a right-to-left course", () => {
+			document.documentElement.dir = "rtl";
+			const { cleanup, root, position } = enhance();
+			press(root, "ArrowLeft");
+			expect(position()).toBe("2 / 3");
+			press(root, "ArrowRight");
+			expect(position()).toBe("1 / 3");
+			cleanup();
+		});
+
+		it("keeps focus in the card set when the focused card content is hidden", () => {
+			const { cleanup, root, position } = enhance();
+			press(root.querySelector('[tabindex="-1"]'), "ArrowRight");
+			expect(position()).toBe("2 / 3");
+			expect(document.activeElement).toBe(root);
+			cleanup();
+		});
+	});
+
 	it("moves endangered one-card navigation focus to the active card", () => {
 		const block = {
 			id: "one-card",

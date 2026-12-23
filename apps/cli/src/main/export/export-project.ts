@@ -5,6 +5,7 @@ import {
 	type CoursePackageDeploymentTarget,
 	EmptyCourseError,
 	type ExportResult,
+	PassMarkQuestionError,
 	preparePublicationContext,
 } from "@praxity/export-pipeline";
 import { assertViewerAssetsReady } from "@praxity/export-pipeline/bundle-viewer";
@@ -29,7 +30,11 @@ import type { DesignWarning } from "../../shared/settings-inheritance";
 import type { ExportDiagnostic, Scorm2004Edition } from "../../shared/types";
 import { readCourseManifestData } from "../course-manifest-io";
 import { resolveLessonSources } from "../lesson-source";
-import { resolveCompletionSettings } from "../project-config";
+import {
+	passMarkQuestionMessage,
+	projectConfigWarnings,
+	resolveCompletionSettings,
+} from "../project-config";
 import { withProjectFileTransaction } from "../project-file-transactions";
 import { type AuthorWarning, assertExportAccessibility } from "./accessibility-enforcement";
 import { getMetricsFromBlocks } from "./block-metrics";
@@ -283,6 +288,11 @@ export async function exportProject(
 					options.scope === "course"
 						? await buildCourseExportInput({ ...inputOptions, scope: "course" })
 						: await buildExportInputFromProject(inputOptions);
+				if (options.format !== "pdf")
+					input.authorWarnings = [
+						...(await projectConfigWarnings(options.projectDir, options.adviceLocale)),
+						...(input.authorWarnings ?? []),
+					];
 				if (options.format === "pdf") {
 					try {
 						pdfAssets = await resolvePdfAssets(
@@ -412,6 +422,10 @@ export async function exportProject(
 		}
 	} catch (error) {
 		if (error instanceof EmptyCourseError) throw error;
+		if (error instanceof PassMarkQuestionError)
+			throw new ProjectExportError("export_failed", passMarkQuestionMessage(options.adviceLocale), {
+				cause: error,
+			});
 		throw new ProjectExportError("export_failed", errorMessage(error), { cause: error });
 	}
 	const rawTitle = exportInput.frontmatter.title;

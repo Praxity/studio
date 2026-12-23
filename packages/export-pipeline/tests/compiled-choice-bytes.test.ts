@@ -36,10 +36,10 @@ it("records exact per-document additions against main", () => {
 		],
 	};
 	const expected = [
-		["practice", 26902, 2022, "9d1d96947dda7afb750a936772b6d089399b6f4069c2725cd2c11f95b511d03a"],
-		["second", 27424, 2022, "58403b9439c9a34712247ac4a8ed3cef93598fc937cd76e66976a155e331f5e2"],
+		["practice", 26930, 2022, "86b41885acdefd288ed0be47ae1f24732a3d20d64f9523c583e253ffa2a0c6d0"],
+		["second", 27452, 2022, "e20bef18471e1720e97e4593c74ef9b08d021ed8b47cf68a803e5ab2f6b53994"],
 		["glossary", 2273, 921, "49bc7d6126a51ebbdafcecba935f3ad9b7a6539f204cd8258441e9f7c0520cab"],
-		["resources", 23080, 2102, "862c9c464ac95dbbf05a60ec26e8088a3d7f2c5b7d941bbadb3882be90b32761"],
+		["resources", 23108, 2102, "b6e14056cffb7cdc59e94f89da816c9b782d3321f2c77d894c86ce8421b635b6"],
 	] as const;
 	const current = head.prepareHtmlCourse(config, compilerIslandAssets);
 	for (const [slug, baseBytes, delta, baseHash] of expected) {

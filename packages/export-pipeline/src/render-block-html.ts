@@ -212,6 +212,7 @@ export type RenderBlockHtmlStrings = Pick<
 	| "uploadComparisonImages"
 	| "copyCodeToClipboard"
 	| "codeRegion"
+	| "equationRegion"
 	| "copyLabel"
 >;
 
@@ -321,6 +322,7 @@ const DEFAULT_RENDER_STRINGS: RenderBlockHtmlStrings = {
 	uploadComparisonImages: "Upload two images to compare",
 	copyCodeToClipboard: "Copy code to clipboard",
 	codeRegion: "Code",
+	equationRegion: "Equation",
 	copyLabel: "Copy",
 };
 
@@ -791,12 +793,12 @@ function renderCode(block: PraxityBlock, strings: RenderBlockHtmlStrings, readin
 	return `<div class="praxity-code-container"><div class="praxity-code-header">${title ? `<span class="praxity-code-title-text">${escapeHtml(title)}</span>` : ""}<span class="praxity-code-language-badge">${escapeHtml(displayLanguage)}</span>${reading ? "" : `<button type="button" class="praxity-code-copy-btn" data-code-copy aria-label="${escapeHtml(strings.copyCodeToClipboard)}">${escapeHtml(strings.copyLabel)}</button>`}</div><div class="praxity-code-body">${reading ? "" : '<div aria-live="polite" aria-atomic="true" class="praxity-sr-only" data-code-copy-status></div>'}${codeBody}</div></div>`;
 }
 
-function renderEquation(block: PraxityBlock): string {
+function renderEquation(block: PraxityBlock, strings: RenderBlockHtmlStrings): string {
 	const data = block.data as Record<string, unknown>;
 	const latex = typeof data.latex === "string" ? data.latex : "";
 	const html = renderMath(latex, true);
 	return html
-		? `<div class="praxity-math-block" data-math-latex="${escapeHtml(latex)}"><div>${html}</div></div>`
+		? `<div class="praxity-math-block" role="group" tabindex="0" aria-label="${escapeHtml(strings.equationRegion)}" data-math-latex="${escapeHtml(latex)}"><div>${html}</div></div>`
 		: "";
 }
 
@@ -2144,7 +2146,7 @@ function renderSemanticContent(
 		case "code":
 			return renderCode(block, strings, reading);
 		case "equation":
-			return renderEquation(block);
+			return renderEquation(block, strings);
 		case "button":
 			return renderButton(block, strings, reading);
 		case "table":
