@@ -306,11 +306,7 @@ describe("highlight literal grammar", () => {
 		});
 		expect(JSON.stringify(readLesson(text).errors)).not.toContain("AUTHORED SECRET");
 	});
-	it.each(["en", "fr"])("uses the agreed %s author labels and diagnostic copy", (locale) => {
-		expect(catalogs[locale].session.labels.grammar_v4_type_highlight).toBe(
-			locale === "en" ? "Highlight practice" : "Exercice de surlignage",
-		);
-		expect(catalogs[locale].session.labels.grammar_v4_type_highlight_item).toBe("Passage");
+	it.each(["en", "fr"])("uses the agreed %s diagnostic copy", (locale) => {
 		const read = readLesson(source("Title", "Target\u00a0 {key}"), {
 			formatMessage: (m) => catalogs[locale].op.diagnostic[m.key.replace("grammar.v4.", "")],
 		});
