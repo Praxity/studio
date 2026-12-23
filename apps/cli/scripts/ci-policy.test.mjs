@@ -428,7 +428,6 @@ test("combined fast checks retain independent commands and failure verdicts", ()
 	assert.ok(job);
 	const commands = {
 		actionlint: job.steps.find((step) => step.id === "actionlint")?.run,
-		"editor-ownership": "node scripts/check-editor-ownership.mjs",
 		"source-owners": "node scripts/check-source-owners.mjs",
 		"timeout-evidence":
 			'node scripts/fetch-timeout-base.mjs --base "$TIMEOUT_BASE"\nnode scripts/check-test-timeouts.mjs --base "$TIMEOUT_BASE"\n',

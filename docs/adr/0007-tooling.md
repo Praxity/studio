@@ -10,11 +10,6 @@ Ownership guards and equivalence checks must fail closed without confusing gener
 
 ## Decision
 
-### `scripts/check-editor-ownership.mjs`
-
-- `checkEditorSource.literal`: Indirect names fail closed. Following local identifiers without a type checker would miss reassignment and shadowing, allowing marker reads back in.
-- `checkEditorSource.visit`: Keep the existing editor checks scoped to their declared targets. Transaction ownership checks also cover shortcuts and the course map.
-
 ### `scripts/check-learning-patterns.mjs`
 
 - `verifyTrustedBase`: An empty object database forces contact even when the checkout already has the SHA. Include its authentication config without copying credentials. Keep shallow-fetch boundaries entirely outside the candidate checkout.

@@ -1,5 +1,5 @@
 {
-	"extends": "../../tsconfig.renderer.json",
+	"extends": "../../tsconfig.main.json",
 	"compilerOptions": { "rootDir": "../../../.." },
 	"include": ["./*.ts", "../../src/shared/assets.d.ts"]
 }

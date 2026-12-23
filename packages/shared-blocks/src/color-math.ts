@@ -226,23 +226,6 @@ export function formatOklch(value: string, alpha = 1): string {
 	return `oklch(${l}% ${c} ${h}${a})`;
 }
 
-export function compositeOver(foreground: string, alpha: number, background: string): string {
-	const fg = hexToLinearRgb(foreground);
-	const bg = hexToLinearRgb(background);
-	if (!fg || !bg) return background;
-
-	const clamped = Math.min(1, Math.max(0, alpha));
-	return linearRgbToHex(
-		fg[0] * clamped + bg[0] * (1 - clamped),
-		fg[1] * clamped + bg[1] * (1 - clamped),
-		fg[2] * clamped + bg[2] * (1 - clamped),
-	);
-}
-
-export function mixColors(first: string, second: string, amount: number): string {
-	return compositeOver(first, amount, second);
-}
-
 export function pickReadableForeground(background: string, light: string, dark: string): string {
 	return contrastRatio(light, background) >= contrastRatio(dark, background) ? light : dark;
 }

@@ -12,5 +12,5 @@
 		"outDir": "dist/main",
 		"rootDir": "src"
 	},
-	"include": ["src/main/**/*.ts", "src/shared/**/*.ts", "src/renderer/themes/**/*.ts"]
+	"include": ["src/main/**/*.ts", "src/shared/**/*.ts"]
 }

@@ -21,9 +21,4 @@ export default defineConfig({
 		restoreMocks: true,
 		include: ["src/**/*.test.ts", "src/**/*.test.tsx", "e2e/browser-editor/*.test.ts"],
 	},
-	resolve: {
-		alias: {
-			"@renderer": resolve(__dirname, "src/renderer"),
-		},
-	},
 });
