@@ -415,7 +415,10 @@ export function renderPdfAssessment(
 					if (region.isCorrect !== undefined && typeof region.isCorrect !== "boolean")
 						fail("Invalid hotspot correctness.");
 				}
-				prompt.push(r.selectionMode === "multiple" ? strings.markAll : strings.mark, ctx.image(text(r.image), requiredAlt(r.imageAlt)));
+				prompt.push(
+					r.selectionMode === "multiple" ? strings.markAll : strings.mark,
+					ctx.image(text(r.image), requiredAlt(r.imageAlt)),
+				);
 				const correct = regions.filter((region) => region.isCorrect === true);
 				if (includeAnswers && correct.length) {
 					const overlays = correct.map((region) => ({
