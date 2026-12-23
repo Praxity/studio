@@ -17,7 +17,20 @@ describe("fill-blank answer matching", () => {
 		["", "other", ["~*"], false],
 		["cafe\u0301", "café", [], true],
 		["safety   permit", "safety permit", [], true],
+		["l'employeur", "l\u2019employeur", [], true],
+		["don\u2019t", "don't", [], true],
+		["\u2018yes\u2019", "'yes'", [], true],
+		['"yes"', "\u201cyes\u201d", [], true],
+		["\u201cyes\u201d", "other", ['"yes"'], true],
+		["l\u2019employeur", "other", ["~l'*"], true],
+		["lemployeur", "l\u2019employeur", [], false],
 	])("matches %s against %s and %j", (value, answer, alternatives, correct) => {
 		expect(isFillBlankAnswerCorrect(value, { id: "blank", answer, alternatives })).toBe(correct);
+	});
+
+	it.each(["dropdown", "word-bank"] as const)("compares %s choices exactly", (style) => {
+		const blank = { id: "blank", answer: "l\u2019eau", alternatives: [] };
+		expect(isFillBlankAnswerCorrect("l'eau", blank, style)).toBe(false);
+		expect(isFillBlankAnswerCorrect("l\u2019eau", blank, style)).toBe(true);
 	});
 });

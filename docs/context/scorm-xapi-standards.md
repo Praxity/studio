@@ -133,11 +133,12 @@ Interaction IDs remain the block IDs.
 
 The assessment renderer reports choices as lowercase label slugs, at most 250
 characters each, with numeric suffixes for collisions within the question.
-Multi-select responses join those identifiers with `[,]`. Internal option IDs
+Multi-select responses join those identifiers with `[,]`. Hotspot responses join
+the selected spot IDs the same way. Internal option IDs
 still own scoring and saved answer state. No correct-response patterns are
 currently written. Free-text responses retain their existing handling.
 
-In SCORM 2004 reports, the adapter replaces hyphens in choice slugs with
+In SCORM 2004 reports, the adapter replaces hyphens in choice slugs and spot IDs with
 underscores for [Moodle's short identifier check](https://github.com/moodle/moodle/blob/MOODLE_503_STABLE/public/mod/scorm/datamodels/scorm_13.js#L80-L119).
 For matching, `1[.]3[,]2[.]1` means the learner paired the first prompt with
 the third option and the second prompt with the first option. Both lists use

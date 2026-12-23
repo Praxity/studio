@@ -22,6 +22,7 @@ export interface SavedAssessmentState {
 	completed: boolean;
 	interacted: boolean;
 	answer: LearnerStateValue;
+	parts?: number;
 	reviewedChoiceIds?: string[];
 	savedAt?: string;
 	contentSignature?: string;
