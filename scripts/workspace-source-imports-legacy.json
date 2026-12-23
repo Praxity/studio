@@ -27,16 +27,8 @@
 		"@praxity/grammar/src/v4/tree/index.ts",
 		"@praxity/operations/src/ranges.ts"
 	],
-	"apps/cli/src/main/operations/local-editor-store.ts": ["@praxity/content-identity/src/files.ts"],
 	"apps/cli/src/main/operations/operation-service.ts": [
-		"@praxity/grammar/src/operations/contract.ts",
-		"@praxity/operations/src/ranges.ts"
-	],
-	"apps/cli/src/shared/editor-session.ts": [
-		"@praxity/grammar/src/operations/contract.ts",
-		"@praxity/grammar/src/v4/schema.ts",
-		"@praxity/grammar/src/v4/tree/types.ts",
-		"@praxity/operations/src/ranges.ts"
+		"@praxity/grammar/src/operations/contract.ts"
 	],
 	"apps/cli/src/shared/editor-source.ts": ["@praxity/grammar/src/line-endings.ts"],
 	"apps/cli/src/shared/review/model.ts": ["@praxity/content-identity/src/files.ts"],
@@ -66,38 +58,6 @@
 	"packages/editor-core/src/lib/themes/normalize-design-variants.ts": [
 		"@praxity/grammar/src/nav-archetype-presets.ts"
 	],
-	"packages/editor-core/src/session/announcement-templates.test.ts": [
-		"@praxity/grammar/src/v4/lex/index.ts",
-		"@praxity/grammar/src/v4/schema.ts",
-		"@praxity/grammar/src/v4/tree/index.ts"
-	],
-	"packages/editor-core/src/session/announcements.ts": [
-		"@praxity/grammar/src/operations/contract.ts"
-	],
-	"packages/editor-core/src/session/controller.ts": ["@praxity/grammar/src/operations/contract.ts"],
-	"packages/editor-core/src/session/names.ts": [
-		"@praxity/grammar/src/v4/inline.ts",
-		"@praxity/grammar/src/v4/schema.ts",
-		"@praxity/grammar/src/v4/tree/index.ts"
-	],
-	"packages/editor-core/src/session/operation-integration.test.ts": [
-		"@praxity/grammar/src/operations/contract.ts",
-		"@praxity/grammar/src/source-edit.ts",
-		"@praxity/grammar/src/v4/lex/index.ts",
-		"@praxity/grammar/src/v4/schema.ts",
-		"@praxity/grammar/src/v4/tree/index.ts"
-	],
-	"packages/editor-core/src/session/selection.test.ts": [
-		"@praxity/grammar/src/operations/contract.ts"
-	],
-	"packages/editor-core/src/session/selection.ts": ["@praxity/grammar/src/operations/contract.ts"],
-	"packages/editor-core/src/session/session.test.ts": [
-		"@praxity/grammar/src/operations/contract.ts",
-		"@praxity/grammar/src/v4/lex/index.ts",
-		"@praxity/grammar/src/v4/schema.ts",
-		"@praxity/grammar/src/v4/tree/index.ts"
-	],
-	"packages/editor-core/src/session/types.ts": ["@praxity/grammar/src/operations/contract.ts"],
 	"packages/export-pipeline/src/__tests__/write-distractors-admission.test.ts": [
 		"@praxity/grammar/src/v4/tree"
 	],
@@ -194,7 +154,6 @@
 	],
 	"packages/operations/src/ranges.ts": [
 		"@praxity/grammar/src/line-endings.ts",
-		"@praxity/grammar/src/operations/contract.ts",
 		"@praxity/grammar/src/source-edit.ts",
 		"@praxity/grammar/src/v4/tree/index.ts"
 	],

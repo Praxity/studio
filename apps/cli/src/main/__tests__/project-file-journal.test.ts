@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterEach, expect, it } from "vitest";
+import { projectReadErrorKey } from "../../shared/project-write-errors";
 import { writeLessonSource } from "../lesson-source";
 import {
 	withProjectFileTransaction,
@@ -280,6 +281,31 @@ it("T1 preserves unknown lesson bytes and reports a conflict before the durable 
 		original[2],
 	]);
 }, 10_000);
+
+it("T1 a failed save keeps bytes another program wrote and reports the rollback conflict", async () => {
+	const root = await project();
+	const error = await writeProjectFiles(
+		root,
+		[
+			{ path: paths[0], content: edited[0], expectedContent: original[0] },
+			{ path: paths[1], content: edited[1], expectedContent: original[1] },
+		],
+		{
+			onStep: async ({ kind, index }) => {
+				if (kind !== "installed" || index !== 0) return;
+				await writeFile(join(root, paths[0]), "Outside writer");
+				throw Object.assign(new Error("File is in use by another program"), {
+					code: "EFILEBUSY",
+				});
+			},
+		},
+	).catch((caught: unknown) => caught);
+	expect(await bytes(root)).toEqual(["Outside writer", original[1], original[2]]);
+	expect(projectReadErrorKey(error)).toBe("projectRecoveryConflict");
+	const archive = String(error).match(/retained in (\S+)/)?.[1];
+	expect(await readdir(join(root, archive ?? "missing archive"))).not.toEqual([]);
+	expect(await readdir(root)).toContain(archive);
+});
 
 it("T1 repeats rollback after the recovering process dies", async () => {
 	const root = await project();

@@ -1,5 +1,4 @@
 import { createHash, randomUUID } from "node:crypto";
-import type { DraftSeed, Resolution } from "@praxity/editor-core/session";
 import type {
 	OperationFileBase,
 	OperationRefusal,
@@ -9,16 +8,11 @@ import type {
 	OperationTarget,
 } from "@praxity/grammar/src/operations/contract.ts";
 import { type AppliedOperation, applyOperation } from "@praxity/operations";
-import { draftRange } from "@praxity/operations/src/ranges.ts";
-import type { PreviewNodeRender } from "@praxity/shared-blocks/course-preview-protocol";
 import { z } from "zod";
 import type { CanvasPageScope } from "../../shared/editor-session";
 import {
-	draftSchema,
-	draftSeedSchema,
 	insertionRefSchema,
 	nodeRefSchema,
-	parseEditorInput,
 	sourceRevisionSchema,
 } from "../../shared/editor-session";
 import { studioLessonFilenameSchema } from "../../shared/ipc-schemas";
@@ -119,7 +113,6 @@ export type OperationServiceResult =
 			writeResult: ProjectWriteResult;
 			seq: number;
 			correspondence: NonNullable<ResolvedCourseIdentity["correspondence"]>;
-			render?: PreviewNodeRender;
 			fields?: Awaited<ReturnType<OperationService["canvasTextSnapshot"]>>["fields"];
 	  })
 	| (OperationRefusal & { retirements?: IdentityRetiredLocation[] });
@@ -159,21 +152,8 @@ export class OperationService {
 	constructor(
 		private readonly root: string,
 		private readonly identitySession?: CourseIdentitySession,
-		private readonly renderCommit?: (
-			result: OperationResult & { seq: number },
-			identity: ResolvedCourseIdentity,
-		) => Promise<PreviewNodeRender | undefined>,
-		private readonly observe?: (stage: "snapshot" | "plan" | "commit", ms: number) => void,
 	) {
 		this.canvasIdentitySession = identitySession ?? new CourseIdentitySession(root);
-	}
-
-	admitOutsideChange(): number {
-		return ++this.seq;
-	}
-
-	sequence(): number {
-		return this.seq;
 	}
 
 	async canvasTextSnapshot(scope?: CanvasPageScope) {
@@ -280,63 +260,6 @@ export class OperationService {
 		);
 	}
 
-	async draftResolve(input: unknown): Promise<Resolution> {
-		const { draft } = parseEditorInput(
-			z.object({ draft: z.union([draftSchema, draftSeedSchema]) }).strict(),
-			input,
-		);
-		return withProjectFileTransaction(
-			this.root,
-			async (root) => {
-				const current = await this.snapshot(root, true);
-				const lesson = current.lessons.get(draft.file);
-				if (!lesson) return { kind: "removed" };
-				const source = lesson.tree.stream.source;
-				if (draft.scope === "file") {
-					const seed: DraftSeed = {
-						file: draft.file,
-						target: draft.target,
-						scope: "file",
-						baseRevision: digest(source),
-						expectedText: source,
-						editableText: source,
-					};
-					return { kind: draft.expectedText === source ? "unchanged" : "changed", seed };
-				}
-				if (draft.target.kind !== "node")
-					return { kind: "refused", message: { key: "op.not-allowed", params: {} } };
-				const found = findNode(current, draft.file, draft.target);
-				if (found.code === "orphaned") return { kind: "removed" };
-				if (!found.node)
-					return { kind: "refused", message: { key: `op.${found.code}`, params: {} } };
-				const mapping = found.node;
-				let node = lesson.tree.root;
-				for (const index of mapping.path) {
-					const child = node.children[index];
-					if (!child) return { kind: "refused", message: { key: "op.not-allowed", params: {} } };
-					node = child;
-				}
-				const range = draftRange(node);
-				const expectedText = source.slice(mapping.span.start, mapping.span.end);
-				const seed: DraftSeed = {
-					file: draft.file,
-					target: {
-						kind: "node",
-						nodeId: current.readView?.runtimeIds.includes(mapping.id) ? null : mapping.id,
-						path: mapping.path,
-						fingerprint: mapping.fingerprint,
-					},
-					baseRevision: digest(source),
-					expectedText,
-					editableText: source.slice(range.start, range.end),
-					...(draft.scope ? { scope: draft.scope } : {}),
-				};
-				return { kind: draft.expectedText === expectedText ? "unchanged" : "changed", seed };
-			},
-			"read",
-		);
-	}
-
 	async resolve(
 		input: unknown,
 		options: OperationOptions = {},
@@ -368,33 +291,25 @@ export class OperationService {
 		return this.write(parsed.data.transactionId, async (root) => {
 			if (this.committed.has(parsed.data.transactionId))
 				return refusal(parsed.data.transactionId, "not-allowed");
-			let measuredAt = performance.now();
 			const current = await this.snapshot(root);
 			const sourceError = identitySourceError(
 				current,
 				parsed.data.targets.map((target) => target.file),
 			);
 			if (sourceError) throw sourceError;
-			this.observe?.("snapshot", performance.now() - measuredAt);
-			measuredAt = performance.now();
 			const planned = this.plan(parsed.data, current, options.expectedRevision);
-			this.observe?.("plan", performance.now() - measuredAt);
 			if (!planned.ok) return projectWriteRefusal(current, planned);
-			measuredAt = performance.now();
 			const writeResult = await this.commit(root, current, planned);
-			this.observe?.("commit", performance.now() - measuredAt);
 			if (!writeResult) return refusal(parsed.data.transactionId, "conflict");
 			const historyId = randomUUID();
 			this.history.set(historyId, { operation: planned, direction: "undo" });
 			this.committed.add(parsed.data.transactionId);
 			const result = { ...publicResult(planned), seq: ++this.seq };
-			const render = await this.renderCommit?.(result, writeResult.identity);
 			return {
 				...result,
 				correspondence: writeResult.identity.correspondence ?? [],
 				historyId,
 				writeResult: writeResult.writeResult,
-				...(render ? { render } : {}),
 				...(options.canvas
 					? { fields: canvasTextSnapshotFields(writeResult.identity, options.canvas.scope) }
 					: {}),
@@ -438,13 +353,11 @@ export class OperationService {
 			});
 			this.committed.add(transactionId);
 			const result = { ...publicResult(planned), seq: ++this.seq };
-			const render = await this.renderCommit?.(result, writeResult.identity);
 			return {
 				...result,
 				correspondence: writeResult.identity.correspondence ?? [],
 				historyId,
 				writeResult: writeResult.writeResult,
-				...(render ? { render } : {}),
 			};
 		});
 	}

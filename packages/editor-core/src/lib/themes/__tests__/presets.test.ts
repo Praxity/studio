@@ -1,7 +1,6 @@
 import { READING_PALETTES } from "@praxity/shared-blocks/themes/reading-palettes";
 import { resolveDesignTokens } from "@praxity/shared-blocks/themes/resolve-design-tokens";
 import { describe, expect, it } from "vitest";
-import { resolvePalette } from "../design-variants-to-css";
 import { normalizeDesignVariants } from "../normalize-design-variants";
 import { ensureContrast } from "../oklch";
 
@@ -96,17 +95,19 @@ describe("clean course theme preset", () => {
 		const variants = normalizeDesignVariants({ palette: "clean" });
 
 		for (const [mode, palette] of [
-			["light", resolvePalette(variants, false)],
-			["dark", resolvePalette(variants, true)],
+			["light", resolveDesignTokens(variants, "light")],
+			["dark", resolveDesignTokens(variants, "dark")],
 		] as const) {
 			const pairs = [
-				["text", palette.colorText, palette.colorBackground, 4.5],
-				["muted text", palette.colorTextMuted, palette.colorBackground, 4.5],
-				["accent", palette.colorAccent, palette.colorBackground, 3],
-				["button text", palette.colorButtonText, palette.colorButtonBackground, 4.5],
+				["text", "text", "background", 4.5],
+				["muted text", "text-muted", "background", 4.5],
+				["accent", "accent", "background", 3],
+				["button text", "button-text", "button-background", 4.5],
 			] as const;
 
-			for (const [token, foreground, background, minimum] of pairs) {
+			for (const [token, foregroundName, backgroundName, minimum] of pairs) {
+				const foreground = palette[`--praxity-color-${foregroundName}`];
+				const background = palette[`--praxity-color-${backgroundName}`];
 				expect(foreground, `${mode} ${token} token`).toBeDefined();
 				if (!foreground) continue;
 				expect(
