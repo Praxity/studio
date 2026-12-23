@@ -2,67 +2,59 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { analyzeAxe, readTestEnv } from "./helpers";
 
-async function openTable(page: Page, slug: string, small = false) {
-	await page.goto(
-		`${readTestEnv().url}/container-layouts/${slug}.html${small ? "?minimal=1&praxity-small-preview=1" : ""}`,
-	);
+async function openTable(page: Page, slug: string) {
+	await page.goto(`${readTestEnv().url}/container-layouts/${slug}.html`);
 	await page.evaluate(() => document.fonts.ready);
 	await expect(page.locator('[data-island="table"]').first()).toHaveAttribute("data-hydrated", "");
 }
 
-for (const small of [false, true]) {
-	test(`${small ? "small preview" : "published"} fits icon labels and restores native sizing when narrow`, async ({
-		page,
-	}) => {
-		await page.setViewportSize({ width: 1280, height: 900 });
-		await openTable(page, "automatic-table", small);
-		const table = page.getByRole("table");
-		const originalText = await table.textContent();
-		await expect(table).toHaveCSS("table-layout", "fixed");
-		await expect(page.getByRole("rowheader")).toHaveCount(3);
-		for (const header of await page.getByRole("rowheader").all()) {
-			const lineCount = await header.evaluate((node) => {
-				const range = document.createRange();
-				range.selectNodeContents(node);
-				const ys = [...range.getClientRects()]
-					.filter((r) => r.width && r.height)
-					.map((r) => r.top)
-					.sort((a, b) => a - b);
-				const lines: number[] = [];
-				for (const y of ys)
-					if (
-						!lines.length ||
-						y - lines[lines.length - 1] > Number.parseFloat(getComputedStyle(node).lineHeight) / 2
-					)
-						lines.push(y);
-				return lines.length;
-			});
-			expect(lineCount).toBe(1);
-		}
-		await page.screenshot({ path: test.info().outputPath("wide.png"), fullPage: true });
-		await page.setViewportSize({ width: 320, height: 900 });
-		await expect(table).toHaveCSS("table-layout", "auto");
-		expect(await table.textContent()).toBe(originalText);
-		expect(
-			await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
-		).toBeLessThanOrEqual(1);
-		await page.setViewportSize({ width: 1280, height: 900 });
-		await expect(table).toHaveCSS("table-layout", "fixed");
-		await expect(table.locator("colgroup")).toHaveCount(1);
-		await expect(table.locator("col")).toHaveCount(2);
-	});
+test("fits icon labels and restores native sizing when narrow", async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await openTable(page, "automatic-table");
+	const table = page.getByRole("table");
+	const originalText = await table.textContent();
+	await expect(table).toHaveCSS("table-layout", "fixed");
+	await expect(page.getByRole("rowheader")).toHaveCount(3);
+	for (const header of await page.getByRole("rowheader").all()) {
+		const lineCount = await header.evaluate((node) => {
+			const range = document.createRange();
+			range.selectNodeContents(node);
+			const ys = [...range.getClientRects()]
+				.filter((r) => r.width && r.height)
+				.map((r) => r.top)
+				.sort((a, b) => a - b);
+			const lines: number[] = [];
+			for (const y of ys)
+				if (
+					!lines.length ||
+					y - lines[lines.length - 1] > Number.parseFloat(getComputedStyle(node).lineHeight) / 2
+				)
+					lines.push(y);
+			return lines.length;
+		});
+		expect(lineCount).toBe(1);
+	}
+	await page.screenshot({ path: test.info().outputPath("wide.png"), fullPage: true });
+	await page.setViewportSize({ width: 320, height: 900 });
+	await expect(table).toHaveCSS("table-layout", "auto");
+	expect(await table.textContent()).toBe(originalText);
+	expect(
+		await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+	).toBeLessThanOrEqual(1);
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await expect(table).toHaveCSS("table-layout", "fixed");
+	await expect(table.locator("colgroup")).toHaveCount(1);
+	await expect(table.locator("col")).toHaveCount(2);
+});
 
-	test(`${small ? "small preview" : "published"} retains native allocation for compact and all-prose tables`, async ({
-		page,
-	}) => {
-		await page.setViewportSize({ width: 1280, height: 900 });
-		for (const slug of ["compact-table", "prose-table"]) {
-			await openTable(page, slug, small);
-			await expect(page.getByRole("table")).toHaveCSS("table-layout", "auto");
-			await expect(page.getByRole("table").locator("colgroup")).toHaveCount(0);
-		}
-	});
-}
+test("retains native allocation for compact and all-prose tables", async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	for (const slug of ["compact-table", "prose-table"]) {
+		await openTable(page, slug);
+		await expect(page.getByRole("table")).toHaveCSS("table-layout", "auto");
+		await expect(page.getByRole("table").locator("colgroup")).toHaveCount(0);
+	}
+});
 
 test("sizing follows changed content, nested width, enlarged text and hidden/revealed containers", async ({
 	page,

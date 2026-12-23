@@ -766,25 +766,11 @@ Grammar 4 source
        -> compileCourse() -> immutable learner artifact
             -> top-level learner Read document
             -> deployCourse() -> HTML, review, or LMS package
-  -> live lesson source + compileCourse() -> retained authoring artifact lease
-       -> inert page-list card frames and sidebar one-page frame
   -> packages/grammar -> PraxityBlock[]
        -> editor state and theme specimens
 ```
 
-The live assessment island and shared navigation components live in `packages/shared-blocks/`. Every desktop preview renders a canonical artifact iframe. The export pipeline owns the learner renderer: complete semantic HTML plus planner-selected islands.
-
-Small previews keep assessment surfaces, headings, controls, and group selection
-layout aligned with full preview. Assessment groups initialize their shared runtime
-in read-only mode to show the initial chooser and selected member without reading
-or writing learner state; response controls remain inert.
-
-Small previews sample live source every 1.5 seconds with at most one build in flight
-per provider. Each visible preview retains its loaded iframe while one hidden
-replacement loads, then swaps after the child reports that fonts and permitted
-decorations and read-only assessment-group presentation are ready and two child animation frames have elapsed. Artifact leases
-remain held while a frame uses them; failed replacements leave the previous frame
-visible. Switching lessons clears the old lesson immediately.
+The live assessment island and shared navigation components live in `packages/shared-blocks/`. The export pipeline owns the learner renderer: complete semantic HTML plus planner-selected islands.
 
 The main rendering contexts are:
 
@@ -829,11 +815,7 @@ Compilation owns parsing, page splitting, runtime planning, learner HTML and CSS
 
 Full-course overlay and detached previews load the canonical artifact with its real learner navigation. Studio keeps viewport controls, logic visualization, reset, and author bypass arrows in host chrome. Author bypass navigation inspects physical pages without satisfying learner gates or changing completion, score, or the learner bookmark.
 
-Authoring projections remain specialized:
-
-- Page-list cards render inert page content with no course navigation.
-- The sidebar one-page preview defaults to page content without course navigation.
-- Theme specimens remain decorative CSS previews.
+Theme specimens remain decorative CSS previews.
 
 Stable course, lesson, page, and block identities address learner state across regeneration. Artifact revision identifies bytes, not the learner attempt. The migration is complete. Compilation admits one captured snapshot; deployment serves or packages those exact bytes. Runtime constraints live in [published-output-runtime.md](published-output-runtime.md). Validate assistive-technology behaviour against the supported standalone host.
 
