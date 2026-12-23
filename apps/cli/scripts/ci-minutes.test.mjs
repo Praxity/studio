@@ -722,7 +722,7 @@ const bash =
 
 test("root Node checks run once while Vitest shards bypass the local test prefix", () => {
 	const nodeJob = ci.jobs["node-checks"];
-	assert.ok(nodeJob, "Root checks need their own job, outside the four Vitest shards");
+	assert.ok(nodeJob, "Root checks need their own job, outside the three Vitest shards");
 	assert.equal(nodeJob.strategy, undefined);
 	assertNodeCheckPartition(nodeJob);
 	const nodeSteps = Object.values(ci.jobs).flatMap((job) =>
@@ -749,7 +749,7 @@ test("root Node checks run once while Vitest shards bypass the local test prefix
 		ci.jobs.test.steps.some(
 			(step) =>
 				step.run ===
-				"pnpm exec vitest run --config vitest.workspace.ts --shard=${{ matrix.shard }}/4",
+				"pnpm exec vitest run --config vitest.workspace.ts --shard=${{ matrix.shard }}/3",
 		),
 	);
 	const local = JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8"));
@@ -981,8 +981,8 @@ test("machine-path checks run on every PR, including docs-only changes", () => {
 test("Linux Vitest shards prepare the native PDF compiler and Poppler before tests", () => {
 	const job = ci.jobs.test;
 	assert.equal(job["runs-on"], "ubuntu-24.04");
-	assert.deepEqual(job.strategy.matrix.shard, [1, 2, 3, 4]);
-	assert.equal(job.name, "Test ${{ matrix.shard }}/4");
+	assert.deepEqual(job.strategy.matrix.shard, [1, 2, 3]);
+	assert.equal(job.name, "Test ${{ matrix.shard }}/3");
 	const run = job.steps.findIndex((step) => step.run?.includes("vitest run"));
 	for (const command of [
 		"pnpm --filter @praxity/cli prepare:typst",
