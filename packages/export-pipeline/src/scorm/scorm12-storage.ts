@@ -54,7 +54,8 @@ export function estimateScorm12Storage(course: { blocks: PraxityBlock[] }): Scor
 		flattenLogicBlocks(page.blocks).flatMap((block) =>
 			(block.type === "assessment" && block.data.private !== true) ||
 			(block.type === "selfCheck" && policy[block.id] === "lms") ||
-			block.type === "assessmentGroup"
+			block.type === "assessmentGroup" ||
+			block.type === "rating"
 				? [block.id]
 				: [],
 		),

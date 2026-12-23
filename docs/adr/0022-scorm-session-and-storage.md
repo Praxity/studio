@@ -206,6 +206,10 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
   Evidence: the code comment this replaced (commit bed54f6); not independently verified.
 
+- Report a rating as a neutral interaction once the learner has stayed on a value for half a second, or on `pagehide`. Each report makes the LMS commit, so reporting every step of a slider would commit up to ten times. SCORM 2004 uses `likert`. SCORM 1.2 uses `numeric`, because its `likert` answer holds one character and a scale can reach 10. A restored rating is never sent, so reopening a course doesn't add to its record. Checklists and signatures stay unreported. Governed code: `packages/export-pipeline/template/src/islands/island-rating.ts`, `enhanceRatingRoot`.
+
+  Evidence: owner decision, 2026-12-22.
+
 ## Consequences
 
 Preserve these constraints when changing the named owners. A replacement needs the same output, failure handling and platform coverage.

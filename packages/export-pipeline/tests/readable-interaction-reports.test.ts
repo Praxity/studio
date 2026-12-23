@@ -22,7 +22,8 @@ initializeCourseHost({
   createRuntime: () => window.reportFormat === 'scorm12' ? new Scorm12Runtime() : new Scorm2004Runtime(),
 });
 void import('./template/src/islands/island-assessment');
-void import('./template/src/islands/island-assessment-group');`,
+void import('./template/src/islands/island-assessment-group');
+void import('./template/src/islands/island-rating');`,
 			resolveDir: packageRoot,
 			loader: "ts",
 		},
@@ -64,6 +65,7 @@ async function launch(
 	language = "fr",
 	failure?: { field: string; throws: boolean },
 	initialChoiceAnswers?: Record<string, string[]>,
+	savedBlockState?: Record<string, unknown>,
 ) {
 	const page = { id: "page", title: "Page &amp; title", blocks };
 	const html = generateHtmlPage({
@@ -82,10 +84,26 @@ async function launch(
 		slugMap: new Map([["page", "page"]]),
 		islandAssets: {
 			loaderFilename: "loader.js",
-			islandFilenames: { assessment: "assessment.js", assessmentGroup: "group.js", nav: "nav.js" },
+			islandFilenames: {
+				assessment: "assessment.js",
+				assessmentGroup: "group.js",
+				nav: "nav.js",
+				rating: "rating.js",
+			},
 		},
 	});
 	const data = new Map<string, string>();
+	if (savedBlockState)
+		data.set(
+			"cmi.suspend_data",
+			JSON.stringify({
+				visitedPages: [],
+				interactions: [],
+				...(format === "scorm12"
+					? { custom: JSON.stringify({ blockState: savedBlockState }) }
+					: { blockState: savedBlockState }),
+			}),
+		);
 	if (initialChoiceAnswers) {
 		data.set(
 			"cmi.suspend_data",
@@ -525,5 +543,66 @@ describe("readable interaction reports from a rendered course", () => {
 		} finally {
 			dom.window.close();
 		}
+	});
+});
+
+describe.each([
+	["scorm12", "numeric", "student_response"],
+	["scorm2004", "likert", "learner_response"],
+] as const)("ratings reported to %s", (format, type, response) => {
+	const rating = {
+		id: "ready",
+		type: "rating",
+		data: { label: "Êtes-vous prêt ?", style: "numeric", maxValue: 10, required: true },
+	} as unknown as PraxityBlock;
+	const interactionKeys = (data: Map<string, string>) =>
+		[...data.keys()].filter((key) => key.startsWith("cmi.interactions."));
+
+	it("records the value the learner settles on as a neutral answer", async () => {
+		const course = await launch([rating], format);
+		const options = course.dom.window.document.querySelectorAll<HTMLInputElement>(
+			'[data-island="rating"] input[type="radio"]',
+		);
+		options[2].click();
+		options[9].click();
+		await vi.waitFor(() => expect(interactionKeys(course.data)).not.toHaveLength(0));
+		expect(course.data.get("cmi.interactions.0.id")).toBe("ready");
+		expect(course.data.get("cmi.interactions.0.type")).toBe(type);
+		expect(course.data.get(`cmi.interactions.0.${response}`)).toBe("10");
+		expect(course.data.get("cmi.interactions.0.result")).toBe("neutral");
+		expect(course.data.has("cmi.interactions.0.weighting")).toBe(false);
+		if (format === "scorm2004")
+			expect(course.data.get("cmi.interactions.0.description")).toBe(
+				"{lang=fr}Êtes-vous prêt ? (1–10)",
+			);
+		expect(course.data.has("cmi.interactions.1.id")).toBe(false);
+		expect(course.rejected).toEqual([]);
+		course.dom.window.close();
+	});
+
+	it("sends a rating when the learner leaves the page straight away", async () => {
+		const course = await launch([rating], format);
+		course.dom.window.document
+			.querySelector<HTMLInputElement>('[data-island="rating"] input[value="4"]')
+			?.click();
+		expect(interactionKeys(course.data)).toEqual([]);
+		course.dom.window.dispatchEvent(new course.dom.window.Event("pagehide"));
+		expect(course.data.get(`cmi.interactions.0.${response}`)).toBe("4");
+		course.dom.window.close();
+	});
+
+	it("shows a rating saved before ratings were reported without sending it", async () => {
+		const course = await launch([rating], format, "fr", undefined, undefined, {
+			ready: { value: 3 },
+		});
+		expect(
+			course.dom.window.document.querySelector<HTMLInputElement>(
+				'[data-island="rating"] input:checked',
+			)?.value,
+		).toBe("3");
+		await new Promise((resolve) => setTimeout(resolve, 600));
+		course.dom.window.dispatchEvent(new course.dom.window.Event("pagehide"));
+		expect(interactionKeys(course.data)).toEqual([]);
+		course.dom.window.close();
 	});
 });

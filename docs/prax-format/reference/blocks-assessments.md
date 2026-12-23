@@ -224,6 +224,8 @@ Ask learners to select a value on a labelled scale. See the [example](../example
 
 The subject is the question. Write a numbered list of 2 to 10 scale labels, lowest first, or set scale to a number from 2 to 10. Use one form.
 
+SCORM and xAPI courses report the number the learner chose, counting from 1 for the first label. Each later change is reported as another answer. A rating is neither right nor wrong and never affects a score. When you publish an updated course over one from before ratings were reported, a rating the learner already gave still shows, and the LMS receives it only if the learner changes it.
+
 [Shared block settings](blocks.md#shared-block-settings) apply.
 
 [Shared question settings and parts](blocks.md#shared-question-settings-and-parts) apply.

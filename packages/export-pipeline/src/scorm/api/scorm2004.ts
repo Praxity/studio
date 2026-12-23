@@ -42,7 +42,7 @@ function scormInteractionType(assessmentType?: string): string {
 	if (assessmentType === "assessmentGroup") return "other";
 	if (assessmentType === "textResponse" || assessmentType === "fillBlank") return "long-fill-in";
 	if (assessmentType === "sequence") return "sequencing";
-	if (assessmentType === "matrix") return "likert";
+	if (assessmentType === "matrix" || assessmentType === "rating") return "likert";
 	return assessmentType === "matching" || assessmentType === "likert" ? assessmentType : "choice";
 }
 

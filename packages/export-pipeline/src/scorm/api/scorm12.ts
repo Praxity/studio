@@ -285,7 +285,9 @@ export class Scorm12Runtime implements SCORMRuntime {
 						? "performance"
 						: options?.assessmentType === "textResponse" || options?.assessmentType === "fillBlank"
 							? "fill-in"
-							: "choice",
+							: options?.assessmentType === "rating"
+								? "numeric"
+								: "choice",
 				);
 				this.setReportValue(
 					`cmi.interactions.${idx}.result`,
