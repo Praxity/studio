@@ -659,6 +659,14 @@
 	font-size: var(--type-small);
 }
 
+.praxity-load-notice {
+	margin-block: var(--praxity-block-spacing, var(--space-4)) 0;
+}
+
+.praxity-load-notice:has(+ [hidden]) {
+	display: none;
+}
+
 .praxity-block-caption {
 	color: var(--praxity-color-text-light);
 	font-size: var(--type-small);

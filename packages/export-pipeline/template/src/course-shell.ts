@@ -13,6 +13,7 @@ import { resetScormSessions } from "../../src/scorm/api/session";
 import { keepsArrowKeys } from "./components/arrow-keys";
 import type { ScormResumeCueOptions } from "./components/scorm-resume-focus";
 import type { CourseHostConfig } from "./hosts/course-host";
+import { installLoadNotice } from "./load-notice";
 
 type PageShellConfig = {
 	version: 1;
@@ -422,6 +423,7 @@ export function initializeCourseShell(): void {
 		}
 	});
 	restoreFallbackWhenRuntimeFails(config);
+	installLoadNotice(document, window);
 	if (installPageDeeplink(config)) return;
 	installBlockDeeplink();
 	installReadingPreferences(config);

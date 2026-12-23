@@ -138,6 +138,7 @@ const uiOnlyLearnerEvents = {
 	"praxity:self-check-owner": "Lifetime invalidation notification",
 	"praxity:islands-ready": "Bootstrap display readiness",
 	"praxity:islands-failed": "Bootstrap unavailable display",
+	"praxity:island-script": "Bootstrap unavailable display",
 	"praxity:host-failed": "Host failure display",
 	"praxity:focus-mode-change": "Focus preference display",
 	"praxity:focus-page-content": "Navigation focus cue",

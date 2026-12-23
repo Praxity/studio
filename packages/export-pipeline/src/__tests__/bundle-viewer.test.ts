@@ -1464,7 +1464,7 @@ describe("computeViewerSourceHash", () => {
 		});
 
 		it("budgets the entire highlight initial JS closure with default navigation", async () => {
-			const caps = { page: 51_968, deck: 147_200 };
+			const caps = { page: 55_296, deck: 147_200 };
 			const page = {
 				id: "highlight-page",
 				title: "Highlight",
@@ -1791,7 +1791,7 @@ describe("computeViewerSourceHash", () => {
 			expect(shell.toString("utf-8")).not.toContain("praxity-resume-prefix");
 			expect(shell.toString("utf-8")).not.toMatch(/\breact(?:-dom)?\b/iu);
 			expect(shell.toString("utf-8")).not.toMatch(/\bmantine\b/iu);
-			expect(gzipSync(shell).byteLength).toBeLessThanOrEqual(5.75 * 1024);
+			expect(gzipSync(shell).byteLength).toBeLessThanOrEqual(8.5 * 1024);
 			const writtenManifest = JSON.parse(await readFile(result.manifestPath, "utf-8")) as {
 				hosts: unknown;
 			};

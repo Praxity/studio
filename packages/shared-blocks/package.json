@@ -47,6 +47,7 @@
 		"./i18n/highlight-strings": "./src/i18n/highlight-strings.ts",
 		"./i18n/retrieval-sheet-strings": "./src/i18n/retrieval-sheet-strings.ts",
 		"./i18n/locale": "./src/i18n/locale.ts",
+		"./i18n/load-notice-strings": "./src/i18n/load-notice-strings.ts",
 		"./asset-graph": "./src/asset-graph.ts",
 		"./grammar-adapter": "./src/grammar-adapter.ts",
 		"./hotspot-geometry": "./src/hotspot-geometry.ts",
