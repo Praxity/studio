@@ -572,6 +572,28 @@ describe("write the wrong options, when the script that keeps drafts is late", (
 		expect([f.answer("writeDistractors").readOnly, second.readOnly]).toEqual([false, false]);
 	});
 
+	it("says the new words aren't saved when Retry works after the time limit", async () => {
+		const f = await waiting();
+		await vi.advanceTimersByTimeAsync(20_100);
+		await f.type("writeDistractors", "New words");
+		const button = f.doc.querySelector<HTMLElement>('[data-distractor-action="retry"]');
+		expect(button?.hidden).toBe(false);
+		await settle(() => button?.click());
+		await f.loads.draft.deliver();
+		await f.type("writeDistractors", "New words and more");
+		expect(f.answer("writeDistractors").value).toBe("New words and more");
+		expect(
+			f.doc.querySelector<HTMLTextAreaElement>("[data-distractor-recovery] textarea")?.value,
+		).toBe("Sam wrote this");
+		expect(f.notice("writeDistractors")).toBeUndefined();
+		const unsaved = f.doc.querySelector<HTMLElement>("[data-distractor-save]");
+		expect(unsaved?.hidden).toBe(false);
+		expect(unsaved?.textContent).toBe(
+			"Your latest work is not saved. Keep a copy before leaving this page.",
+		);
+		expect(f.storage()).toBe(f.before);
+	});
+
 	it("shows both texts and stores neither over the other when the learner selects Retry", async () => {
 		const f = await waiting();
 		await f.loads.draft.fail();
