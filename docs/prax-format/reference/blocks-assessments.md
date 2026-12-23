@@ -42,11 +42,17 @@ Single-answer choices offer a final "I don't know" answer. It has no letter; it 
 Choosing it counts as answered for required questions and attempt gates. It earns no points and follows the same retry and gate rules as an incorrect answer. A pass gate stays locked while retries remain and opens after the submitted final attempt when no retries remain. The chosen row has a neutral question-mark icon and `You chose "I don't know"`, or `Vous avez choisi « Je ne sais pas »`. The correct answer and explanation appear after submission. Group summaries count these answers separately. Print includes the option last. Option narration, when enabled, reads it last.
 
 SCORM 1.2 saves a submitted choice and its interaction row together within the
-4,096-character suspend-data limit. It compresses choice state losslessly when
-needed and still reads existing JSON saves. If the payload cannot fit or the LMS
+4,096-character suspend-data limit. In every course, progress that no longer fits as
+plain text is compressed losslessly, and existing saves still open. If the payload cannot fit or the LMS
 refuses it, the previous saved progress remains intact. The choice stays editable,
 shows an English/French not-saved notice and permits retry without consuming an
 attempt. Saving never removes another answer or interaction row to make room.
+A written answer that cannot be saved on Submit also stays editable, so the learner can
+shorten it. Submitting the same text again, a second or more later, accepts it without
+saving it, so the learner can move on. Other question types show the same notice but stay submitted; their result
+may still be recorded. Written answers leave room for the pages, required results and gates
+still to be recorded. When those can't all fit in 4,096 characters, the course may not be
+able to complete.
 If saved data cannot be decoded, the course keeps those bytes and grants no
 current credit from them. Every LMS-bound assessment, including open text, keeps
 its answer editable and shows the storage notice. Tab storage can recover the

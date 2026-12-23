@@ -3,7 +3,7 @@ import { expect } from "@playwright/test";
 import { test } from "../muted-test";
 import { analyzeAxe, readTestEnv, waitForHydration } from "./helpers";
 
-for (const mode of ["static", "full", "small"] as const) {
+for (const mode of ["static", "full"] as const) {
 	test(`equation and code fidelity in ${mode} narrow Larger text output`, async ({
 		browser,
 	}, testInfo) => {
@@ -13,9 +13,7 @@ for (const mode of ["static", "full", "small"] as const) {
 		});
 		try {
 			const page = await context.newPage();
-			await page.goto(
-				`${readTestEnv().url}/inline-features/equation-and-code-fidelity.html${mode === "small" ? "?minimal=1&praxity-small-preview=1" : ""}`,
-			);
+			await page.goto(`${readTestEnv().url}/inline-features/equation-and-code-fidelity.html`);
 			if (mode === "full") await waitForHydration(page);
 			await page.evaluate(() =>
 				document.documentElement.setAttribute("data-praxity-text-size", "large"),
@@ -140,77 +138,40 @@ test("code Copy preserves source or leaves the readable fallback when clipboard 
 	}
 });
 
-for (const small of [false, true]) {
-	test(`variable defaults render in ${small ? "small" : "full"} previews`, async ({ page }) => {
-		await page.goto(
-			`${readTestEnv().url}/inline-features/variable-values.html${small ? "?minimal=1&praxity-small-preview=1" : ""}`,
-		);
-		await expect(page.locator('[data-mention="variable:learnerName"]')).toHaveText("Taylor");
-		await expect(page.locator("code")).toHaveText("{{learnerName}}");
-	});
-}
+test("variable defaults render", async ({ page }) => {
+	await page.goto(`${readTestEnv().url}/inline-features/variable-values.html`);
+	await expect(page.locator('[data-mention="variable:learnerName"]')).toHaveText("Taylor");
+	await expect(page.locator("code")).toHaveText("{{learnerName}}");
+});
 
-for (const small of [false, true]) {
-	test(`inline emphasis and doodles are visible in ${small ? "small" : "full"} previews`, async ({
-		page,
-	}) => {
-		await page.goto(
-			`${readTestEnv().url}/inline-features/visible-formatting.html${small ? "?minimal=1&praxity-small-preview=1" : ""}`,
-		);
-		const bold = page.locator("strong").filter({ hasText: "bold text" });
-		await expect(bold).toBeVisible();
-		expect(
-			await bold.evaluate(
-				(el) =>
-					el.parentElement !== null &&
-					Number(getComputedStyle(el).fontWeight) >
-						Number(getComputedStyle(el.parentElement).fontWeight),
-			),
-		).toBe(true);
-		const mark = page.locator("mark");
-		await expect(mark).toBeVisible();
-		expect(await mark.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(
-			"rgba(0, 0, 0, 0)",
-		);
-		const box = page.locator('[data-doodle="box"]');
-		await expect(box).toBeVisible();
-		expect(await box.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("solid");
-		const arrow = page.locator('[data-doodle="arrow"]');
-		await expect(arrow).toBeVisible();
-		expect(await arrow.evaluate((element) => getComputedStyle(element).textDecorationLine)).toBe(
-			"underline",
-		);
-		await expect(
-			page.locator("svg[data-praxity-doodle-decoration], svg.rough-annotation"),
-		).toHaveCount(0);
-	});
-}
-
-test("small previews retain inline output without starting learner runtimes", async ({ page }) => {
-	const scripts: string[] = [];
-	page.on("request", (request) => {
-		if (request.resourceType() === "script") scripts.push(request.url());
-	});
-	await page.goto(
-		`${readTestEnv().url}/inline-features/cross-block-formatting.html?minimal=1&praxity-small-preview=1`,
-	);
-	await expect(page.locator("html")).toHaveAttribute("data-praxity-small-preview", "true");
-	await expect(page.locator("td svg.praxity-inline-icon")).toBeVisible();
-	await expect(page.locator(".praxity-disclosure-heading svg.praxity-inline-icon")).toBeVisible();
-	await expect(page.locator(".praxity-footnote-ref")).toHaveCount(2);
-	await expect(
-		page.locator("nav:visible, .praxity-top-bar:visible, .praxity-embed-nav:visible"),
-	).toHaveCount(0);
-	await expect(page.locator("[data-tooltip-enhanced]")).toHaveCount(0);
-	expect(scripts.some((url) => /island-(?:nav|assessment|narration|tooltip)/.test(url))).toBe(
-		false,
-	);
+test("inline emphasis and doodles are visible", async ({ page }) => {
+	await page.goto(`${readTestEnv().url}/inline-features/visible-formatting.html`);
+	const bold = page.locator("strong").filter({ hasText: "bold text" });
+	await expect(bold).toBeVisible();
 	expect(
-		await page.evaluate(() => ({
-			host: (window as Window & { __praxityHostStarted?: unknown }).__praxityHostStarted,
-			storage: Object.keys(localStorage),
-		})),
-	).toEqual({ host: undefined, storage: [] });
+		await bold.evaluate(
+			(el) =>
+				el.parentElement !== null &&
+				Number(getComputedStyle(el).fontWeight) >
+					Number(getComputedStyle(el.parentElement).fontWeight),
+		),
+	).toBe(true);
+	const mark = page.locator("mark");
+	await expect(mark).toBeVisible();
+	expect(await mark.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(
+		"rgba(0, 0, 0, 0)",
+	);
+	const box = page.locator('[data-doodle="box"]');
+	await expect(box).toBeVisible();
+	expect(await box.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("solid");
+	const arrow = page.locator('[data-doodle="arrow"]');
+	await expect(arrow).toBeVisible();
+	expect(await arrow.evaluate((element) => getComputedStyle(element).textDecorationLine)).toBe(
+		"underline",
+	);
+	await expect(
+		page.locator("svg[data-praxity-doodle-decoration], svg.rough-annotation"),
+	).toHaveCount(0);
 });
 
 test("prepared inline fields survive container activation and keyboard use", async ({

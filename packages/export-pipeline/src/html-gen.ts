@@ -173,6 +173,7 @@ import {
 	showsCourseOutline,
 } from "./runtime-plan.ts";
 import { sanitizeCss, sanitizeCssValue } from "./sanitize-css.ts";
+import { scorm12SavedIds } from "./scorm/scorm12-storage.ts";
 import { passMarkPercent } from "./scorm/tracking.ts";
 import { SLIDE_ARTWORK_CSS } from "./slide-artwork-css.ts";
 
@@ -1746,10 +1747,19 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		config.pages.flatMap((coursePage) => coursePage.blocks),
 	);
 	const hasPrivatePolicy = Object.keys(blockStatePolicy).length > 0;
+	const deckGateIds = opts.deckPages?.flatMap(({ gates }) => gates.map(({ id }) => id));
+	const requiredAssessmentIds = config.requireKnowledgeChecks
+		? collectRequiredAssessmentIds(config.pages)
+		: undefined;
+	const scoredAssessmentIds =
+		config.passingScore === undefined
+			? undefined
+			: collectRequiredAssessmentIds(config.pages, "passingScore");
 	const hostConfigJson = JSON.stringify({
 		version: 1,
 		...publishedChoiceFacts,
 		...(opts.deckPages ? { deck: true } : {}),
+		...(deckGateIds?.length ? { deckGateIds } : {}),
 		courseId,
 		pageId: page.id,
 		pageTitle: decodedPageTitle,
@@ -1764,15 +1774,17 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		...(hasPrivatePolicy ? { blockStatePolicy } : {}),
 		completionMethod,
 		completionThreshold: config.completionThreshold,
-		requiredAssessmentIds: config.requireKnowledgeChecks
-			? collectRequiredAssessmentIds(config.pages)
-			: undefined,
+		requiredAssessmentIds,
 		...(config.passingScore === undefined
 			? {}
 			: {
 					passMark: passMarkPercent(config.passingScore),
-					scoredAssessmentIds: collectRequiredAssessmentIds(config.pages, "passingScore"),
+					scoredAssessmentIds,
 				}),
+		...scorm12SavedIds(
+			config.pages.flatMap((coursePage) => coursePage.blocks),
+			[...(requiredAssessmentIds ?? []), ...(scoredAssessmentIds ?? [])],
+		),
 		completionQuizId: config.completionQuizId,
 		strings: {
 			scormResumePositionPrefix: interpolate(localeStrings.scormResumePositionPrefix, {

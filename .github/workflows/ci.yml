@@ -113,6 +113,9 @@ jobs:
             # Retain draft and local affected selection. Ready PRs use browser.
             output:
               - 'packages/**'
+              - 'apps/cli/src/main/accessibility/**'
+              - 'apps/cli/src/main/default-project-config.ts'
+              - 'apps/cli/src/shared/messages/**'
               - 'scripts/check-source-owners.mjs'
               - 'apps/cli/scripts/test-affected.mjs'
               - 'apps/cli/scripts/test-affected-output-map.mjs'

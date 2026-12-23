@@ -390,7 +390,6 @@ describe("exportProject", () => {
 			atRisk: false,
 			estimatedLength: 557,
 			limit: 4096,
-			reportingSelfCheckCount: 0,
 		};
 		mocks.buildCourseExportInput.mockResolvedValue(input);
 		mocks.assertExportAccessibility.mockReturnValue([]);

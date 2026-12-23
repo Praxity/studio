@@ -687,19 +687,6 @@ describe("course host", () => {
 		dom.window.close();
 	});
 
-	it("does not initialize learner state for small previews", () => {
-		const { dom, environment } = createEnvironment({ format: "standalone" });
-		environment.location.search = "?minimal=1&praxity-small-preview=1";
-		const createRuntime = vi.fn();
-
-		expect(initializeCourseHost({ format: "standalone", createRuntime }, environment)).toBe(false);
-		expect(createRuntime).not.toHaveBeenCalled();
-		expect(
-			(dom.window as unknown as { __praxityRuntime?: unknown }).__praxityRuntime,
-		).toBeUndefined();
-		dom.window.close();
-	});
-
 	it("parses the inert page config and rejects malformed stable identity", () => {
 		const { dom } = createEnvironment();
 		expect(readCourseHostConfig(dom.window.document)).toMatchObject(pageConfig);

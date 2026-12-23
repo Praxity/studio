@@ -220,7 +220,6 @@ describe("Scorm12Runtime", () => {
 					(call: string[]) => call[0] === "cmi.interactions.0.student_response",
 				)?.[1],
 			).toBe(expected);
-			expect(runtime.getInteractions()[0].response).toBe(expected);
 		});
 		it.each([248, 249, 250])(
 			"keeps whole code points at the response cap after %s units",
@@ -241,7 +240,6 @@ describe("Scorm12Runtime", () => {
 				)?.[1];
 				expect(stored).toBe(prefixLength === 248 ? `${prefix}\u{1f600}` : prefix);
 				expect(stored.isWellFormed()).toBe(true);
-				expect(runtime.getInteractions()[0].response).toBe(stored);
 			},
 		);
 		beforeEach(() => {
@@ -249,7 +247,7 @@ describe("Scorm12Runtime", () => {
 			runtime.initialize();
 		});
 
-		it("records interaction data in suspend_data", () => {
+		it("records an interaction in suspend_data without the answer text the LMS already has", () => {
 			const now = Date.now();
 			vi.spyOn(Date, "now").mockReturnValue(now);
 
@@ -260,7 +258,7 @@ describe("Scorm12Runtime", () => {
 			expect(payload.interactions).toHaveLength(1);
 			expect(payload.interactions[0]).toEqual({
 				id: "q1",
-				response: "option-a",
+				response: "",
 				correct: true,
 				score: 1,
 				timestamp: now,
@@ -280,16 +278,12 @@ describe("Scorm12Runtime", () => {
 			);
 		});
 
-		it("keeps the complete 255-character choice response in the API and history", () => {
+		it("keeps the complete 255-character choice response in the API", () => {
 			const response = `${"x".repeat(126)}[,]${"y".repeat(126)}`;
 			runtime.trackInteraction("poll", response, undefined, undefined, {
 				assessmentType: "choice",
 			});
 			expect(api.LMSSetValue).toHaveBeenCalledWith("cmi.interactions.0.student_response", response);
-			const state = api.LMSSetValue.mock.calls.find(
-				(call: string[]) => call[0] === "cmi.suspend_data",
-			);
-			expect(JSON.parse(state?.[1]).interactions[0].response).toBe(response);
 		});
 
 		it("refuses an oversized choice response before recording a different selection", () => {

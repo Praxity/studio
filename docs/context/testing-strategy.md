@@ -178,6 +178,14 @@ candidate. Every job shares that group. Diagnostic steps use
 CI runs every gate in every engine nightly on main at 06:00 UTC. Merges do not
 start another run. An ordinary `gh workflow run ci.yml --ref <branch>` dispatch
 uses `gate=all` by default and retains the same complete nightly behaviour.
+
+Don't start an all-engine run by hand after a merge. The candidate run covers
+the merged change in Chromium, the nightly run covers main in every engine, and
+`nightly-alert.yml` opens an issue when the nightly run doesn't pass. Start one
+by hand only before a release, when the release check says the commit has no
+passing full run, or to reproduce or confirm the fix for a failure in Firefox or
+WebKit.
+
 Other events retain GitHub's default run names. Where protection is available,
 require `merge-gate` and `fast-checks` from GitHub Actions. The merge verdict
 requires actual success for each selected check and rejects every failure or
@@ -223,11 +231,10 @@ gh workflow run nightly-alert.yml --ref main -f run_id=<CI run ID>
 | `grammar` | Grammar 4 tokenization, tree, reader projection, schema and validation |
 | `content-identity` | Durable identity resolution, snapshots and sidecars |
 | `operations` | Exact source edits, identity mappings and inverse edits, including the 1,000-seed byte gate |
-| `shared-blocks` | Block renderers, navigation, grammar adaptation, and logic |
+| `shared-blocks` | Block renderers, navigation, grammar adaptation, themes, and logic |
 | `export-pipeline` | HTML generation, package structure, SCORM runtime contracts, and published output |
-| `editor-core` | Themes and accessibility checker |
 | `format-renderers` | Native course PDF and shared Typst helpers |
-| `desktop` | Main process, preload bridge, renderer hooks, security, and export integration |
+| `desktop` | CLI, Read preview server, accessibility checker, interface messages, security, and export integration |
 
 The export-pipeline Vitest setup builds its source-mode viewer assets and caches the comprehensive published-output fixture when needed. Studio RPC integration tests use the separate shipped desktop assets. Run `pnpm --filter @praxity/cli prebuild` and `pnpm --filter @praxity/cli prepare:typst` before those tests on a fresh checkout. CI prepares both in every test shard. No web or SCORM-importer project remains.
 
@@ -543,7 +550,7 @@ not prove runtime behavior.
 
 The isolated authoring catalog in
 `packages/export-pipeline/tests/fixtures/authoring-catalog.ts` feeds static and real
-compiled-artifact contracts, then Chromium/WebKit small/full preview tests. Keep
+compiled-artifact contracts, then Chromium/WebKit tests of the published page. Keep
 expected content independent of production metadata. Use local assets, fail on
 missing required fixtures, and await the target lazy island before interacting.
 Visual option cases check computed appearance and geometry with the compiled CSS.
@@ -597,6 +604,5 @@ identity, SCORM, and accessibility suites remain separate gates.
 
 Design-panel browser contracts use compiled desktop fixtures for colours,
 typography, layout, motion, navigation, brand assets, component defaults, and
-section separators. Check painted properties and geometry in small and full
-preview; record intentional small-preview suppression of navigation and motion.
+section separators. Check painted properties and geometry on the published page.
 Panel tests cover control changes and serialization, while browser journeys check source saves, live preview and compiled export.

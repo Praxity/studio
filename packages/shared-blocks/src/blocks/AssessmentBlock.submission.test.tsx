@@ -99,11 +99,14 @@ it.each(["en", "fr"])(
 				else high = mid - 1;
 			}
 			const filler = noise.slice(0, low);
-			expect(
-				runtime.setSuspendData(
-					JSON.stringify({ blockState: { q: draft, reflection: { answer: filler } } }),
-				),
-			).toBe(true);
+			view.unmount();
+			values["cmi.suspend_data"] = scorm12CompactSuspendDataCodec.serialize({
+				visitedPages: runtime.getVisitedPages(),
+				interactions: [],
+				custom: JSON.stringify({ blockState: { q: draft, reflection: { answer: filler } } }),
+			});
+			({ runtime, provider } = installChoiceCourseHost("q", data, "scorm12"));
+			view = mount();
 			const before = values["cmi.suspend_data"];
 			fireEvent.click(
 				screen.getByRole("button", { name: locale === "en" ? "Submit" : "Soumettre" }),
@@ -147,7 +150,7 @@ it.each(["en", "fr"])(
 				completed: true,
 				attemptCount: 1,
 			});
-			expect(screen.queryByRole("status")).toBeNull();
+			expect(screen.getByRole("status")).toBeEmptyDOMElement();
 			view.unmount();
 			({ runtime, provider } = installChoiceCourseHost("q", data, "scorm12"));
 			view = mount();

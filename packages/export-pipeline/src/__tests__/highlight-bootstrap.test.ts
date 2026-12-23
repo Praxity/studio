@@ -10,7 +10,6 @@ const { loadBrowserModule, enhanceHighlight } = vi.hoisted(() => ({
 vi.mock("../patterns/highlight/enhance", () => ({ enhanceHighlight }));
 vi.mock("../../template/src/island-loader", () => ({
 	loadBrowserModule,
-	islandNamesForPreview: (names: Iterable<string>) => [...names],
 }));
 vi.mock("@praxity/shared-blocks/motion", () => ({ installEntranceMotionGlobal: vi.fn() }));
 

@@ -39,7 +39,7 @@ export interface SCORMRuntime {
 	getScore(): { raw: number; min: number; max: number } | null;
 	setBookmark(pageId: string): void;
 	getBookmark(): string | null;
-	setSuspendData(data: string): void | boolean;
+	setSuspendData(data: string, savedDraftId?: string): void | boolean;
 	getSuspendData(): string | null;
 	getUnsavedBlockState?(blockId: string): LearnerStateValue | undefined;
 	setUnsavedBlockState?(blockId: string, value: LearnerStateValue): boolean;

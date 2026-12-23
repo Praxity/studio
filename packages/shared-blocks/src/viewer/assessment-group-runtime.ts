@@ -705,7 +705,6 @@ export function initAssessmentGroups(options: {
 	blocks: PraxityBlock[];
 	root: HTMLElement;
 	labels?: Partial<AssessmentGroupLabels>;
-	readOnly?: boolean;
 }): () => void {
 	return observeSelfCheckLifetime(
 		(current) => initAssessmentGroupLifetime(options, current),
@@ -723,12 +722,7 @@ const submissionSchedulers = new WeakMap<
 >();
 
 function initAssessmentGroupLifetime(
-	{
-		blocks,
-		root,
-		labels: suppliedLabels,
-		readOnly = false,
-	}: Parameters<typeof initAssessmentGroups>[0],
+	{ blocks, root, labels: suppliedLabels }: Parameters<typeof initAssessmentGroups>[0],
 	activation: () => boolean,
 ): () => void {
 	const groups = buildAssessmentGroups(blocks);
@@ -769,7 +763,7 @@ function initAssessmentGroupLifetime(
 	const frame = requestSelfCheckFrame(() => {
 		if (disposed || !activation()) return;
 		for (const group of groups) {
-			const restored = readOnly ? null : readAssessmentGroupState(group);
+			const restored = readAssessmentGroupState(group);
 			group.comparesCorrectShare = restored?.comparesCorrectShare === true;
 			const members = group.memberBlockIds
 				.map((id) => {
@@ -905,7 +899,7 @@ function initAssessmentGroupLifetime(
 				root.ownerDocument.createElement("button");
 			submitButton.type = "button";
 			submitButton.className = "praxity-btn praxity-btn-filled praxity-ag-submit-btn";
-			submitButton.disabled = readOnly;
+			submitButton.disabled = false;
 			submitButton.textContent = assessmentGroupSubmitLabel(group, labels);
 			const results =
 				submitContainer.querySelector<HTMLElement>("[data-assessment-group-results]") ??
@@ -1102,7 +1096,7 @@ function initAssessmentGroupLifetime(
 					const existingRadio = options.querySelector<HTMLInputElement>(`#${CSS.escape(radioId)}`);
 					const radio = existingRadio ?? root.ownerDocument.createElement("input");
 					radio.type = "radio";
-					radio.disabled = readOnly;
+					radio.disabled = false;
 					radio.name = `ag-${group.id}`;
 					radio.value = member.id;
 					radio.id = radioId;
@@ -1123,7 +1117,6 @@ function initAssessmentGroupLifetime(
 						row.append(radio, label);
 						options.append(row);
 					}
-					if (readOnly) return;
 					const onChange = () => {
 						const current = selfCheckEpochTicket(root.ownerDocument);
 						clearMissing();
@@ -1145,7 +1138,6 @@ function initAssessmentGroupLifetime(
 				}
 				if (existingPicker) cleanup.push(() => lockPicker(true));
 				else cleanup.push(() => picker.remove());
-				if (readOnly) continue;
 
 				const onSubmit = () => {
 					const current = selfCheckEpochTicket(root.ownerDocument);
@@ -1203,7 +1195,6 @@ function initAssessmentGroupLifetime(
 				continue;
 			}
 
-			if (readOnly) continue;
 			const onSubmit = () => {
 				const current = selfCheckEpochTicket(root.ownerDocument);
 				if (!current() || disposed || refuseEndedSession()) return;
@@ -1262,8 +1253,12 @@ function initAssessmentGroupLifetime(
 								if (!current()) return;
 								learnerRuntime(current)?.commit?.();
 								if (refuseEndedSession() || !current()) return;
-								const receipt = window.__praxityBlockState?.getSaveResult?.(group.id);
-								if (!hasScore)
+								const provider = window.__praxityBlockState;
+								const receipt = provider?.getSaveResult?.(group.id);
+								if (
+									!hasScore &&
+									!members.some(({ id }) => provider?.getSaveResult?.(id)?.status === "not-saved")
+								)
 									messages.push(
 										receipt?.status === "saved" && receipt.destination === "memory"
 											? getCourseReviewNotice(root.ownerDocument.documentElement.lang)

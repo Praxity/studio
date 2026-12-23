@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Records existing behaviour without changing executable code. The view-only decision below, added on 2026-12-17, is new behaviour.
+Accepted. Records existing behaviour without changing executable code. The view-only decision below, added on 2026-12-17, is new behaviour. So are the decisions on room for course records, refused written answers, failed page visits, compressed progress in every course and the export estimate, added on 2026-12-22 and 2026-12-23.
 
 ## Context
 
@@ -152,9 +152,23 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
 - Learner interaction must remain usable when storage is full or the bounded state serializer rejects an oversized update. Governed code: `packages/export-pipeline/src/scorm/local-storage-runtime.ts`, `updateState`.
 
-- Reserve room before choosing the codec, so the allowance cannot trigger a false overflow immediately below the runtime's compression threshold. Governed code: `packages/export-pipeline/src/scorm/scorm12-storage.ts`, `estimateScorm12Storage`.
+- On 2026-12-23 the owner decided that every SCORM 1.2 course compresses a learner's saved progress when it no longer fits. This replaces the decision of 2026-10-03, which kept the compact form to courses with choice questions. Progress stays plain JSON up to 4,096 characters and uses the existing `praxity-evidence-1` form after that. No format was added. Copies exported before 2026-10-24 (#38) can't read the compact form. Run against such a save, they show no progress, save nothing the learner does, and leave the stored progress as it was, so a newer copy opens it again. Copies exported from 2026-10-24 on read it, but in a course without choice questions they save nothing more once plain JSON would pass 4,096 characters. Governed code: `packages/export-pipeline/src/scorm/scorm12-suspend-data.ts`, `serializeScorm12CompactSuspendData`.
 
-- Repeated placeholder text compresses far more than a learner's open answer. Keep the existing non-choice warning budget when choices enable compression. Governed code: `packages/export-pipeline/src/scorm/scorm12-storage.ts`, `estimateScorm12Storage`.
+- The export estimate measures a full attempt with the runtime's own encoding. Repeated placeholder text compresses far more than a learner's answer, so count an open-text question as a 600-character answer (about 100 words), and a reported self-check as the longest answer it keeps, both in varied letters that compress about as well as English prose. Count matching, sorting and ordering questions and rating grids with their real answers, because their size depends on the number of items, and a sorting answer repeats the text of each item: in the sample courses matching and sorting answers took 171 to 731 characters. Count 120 characters for each other question. Measure the record of each rule that counts once, and each number or true/false variable, as the runtime saves them. When the attempt doesn't fit, name the largest share, which can be less than half: measure again without pages, written answers, self-checks or other questions, and pick the one whose absence saves the most. Governed code: `packages/export-pipeline/src/scorm/scorm12-storage.ts`, `estimateScorm12Storage`.
+
+- In SCORM 1.2, written answers and other block state leave room for the records that let a course complete: every page still in the course and not yet visited, a result for each required or scored question that has none yet, the gates of a Guided course, the record of each rule that counts once, and each number or true/false variable. The runtime saves a rule's record and the variables in one write, so without room for both it would refuse the points along with the record. A written answer also leaves room for its own result, so an answer that saves while the learner types can be submitted. The runtime measures the save with those records added. It refuses block state or variables that would pass 4,096 characters on that measure, unless they need no more room than the save already stored. A number or true/false variable counts the same whatever its value, so a rule can always change it once an answer has filled the storage. A text variable counts at its real length, because no room is kept for text a rule hasn't set yet. If an answer has filled the storage and a rule then sets a text variable for the first time, that write is refused, and so are points added later on the same page. The next page saves points again. Page visits, results, choice submissions and the bookmark are never refused to protect this room; they can use all 4,096 characters. A written answer's own result follows the rule for its answer. Governed code: `packages/export-pipeline/src/scorm/scorm12-suspend-data.ts`, `scorm12CourseRoom`.
+
+- Reserve 120 characters for each result still due, plus 192 for the course, measured on the compressed save. One size works because every result row holds the same fields and compresses well. While the save is still plain JSON, reserve 800 for each result instead: text such as Chinese can take more room compressed than plain, so a save must not grow into a plain size that its results would push past the limit. A save that doesn't leave the plain room is measured compressed. Only the result is reserved for question types other than choice, not their saved state. Governed code: `packages/export-pipeline/src/scorm/scorm12-suspend-data.ts`, `scorm12CourseRoom`.
+
+- If the required results can't fit in an empty save, reserve only pages, gates, counting rules and variables. If those can't fit either, reserve nothing. A save made before this rule can exceed the new allowance; it opens unchanged. Governed code: `packages/export-pipeline/src/scorm/scorm12-suspend-data.ts`, `scorm12CourseRoom`.
+
+- A saved row no longer keeps the learner's answer text. The LMS receives that text in `cmi.interactions.n.student_response` when the learner submits, nothing reads it back from the row, and long choice options filled the room that later page visits need. The field stays, empty, because readers check that it is text. Rows saved earlier keep theirs. The learner's answer itself is in the block state. Governed code: `packages/export-pipeline/src/scorm/api/scorm12.ts`, `trackInteraction`.
+
+- When a written answer cannot be saved on Submit, return it to an editable state with the storage notice, as for a choice. If the learner submits the same text again at least one second later, accept it unsaved, because a required question that can never be saved would otherwise block the page. The pause keeps a double-click, a held Enter key or a group's Submit from locking an answer before the learner has seen the notice. Governed code: `packages/shared-blocks/src/blocks/AssessmentBlock.tsx`, `handleCheck`.
+
+- Keep the element that announces the storage notice in the page from the start and add its text when a save fails. Screen readers can miss a `role="status"` element that arrives with its text. A private choice is the exception: it already has a status element for device saves. Governed code: `packages/shared-blocks/src/blocks/AssessmentBlock.tsx`, `saveNotice`.
+
+- A page visit, bookmark or completion check that fails is logged, and the other two still run. The host records the visit before it announces that the page is ready, so an uncaught failure left the page's questions unloaded and its answers unreported. Governed code: `packages/export-pipeline/src/scorm/tracking.ts`, `trackPageVisit`.
 
 - CRC-32/ISO-HDLC, also used by gzip and ZIP. fflate 0.8.3 has no public CRC export. Governed code: `packages/export-pipeline/src/scorm/scorm12-suspend-data.ts`, `CRC32_TABLE`.
 
@@ -188,9 +202,9 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
 - Tag 9 stores UTF-16 code units in big-endian order, including lone surrogates. Governed code: `packages/export-pipeline/src/scorm/scorm12-suspend-data.ts`, `encodeEvidence` and `decodeEvidence`.
 
-- Choice answers repeat option IDs. Preserve the existing opaque custom-data and self-check size contracts for envelopes without choice state. Governed code: `packages/export-pipeline/src/scorm/scorm12-suspend-data.ts`, `serializeScorm12SuspendData`.
+- Progress that earlier versions compressed as `praxity-zlib-1` stays readable. Nothing writes that form now. Governed code: `packages/export-pipeline/src/scorm/scorm12-suspend-data.ts`, `parseScorm12SuspendData`.
 
-- Cover unused DEFLATE padding bits as well as changes in decoded data. Governed code: `packages/export-pipeline/src/scorm/scorm12-suspend-data.ts`, `serializeScorm12SuspendData`.
+- Cover unused DEFLATE padding bits as well as changes in decoded data. Governed code: `packages/export-pipeline/src/scorm/scorm12-suspend-data.ts`, `parseScorm12SuspendData`.
 
   Evidence: the code comment this replaced (commit bed54f6); not independently verified.
 

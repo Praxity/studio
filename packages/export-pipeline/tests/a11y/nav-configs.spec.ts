@@ -152,6 +152,15 @@ test.describe("nav config variants", () => {
 		await expect(link).toHaveCSS("outline-style", "solid");
 	});
 
+	test("sidebar page keeps its configured sidebar and header", async ({ page }) => {
+		await page.setViewportSize({ width: 960, height: 540 });
+		await page.goto(`${readNavVariantUrl("sidebar")}/page-one-static-content.html`);
+		await expect(page.locator(".praxity-native-outline")).toBeVisible();
+		await expect(page.locator(".praxity-top-bar")).toBeVisible();
+		const bounds = await page.locator("#main-content").boundingBox();
+		expect(bounds?.x).toBeGreaterThanOrEqual(260);
+	});
+
 	for (const variant of NAV_VARIANTS) {
 		test(`nav config ${variant.name}: layout + visible controls`, async ({ page }) => {
 			const baseUrl = readNavVariantUrl(variant.name);

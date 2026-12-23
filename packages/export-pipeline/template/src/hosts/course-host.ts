@@ -9,7 +9,6 @@ import {
 	withLearnerStateAuthority,
 } from "@praxity/shared-blocks/learner-block-state";
 import { selfCheckEpochTicket } from "@praxity/shared-blocks/self-check-consumers";
-import { isSmallPreviewDocument } from "@praxity/shared-blocks/small-preview-document";
 import { isAbsoluteIri } from "../../../src/scorm/activity-id";
 import { getSessionState, readSessionState } from "../../../src/scorm/api/session";
 import type { XapiConfig } from "../../../src/scorm/api/xapi";
@@ -34,6 +33,7 @@ export type CourseHostFormat = "standalone" | "scorm12" | "scorm2004" | "xapi";
 export interface CourseHostConfig extends Partial<AdmittedChoiceStateFacts> {
 	version: 1;
 	deck?: boolean;
+	deckGateIds?: string[];
 	deferVisits?: boolean;
 	courseId: string;
 	pageId: string;
@@ -48,6 +48,9 @@ export interface CourseHostConfig extends Partial<AdmittedChoiceStateFacts> {
 	requiredAssessmentIds?: string[];
 	passMark?: number;
 	scoredAssessmentIds?: string[];
+	requiredResultIds?: string[];
+	countedRuleKeys?: string[];
+	boundedVariableNames?: string[];
 	pageRole: "content" | "glossary" | "resources";
 	strings: Record<string, string>;
 	blockStatePolicy?: Record<string, "device" | "lms">;
@@ -112,7 +115,6 @@ export function initializeCourseHost(
 	environment = browserEnvironment(),
 ): boolean {
 	if (!environment) return false;
-	if (isSmallPreviewDocument(environment.location.search)) return false;
 	const deployment = (adapter.readDeploymentConfig ?? readBasicCourseDeploymentConfig)(
 		environment.doc,
 	);

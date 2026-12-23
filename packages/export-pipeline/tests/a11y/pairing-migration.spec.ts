@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { readLesson, serializeFrontmatter } from "@praxity/grammar";
-import { normalizeDesignVariants } from "../../../editor-core/src/lib/themes/normalize-design-variants";
+import { type DesignVariants, readLesson, serializeFrontmatter } from "@praxity/grammar";
 import { extractDesktopDesignFromFrontmatter } from "../../src/desktop-design";
 import { generateCourseCss } from "../../src/html-gen";
 
@@ -24,20 +23,16 @@ for (const palette of ["ink", "forest", "plum", "clay", "clear"])
 			const source = `---\ntitle: Review\ndesign: ${JSON.stringify({ palette, typography })}\n---\n\n${content}`;
 			const parsed = readLesson(source);
 			const before = extractDesktopDesignFromFrontmatter(parsed.frontmatter);
-			const loaded = normalizeDesignVariants(parsed.frontmatter.design);
 			const saved = serializeFrontmatter(
-				{ ...parsed.frontmatter, design: { ...loaded, lineHeight: 2 } },
+				{
+					...parsed.frontmatter,
+					design: { ...parsed.frontmatter.design, lineHeight: 2 } as DesignVariants,
+				},
 				content,
 			);
 			const reloaded = readLesson(saved);
 			const after = extractDesktopDesignFromFrontmatter(reloaded.frontmatter);
-			for (const design of [
-				loaded,
-				normalizeDesignVariants(reloaded.frontmatter.design),
-				before,
-				after,
-			])
-				expect.soft(design.typography?.pairing).toBe(pairing);
+			for (const design of [before, after]) expect.soft(design.typography?.pairing).toBe(pairing);
 			const body = pairing === "clear" ? "Atkinson Hyperlegible Next" : "Source Sans 3";
 			const heading = pairing === "book" ? "Source Serif 4" : body;
 			for (const design of [before, after]) {

@@ -12,11 +12,10 @@ Praxity Studio hosts grammar 4 projects through the standalone CLI and local Rea
   -> local project files
 ```
 
-- `apps/cli/` owns the standalone CLI, Read preview server, filesystem access, preview services and export commands.
+- `apps/cli/` owns the standalone CLI, Read preview server, filesystem access, preview services, export commands, the accessibility checker, default project settings and interface messages.
 - `packages/content-model/` owns dependency-free block data types, constants, and inline grammar formatting.
-- `packages/editor-core/` owns the accessibility checker, theme resolution, editor session protocol and interface messages.
 - `packages/grammar/` owns grammar 4 tokenization, the lossless tree, schema and `readLesson()` renderer projection. Hosts retain source bytes; source edits do not regenerate the document from renderer blocks.
-- `packages/shared-blocks/` owns renderers, viewer navigation, logic evaluation, and published-viewer strings. It re-exports content-model types for compatibility.
+- `packages/shared-blocks/` owns renderers, viewer navigation, logic evaluation, design colours and section palettes, and published-viewer strings. It re-exports content-model types for compatibility.
 - `packages/format-renderers/` owns native course PDF rendering and shared Typst escaping and typography.
 
 Course PDF export skips empty or malformed content blocks and returns localized diagnostics to the CLI. It still fails for content integrity guards, missing assets, and compiler errors.
@@ -766,25 +765,11 @@ Grammar 4 source
        -> compileCourse() -> immutable learner artifact
             -> top-level learner Read document
             -> deployCourse() -> HTML, review, or LMS package
-  -> live lesson source + compileCourse() -> retained authoring artifact lease
-       -> inert page-list card frames and sidebar one-page frame
   -> packages/grammar -> PraxityBlock[]
        -> editor state and theme specimens
 ```
 
-The live assessment island and shared navigation components live in `packages/shared-blocks/`. Every desktop preview renders a canonical artifact iframe. The export pipeline owns the learner renderer: complete semantic HTML plus planner-selected islands.
-
-Small previews keep assessment surfaces, headings, controls, and group selection
-layout aligned with full preview. Assessment groups initialize their shared runtime
-in read-only mode to show the initial chooser and selected member without reading
-or writing learner state; response controls remain inert.
-
-Small previews sample live source every 1.5 seconds with at most one build in flight
-per provider. Each visible preview retains its loaded iframe while one hidden
-replacement loads, then swaps after the child reports that fonts and permitted
-decorations and read-only assessment-group presentation are ready and two child animation frames have elapsed. Artifact leases
-remain held while a frame uses them; failed replacements leave the previous frame
-visible. Switching lessons clears the old lesson immediately.
+The live assessment island and shared navigation components live in `packages/shared-blocks/`. The export pipeline owns the learner renderer: complete semantic HTML plus planner-selected islands.
 
 The main rendering contexts are:
 
@@ -829,11 +814,7 @@ Compilation owns parsing, page splitting, runtime planning, learner HTML and CSS
 
 Full-course overlay and detached previews load the canonical artifact with its real learner navigation. Studio keeps viewport controls, logic visualization, reset, and author bypass arrows in host chrome. Author bypass navigation inspects physical pages without satisfying learner gates or changing completion, score, or the learner bookmark.
 
-Authoring projections remain specialized:
-
-- Page-list cards render inert page content with no course navigation.
-- The sidebar one-page preview defaults to page content without course navigation.
-- Theme specimens remain decorative CSS previews.
+Theme specimens remain decorative CSS previews.
 
 Stable course, lesson, page, and block identities address learner state across regeneration. Artifact revision identifies bytes, not the learner attempt. The migration is complete. Compilation admits one captured snapshot; deployment serves or packages those exact bytes. Runtime constraints live in [published-output-runtime.md](published-output-runtime.md). Validate assistive-technology behaviour against the supported standalone host.
 
@@ -903,7 +884,7 @@ When adding an asset-bearing field, update every asset traversal and rewrite pat
 
 ## Accessibility evidence
 
-The `editor-core` accessibility checker is browser-free and source-aware. It evaluates
+The accessibility checker in `apps/cli/src/main/accessibility/` is browser-free and source-aware. It evaluates
 authored pages, blocks, asset analysis, and design tokens; rendered HTML, browser
 behaviour, and assistive-technology testing remain separate evidence.
 
@@ -980,7 +961,7 @@ The reading guide is a learner aid, not an accessibility remediation or efficacy
 
 ## Theming
 
-Grammar frontmatter and course metadata produce design variants. Editor-core resolves those variants into CSS custom properties. Desktop preview builds a viewer theme from the same variants; export maps them through `packages/export-pipeline/src/desktop-design.ts`.
+Grammar frontmatter and course metadata produce design variants. `resolveDesignTokens()` in `packages/shared-blocks/src/themes/` resolves those variants into CSS custom properties. Preview and exports both map them through `packages/export-pipeline/src/desktop-design.ts`.
 
 The shared project export-input builder derives section palettes from resolved theme colours and section overrides for alternate and manual rhythm, and when a block explicitly selects a palette in uniform rhythm. Preview and HTML, SCORM and xAPI exports compile that same input. Automatic colour mode also derives dark-mode palettes and switches their section CSS with the theme. Uniform rhythm keeps its existing background until an explicit palette starts a band. The exporter applies the palette CSS to section attributes and adjusts accent text and activity borders for contrast.
 

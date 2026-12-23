@@ -42,8 +42,8 @@ for (const path of [
 	"packages/grammar/__tests__/fixtures/some.gif",
 	"fixtures/v4/toolkit/welcome.tree",
 	"packages/export-pipeline/schemas/adlcp_rootv1p2.xsd",
-	"packages/editor-core/src/messages/en.json",
-	"packages/editor-core/src/messages/fr.json",
+	"apps/cli/src/shared/messages/en.json",
+	"apps/cli/src/shared/messages/fr.json",
 	"scripts/vitest-sequencer.ts",
 	"scripts/vitest-timings.json",
 	"packages/export-pipeline/src/build.ts",
@@ -364,6 +364,22 @@ test("desktop main selects related workspace tests without output browsers", () 
 	assert.deepEqual(command(steps, "typecheck"), ["--filter", "...@praxity/cli", "typecheck"]);
 	assert.ok(command(steps, "lint").includes("apps/cli/src/main/cli.ts"));
 });
+
+for (const path of [
+	"apps/cli/src/main/accessibility/checker.ts",
+	"apps/cli/src/main/accessibility/__tests__/fixtures/gif-flash/flashing.gif",
+	"apps/cli/src/main/default-project-config.ts",
+	"apps/cli/src/shared/messages/en.json",
+	"apps/cli/src/shared/messages/fr.json",
+	"packages/shared-blocks/src/themes/contrast.ts",
+	"packages/shared-blocks/src/themes/resolve-theme.ts",
+]) {
+	test(`checker, message and theme changes select complete output browsers: ${path}`, () => {
+		const steps = plan([path]);
+		assert.equal(command(steps, "a11y")?.at(-1), "--project=chromium");
+		assert.equal(command(steps, "deck")?.at(-1), "--project=chromium");
+	});
+}
 
 test("changed tests run directly; script implementation covers indirect Node consumers", () => {
 	const steps = plan([

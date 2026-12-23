@@ -500,7 +500,6 @@ const browserInputPaths = [
 	"packages/export-pipeline/tests/{focus-assertions,muted-test}.ts",
 	"packages/export-pipeline/tests/scorm-cloud/learner-simulation.ts",
 	"apps/cli/scripts/standalone-cli-paths.mjs",
-	"packages/editor-core/test-support/**/*",
 	"scripts/vitest-sequencer.ts",
 	"vitest.workspace.ts",
 ];
@@ -525,7 +524,7 @@ const safeBrowserReferences = [
 		reason: "This accessibility design note links to policy; the template does not load the note.",
 	},
 	...["en", "fr"].map((language) => ({
-		file: `packages/editor-core/src/messages/${language}.json`,
+		file: `apps/cli/src/shared/messages/${language}.json`,
 		literal: "docs/context/converter-archive.md",
 		count: 1,
 		reason: "The retired grammar diagnostic displays a documentation link; it never reads it.",

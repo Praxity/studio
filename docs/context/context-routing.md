@@ -4,7 +4,7 @@
 
 | Working on | Read |
 |---|---|
-| A11y checker rules | `packages/editor-core/src/lib/a11y/checker.ts` + `packages/editor-core/src/lib/a11y/__tests__/checker-integration.test.ts` |
+| A11y checker rules | `apps/cli/src/main/accessibility/checker.ts` + `apps/cli/src/main/accessibility/__tests__/checker-integration.test.ts` |
 | Landmarks, headings, skip links, ARIA, contrast | `docs/rules/a11y-checklist.md` |
 | Styling, design tokens, spacing, colors | `docs/rules/design-system.md` |
 | Theming, CSS classes, published output styling | `docs/context/css-classes.md` |

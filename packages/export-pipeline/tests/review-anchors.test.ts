@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import type { DesignVariants } from "@praxity/grammar";
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import reviewEn from "../../editor-core/src/messages/en.json" with { type: "json" };
+import reviewEn from "../../../apps/cli/src/shared/messages/en.json" with { type: "json" };
 import {
 	create as createThread,
 	parseCommandPayload,
