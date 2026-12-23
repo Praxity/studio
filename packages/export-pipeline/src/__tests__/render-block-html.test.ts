@@ -618,6 +618,28 @@ describe("container labels", () => {
 		},
 	);
 
+	it.each([
+		["with nothing to show", {}, true],
+		["with a pass mark", { passingScore: 50 }, false],
+		["with a question picker", { mode: "oneOf" }, false],
+		["with a title", { groupName: "Check" }, false],
+	])("hides an empty group header only: %s", (_, data, hidden) => {
+		const member = {
+			id: "q1",
+			type: "assessment",
+			data: { assessmentType: "textResponse", gradingMode: "none" },
+		} as unknown as PraxityBlock;
+		const html = renderBlockHtml(
+			{
+				id: "quiz",
+				type: "assessmentGroup",
+				data: { memberBlockIds: ["q1"], ...data },
+			} as unknown as PraxityBlock,
+			{ assessmentGroupMembers: [member] },
+		);
+		expect(html.includes('class="praxity-assessment-group-card praxity-sr-only"')).toBe(hidden);
+	});
+
 	it("renders readable accordion fallback with heading-wrapped disclosure buttons and tab shells", () => {
 		const accordion = renderBlockHtml({
 			id: "accordion-1",

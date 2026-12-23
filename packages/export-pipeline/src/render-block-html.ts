@@ -1769,7 +1769,8 @@ function renderAssessmentGroup(
 			: `<span id="${escapeHtml(titleId)}" class="praxity-assessment-group-title praxity-sr-only">${escapeHtml(strings.untitledGroup)}</span>`,
 		lessonHeading,
 	);
-	return `<div class="praxity-assessment-group-card" role="group" aria-labelledby="${escapeHtml(labelledBy)}" data-assessment-group-header="${escapeHtml(block.id)}"><div class="praxity-assessment-group-header-content">${heading}<div class="praxity-assessment-group-metadata">${showProgress ? `<span id="${escapeHtml(progressId)}" data-assessment-group-progress>${escapeHtml(progress)}</span>` : ""}${passingScore ? `<span id="${escapeHtml(passingScoreId)}">${escapeHtml(passingScore)}</span>` : ""}${points ? `<span id="${escapeHtml(pointsId)}">${escapeHtml(points)}</span>` : ""}</div></div>${picker}</div>`;
+	const empty = !title && !showProgress && !passingScore && !points && !picker;
+	return `<div class="praxity-assessment-group-card${empty ? " praxity-sr-only" : ""}" role="group" aria-labelledby="${escapeHtml(labelledBy)}" data-assessment-group-header="${escapeHtml(block.id)}"><div class="praxity-assessment-group-header-content">${heading}<div class="praxity-assessment-group-metadata">${showProgress ? `<span id="${escapeHtml(progressId)}" data-assessment-group-progress>${escapeHtml(progress)}</span>` : ""}${passingScore ? `<span id="${escapeHtml(passingScoreId)}">${escapeHtml(passingScore)}</span>` : ""}${points ? `<span id="${escapeHtml(pointsId)}">${escapeHtml(points)}</span>` : ""}</div></div>${picker}</div>`;
 }
 
 function renderChecklist(block: PraxityBlock, strings: RenderBlockHtmlStrings): string {
