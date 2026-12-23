@@ -4,13 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { canvasTextFields } from "../../test-utils/canvas-text-fields";
+import { saveLessonFixture } from "../../test-utils/identity-fixture";
 import {
 	initializeCourseIdentity,
 	loadIdentityStore,
 	persistCourseIdentity,
 	resolveCourseIdentity,
 } from "../identity-store";
-import { resolveLessonSources, writeLessonSource } from "../lesson-source";
+import { resolveLessonSources } from "../lesson-source";
 import { OperationService } from "../operations/operation-service";
 import { withProjectFileTransaction } from "../project-file-transactions";
 import { createStudioProjectSession } from "../studio/project-session";
@@ -59,7 +60,7 @@ it("an invalid unsaved lesson receives no identity during a valid save", async (
 	await writeFile(join(root, "course.yaml"), "title: Example\nlessons: [good.prax, bad.prax]\n");
 	await writeFile(join(root, "good.prax"), good);
 	await writeFile(join(root, "bad.prax"), bad);
-	await writeLessonSource(root, "good.prax", `${good}\nAddition.\n`, good);
+	await saveLessonFixture(root, "good.prax", `${good}\nAddition.\n`);
 	const store = await loadIdentityStore(root);
 	expect(store.heads.map((head) => head.path)).toEqual(["good.prax"]);
 	expect(store.snapshots).toHaveLength(1);
@@ -109,7 +110,7 @@ it("a recorded invalid save keeps stored identity and a retiring repair refuses"
 		),
 	);
 	await expect(
-		writeLessonSource(root, "good.prax", "# Good\n\n::: note\nReplacement body.\n:::\n", invalid),
+		saveLessonFixture(root, "good.prax", "# Good\n\n::: note\nReplacement body.\n:::\n"),
 	).rejects.toMatchObject({
 		retirements: [
 			expect.objectContaining({ file: "good.prax", page: "Good", label: "note", line: null }),
@@ -181,7 +182,7 @@ it("a valid lesson save leaves an invalid lesson's stored identity exactly untou
 	);
 	await writeFile(join(root, "bad.prax"), bad);
 	const original = await bytes(root);
-	await writeLessonSource(root, "good.prax", `${good}\nAn added paragraph.\n`, good);
+	await saveLessonFixture(root, "good.prax", `${good}\nAn added paragraph.\n`);
 	expect(await readFile(join(root, "bad.prax"), "utf8")).toBe(bad);
 	const after = await loadIdentityStore(root);
 	expect(after.heads.find((candidate) => candidate.path === "bad.prax")).toEqual(head);

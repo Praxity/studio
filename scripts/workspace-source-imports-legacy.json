@@ -30,7 +30,6 @@
 	"apps/cli/src/main/operations/operation-service.ts": [
 		"@praxity/grammar/src/operations/contract.ts"
 	],
-	"apps/cli/src/shared/editor-source.ts": ["@praxity/grammar/src/line-endings.ts"],
 	"apps/cli/src/shared/review/model.ts": ["@praxity/content-identity/src/files.ts"],
 	"packages/content-identity/__tests__/page-history.test.ts": [
 		"@praxity/grammar/src/v4/lex/index.ts",

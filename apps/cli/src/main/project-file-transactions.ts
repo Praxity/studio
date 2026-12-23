@@ -20,7 +20,6 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from "node:pat
 import { performance } from "node:perf_hooks";
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout as delay } from "node:timers/promises";
-import { preserveEditorLineEndings } from "../shared/editor-source";
 import {
 	ProjectBusyError,
 	ProjectFilesystemUnsupportedError,
@@ -2028,69 +2027,6 @@ export function writeProjectFiles(
 			projectDir,
 			async (root) => {
 				await applyProjectFilePlan(root, changes, options);
-			},
-			"write",
-		),
-	);
-}
-
-export async function replaceSourceAtomically(
-	root: string,
-	targetPath: string,
-	source: string,
-	expectedSource?: string,
-	options: { createOnly?: boolean; conflictMessage?: string } = {},
-): Promise<void> {
-	await applyProjectFilePlan(root, [
-		{
-			path: relative(root, targetPath).replaceAll("\\", "/"),
-			content: source,
-			expectedContent: options.createOnly ? null : expectedSource,
-			conflictMessage: options.conflictMessage,
-		},
-	]);
-}
-
-export function projectTextReplacement(content: string, previous: string | undefined): string {
-	const endings = previous?.match(/\r\n|\r|\n/g);
-	if (!endings?.length || endings.some((ending) => ending !== endings[0])) return content;
-	return preserveEditorLineEndings(content, previous);
-}
-
-export function writeProjectTextFile(
-	projectDir: string,
-	relativePath: string,
-	content: string,
-	expectedContent?: string,
-): Promise<ProjectWriteResult> {
-	return acknowledgeProjectWrite(
-		withProjectFileTransaction(
-			projectDir,
-			async (root) => {
-				const target = await resolveWritablePathWithin(root, resolve(root, relativePath));
-				let previous: string | undefined;
-				try {
-					previous = (await readFileWithin(root, target, "utf8")) as string;
-				} catch (error) {
-					if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-				}
-				if (previous !== undefined && expectedContent === undefined) {
-					throw new Error("Existing text files require expected content");
-				}
-				const conflictMessage = "File changed on disk since it was opened";
-				if (expectedContent !== undefined && previous !== expectedContent) {
-					throw new Error(conflictMessage);
-				}
-				await replaceSourceAtomically(
-					root,
-					target,
-					projectTextReplacement(content, previous),
-					expectedContent,
-					{
-						createOnly: previous === undefined,
-						conflictMessage,
-					},
-				);
 			},
 			"write",
 		),

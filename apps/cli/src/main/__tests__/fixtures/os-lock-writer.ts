@@ -3,8 +3,9 @@ import fsp from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { writeLessonSource } from "../../lesson-source";
-import { withProjectFileTransaction, writeProjectTextFile } from "../../project-file-transactions";
+import { saveLessonFixture } from "../../../test-utils/identity-fixture";
+
+import { withProjectFileTransaction, writeProjectFiles } from "../../project-file-transactions";
 
 const [mode, root, platform] = process.argv.slice(2);
 if (platform === "darwin" && process.platform === "win32") {
@@ -92,9 +93,11 @@ try {
 			"write",
 		);
 	} else if (mode === "rename" || mode === "identity" || mode === "identity-waiting") {
-		await writeLessonSource(root, mode === "rename" ? "old.prax" : "new.prax", "# Lesson\n");
+		await saveLessonFixture(root, mode === "rename" ? "old.prax" : "new.prax", "# Lesson\n");
 	} else {
-		await writeProjectTextFile(root, "course.yaml", "title: Edited\n", "title: Original\n");
+		await writeProjectFiles(root, [
+			{ path: "course.yaml", content: "title: Edited\n", expectedContent: "title: Original\n" },
+		]);
 	}
 	process.send?.({ done: true });
 } catch (error) {

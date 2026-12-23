@@ -2,7 +2,8 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import { writeLessonSource } from "../lesson-source";
+import { saveLessonFixture } from "../../test-utils/identity-fixture";
+
 import { withProjectFileTransaction, writeProjectFiles } from "../project-file-transactions";
 import { killJournalWriter } from "./fixtures/kill-journal-writer";
 
@@ -208,7 +209,7 @@ it("T1 discards a partial staged lesson write without touching source or head", 
 
 it("T1 refuses an identity changed after it was read without rolling over the external bytes", async () => {
 	const root = await project();
-	await writeLessonSource(root, "lesson.prax", "# Original\n\nOriginal words.\n", "original");
+	await saveLessonFixture(root, "lesson.prax", "# Original\n\nOriginal words.\n");
 	const source = await readFile(join(root, "lesson.prax"), "utf8");
 	const headPath = join(
 		root,
@@ -219,12 +220,7 @@ it("T1 refuses an identity changed after it was read without rolling over the ex
 	);
 	faults.identityRead = 2;
 	await expect(
-		writeLessonSource(
-			root,
-			"lesson.prax",
-			source.replace("Original words.", "Edited words."),
-			source,
-		),
+		saveLessonFixture(root, "lesson.prax", source.replace("Original words.", "Edited words.")),
 	).rejects.toThrow(/changed on disk/i);
 	expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(source);
 	expect(await readFile(headPath, "utf8")).toBe("external identity");

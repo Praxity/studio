@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
-import { parseLessonSource, resolveLessonSources, writeLessonSource } from "../lesson-source";
+import { saveLessonFixture } from "../../test-utils/identity-fixture";
+import { parseLessonSource, resolveLessonSources } from "../lesson-source";
 
 const roots: string[] = [];
 const children: ChildProcess[] = [];
@@ -95,7 +96,7 @@ it("refuses a hung live owner, then recovers immediately after its process crash
 		.mockReturnValue(Number.MAX_SAFE_INTEGER);
 	try {
 		await expect(
-			writeLessonSource(root, "after-crash.prax", "# Recovered\n"),
+			saveLessonFixture(root, "after-crash.prax", "# Recovered\n"),
 		).rejects.toMatchObject({
 			code: "EPROJECTBUSY",
 		});
@@ -105,7 +106,7 @@ it("refuses a hung live owner, then recovers immediately after its process crash
 	const exited = once(child, "exit");
 	child.kill("SIGKILL");
 	await exited;
-	await writeLessonSource(root, "after-crash.prax", "# Recovered\n");
+	await saveLessonFixture(root, "after-crash.prax", "# Recovered\n");
 	expect(
 		(await resolveLessonSources(root)).identity.heads.map(
 			(lesson: { path: string }) => lesson.path,

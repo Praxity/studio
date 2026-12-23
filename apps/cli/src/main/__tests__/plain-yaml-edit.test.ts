@@ -1,4 +1,7 @@
 import { expect, it } from "vitest";
+import { isNode } from "yaml";
+import { parseCourseManifest } from "../../shared/course-manifest";
+import { projectReadErrorKey } from "../../shared/project-write-errors";
 import { applyPlainYamlEdits, plainYamlDocument } from "../plain-yaml-edit";
 
 const read = (source: string) => plainYamlDocument(source).toJS();
@@ -52,4 +55,73 @@ it("removes comments within a deleted mapping entry while keeping the surviving 
 			read,
 		),
 	).toBe("lessons:\n  b.prax:\n    script: B # B's comment\n");
+});
+
+function replaceLessons(source: string, lessons: string[]) {
+	const document = plainYamlDocument(source);
+	const value = document.get("lessons", true);
+	if (!isNode(value) || !value.range) throw new Error("Missing lessons fixture");
+	const [start, end] = value.range;
+	const ending = source.slice(start, end).match(/(?:\r\n|\n)$/)?.[0] ?? "";
+	const separator = source[end] === "#" ? " " : "";
+	return applyPlainYamlEdits(
+		source,
+		[{ start, end, text: JSON.stringify(lessons) + ending + separator }],
+		{ ...document.toJS(), lessons },
+		parseCourseManifest,
+	);
+}
+
+it.each([
+	"title: Author\nlessons: | # AUTHOR LESSONS COMMENT\n  a.prax\n",
+	"id: review\ntitle: Author\nlessons:\n  - a.prax\n  - b.prax # AUTHOR B COMMENT\n",
+	"id: review\ntitle: Author\nlessons:\n  - a.prax\n  # AUTHOR BETWEEN ENTRIES\n  - b.prax\n",
+	'id: &empty ""\ndescription: *empty\nlessons: [a.prax, b.prax]\n',
+	"unused: &empty null\nid: *empty\nlessons: [a.prax, b.prax]\n",
+	"{title: Author, lessons: [a.prax, b.prax],}\n",
+	"{title: Author, # author\n lessons: [a.prax, b.prax]}\n",
+	"# author notes\r\n",
+	"",
+	"---\ntitle: Author\n...\n---\n\n# Untitled {hideTitle}\n\nprivate: authored\n",
+])("refuses a list edit it cannot make without losing authored YAML: %j", (source) => {
+	let refusal: unknown;
+	try {
+		replaceLessons(source, ["b.prax"]);
+	} catch (error) {
+		refusal = error;
+	}
+	expect(projectReadErrorKey(refusal)).toBe("plainYamlRequired");
+});
+
+it.each([
+	[
+		"id: review\ntitle: Author\nlessons:\n  - a.prax # AUTHOR A COMMENT\n  - b.prax\n",
+		'id: review\ntitle: Author\nlessons:\n  ["b.prax"]\n',
+	],
+	[
+		"---\ntitle: Author title\nlessons: [a.prax, b.prax]\ndesign: {palette: darkroom}\n...\n",
+		'---\ntitle: Author title\nlessons: ["b.prax"]\ndesign: {palette: darkroom}\n...\n',
+	],
+	[
+		"title: Author title\nid: null # keep comment\nlessons: [a.prax, b.prax]\ndesign: {palette: darkroom}\n",
+		'title: Author title\nid: null # keep comment\nlessons: ["b.prax"]\ndesign: {palette: darkroom}\n',
+	],
+	[
+		"{title: Author title, id: null, lessons: [a.prax, b.prax], design: {palette: darkroom}}\n",
+		'{title: Author title, id: null, lessons: ["b.prax"], design: {palette: darkroom}}\n',
+	],
+	[
+		"title: Author title\nid: # keep comment\nlessons: [a.prax, b.prax]\ndesign: {palette: darkroom}\n...\n",
+		'title: Author title\nid: # keep comment\nlessons: ["b.prax"]\ndesign: {palette: darkroom}\n...\n',
+	],
+	[
+		'\uFEFF---\r\n"title": Author # title\r\nid: null # id\r\nlessons: [a.prax, b.prax]\r\n...\r\n# end\r\n',
+		'\uFEFF---\r\n"title": Author # title\r\nid: null # id\r\nlessons: ["b.prax"]\r\n...\r\n# end\r\n',
+	],
+])("edits a list and keeps every other authored byte: %j", (source, expected) => {
+	expect(replaceLessons(source, ["b.prax"])).toBe(expected);
+	expect(parseCourseManifest(expected)).toEqual({
+		...parseCourseManifest(source),
+		lessons: ["b.prax"],
+	});
 });

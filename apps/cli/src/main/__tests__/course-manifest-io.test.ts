@@ -2,9 +2,10 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { saveLessonFixture } from "../../test-utils/identity-fixture";
 import { readCourseManifestData } from "../course-manifest-io";
-import { readLessonSource, resolveLessonSources, writeLessonSource } from "../lesson-source";
-import { writeProjectTextFile } from "../project-file-transactions";
+import { readLessonSource, resolveLessonSources } from "../lesson-source";
+import { writeProjectFiles } from "../project-file-transactions";
 
 describe("course manifest and lesson files", () => {
 	let courseDir: string;
@@ -35,12 +36,13 @@ describe("course manifest and lesson files", () => {
 			expect(loaded.manifestSource).toBe(raw);
 			expect(raw).toContain("# Retain this comment");
 			expect(raw).toBe("# Retain this comment\ntitle: Test\nlessons: [intro.prax]\n");
-			await writeProjectTextFile(
-				courseDir,
-				"course.yaml",
-				raw.replace("title: Test", "title: Edited"),
-				loaded.manifestSource,
-			);
+			await writeProjectFiles(courseDir, [
+				{
+					path: "course.yaml",
+					content: raw.replace("title: Test", "title: Edited"),
+					expectedContent: loaded.manifestSource,
+				},
+			]);
 			expect(await readFile(join(courseDir, "course.yaml"), "utf8")).toContain("title: Edited");
 		});
 		it("keeps snapshot bytes immutable when an external edit follows loading", async () => {
@@ -50,14 +52,20 @@ describe("course manifest and lesson files", () => {
 			await writeCourseYaml("id: existing-course\ntitle: External\nlessons: []\n");
 			expect(loaded.manifestSource).toBe(raw);
 			await expect(
-				writeProjectTextFile(courseDir, "course.yaml", "title: Draft\n", loaded.manifestSource),
+				writeProjectFiles(courseDir, [
+					{
+						path: "course.yaml",
+						content: "title: Draft\n",
+						expectedContent: loaded.manifestSource,
+					},
+				]),
 			).rejects.toThrow("changed on disk");
 		});
 		it("persists one course ID for an existing project without changing its metadata", async () => {
 			await writeCourseYaml("# Course comment\ntitle: Test Course\nlessons:\n  - intro.prax\n");
 			await writeLessonFile("intro.prax", "Content.");
 
-			await writeLessonSource(courseDir, "intro.prax", "# Content\nContent.");
+			await saveLessonFixture(courseDir, "intro.prax", "# Content\nContent.");
 			const firstIdentity = await resolveLessonSources(courseDir, {}, { strict: true });
 			const first = await readCourseManifestData(courseDir);
 			const second = await readCourseManifestData(courseDir);
@@ -110,10 +118,10 @@ describe("course manifest and lesson files", () => {
 		});
 	});
 
-	describe("readLessonSource / writeLessonSource", () => {
+	describe("readLessonSource", () => {
 		it("reads a lesson file", async () => {
 			const source = "---\ntitle: Test\n---\n# Test {hideTitle}\nContent.";
-			await writeLessonSource(courseDir, "test.prax", source);
+			await saveLessonFixture(courseDir, "test.prax", source);
 			const result = await readLessonSource(courseDir, "test.prax");
 			expect(result).toContain("Content.");
 			expect(result).toBe(source);
@@ -125,7 +133,7 @@ describe("course manifest and lesson files", () => {
 
 		it("writes a lesson file", async () => {
 			await writeLessonFile("test.prax", "Original.");
-			await writeLessonSource(courseDir, "test.prax", "# Test\nUpdated.");
+			await saveLessonFixture(courseDir, "test.prax", "# Test\nUpdated.");
 			const result = await readLessonSource(courseDir, "test.prax");
 			expect(result).toContain("Updated.");
 			expect(result).toBe("# Test\nUpdated.");
