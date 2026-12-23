@@ -40,7 +40,7 @@ it("records every P2 baseline hash from full build output", async () => {
 			documents: {
 				"index.html": "2ce74ff5b722f57711ea82d0cd6c565e102cf49e8cd98ea87adea69c0b8424df",
 				"page-1.html": "faf9c9f356a04e34b537f5356921b8190a0f35fbde38be76654f75052f8d385b",
-				"tiny-page.html": "066de4041ae5ffa349cd0ea2b44a76ecfb4846ea2f1ff54da61b413939d3b151",
+				"tiny-page.html": "89dd186dc7bc2dd15b5f3ef4bc2ad85db4eab5621dcfe818467196112876f429",
 			},
 		},
 		pages: {

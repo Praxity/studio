@@ -79,9 +79,9 @@ test("reverse button navigation from the first slide's position reaches Next", a
 	await expect(page.locator(".prx-review-toggle--deck")).toBeAttached();
 	await expect(page.locator("#deck-previous")).toBeDisabled();
 	const controls = page.locator("#deck-controls");
-	expect(await controls.ariaSnapshot()).toMatch(/button "Next slide".*Slide 1 of 2/s);
+	expect(await controls.ariaSnapshot()).toMatch(/button "Next: Practice".*Slide 1 of 2/s);
 	const next = controls.getByRole("button").last();
-	await expect(next).toHaveAccessibleName("Next slide");
+	await expect(next).toHaveAccessibleName("Next: Practice");
 	await next.press("Enter");
 	await expect(page.locator('[data-deck-slide="slide-2"]')).toBeVisible();
 });

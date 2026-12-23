@@ -158,6 +158,9 @@
 	z-index: 0;
 }
 
+.praxity-cards > *,
+.praxity-card > *,
+.praxity-slides-item,
 .praxity-sequence-frame {
 	min-width: 0;
 }
@@ -3541,6 +3544,10 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 	color: var(--ink);
 }
 .praxity-dialogue-text {
+	overflow-wrap: anywhere;
+}
+pre:not([class]) {
+	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
 .praxity-dialogue-text > p {

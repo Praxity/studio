@@ -441,7 +441,7 @@ export function initDeck(): (() => void) | undefined {
 				"previous",
 				otherLesson.previous
 					? lessonLabel(config.sourceLocale, "previousLessonTo", pages, otherLesson.previous)
-					: t.previous,
+					: t.previousLabel,
 			],
 			[
 				"next",
@@ -451,7 +451,7 @@ export function initDeck(): (() => void) | undefined {
 						? t.backToCourse
 						: current === lastLocal
 							? lessonLabel(config.sourceLocale, "finishLessonTo", pages, pages[firstLocal])
-							: t.next,
+							: t.nextLabel,
 			],
 		] as const) {
 			const destinationLesson = otherLesson[id];
@@ -477,8 +477,12 @@ export function initDeck(): (() => void) | undefined {
 					: id === "next" && current === lastLocal
 						? ""
 						: (pages[current + (id === "previous" ? (completing ? 0 : -1) : 1)]?.title ?? "");
-			if (adjacentTitle?.textContent && !destinationLesson)
-				button.title = `${label}: ${adjacentTitle.textContent}`;
+			if (adjacentTitle?.textContent && !destinationLesson) {
+				button.title = interpolate(id === "previous" ? t.previousLessonTo : t.nextLessonTo, {
+					title: adjacentTitle.textContent,
+				});
+				button.setAttribute("aria-label", button.title);
+			}
 			if (id === "next") button.classList.toggle("deck-finish", current === lastLocal);
 		}
 		updateBoundaryNavigation(
