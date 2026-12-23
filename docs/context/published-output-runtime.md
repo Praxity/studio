@@ -232,6 +232,8 @@ through `subscribe`, while notices and `mount.notSaved` remain persistent. The f
 edit while an existing unadmitted saved envelope is held announces
 `practiceNotSaved` once per transition (Round 3 override). Edits while the initial
 read is pending stay silent; after a failed read the first edit announces once.
+When the script that owns drafts takes more than 1.2 seconds, `enhance.ts` shows and
+announces `practiceNotSaved` for words typed while it loads.
 An empty read saves held edits silently unless encoding refuses or the write fails.
 Conflicting preactivation edits stay silent on restore entry; the next edit announces
 once while recovery remains held.

@@ -320,6 +320,36 @@ for (const ends of ["arrives late", "is blocked", "hangs"] as const)
 		expect(await storedAnswers(page)).toEqual(before);
 	});
 
+test("en first words are marked as not saved until the script that keeps them arrives", async ({
+	page,
+}) => {
+	let release!: () => void;
+	const held = new Promise<void>((done) => {
+		release = done;
+	});
+	await page.route("**/write-distractors-draft-*.js", async (route) => {
+		await held;
+		await route.continue();
+	});
+	await page.goto(`${url}/en/${slugs.en}.html`);
+	const activity = page.locator("[data-write-distractors]").first();
+	const box = activity.locator("[data-distractor-answer]");
+	const warning = activity.locator("[data-distractor-save]");
+	await box.fill(typed);
+	await expect(warning).toHaveText(
+		"Your latest work is not saved. Keep a copy before leaving this page.",
+	);
+	await expect(warning).toBeVisible();
+	await expect(activity.locator("[data-distractor-status]")).toHaveText(
+		"Your latest work is not saved. Keep a copy before leaving this page.",
+	);
+	expect(await storedAnswers(page)).toEqual([]);
+	release();
+	await expect(warning).toBeHidden();
+	await expect(box).toHaveValue(typed);
+	await expect.poll(async () => (await storedAnswers(page)).join()).toContain(typed);
+});
+
 test("en a first visit shows no saved-answer line and moves neither box", async ({ page }) => {
 	await page.addInitScript(() => {
 		const seen = { lines: 0, places: {} as Record<string, string[]> };

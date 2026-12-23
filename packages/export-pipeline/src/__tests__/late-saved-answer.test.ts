@@ -561,6 +561,91 @@ describe("write the wrong options, when the script that keeps drafts is late", (
 		expect(f.storage()).toBe(f.before);
 	});
 
+	describe.each([
+		["en", "Your latest work is not saved. Keep a copy before leaving this page."],
+		[
+			"fr",
+			"Votre travail le plus récent n'est pas enregistré. Gardez-en une copie avant de quitter cette page.",
+		],
+	] as const)("and nothing was saved before (%s)", (lang, warning) => {
+		const writing = async () => {
+			const f = open(["writeDistractors"], { lang });
+			const provider = f.device();
+			await f.start();
+			await f.admit(provider);
+			await f.loads.writeDistractors.deliver();
+			const line = f.doc.querySelector("[data-distractor-save]") as HTMLElement;
+			const status = f.doc.querySelector("[data-distractor-status]") as HTMLElement;
+			const warned = () => [line.hidden ? "" : line.textContent, status.textContent];
+			await f.type("writeDistractors", "First words");
+			return { ...f, provider, line, warned };
+		};
+
+		it("says the words are not saved while that script is on its way", async () => {
+			const f = await writing();
+			await vi.advanceTimersByTimeAsync(1_000);
+			expect(f.warned()).toEqual(["", ""]);
+			await f.type("writeDistractors", "First words and more");
+			await vi.advanceTimersByTimeAsync(300);
+			expect(f.warned()).toEqual([warning, warning]);
+			await f.loads.draft.deliver();
+			await vi.advanceTimersByTimeAsync(100);
+			expect(f.line.hidden).toBe(true);
+			expect(f.answer("writeDistractors").value).toBe("First words and more");
+			expect(f.storage()).toContain("First words and more");
+		});
+
+		it("says it again for words written later in another activity", async () => {
+			const f = open(["writeDistractors"], { lang });
+			const first = f.doc.querySelector("[data-write-distractors]") as HTMLElement;
+			first.insertAdjacentHTML(
+				"afterend",
+				first.outerHTML.replaceAll("writeDistractors", "second").replaceAll("wd-", "second-"),
+			);
+			await f.start();
+			await f.admit(f.device());
+			await f.loads.writeDistractors.deliver();
+			await f.type("writeDistractors", "First words");
+			await vi.advanceTimersByTimeAsync(5_000);
+			const second = f.doc.querySelector("textarea[id^=second-]") as HTMLTextAreaElement;
+			const line = f.doc.querySelectorAll<HTMLElement>("[data-distractor-save]")[1];
+			expect(line.hidden).toBe(true);
+			second.value = "Other words";
+			await settle(() => second.dispatchEvent(new f.win.Event("input", { bubbles: true })));
+			await vi.advanceTimersByTimeAsync(1_300);
+			expect(line.hidden).toBe(false);
+			expect(line.textContent).toBe(warning);
+		});
+
+		it("says only that the script failed when it fails promptly", async () => {
+			const f = await writing();
+			await f.loads.draft.fail();
+			await vi.advanceTimersByTimeAsync(5_000);
+			expect(f.warned()).toEqual(["", ""]);
+			expect(f.notice("writeDistractors")).toBe(messages[lang].device);
+		});
+
+		it("says it again after Back while that script is still on its way", async () => {
+			const f = await writing();
+			f.win.dispatchEvent(new f.win.Event("pagehide"));
+			const event = new f.win.Event("pageshow");
+			Object.defineProperty(event, "persisted", { value: true });
+			f.win.dispatchEvent(event);
+			await f.admit(f.provider);
+			await vi.advanceTimersByTimeAsync(1_300);
+			expect(f.warned()).toEqual([warning, warning]);
+			expect(f.answer("writeDistractors").value).toBe("First words");
+		});
+
+		it("says nothing when that script arrives promptly", async () => {
+			const f = await writing();
+			await vi.advanceTimersByTimeAsync(1_000);
+			await f.loads.draft.deliver();
+			await vi.advanceTimersByTimeAsync(5_000);
+			expect(f.warned()).toEqual(["", ""]);
+		});
+	});
+
 	it("lets the learner go on after Back when that script had failed", async () => {
 		const f = open(["selfCheck", "writeDistractors"]);
 		const provider = f.device();

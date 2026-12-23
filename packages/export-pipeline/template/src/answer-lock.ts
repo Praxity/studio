@@ -1,7 +1,7 @@
 import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
 import { savedAnswerStrings } from "@praxity/shared-blocks/i18n/self-check-host-strings";
 
-const LOADING_NOTICE_MS = 1_200;
+export const LOADING_NOTICE_MS = 1_200;
 const UNLOCK_MS = 20_000;
 const ROOTS = {
 	selfCheck: "[data-self-check]",
