@@ -248,8 +248,9 @@ export function initializeCourseHost(
 			const resume =
 				owner?.lifetime()?.reason === "return" ? undefined : adapter.prepareResume?.(environment);
 			runtime.setBlockStatePolicy?.(blockStatePolicy);
-			sessionOpen = runtime.initialize();
-			if (!sessionOpen) throw new Error();
+			sessionOpen = false;
+			if (!runtime.initialize()) throw new Error();
+			sessionOpen = true;
 			if (!discovered()) {
 				preparing = false;
 				return;

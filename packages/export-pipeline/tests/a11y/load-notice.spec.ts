@@ -9,16 +9,8 @@ import AdmZip from "adm-zip";
 import { compileCourse, deployCourse } from "../../src/build";
 
 const copy = {
-	en: {
-		notice:
-			"Part of this page didn't load, so your answers here may not be saved. Copy any text you want to keep, then reload the page.",
-		held: " You can't continue until the whole page has loaded.",
-	},
-	fr: {
-		notice:
-			"Une partie de cette page ne s’est pas chargée. Vos réponses pourraient ne pas être enregistrées. Copiez le texte que vous voulez garder, puis rechargez la page.",
-		held: " Vous ne pourrez pas continuer tant que la page n’est pas entièrement chargée.",
-	},
+	en: "Part of this page didn't load. Your answers here may not be saved, and you may not be able to continue. Copy any text you want to keep, then reload the page.",
+	fr: "Une partie de cette page ne s’est pas chargée. Vos réponses pourraient ne pas être enregistrées, et vous ne pourrez peut-être pas continuer. Copiez le texte que vous voulez garder, puis rechargez la page.",
 } as const;
 const activities = `::: choice Which is safest? {name=safest}
 (x) Stop
@@ -62,10 +54,6 @@ const courses = {
 	columns: { source: `# Practice {style=scenario}\n\n${activities}\n`, format: "html" },
 	group: {
 		source: `# Practice\n\n::: group Check {mode=oneOf}\n${question("One")}\n${question("Two")}\n${question("Three")}:::\n`,
-		format: "html",
-	},
-	required: {
-		source: `# Practice\n\n::: rating Rate it {required}\n1. Low\n2. High\n:::\n\n# Second page\n\nThe end.\n`,
 		format: "html",
 	},
 } as const;
@@ -161,9 +149,9 @@ for (const lang of ["en", "fr"] as const)
 	}) => {
 		await fail(page, "island-rating");
 		await open(page, lang);
-		await expect(above(page, "rating")).toHaveText(copy[lang].notice);
+		await expect(above(page, "rating")).toHaveText(copy[lang]);
 		await expect(page.locator("[data-load-notice]")).toHaveCount(1);
-		await expect(live(page)).toHaveText(copy[lang].notice);
+		await expect(live(page)).toHaveText(copy[lang]);
 		expect(
 			await page.evaluate(() => document.activeElement?.closest("[data-load-notice]")),
 		).toBeNull();
@@ -209,8 +197,8 @@ for (const [course, script] of [
 	}) => {
 		await fail(page, script);
 		await open(page, course);
-		for (const kind of kinds) await expect(above(page, kind)).toHaveText(copy.en.notice);
-		await expect(live(page)).toHaveText(copy.en.notice);
+		for (const kind of kinds) await expect(above(page, kind)).toHaveText(copy.en);
+		await expect(live(page)).toHaveText(copy.en);
 	});
 
 for (const course of ["en", "gate", "scorm2004", "runtime", "deck"] as const)
@@ -236,7 +224,7 @@ test("a late script takes the notice away without another announcement", async (
 	await open(page, "en");
 	await asked;
 	await page.clock.runFor(21_000);
-	await expect(above(page, "checklist")).toHaveText(copy.en.notice);
+	await expect(above(page, "checklist")).toHaveText(copy.en);
 	await live(page).evaluate((region) => {
 		const said: (string | null)[] = [];
 		Object.assign(window, { said });
@@ -256,12 +244,12 @@ test("a late script takes the notice away without another announcement", async (
 });
 
 for (const course of ["gate", "runtime"] as const)
-	test(`${course}: a question that holds Next says why, and works after a reload`, async ({
+	test(`${course}: a question that holds Next says so in the notice, and works after a reload`, async ({
 		page,
 	}) => {
 		await fail(page, "island-assessment");
 		await open(page, course);
-		await expect(above(page, "assessment")).toHaveText(copy.en.notice + copy.en.held);
+		await expect(above(page, "assessment")).toHaveText(copy.en);
 		const next = page.locator("[aria-disabled=true]", { hasText: /Second page|Next/ }).first();
 		await expect(next).toBeVisible();
 		await page.unroute("**/island-assessment-*.js");
@@ -279,19 +267,9 @@ for (const course of ["gate", "runtime"] as const)
 test("a question group has one notice, above the group", async ({ page }) => {
 	await fail(page, "island-assessment");
 	await open(page, "group");
-	await expect(above(page, "assessmentGroup")).toHaveText(copy.en.notice);
+	await expect(above(page, "assessmentGroup")).toHaveText(copy.en);
 	await expect(block(page, "assessment")).toHaveCount(3);
 	await expect(page.locator("[data-load-notice]")).toHaveCount(1);
-});
-
-test("a required activity that can't be answered says that it holds Next", async ({ page }) => {
-	await fail(page, "island-rating");
-	await open(page, "required");
-	await expect(above(page, "rating")).toHaveText(copy.en.notice + copy.en.held);
-	const address = page.url();
-	await page.locator('a[data-page-direction="next"]').first().click();
-	await expect(page.locator(".praxity-required-message")).toBeVisible();
-	expect(page.url()).toBe(address);
 });
 
 test("on a slide with two columns the notice stays in the activity's column", async ({ page }) => {

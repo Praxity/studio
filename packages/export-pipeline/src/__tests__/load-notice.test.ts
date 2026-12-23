@@ -10,12 +10,8 @@ vi.mock("../../template/src/island-loader", () => ({ loadBrowserModule }));
 vi.mock("@praxity/shared-blocks/motion", () => ({ installEntranceMotionGlobal: vi.fn() }));
 
 const text = {
-	en: "Part of this page didn't load, so your answers here may not be saved. Copy any text you want to keep, then reload the page.",
-	fr: "Une partie de cette page ne s’est pas chargée. Vos réponses pourraient ne pas être enregistrées. Copiez le texte que vous voulez garder, puis rechargez la page.",
-};
-const held = {
-	en: " You can't continue until the whole page has loaded.",
-	fr: " Vous ne pourrez pas continuer tant que la page n’est pas entièrement chargée.",
+	en: "Part of this page didn't load. Your answers here may not be saved, and you may not be able to continue. Copy any text you want to keep, then reload the page.",
+	fr: "Une partie de cette page ne s’est pas chargée. Vos réponses pourraient ne pas être enregistrées, et vous ne pourrez peut-être pas continuer. Copiez le texte que vous voulez garder, puis rechargez la page.",
 };
 const ANSWERS = ["assessment", "rating", "checklist", "signature"];
 const island = (name: string, inner = "") =>
@@ -155,7 +151,7 @@ it("stands above every answer activity when the host reports a failure", async (
 	expect(f.noticed()).toEqual([["rating", text.en]]);
 });
 
-it("shows nothing when the LMS has ended the session, because the page did load", async () => {
+it("shows nothing when the LMS session is closed or refused and every script arrived", async () => {
 	const f = await open(["rating"]);
 	await f.loader();
 	await f.script("rating", "arrive");
@@ -163,6 +159,19 @@ it("shows nothing when the LMS has ended the session, because the page did load"
 	await f.tick(60_000);
 	expect(f.noticed()).toEqual([]);
 });
+
+it.each(["rating", "scorm-support"])(
+	"still shows that %s failed when the LMS session is closed or refused",
+	async (name) => {
+		const f = await open(["rating"]);
+		await f.loader();
+		await f.script("rating", name === "rating" ? "fail" : "arrive");
+		if (name !== "rating") f.scriptFails(name);
+		f.hostFails(false);
+		await f.tick(60_000);
+		expect(f.noticed()).toEqual([["rating", text.en]]);
+	},
+);
 
 it.each(["tabs", "narration", "nav", "highlight", "code", "media"])(
 	"never shows for the %s script",
@@ -290,56 +299,29 @@ it.each(["all", "oneOf"])(
 	},
 );
 
-it.each(["en", "fr"] as const)(
-	"adds that the learner can't continue only above the activity that holds Next (%s)",
-	async (lang) => {
-		const f = await open(["assessment", "rating", "checklist"], { lang });
-		const block = (name: string) => f.doc.getElementById(`block-${name}`) as HTMLElement;
-		f.hostReady();
-		await f.loader();
-		await f.script("checklist", "arrive");
-		await f.script("assessment", "fail");
-		await f.script("rating", "fail");
-		block("rating").dataset.holdsNext = "";
-		block("checklist").dataset.holdsNext = "";
-		await f.tick();
-		expect(f.noticed()).toEqual([
-			["assessment", text[lang]],
-			["rating", text[lang] + held[lang]],
-		]);
-		delete block("rating").dataset.holdsNext;
-		await f.tick();
-		expect(f.noticed()).toEqual([
-			["assessment", text[lang]],
-			["rating", text[lang]],
-		]);
-	},
-);
-
-it("adds it above a required activity once the script that checks Next is running", async () => {
-	const f = await open(["rating"], {
-		body: `<div data-island="nav"></div>${island("rating").replace("<div", '<div data-required="true"')}`,
-	});
+it("isn't announced for an activity a rule hides, and is announced once when the rule shows it", async () => {
+	const f = await open(["rating"]);
+	const rating = f.doc.getElementById("block-rating") as HTMLElement;
+	rating.hidden = true;
 	f.hostReady();
 	await f.loader();
 	await f.script("rating", "fail");
 	expect(f.noticed()).toEqual([["rating", text.en]]);
-	await f.script("nav", "arrive");
-	await f.tick(50);
-	expect(f.noticed()).toEqual([["rating", text.en + held.en]]);
+	expect(f.announced).toEqual([]);
+	for (const hidden of [false, true, false]) {
+		rating.hidden = hidden;
+		await f.tick();
+	}
+	expect(f.announced).toEqual([text.en]);
 });
 
-it("doesn't add it above a required activity that works while another script is missing", async () => {
-	const f = await open(["rating", "logic"], {
-		body: `<div data-island="nav"></div>${island("rating").replace("<div", '<div data-required="true"')}`,
-	});
+it("isn't announced when the script arrives at the same moment", async () => {
+	const f = await open(["rating"]);
+	f.hostFails(true);
 	f.hostReady();
-	await f.loader();
-	await f.script("nav", "arrive");
-	await f.script("rating", "arrive");
-	await f.script("logic", "fail");
-	await f.tick(50);
-	expect(f.noticed()).toEqual([["rating", text.en]]);
+	await f.tick();
+	expect(f.noticed()).toEqual([]);
+	expect(f.announced).toEqual([]);
 });
 
 it("uses the language of the part of the page it stands in", async () => {

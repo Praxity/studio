@@ -176,52 +176,6 @@ describe("initDomLogicRuntime", () => {
 		expect(block("gate")).toHaveAttribute("data-required", "true");
 	});
 
-	it("marks the activities that hold Next, also through a variable, until they no longer do", () => {
-		document.body.innerHTML =
-			'<div data-block-id="gate"></div><div data-block-id="rating"></div><div data-block-id="other"></div><nav><a data-continue-button href="next.html">Continue</a></nav>';
-		const block = (id: string) => ({ id, type: "assessment", data: {} });
-		runtime = initDomLogicRuntime({
-			currentPage: 1,
-			pageId: "page",
-			courseId: "holding",
-			blocks: [block("gate"), block("rating"), block("other")],
-			logic: {
-				variables: [{ name: "ready", dataType: "boolean", defaultValue: false }],
-				visibility: [],
-				rules: [
-					{
-						blockId: "set",
-						conditions: {
-							operator: "and",
-							rules: [{ source: "block:gate", field: "passed", comparison: "is", value: true }],
-						},
-						actions: [{ type: "setVariable", target: "ready", value: true }],
-					},
-					{
-						blockId: "hold",
-						conditions: {
-							operator: "and",
-							rules: [{ source: "variable:ready", comparison: "is", value: false }],
-						},
-						actions: [{ type: "disableCompletion" }],
-					},
-				],
-			},
-		});
-		const holding = () =>
-			[...document.querySelectorAll<HTMLElement>("[data-holds-next]")].map(
-				(element) => element.dataset.blockId,
-			);
-		expect(runtime?.isCompletionBlocked()).toBe(true);
-		expect(holding()).toEqual(["gate"]);
-		document
-			.querySelector<HTMLElement>('[data-block-id="gate"]')
-			?.setAttribute("data-passed", "true");
-		runtime?.evaluate();
-		expect(runtime?.isCompletionBlocked()).toBe(false);
-		expect(holding()).toEqual([]);
-	});
-
 	it("keeps duplicate forward controls discoverable, blocks activation and restores exact attributes", () => {
 		document.body.innerHTML += `<nav><a data-continue-button href="next.html?mode=1" role="button" tabindex="2" aria-describedby="existing" aria-disabled="false" style="display:inline-flex">Continue</a><a data-continue-button href="next.html" tabindex="-1">Duplicate</a><a data-page-number="2" data-page-slug="next" href="next.html">Outline jump</a><a data-page-number="0" href="previous.html">Previous</a><button data-continue-button>Native Continue</button></nav><p id="existing">Existing help</p>`;
 		const controls = Array.from(document.querySelectorAll<HTMLElement>("[data-continue-button]"));

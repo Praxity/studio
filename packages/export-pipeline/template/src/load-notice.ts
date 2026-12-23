@@ -5,7 +5,6 @@ import { PAGE_SCRIPT, SCRIPT_WAIT_MS } from "./page-scripts";
 const ANSWERS = ["assessment", "assessmentGroup", "rating", "checklist", "signature"]
 	.map((name) => `[data-island="${name}"]`)
 	.join();
-const NEXT_READY = '[data-island="nav"][data-hydrated],[data-island="deck"][data-hydrated]';
 const SELF_CHECKS = "[data-self-check],[data-write-distractors]";
 const NOTICE = "[data-load-notice]";
 const PAGE_SCRIPTS = ["loader", "host", "logic", "lifetime"];
@@ -23,24 +22,20 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 
 	const affected = () => {
 		const everywhere = PAGE_SCRIPTS.some((script) => missing.has(script));
-		const holds = `[data-holds-next]${doc.querySelector(NEXT_READY) ? ',[data-required="true"]' : ""}`;
-		const roots = new Map<Element, boolean>();
-		const add = (root: Element, activity: Element, stuck: boolean) =>
-			roots.set(
-				root,
-				roots.get(root) ||
-					(stuck && (activity.matches(holds) || activity.querySelector(holds) !== null)),
-			);
+		const roots = new Set<Element>();
 		for (const activity of doc.querySelectorAll<HTMLElement>(ANSWERS)) {
 			const { island = "", assessmentGroup } = activity.dataset;
+			if (!everywhere && !missing.has(island)) continue;
 			const group = assessmentGroup ? doc.getElementById(`block-${assessmentGroup}`) : null;
-			const stuck = missing.has(island) || (group !== null && missing.has("assessmentGroup"));
-			if (everywhere || stuck) add(group ?? activity, activity, stuck);
+			roots.add(group ?? activity);
 		}
 		if (missing.has("lifetime"))
-			for (const activity of doc.querySelectorAll(SELF_CHECKS))
-				add(block(activity), block(activity), true);
+			for (const activity of doc.querySelectorAll(SELF_CHECKS)) roots.add(block(activity));
 		return roots;
+	};
+	const textFor = (root: Element) => {
+		const locale = resolveLocale(root.closest<HTMLElement>("[lang]")?.lang ?? "en");
+		return { locale, text: loadNoticeStrings[locale] };
 	};
 
 	const region = () =>
@@ -49,8 +44,9 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 		view.setTimeout(() => {
 			const live = region();
 			if (announced || !live || !missing.size) return;
-			if (doc.activeElement?.closest(SELF_CHECKS)?.querySelector("[data-saved-answer]")) return;
-			live.textContent = announced = text;
+			announced = text;
+			if (!doc.activeElement?.closest(SELF_CHECKS)?.querySelector("[data-saved-answer]"))
+				live.textContent = text;
 		});
 	};
 
@@ -61,20 +57,10 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 		for (const notice of doc.querySelectorAll(NOTICE))
 			if (!notice.nextElementSibling || !roots.has(notice.nextElementSibling))
 				changes.push(() => notice.remove());
-		for (const [root, held] of roots) {
-			const locale = resolveLocale(root.closest<HTMLElement>("[lang]")?.lang ?? "en");
-			const strings = loadNoticeStrings[locale];
-			const text = held ? `${strings.notice} ${strings.held}` : strings.notice;
-			const shown = root.previousElementSibling?.matches(NOTICE)
-				? root.previousElementSibling
-				: undefined;
-			if (shown?.textContent === text) continue;
-			announce(text);
+		for (const root of roots) {
+			if (root.previousElementSibling?.matches(NOTICE)) continue;
+			const { locale, text } = textFor(root);
 			changes.push(() => {
-				if (shown) {
-					shown.textContent = text;
-					return;
-				}
 				const notice = doc.createElement("p");
 				notice.id = `${root.id}-load-notice`;
 				notice.className = "praxity-load-notice praxity-text-error";
@@ -91,6 +77,8 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 			});
 		}
 		if (changes.length) keepPlace(doc, view, () => changes.forEach((change) => change()));
+		const visible = announced ? undefined : [...roots].find((root) => !root.closest("[hidden]"));
+		if (visible) announce(textFor(visible).text);
 		if (!roots.size) {
 			const live = region();
 			if (announced && live?.textContent === announced) live.textContent = "";
@@ -101,7 +89,7 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 		new view.MutationObserver(update).observe(doc.body, {
 			childList: true,
 			subtree: true,
-			attributeFilter: ["data-holds-next", "data-required", "data-hydrated"],
+			attributeFilter: ["hidden"],
 		});
 	};
 
@@ -129,9 +117,10 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 		},
 		true,
 	);
-	view.addEventListener("praxity:host-failed", (event) =>
-		settle("host", (event as CustomEvent<{ sessionOpen: boolean }>).detail.sessionOpen),
-	);
+	view.addEventListener("praxity:host-failed", (event) => {
+		if ((event as CustomEvent<{ sessionOpen: boolean }>).detail.sessionOpen) settle("host", true);
+		else view.clearTimeout(timers.get("host"));
+	});
 	view.addEventListener("praxity:runtime-ready", () => settle("host", false));
 	view.addEventListener("praxity:island-script", (event) => {
 		const { name, status } = (event as CustomEvent<IslandScriptReport>).detail;
