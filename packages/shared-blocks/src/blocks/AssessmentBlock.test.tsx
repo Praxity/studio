@@ -2136,6 +2136,88 @@ describe("PreviewAssessmentBlock — fill blank", () => {
 		);
 	});
 
+	it.each([
+		{ attempts: 1, completed: true },
+		{ attempts: 2, completed: false },
+	])(
+		"keeps an answer saved as wrong over a curly apostrophe with $attempts attempts",
+		({ attempts, completed }) => {
+			const saved = {
+				version: 1,
+				kind: "assessment",
+				assessmentType: "fillBlank",
+				attemptCount: 1,
+				checked: true,
+				correct: false,
+				completed,
+				interacted: true,
+				answer: { b1: "l'employeur" },
+			};
+			const { values, write } = installLearnerBlockState({ "fill-blank-apostrophe": saved });
+			const reported = vi.fn();
+			document.addEventListener("praxity:assessment-response", reported);
+			try {
+				const { container } = render(
+					<Wrapper>
+						<PreviewAssessmentBlock
+							data={makeFillBlankData([{ id: "b1", answer: "l\u2019employeur" }], { attempts })}
+							blockId="fill-blank-apostrophe"
+						/>
+					</Wrapper>,
+				);
+				const card = container.querySelector("[data-block-id='fill-blank-apostrophe']");
+				expect(screen.getByRole("textbox")).toHaveValue("l'employeur");
+				expect(screen.getByRole("textbox")).toHaveAttribute("aria-invalid", "true");
+				expect(card).toHaveAttribute("data-attempted", "true");
+				expect(card).toHaveAttribute("data-result", "incorrect");
+				expect(card).toHaveAttribute("data-score", "0");
+				expect(reported).not.toHaveBeenCalled();
+				expect(write).not.toHaveBeenCalled();
+				expect(values.get("fill-blank-apostrophe")).toEqual(saved);
+
+				const retry = screen.queryByRole("button", { name: "Try again" });
+				expect(Boolean(retry)).toBe(!completed);
+				if (!retry) return;
+				fireEvent.click(retry);
+				submitFillBlank(["L'employeur"]);
+				expect(card).toHaveAttribute("data-result", "correct");
+				expect(screen.getByRole("textbox")).not.toHaveAttribute("aria-invalid");
+				expect(values.get("fill-blank-apostrophe")).toMatchObject({
+					attemptCount: 2,
+					correct: true,
+					answer: { b1: "L'employeur" },
+				});
+			} finally {
+				document.removeEventListener("praxity:assessment-response", reported);
+			}
+		},
+	);
+
+	it("still drops a wrong verdict when the author has since accepted the answer", () => {
+		installLearnerBlockState({
+			"fill-blank-rekeyed": {
+				version: 1,
+				kind: "assessment",
+				assessmentType: "fillBlank",
+				attemptCount: 1,
+				checked: true,
+				correct: false,
+				completed: true,
+				interacted: true,
+				answer: { b1: "licence" },
+			},
+		});
+		render(
+			<Wrapper>
+				<PreviewAssessmentBlock
+					data={makeFillBlankData([{ id: "b1", answer: "licence" }])}
+					blockId="fill-blank-rekeyed"
+				/>
+			</Wrapper>,
+		);
+		expect(screen.getByRole("textbox")).toHaveValue("");
+	});
+
 	it("accepts a configured alternative", () => {
 		const { container } = render(
 			<Wrapper>

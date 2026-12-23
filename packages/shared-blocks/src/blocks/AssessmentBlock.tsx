@@ -124,15 +124,20 @@ export function isTextResponseValid(
 	return true;
 }
 
-function normalizeFillBlankAnswer(value: unknown): string {
-	return typeof value === "string"
-		? value.normalize("NFC").trim().replace(/\s+/gu, " ").toLowerCase()
-		: "";
+function normalizeFillBlankAnswer(value: unknown, foldQuotes = true): string {
+	if (typeof value !== "string") return "";
+	const normalized = value.normalize("NFC").trim().replace(/\s+/gu, " ").toLowerCase();
+	return foldQuotes
+		? normalized.replace(/[\u2018\u2019\u02BC]/gu, "'").replace(/[\u201C\u201D]/gu, '"')
+		: normalized;
 }
 
-function fillBlankExpectedAnswers(blank: FillBlankResponse["blanks"][number]): string[] {
+function fillBlankExpectedAnswers(
+	blank: FillBlankResponse["blanks"][number],
+	foldQuotes = true,
+): string[] {
 	return [blank.answer, ...(Array.isArray(blank.alternatives) ? blank.alternatives : [])]
-		.map(normalizeFillBlankAnswer)
+		.map((answer) => normalizeFillBlankAnswer(answer, foldQuotes))
 		.filter(Boolean);
 }
 
@@ -140,6 +145,7 @@ export function isFillBlankAnswerCorrect(
 	value: unknown,
 	blank: FillBlankResponse["blanks"][number],
 	style?: FillBlankResponse["style"],
+	foldQuotes = true,
 ): boolean {
 	if (style === "dropdown" || style === "word-bank")
 		return (
@@ -149,7 +155,7 @@ export function isFillBlankAnswerCorrect(
 				value,
 			)
 		);
-	const normalized = normalizeFillBlankAnswer(value);
+	const normalized = normalizeFillBlankAnswer(value, foldQuotes);
 	const answerSources =
 		Array.isArray(blank.answerSources) &&
 		blank.answerSources.every((source) => typeof source === "string")
@@ -157,8 +163,8 @@ export function isFillBlankAnswerCorrect(
 			: undefined;
 	const hasSources = answerSources !== undefined;
 	const expectedAnswers = answerSources
-		? answerSources.map(normalizeFillBlankAnswer).filter(Boolean)
-		: fillBlankExpectedAnswers(blank);
+		? answerSources.map((source) => normalizeFillBlankAnswer(source, foldQuotes)).filter(Boolean)
+		: fillBlankExpectedAnswers(blank, foldQuotes);
 	return (
 		normalized !== "" &&
 		expectedAnswers.some((expected) => {
@@ -262,6 +268,7 @@ function isSavedAnswerCorrect(
 	assessmentType: string,
 	response: AssessmentBlockData["response"],
 	answer: LearnerStateValue,
+	foldQuotes = true,
 ): boolean {
 	switch (assessmentType) {
 		case "choice": {
@@ -316,6 +323,7 @@ function isSavedAnswerCorrect(
 						(answer as Record<string, string>)[blank.id],
 						blank,
 						(response as FillBlankResponse).style,
+						foldQuotes,
 					),
 				)
 			);
@@ -323,6 +331,18 @@ function isSavedAnswerCorrect(
 		default:
 			return false;
 	}
+}
+
+function isWrongOnlyByQuoteStyle(
+	assessmentType: string,
+	response: AssessmentBlockData["response"],
+	answer: LearnerStateValue,
+): boolean {
+	return (
+		assessmentType === "fillBlank" &&
+		isSavedAnswerCorrect(assessmentType, response, answer) &&
+		!isSavedAnswerCorrect(assessmentType, response, answer, false)
+	);
 }
 
 function resolveOptionLabel(option: Record<string, unknown>) {
@@ -962,6 +982,7 @@ function FillBlankPreview({
 	describedBy,
 	required,
 	checked,
+	foldQuotes,
 }: {
 	blockId: string;
 	response: FillBlankResponse;
@@ -972,6 +993,7 @@ function FillBlankPreview({
 	describedBy?: string;
 	required?: boolean;
 	checked?: boolean;
+	foldQuotes: boolean;
 }) {
 	const locale = useLocale();
 	const s = useStrings(locale);
@@ -992,7 +1014,7 @@ function FillBlankPreview({
 		const expectedAnswers = fillBlankExpectedAnswers(blank);
 		const result =
 			checked && expectedAnswers.length > 0
-				? isFillBlankAnswerCorrect(values[blank.id], blank, response.style)
+				? isFillBlankAnswerCorrect(values[blank.id], blank, response.style, foldQuotes)
 				: null;
 		const resultId = `${assessmentElementId(blockId, "blank", index)}-result`;
 		const choices = fillBlankChoices(response, blank);
@@ -1743,7 +1765,9 @@ export function PreviewAssessmentBlock({
 		: Boolean(restoredCandidate?.checked) &&
 			canAutoScore &&
 			response !== undefined &&
-			isSavedAnswerCorrect(assessmentType, response, restoredCandidate?.answer ?? null);
+			isSavedAnswerCorrect(assessmentType, response, restoredCandidate?.answer ?? null) &&
+			(restoredCandidate?.correct === true ||
+				!isWrongOnlyByQuoteStyle(assessmentType, response, restoredCandidate?.answer ?? null));
 	const restoredCompleted = Boolean(
 		restoredCandidate?.checked &&
 			(!canAutoScore || restoredCorrect || restoredCandidate.attemptCount >= maxAttempts),
@@ -2400,6 +2424,9 @@ export function PreviewAssessmentBlock({
 						describedBy={describedBy}
 						required={effectiveRequired}
 						checked={isChecked}
+						foldQuotes={
+							isCorrectAnswer || !isWrongOnlyByQuoteStyle(assessmentType, response, fillBlankValues)
+						}
 					/>
 				);
 			case "categorize":

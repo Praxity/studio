@@ -28,6 +28,12 @@ An observation, a proposed write and a confirmed write carry different authority
   custom state and older suspend records. Preserve unrelated bytes exactly when nothing private was
   removed.
 
+### `packages/shared-blocks/src/blocks/AssessmentBlock.tsx`
+
+- `isWrongOnlyByQuoteStyle`: Typed blanks once treated curly and straight quotes as different
+  characters. An answer recorded as wrong for that reason alone restores with its recorded verdict
+  and attempt count, which the LMS already holds. The next submission uses the current comparison.
+
 ### `packages/shared-blocks/src/choice-learner-state.ts`
 
 - `prepareChoiceAssessmentState`: Only a deliberate write can sign state or archive a preceding
