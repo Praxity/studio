@@ -4073,7 +4073,9 @@ html.praxity-assessment-group-ready [data-group-oneof-unselected] {
 	[data-praxity-root] .praxity-card[data-flippable="true"] .praxity-card-media[data-media="inset"] {
 		padding-inline: 0;
 	}
-	[data-praxity-root] .praxity-card[data-flippable="false"] .praxity-card-media[data-media="inset"] {
+	[data-praxity-root]
+		.praxity-card[data-flippable="false"]
+		.praxity-card-media[data-media="inset"] {
 		padding-inline: var(--space-4);
 	}
 	[data-praxity-root]
