@@ -287,8 +287,10 @@ Published Reading settings contain Larger text and a Reading guide. Larger text 
 for environments where browser zoom does not persist; it returns to the course default from the
 same control. It raises the root text size from 16px to 20px, and the gaps between blocks and
 sections grow in the same proportion. Page side margins also grow, except below 768px, where they
-stay the same so that lines don't get narrower. The Reading guide dims top-level content blocks,
-keeps compound blocks such as
+stay the same so that ordinary text and list lines don't get narrower. There, text inside boxed
+blocks such as quotes, transcripts and matching answers loses up to 16px of width, because their
+own side padding still grows. The Reading guide dims top-level content blocks, keeps compound
+blocks such as
 columns and captioned images atomic, and groups a heading with the content it introduces. It is a
 reading aid, not an accessibility remediation or efficacy claim. Contrast follows the learner's
 platform through `prefers-contrast` and `forced-colors`; there is no course-level contrast toggle.
