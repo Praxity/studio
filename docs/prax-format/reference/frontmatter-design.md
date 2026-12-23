@@ -433,7 +433,7 @@ Use the following `design` keys when proposing changes to the course.
 | Overall colour scheme | `palette: ink`, `forest`, `plum`, `clay` or `clear` | The palette's light and dark colours. It doesn't change fonts. |
 | Primary or brand colour | `colorAccent` | One accent for buttons, focus outlines, links, and secondary and tertiary roles. It may publish darker or lighter to meet contrast. |
 | Page background | `colorBackgroundLight`, `colorBackgroundDark` | Compare both modes after a palette change. A background that matched an old palette's default can change. Avoid the legacy `colorBackground`, which can affect other colours. |
-| Body text colour | `colorText` | May publish darker or lighter to meet contrast. |
+| Body text colour | `colorText` | May publish darker or lighter to meet contrast. Also tints secondary text and the borders of fields and cards. If a tint would fall below 4.5:1 for text or 3:1 for borders, the palette's own colour is used instead. |
 | Success, warning and error colours | `colorSuccess`, `colorWarning`, `colorError` for both modes, or `colorSuccessOnLight`, `colorSuccessOnDark` and the matching warning and error keys for one mode | May publish darker or lighter to meet contrast. A mode-specific key applies before the general one. |
 | Light and dark support | `colorMode: light`, `dark` or `auto` | `auto` follows the learner's system setting. |
 | Typefaces | `typography.pairing: sans`, `book` or `clear` | The nearest bundled pairing. Set it explicitly: `palette: clear` alone keeps Sans. See [Typography](#typography). |
