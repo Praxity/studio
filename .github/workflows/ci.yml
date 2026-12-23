@@ -116,7 +116,6 @@ jobs:
               - 'scripts/check-source-owners.mjs'
               - 'apps/cli/scripts/test-affected.mjs'
               - 'apps/cli/scripts/test-affected-output-map.mjs'
-              - 'apps/cli/src/renderer/components/panels/compositions-data*'
               - 'docs/test-fixtures/assets/**'
               - 'apps/cli/resources/**'
               - 'docs/test-fixtures/**'
@@ -240,11 +239,6 @@ jobs:
           tar -xzf "$RUNNER_TEMP/actionlint/actionlint.tar.gz" -C "$RUNNER_TEMP/actionlint" actionlint
           shopt -s nullglob
           "$RUNNER_TEMP/actionlint/actionlint" -shellcheck= .github/workflows/*.{yml,yaml}
-      - name: Check editor ownership
-        id: editor-ownership
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        continue-on-error: true
-        run: node scripts/check-editor-ownership.mjs
       - name: Check source owners
         id: source-owners
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -278,7 +272,7 @@ jobs:
           node --input-type=module <<'NODE'
           const steps = JSON.parse(process.env.CI_STEPS);
           let failed = false;
-          for (const id of ['install', 'actionlint', 'editor-ownership', 'source-owners', 'timeout-evidence', 'lint', 'typecheck']) {
+          for (const id of ['install', 'actionlint', 'source-owners', 'timeout-evidence', 'lint', 'typecheck']) {
             const outcome = steps[id].outcome;
             console.log(`${id}: ${outcome}`);
             if (outcome !== 'success') failed = true;

@@ -25,7 +25,7 @@ A review is done when every item in the review checklist at the end has an answe
 
 - **Components**: review controls live in `packages/export-pipeline/template/review-comments.js`; learner islands use Mantine v9.
 - **Styling**: use the retained review stylesheet and canonical learner styles.
-- **Tokens**: use the token owner for the interface being changed. Shared theme values remain in `apps/cli/src/renderer/themes/`. Check light and dark mode.
+- **Tokens**: use the token owner for the interface being changed. Course theme values live in `packages/shared-blocks/src/themes/`; review controls define theirs in `packages/export-pipeline/template/review-comments.css`. Check light and dark mode.
 - **Icons**: `@tabler/icons-react` at `size={20}` and `stroke={1.5}` for toolbar icons.
 - **Fonts**: system font stack (`system-ui, -apple-system, sans-serif`). No web fonts.
 - **No Tailwind, no CSS-in-JS, no styled-components.**

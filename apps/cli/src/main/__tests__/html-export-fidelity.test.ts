@@ -5,8 +5,8 @@ import { join, resolve } from "node:path";
 import { buildScormPackage } from "@praxity/export-pipeline";
 import AdmZip from "adm-zip";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { buildExportInputFromProject } from "../../main/export/build-export-input-from-project";
 import { saveLessonFixture } from "../../test-utils/identity-fixture";
+import { buildExportInputFromProject } from "../export/build-export-input-from-project";
 
 const { JSDOM } = createRequire(import.meta.url)("jsdom") as {
 	JSDOM: new (html: string) => { window: { document: Document } };

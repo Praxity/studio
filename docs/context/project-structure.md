@@ -25,7 +25,6 @@ The standalone CLI and local Read preview host.
 
 - `src/main/`: CLI, rooted HTTP services, filesystem transactions, operations, identity, narration and export.
 - `src/main/export/`: local export owners shared by CLI and server.
-- `src/renderer/themes/`: shared theme values still imported by CLI/export and tests.
 - `src/shared/`: service schemas, transport types, manifest types and path utilities.
 - `e2e/browser-editor/`: headless Read and review journeys.
 - `scripts/`: viewer prebuild, standalone CLI packaging and release verification.

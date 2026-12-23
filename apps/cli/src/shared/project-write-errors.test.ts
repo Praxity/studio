@@ -13,9 +13,8 @@ import {
 	projectReadErrorKey,
 } from "./project-write-errors";
 
-it("preserves French accents in the self-check labels", () => {
+it("preserves French accents in the self-check label", () => {
 	expect(fr.pedagogyAudit.blockTypes.selfCheck).toBe("Autoévaluation");
-	expect(fr.blockEditor.selfCheck).toBe("Autoévaluation");
 });
 
 it("preserves French accents in both recovery messages", () => {
