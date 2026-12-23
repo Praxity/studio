@@ -1,10 +1,12 @@
 import { selfCheckEpochTicket } from "@praxity/shared-blocks/self-check-consumers";
 
-const RETRY_DELAY = 30_000;
+const FIRST_RETRY_DELAY = 30_000;
+const LONGEST_RETRY_DELAY = 600_000;
 
 export function sendRuntimeAnswers(win: Window & typeof globalThis, contentVersion: string): void {
 	const waiting = new Map<Record<string, unknown>, number>();
 	let timer: number | undefined;
+	let delay = FIRST_RETRY_DELAY;
 
 	const send = async (answer: Record<string, unknown>, answeredAt: number) => {
 		waiting.delete(answer);
@@ -19,9 +21,14 @@ export function sendRuntimeAnswers(win: Window & typeof globalThis, contentVersi
 				(response) => response.status,
 				() => 0,
 			);
-		if (status !== 0 && status !== 429 && status < 500) return;
+		if (status !== 0 && status !== 429 && status < 500) {
+			delay = FIRST_RETRY_DELAY;
+			return;
+		}
 		waiting.set(answer, answeredAt);
-		timer ??= win.setTimeout(resend, RETRY_DELAY);
+		if (timer !== undefined) return;
+		timer = win.setTimeout(resend, delay);
+		delay = Math.min(delay * 2, LONGEST_RETRY_DELAY);
 	};
 	const resend = () => {
 		win.clearTimeout(timer);
@@ -36,7 +43,6 @@ export function sendRuntimeAnswers(win: Window & typeof globalThis, contentVersi
 		const detail = (event as CustomEvent<Record<string, unknown>>).detail;
 		const selectedOptionIds = detail?.selectedOptionIds;
 		if (!current() || event.defaultPrevented || !Array.isArray(selectedOptionIds)) return;
-		const unknown = detail.result === "neutral";
 		void send(
 			{
 				attemptId: win.crypto.randomUUID(),
@@ -44,7 +50,7 @@ export function sendRuntimeAnswers(win: Window & typeof globalThis, contentVersi
 				contentVersion,
 				questionId: detail.blockId,
 				selectedOptionIds,
-				response: unknown ? "dont-know" : selectedOptionIds.length ? "selected" : "unanswered",
+				response: detail.result === "neutral" ? "dont-know" : "selected",
 			},
 			Date.now(),
 		);

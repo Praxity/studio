@@ -31,7 +31,6 @@ afterEach(() => {
 it.each([
 	[{ selectedOptionIds: ["b"] }, ["b"], "selected"],
 	[{ selectedOptionIds: [], result: "neutral" }, [], "dont-know"],
-	[{ selectedOptionIds: [] }, [], "unanswered"],
 ])("sends %j", async (detail, selectedOptionIds, response) => {
 	answer({ blockId: "question", ...detail });
 	await settle();
@@ -65,6 +64,18 @@ it.each(["offline", 429, 503] as const)("sends the same answer again after %s", 
 	expect(sent[1]).toEqual({ ...sent[0], age: 30_000 });
 	await vi.advanceTimersByTimeAsync(300_000);
 	expect(sent).toHaveLength(2);
+});
+
+it("waits longer after each failure, up to ten minutes", async () => {
+	status = 503;
+	answer({ blockId: "question", selectedOptionIds: ["b"] });
+	await vi.advanceTimersByTimeAsync(3_600_000);
+	expect(sent.map(({ age }) => age)).toEqual([
+		0, 30_000, 90_000, 210_000, 450_000, 930_000, 1_530_000, 2_130_000, 2_730_000, 3_330_000,
+	]);
+	status = 204;
+	await vi.advanceTimersByTimeAsync(600_000);
+	expect(sent).toHaveLength(11);
 });
 
 it.each([400, 401, 403, 409])("doesn't send again after %i", async (refusal) => {

@@ -24,7 +24,7 @@ it("saves and sends the option IDs that course.json lists when a learner answers
 	vi.stubGlobal("fetch", fetch);
 	let next = 0;
 	const read = readLesson(
-		"# Practice\n::: choice Which come first?\n[x] Power off\n[ ] Lights on\n[x] Tag attached\n:::\n",
+		"# Practice\n::: choice Which come first?\n[x] Power off\n[ ] Lights on\n[x] Tag attached\n:::\n::: choice Which tool? {dontKnow}\n(x) Wrench\n( ) Hammer\n:::\n::: choice Private one {private}\n(x) Mine\n( ) Yours\n:::\n",
 		{ ids: () => `id-${++next}` },
 	);
 	const pages = read.pages.map((page) => ({ ...page, lessonId: "lesson" }));
@@ -61,8 +61,10 @@ it("saves and sends the option IDs that course.json lists when a learner answers
 		cleanup = attachIsland();
 	});
 	const { choiceFacts, config: prepared } = prepareHtmlCourse(config);
-	const [question] = runtimeCourse(config, "version", { pages: prepared.pages, choiceFacts })
-		.lessons[0].questions;
+	const [question, single] = runtimeCourse(config, "version", {
+		pages: prepared.pages,
+		choiceFacts,
+	}).lessons[0].questions;
 	const root = document.getElementById(`block-${question.id}`);
 	const input = (label: string) =>
 		[...(root?.querySelectorAll("label") ?? [])].find((node) => node.textContent?.includes(label));
@@ -97,5 +99,25 @@ it("saves and sends the option IDs that course.json lists when a learner answers
 		response: "selected",
 		age: expect.any(Number),
 	});
+	const press = async (root: Element | null | undefined, label: string) => {
+		const option = [...(root?.querySelectorAll("label") ?? [])].find((node) =>
+			node.textContent?.includes(label),
+		);
+		await act(async () => (option as HTMLElement).click());
+		const button = [...(root?.querySelectorAll("button") ?? [])].find(
+			(node) => node.textContent === "Check",
+		);
+		await act(async () => (button as HTMLElement).click());
+	};
+	await press(document.getElementById(`block-${single.id}`), "I don't know");
+	expect(JSON.parse(fetch.mock.calls[1][1].body as string)).toMatchObject({
+		questionId: single.id,
+		selectedOptionIds: [],
+		response: "dont-know",
+	});
+	const own = page.blocks[3];
+	await press(document.getElementById(`block-${own.id}`), "Mine");
+	expect(document.getElementById(`block-${own.id}`)?.textContent).toContain("Answer checked.");
+	expect(fetch).toHaveBeenCalledTimes(2);
 	await act(async () => cleanup());
 });

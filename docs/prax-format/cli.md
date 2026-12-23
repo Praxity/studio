@@ -227,12 +227,14 @@ Each checked choice question is one `POST /api/course-events` with a JSON body:
 | `contentVersion` | The `version` in `course.json`. |
 | `questionId` | The question's `id`. |
 | `selectedOptionIds` | The selected options' `id` values. Empty for "I don't know". |
-| `response` | `selected`, `dont-know` or `unanswered`. |
+| `response` | `selected` or `dont-know`. |
 | `age` | Milliseconds since the learner checked the answer. The page works it out again each time it sends. |
 
 The page sends an answer again after a lost connection, a 429 or a 5xx status, for as
-long as it stays open. Any other status is final. The host identifies the learner from
-its own sign-in and works out right or wrong from `course.json`.
+long as it stays open. It waits 30 seconds, then longer each time, up to 10 minutes.
+Any other status is final, so an answer checked after the learner's sign-in ends (a
+401) is lost. The host identifies the learner from its own sign-in and works out
+right or wrong from `course.json`.
 
 For HTML and `runtime` exports, set [`courseHomeUrl` in course.yaml](reference/course-manifest.md#lesson-order-and-navigation)
 to choose where the glossary's "Back to the course" link and the Pages and Guided
