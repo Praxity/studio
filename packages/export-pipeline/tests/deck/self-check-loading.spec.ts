@@ -450,7 +450,7 @@ test.afterAll(async () => {
 });
 
 for (const format of ["html", "scorm12", "scorm2004", "file"] as const)
-	test(`native edits before ${format} entry and during canonical loading retain explicit emptiness`, async ({
+	test(`typing before ${format} entry joins the saved answer and typing during canonical loading replaces it`, async ({
 		page,
 	}) => {
 		await page.addInitScript(() => {
@@ -532,13 +532,16 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const)
 			),
 		);
 		expect(beforeAdmission).toEqual(
-			["", "Before entry B"].map((answer) => ({
+			["Saved answer", "Saved answer\n\nBefore entry B"].map((answer) => ({
 				version: 1,
 				kind: "self-check",
 				draft: { answer, ticked: [], shown: false },
 				submitted: { rejected: "retain before admission" },
 			})),
 		);
+		await expect(roots.nth(0).locator("textarea")).toHaveValue("Saved answer");
+		await expect(roots.nth(1).locator("textarea")).toHaveValue("Saved answer\n\nBefore entry B");
+		await roots.nth(0).locator("textarea").fill("");
 		await roots.nth(1).locator("textarea").fill("During canonical B");
 		await page.evaluate(() =>
 			(window as unknown as { releaseCanonical(): void }).releaseCanonical(),

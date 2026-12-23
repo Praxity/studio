@@ -1,3 +1,4 @@
+import { setAnswerKeepingCaret } from "@praxity/shared-blocks/early-answer";
 import type { getDistractorPresentationStrings } from "@praxity/shared-blocks/i18n/practice-host-strings";
 import { captureLearnerBlockState } from "@praxity/shared-blocks/learner-block-state";
 import { requestSelfCheckFrame } from "@praxity/shared-blocks/self-check-consumers";
@@ -134,8 +135,11 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 			const status = root.querySelector<HTMLElement>("[data-distractor-status]");
 			if (!answer || !blockId || !baseline || !container || !error || !notice || !status)
 				throw new Error("EWRITEDISTRACTORSMARKUP");
-			if (answer.getAttribute("aria-describedby") === baseline.id)
-				answer.removeAttribute("aria-describedby");
+			const described = (answer.getAttribute("aria-describedby") ?? "")
+				.split(" ")
+				.filter((id) => id !== baseline.id);
+			if (described.length) answer.setAttribute("aria-describedby", described.join(" "));
+			else answer.removeAttribute("aria-describedby");
 			const button = (label: string, action: string) => {
 				const node = doc.createElement("button");
 				node.type = "button";
@@ -218,6 +222,7 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 			let replayRefusal = false;
 			let rebindView = !error.hidden;
 			let currentView: WriteDistractorsView | undefined;
+			let joined = false;
 			let acceptUnmarkedNative = true;
 			let wantsCheck = false;
 			let retrying = false;
@@ -387,7 +392,12 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 				container.hidden = !ready;
 				const checked = mount.checkedAnswer && !mount.restoreWriteHold;
 				answer.readOnly = checked;
-				if (answer.value !== mount.value.answer) answer.value = mount.value.answer;
+				const typed = answer.value,
+					value = mount.value.answer;
+				if (typed !== value) {
+					setAnswerKeepingCaret(answer, value);
+					joined = typed.trim() !== "" && value.endsWith(`\n\n${typed}`);
+				}
 				check.setAttribute(
 					"aria-disabled",
 					String(view.loading || checked || mount.restoreWriteHold),
@@ -453,6 +463,10 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 					answer.removeAttribute("aria-invalid");
 					answer.removeAttribute("aria-describedby");
 				}
+				owner.savedAnswer(
+					root,
+					!mount.readDone ? "unavailable" : joined && value ? "joined" : "read",
+				);
 				notice.hidden =
 					ready && !view.loading && !view.notice && mount.restoreStatus !== "conflict";
 				setNoticeText(
@@ -504,6 +518,7 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 					notSaved.hidden = true;
 					recovery.replaceChildren();
 					positionNotice();
+					owner.savedAnswer(root, "read");
 				},
 				unavailable(deliberate = false) {
 					if (!projectScope()) return;
@@ -517,6 +532,7 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 					reset.hidden = resetHint.hidden = true;
 					notice.hidden = false;
 					setNoticeText(activation.selfCheckUnavailable);
+					owner.savedAnswer(root, "unavailable");
 					if (deliberate) announce(activation.selfCheckUnavailable);
 				},
 				hasNativeDraft() {
@@ -610,6 +626,7 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 			if (starting) return starting;
 			for (const control of controls) control.pending();
 			starting = loadSupport(retry)
+				.then((adapter) => owner.composed().then(() => adapter))
 				.then((adapter) => {
 					if (!activeLifetime(next) || lifetime !== next) return undefined;
 					const active = adapter.createWriteDistractorsSession(references, {

@@ -1,4 +1,5 @@
 import type { ActivityEffectTicket } from "./activity-effects";
+import { joinEarlyAnswer } from "./early-answer";
 import {
 	type DistractorOption,
 	type DistractorValue,
@@ -446,18 +447,24 @@ export function reduceWriteDistractors(
 			mount.heldEdits = [];
 			mount.writeBlocked = null;
 		} else if (decoded.state) {
-			const restored = decoded.state.value;
+			const restored = copyValue(decoded.state.value);
+			const saved = restored.answer;
 			if (mount.heldEdits.some((change) => conflicts(restored, change))) {
-				mount.restoreStatus = "conflict";
-				return finish();
+				const joined = joinEarlyAnswer(saved, mount.value.answer);
+				if (restored.hadIt !== null || joined.trim().length > MAX_ANSWER) {
+					mount.restoreStatus = "conflict";
+					return finish();
+				}
+				restored.answer = joined;
 			}
-			mount.value = copyValue(restored);
+			mount.value = restored;
 			mount.checkedAnswer = restored.hadIt !== null;
 			mount.restoreWriteHold = false;
 			mount.heldEdits = [];
 			mount.error = null;
 			mount.notSaved = false;
 			mount.writeBlocked = null;
+			if (restored.answer !== saved) save();
 		}
 		return finish();
 	}

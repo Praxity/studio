@@ -58,6 +58,14 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
 - The `runtime` host keeps unsent answers in memory and never in browser storage, so closing the page ends any chance that the next learner on a shared device sends them as their own. While the page stays open that can still happen: the host takes the learner from its sign-in, and the page can't tell when someone else signs in from another tab. Only the host can refuse such an answer. Answers still unsent when the page closes get one last attempt. Governed code: `packages/export-pipeline/template/src/hosts/runtime-answers.ts`, `sendRuntimeAnswers`.
 
+- A learner can type before the page has read their saved answer. The first read joins the two instead of choosing one: the saved answer, a blank line, then the typed text. If either is empty or both are the same, the box holds one copy. Self-check and write the wrong options share this rule. The first read counts any text in the box, because typing that began before the scripts ran carries no mark. The box is never locked while the page waits, so a script that never arrives does not stop the learner writing. Governed code: `packages/shared-blocks/src/early-answer.ts`, `joinEarlyAnswer`; `packages/shared-blocks/src/self-check-session.ts`, `initializeEntry`; `packages/shared-blocks/src/write-distractors-state.ts`, `reduceWriteDistractors`.
+
+- Write the wrong options does not join when the saved answer was already compared with the right answer, or when the joined text would pass the length limit. It keeps the stored work unchanged and shows both texts for copying. Joining would change an answer the learner has already rated. Governed code: `packages/shared-blocks/src/write-distractors-state.ts`, `reduceWriteDistractors`.
+
+- The document owner tells the learner what happened to the saved answer, beside the box, in the box's description and in the page's live region. The notice that an answer may still be loading waits one second, so a normal load shows nothing. When a deferred script, an activity script or private storage support fails, the notice says an earlier answer may be saved and new typing will not be. These strings stay in JavaScript, so page HTML does not change. Governed code: `packages/export-pipeline/template/src/self-check-document.ts`, `savedAnswer`.
+
+- The first read waits until an input method finishes its composition, because changing a box's value cancels the composition and loses its text. Governed code: `packages/export-pipeline/template/src/self-check-document.ts`, `composed`.
+
 ## Consequences
 
 Preserve these constraints when changing the named owners. A replacement needs the same output, failure handling and platform coverage.

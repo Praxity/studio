@@ -306,7 +306,7 @@ reading and draft persistence. Comparison validation, digest admission and revea
 load separately after Check, or to restore a checked result. The initial budget
 counts the loader, early document owner, island and every support file that a
 returning learner can request without a new action. The controller permits a
-22.5 KiB ceiling for this full closure in both ESM and classic output and 8 KiB
+25.25 KiB ceiling for this full closure in both ESM and classic output and 8 KiB
 for Check/restore support pending final size work. Web Crypto is a candidate for
 replacing the hash dependency, but `crypto.subtle` needs a secure context;
 plain-HTTP LMS hosts need a fallback first.
@@ -685,7 +685,8 @@ on `file://`. Private writes return `runtime-loading` and stay in memory until
 support loads; buffered writes then pass through the same storage owner. Ordinary
 and reporting-mode IDs use that provider with an empty policy while support is
 loading or failed, retaining LMS reads and writes. Failed loading returns
-`runtime-write-failed` for private IDs and keeps their memory copy. Hosts import
+`runtime-write-failed` for private IDs and keeps their memory copy; the activity
+tells the learner that an earlier answer may be saved on the device. Hosts import
 configuration validation and suspend/outbox filtering directly.
 Self-check publication remains refused until its output capability is enabled.
 
@@ -734,8 +735,11 @@ status region and an EN/FR notice that comparing with the model requires JavaScr
 Criterion labels, model answers, hints and evidence are absent from static HTML and
 generic JSON. Empty criterion targets retain source identity only. Its prepared
 controls use `data-praxity-js-control`; full and lite output share the same DOM and
-styles. Before the initial entry arrives, the native field retains its draft and
-an input marker distinguishes an explicit empty edit from untouched markup.
+styles. Before the initial entry arrives, the native field retains its draft.
+The first read of saved state joins that draft below a saved answer and announces it;
+an emptied field shows the saved answer again. On later provider changes an input
+marker distinguishes an explicit empty edit from untouched markup. After one second
+without a read, a notice says a saved answer may still be loading.
 The initial entry installs the permanent document/provider owner, session, draft
 persistence and recovery controls before requesting the eager canonical adapter.
 ESM statically imports the same classic core that file launches execute directly.
@@ -748,8 +752,9 @@ move focus only when hiding a focused Check. Typing still saves through the capt
 provider while canonical code waits. Provider replacement invalidates attachment
 before rebinding and carries the explicit draft into the successor session.
 
-The self-check initial raw ceiling is 58 KiB (owner, 2026-10-11) until a startup
-split tightens it. Its manifest closure charges the
+The self-check initial raw ceiling is 65.5 KiB (67,072 bytes) until a startup split
+tightens it. [ADR 0043](../adr/0043-export-test-bundle-budgets.md) records the
+measurements. Its manifest closure charges the
 core, ESM bridge and mandatory canonical
 adapter, including transitive dependencies. Fresh request journeys verify that
 closure for HTTP and file launches without learner input and record full-page bytes.
@@ -1173,7 +1178,7 @@ the cap to that measurement plus 1 KiB, rounded up to 256 B. These are the
 highlight-only default-navigation probes used by the budget tests. An acceptance
 course's ordinary reporting choice and public-variable control add their own
 runtime dependencies.
-The shared loader is unchanged; distractors retain their 23,040 B closure cap and
+The shared loader is unchanged; distractors have a 25,856 B closure cap and
 retrieval its separate 10 KiB ceiling. Required CSS and authored markup are
 separate from this JS cap.
 

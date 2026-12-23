@@ -1,4 +1,5 @@
 import { type ActivityEffectTicket, createActivityEffects } from "./activity-effects";
+import { joinEarlyAnswer } from "./early-answer";
 import type { LearnerStateValue } from "./learner-state";
 import {
 	createSelfCheckDraft,
@@ -261,7 +262,7 @@ export function createSelfCheckSession(
 			fail();
 		}
 	};
-	const initializeEntry = (entry: Entry) => {
+	const initializeEntry = (entry: Entry, typed = "") => {
 		if (disposed || !current() || entry.readDone) return;
 		const pass = ticket();
 		let value: LearnerStateValue | undefined,
@@ -272,7 +273,7 @@ export function createSelfCheckSession(
 			failed = true;
 		}
 		if (!pass.current()) {
-			if (!disposed && current()) effects.append(() => initializeEntry(entry));
+			if (!disposed && current()) effects.append(() => initializeEntry(entry, typed));
 			return;
 		}
 		entry.readDone = true;
@@ -288,6 +289,10 @@ export function createSelfCheckSession(
 		};
 		commit();
 		if (!failed && value !== undefined) load(entry, false);
+		const saved = readSelfCheckDraftAnswer(value) ?? "";
+		const answer = joinEarlyAnswer(saved, typed);
+		if (answer !== saved)
+			void session.dispatch({ type: "edit", blockId: entry.reference.blockId, answer });
 	};
 	const equivalent = (entry: Entry | undefined, command: SelfCheckCommand) => {
 		if (
@@ -340,11 +345,12 @@ export function createSelfCheckSession(
 		refresh() {
 			if (!disposed && current()) effects.refresh();
 		},
-		initialize() {
+		initialize(typed?: ReadonlyMap<string, string>) {
 			if (started || disposed || !current()) return;
 			started = true;
 			enqueue(() => {
-				for (const entry of entries.values()) effects.append(() => initializeEntry(entry));
+				for (const [blockId, entry] of entries)
+					effects.append(() => initializeEntry(entry, typed?.get(blockId)));
 				commit();
 			});
 		},
