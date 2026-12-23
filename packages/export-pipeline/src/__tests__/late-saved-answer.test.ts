@@ -93,7 +93,7 @@ function open(
 	const page = {
 		courseId: "course",
 		strings: {},
-		blockStatePolicy: { selfCheck: policy, writeDistractors: policy },
+		blockStatePolicy: { selfCheck: policy, writeDistractors: "device" },
 	} as unknown as CourseHostConfig;
 	const markup = {
 		selfCheck: `<div data-self-check data-self-check-id="selfCheck" data-self-check-revision="revision" data-self-check-src="check.json" lang="${lang}"><textarea id="answer" aria-describedby="help"></textarea><p id="help"></p></div>`,
@@ -345,7 +345,7 @@ describe.each(pages.map((activities) => ({ activities })))("a page with $activit
 		await settle(() => f.win.dispatchEvent(new f.win.Event("praxity:host-failed")));
 		for (const name of activities) {
 			expect(f.answer(name).readOnly).toBe(false);
-			expect(f.notice(name)).toBe(messages.en.lms);
+			expect(f.notice(name)).toBe(name === "selfCheck" ? messages.en.lms : messages.en.device);
 		}
 	});
 
@@ -561,6 +561,233 @@ describe("write the wrong options, when the script that keeps drafts is late", (
 		expect(f.storage()).toBe(f.before);
 	});
 
+	describe.each([
+		["en", "Your latest work is not saved. Keep a copy before leaving this page."],
+		[
+			"fr",
+			"Votre travail le plus récent n'est pas enregistré. Gardez-en une copie avant de quitter cette page.",
+		],
+	] as const)("and nothing was saved before (%s)", (lang, warning) => {
+		const writing = async () => {
+			const f = open(["writeDistractors"], { lang });
+			const provider = f.device();
+			await f.start();
+			await f.admit(provider);
+			await f.loads.writeDistractors.deliver();
+			const line = f.doc.querySelector("[data-distractor-save]") as HTMLElement;
+			const status = f.doc.querySelector("[data-distractor-status]") as HTMLElement;
+			const warned = () => [line.hidden ? "" : line.textContent, status.textContent];
+			await f.type("writeDistractors", "First words");
+			return { ...f, provider, line, warned };
+		};
+
+		it("says the words are not saved while that script is on its way", async () => {
+			const f = await writing();
+			await vi.advanceTimersByTimeAsync(1_000);
+			expect(f.warned()).toEqual(["", ""]);
+			await f.type("writeDistractors", "First words and more");
+			await vi.advanceTimersByTimeAsync(300);
+			expect(f.warned()).toEqual([warning, warning]);
+			await f.loads.draft.deliver();
+			await vi.advanceTimersByTimeAsync(100);
+			expect(f.line.hidden).toBe(true);
+			expect(f.answer("writeDistractors").value).toBe("First words and more");
+			expect(f.storage()).toContain("First words and more");
+		});
+
+		it("says it again for words written later in another activity", async () => {
+			const f = open(["writeDistractors"], { lang });
+			const first = f.doc.querySelector("[data-write-distractors]") as HTMLElement;
+			first.insertAdjacentHTML(
+				"afterend",
+				first.outerHTML.replaceAll("writeDistractors", "second").replaceAll("wd-", "second-"),
+			);
+			await f.start();
+			await f.admit(f.device());
+			await f.loads.writeDistractors.deliver();
+			await f.type("writeDistractors", "First words");
+			await vi.advanceTimersByTimeAsync(5_000);
+			const second = f.doc.querySelector("textarea[id^=second-]") as HTMLTextAreaElement;
+			const line = f.doc.querySelectorAll<HTMLElement>("[data-distractor-save]")[1];
+			expect(line.hidden).toBe(true);
+			second.value = "Other words";
+			await settle(() => second.dispatchEvent(new f.win.Event("input", { bubbles: true })));
+			await vi.advanceTimersByTimeAsync(1_300);
+			expect(line.hidden).toBe(false);
+			expect(line.textContent).toBe(warning);
+		});
+
+		it("says only that the script failed when it fails promptly", async () => {
+			const f = await writing();
+			await f.loads.draft.fail();
+			await vi.advanceTimersByTimeAsync(5_000);
+			expect(f.warned()).toEqual(["", ""]);
+			expect(f.notice("writeDistractors")).toBe(messages[lang].device);
+		});
+
+		it("says it again after Back while that script is still on its way", async () => {
+			const f = await writing();
+			f.win.dispatchEvent(new f.win.Event("pagehide"));
+			const event = new f.win.Event("pageshow");
+			Object.defineProperty(event, "persisted", { value: true });
+			f.win.dispatchEvent(event);
+			await f.admit(f.provider);
+			await vi.advanceTimersByTimeAsync(1_300);
+			expect(f.warned()).toEqual([warning, warning]);
+			expect(f.answer("writeDistractors").value).toBe("First words");
+		});
+
+		it("says nothing when that script arrives promptly", async () => {
+			const f = await writing();
+			await vi.advanceTimersByTimeAsync(1_000);
+			await f.loads.draft.deliver();
+			await vi.advanceTimersByTimeAsync(5_000);
+			expect(f.warned()).toEqual(["", ""]);
+		});
+
+		it("stops saying it in the status text once the words are stored", async () => {
+			const f = await writing();
+			await vi.advanceTimersByTimeAsync(1_300);
+			expect(f.warned()).toEqual([warning, warning]);
+			await f.loads.draft.deliver();
+			await vi.advanceTimersByTimeAsync(5_000);
+			expect(f.storage()).toContain("First words");
+			expect(f.warned()).toEqual(["", ""]);
+		});
+
+		it("doesn't say it to a learner who comes back to the tab after the words were stored", async () => {
+			const f = await writing();
+			const frames: Array<() => void> = [];
+			vi.stubGlobal("requestAnimationFrame", (effect: () => void) => frames.push(effect));
+			await vi.advanceTimersByTimeAsync(1_300);
+			await f.loads.draft.deliver();
+			expect(f.storage()).toContain("First words");
+			for (const frame of frames) frame();
+			expect(f.warned()).toEqual(["", ""]);
+		});
+
+		it("says it only while there are words in the box", async () => {
+			const f = await writing();
+			await f.type("writeDistractors", "");
+			await vi.advanceTimersByTimeAsync(5_000);
+			expect(f.warned()).toEqual(["", ""]);
+			await f.type("writeDistractors", "Other words");
+			await vi.advanceTimersByTimeAsync(1_300);
+			expect(f.warned()).toEqual([warning, warning]);
+			await f.type("writeDistractors", "");
+			await vi.advanceTimersByTimeAsync(100);
+			expect(f.warned()).toEqual(["", ""]);
+		});
+
+		it("still says that storage refused the words after Back", async () => {
+			const f = await writing();
+			await f.loads.draft.deliver();
+			vi.spyOn(Object.getPrototypeOf(f.win.localStorage), "setItem").mockImplementation(() => {
+				throw new f.win.DOMException("Full", "QuotaExceededError");
+			});
+			await f.type("writeDistractors", "First words and more");
+			await vi.advanceTimersByTimeAsync(100);
+			f.win.dispatchEvent(new f.win.Event("pagehide"));
+			const event = new f.win.Event("pageshow");
+			Object.defineProperty(event, "persisted", { value: true });
+			f.win.dispatchEvent(event);
+			await f.admit(f.provider);
+			await vi.advanceTimersByTimeAsync(3_000);
+			expect(f.warned()).toEqual([warning, warning]);
+		});
+
+		it("leaves a later message alone once the words are stored", async () => {
+			const f = await writing();
+			await vi.advanceTimersByTimeAsync(1_300);
+			await f.loads.draft.deliver();
+			await settle(() =>
+				f.doc.querySelector<HTMLElement>('[data-distractor-action="check"]')?.click(),
+			);
+			await f.loads.support.fail();
+			await vi.advanceTimersByTimeAsync(100);
+			const [, message] = f.warned();
+			expect(message).toBe(
+				lang === "fr"
+					? "La comparaison n'est pas disponible. Vous pouvez encore écrire et copier votre réponse."
+					: "Comparison is unavailable. You can still write and copy your answer.",
+			);
+			await f.type("writeDistractors", "First words and more");
+			await vi.advanceTimersByTimeAsync(100);
+			expect(f.warned()).toEqual(["", message]);
+		});
+
+		it("keeps saying it after the learner finishes the course", async () => {
+			const f = await writing();
+			await vi.advanceTimersByTimeAsync(1_300);
+			await f.admit(undefined as never);
+			await vi.advanceTimersByTimeAsync(5_000);
+			expect(f.answer("writeDistractors").value).toBe("First words");
+			expect(f.warned()).toEqual([warning, warning]);
+		});
+
+		it("doesn't say it at once when no script is being loaded", async () => {
+			const f = open(["writeDistractors"], { lang });
+			await f.start();
+			await f.admit(f.device());
+			await f.loads.writeDistractors.deliver();
+			await vi.advanceTimersByTimeAsync(5_000);
+			await f.type("writeDistractors", "First words");
+			await vi.advanceTimersByTimeAsync(1_000);
+			const line = f.doc.querySelector("[data-distractor-save]") as HTMLElement;
+			expect(line.hidden).toBe(true);
+			await vi.advanceTimersByTimeAsync(300);
+			expect(line.hidden).toBe(false);
+		});
+
+		it("says a refused save once when that script arrived promptly", async () => {
+			const f = await writing();
+			vi.spyOn(Object.getPrototypeOf(f.win.localStorage), "setItem").mockImplementation(() => {
+				throw new f.win.DOMException("Full", "QuotaExceededError");
+			});
+			const heard: string[] = [];
+			const status = f.doc.querySelector("[data-distractor-status]") as HTMLElement;
+			new f.win.MutationObserver(() => {
+				if (status.textContent) heard.push(status.textContent);
+			}).observe(status, { childList: true });
+			await vi.advanceTimersByTimeAsync(500);
+			await f.loads.draft.deliver();
+			await vi.advanceTimersByTimeAsync(100);
+			await f.type("writeDistractors", "First words and more");
+			await vi.advanceTimersByTimeAsync(5_000);
+			expect(f.warned()).toEqual([warning, warning]);
+			expect(heard).toEqual([warning]);
+		});
+
+		it("changes nothing after the activity is gone", async () => {
+			const f = await writing();
+			const status = f.doc.querySelector("[data-distractor-status]") as HTMLElement;
+			disposeSelfCheckDocument(f.doc);
+			await vi.advanceTimersByTimeAsync(5_000);
+			expect([f.line.hidden, status.textContent]).toEqual([true, ""]);
+		});
+
+		it.each([
+			{ stored: false, line: warning },
+			{ stored: true, line: "" },
+		])(
+			"warns about words the browser put back only when no answer is stored (stored: $stored)",
+			async ({ stored, line }) => {
+				const f = open(["writeDistractors"], { lang });
+				const provider = f.device();
+				if (stored)
+					provider.set("writeDistractors", saved.writeDistractors("Words put back") as never);
+				f.answer("writeDistractors").value = "Words put back";
+				await f.start();
+				await f.admit(provider);
+				await f.loads.writeDistractors.deliver();
+				await vi.advanceTimersByTimeAsync(5_000);
+				const shown = f.doc.querySelector("[data-distractor-save]") as HTMLElement;
+				expect(shown.hidden ? "" : shown.textContent).toBe(line);
+				expect(f.doc.querySelector("[data-distractor-status]")?.textContent).toBe(line);
+			},
+		);
+	});
+
 	it("lets the learner go on after Back when that script had failed", async () => {
 		const f = open(["selfCheck", "writeDistractors"]);
 		const provider = f.device();
@@ -719,10 +946,20 @@ describe("write the wrong options, when the script that keeps drafts is late", (
 			expect(f.first.querySelector("[data-distractor-status]")?.textContent).toBe("");
 		});
 
-		it.each(["en", "fr"] as const)(
-			"tells a learner waiting in another activity that typing will not be saved (%s)",
-			async (lang) => {
-				const f = open(["selfCheck", "writeDistractors"], { lang });
+		it.each(
+			(["en", "fr"] as const).flatMap((lang) =>
+				(
+					[
+						["selfCheck", "device"],
+						["selfCheck", "lms"],
+						["writeDistractors", "device"],
+					] as const
+				).map(([waiting, policy]) => ({ lang, waiting, policy })),
+			),
+		)(
+			"tells a learner waiting in $waiting only what is true of it when both run out of time ($policy, $lang)",
+			async ({ lang, waiting, policy }) => {
+				const f = open(["selfCheck", "writeDistractors"], { lang, policy });
 				const provider = f.device();
 				const compared = saved.writeDistractors("Sam compared this");
 				provider.set("selfCheck", saved.selfCheck("Sam wrote this") as never);
@@ -734,12 +971,66 @@ describe("write the wrong options, when the script that keeps drafts is late", (
 				await f.admit(provider);
 				await f.loads.writeDistractors.deliver();
 				await f.loads.draft.deliver();
-				f.answer("selfCheck").focus();
+				f.answer(waiting).focus();
 				await vi.advanceTimersByTimeAsync(20_100);
-				expect(f.answer("selfCheck").readOnly).toBe(false);
-				expect(f.live()).toBe(messages[lang].device);
+				expect(f.answer(waiting).readOnly).toBe(false);
+				expect(f.live()).toBe(waiting === "selfCheck" ? messages[lang][policy] : "");
 			},
 		);
+
+		it.each([
+			{ waiting: "the self-check", policy: "device", left: messages.en.device },
+			{ waiting: "the second activity", policy: "lms", left: "" },
+		] as const)(
+			"announces the notice once and leaves only what is true of $waiting, where the learner is",
+			async ({ waiting, policy, left }) => {
+				const f = open(["selfCheck", "writeDistractors"], { policy });
+				const first = f.doc.querySelector("[data-write-distractors]") as HTMLElement;
+				first.insertAdjacentHTML(
+					"afterend",
+					first.outerHTML.replaceAll("writeDistractors", "second").replaceAll("wd-", "second-"),
+				);
+				const second = f.doc.querySelector("textarea[id^=second-]") as HTMLTextAreaElement;
+				const provider = f.device();
+				const compared = saved.writeDistractors("Sam compared this");
+				const value = { ...compared, value: { ...compared.value, hadIt: true } };
+				provider.set("selfCheck", saved.selfCheck("Sam wrote this") as never);
+				provider.set("writeDistractors", value as never);
+				provider.set("second", value as never);
+				await f.start();
+				await f.admit(provider);
+				await f.loads.writeDistractors.deliver();
+				await f.loads.draft.deliver();
+				(waiting === "the self-check" ? f.answer("selfCheck") : second).focus();
+				await vi.advanceTimersByTimeAsync(1_300);
+				const region = f.doc.getElementById("praxity-live-region") as HTMLElement;
+				const announced: (string | null)[] = [];
+				new f.win.MutationObserver((records) => {
+					for (const record of records)
+						for (const node of record.addedNodes) announced.push(node.textContent);
+				}).observe(region, { childList: true });
+				await vi.advanceTimersByTimeAsync(20_000);
+				expect(announced.filter((text) => text === messages.en.device)).toHaveLength(1);
+				expect(f.live()).toBe(left);
+			},
+		);
+
+		it("doesn't say the answer could not be restored while Retry is still loading it", async () => {
+			const f = await pair();
+			await f.start();
+			await f.admit(f.store());
+			await f.loads.writeDistractors.deliver();
+			await f.loads.draft.fail();
+			await settle(() =>
+				f.first.querySelector<HTMLElement>('[data-distractor-action="retry"]')?.click(),
+			);
+			f.answer("writeDistractors").focus();
+			await f.loads.draft.deliver();
+			await vi.advanceTimersByTimeAsync(100);
+			expect(f.first.querySelector("[data-distractor-status]")?.textContent).toBe("");
+			await f.loads.support.deliver();
+			expect(f.answer("writeDistractors").value).toBe("Sam compared this");
+		});
 
 		it.each(
 			(["en", "fr"] as const).flatMap((lang) =>

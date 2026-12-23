@@ -2,7 +2,10 @@ import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
 import type { getDistractorPresentationStrings } from "@praxity/shared-blocks/i18n/practice-host-strings";
 import { comparedAnswerShown } from "@praxity/shared-blocks/i18n/self-check-host-strings";
 import { captureLearnerBlockState } from "@praxity/shared-blocks/learner-block-state";
-import { requestSelfCheckFrame } from "@praxity/shared-blocks/self-check-consumers";
+import {
+	requestSelfCheckFrame,
+	setSelfCheckTimeout,
+} from "@praxity/shared-blocks/self-check-consumers";
 import {
 	MAX_ANSWER,
 	validateDistractorAnswer,
@@ -14,6 +17,7 @@ import type {
 	WriteDistractorsReference,
 	WriteDistractorsView,
 } from "@praxity/shared-blocks/write-distractors-session";
+import { LOADING_NOTICE_MS } from "../../../template/src/answer-lock";
 import { loadBrowserModule } from "../../../template/src/island-loader";
 import type { SelfCheckLifetime } from "../../../template/src/self-check-document";
 import type * as AssetSupport from "../../../template/src/write-distractors-asset";
@@ -225,6 +229,28 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 			let rebindView = !error.hidden;
 			let currentView: WriteDistractorsView | undefined;
 			let unsaved = false;
+			let unsavedTimer: number | undefined;
+			let late = false;
+			let warned = false;
+			const warnIfLate = () => {
+				const next = late && answer.value !== "" && (unsaved || acceptRefill || warned);
+				if (next === warned) return;
+				warned = next;
+				notSaved.hidden = !next;
+				announce(next ? host.practiceNotSaved : "");
+			};
+			const warnWhenSlow = () => {
+				const captured = lifetime;
+				window.clearTimeout(unsavedTimer);
+				unsavedTimer = setSelfCheckTimeout(
+					() => {
+						late = true;
+						warnIfLate();
+					},
+					LOADING_NOTICE_MS,
+					() => !session && activeLifetime(captured),
+				);
+			};
 			let acceptRefill = true;
 			let wantsCheck = false;
 			let retrying = false;
@@ -266,6 +292,7 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 					active = session,
 					value = answer.value;
 				unsaved = !active;
+				warnIfLate();
 				void dispatch({ type: "edit-answer", blockId, answer: value }).then(() => {
 					if (
 						activeLifetime(captured) &&
@@ -352,6 +379,8 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 				acceptRefill = false;
 				const mount = view.mount;
 				if (!projectScope()) return;
+				if (warned && !mount.notSaved) announce("");
+				warned = false;
 				notSaved.hidden = !mount.notSaved;
 				if (view.announcement === "practiceNotSaved" && resultGesture === lifetime)
 					suppressedFailure = true;
@@ -487,6 +516,7 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 				);
 			};
 			const pending = (resetIntent = false) => {
+				warnWhenSlow();
 				positionNotice();
 				baseline.hidden = true;
 				const focused = doc.activeElement as HTMLElement | null;
@@ -509,6 +539,8 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 			return {
 				ready() {
 					if (!projectScope()) return;
+					window.clearTimeout(unsavedTimer);
+					late = warned = false;
 					owner.answers.open("writeDistractors", [root]);
 					answer.readOnly = false;
 					baseline.hidden = true;
@@ -527,6 +559,7 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 				unavailable(deliberate = false) {
 					if (!projectScope()) return;
 					answer.readOnly = false;
+					window.clearTimeout(unsavedTimer);
 					owner.answers.detach("writeDistractors");
 					owner.answers.unavailable(root, true);
 					positionNotice();

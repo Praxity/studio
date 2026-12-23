@@ -1,7 +1,7 @@
 import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
 import { savedAnswerStrings } from "@praxity/shared-blocks/i18n/self-check-host-strings";
 
-const LOADING_NOTICE_MS = 1_200;
+export const LOADING_NOTICE_MS = 1_200;
 const UNLOCK_MS = 20_000;
 const ROOTS = {
 	selfCheck: "[data-self-check]",
@@ -182,13 +182,12 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 			const live = region(),
 				text = line(root)?.textContent;
 			notify(root, failed ? "unavailable" : undefined);
-			if (
-				!failed &&
-				live &&
-				live.textContent === text &&
-				!doc.querySelector('[data-saved-answer="unavailable"]')
-			)
-				live.textContent = "";
+			if (failed || !live || live.textContent !== text) return;
+			const box = doc.activeElement?.closest<HTMLElement>(Object.values(ROOTS).join());
+			const next =
+				(box ? line(box) : doc.querySelector('[data-saved-answer="unavailable"]'))?.textContent ??
+				"";
+			if (next !== text) live.textContent = next;
 		},
 		dispose() {
 			for (const activity of [...locked]) open(activity);
