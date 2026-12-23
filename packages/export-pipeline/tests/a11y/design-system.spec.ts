@@ -572,9 +572,7 @@ test("forced colours Pages outline has one visible inline-start border", async (
 	]);
 });
 
-test("Pages pagination aligns with prose and stacks adjacent titles on phones", async ({
-	page,
-}) => {
+test("Pages pagination aligns with prose and keeps both labels on one line", async ({ page }) => {
 	const course = courses().find((course) => !course.deck && course.entries.length > 2);
 	if (!course) throw new Error("Missing Pages design-system export");
 	for (const width of [1280, 390]) {
@@ -616,12 +614,8 @@ test("Pages pagination aligns with prose and stacks adjacent titles on phones", 
 		});
 		expect.soft(Math.abs(geometry.previous.left - geometry.left)).toBeLessThanOrEqual(1);
 		expect.soft(Math.abs(geometry.next.right - geometry.right)).toBeLessThanOrEqual(1);
-		if (width === 1280) expect.soft(geometry.labelDifference).toBeLessThanOrEqual(1);
-		else {
-			expect.soft(geometry.next.top).toBeGreaterThanOrEqual(geometry.previous.bottom - LAYOUT_UNIT);
-			expect.soft(Math.abs(geometry.previous.right - geometry.right)).toBeLessThanOrEqual(1);
-			expect.soft(Math.abs(geometry.next.left - geometry.left)).toBeLessThanOrEqual(1);
-		}
+		expect.soft(geometry.labelDifference).toBeLessThanOrEqual(1);
+		expect.soft(geometry.previous.right).toBeLessThanOrEqual(geometry.next.left);
 	}
 });
 

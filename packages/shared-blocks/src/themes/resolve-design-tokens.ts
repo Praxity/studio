@@ -211,9 +211,33 @@ export function enforceDesignTokenContrast(
 	return corrected;
 }
 
+export function tintFromText({
+	ink,
+	paper,
+	surfaces = [],
+	current,
+}: {
+	ink: string;
+	paper: string;
+	surfaces?: string[];
+	current: { secondary: string; border: string };
+}): { secondary: string; border: string } {
+	const tint = (share: number, least: number, otherwise: string) => {
+		const color = blendWithAlpha(ink, paper, share);
+		return [paper, ...surfaces].every((surface) => contrastRatio(color, surface) >= least)
+			? color
+			: otherwise;
+	};
+	return {
+		secondary: tint(0.73, NORMAL_TEXT_RATIO, current.secondary),
+		border: tint(0.52, NON_TEXT_RATIO, current.border),
+	};
+}
+
 export function resolveDesignTokens(
 	variants: DesignVariants,
 	effectiveMode: "light" | "dark",
+	textColorIsAuthored = true,
 ): Record<string, string> {
 	const design = migrateCoursePresetDesign(asRecord(variants));
 	const id = resolveCoursePresetId(design.palette);
@@ -238,8 +262,6 @@ export function resolveDesignTokens(
 			: authored;
 	};
 	const ink = ensureContrastAll(seed("colorText"), 12, paper, surface);
-	const ink2 = ensureContrastAll(active.colorTextMuted, 7, paper, surface);
-	const line = ensureContrast(active.colorBorder, paper, 3);
 	const accent = ensureContrastAll(seed("colorAccent"), id === "clay" ? 6 : 4.5, paper, surface);
 	const onAccent = pickReadableForeground(accent, "#ffffff", "#121417");
 	const accentSoft = blendWithAlpha(accent, paper, 0.08);
@@ -254,6 +276,26 @@ export function resolveDesignTokens(
 			];
 		}),
 	);
+	const statusTints = Object.fromEntries(
+		Object.entries(statuses).map(([role, status]) => [role, blendWithAlpha(status, paper, 0.1)]),
+	);
+	const current = {
+		secondary: ensureContrastAll(active.colorTextMuted, 7, paper, surface),
+		border: ensureContrast(active.colorBorder, paper, 3),
+	};
+	const presetInk = ensureContrastAll(active.colorText, 12, paper, surface);
+	const tinted = textColorIsAuthored && ink.toLowerCase() !== presetInk.toLowerCase();
+	const ink2 = tinted
+		? tintFromText({
+				ink,
+				paper,
+				surfaces: [surface, accentSoft, ...Object.values(statusTints)],
+				current,
+			}).secondary
+		: current.secondary;
+	const line = tinted
+		? tintFromText({ ink, paper, surfaces: [surface], current }).border
+		: current.border;
 	const accentHue = hexToOklch(accent)[2];
 	const successHue = hexToOklch(statuses.success)[2];
 	const hueGap = Math.abs(accentHue - successHue);
@@ -335,7 +377,7 @@ export function resolveDesignTokens(
 	};
 	for (const role of ["success", "error", "warning"] as const) {
 		const status = statuses[role];
-		const tint = blendWithAlpha(status, paper, 0.1);
+		const tint = statusTints[role];
 		values[`--${role}-ink`] = status;
 		values[`--${role}-tint`] = tint;
 		values[`--praxity-color-${role}`] = status;

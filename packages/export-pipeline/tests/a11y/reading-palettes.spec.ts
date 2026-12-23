@@ -259,11 +259,10 @@ for (const width of [320, 1100]) {
 			await page.evaluate(() => document.documentElement.classList.add("praxity-js"));
 			const nav = page.locator(".praxity-native-page-nav-inner");
 			const position = nav.locator(".praxity-pages-position");
-			await expect(position).toHaveCSS("grid-column-start", "1");
-			await expect(position).toHaveCSS("grid-column-end", "-1");
+			await expect(position).toHaveCSS("grid-column-start", "2");
 			for (const [selector, column] of [
 				[".praxity-nav-prev", "1"],
-				[".praxity-nav-next", width === 320 ? "1" : "2"],
+				[".praxity-nav-next", "3"],
 			]) {
 				const control = nav.locator(selector);
 				if (await control.count()) {
@@ -271,7 +270,7 @@ for (const width of [320, 1100]) {
 					const controlBox = await control.boundingBox();
 					const positionBox = await position.boundingBox();
 					if (!controlBox || !positionBox) throw new Error("Pagination needs visible geometry");
-					expect(positionBox.y + positionBox.height).toBeLessThanOrEqual(controlBox.y);
+					expect(positionBox.y).toBeLessThan(controlBox.y + controlBox.height);
 					await control.focus();
 					await expect(control).toBeFocused();
 				}

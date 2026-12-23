@@ -3,7 +3,7 @@ import { enforceDesignTokenContrast } from "@praxity/shared-blocks/themes/resolv
 import { describe, expect, it } from "vitest";
 import { extractDesktopDesignFromFrontmatter } from "../desktop-design.ts";
 import type { CourseConfig } from "../html-gen.ts";
-import { generateCourseCss, generateHtmlPage } from "../html-gen.ts";
+import { generateCourseCss, generateHtmlPage, resolveCourseColorTokens } from "../html-gen.ts";
 
 const BACKGROUND = "#faf9f7";
 
@@ -304,5 +304,22 @@ describe("export text-role contrast floor", () => {
 		}
 		expect(successText).toBeDefined();
 		expect(contrastRatio(successText ?? "", background)).toBeGreaterThanOrEqual(4.5);
+	});
+});
+
+describe("secondary text and borders in exports", () => {
+	const root = (design: Record<string, unknown>) =>
+		resolveCourseColorTokens(extractDesktopDesignFromFrontmatter({ design } as never)).root;
+
+	it("keep the palette's colours when only the legacy page colour is set", () => {
+		const tokens = root({ palette: "ink", colorBackground: "#e8dcc0" });
+		expect(tokens["--ink-2"]).toBe("#414a54");
+		expect(tokens["--line"]).toBe("#78808a");
+	});
+
+	it("take a tint of the text colour the author set", () => {
+		const tokens = root({ colorBackgroundLight: "#fbf5ea", colorText: "#2b1a3d" });
+		expect(tokens["--ink-2"]).toBe("#63556c");
+		expect(tokens["--line"]).toBe("#8f8390");
 	});
 });
