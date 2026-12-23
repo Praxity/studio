@@ -3538,6 +3538,7 @@ describe("generateHtmlPages", () => {
 					src: "audio.mp3",
 					authoredIndex: 0,
 					pauseAfter: false,
+					heading: true,
 				},
 			],
 			stops: [],

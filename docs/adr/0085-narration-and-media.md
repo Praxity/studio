@@ -125,6 +125,11 @@ Narration must retain authored identity and privacy while media adapters respect
   callers that only need a search scope fall back to root, but the visual active-block marker must
   never land on root and stripe the whole page.
 
+- `NarrationBar`: After a heading's own recording, wait 0.6 seconds before the next one plays, so the
+  heading is heard apart from its text. The player adds the silence, so it applies to every recording
+  without changing any file. The Pause button stays available and cancels the wait. There is no wait
+  while the page is hidden, and hiding the page ends it, because a phone may suspend timers once audio stops.
+
 - `NarrationBar`: Keep the narration disclosure before grouped transport controls in both DOM and
   visual order. The accepted design dated 2026-08-31 puts Listen, Play, position and options in that
   order, with secondary controls disclosed inline at narrow widths and highlighting only during

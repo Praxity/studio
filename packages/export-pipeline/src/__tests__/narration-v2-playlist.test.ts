@@ -51,6 +51,12 @@ it("N1 grammar 4 playback keeps recorded order and assessment stops", () => {
 		["2.mp3", 2, true],
 		["3.mp3", 3, false],
 	]);
+	expect(playlist.items.map((item) => item.heading)).toEqual([
+		true,
+		undefined,
+		undefined,
+		undefined,
+	]);
 	const question = read.pages[0].blocks.find((block) => block.type === "assessment");
 	expect(playlist.stops).toEqual([{ after: 3, blockId: question?.id }]);
 });

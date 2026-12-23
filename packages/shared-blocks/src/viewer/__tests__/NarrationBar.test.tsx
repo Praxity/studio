@@ -1379,6 +1379,103 @@ describe("NarrationBar", () => {
 		expect(onEnded).toHaveBeenCalledOnce();
 	});
 
+	describe("silence after a heading", () => {
+		const headingItems: NarrationPlaylistItem[] = [
+			{ id: "title", src: "audio/title.mp3", heading: true },
+			{ id: "body", src: "audio/body.mp3" },
+			{ id: "more", src: "audio/more.mp3" },
+		];
+		const plays = () => vi.mocked(HTMLMediaElement.prototype.play).mock.calls.length;
+
+		async function endHeading(
+			list = headingItems,
+			controllerRef = createRef<NarrationController>(),
+		) {
+			vi.useFakeTimers();
+			render(<NarrationBar items={list} strings={strings} controllerRef={controllerRef} />);
+			fireEvent.click(screen.getByRole("button", { name: strings.listen }));
+			await act(async () => {
+				fireEvent.click(screen.getByRole("button", { name: strings.play }));
+			});
+			const audio = document.querySelector("audio") as HTMLAudioElement;
+			Object.defineProperty(audio, "ended", { configurable: true, value: true });
+			fireEvent.pause(audio);
+			fireEvent.ended(audio);
+			loadPlayerMetadata(audio);
+			return audio;
+		}
+
+		afterEach(() => {
+			vi.useRealTimers();
+			vi.restoreAllMocks();
+		});
+
+		it("waits 0.6 seconds, with Pause still offered, then plays the next clip", async () => {
+			const audio = await endHeading();
+			expect(audio).toHaveAttribute("src", "audio/body.mp3");
+			expect(screen.getByRole("button", { name: strings.pause })).toBeInTheDocument();
+			await act(() => vi.advanceTimersByTimeAsync(590));
+			expect(plays()).toBe(1);
+			await act(() => vi.advanceTimersByTimeAsync(20));
+			expect(plays()).toBe(2);
+		});
+
+		it("doesn't start the next clip when the learner pauses during the silence", async () => {
+			await endHeading();
+			fireEvent.click(screen.getByRole("button", { name: strings.pause }));
+			await act(() => vi.advanceTimersByTimeAsync(1000));
+			expect(plays()).toBe(1);
+			expect(screen.getByRole("button", { name: strings.play })).toBeInTheDocument();
+		});
+
+		it("plays another passage at once when the learner chooses it during the silence", async () => {
+			const controllerRef = createRef<NarrationController>();
+			const audio = await endHeading(headingItems, controllerRef);
+			act(() => {
+				controllerRef.current?.selectSegment(2);
+			});
+			expect(audio).toHaveAttribute("src", "audio/more.mp3");
+			await act(async () => loadPlayerMetadata(audio));
+			expect(plays()).toBe(2);
+			await act(() => vi.advanceTimersByTimeAsync(1000));
+			expect(plays()).toBe(2);
+		});
+
+		it("plays at once from a sentence chosen in the next clip during the silence", async () => {
+			const controllerRef = createRef<NarrationController>();
+			const audio = await endHeading(headingItems, controllerRef);
+			await act(async () => {
+				controllerRef.current?.selectSegment(1);
+			});
+			expect(plays()).toBe(2);
+			expect(audio).toHaveAttribute("src", "audio/body.mp3");
+			await act(() => vi.advanceTimersByTimeAsync(1000));
+			expect(plays()).toBe(2);
+		});
+
+		it("ends the silence when the page is hidden during it", async () => {
+			await endHeading();
+			vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+			await act(async () => {
+				document.dispatchEvent(new Event("visibilitychange"));
+			});
+			expect(plays()).toBe(2);
+			await act(() => vi.advanceTimersByTimeAsync(1000));
+			expect(plays()).toBe(2);
+		});
+
+		it("adds no silence after other clips", async () => {
+			await endHeading(headingItems.map((item) => ({ ...item, heading: undefined })));
+			expect(plays()).toBe(2);
+		});
+
+		it("adds no silence while the page is hidden", async () => {
+			vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+			await endHeading();
+			expect(plays()).toBe(2);
+		});
+	});
+
 	it("keeps the verified total stable when playback metadata arrives later", async () => {
 		const probes = mockAudioProbes();
 		render(<NarrationBar items={recordedItems} strings={strings} />);
