@@ -696,6 +696,35 @@ describe("write the wrong options, when the script that keeps drafts is late", (
 			expect(f.warned()).toEqual([warning, warning]);
 		});
 
+		it("leaves a later message alone once the words are stored", async () => {
+			const f = await writing();
+			await vi.advanceTimersByTimeAsync(1_300);
+			await f.loads.draft.deliver();
+			await settle(() =>
+				f.doc.querySelector<HTMLElement>('[data-distractor-action="check"]')?.click(),
+			);
+			await f.loads.support.fail();
+			await vi.advanceTimersByTimeAsync(100);
+			const [, message] = f.warned();
+			expect(message).toBe(
+				lang === "fr"
+					? "La comparaison n'est pas disponible. Vous pouvez encore écrire et copier votre réponse."
+					: "Comparison is unavailable. You can still write and copy your answer.",
+			);
+			await f.type("writeDistractors", "First words and more");
+			await vi.advanceTimersByTimeAsync(100);
+			expect(f.warned()).toEqual(["", message]);
+		});
+
+		it("keeps saying it after the learner finishes the course", async () => {
+			const f = await writing();
+			await vi.advanceTimersByTimeAsync(1_300);
+			await f.admit(undefined as never);
+			await vi.advanceTimersByTimeAsync(5_000);
+			expect(f.answer("writeDistractors").value).toBe("First words");
+			expect(f.warned()).toEqual([warning, warning]);
+		});
+
 		it("doesn't say it at once when no script is being loaded", async () => {
 			const f = open(["writeDistractors"], { lang });
 			await f.start();

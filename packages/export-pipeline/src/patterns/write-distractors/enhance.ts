@@ -233,7 +233,7 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 			let late = false;
 			let warned = false;
 			const warnIfLate = () => {
-				const next = late && answer.value !== "" && (unsaved || acceptRefill);
+				const next = late && answer.value !== "" && (unsaved || acceptRefill || warned);
 				if (next === warned) return;
 				warned = next;
 				notSaved.hidden = !next;
