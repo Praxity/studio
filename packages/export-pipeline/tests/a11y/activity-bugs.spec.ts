@@ -142,7 +142,7 @@ test("tables center 44px answer targets at 600px, and stack below it or with too
 				block.style.width = "600px";
 				while (row.children.length < columns) row.append(document.createElement("th"));
 			},
-			type === "categorize" ? 5 : 7,
+			type === "categorize" ? 5 : 6,
 		);
 		await expect(table.locator("thead")).toHaveCSS("position", "absolute");
 		await table.evaluate((node) => {
