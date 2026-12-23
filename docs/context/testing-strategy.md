@@ -290,6 +290,29 @@ case-insensitive folder names. Linux CI skips those cases or runs them with Linu
 paths. Add any new test file with macOS-only cases to that step. A change that
 breaks the proof shows up within a day.
 
+`nightly-alert.yml` reports the nightly CI run on main. If the run fails, times
+out or is cancelled, the workflow opens an issue labelled `nightly-failure`,
+names the jobs that did not pass, links the run and assigns `aharlap`, the
+maintainer. While that issue is open, later failures add a comment. The next
+nightly run that passes, or a rerun of the failed jobs that passes, closes it.
+Pull request, candidate and manual CI runs never start an alert.
+
+The maintainer opens the run, reads the failed jobs, then fixes the cause or
+reruns the failed jobs.
+
+The alert is a separate `workflow_run` workflow because a last job in `ci.yml`
+belongs to the run it would report on. That job can't see the run's final result
+and may never start when the run is cancelled or its jobs get no runner. It would
+also put `issues: write` in a workflow that runs pull request code. The alert
+checks out no code. It can't report a night when GitHub creates no CI run.
+
+To test it, name a finished scheduled or manual CI run. The alert then treats
+that run as the nightly one and opens, updates or closes the real issue:
+
+```bash
+gh workflow run nightly-alert.yml --ref main -f run_id=<CI run ID>
+```
+
 ## Vitest workspace
 
 `pnpm test` runs the projects declared in `vitest.workspace.ts`:
