@@ -237,7 +237,7 @@ The durable file journal's affected gate includes `studio-server`, alongside
 transaction, OS lock, identity, course IO, preview, export and inspection suites.
 Filesystem fault injection targets authored destinations or journal operations;
 stage names and plan entry positions are private implementation details.
-`cli-permission.test.ts` bundles the actual CLI and lesson writer, then exports,
+`cli-permission.test.ts` bundles the actual CLI and a lesson save fixture, then exports,
 saves and inspects under the portable proof's Node permission flags. It runs in
 the existing Linux Vitest shards without building the browser editor or CLI archive.
 

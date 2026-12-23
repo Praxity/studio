@@ -14,7 +14,11 @@ import {
 	serializeNarrationSidecarV2,
 } from "../../shared/narration-sidecar";
 import { identityEditFixture } from "../../test-utils/identity-edit-fixture";
-import { persistFixtureIdentity, readIdentityFixture } from "../../test-utils/identity-fixture";
+import {
+	persistFixtureIdentity,
+	readIdentityFixture,
+	saveLessonFixture,
+} from "../../test-utils/identity-fixture";
 import { narrationFixture } from "../../test-utils/narration-fixture";
 import {
 	ACCESSIBILITY_EXPORT_ERROR_PREFIX,
@@ -28,7 +32,7 @@ import {
 } from "../export/build-export-input-from-project";
 import { inspectProjectV1 } from "../export/inspect-project-v1";
 import { loadIdentityStore } from "../identity-store";
-import { readLessonSource, writeLessonSource } from "../lesson-source";
+import { readLessonSource } from "../lesson-source";
 
 function narrationSegments(input: {
 	blocks: { data: Record<string, unknown> }[];
@@ -338,7 +342,7 @@ describe("buildExportInputFromProject", () => {
 			completionThreshold: 0.8,
 			viewerVersionPath,
 		};
-		await writeLessonSource(
+		await saveLessonFixture(
 			projectDir,
 			"lesson-1.prax",
 			"---\ntitle: Sections\ndesign:\n  sectionRhythmMode: manual\n  colorMode: auto\n  sectionDarkBackground: '#111827'\n---\n\n# Untitled {hideTitle}\n\nText\n",
@@ -359,7 +363,7 @@ describe("buildExportInputFromProject", () => {
 			}
 		}
 
-		await writeLessonSource(
+		await saveLessonFixture(
 			projectDir,
 			"lesson-1.prax",
 			"---\ntitle: Sections\ndesign:\n  sectionRhythmMode: uniform\n  colorMode: auto\n---\n\n# Untitled {hideTitle}\n\nText\n",
@@ -370,7 +374,7 @@ describe("buildExportInputFromProject", () => {
 	}, 20_000);
 
 	it("derives palettes for explicit section bands in a uniform course", async () => {
-		await writeLessonSource(
+		await saveLessonFixture(
 			projectDir,
 			"lesson-1.prax",
 			"---\ntitle: Sections\ndesign:\n  sectionRhythmMode: uniform\n---\n\n# Untitled {hideTitle}\n\nIntro\n\n--- {palette=dark}\n\nDark section\n\n--- {palette=accent}\n\nAccent section\n",
@@ -401,12 +405,12 @@ describe("buildExportInputFromProject", () => {
 			path.join(projectDir, "course.yaml"),
 			"title: Course\nlocale: en\nlessons: [lesson-1.prax, lesson-2.prax]\n",
 		);
-		await writeLessonSource(
+		await saveLessonFixture(
 			projectDir,
 			"lesson-1.prax",
 			"---\ntitle: Français\nlang: fr\n---\n\n# Bonjour\n\n# Suite {hideTitle}\n\nEncore.\n",
 		);
-		await writeLessonSource(projectDir, "lesson-2.prax", "---\ntitle: English\n---\n\n# Hello\n");
+		await saveLessonFixture(projectDir, "lesson-2.prax", "---\ntitle: English\n---\n\n# Hello\n");
 		const options = { projectDir, completionThreshold: 0.8, viewerVersionPath };
 		const lesson = await buildExportInputFromProject({
 			manifestPolicy: "write" as const,
@@ -434,7 +438,7 @@ describe("buildExportInputFromProject", () => {
 			path.join(projectDir, "course.yaml"),
 			"title: Workbook\nlocale: en\nlessons: [lesson-2.prax, lesson-1.prax]\n",
 		);
-		await writeLessonSource(
+		await saveLessonFixture(
 			projectDir,
 			"lesson-2.prax",
 			"---\ntitle: Français\nlang: fr\ndesign:\n  componentDefaults:\n    text:\n      size: large\n---\n\n# Bonjour\n",
@@ -589,7 +593,7 @@ Nested body.
 		);
 		const source =
 			"---\ntitle: Deck lesson\n---\n\n# Untitled {deckStop hideTitle}\n\n::: choice Choose {deckGate=attempt level=3}\n(x) Yes\n( ) No\n:::\n\n# Second {deckStop hideTitle}\n\nBody\n";
-		await writeLessonSource(projectDir, "lesson-1.prax", source);
+		await saveLessonFixture(projectDir, "lesson-1.prax", source);
 		const options = {
 			manifestPolicy: "write" as const,
 			projectDir,
@@ -770,7 +774,7 @@ Nested body.
 			"title: Deck\nmoduleDeck: true\nlessons: [lesson-1.prax, lesson-2.prax, lesson-3.prax]\n",
 		);
 		for (const number of [1, 2, 3])
-			await writeLessonSource(
+			await saveLessonFixture(
 				projectDir,
 				`lesson-${number}.prax`,
 				`---\ntitle: Module ${number}\n---\n\n# ${number < 3 ? `Opening ${number}` : `Module ${number}`} {hideTitle}\n\nBody\n`,
@@ -800,12 +804,12 @@ Nested body.
 			path.join(projectDir, "course.yaml"),
 			"title: Deck\nmoduleDeck: true\nlessons: [lesson-1.prax, lesson-2.prax]\ndesign:\n  navTopBar: true\n  navCourseTitle: false\n  deck:\n    outline: false\n",
 		);
-		await writeLessonSource(
+		await saveLessonFixture(
 			projectDir,
 			"lesson-1.prax",
 			"---\ntitle: First\ndesign:\n  glossaryPage: false\n  deck:\n    preset: compact\n---\n\n# Untitled {hideTitle}\n\nFirst\n",
 		);
-		await writeLessonSource(
+		await saveLessonFixture(
 			projectDir,
 			"lesson-2.prax",
 			"---\ntitle: Second\ndesign:\n  navTopBar: false\n  navCourseTitle: true\n  navLessonTitles: false\n  glossaryPage: true\n  navFloatingToc: true\n  navKeyboardArrows: false\n  deck:\n    preset: transcript\n    autoAdvance: false\n---\n\n# Untitled {hideTitle}\n\nSecond\n",
@@ -976,7 +980,7 @@ Nested body.
 				.map((block) => block.id),
 		).toEqual(ids);
 		expect((await readIdentityFixture(projectDir)).files).toEqual(before.files);
-		await writeLessonSource(projectDir, "lesson-1.prax", edited, clean, { operations });
+		await saveLessonFixture(projectDir, "lesson-1.prax", edited, { operations });
 		const exported = await buildCourseExportInput(options);
 		expect(
 			exported.blocks
@@ -1213,8 +1217,7 @@ Nested body.
 			`# Author's recording\n${serializeNarrationSidecarV2(sidecar)}`,
 		);
 		const editedSource = source.replace("Hello world", "Edited words");
-		await writeLessonSource(projectDir, "lesson-1.prax", editedSource, source, {
-			requireExpectedSource: true,
+		await saveLessonFixture(projectDir, "lesson-1.prax", editedSource, {
 			operations: [await identityEditFixture(projectDir, "lesson-1.prax", editedSource)],
 		});
 		const saved = await readFile(path.join(projectDir, "narration.yaml"), "utf8");

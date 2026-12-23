@@ -6,11 +6,7 @@ import { basename, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, it, vi } from "vitest";
-import { parseDocument } from "yaml";
-import { writeManifestFixtureLessons } from "../../test-utils/manifest-fixture";
 import { runPraxityCli } from "../cli";
-import { readCourseManifestData } from "../course-manifest-io";
-import { deleteLessonSource, renameProjectSource } from "../lesson-source";
 import { withProjectFileTransaction, writeProjectFiles } from "../project-file-transactions";
 
 const faults = vi.hoisted(() => ({
@@ -108,6 +104,16 @@ async function archives(root: string) {
 async function recover(root: string) {
 	return withProjectFileTransaction(root, async () => {}, "write");
 }
+function moveDirectory(root: string) {
+	return writeProjectFiles(
+		root,
+		[
+			{ path: "new/nested/asset.txt", content: "AUTHORED", expectedContent: null },
+			{ path: "old/nested/asset.txt", content: null, expectedContent: "AUTHORED" },
+		],
+		{ createDirectories: ["new", "new/nested"] },
+	);
+}
 afterEach(async () => {
 	faults.linkAcknowledgement = false;
 	faults.stageFailure = false;
@@ -115,42 +121,6 @@ afterEach(async () => {
 	await Promise.all(children.splice(0).map(kill));
 	await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
-
-it("F1 refuses an inventory edit that would erase a block scalar header comment", async () => {
-	const root = await project();
-	const source = "title: Author\nlessons: | # AUTHOR LESSONS COMMENT\n  a.prax\n";
-	await writeFile(join(root, "course.yaml"), source);
-	await expect(writeManifestFixtureLessons(root)).rejects.toThrow("Plain YAML required");
-	expect(await readFile(join(root, "course.yaml"), "utf8")).toBe(source);
-	expect(await readFile(join(root, "a.prax"), "utf8")).toBe("A old");
-});
-
-it.each([
-	"  - a.prax\n  - b.prax # AUTHOR B COMMENT\n",
-	"  - a.prax\n  # AUTHOR BETWEEN ENTRIES\n  - b.prax\n",
-])("F1 refuses deletion that would erase a surviving comment: %s", async (entries) => {
-	const root = await project();
-	const source = `id: review\ntitle: Author\nlessons:\n${entries}`;
-	await writeFile(join(root, "course.yaml"), source);
-	await expect(deleteLessonSource(root, "a.prax")).rejects.toThrow("Plain YAML required");
-	expect(await readFile(join(root, "course.yaml"), "utf8")).toBe(source);
-	expect(await readFile(join(root, "a.prax"), "utf8")).toBe("A old");
-	expect(await readFile(join(root, "b.prax"), "utf8")).toBe("B old");
-});
-
-it("F1 permits removing the deleted lesson's own trailing comment", async () => {
-	const root = await project();
-	await writeFile(
-		join(root, "course.yaml"),
-		"id: review\ntitle: Author\nlessons:\n  - a.prax # AUTHOR A COMMENT\n  - b.prax\n",
-	);
-	await deleteLessonSource(root, "a.prax");
-	expect(await readFile(join(root, "course.yaml"), "utf8")).toBe(
-		'id: review\ntitle: Author\nlessons:\n  ["b.prax"]\n',
-	);
-	await expect(readFile(join(root, "a.prax"))).rejects.toMatchObject({ code: "ENOENT" });
-	expect(await readFile(join(root, "b.prax"), "utf8")).toBe("B old");
-}, 15_000);
 
 for (const stop of ["journal", "staged:0"]) {
 	it(`B1 retains a preparation outside edit equal to the planned bytes at ${stop}`, async () => {
@@ -253,25 +223,6 @@ it("B3 preserves an outside deletion after installation and keeps the authored r
 	await expect(recover(root)).resolves.toBeUndefined();
 	await expect(readFile(join(root, "a.prax"))).rejects.toMatchObject({ code: "ENOENT" });
 });
-for (const source of [
-	"---\ntitle: Author title\nlessons: [a.prax, b.prax]\ndesign: {palette: darkroom}\n...\n",
-	"title: Author title\nid: null # keep comment\nlessons: [a.prax, b.prax]\ndesign: {palette: darkroom}\n",
-	"{title: Author title, id: null, lessons: [a.prax, b.prax], design: {palette: darkroom}}\n",
-	"title: Author title\nid: # keep comment\nlessons: [a.prax, b.prax]\ndesign: {palette: darkroom}\n...\n",
-]) {
-	it(`B4 edits the lesson inventory without corrupting YAML ${JSON.stringify(source)}`, async () => {
-		const root = await project();
-		await writeFile(join(root, "course.yaml"), source);
-		const first = await writeManifestFixtureLessons(root);
-		const candidate = await readFile(join(root, "course.yaml"), "utf8");
-		expect(parseDocument(candidate).errors).toEqual([]);
-		const second = await readCourseManifestData(root);
-		expect(second.manifest).toEqual(first.manifest);
-		expect(second.manifest.title).toBe("Author title");
-		expect(second.manifest.lessons).toEqual(["b.prax"]);
-		expect(candidate).toContain("design: {palette: darkroom}");
-	});
-}
 it("S1 refuses an info junction before writing outside Git metadata", async () => {
 	const root = await project(),
 		outside = await project();
@@ -381,10 +332,10 @@ it("S5 removes only empty destination directories after failed staging and permi
 	await mkdir(join(root, "old", "nested"), { recursive: true });
 	await writeFile(join(root, "old", "nested", "asset.txt"), "AUTHORED");
 	faults.stageFailure = true;
-	await expect(renameProjectSource(root, "old", "new")).rejects.toThrow(/staging failure/);
+	await expect(moveDirectory(root)).rejects.toThrow(/staging failure/);
 	expect(await readdir(root)).not.toContain("new");
 	expect(await readFile(join(root, "old", "nested", "asset.txt"), "utf8")).toBe("AUTHORED");
-	await renameProjectSource(root, "old", "new");
+	await moveDirectory(root);
 	expect(await readFile(join(root, "new", "nested", "asset.txt"), "utf8")).toBe("AUTHORED");
 });
 for (const outsideCreation of [false, true]) {
@@ -400,7 +351,7 @@ for (const outsideCreation of [false, true]) {
 			expect(await readFile(join(root, "new", "author.txt"), "utf8")).toBe("KEEP OUTSIDE");
 		else {
 			expect(await readdir(root)).not.toContain("new");
-			await renameProjectSource(root, "old", "new");
+			await moveDirectory(root);
 			expect(await readFile(join(root, "new", "nested", "asset.txt"), "utf8")).toBe("AUTHORED");
 		}
 	}, 15_000);

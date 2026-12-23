@@ -7,8 +7,8 @@ import AdmZip from "adm-zip";
 import { applyEdits } from "../../../../packages/grammar/src/source-edit.ts";
 import { applyOperation } from "../../../../packages/operations/src/index.ts";
 import { exportProject } from "../../src/main/export/export-project";
-import { writeLessonSource } from "../../src/main/lesson-source";
 import { serializeNarrationSidecarV2 } from "../../src/shared/narration-sidecar";
+import { saveLessonFixture } from "../../src/test-utils/identity-fixture";
 import { narrationFixture } from "../../src/test-utils/narration-fixture";
 
 for (const mode of ["pages", "deck"] as const) {
@@ -80,13 +80,9 @@ for (const mode of ["pages", "deck"] as const) {
 				{ identity: fixture.read.identity.identity, allocateId: randomUUID, digest },
 			);
 			if (!inserted.ok) throw new Error(`Fixture insertion refused: ${inserted.code}`);
-			await writeLessonSource(
-				root,
-				"lesson.prax",
-				applyEdits(source, inserted.files[0].edits),
-				source,
-				{ operations: inserted.evidence },
-			);
+			await saveLessonFixture(root, "lesson.prax", applyEdits(source, inserted.files[0].edits), {
+				operations: inserted.evidence,
+			});
 
 			const result = await exportProject({
 				manifestPolicy: "write" as const,
