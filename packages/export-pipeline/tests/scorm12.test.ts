@@ -278,16 +278,12 @@ describe("Scorm12Runtime", () => {
 			);
 		});
 
-		it("keeps the complete 255-character choice response in the API and history", () => {
+		it("keeps the complete 255-character choice response in the API", () => {
 			const response = `${"x".repeat(126)}[,]${"y".repeat(126)}`;
 			runtime.trackInteraction("poll", response, undefined, undefined, {
 				assessmentType: "choice",
 			});
 			expect(api.LMSSetValue).toHaveBeenCalledWith("cmi.interactions.0.student_response", response);
-			const state = api.LMSSetValue.mock.calls.find(
-				(call: string[]) => call[0] === "cmi.suspend_data",
-			);
-			expect(JSON.parse(state?.[1]).interactions[0].response).toBe(response);
 		});
 
 		it("refuses an oversized choice response before recording a different selection", () => {

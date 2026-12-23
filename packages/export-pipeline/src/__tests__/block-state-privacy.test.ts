@@ -830,7 +830,10 @@ describe.each(["choice", "write-distractors"] as const)(
 							expect(events).toHaveLength(1);
 							expect(events[0]).toContain("ordinary-answer");
 							expect(runtime.getInteractions()).toMatchObject([
-								{ id: "public-choice", response: "ordinary-answer" },
+								{
+									id: "public-choice",
+									response: format === "scorm12" ? "" : "ordinary-answer",
+								},
 							]);
 							expect(JSON.stringify(runtime.getInteractions())).not.toContain("PRIVATE-");
 							if (format !== "standalone")
@@ -1366,7 +1369,10 @@ for (const format of Object.keys(highlightHostFormats) as CourseHostFormat[]) {
 							}),
 						);
 						expect(runtime.getInteractions()).toContainEqual(
-							expect.objectContaining({ id: "public-choice", response: "ordinary-answer" }),
+							expect.objectContaining({
+								id: "public-choice",
+								response: format === "scorm12" ? "" : "ordinary-answer",
+							}),
 						);
 						expect(runtime.getSuspendData()).toContain('"publicFlag":true');
 						expect(stateCalls).toEqual([expect.stringContaining("public-choice")]);

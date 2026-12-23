@@ -110,7 +110,7 @@ it("reloads the exact lone-surrogate text draft after a choice and its row", () 
 			).get("choice"),
 		).toEqual(choice);
 		expect(loaded.getInteractions()).toMatchObject([
-			{ id: "choice", response: "a", attemptsUsed: 1 },
+			{ id: "choice", correct: true, attemptsUsed: 1 },
 		]);
 	} finally {
 		dom.window.close();

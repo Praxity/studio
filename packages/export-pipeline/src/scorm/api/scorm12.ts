@@ -243,7 +243,7 @@ export class Scorm12Runtime implements SCORMRuntime {
 		if (!isRating)
 			data.interactions = recordInteraction(data.interactions, {
 				id,
-				response: options?.assessmentType === "choice" ? response : "",
+				response: "",
 				correct,
 				score,
 				...assessmentEvidenceMetadata(options),

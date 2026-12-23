@@ -96,7 +96,7 @@ export const requiredChoice = (id: string) => ({
 	block: question(id, { type: "choice", options: [] }),
 	answer: [uuid(`${id} right`)],
 });
-export type Question = { block: PraxityBlock; answer: LearnerStateValue };
+export type Question = { block: PraxityBlock; answer: LearnerStateValue; label?: string };
 export const numbered = (count: number, make: (id: string) => Question) =>
 	Array.from({ length: count }, (_, index) => make(uuid(`question ${index}`)));
 
@@ -196,7 +196,7 @@ export function launch(
 				respond({ blockId, responseText: answer, assessmentType: "textResponse", ...oneTry });
 				return provider.getSaveResult?.(blockId)?.status !== "not-saved";
 			},
-			submit({ block, answer }: Question) {
+			submit({ block, answer, label = "isolate-the-right-valve" }: Question) {
 				const { id } = block;
 				const { assessmentType } = block.data;
 				const contentSignature = (config as Partial<ChoiceStateFacts>).choiceStateSignatures?.[id];
@@ -215,7 +215,7 @@ export function launch(
 				} as LearnerStateValue;
 				const detail = {
 					blockId: id,
-					responseText: contentSignature ? "isolate-the-right-valve" : JSON.stringify(answer),
+					responseText: contentSignature ? label : JSON.stringify(answer),
 					assessmentType,
 					contentSignature,
 					correct: true,

@@ -300,7 +300,7 @@ async function assertBufferedPrivateHost(
 				expect(suspend.interactions).toEqual([
 					expect.objectContaining({
 						id: "ordinary-after-failure",
-						response: "PUBLIC REPORT",
+						response: "",
 						correct: true,
 					}),
 				]);

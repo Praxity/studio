@@ -928,15 +928,16 @@ or leave the PDF incomplete because of a compiler or asset error.
 
 A SCORM 1.2 export also returns `scorm12Storage` with `atRisk`, `estimatedLength`
 and `limit`. SCORM 1.2 gives a course 4,096 characters to save learner progress.
-The estimate counts every page ID, an answer of about 100 words for each open-text
-question, one short answer for each other question and saved choice state, plus room
-for other block state. Matching, ordering and sorting answers can take more than the
-estimate allows, so a course with many of them can run out without a warning. It uses the runtime's lossless compression when the course has
-a choice question and reserves that room before choosing the encoding. Mixed courses
-retain the uncompressed warning budget for reportable self-checks and other question types.
-When `atRisk` is `true`, the CLI prints a warning to stderr and still
-exits with status 0. Learners in such a course may stop saving progress partway
-through, so export SCORM 2004 when the LMS supports it. Written answers leave room for
+Progress is saved as plain text while it fits and losslessly compressed after that.
+The estimate measures a learner who completes the whole course: every page, an answer
+of about 100 words for each open-text question, a full-length answer for each reported
+self-check, the real answers of matching and sorting questions, saved choices, 120
+characters for each other question, and room for other saved state. `estimatedLength`
+is the compressed size when plain text would not fit.
+When `atRisk` is `true`, `largest` names what takes the most room, with its `count`:
+`pages`, `writtenAnswers`, `selfChecks` or `questions`. The CLI prints the same as a
+warning to stderr and still exits with status 0. Learners in such a course may find that
+long answers stop saving, so export SCORM 2004 when the LMS supports it. Written answers leave room for
 pages not yet visited and required results, so one can be refused before the 4,096
 characters are used. A course with many pages or required questions may have no room
 for written answers. Every question type shows a localized not-saved notice when its

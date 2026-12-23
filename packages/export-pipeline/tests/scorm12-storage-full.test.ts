@@ -286,3 +286,23 @@ it.each([
 	expect(values["cmi.core.lesson_status"]).toBe("completed");
 	expect(open(ids[0]).provider.get(uuid("open"))).toEqual(written(answer, true));
 });
+
+it("records every page and choice when the options are long sentences", () => {
+	const ids = pageIds(60);
+	const questions = numbered(8, requiredChoice).map((question, index) => ({
+		...question,
+		label: noise.slice(index * 250, (index + 1) * 250),
+	}));
+	const facts = choiceFacts(questions.map(({ block }) => block.id));
+	const { open, values } = launch(ids, requiring(questions, facts));
+	const first = open(ids[0]);
+	expect(first.submitText(uuid("open"), first.type(uuid("open")))).toBe(true);
+	for (const [index, id] of ids.entries()) {
+		const page = open(id);
+		if (questions[index]) page.submit(questions[index]);
+		page.leave();
+	}
+	expect(rows(values)).toHaveLength(9);
+	expect(values["cmi.interactions.1.student_response"]).toBe(questions[0].label);
+	expect(values["cmi.core.lesson_status"]).toBe("completed");
+});

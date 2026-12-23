@@ -136,7 +136,7 @@ it("refuses an LMS write at exactly 4096 without losing prior draft or row and r
 		const candidate = {
 			visitedPages: [],
 			interactions: [
-				{ id: "q", response: "Stop", correct: true, score: 100, timestamp: 1800000000000 },
+				{ id: "q", response: "", correct: true, score: 100, timestamp: 1800000000000 },
 			],
 			custom: JSON.stringify({ blockState: { q: saved }, padding: "" }),
 		};
