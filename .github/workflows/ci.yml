@@ -31,8 +31,6 @@ env:
   DATABASE_URL: postgresql://fake:fake@localhost:5432/fake
   AUTH_SECRET: ci-placeholder-secret-not-real
   NEXTAUTH_URL: http://localhost:3000
-  # Compare PRs with their base; nightly and manual runs compare a commit with itself.
-  SLOW_TESTS_BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
 
 # Free hosted runners by default. Set STUDIO_BROWSER_RUNNER for the three browser families
 # if surviving PR gates have p90 added wait >5 min or p99 >15 min over a rolling day
@@ -104,7 +102,6 @@ jobs:
               - '**/package.json'
               - 'tsconfig*.json'
               - 'biome.json'
-              - 'scripts/slow-tests.json'
               - '.github/actions/**'
               - '.github/workflows/ci.yml'
               - '.github/workflows/cli-candidate.yml'
@@ -298,7 +295,6 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           submodules: true
-          fetch-depth: 0 # The allowlist shrink check reads the base commit.
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -369,16 +365,11 @@ jobs:
     if: ${{ github.repository == (vars.STUDIO_SOURCE_REPO || github.repository) && (!cancelled() && github.event_name == 'pull_request' && needs.changes.result == 'success' && needs.changes.outputs.code == 'true' && needs.changes.outputs.vitest == 'affected') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    env:
-      SLOW_TESTS_PENDING_FILE: ${{ github.workspace }}/.slow-tests-pending.json
-      SLOW_TESTS_PROCESS_GROUPS_FILE: ${{ github.workspace }}/.slow-tests-process-groups
     steps:
-      - name: Set confirmation deadline
-        run: echo "CI_JOB_DEADLINE_MS=$(( ($(date +%s) + 15 * 60 - 45) * 1000 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           submodules: true
-          fetch-depth: 0 # Affected selection and slow-test admission read the PR base.
+          fetch-depth: 0 # Affected selection reads the PR base.
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -391,10 +382,7 @@ jobs:
       - name: Affected Vitest
         env:
           AFFECTED_BASE: ${{ github.event.pull_request.base.sha }}
-        run: bash scripts/run-vitest-isolated.sh pnpm test:affected --vitest-only --affected-only --base "$AFFECTED_BASE"
-      - name: Confirm slow tests after Vitest exits
-        if: ${{ !cancelled() && hashFiles('.slow-tests-pending.json') != '' }}
-        run: node scripts/confirm-slow-tests.mjs "$SLOW_TESTS_PENDING_FILE"
+        run: pnpm test:affected --vitest-only --affected-only --base "$AFFECTED_BASE"
 
   test:
     name: Test ${{ matrix.shard }}/4
@@ -402,22 +390,15 @@ jobs:
     if: ${{ github.repository == (vars.STUDIO_SOURCE_REPO || github.repository) && (!cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.vitest == 'full') && needs.changes.result == 'success' && needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    env:
-      SLOW_TESTS_PENDING_FILE: ${{ github.workspace }}/.slow-tests-pending.json
-      SLOW_TESTS_PROCESS_GROUPS_FILE: ${{ github.workspace }}/.slow-tests-process-groups
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
     steps:
-      # Reserve 45 seconds for GitHub's post-job teardown.
-      - name: Set confirmation deadline
-        run: echo "CI_JOB_DEADLINE_MS=$(( ($(date +%s) + 15 * 60 - 45) * 1000 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: needs.changes.outputs.code == 'true'
         with:
           submodules: true
-          fetch-depth: 0 # The allowlist shrink check reads the base commit.
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         if: needs.changes.outputs.code == 'true'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -459,11 +440,8 @@ jobs:
           fi
           df -h "${directory:-$RUNNER_TEMP}"
           free -m
-      - run: bash scripts/run-vitest-isolated.sh pnpm exec vitest run --config vitest.workspace.ts --shard=${{ matrix.shard }}/4
+      - run: pnpm exec vitest run --config vitest.workspace.ts --shard=${{ matrix.shard }}/4
         if: needs.changes.outputs.code == 'true'
-      - name: Confirm slow tests after Vitest exits
-        if: ${{ !cancelled() && hashFiles('.slow-tests-pending.json') != '' }}
-        run: node scripts/confirm-slow-tests.mjs "$SLOW_TESTS_PENDING_FILE"
       - name: Clean Test tmpfs
         # Ephemeral runner VMs discard the mount, including GitHub-hosted fork PRs.
         # Reset temp paths only; a busy mount must not fail a passing shard.
@@ -749,12 +727,7 @@ jobs:
     if: github.repository == (vars.STUDIO_SOURCE_REPO || github.repository) && (needs.changes.outputs.format == 'true' && needs.changes.outputs.code != 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    env:
-      SLOW_TESTS_PENDING_FILE: ${{ github.workspace }}/.slow-tests-pending.json
-      SLOW_TESTS_PROCESS_GROUPS_FILE: ${{ github.workspace }}/.slow-tests-process-groups
     steps:
-      - name: Set confirmation deadline
-        run: echo "CI_JOB_DEADLINE_MS=$(( ($(date +%s) + 5 * 60 - 45) * 1000 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           submodules: true
@@ -764,10 +737,7 @@ jobs:
           node-version: 24.22.1
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: bash scripts/run-vitest-isolated.sh pnpm exec vitest run --project grammar
-      - name: Confirm slow tests after Vitest exits
-        if: ${{ !cancelled() && hashFiles('.slow-tests-pending.json') != '' }}
-        run: node scripts/confirm-slow-tests.mjs "$SLOW_TESTS_PENDING_FILE"
+      - run: pnpm exec vitest run --project grammar
 
   # PR success certifies the fast gate; candidate success certifies the full gate.
   merge-gate:

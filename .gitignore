@@ -40,8 +40,6 @@ build/
 Thumbs.db
 
 # Testing
-.slow-tests-pending.json
-.slow-tests-process-groups
 coverage/
 .praxity-test/
 
