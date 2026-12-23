@@ -1,12 +1,11 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import type { DesignVariants } from "@praxity/grammar";
 import { resolveDesignTokens } from "@praxity/shared-blocks/themes/resolve-design-tokens";
 import { buildSync } from "esbuild";
 import { ensureContrast } from "../../../editor-core/src/lib/themes/oklch";
-import { THEME_PRESET_DEFAULTS } from "../../../editor-core/src/lib/themes/theme-preset-defaults";
 import { type CourseConfig, generateCourseCss, generateHtmlPage } from "../../src/html-gen";
+import { presetDesign } from "../preset-design";
 import { waitForSettledStyles } from "./helpers";
 
 const styles = [
@@ -39,10 +38,7 @@ for (const palette of ["ink", "forest", "plum", "clay", "clear"] as const)
 	for (const mode of ["light", "dark"] as const) {
 		test(`${palette} ${mode} rendered text and controls retain contrast`, async ({ page }) => {
 			await page.setViewportSize({ width: 1100, height: 900 });
-			const cssVars = resolveDesignTokens(
-				{ ...THEME_PRESET_DEFAULTS[palette], palette } as DesignVariants,
-				mode,
-			);
+			const cssVars = resolveDesignTokens(presetDesign(palette, mode), mode);
 			const config: CourseConfig = {
 				id: "reading-palettes",
 				title: "Build a course",

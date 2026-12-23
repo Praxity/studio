@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-	ensureContrast,
-	findCompliantAccent,
-	oklchToSrgb,
-	srgbToOklch,
-	srgbToWcagLuminance,
-} from "../oklch";
+import { ensureContrast, srgbToWcagLuminance } from "../oklch";
 
 describe("ensureContrast", () => {
 	it("keeps short hex and rejects alpha and invalid theme colors", () => {
@@ -65,32 +59,5 @@ describe("ensureContrast", () => {
 		expect(
 			Math.abs(Math.abs(darkTextOnLight.apcaLc) - Math.abs(lightTextOnDark.apcaLc)),
 		).toBeGreaterThan(1);
-	});
-});
-
-describe("findCompliantAccent", () => {
-	it("finds body-compliant hard hues on white backgrounds", () => {
-		for (const hue of [95, 200]) {
-			const accent = findCompliantAccent(hue, "#ffffff");
-			const contrast = ensureContrast(accent, "#ffffff");
-			const adjusted = srgbToOklch(accent);
-
-			expect(contrast.passesBody).toBe(true);
-			expect(adjusted.l).toBeGreaterThan(0.45);
-			expect(adjusted.l).toBeLessThan(0.5);
-		}
-	});
-
-	it("reduces chroma when lightness-only search cannot satisfy body contrast", () => {
-		const background = "#3ae3c4";
-		const original = oklchToSrgb(0.48, 0.16, 0);
-		const adjusted = findCompliantAccent(0, background);
-		const adjustedOklch = srgbToOklch(adjusted);
-		const contrast = ensureContrast(adjusted, background);
-
-		expect(ensureContrast(original, background).passesBody).toBe(false);
-		expect(contrast.passesBody).toBe(true);
-		expect(adjustedOklch.c).toBeLessThan(0.07);
-		expect(adjustedOklch.l).toBeLessThan(0.25);
 	});
 });

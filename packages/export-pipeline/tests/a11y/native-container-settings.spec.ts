@@ -1,11 +1,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import { readLesson } from "@praxity/grammar";
+import { type DesignVariants, readLesson } from "@praxity/grammar";
 import { adaptGrammarPreviewBlocks } from "@praxity/shared-blocks/grammar-adapter";
 import { resolveDesignTokens } from "@praxity/shared-blocks/themes/resolve-design-tokens";
 import { buildSync } from "esbuild";
-import { DEFAULT_DESIGN_VARIANTS } from "../../../editor-core/src/lib/themes/design-variant-defaults";
 import {
 	grammar4Starter,
 	withFixtureSetting,
@@ -15,7 +14,7 @@ import { expectForcedEmulationInert, forcedPalette } from "../focus-assertions";
 import { findPageWithSelector, readTestEnv } from "./helpers";
 
 const css =
-	`html:root{${Object.entries(resolveDesignTokens(DEFAULT_DESIGN_VARIANTS, "light"))
+	`html:root{${Object.entries(resolveDesignTokens({ palette: "ink" } as DesignVariants, "light"))
 		.map(([key, value]) => `${key}:${value}`)
 		.join(";")}}` +
 	readFileSync(

@@ -1,6 +1,5 @@
-import { readLesson } from "@praxity/grammar";
+import { type DesignVariants, readLesson } from "@praxity/grammar";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
-import { normalizeDesignVariants } from "../../../../editor-core/src/lib/themes/normalize-design-variants";
 import type { CourseExportInput } from "../../../src/build";
 import { extractDesktopDesignFromFrontmatter } from "../../../src/desktop-design";
 
@@ -87,7 +86,7 @@ Read the next page.
 	}
 	return {
 		...extractDesktopDesignFromFrontmatter({
-			design: normalizeDesignVariants({ palette, colorMode }),
+			design: { palette, colorMode } as DesignVariants,
 		}),
 		id: `radius-${deck ? "deck" : "pages"}-${palette}-${colorMode}`,
 		title: "Corner roles",

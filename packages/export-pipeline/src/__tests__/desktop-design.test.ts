@@ -1,7 +1,5 @@
 import { contrastRatio } from "@praxity/shared-blocks/color-math";
-import { READING_PALETTES } from "@praxity/shared-blocks/themes/reading-palettes";
 import { describe, expect, it } from "vitest";
-import { normalizeDesignVariants } from "../../../editor-core/src/lib/themes/normalize-design-variants.ts";
 import { extractDesktopDesignFromFrontmatter } from "../desktop-design.ts";
 import { generateCourseCss } from "../html-gen.ts";
 
@@ -10,7 +8,7 @@ describe("desktop design colours", () => {
 		"preserves the persisted Book pairing in published %s CSS",
 		(colorMode) => {
 			const exported = extractDesktopDesignFromFrontmatter({
-				design: normalizeDesignVariants({ typography: { pairing: "book" }, colorMode }),
+				design: { typography: { pairing: "book" }, colorMode } as never,
 			});
 			expect(generateCourseCss(exported)).toContain(
 				"--praxity-font-heading: 'Source Serif 4', serif;",
@@ -20,7 +18,7 @@ describe("desktop design colours", () => {
 
 	it("retains the preset ID and quiet paper at the published CSS boundary", () => {
 		const exported = extractDesktopDesignFromFrontmatter({
-			design: normalizeDesignVariants({ palette: "clay" }),
+			design: { palette: "clay" } as never,
 		});
 		expect(exported.theme?.palette).toBe("clay");
 		expect(generateCourseCss(exported)).toContain("--paper-2: #f4f6f8");
@@ -91,12 +89,10 @@ describe("desktop design colours", () => {
 	});
 
 	it("falls back to the default accent when persisted colour input is malformed", () => {
-		const frontmatter = { design: { colorAccent: "oklch(broken)" } as never };
-		const preview = normalizeDesignVariants(frontmatter.design);
-		const exported = extractDesktopDesignFromFrontmatter(frontmatter);
-
+		const exported = extractDesktopDesignFromFrontmatter({
+			design: { colorAccent: "oklch(broken)" } as never,
+		});
 		expect(exported.cssVars?.["--praxity-color-accent"]).toBe("#294c78");
-		expect(preview.colorAccent).toBe(READING_PALETTES.standard.light.colorAccent);
 	});
 
 	it("exports separate compliant status colours for light and dark backgrounds", () => {
@@ -129,6 +125,28 @@ describe("desktop design colours", () => {
 
 it("gives a lesson without a design block one page per step", () => {
 	expect(extractDesktopDesignFromFrontmatter({}).navigationStyle).toBe("steps");
+});
+
+it("fills navigation controls from the layout a course sets", () => {
+	const slides = extractDesktopDesignFromFrontmatter({
+		design: { palette: "clean", navArchetype: "slides" } as never,
+	});
+	expect(slides.navigationStyle).toBe("slides");
+	expect(slides.navToggles?.navProgressStyle).toBe("dots");
+	const custom = extractDesktopDesignFromFrontmatter({
+		design: { navArchetype: "custom", navLayout: "bottomBar" } as never,
+	});
+	expect(custom.navigationStyle).toBe("bottomBar");
+	expect(custom.navToggles?.navBreadcrumbs).toBe(true);
+});
+
+it.each([
+	["zoom", "zoom"],
+	["spin", "none"],
+])("publishes the Card transition %s as %s", (slideTransition, published) => {
+	expect(
+		extractDesktopDesignFromFrontmatter({ design: { slideTransition } as never }).slideTransition,
+	).toBe(published);
 });
 
 it("extracts deck settings independently of standard navigation presets", () => {

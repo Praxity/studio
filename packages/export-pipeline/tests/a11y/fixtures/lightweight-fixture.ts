@@ -6,13 +6,9 @@ import {
 } from "@praxity/grammar";
 import type { PraxityBlock, PraxityPage } from "@praxity/shared-blocks/types";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
-import { DEFAULT_DESIGN_VARIANTS } from "../../../../editor-core/src/lib/themes/design-variant-defaults";
-import {
-	THEME_PRESET_DEFAULTS,
-	type ThemePresetId,
-} from "../../../../editor-core/src/lib/themes/theme-preset-defaults";
 import type { CourseExportInput } from "../../../src/build";
 import { extractDesktopDesignFromFrontmatter } from "../../../src/desktop-design";
+import { type PresetId, presetDesign } from "../../preset-design";
 
 export const FIXTURE_AUDIO_URL = "https://example.com/narration-sample.mp3";
 export const FIXTURE_IMAGE_URL = "https://example.com/test-image.webp";
@@ -87,7 +83,7 @@ export interface NavConfigOverride {
 
 export interface ThemeConfigOverride {
 	name: string;
-	palette?: ThemePresetId;
+	palette?: PresetId;
 	colorMode?: "light" | "dark" | "auto";
 	cssVars?: Record<string, string>;
 }
@@ -155,12 +151,7 @@ export function buildLightweightCourse(overrides?: {
 	const pages = resolveFixtureAssets(splitBlocksIntoPages(blocks, "Config Variant Test"));
 	const resolvedTheme = overrides?.theme?.palette
 		? extractDesktopDesignFromFrontmatter({
-				design: {
-					...DEFAULT_DESIGN_VARIANTS,
-					...THEME_PRESET_DEFAULTS[overrides.theme.palette],
-					palette: overrides.theme.palette,
-					colorMode: overrides.theme.colorMode ?? "light",
-				},
+				design: presetDesign(overrides.theme.palette, overrides.theme.colorMode ?? "light"),
 			})
 		: undefined;
 

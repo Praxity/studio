@@ -1,20 +1,17 @@
 import type { DesignVariants } from "@praxity/grammar";
 import { contrastRatio } from "@praxity/shared-blocks/color-math";
+import { READING_PALETTES } from "@praxity/shared-blocks/themes/reading-palettes";
 import { resolveDesignTokens } from "@praxity/shared-blocks/themes/resolve-design-tokens";
 import { describe, expect, it } from "vitest";
 import { ensureContrast } from "../oklch";
-import { THEME_PRESET_DEFAULTS, type ThemePresetId } from "../theme-preset-defaults";
 
 const prefix = "--praxity-color-";
 
 describe("reading palette contrast", () => {
-	for (const palette of Object.keys(THEME_PRESET_DEFAULTS) as ThemePresetId[]) {
+	for (const palette of Object.keys(READING_PALETTES)) {
 		for (const mode of ["light", "dark"] as const) {
 			it(`${palette} ${mode} keeps focus at 3:1 on every learner surface`, () => {
-				const tokens = resolveDesignTokens(
-					{ ...THEME_PRESET_DEFAULTS[palette], palette } as DesignVariants,
-					mode,
-				);
+				const tokens = resolveDesignTokens({ palette } as DesignVariants, mode);
 				const surfaces = Object.entries(tokens).filter(
 					([key]) =>
 						[
@@ -46,10 +43,7 @@ describe("reading palette contrast", () => {
 		}
 	}
 	it("keeps Plum light note body text above the small-text reading floor", () => {
-		const tokens = resolveDesignTokens(
-			{ ...THEME_PRESET_DEFAULTS.darkroom, palette: "darkroom" } as DesignVariants,
-			"light",
-		);
+		const tokens = resolveDesignTokens({ palette: "darkroom" } as DesignVariants, "light");
 		const contrast = ensureContrast(tokens[`${prefix}text`], tokens[`${prefix}callout-note-high`]);
 		expect(Math.abs(contrast.apcaLc)).toBeGreaterThanOrEqual(90);
 	});
@@ -75,10 +69,7 @@ describe("reading palette contrast", () => {
 				}
 			});
 			it(`${palette} ${mode} protects reading, labels, actions and focus`, () => {
-				const tokens = resolveDesignTokens(
-					{ ...THEME_PRESET_DEFAULTS[palette], palette } as DesignVariants,
-					mode,
-				);
+				const tokens = resolveDesignTokens({ palette } as DesignVariants, mode);
 				const surfaces = Object.entries(tokens).filter(
 					([key, value]) =>
 						/^#[0-9a-f]{6}$/i.test(value) &&
@@ -130,7 +121,6 @@ describe("reading palette contrast", () => {
 	it("keeps explicit custom colours instead of substituting a preset's dark colours", () => {
 		const tokens = resolveDesignTokens(
 			{
-				...THEME_PRESET_DEFAULTS.standard,
 				palette: "standard",
 				colorAccent: "#d6c4f5",
 				colorButtonBackground: "#34314a",
@@ -156,7 +146,6 @@ describe("reading palette contrast", () => {
 	it("does not apply curated surfaces to a custom page background", () => {
 		const tokens = resolveDesignTokens(
 			{
-				...THEME_PRESET_DEFAULTS.clean,
 				palette: "clean",
 				colorBackgroundLight: "#fefefe",
 			} as DesignVariants,

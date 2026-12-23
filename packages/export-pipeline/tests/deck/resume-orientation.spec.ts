@@ -7,11 +7,10 @@ import { readLesson } from "@praxity/grammar";
 import { contrastRatio } from "@praxity/shared-blocks/color-math";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
 import AdmZip from "adm-zip";
-import { DEFAULT_DESIGN_VARIANTS } from "../../../editor-core/src/lib/themes/design-variant-defaults";
-import { THEME_PRESET_DEFAULTS } from "../../../editor-core/src/lib/themes/theme-preset-defaults";
 import { type CourseExportInput, compileCourse, deployCourse } from "../../src/build";
 import { extractDesktopDesignFromFrontmatter } from "../../src/desktop-design";
 import { expectFocusRing, expectForcedEmulationInert, forcedPalette } from "../focus-assertions";
+import { presetDesign } from "../preset-design";
 
 let server: Server;
 let base: string;
@@ -147,12 +146,7 @@ test.beforeAll(async () => {
 		}
 	}
 	const standard = extractDesktopDesignFromFrontmatter({
-		design: {
-			...DEFAULT_DESIGN_VARIANTS,
-			...THEME_PRESET_DEFAULTS.standard,
-			palette: "standard",
-			colorMode: "light",
-		},
+		design: presetDesign("standard", "light"),
 	});
 	for (const mode of ["pages", "guided"] as const) {
 		for (const locale of ["en", "fr"]) {

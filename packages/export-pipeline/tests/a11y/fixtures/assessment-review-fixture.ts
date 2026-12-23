@@ -1,7 +1,7 @@
 import { readLesson } from "@praxity/grammar";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
-import type { ThemePresetId } from "../../../../editor-core/src/lib/themes/theme-preset-defaults";
 import { catalogStarter } from "../../fixtures/authoring-catalog";
+import type { PresetId } from "../../preset-design";
 import { buildLightweightCourse, FIXTURE_IMAGE_URL } from "./lightweight-fixture";
 
 export const ASSESSMENT_REVIEW_THEMES = (
@@ -16,7 +16,7 @@ export const ASSESSMENT_REVIEW_THEMES = (
 
 export function buildAssessmentReviewCourse(theme: {
 	name: string;
-	palette: ThemePresetId;
+	palette: PresetId;
 	colorMode: "light" | "dark";
 }) {
 	const blocks = ["choose-one", "choose-many", "match", "matrix", "categorize", "hotspot"].flatMap(

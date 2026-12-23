@@ -69,14 +69,6 @@ const BODY_APCA_LC = 75;
 const LARGE_APCA_LC = 60;
 const UI_APCA_LC = 45;
 
-const ACCENT_SEARCH_MIN_L = 0.2;
-const ACCENT_SEARCH_MAX_L = 0.95;
-const ACCENT_SEARCH_MIN_C = 0.04;
-const ACCENT_CHROMA_STEP = 0.01;
-const ACCENT_SEARCH_STEPS = 24;
-const LIGHT_ACCENT_TARGET = { l: 0.48, c: 0.16 };
-const DARK_ACCENT_TARGET = { l: 0.72, c: 0.14 };
-
 function clamp(value: number, min: number, max: number): number {
 	return Math.min(max, Math.max(min, value));
 }
@@ -180,103 +172,8 @@ function apcaContrastFromY(textY: number, backgroundY: number): number {
 	return sapc > -APCA.loClip ? 0 : (sapc + APCA.loWoBoffset) * 100;
 }
 
-function scoreBodyCompliance(contrast: ContrastCompliance): number {
-	return Math.min(contrast.wcagRatio / BODY_WCAG_RATIO, Math.abs(contrast.apcaLc) / BODY_APCA_LC);
-}
-
 function oklchToHex(color: OklchColor): string {
 	return linearRgbToHex(oklchToLinearRgb(color.l, color.c, color.h));
-}
-
-type AccentCandidate = {
-	color: OklchColor;
-	hex: string;
-	contrast: ContrastCompliance;
-};
-
-function buildAccentCandidate(
-	l: number,
-	c: number,
-	h: number,
-	background: string,
-): AccentCandidate {
-	const color = gamutClipOklch(l, c, h);
-	const hex = oklchToHex(color);
-	return {
-		color,
-		hex,
-		contrast: ensureContrast(hex, background),
-	};
-}
-
-function pickBetterFallbackCandidate(
-	current: AccentCandidate,
-	candidate: AccentCandidate,
-	targetLightness: number,
-): AccentCandidate {
-	const currentScore = scoreBodyCompliance(current.contrast);
-	const candidateScore = scoreBodyCompliance(candidate.contrast);
-	if (candidateScore > currentScore) return candidate;
-	if (candidateScore < currentScore) return current;
-
-	const currentDelta = Math.abs(current.color.l - targetLightness);
-	const candidateDelta = Math.abs(candidate.color.l - targetLightness);
-	return candidateDelta < currentDelta ? candidate : current;
-}
-
-function findNearestBodyCompliantCandidate(
-	hue: number,
-	background: string,
-	targetLightness: number,
-	chroma: number,
-	isDarkBackground: boolean,
-): AccentCandidate | null {
-	const initial = buildAccentCandidate(targetLightness, chroma, hue, background);
-	if (initial.contrast.passesBody) return initial;
-
-	if (isDarkBackground) {
-		const brightest = buildAccentCandidate(ACCENT_SEARCH_MAX_L, chroma, hue, background);
-		if (!brightest.contrast.passesBody) return null;
-
-		let low = targetLightness;
-		let high = ACCENT_SEARCH_MAX_L;
-		let best = brightest;
-
-		for (let index = 0; index < ACCENT_SEARCH_STEPS; index += 1) {
-			const mid = (low + high) / 2;
-			const candidate = buildAccentCandidate(mid, chroma, hue, background);
-
-			if (candidate.contrast.passesBody) {
-				best = candidate;
-				high = mid;
-			} else {
-				low = mid;
-			}
-		}
-
-		return best;
-	}
-
-	const darkest = buildAccentCandidate(ACCENT_SEARCH_MIN_L, chroma, hue, background);
-	if (!darkest.contrast.passesBody) return null;
-
-	let low = ACCENT_SEARCH_MIN_L;
-	let high = targetLightness;
-	let best = darkest;
-
-	for (let index = 0; index < ACCENT_SEARCH_STEPS; index += 1) {
-		const mid = (low + high) / 2;
-		const candidate = buildAccentCandidate(mid, chroma, hue, background);
-
-		if (candidate.contrast.passesBody) {
-			best = candidate;
-			low = mid;
-		} else {
-			high = mid;
-		}
-	}
-
-	return best;
 }
 
 function inSrgbGamut(l: number, c: number, h: number): boolean {
@@ -374,39 +271,4 @@ export function ensureContrast(fg: string, bg: string): ContrastCompliance {
 		passesLarge: wcagRatio >= LARGE_WCAG_RATIO && absoluteLc >= LARGE_APCA_LC,
 		passesUI: wcagRatio >= UI_WCAG_RATIO && absoluteLc >= UI_APCA_LC,
 	};
-}
-
-export function findCompliantAccent(hue: number, background: string): string {
-	const backgroundLuminance = srgbToWcagLuminance(background) ?? 1;
-	const isDarkBackground = backgroundLuminance < 0.5;
-	const target = isDarkBackground ? DARK_ACCENT_TARGET : LIGHT_ACCENT_TARGET;
-	const normalizedHue = normalizeHue(hue);
-
-	let fallback = buildAccentCandidate(target.l, target.c, normalizedHue, background);
-	if (fallback.contrast.passesBody) return fallback.hex;
-
-	for (
-		let chroma = target.c;
-		chroma >= ACCENT_SEARCH_MIN_C - 1e-8;
-		chroma = Number((chroma - ACCENT_CHROMA_STEP).toFixed(2))
-	) {
-		const candidate = findNearestBodyCompliantCandidate(
-			normalizedHue,
-			background,
-			target.l,
-			chroma,
-			isDarkBackground,
-		);
-		if (candidate) return candidate.hex;
-
-		const boundary = buildAccentCandidate(
-			isDarkBackground ? ACCENT_SEARCH_MAX_L : ACCENT_SEARCH_MIN_L,
-			chroma,
-			normalizedHue,
-			background,
-		);
-		fallback = pickBetterFallbackCandidate(fallback, boundary, target.l);
-	}
-
-	return fallback.hex;
 }

@@ -1,10 +1,8 @@
 export { migrateCoursePresetDesign, READING_PALETTES } from "./course-reading-palettes";
 export {
-	COURSE_PRESET_ALIASES,
 	COURSE_PRESET_IDS,
 	type CoursePresetId,
 	resolveCoursePresetId,
-	withCoursePresetAliases,
 } from "./course-theme-ids";
 export {
 	type DeckDesign,
@@ -63,7 +61,6 @@ export {
 } from "./logic-condition.ts";
 export {
 	ignoredLessonLayout,
-	isNavArchetype,
 	type LayoutSelectorKey,
 	NAV_ARCHETYPES,
 	navArchetypeToLayoutClass,
@@ -71,13 +68,7 @@ export {
 	toNavArchetype,
 } from "./nav-archetype-layout.ts";
 export type { NavToggleValues } from "./nav-archetype-presets.ts";
-export {
-	BOOLEAN_NAV_KEYS,
-	getNavPreset,
-	NAV_PRESET_KEYS,
-	PROGRESS_STYLES,
-	READING_SUPPORT_PLACEMENTS,
-} from "./nav-archetype-presets.ts";
+export { getNavPreset } from "./nav-archetype-presets.ts";
 export type * from "./operations/contract.ts";
 export {
 	applyKeyboardNavFloor,
@@ -134,8 +125,6 @@ export {
 	setYamlPath,
 } from "./source-edit.ts";
 export {
-	type BlockStatus,
-	blockStatus,
 	HIDDEN_BLOCK_TYPES,
 	isCoreBlockType,
 	RETIRED_BLOCK_TYPES,
