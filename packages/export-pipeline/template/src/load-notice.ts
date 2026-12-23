@@ -43,6 +43,7 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 			doc.documentElement.dataset.praxityLearnerState === "pending";
 		return missing.has("tabs") ||
 			missing.has("loader") ||
+			(missing.has("lifetime") && doc.querySelector("[data-self-check]")) ||
 			(waitsForHost && (hostStopped || missing.has("host")))
 			? [...doc.querySelectorAll(UNOPENED_TABS)]
 			: [];

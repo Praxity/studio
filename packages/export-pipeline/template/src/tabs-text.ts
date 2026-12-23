@@ -11,8 +11,9 @@ export function showTabsText(list: Element): void {
 		for (const name of ["role", "aria-labelledby", "tabindex", "hidden"])
 			panel.removeAttribute(name);
 		if (tab !== focused) continue;
-		panel.tabIndex = -1;
-		panel.focus({ preventScroll: true });
+		heading.tabIndex = -1;
+		heading.focus({ preventScroll: true });
 	}
+	list.closest("[data-island]")?.setAttribute("data-hydrated", "");
 	list.remove();
 }

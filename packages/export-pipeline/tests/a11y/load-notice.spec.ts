@@ -60,6 +60,11 @@ const courses = {
 	deck: { source: `# Practice\n\n${activities}\n`, format: "html" },
 	columns: { source: `# Practice {style=scenario}\n\n${activities}\n`, format: "html" },
 	tabs: { source: `# Practice\n\n${tabs}`, format: "html" },
+	tabsScore: {
+		source:
+			"---\nvariables:\n  score: 0\n---\n# Practice\n\nScore: {{score}}\n\n::: tabs\n:: First\nText.\n:: Second\n::: rating Rate it {name=sure}\n1. Low\n2. High\n:::\n:::\n\n::: rule\nif: block:sure.value is 2\nthen: add score + 1\n:::\n",
+		format: "html",
+	},
 	tabsDeck: { source: `# Practice\n\n${tabs}`, format: "html" },
 	tabsSelfCheck: {
 		source: `# Practice\n\n${tabs}\n::: self-check Explain why.\nmodel: It is safer.\n:: Reason\nmissed: Give the reason.\n:::\n`,
@@ -332,6 +337,7 @@ for (const [course, script] of [
 	["tabs", "island-loader"],
 	["tabsDeck", "island-tabs"],
 	["tabsSelfCheck", "host-scorm2004"],
+	["tabsSelfCheck", "self-check-lifetime"],
 ] as const)
 	test(`${course}: every tab's text can be read when ${script} fails`, async ({ page }) => {
 		await fail(page, script);
@@ -349,7 +355,9 @@ for (const [course, script] of [
 			if (!above || !below) throw new Error("Nothing to measure");
 			expect(above.y + above.height).toBeLessThanOrEqual(below.y);
 		}
-		await expect(page.locator("[data-load-notice]")).toHaveCount(0);
+		await expect(page.locator("[data-load-notice]")).toHaveCount(
+			script === "self-check-lifetime" ? 1 : 0,
+		);
 		if (process.env.NOTICE_SHOTS)
 			await page.screenshot({
 				animations: "disabled",
@@ -377,4 +385,14 @@ test("tabs whose script arrives after 20 seconds stay readable", async ({ page }
 	await expect(page.locator('[data-island="tabs"]')).toHaveAttribute("data-hydrated", "");
 	await expect(page.getByText("Turn the machine off.", { exact: true })).toBeVisible();
 	await expect(page.getByText("Turn the machine on.", { exact: true })).toBeVisible();
+});
+
+test("a rule counts an answer inside tabs whose script failed", async ({ page }) => {
+	await fail(page, "island-tabs");
+	await open(page, "tabsScore");
+	await expect(page.getByRole("heading", { name: "Second", exact: true })).toBeVisible();
+	await expect(block(page, "rating")).toHaveAttribute("data-hydrated", "");
+	await expect(page.getByText("Score: 0")).toBeVisible();
+	await page.getByRole("radio").nth(1).check({ force: true });
+	await expect(page.getByText("Score: 1")).toBeVisible();
 });

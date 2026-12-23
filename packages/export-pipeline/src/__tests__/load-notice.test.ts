@@ -491,17 +491,40 @@ it.each([
 	"after a host failure, shows the text of tabs only where the loader waits for the host: $waits",
 	async ({ waits, sessionOpen, shown }) => {
 		const f = await open(["tabs"], { body: tabs() });
-		if (waits) f.doc.documentElement.dataset.praxityLearnerState = "pending";
+		vi.stubGlobal("__PRAXITY_SELF_CHECK_BUILD__", "test");
+		if (waits) selfCheckDocument(f.doc, true);
 		f.hostFails(sessionOpen);
 		expect(readable(f.doc)).toEqual(shown);
 	},
 );
 
-it("moves focus from a tab to its text", async () => {
+it("shows the text of tabs when the host doesn't load on a page that waits for private answers", async () => {
+	const f = await open(["tabs"], { body: tabs() });
+	f.doc.documentElement.dataset.praxityLearnerState = "pending";
+	f.scriptFails("host-standalone");
+	expect(readable(f.doc)).toEqual(allText);
+});
+
+it.each([
+	{ other: "selfCheck", shown: allText },
+	{ other: "writeDistractors", shown: firstTab },
+])(
+	"without the lifetime script, shows the text of tabs only beside a self-check, which stops them starting: $other",
+	async ({ other, shown }) => {
+		const f = await open(["tabs", other], {
+			body: `${tabs()}${other === "selfCheck" ? selfCheck : "<div data-write-distractors></div>"}`,
+			head: '<script src="self-check-lifetime-A.classic.js"></script>',
+		});
+		expect(readable(f.doc)).toEqual(shown);
+	},
+);
+
+it("moves focus from a tab to its label, and marks the tabs as done so that rules count answers in them", async () => {
 	const f = await open(["tabs"], { body: tabs() });
 	const [, after] = f.doc.querySelectorAll<HTMLElement>("[role=tab]");
 	after.focus();
 	f.scriptFails("island-loader");
-	expect(f.doc.activeElement?.textContent).toBe("AfterTurn it on.");
+	expect(f.doc.activeElement?.outerHTML).toMatch(/^<h3 .*After.*<\/h3>$/);
 	expect(f.doc.querySelector("[tabindex='0']")).toBeNull();
+	expect(f.doc.querySelector("[data-island]:not([data-hydrated])")).toBeNull();
 });
