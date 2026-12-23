@@ -61,20 +61,6 @@ export {
 	parseLogicConditionExpression,
 	parseLogicScalarValue,
 } from "./logic-condition.ts";
-export type {
-	KeywordCategory,
-	KeywordManifest,
-	ManifestParameter,
-	VariantAxis,
-} from "./manifest.ts";
-export {
-	getAllKeywords,
-	getManifest,
-	getOptionValue,
-	getVariantAxes,
-	INERT_PARAMETERS,
-	isOptionImplemented,
-} from "./manifest.ts";
 export {
 	ignoredLessonLayout,
 	isNavArchetype,
