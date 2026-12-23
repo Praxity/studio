@@ -844,13 +844,17 @@ export async function assertPlainIdentityStore(root: string): Promise<void> {
 	for (const path of IDENTITY_LINEAGE_PATHS) await visit(path);
 }
 
-function reserveSlug(reservations: Map<string, string>, slug: string, owner: string) {
+function recordSlug(reservations: Map<string, string>, slug: string, owner: string) {
 	if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(slug))
 		throw new Error(`Identity: invalid page slug ${slug}`);
+	reservations.set(slug, owner);
+}
+
+function reserveSlug(reservations: Map<string, string>, slug: string, owner: string) {
 	const previous = reservations.get(slug);
 	if (previous !== undefined && previous !== owner)
 		throw new Error(`Identity: page slug or alias ${slug} is already reserved`);
-	reservations.set(slug, owner);
+	recordSlug(reservations, slug, owner);
 }
 
 async function optionalText(
@@ -1245,7 +1249,7 @@ function parseStoreFiles(
 		}
 		records.set(hash, proof);
 		history.set(hash, proof);
-		for (const [slug, id] of proof.reservations) reserveSlug(reservations, slug, id);
+		for (const [slug, id] of proof.reservations) recordSlug(reservations, slug, id);
 		proofs?.set(path, proof);
 		files.set(path, text);
 	}
@@ -2874,8 +2878,8 @@ export async function persistCourseIdentity(
 					for (const [id, node] of Object.entries(snapshot.nodes)) {
 						if (node.kind !== "page") continue;
 						if (node.slug !== null && node.slug !== undefined)
-							reserveSlug(reservations, node.slug, id);
-						for (const alias of node.aliases ?? []) reserveSlug(reservations, alias, id);
+							recordSlug(reservations, node.slug, id);
+						for (const alias of node.aliases ?? []) recordSlug(reservations, alias, id);
 					}
 				}
 				const installed: LoadedIdentityStore = {

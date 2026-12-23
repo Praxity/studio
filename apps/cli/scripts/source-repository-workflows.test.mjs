@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { parse } from "yaml";
 
-for (const name of ["ci", "security", "cli-proof", "cli-release"])
+for (const name of ["ci", "nightly-alert", "security", "cli-proof", "cli-release"])
 	test(`${name} runs only in the source repository, including every environment job`, () => {
 		const workflow = parse(
 			readFileSync(new URL(`../../../.github/workflows/${name}.yml`, import.meta.url), "utf8"),

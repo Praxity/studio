@@ -111,7 +111,7 @@ Identity resolution must preserve history when identical source, moved content a
 - `resolve.savedOrders`: Keep one complete saved order through a copy-count change, rather than mixing absent donors' old ordinals with their unchanged siblings' shifted positions.
 - `resolve`: Retain records absent from current source. Invalid parses cannot prove deletion.
 - `resolve`: Without operation evidence, an absent lesson remains reviewable rather than disappearing.
-- `resolve`: Retained descendants of a moved parent belong to its new lesson.
+- `resolve`: Retained descendants of a moved parent belong to its new lesson, at every depth. The pass repeats until nothing moves, because records are visited in ID order and a part can come before its own parent.
 
 ### `packages/content-identity/src/types.ts`
 
