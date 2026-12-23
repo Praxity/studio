@@ -48,46 +48,12 @@ export const DESIGN_NUMBER_RANGES = {
 	lineHeight: { min: 1.2, max: 2, step: 0.1 },
 } as const;
 type DesignNumberKey = keyof typeof DESIGN_NUMBER_RANGES;
-export interface DesignNumberDiagnostic {
-	key: DesignNumberKey;
-	storedValue: unknown;
-	value: number;
-	reason: "notNumber" | "outOfRange";
-}
-
 function normalizeDesignNumber(key: DesignNumberKey, value: unknown): number {
 	if (typeof value !== "number" || !Number.isFinite(value)) return DEFAULT_DESIGN_VARIANTS[key];
 	const { min, max } = DESIGN_NUMBER_RANGES[key];
 	if (value < min) return min;
 	if (value > max) return max;
 	return value;
-}
-
-export function designNumberControlValue(value: number): string {
-	const rounded = value.toFixed(1);
-	return Number(rounded) === value ? rounded : String(value);
-}
-
-export function getDesignNumberDiagnostics(design: unknown): DesignNumberDiagnostic[] {
-	if (!design || typeof design !== "object" || Array.isArray(design)) return [];
-	const raw = design as Record<string, unknown>;
-	return (Object.keys(DESIGN_NUMBER_RANGES) as DesignNumberKey[]).flatMap((key) => {
-		const storedValue = raw[key];
-		if (storedValue === undefined) return [];
-		const value = normalizeDesignNumber(key, storedValue);
-		if (Object.is(value, storedValue)) return [];
-		return [
-			{
-				key,
-				storedValue,
-				value,
-				reason:
-					typeof storedValue === "number" && Number.isFinite(storedValue)
-						? "outOfRange"
-						: "notNumber",
-			},
-		];
-	});
 }
 
 function parseColor(value: unknown): string | null {
