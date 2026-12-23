@@ -187,7 +187,7 @@ test("choice admission refuses undeclared production imports", () => {
 		for (const path of [
 			"packages/shared-blocks/src/learner-state.ts",
 			"packages/shared-blocks/src/index.ts",
-			"apps/cli/src/inspection-frame.ts",
+			"apps/cli/src/main/cli.ts",
 		])
 			assert.match(checkDormantChoiceImports(path, source).join("\n"), /declared/);
 	}
@@ -483,53 +483,6 @@ test("source-owner command rejects a relative T1 content-identity import", () =>
 	assert.equal(result.status, 1, result.stdout + result.stderr);
 	assert.match(result.stderr, /T1 must not import identity-/u);
 });
-
-for (const path of [
-	"apps/cli/src/shared/editor-session.ts",
-	"apps/cli/src/main/studio/project-session.ts",
-]) {
-	for (const source of [
-		'import { buildPageNodes } from "@praxity/editor-core/frame-bridge";',
-		'import * as frame from "@praxity/editor-core/frame-bridge";',
-		'export { buildPageNodes } from "@praxity/editor-core/frame-bridge";',
-		'export * from "@praxity/editor-core/frame-bridge";',
-		'const frame = await import("@praxity/editor-core/frame-bridge");',
-		'const entry = "@praxity/editor-core/frame-bridge"; await import(entry);',
-		'import { buildPageNodes } from "../../../../../packages/editor-core/src/frame-bridge/index.ts";',
-	]) {
-		test(`Node source refuses browser frame barrel in ${path}: ${source}`, () => {
-			assert.match(
-				checkIdentityWriterImports(path, source).join("\n"),
-				/Node source must import the pure frame-bridge\/view entry/u,
-			);
-		});
-	}
-	for (const source of [
-		'import { buildPageNodes } from "@praxity/editor-core/frame-bridge/view";',
-		'import type { FrameNode } from "@praxity/editor-core/frame-bridge";',
-		'import { type FrameNode } from "@praxity/editor-core/frame-bridge";',
-		'export type { FrameNode } from "@praxity/editor-core/frame-bridge";',
-		'export { type FrameNode } from "@praxity/editor-core/frame-bridge";',
-	]) {
-		test(`Node source permits pure or type-only frame imports in ${path}: ${source}`, () => {
-			assert.deepEqual(checkIdentityWriterImports(path, source), []);
-		});
-	}
-}
-for (const path of [
-	"apps/cli/src/inspection-frame.ts",
-	"apps/cli/src/main/__tests__/frame.test.ts",
-]) {
-	test(`browser frame barrel remains available in ${path}`, () => {
-		assert.deepEqual(
-			checkIdentityWriterImports(
-				path,
-				'import * as frame from "@praxity/editor-core/frame-bridge";',
-			),
-			[],
-		);
-	});
-}
 
 for (const name of ["planInverseGroup", "consumeInverseGroupIdentity"]) {
 	for (const path of [

@@ -323,8 +323,7 @@ test("regeneration writes current bytes and clears every review field", async (t
 		stringify({ catalog: { "learning-patterns": `github:Praxity/learning-patterns#${nextPin}` } }),
 	);
 	await put("installed/helper.js", "export const value = 43;\n");
-	await put("bundle-inputs.json", "[]");
-	await put("inspection-inputs.json", JSON.stringify([path.join(root, "installed/helper.js")]));
+	await put("bundle-inputs.json", JSON.stringify([path.join(root, "installed/helper.js")]));
 	execFileSync(process.execPath, [
 		script,
 		"--root",
@@ -332,13 +331,11 @@ test("regeneration writes current bytes and clears every review field", async (t
 		"--regenerate",
 		"--bundle-inputs",
 		path.join(root, "bundle-inputs.json"),
-		"--inspection-inputs",
-		path.join(root, "inspection-inputs.json"),
 	]);
 	const actual = JSON.parse(await readFile(path.join(root, manifestPath), "utf8"));
 	assert.ok(actual.files.every((file) => file.sourceCommit === nextPin));
 	assert.ok(
-		actual.files.find((file) => file.path === "helper.js").roles.includes("studio-browser"),
+		actual.files.find((file) => file.path === "helper.js").roles.includes("learner-bundle"),
 	);
 	assert.ok(
 		actual.files.every(
@@ -780,7 +777,6 @@ test("P3: digest uses the documented projection and excludes review metadata", a
 test("R2 P2-2: Node discovery documents computed-path and alias limits", async () => {
 	const docs = await readFile(path.join(repo, "docs/context/dependency-admission.md"), "utf8");
 	assert.match(docs, /catches unrecorded or accidental changes/);
-	assert.match(docs, /Studio inspection frame/);
 	assert.match(docs, /computed `createRequire` paths/);
 	assert.match(docs, /`fs` reads anchored on allowed package files/);
 	assert.match(docs, /TypeScript path aliases/);

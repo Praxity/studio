@@ -630,7 +630,7 @@ const browserInputFiles = () =>
 test("browser sources and fixture data never read a skip-listed path", () => {
 	const files = browserInputFiles();
 	assert.ok(files.includes("apps/cli/scripts/prebuild-viewer.ts"));
-	assert.ok(files.includes("apps/cli/src/inspection-frame.ts"));
+	assert.ok(files.includes("apps/cli/src/main/cli.ts"));
 	const entries = files
 		.map((file) => [file, readFileSync(new URL(file, root))])
 		.filter(([, bytes]) => isUtf8(bytes) && !bytes.includes(0))
@@ -1368,7 +1368,7 @@ for (const [name, files, expected] of [
 }
 
 for (const [name, event, files, expected] of [
-	["renderer-only PR", "pull_request", ["apps/cli/src/inspection-frame.ts"], false],
+	["CLI source PR", "pull_request", ["apps/cli/src/main/cli.ts"], false],
 	["docs-only PR", "pull_request", ["docs/context/testing-strategy.md"], false],
 	["root manifest PR", "pull_request", ["package.json"], true],
 	["package manifest PR", "pull_request", ["packages/grammar/package.json"], true],

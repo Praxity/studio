@@ -39,7 +39,6 @@ export async function startStudioReadOnlyServer(options: {
 	projectDir: string;
 	preferredPort?: number;
 	getEditorOrigin: () => string;
-	getInspectionScript?: () => Promise<string>;
 	getCanvasHead?: () => CanvasPreviewDescriptor | undefined;
 	review?: {
 		store: ReviewStore;
@@ -266,8 +265,7 @@ export async function startStudioReadOnlyServer(options: {
 				canvas &&
 				resolved.file.mediaType.startsWith("text/html") &&
 				options.review &&
-				reviewAssets !== undefined &&
-				url.searchParams.get("praxity-inspect") !== "1"
+				reviewAssets !== undefined
 					? {
 							reviewId: options.review.store.reviewId,
 							capability: options.review.capability,
@@ -288,8 +286,6 @@ export async function startStudioReadOnlyServer(options: {
 				(range) => resolved.hosted.deployment.openFile(resolved.relativePath, range),
 				"no-store",
 				resolved.hosted.streams,
-				options.getInspectionScript,
-				origin,
 			);
 			if (canvas && resolved.file.mediaType.startsWith("text/html")) {
 				const captured = new TextDecoder("utf-8", { ignoreBOM: true }).decode(
@@ -309,13 +305,9 @@ export async function startStudioReadOnlyServer(options: {
 				resolved.file.mediaType.startsWith("text/html") ||
 				/(?:javascript|css|font\/)/.test(resolved.file.mediaType)
 			) {
-				const sandbox =
-					url.searchParams.get("praxity-inspect") === "1"
-						? ""
-						: "; sandbox allow-scripts allow-same-origin allow-forms allow-presentation allow-downloads";
 				response.headers.set(
 					"Content-Security-Policy",
-					`${response.headers.get("Content-Security-Policy")}; frame-ancestors ${editorOrigin}${sandbox}`,
+					`${response.headers.get("Content-Security-Policy")}; frame-ancestors ${editorOrigin}; sandbox allow-scripts allow-same-origin allow-forms allow-presentation allow-downloads`,
 				);
 			} else response.headers.set("Content-Security-Policy", ASSET_CSP);
 			await sendResponse(response, res);

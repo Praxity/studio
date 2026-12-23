@@ -10,36 +10,10 @@ Author inspection, preview and publication have different identity and content r
 
 ## Decision
 
-### src/inspection-frame.ts
-
-- `startInspectionPreview` callback: The editor bridge needs an exact HTTP parent. A packaged file
-  renderer has none.
-
 ### src/main/course-file-response.ts
 
-- `courseCsp`: `self` replaces every `'self'` source. CourseArtifactFrame's iframe sandbox makes the
-  inspection origin opaque from creation, and WebKit then matches `'self'` against nothing, refusing
-  course CSS, fonts, images and media. The server's own origin grants exactly what `'self'` grants
-  an unsandboxed document.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-  Related coverage: `apps/cli/src/main/__tests__/inspection-csp.test.ts`, "enforces an opaque
-  inspection origin even without an iframe sandbox" and "allows opaque inspection font reads only
-  within the admitted artifact", pins the response policy; the WebKit cause remains unverified.
-- `courseCsp`: Nonces are readable by same-origin documents. Every inspection response must isolate
-  its document, including direct navigation and popups.
-  Related coverage: `apps/cli/src/main/__tests__/inspection-csp.test.ts`, "enforces an opaque
-  inspection origin even without an iframe sandbox" and "allows opaque inspection font reads only
-  within the admitted artifact", pins the response policy; the WebKit cause remains unverified.
-- `serveCourseFile`: Inspection transforms captured bytes only. Learner serving retains its
-  validators and ranges.
-- `serveCourseFile`: The server's bound origin, never one read from the request. Inspection names it
-  for `'self'`.
-- `serveCourseFile`: Only captured artifact bytes reach this owner. Opaque inspection fonts and
-  other CORS-mode resources need this exact, credential-free grant.
-- `serveCourseFile`: Learner requests do not load the HTML parser.
-- `serveCourseFile`: Use the HTML parser, including SVG and template contents. Parsing never
-  executes course code.
+- `serveCourseFile`: Only captured artifact bytes reach this owner. Opaque-origin fonts and other
+  CORS-mode resources need this exact, credential-free grant.
 - `serveOpenedFile`: Transfer an admitted descriptor to the body, or close it if no body is opened.
 - `serveOpenedFile`: destroy() closes even an autoClose:false FileHandle stream. Giving the stream
   sole ownership avoids a second close, and closes only after pending IO.

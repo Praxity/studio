@@ -3,7 +3,6 @@ import { test } from "node:test";
 import { checkEditorSource } from "./check-editor-ownership.mjs";
 
 const trustPaths = [
-	"packages/editor-core/src/frame-bridge/planted.ts",
 	"packages/editor-core/src/shortcuts/planted.ts",
 	"packages/editor-core/src/session/planted.ts",
 ];
@@ -56,13 +55,6 @@ test("T1 rejects planted input and message listeners in every retained editor di
 	);
 	assert.deepEqual(
 		checkEditorSource(
-			"packages/editor-core/src/frame-bridge/listeners.ts",
-			"doc.addEventListener('keydown', handle)",
-		),
-		[],
-	);
-	assert.deepEqual(
-		checkEditorSource(
 			"apps/cli/src/renderer/EditorView.tsx",
 			"doc.addEventListener('keydown', handle)",
 		),
@@ -70,7 +62,7 @@ test("T1 rejects planted input and message listeners in every retained editor di
 	);
 });
 
-test("T2 rejects planted trust-marker reads and writes outside the WeakSet owner", () => {
+test("T2 rejects planted trust-marker reads and writes", () => {
 	for (const path of trustPaths)
 		for (const source of [
 			"node.getAttribute('data-praxity-chrome')",
@@ -101,14 +93,7 @@ test("T2 rejects planted trust-marker reads and writes outside the WeakSet owner
 		assert.deepEqual(checkEditorSource(trustPaths[0], source), []);
 	assert.deepEqual(
 		checkEditorSource(
-			"packages/editor-core/src/frame-bridge/page-lens.ts",
-			"node.dataset.nodeId; node.closest('[data-praxity-chrome]')",
-		),
-		[],
-	);
-	assert.deepEqual(
-		checkEditorSource(
-			"packages/editor-core/src/frame-bridge/planted.test.ts",
+			"packages/editor-core/src/session/planted.test.ts",
 			"node.dataset.nodeId; doc.addEventListener('keydown', handle)",
 		),
 		[],
@@ -116,7 +101,7 @@ test("T2 rejects planted trust-marker reads and writes outside the WeakSet owner
 });
 
 test("M2 and A1 reject planted handlers and live regions in new editing code", () => {
-	const path = "packages/editor-core/src/frame-bridge/planted.tsx";
+	const path = "packages/editor-core/src/session/planted.tsx";
 	for (const guardedPath of [
 		path,
 		"packages/editor-core/src/session/planted.ts",
@@ -145,18 +130,6 @@ test("M2 and A1 reject planted handlers and live regions in new editing code", (
 	);
 	assert.equal(
 		checkEditorSource("apps/cli/src/renderer/EditorView.tsx", 'e.key === "Escape"').length,
-		0,
-	);
-	assert.equal(
-		checkEditorSource("packages/editor-core/src/frame-bridge/escape.ts", 'e.key === "Escape"')
-			.length,
-		0,
-	);
-	assert.equal(
-		checkEditorSource(
-			"packages/editor-core/src/components/LiveRegion.tsx",
-			'<div aria-live="polite" role="status" />',
-		).length,
 		0,
 	);
 });

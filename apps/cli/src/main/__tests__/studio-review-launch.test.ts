@@ -110,7 +110,6 @@ async function running(
 		preferredPort,
 		getEditorOrigin: () => editorOrigin,
 		getCanvasHead: () => head,
-		getInspectionScript: async () => "void 0;",
 		...(enabled ? { review: { store: files.store, capability, assetsDir: files.assetsDir } } : {}),
 	});
 	cleanups.push(() => server.close());
@@ -180,7 +179,7 @@ function config(html: string) {
 	}
 }
 
-it("refuses every third-party script source on course HTML, JavaScript and artifacts, with nonce-only inspection", async () => {
+it("refuses every third-party script source on course HTML, JavaScript and artifacts", async () => {
 	const directive = (csp: string | null) =>
 		csp
 			?.split(";")
@@ -208,14 +207,6 @@ it("refuses every third-party script source on course HTML, JavaScript and artif
 		if (url === reviewed.entryUrl) expect(await response.text()).toBe(captured);
 		else if (url === reviewed.readUrl) expect(config(await response.text())).not.toBeNull();
 		else await response.arrayBuffer();
-	}
-	for (const url of [reviewed.readUrl, new URL("runtime.js", reviewed.readUrl).href]) {
-		const inspected = await fetch(`${url}?praxity-inspect=1`);
-		expect(directive(inspected.headers.get("content-security-policy"))).toMatch(
-			/^script-src 'nonce-[A-Za-z0-9+/]+={0,2}'$/,
-		);
-		const body = await inspected.text();
-		if (url === reviewed.readUrl) expect(config(body)).toBeNull();
 	}
 });
 
@@ -637,17 +628,8 @@ it("bootstraps captured two-lesson scope, reload, relative links and released re
 	expect(config(await (await fetch(readUrl)).text()).reviewId).toBe(reviewId);
 });
 
-it("inspection omits the review config, capability and assets while Read HEAD succeeds", async () => {
+it("answers HEAD for a Read page", async () => {
 	const { readUrl } = await running();
-	const inspection = await fetch(`${readUrl}?praxity-inspect=1`);
-	expect(inspection.status).toBe(200);
-	expect(inspection.headers.get("content-security-policy")).toContain("sandbox allow-scripts");
-	expect(inspection.headers.get("content-security-policy")).toContain("script-src 'nonce-");
-	expect(inspection.headers.get("content-security-policy")).not.toContain("allow-same-origin");
-	const html = await inspection.text();
-	expect(html).not.toContain("praxity-review-config");
-	expect(html).not.toContain(capability);
-	expect(html).not.toContain("/_praxity/review/");
 	const head = await fetch(readUrl, { method: "HEAD" });
 	expect(head.status).toBe(200);
 });

@@ -274,7 +274,7 @@ discards results superseded for that page, and yields between jobs. Studio's
 `previewStats` exposes compile counters and measured stage durations. Session
 events are `pageCompiled`, `compileFailed` and `pagesChanged`. `pageCompiled` carries the ordered page patch and changed `documentRegions`, which are outside the page order. Newer admitted revisions fence in-flight output and diagnostics; failures preserve the last good compiled page. Source edits use `praxity edit`, including `--rendered`, through the durable operation service. Browser draft rendering, optimistic node refresh and session write RPCs were retired on 2026-11-22. Their decision history remains in [ADR 0066](../adr/0066-session-and-http-ownership.md).
 
-Read preview uses the canonical learner compiler. Review comments and inspection retain their separate admission and script-stripped frame protocol. The shared editor-core preview protocol still accepts `nodesRendered`; the Studio scheduler no longer emits it.
+Read preview uses the canonical learner compiler. Review comments keep their own admission.
 
 ### Retained review evidence
 
@@ -319,9 +319,7 @@ outside admissions, including preview failures. Its sequence and the snapshot's
 sequence come from the operation owner inside their admissions.
 The outline contains authored tree nodes. A generated page heading is the
 reader's virtual `title` role, not a second editable node. That reader ID remains
-in I4's complete source mappings. `buildFrameView()` uses the authored page entry;
-Page lens binds the rendered heading and its handle to that page ID. A host must
-use the page entry for page-title editing, rather than joining the raw heading
+in I4's complete source mappings. A host must use the page entry for page-title editing, rather than joining the raw heading
 fragment's reader ID to an outline row. This keeps every reader ID in its
 admitted mappings without inventing a second source target for the page line.
 The browser snapshot transport is removed. The rooted snapshot and text-operation
@@ -452,8 +450,7 @@ The retired browser controller tracked `persistedVersion` separately from `persi
 its adapters passed the put effect's `expectedVersion` to `draftPut` and replied with its
 request ID and submitted generation. Identical in-flight blurs kept that request.
 The unmounted U7 project/lesson adapters, persistence queue, staged host and
-outline have been retired. The retained session and frame modules still support
-the legacy inspection/preview imports. The Read preview never mounts those
+outline have been retired. The Read preview never mounts those
 adapters and never calls draft persistence or draft rendering. Existing local
 records remain untouched.
 
@@ -824,7 +821,7 @@ retain the original file style.
 
 The module-deck compiler applies the content-model `supportsDeckPassGate` response-type restriction. Unsupported authored Pass gates produce a localized compiler error. Group and automatic-answer validation remain separate compiler rules.
 
-The Read preview loads captured learner HTML on a separate listener. The launch listener exposes no browser source-write RPC or author projection. `GET /` enters Read mode through `/launch` admission. The old browser shell, Electron main entry, preload, windows and IPC are removed. `pnpm build:cli` packages Read preview, review and inspection assets plus export support, with inventory and provenance checks for retained assets. See [browser editor status](browser-editor.md).
+The Read preview loads captured learner HTML on a separate listener. The launch listener exposes no browser source-write RPC or author projection. `GET /` enters Read mode through `/launch` admission. The old browser shell, Electron main entry, preload, windows and IPC are removed. `pnpm build:cli` packages Read preview and review assets plus export support, with inventory and provenance checks for retained assets. See [browser editor status](browser-editor.md).
 
 `praxity studio <folder> --port <n>` binds exactly that port on `127.0.0.1`.
 Without `--port`, Studio uses a course-specific default and falls back to a temporary
@@ -894,7 +891,7 @@ The main rendering contexts are:
 | HTML and SCORM islands runtime | `packages/export-pipeline/template/src/islands/` | Server-rendered blocks with targeted interactive islands |
 | HTML and SCORM static/no-JS runtime | `packages/export-pipeline/src/html-gen.ts` | Server-rendered semantic block HTML |
 
-Studio compiles the saved project into an immutable artifact. The Read preview loads that artifact as the top-level learner document. Browser Edit mode and its author projection are removed. The CLI session retains its preview scheduler and captured inspection support. The old React frame host, detached Electron preview window and preview IPC are removed.
+Studio compiles the saved project into an immutable artifact. The Read preview loads that artifact as the top-level learner document. Browser Edit mode and its author projection are removed. The CLI session retains its preview scheduler. The old React frame host, detached Electron preview window and preview IPC are removed.
 
 The shared `math/render-math.ts` owns inline and display equation output for compiled
 artifacts and shared block projections. It emits native MathML once, preserving the

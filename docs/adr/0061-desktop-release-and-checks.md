@@ -10,7 +10,7 @@ Release tooling admits exact source and artifact bytes. Local checks select the 
 
 ## Decision
 
-2026-11-22: The canvas renderer, bundle receipt and embedded canvas digest are retired. The canvas build provisions below preserve historical rationale. Inspection and review packaging and provenance remain current.
+2026-11-22: The canvas renderer, bundle receipt and embedded canvas digest are retired. The canvas build provisions below preserve historical rationale. Review packaging and provenance remain current. The inspection frame bundle was deleted on 2026-12-22.
 
 ### scripts/admit-rubato-release.mjs
 
@@ -178,13 +178,6 @@ Release tooling admits exact source and artifact bytes. Local checks select the 
   inventory's old open inode, then install the replacement.
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
-
-### scripts/prebuild-viewer.ts
-
-- `bundleInspectionFrame`: Studio-only bridge. Deployment manifests never include it in learner
-  exports.
-- `bundleInspectionFrame`: The CSS plugin namespace names real files; include those bytes as inputs
-  too.
 
 ### scripts/prepare-typst.mjs
 

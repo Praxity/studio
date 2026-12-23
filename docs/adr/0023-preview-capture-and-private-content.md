@@ -14,7 +14,7 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
 - A draft may introduce an island. Plan the substituted page/module before rendering; all layout, group, visibility and footnote facts use that draft. Governed code: `packages/export-pipeline/src/preview/compile-page.ts`, `renderNode`.
 
-- The inert config JSON changes with every edit. In a patched inspection only the inspection runtime's logic overlay reads it (course scripts don't run under its nonce), so it is left out: a shell is stale only when its markup or head changes. Governed code: `packages/export-pipeline/src/preview/compile-page.ts`, `renderDocumentFrame`.
+- The inert config JSON changes with every edit. It is left out of the shell comparison: a shell is stale only when its markup or head changes. Governed code: `packages/export-pipeline/src/preview/compile-page.ts`, `renderDocumentFrame`.
 
 - Prefix entries apply to every lesson/speaker. Fragment consumers use the page's sourceDigest and referenced cast/asset keys, rather than a whole lesson. Governed code: `packages/export-pipeline/src/preview/course-context.ts`, `SLICE_CONSUMERS`.
 
