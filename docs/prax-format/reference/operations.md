@@ -2,7 +2,7 @@
 
 This reference covers the grammar-4 registry. The host supplies source,
 identity and hash dependencies. The registry plans edits in memory. The host
-owns source and sidecar writes, revision rebasing and history application.
+owns source and sidecar writes and revision rebasing.
 
 The [CLI](../cli.md#edit-source-nodes) resolves `--page lesson.prax:2 --block 1`
 to a source target before calling the registry. Page numbers belong to each lesson

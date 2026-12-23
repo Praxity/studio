@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 import { startJourney } from "./global-setup";
 
 for (const locale of ["en", "fr"] as const) {
-	test(`${locale}: a refused lesson keeps its source and the repaired lesson opens in Read`, async ({
+	test(`${locale}: a lesson with a source error keeps its bytes in Read and opens once repaired`, async ({
 		browser,
 		page,
 	}) => {
@@ -33,6 +33,10 @@ for (const locale of ["en", "fr"] as const) {
 			await writeFile(join(fixture, "lesson.prax"), source);
 			stop = await startJourney(browser, { courseFixture: fixture });
 			const root = process.env.PRAXITY_BROWSER_PROJECT ?? "";
+			await page.goto(process.env.PRAXITY_BROWSER_READY_URL ?? "");
+			await expect(
+				page.getByRole("heading", { name: "First course page", exact: true }),
+			).toBeVisible();
 			expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(source);
 			await writeFile(
 				join(root, "lesson.prax"),

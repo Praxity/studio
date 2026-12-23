@@ -107,5 +107,4 @@ export interface CanvasPageScope {
 	pageIndex: number;
 	pageIds?: readonly string[];
 	sourceRevisions?: Record<string, string>;
-	allLessonPages?: boolean;
 }

@@ -83,7 +83,6 @@ it("retains captured scope after releasing files and redirects only known docume
 		lessonId: "one",
 		pageIndex: 1,
 		pageIds: ["first", "second"],
-		allLessonPages: true,
 		editorSeq: 1,
 		sourceRevisions: { "one.prax": "source" },
 	});

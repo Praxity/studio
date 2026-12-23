@@ -112,15 +112,15 @@ for (const [lang, width, theme] of [
 			await expect(page.locator("[data-highlight-print-answer]")).not.toContainText(initialText);
 		});
 
-		test("invalid source retains the last good highlight and recovers", async () => {
+		test("a highlight with a malformed key still opens, then shows its repair", async () => {
 			const page = invalidPage;
 			const file = invalidFile;
 			expect(await readFile(file, "utf8")).toBe(updated);
 			await expect(chunk(page)).toHaveText(updatedText);
 			const root = page.locator("[data-highlight]");
-			const good = await root.innerHTML();
 			await writeFile(file, updated.replace("{key}", '{key="true"}'));
-			expect(await root.innerHTML()).toBe(good);
+			await page.goto(invalidReady);
+			await expect(chunk(page)).toHaveText(updatedText);
 			await writeFile(file, recovered);
 			await page.goto(invalidReady);
 			await expect(chunk(page)).toHaveText(recoveredText);

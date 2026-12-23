@@ -148,7 +148,6 @@ it.each([false, true])("admits captured deck=%s scope and resources", async (dec
 		pageIndex: 0,
 		pageIds: ["page-0", "page-1"],
 		sourceRevisions: undefined,
-		allLessonPages: deck,
 	};
 	expect(server.canvasPageScope(plain.pathname)).toStrictEqual(capturedScope);
 	const first = new URL(`/canvas${plain.pathname}`, plain.origin);

@@ -158,7 +158,6 @@ Author transports, source editing and test adapters preserve ownership rather th
   markers.
 - `file`: Detect a deleted or renamed source file; never a replacement for identity admission.
 - `editorSeq`: Sequence captured before compiling this retained author artifact.
-- `allLessonPages`: A captured module-deck document renders every page of this lesson.
 
 ### src/shared/editor-source.ts
 
