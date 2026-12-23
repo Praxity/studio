@@ -232,9 +232,10 @@ These default ranges sit below Linux's default ephemeral range, 32768–60999, s
 automatic port assignments for other programs don't take a course's preferred
 ports. See the kernel's
 [`ip_local_port_range` documentation](https://docs.kernel.org/networking/ip-sysctl.html#ip-variables).
-Before 2026-12-23, both ranges were 17000 higher. A browser keeps comment drafts
-that were left unsent at the old address. To reach them, start Studio once with
-`--review --port` and the course's current Studio port plus 17000.
+Earlier versions used ports 17000 higher for courses opened without `--port`.
+Unsent comment drafts from then stay in the browser at the old address. To reach
+them, start Studio once with `--review --port` and the course's default Studio
+port (28000–28999) plus 17000.
 
 With `--review --port N`, the separate learner listener prefers `N + 1000`, so
 browser-local comment drafts survive a restart on the same browser origin. If
