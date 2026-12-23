@@ -318,6 +318,7 @@ function memberResult(member: GroupMember, labels: AssessmentGroupLabels) {
 	const result = card.getAttribute("data-result");
 	if (!result)
 		return card.getAttribute("data-assessment-answered") === "false" &&
+			!card.hasAttribute("data-assessment-started") &&
 			card.getAttribute("data-completed") !== "true"
 			? { result: "unanswered", label: labels.assessmentGroupNotAnswered }
 			: null;

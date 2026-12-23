@@ -83,9 +83,11 @@ Assessment controls must preserve native semantics, question descriptions and de
   independently verified.
 
 - `PreviewAssessmentBlock`: Say Correct or Incorrect whenever Studio can check an answer, scored or
-  not, with or without authored feedback. Only `feedback: never` hides it. The wrong mark reads
+  not, with or without authored feedback. Only `feedback: never` hides it, on
+  every question type; the question then says Completed. The wrong mark reads
   "Incorrect" in English and French, never "Not quite" or "Pas tout à fait". A private written
-  answer says where it is kept: the LMS's saved progress in SCORM courses, the device elsewhere.
+  answer says where it is kept: the LMS's saved progress in SCORM courses, the device elsewhere. A
+  view-only launch keeps nothing, so it shows neither.
 
   Evidence: owner decision, 2026-12-22.
 

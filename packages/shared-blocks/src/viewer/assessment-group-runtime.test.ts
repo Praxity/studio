@@ -987,13 +987,13 @@ it("reports aggregate attempts and threshold passes while keeping retry submissi
 });
 
 it.each([
-	["en", ["Correct", "Incorrect", "I don't know", "Not answered", null, null]],
-	["fr", ["Correct", "Incorrect", "Je ne sais pas", "Sans réponse", null, null]],
+	["en", ["Correct", "Incorrect", "I don't know", "Not answered", null, null, null]],
+	["fr", ["Correct", "Incorrect", "Je ne sais pas", "Sans réponse", null, null, null]],
 ] as const)(
 	"shows the %s result of each question beside its review link",
 	async (lang, expected) => {
 		installLearnerBlockState();
-		const ids = ["right", "wrong", "unsure", "skipped", "silent", "open"];
+		const ids = ["right", "wrong", "unsure", "skipped", "started", "silent", "open"];
 		document.body.innerHTML = ids.map((id) => assessmentMember(id)).join("");
 		const results = {
 			right: "correct",
@@ -1008,6 +1008,9 @@ it.each([
 			if (result) card.setAttribute("data-result", result);
 			else card.setAttribute("data-completed", "true");
 		}
+		document
+			.querySelector('[data-assessment-display][data-block-id="started"]')
+			?.setAttribute("data-assessment-started", "true");
 		const dispose = initAssessmentGroups({
 			blocks: [
 				{
@@ -1020,7 +1023,7 @@ it.each([
 					type: "assessment",
 					data: {
 						gradingMode: "none",
-						required: id !== "skipped",
+						required: id !== "skipped" && id !== "started",
 						...(id === "silent" ? { feedbackEnabled: false } : {}),
 					},
 				})),
@@ -1034,7 +1037,7 @@ it.each([
 			);
 			document.querySelector<HTMLButtonElement>(".praxity-ag-submit-btn")?.click();
 			await vi.waitFor(() =>
-				expect(document.querySelectorAll(".praxity-ag-review-links a")).toHaveLength(6),
+				expect(document.querySelectorAll(".praxity-ag-review-links a")).toHaveLength(7),
 			);
 			expect(
 				Array.from(document.querySelectorAll(".praxity-ag-review-links a"), (link) => {

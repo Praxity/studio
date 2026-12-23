@@ -987,7 +987,9 @@ block starts in its lesson file, or `null` when it cannot be located. Nested blo
 appear inside their container's `data`. Narration from `narration.yaml` is merged
 into the page and block `data` it belongs to. `sha256` hashes the lesson source.
 Dialogue blocks have `type: "dialogue"` and resolved turns in `data.turns`, including `side` when set.
-`warnings` lists dialogue speaker resolution notices as `{ "blockId", "message" }`.
+`warnings` lists dialogue speaker resolution notices as `{ "blockId", "message" }`, and
+lesson titles and block settings that need attention as
+`{ "code", "severity", "file", "message", "hint" }`.
 
 Schema `praxity-inspect/0` is experimental. Block `data` mirrors the parsed grammar
 ([block reference](reference/blocks.json)) and may change between Studio versions.

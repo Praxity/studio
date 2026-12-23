@@ -513,6 +513,7 @@ function MatchingPreview({
 	describedBy,
 	required,
 	checked,
+	showMarks,
 }: {
 	blockId: string;
 	response: MatchingResponse;
@@ -524,6 +525,7 @@ function MatchingPreview({
 	describedBy?: string;
 	required?: boolean;
 	checked?: boolean;
+	showMarks?: boolean;
 }) {
 	const locale = useLocale();
 	const s = useStrings(locale);
@@ -563,7 +565,7 @@ function MatchingPreview({
 				{pairs.map(({ pair, index }) => {
 					const selectId = assessmentElementId(blockId, "match", index);
 					const optionsId = `${selectId}-options`;
-					const result = checked ? selections[pair.id] === pair.correctMatch : null;
+					const result = showMarks ? selections[pair.id] === pair.correctMatch : null;
 					const resultId = `${selectId}-result`;
 					const opened = openedPairId === pair.id;
 					return (
@@ -962,6 +964,7 @@ function FillBlankPreview({
 	describedBy,
 	required,
 	checked,
+	showMarks,
 }: {
 	blockId: string;
 	response: FillBlankResponse;
@@ -972,6 +975,7 @@ function FillBlankPreview({
 	describedBy?: string;
 	required?: boolean;
 	checked?: boolean;
+	showMarks?: boolean;
 }) {
 	const locale = useLocale();
 	const s = useStrings(locale);
@@ -991,7 +995,7 @@ function FillBlankPreview({
 	) => {
 		const expectedAnswers = fillBlankExpectedAnswers(blank);
 		const result =
-			checked && expectedAnswers.length > 0
+			showMarks && expectedAnswers.length > 0
 				? isFillBlankAnswerCorrect(values[blank.id], blank, response.style)
 				: null;
 		const resultId = `${assessmentElementId(blockId, "blank", index)}-result`;
@@ -1127,6 +1131,7 @@ function CategorizePreview({
 	onAssignmentsChange,
 	transformImageUrl,
 	disabled,
+	showMarks,
 	describedBy,
 	required,
 }: {
@@ -1139,6 +1144,7 @@ function CategorizePreview({
 	onAssignmentsChange: (assignments: Record<string, string | null>) => void;
 	transformImageUrl?: (url: string) => string;
 	disabled?: boolean;
+	showMarks?: boolean;
 	describedBy?: string;
 	required?: boolean;
 }) {
@@ -1195,7 +1201,7 @@ function CategorizePreview({
 							<Table.Tr key={item.key} data-node-id={item.nodeId}>
 								<Table.Th scope="row" id={assessmentElementId(blockId, "cat", item.index)}>
 									{item.text}
-									{disabled && (
+									{showMarks && (
 										<AssessmentRowResult
 											correct={assignments[item.key] === item.correctCategoryId}
 											category={
@@ -1457,6 +1463,7 @@ function MatrixPreview({
 	selections,
 	onSelectionsChange,
 	disabled,
+	showMarks,
 }: {
 	response: MatrixResponse;
 	labelledBy: string;
@@ -1465,6 +1472,7 @@ function MatrixPreview({
 	selections: Record<string, number[]>;
 	onSelectionsChange: (selections: Record<string, number[]>) => void;
 	disabled?: boolean;
+	showMarks?: boolean;
 }) {
 	const rawStatements = response.statements ?? [];
 	// biome-ignore lint/correctness/useExhaustiveDependencies: intentional — shuffle once per mount
@@ -1518,7 +1526,7 @@ function MatrixPreview({
 						<Table.Tr key={statement.id} data-node-id={statement.id}>
 							<Table.Th scope="row">
 								{statement.text}
-								{disabled && matrixRowCorrect(statement, selections[statement.id]) !== null && (
+								{showMarks && matrixRowCorrect(statement, selections[statement.id]) !== null && (
 									<AssessmentRowResult
 										correct={matrixRowCorrect(statement, selections[statement.id]) === true}
 										category={scalePoints
@@ -1808,6 +1816,8 @@ export function PreviewAssessmentBlock({
 			: {},
 	);
 	const [hasInteracted, setHasInteracted] = useState(restored?.interacted ?? false);
+	const hidesResult = data.feedbackEnabled === false && !revealAnswers;
+	const showsVerdict = canAutoScore && !hidesResult;
 	const [isChecked, setIsChecked] = useState(restored?.checked ?? false);
 	const [journalSavedAt, setJournalSavedAt] = useState(() =>
 		journal && restored?.checked ? readJournalSavedAt(restored.savedAt) : null,
@@ -2348,6 +2358,7 @@ export function PreviewAssessmentBlock({
 							setMatchingSelections(value);
 						}}
 						checked={isChecked}
+						showMarks={isChecked && !hidesResult}
 					/>
 				);
 			case "sequence":
@@ -2398,6 +2409,7 @@ export function PreviewAssessmentBlock({
 						describedBy={describedBy}
 						required={effectiveRequired}
 						checked={isChecked}
+						showMarks={isChecked && !hidesResult}
 					/>
 				);
 			case "categorize":
@@ -2416,6 +2428,7 @@ export function PreviewAssessmentBlock({
 						}}
 						transformImageUrl={transformImageUrl}
 						disabled={isChecked}
+						showMarks={isChecked && !hidesResult}
 					/>
 				);
 			case "hotspot":
@@ -2449,6 +2462,7 @@ export function PreviewAssessmentBlock({
 							setMatrixSelections(value);
 						}}
 						disabled={isChecked}
+						showMarks={isChecked && !hidesResult}
 					/>
 				);
 			case "fileUpload":
@@ -2620,20 +2634,8 @@ export function PreviewAssessmentBlock({
 		return () => action?.removeAttribute("aria-describedby");
 	}, [continueTarget, feedbackId, feedbackMarkup, isChecked, questionStemId]);
 	const authoredFeedbackEnabled = unknownAnswer || feedbackEnabled;
-	const isCompletionOnly =
-		gradingMode !== "none" && assessmentType === "fillBlank" && !hasKnownFillBlankAnswer;
-	const showResultStatus =
-		unknownAnswer ||
-		revealAnswers ||
-		isGraded ||
-		isCompletionOnly ||
-		!canAutoScore ||
-		(authoredFeedbackEnabled && canAutoScore);
-	const showFeedback =
-		isChecked && (showResultStatus || (authoredFeedbackEnabled && Boolean(feedbackHtml)));
-	const showInlineReviewSummary = isChecked && assessmentType === "fillBlank" && !showFeedback;
 	const rowSummary = (() => {
-		if (!isChecked || !response) return null;
+		if (!isChecked || hidesResult || !response) return null;
 		if (assessmentType === "categorize") {
 			const items = categorizeItems((response as CategorizeResponse).categories);
 			return interpolate(s.rowsCorrect, {
@@ -2683,11 +2685,13 @@ export function PreviewAssessmentBlock({
 		Boolean(authoredFeedbackEnabled && feedbackHtml) || revealedAnswerLabels.length > 0;
 	const AnswerList = assessmentType === "sequence" ? "ol" : "ul";
 
+	const showsPrivateAnswer =
+		isPrivateAnswer && !(saveResult?.status === "saved" && saveResult.destination === "memory");
 	const questionMeta = (
 		<>
-			{(isPrivateAnswer || (isGraded && points !== null)) && (
+			{(showsPrivateAnswer || (isGraded && points !== null)) && (
 				<div className="praxity-assessment-question-meta">
-					{isPrivateAnswer && (
+					{showsPrivateAnswer && (
 						<Text component="div" className="praxity-assessment-reflection-label" size="xs">
 							{privateAnswerOnDevice ? s.privateAnswerDevice : s.privateAnswerLms}
 						</Text>
@@ -2772,6 +2776,7 @@ export function PreviewAssessmentBlock({
 				: {})}
 			data-selected-option={selectedOption}
 			data-assessment-answered={responseIsAnswered ? "true" : "false"}
+			data-assessment-started={hasInteracted ? "true" : undefined}
 		>
 			<Stack gap="md" data-assessment-display={assessmentDisplay}>
 				{assessmentDisplay === "scenario" && descriptionMarkup}
@@ -2823,7 +2828,9 @@ export function PreviewAssessmentBlock({
 								<Text size="sm" c="dimmed" data-assessment-status>
 									{maxAttempts < Number.POSITIVE_INFINITY
 										? assessmentAttemptsLabel(attemptCount, maxAttempts, locale, s)
-										: s.assessmentReviewReady}
+										: hidesResult
+											? s.completed
+											: s.assessmentReviewReady}
 								</Text>
 							)}
 							{rowSummary && (
@@ -2831,35 +2838,30 @@ export function PreviewAssessmentBlock({
 									{rowSummary}
 								</Text>
 							)}
-							{showInlineReviewSummary && (
-								<Text size="sm" className="praxity-assessment-result">
-									{s.assessmentReviewReady}
-								</Text>
-							)}
-							{showFeedback && (!rowSummary || hasFeedbackDetails) && (
+							{isChecked && (!rowSummary || hasFeedbackDetails) && (
 								<div data-feedback-details={hasFeedbackDetails ? "true" : undefined}>
-									{showResultStatus && !rowSummary && assessmentType !== "choice" && (
+									{!rowSummary && assessmentType !== "choice" && (
 										<Text
 											size="sm"
 											fw={600}
 											mb={authoredFeedbackEnabled && feedbackHtml ? 4 : undefined}
 											className="praxity-assessment-result"
 											data-result={
-												canAutoScore ? (isCorrectAnswer ? "correct" : "incorrect") : undefined
+												showsVerdict ? (isCorrectAnswer ? "correct" : "incorrect") : undefined
 											}
 										>
-											{canAutoScore && !isCorrectAnswer ? (
+											{showsVerdict && !isCorrectAnswer ? (
 												<IconX size={18} aria-hidden="true" />
 											) : (
 												<IconCheck size={18} aria-hidden="true" />
 											)}
-											{canAutoScore ? (isCorrectAnswer ? s.correct : s.incorrect) : s.completed}
+											{showsVerdict ? (isCorrectAnswer ? s.correct : s.incorrect) : s.completed}
 										</Text>
 									)}
 									{authoredFeedbackEnabled && feedbackHtml && (
 										<>
 											<span className="praxity-sr-only">
-												{`${showResultStatus && assessmentType !== "choice" ? ". " : ""}${s.feedbackLabel}: `}
+												{`${assessmentType !== "choice" ? ". " : ""}${s.feedbackLabel}: `}
 											</span>
 											<span
 												data-feedback-explanation

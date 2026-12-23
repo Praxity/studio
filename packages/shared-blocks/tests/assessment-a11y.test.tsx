@@ -465,9 +465,9 @@ describe("AssessmentBlock feedback ARIA", () => {
 		for (const radio of screen.getAllByRole("radio")) expect(radio).toHaveAccessibleDescription("");
 	});
 	it.each([
-		["en", "Answer checked. Review the results above."],
-		["fr", "Réponse vérifiée. Consultez les résultats ci-dessus."],
-	] as const)("focuses a meaningful inline-only fill-blank summary in %s", (locale, summary) => {
+		["en", "Completed"],
+		["fr", "Terminé"],
+	] as const)("focuses a meaningful summary when a fill-blank hides its result in %s", (locale, summary) => {
 		const { container } = render(
 			<Wrapper>
 				<LocaleContext.Provider value={locale}>
@@ -493,12 +493,12 @@ describe("AssessmentBlock feedback ARIA", () => {
 		expect(screen.getByRole("button", { name: getStrings(locale).tryAgain })).toHaveFocus();
 		expect(
 			screen.getByRole("button", { name: getStrings(locale).tryAgain }),
-		).toHaveAccessibleDescription("");
+		).toHaveAccessibleDescription(summary);
 		expect(feedback).not.toHaveAttribute("role");
 		expect(feedback).not.toHaveAttribute("tabindex");
 		expect(feedback).not.toHaveAttribute("aria-live");
 		expect(feedback).not.toHaveAttribute("role", "status");
-		expect(container.querySelector(".praxity-fill-blank-status")).toHaveTextContent("Incorrect");
+		expect(container.querySelector(".praxity-fill-blank-status")).toBeNull();
 		const retry = screen.getByRole("button", { name: getStrings(locale).tryAgain });
 		expect(feedback).toContainElement(retry);
 		fireEvent.click(retry);

@@ -27,7 +27,7 @@ export interface AuthorWarning {
 }
 
 export function lessonAuthorWarnings(
-	{ frontmatter, tree }: Pick<ReadLessonResult, "frontmatter" | "tree">,
+	lesson: Pick<ReadLessonResult, "frontmatter" | "tree">,
 	file: string,
 	locale: string,
 	pdf = false,
@@ -37,7 +37,7 @@ export function lessonAuthorWarnings(
 		messages: locale === "fr" ? fr : en,
 		namespace: "a11yAudit",
 	});
-	const titles = checkLessonTitleAccessibility(frontmatter, file).map(
+	const titles = checkLessonTitleAccessibility(lesson.frontmatter, file).map(
 		(issue): AuthorWarning => ({
 			code: issue.rule,
 			severity: "warning",
@@ -46,7 +46,7 @@ export function lessonAuthorWarnings(
 			hint: t("rules.lesson-title.description"),
 		}),
 	);
-	const settings = settingsWithoutEffect(tree)
+	const settings = settingsWithoutEffect(lesson)
 		.filter(({ pdfOnly }) => !pdf || !pdfOnly)
 		.map(({ block, setting, pdfOnly, lines }): AuthorWarning => {
 			const code = pdfOnly ? "block-setting-pdf-only" : "block-setting-without-effect";

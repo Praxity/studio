@@ -172,6 +172,107 @@ it("dates a journal only when saved, preserves its date at restore, and keeps it
 	}
 });
 
+it("doesn't say where a private answer is kept in a view-only launch, which keeps nothing", () => {
+	installLearnerBlockState();
+	const data = {
+		assessmentType: "textResponse",
+		gradingMode: "none",
+		private: true,
+		feedback: {},
+		stem: [{ id: "stem", type: "text", data: { content: "Reflect" } }],
+		response: { type: "textResponse", inputType: "short" },
+	} as AssessmentBlockData;
+	const saved = render(<PreviewAssessmentBlock blockId="private" data={data} />, {
+		wrapper: Wrapper,
+	});
+	expect(screen.getByText(/Your LMS keeps a copy/)).toBeVisible();
+	saved.unmount();
+	Object.assign(window.__praxityBlockState ?? {}, {
+		getSaveResult: () => ({ status: "saved", destination: "memory" }),
+	});
+	render(<PreviewAssessmentBlock blockId="private" data={data} />, { wrapper: Wrapper });
+	expect(screen.getByRole("textbox")).toBeVisible();
+	expect(screen.queryByText(/Your LMS keeps a copy/)).toBeNull();
+});
+
+it.each(
+	(
+		[
+			{
+				type: "matching",
+				pairs: [
+					{ id: "a", prompt: "Red", correctMatch: "Stop" },
+					{ id: "b", prompt: "Green", correctMatch: "Go" },
+				],
+			},
+			{
+				type: "categorize",
+				categories: [
+					{ id: "a", name: "Fruit", items: ["Apple"] },
+					{ id: "b", name: "Tool", items: ["Saw"] },
+				],
+			},
+			{ type: "fillBlank", blanks: [{ id: "a", answer: "Lima" }] },
+			{
+				type: "sequence",
+				items: [
+					{ id: "a", label: "First", correctPosition: 0 },
+					{ id: "b", label: "Second", correctPosition: 1 },
+				],
+			},
+		] as const
+	).flatMap((response) =>
+		(["none", "graded"] as const).map((gradingMode) => ({ response, gradingMode })),
+	),
+)(
+	"hides every mark of a $gradingMode $response.type question only when feedback is off",
+	({ response, gradingMode }) => {
+		const text = (feedbackEnabled: boolean | undefined) => {
+			installLearnerBlockState();
+			window.__praxityBlockState?.set("marks", {
+				version: 1,
+				kind: "assessment",
+				assessmentType: response.type,
+				attemptCount: 1,
+				checked: true,
+				correct: false,
+				completed: gradingMode === "graded",
+				interacted: true,
+				answer:
+					response.type === "matching"
+						? { a: "Go", b: "Stop" }
+						: response.type === "categorize"
+							? { '["Apple",0]': "b", '["Saw",0]': "a" }
+							: response.type === "fillBlank"
+								? { a: "Quito" }
+								: ["b", "a"],
+			} as never);
+			const { container, unmount } = render(
+				<PreviewAssessmentBlock
+					blockId="marks"
+					data={
+						{
+							assessmentType: response.type,
+							stem: [{ id: "stem", type: "text", data: { content: "Question" } }],
+							response,
+							feedback: {},
+							gradingMode,
+							...(feedbackEnabled === undefined ? {} : { feedbackEnabled }),
+						} as unknown as AssessmentBlockData
+					}
+				/>,
+				{ wrapper: Wrapper },
+			);
+			const shown = container.textContent ?? "";
+			unmount();
+			return shown;
+		};
+		expect(text(undefined)).toMatch(/Incorrect|Should be|0 of 2 correct/);
+		expect(text(false)).toContain("Completed");
+		expect(text(false)).not.toMatch(/Incorrect|Should be|of 2 correct/);
+	},
+);
+
 it("keeps a journal entry without a saved date in a view-only launch", () => {
 	const { values } = installLearnerBlockState();
 	Object.assign(window.__praxityBlockState ?? {}, {
