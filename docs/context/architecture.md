@@ -268,12 +268,7 @@ runtime assets and stylesheet names. Unresolved nodes arrive as a host-supplied
 map of node ID to parser message and source line; preview renders escaped error
 notes. Publication still refuses invalid source at admission.
 
-`CompileQueue` owns the per-page leading compile and trailing 100 ms quiet
-window, with a 400 ms maximum wait during continuous edits. `PreviewScheduler` retains the latest admitted context and page output,
-discards results superseded for that page, and yields between jobs. Studio's
-`previewSelectPage` RPC selects the visible page and returns navigation IDs;
-`previewStats` exposes compile counters and measured stage durations. Session
-events are `pageCompiled`, `compileFailed` and `pagesChanged`. `pageCompiled` carries the ordered page patch and changed `documentRegions`, which are outside the page order. Newer admitted revisions fence in-flight output and diagnostics; failures preserve the last good compiled page. Source edits use `praxity edit`, including `--rendered`, through the durable operation service. Browser draft rendering, optimistic node refresh and session write RPCs were retired on 2026-11-22. Their decision history remains in [ADR 0066](../adr/0066-session-and-http-ownership.md).
+Source edits use `praxity edit`, including `--rendered`, through the durable operation service. Browser draft rendering, optimistic node refresh and session write RPCs were retired on 2026-11-22, and the compile scheduler with its session events on 2026-12-22. Their decision history remains in [ADR 0066](../adr/0066-session-and-http-ownership.md).
 
 Read preview uses the canonical learner compiler. Review comments keep their own admission.
 
@@ -291,40 +286,6 @@ also requires a valid state in the same course namespace. Missing or invalid
 live evidence keeps its recovery archive. This check never writes review files.
 
 ### Operation service
-
-The author-only snapshot owner in `shared/editor-session.ts` keeps each lesson's
-source once in plain JSON, with expected and editable UTF-16 ranges per node.
-`prepareEditorSnapshot()` caps outline labels at 360 UTF-8 bytes, including a
-visible ellipsis when clipped, and cuts only at grapheme boundaries. JSON-escaped
-label bytes also fit that cap. Unknown directive types travel as their grammar
-tree kind. Nesting travels as parent IDs plus local child indexes; decoding
-restores full write paths and page IDs. Contract tests assert at most 832 wire
-metadata bytes per node; that budget never causes a runtime throw. Encode/decode
-timings are recorded without timing gates. CLI inventory is unchanged.
-
-Each lesson deliberately retains the existing IPC source ceiling of 5,000,000
-UTF-16 code units. A larger lesson refuses the entire snapshot.
-`editorSnapshotSchema.safeParse()` returns a typed failure with a `too_big` issue
-at `lessons.<index>.source` and a reason naming the 5,000,000-character limit;
-callers handle that result rather than using the throwing `parse()` API.
-The schema strictly validates both seed targets, target/ID agreement and range
-containment through the range owner. Bad parent links and duplicate IDs return
-named parse failures. Runtime IDs are display-only; unstored write targets remain
-null.
-`block-inspection.ts` assembles the author outline from one complete I4 read
-view in a rooted read transaction. Manifest order precedes unlisted lessons.
-`editorSnapshot` accepts strictly empty input through the internal session API.
-There is no browser RPC or event-stream route.
-The existing `editorChanged` event invalidates it after session writes and
-outside admissions, including preview failures. Its sequence and the snapshot's
-sequence come from the operation owner inside their admissions.
-The outline contains authored tree nodes. A generated page heading is the
-reader's virtual `title` role, not a second editable node. That reader ID remains
-in I4's complete source mappings. A host must use the page entry for page-title editing, rather than joining the raw heading
-fragment's reader ID to an outline row. This keeps every reader ID in its
-admitted mappings without inventing a second source target for the page line.
-The browser snapshot transport is removed. The rooted snapshot and text-operation
-methods remain available internally until the dead session APIs are pruned.
 
 `apps/cli/src/main/operations/operation-service.ts` owns session operations.
 An optional captured page scope still filters internal field bindings to a
@@ -638,19 +599,15 @@ from native bigint stats, preserving Windows file IDs without numeric rounding.
 Sharing failures retain bounded retries and expected-byte checks.
 
 The target is absent between capture and installation. Studio's authored-file readers,
-including file discovery, tree watcher snapshots, metadata baselines and asset opens,
-must hold the course admission through their path checks and reads. Browser save
-authorization shares the write admission; reconnect snapshots use one read admission.
+including file discovery, watcher reads, metadata baselines and asset opens,
+must hold the course admission through their path checks and reads.
 The lesson writer also checks the old editor's required save baseline under that lock.
-Media opens its descriptor under admission and then streams that inode without holding
-the lock for a download. Outside readers can still observe the capture gap. Replacing
+Outside readers can still observe the capture gap. Replacing
 the target with a rename after capture would overwrite a concurrent outside creation.
 
 `response-stream.ts` owns response cancellation and terminal errors across Node and
-Web streams. HTTP requests attach this owner before routing, including editor files
-and events. Preview revisions cancel pending opens and close their bodies before
-deployment disposal. Media, downloads and desktop assets transfer captured descriptors
-to their body streams; HEAD and rejected requests close them without creating a body.
+Web streams. HTTP requests attach this owner before routing. Preview revisions cancel pending
+opens and close their bodies before deployment disposal.
 
 Studio keeps displaced inodes through the admission that saves or recovers them.
 Later write admissions rename each verified archive to a fresh quarantine name,
@@ -838,14 +795,13 @@ learner listener. Generic browser RPC, session snapshot, event-stream and identi
 confirmation routes are removed. Review comments use their own learner-origin
 routes and capability.
 
-Standalone Studio cancellation reaches the atomic output write. Shutdown closes
-owned preview resources while admitted exports drain, with the existing ten-second
-forced-exit bound. Each browser session records ownership under
+Shutdown closes owned preview resources with a ten-second forced-exit bound. Each
+session records ownership under
 `.praxity/studio-tmp/<pid>-<uuid>/`. Compiler artifacts live in a named workspace
 outside the course, under the platform temp root; preview writes leave the course's
 disk snapshot unchanged. A matching `owner.pid` and workspace receipt mark ownership.
-An output-stage receipt is persisted before writing beside the export destination,
-keeping atomic replacement on its filesystem without creating exports on startup.
+Studio no longer exports, so it writes no output-stage receipt. Startup still reads
+the receipts an earlier version left beside an interrupted export.
 Startup removes marked directories and their recorded stages only when their
 owner is gone; active, unmarked and linked entries, malformed receipts, journal
 recovery bytes and completed exports are kept. Workspace receipts outside the
@@ -892,7 +848,7 @@ The main rendering contexts are:
 | HTML and SCORM islands runtime | `packages/export-pipeline/template/src/islands/` | Server-rendered blocks with targeted interactive islands |
 | HTML and SCORM static/no-JS runtime | `packages/export-pipeline/src/html-gen.ts` | Server-rendered semantic block HTML |
 
-Studio compiles the saved project into an immutable artifact. The Read preview loads that artifact as the top-level learner document. Browser Edit mode and its author projection are removed. The CLI session retains its preview scheduler. The old React frame host, detached Electron preview window and preview IPC are removed.
+Studio compiles the saved project into an immutable artifact. The Read preview loads that artifact as the top-level learner document. Browser Edit mode and its author projection are removed. The old React frame host, detached Electron preview window and preview IPC are removed.
 
 The shared `math/render-math.ts` owns inline and display equation output for compiled
 artifacts and shared block projections. It emits native MathML once, preserving the

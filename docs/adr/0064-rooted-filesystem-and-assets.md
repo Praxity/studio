@@ -136,17 +136,6 @@ Pathnames and timestamps alone cannot establish which bytes a host is authorized
 - `openProjectAsset`: The caller owns the handle; admission checks the opened inode before any byte
   read.
 
-### src/main/project-tree.ts
-
-- `readAdmittedTree`: Each nested project owns its journal and lock. Release this admission before
-  entering a child's, then fill the existing tree node to retain its visibility.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-
-### src/main/workspace.ts
-
-- `scanWorkspace`: mtime alone cannot establish freshness after same-size or restored-time writes.
-
 Sources: the named symbols and their comments at commit
 `bed54f6109aa4ae868c981f53233a5ee9c5afdd7`, with the corresponding
 interface tests in `apps/cli/src/` and browser and tooling tests in

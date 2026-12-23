@@ -163,7 +163,7 @@ it.each([
 	"localizes HTTP refusal %s %s headers=%j (fr)",
 	async (url, method, headers, message) => {
 		const f = await fixture();
-		const server = await startStudioServer({ ...f, appVersion: "0.3.0", locale: "fr" });
+		const server = await startStudioServer({ ...f, locale: "fr" });
 		servers.push(server);
 		const { request } = await import("node:http");
 		const body = await new Promise<string>((resolve, reject) => {
@@ -300,13 +300,7 @@ it.each([
 	});
 	if (!result.studioServer) throw new Error(result.stderr);
 	servers.push(result.studioServer);
-	const session = await createStudioProjectSession(
-		f.projectDir,
-		"test",
-		undefined,
-		undefined,
-		"fr",
-	);
+	const session = await createStudioProjectSession(f.projectDir, undefined, "fr");
 	try {
 		const response = await sessionResult(session, body.method, body.args);
 		expect(response.error.message).toBe(message);

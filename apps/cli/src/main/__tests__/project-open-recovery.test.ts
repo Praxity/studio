@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, open, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, expect, it } from "vitest";
@@ -9,8 +9,7 @@ import {
 } from "../../test-utils/interrupted-project-write";
 import { runPraxityCli } from "../cli";
 import { CoursePreviewService } from "../course-preview-service";
-import { withProjectFileTransaction, writeProjectFiles } from "../project-file-transactions";
-import { createStudioProjectSession } from "../studio/project-session";
+import { withProjectFileTransaction } from "../project-file-transactions";
 import type { StudioServer } from "../studio/server";
 
 const source = "---\ntitle: Recovery\n---\n\n# Original\n\nOriginal body.\n";
@@ -108,7 +107,6 @@ function preview(root: string) {
 		getExportAssetsDir: () => runtime.exportAssetsDir,
 		getWorkspacePath: () => null,
 		getFallbackCompletionThreshold: () => 0.8,
-		stateStore: { read: () => null, persist: () => true, reset: () => null } as never,
 		hostCourseArtifact: async (deployment) => ({
 			entryUrl: "http://localhost/preview",
 			release: () => deployment.dispose(),
@@ -136,37 +134,19 @@ it("CLI recovery refuses corrupt journals and keeps an outside edit during confl
 	expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe("# Outside edit\n");
 });
 
-it("old-editor preview refuses a pending journal without recovery, then compiles without writes", async () => {
+it("canvas preview refuses a pending journal without recovery, then compiles without writes", async () => {
 	const { root } = await fixture();
 	await interruptProjectWrite(root, "lesson.prax", `${source}New.\n`);
 	const before = await projectDiskSnapshot(root);
 	const service = preview(root);
 	try {
-		await expect(service.build()).rejects.toMatchObject({ code: "ERECOVERYREQUIRED" });
+		await expect(service.buildCanvas()).rejects.toMatchObject({ code: "ERECOVERYREQUIRED" });
 		expect(await projectDiskSnapshot(root)).toEqual(before);
 		await withProjectFileTransaction(root, async () => {}, "write", false);
 		const recovered = await projectDiskSnapshot(root);
-		await service.build();
+		await service.buildCanvas();
 		expect(await projectDiskSnapshot(root)).toEqual(recovered);
 	} finally {
 		await service.dispose();
-	}
-});
-
-it("browser snapshot reports an outside edit to retained recovery bytes without marking or changing them", async () => {
-	const { root } = await fixture();
-	const session = await createStudioProjectSession(root, "test");
-	const outside = await open(join(root, "lesson.prax"), "r+");
-	try {
-		await writeProjectFiles(root, [{ path: "lesson.prax", content: `${source}Saved.\n` }]);
-		await outside.writeFile("Outside edit to the retained original.\n");
-		const before = await projectDiskSnapshot(root);
-		const snapshot = await session.readSnapshot();
-		expect(snapshot.project.recoveryArchives?.length).toBeGreaterThan(0);
-		expect(snapshot.project.grammar).toBe(`${source}Saved.\n`);
-		expect(await projectDiskSnapshot(root)).toEqual(before);
-	} finally {
-		await outside.close();
-		await session.close();
 	}
 });

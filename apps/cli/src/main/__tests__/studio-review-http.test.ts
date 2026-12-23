@@ -1,10 +1,11 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { type IncomingHttpHeaders, METHODS, request } from "node:http";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import type {
 	ReviewAnchor,
@@ -41,12 +42,9 @@ const csp =
 async function running(enabled = true, policy?: ReviewVisibilityPolicy) {
 	const root = await mkdtemp(join(tmpdir(), "studio-review-http-"));
 	roots.push(root);
-	await mkdir(join(root, "assets"));
-	await writeFile(join(root, "assets", "sample.txt"), "sample");
 	const store = await openReviewStore(root, policy);
 	const capability = randomBytes(32).toString("base64url");
 	const server = await startStudioReadOnlyServer({
-		projectDir: root,
 		getEditorOrigin: () => editorOrigin,
 		...(enabled ? { review: { store, capability } } : {}),
 	});
@@ -186,7 +184,6 @@ it.each([
 ])("refuses invalid caller review capability %# before binding", async (capability) => {
 	let started: Awaited<ReturnType<typeof startStudioReadOnlyServer>> | undefined;
 	const startup = startStudioReadOnlyServer({
-		projectDir: admissionFixture.root,
 		getEditorOrigin: () => editorOrigin,
 		review: { store: admissionFixture.store, capability: capability as string },
 	}).then((server) => {
@@ -203,7 +200,6 @@ it.each([
 it("accepts a caller capability longer than 32 bytes", async () => {
 	const capability = randomBytes(48).toString("base64url");
 	const server = await startStudioReadOnlyServer({
-		projectDir: admissionFixture.root,
 		getEditorOrigin: () => editorOrigin,
 		review: { store: admissionFixture.store, capability },
 	});
@@ -896,7 +892,6 @@ it("a fresh listener refuses the previous process capability for the same durabl
 	await first.server.close();
 	const capability = randomBytes(32).toString("base64url");
 	const server = await startStudioReadOnlyServer({
-		projectDir: first.root,
 		getEditorOrigin: () => editorOrigin,
 		review: { store: first.store, capability },
 	});
@@ -1231,7 +1226,31 @@ it.each([false, true])(
 	"artifact headers and methods stay unchanged with review enabled=%s",
 	async (enabled) => {
 		const { server, headers } = await running(enabled);
-		const route = new URL("assets/sample.txt", server.mediaBaseUrl).pathname;
+		const { entryUrl } = await server.hostCourseArtifact({
+			format: "standalone",
+			courseToken: "a".repeat(32),
+			manifest: {
+				version: 1,
+				rendererContractVersion: 1,
+				learnerStateSchemaVersion: 1,
+				courseId: "course",
+				revision: "b".repeat(64),
+				entry: "sample.txt" as "index.html",
+				pageCount: 0,
+				pages: [],
+				files: [
+					{
+						path: "sample.txt",
+						byteLength: 6,
+						mediaType: "application/octet-stream",
+						sha256: "c".repeat(64),
+					},
+				],
+			},
+			openFile: async () => Readable.from([Buffer.from("sample")]),
+			dispose: async () => {},
+		});
+		const route = new URL(entryUrl).pathname;
 		const response = await probe(server.origin, route, {
 			headers: { Origin: editorOrigin },
 			artifactCors: true,
@@ -1249,6 +1268,7 @@ it.each([false, true])(
 			"accept-ranges": "bytes",
 			"content-length": "6",
 			"content-type": "application/octet-stream",
+			etag: `"${"c".repeat(64)}"`,
 		});
 		expect((await probe(server.origin, route, { method: "POST", headers })).status).toBe(405);
 		expect(
@@ -1275,8 +1295,6 @@ describe("author listener isolation", () => {
 		capability = randomBytes(32).toString("base64url");
 		server = await startStudioServer({
 			projectDir: root,
-
-			appVersion: "0.3.0",
 			review: { store, capability },
 		});
 		servers.push(server);
@@ -1302,7 +1320,7 @@ describe("author listener isolation", () => {
 				const response = await probe(server.origin, path, {
 					method: path === "/api/rpc" ? "POST" : "GET",
 					headers: { Origin: server.origin, "Content-Type": "application/json", ...credential },
-					body: path === "/api/rpc" ? '{"method":"courseLoad","args":{}}' : undefined,
+					body: path === "/api/rpc" ? '{"method":"canvasPreviewBuild","args":{}}' : undefined,
 				});
 				expect(response.status).toBe(path === "/api/rpc" ? 405 : 404);
 			}

@@ -20,7 +20,7 @@ import { preparePageFootnotes } from "@praxity/shared-blocks/page-footnotes";
 import type { PraxityBlock } from "@praxity/shared-blocks/types";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
 import AdmZip from "adm-zip";
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
 import { runPraxityCli } from "../../../apps/cli/src/main/cli";
 import { buildCourseExportInput } from "../../../apps/cli/src/main/export/build-export-input-from-project";
 import {
@@ -30,7 +30,6 @@ import {
 import { ProjectAssetInventory } from "../../../apps/cli/src/main/export/project-asset-inventory";
 import { resolveLessonSources } from "../../../apps/cli/src/main/lesson-source";
 import { openProjectAsset, resolveProjectAsset } from "../../../apps/cli/src/main/project-assets";
-import { PreviewScheduler } from "../../../apps/cli/src/main/studio/preview-scheduler";
 import { resolveLessonNarration } from "../../../apps/cli/src/shared/narration-sidecar";
 import {
 	persistFixtureIdentity,
@@ -460,30 +459,6 @@ it.each([
 		await refusal(`${field}/draft`, () => renderNode(context, page.id, block.id, forged), expected);
 	}
 });
-
-it.each(["pages", "deck"])(
-	"preview scheduler publishes prompt-only %s documents",
-	async (layout) => {
-		const course = { ...input, ...(layout === "deck" ? { moduleDeck: {} } : {}) };
-		const events: unknown[] = [];
-		vi.useFakeTimers();
-		const scheduler = await PreviewScheduler.create(course, (event) => events.push(event));
-		try {
-			for (const page of scheduler.context().pages) {
-				scheduler.selectPage(page.id);
-				await vi.runAllTimersAsync();
-				expect(scheduler.lastGood(page.id)).toBeDefined();
-			}
-			expect(events.some((event) => (event as { type: string }).type === "compileFailed")).toBe(
-				false,
-			);
-			publicOutput(`${layout}/preview-events`, events);
-		} finally {
-			scheduler.close();
-			vi.useRealTimers();
-		}
-	},
-);
 
 it.each(["0", "1"])(
 	"inspect schema %s emits only prompts and content-free diagnostics",

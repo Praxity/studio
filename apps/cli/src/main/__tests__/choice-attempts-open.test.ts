@@ -21,7 +21,7 @@ for (const attempts of ["2.5", "'2'", "2"]) {
 		let session: Awaited<ReturnType<typeof createStudioProjectSession>> | undefined;
 		let failure: unknown;
 		try {
-			session = await createStudioProjectSession(root, "test");
+			session = await createStudioProjectSession(root);
 		} catch (error) {
 			failure = error;
 		} finally {

@@ -335,14 +335,44 @@
 		"checkField": "Check the spelling, or remove the field.",
 		"passMarkQuestion": "praxity.json sets a pass mark in export.passingScore, but the course has no required question that is scored automatically. Add one marked as scored, or remove export.passingScore."
 	},
+	"missingLesson": {
+		"absent": {
+			"message": "course.yaml lists {listed}, but the course folder has no file with that name",
+			"hint": "Add the file, or remove it from the lessons in course.yaml."
+		},
+		"name": {
+			"message": "course.yaml lists {listed}, but the file is {found}",
+			"hint": "Change the entry in course.yaml to {found}."
+		},
+		"accents": {
+			"message": "course.yaml lists {listed}, and the file {found} looks the same, but its accents are stored differently",
+			"hint": "Rename the file without accents, and use the same name in course.yaml."
+		},
+		"folder": {
+			"message": "course.yaml lists {listed}, but the file is {found}",
+			"hint": "Lesson files belong next to course.yaml. Move the file there, and list it as {name}."
+		},
+		"extension": {
+			"message": "course.yaml lists {listed}, but the file is {found}",
+			"hint": "Lesson files must end in .prax, in small letters. Rename the file to {name}, keep it next to course.yaml, and list it as {name}."
+		},
+		"link": {
+			"message": "course.yaml lists {listed}, but that is a symbolic link",
+			"hint": "Replace the link with the lesson file itself."
+		}
+	},
+	"exportWarnings": {
+		"assetMissing": "The course uses {path}, but no file in the assets folder has that exact path",
+		"assetMissingAtLine": "The content starting on line {line, number, ::group-off} uses {path}, but no file in the assets folder has that exact path",
+		"assetHint": "Add the file to the assets folder, or correct its path in the lesson, as in assets/guide.pdf. Capital letters and accents must match.",
+		"recordingsOutdated": "{count, plural, one {# recording may no longer match its text, and the export still uses it} other {# recordings may no longer match their text, and the export still uses them}}",
+		"recordingsHint": "Run praxity narration status on the course to list them. Make new recordings, or keep the old ones with praxity narration accept."
+	},
 	"sessionRefusals": {
 		"root": "Project root must be a directory",
 		"lessonPath": "Lesson path is not authorized",
 		"standalone": "Ambiguous standalone folder: supply a course.yaml or one .prax lesson",
 		"lessons": "Project has no readable lessons",
-		"lessonMissing": "Lesson is not in this project",
-		"courseRoot": "Course root is not authorized",
-		"export": "Export failed",
 		"method": "Method is not available"
 	}
 }

@@ -44,7 +44,7 @@ for (const path of [
 	"packages/export-pipeline/schemas/adlcp_rootv1p2.xsd",
 	"packages/editor-core/src/messages/en.json",
 	"packages/editor-core/src/messages/fr.json",
-	"scripts/slow-tests-reporter.mjs",
+	"scripts/vitest-sequencer.ts",
 	"scripts/vitest-timings.json",
 	"packages/export-pipeline/src/build.ts",
 	"README.md",

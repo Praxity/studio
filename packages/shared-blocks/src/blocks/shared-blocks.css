@@ -1659,11 +1659,6 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 	font-weight: var(--weight-strong);
 }
 
-.praxity-card-header--outline {
-	border-bottom: 1px solid var(--praxity-color-border);
-	background: color-mix(in oklab, var(--praxity-color-text) 6%, transparent);
-}
-
 .praxity-card-masonry {
 	break-inside: avoid;
 	margin-bottom: var(--praxity-spacing-md, var(--space-4));
@@ -1677,10 +1672,6 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 [data-card-root]:not([data-style="none"]) .praxity-card[data-flippable="false"] {
 	border: var(--praxity-container-border-width, 1px) solid var(--praxity-color-border);
 	overflow: hidden;
-}
-
-[data-card-root][data-style="outline"] .praxity-card-header--outline {
-	background: transparent;
 }
 
 [data-card-root] {
@@ -4058,8 +4049,7 @@ html.praxity-assessment-group-ready [data-group-oneof-unselected] {
 		:is(
 			.praxity-card,
 			.praxity-ag-radio-row,
-			[class*="praxity-card-body"],
-			[class*="praxity-card-header"],
+			:where(.praxity-card:not([data-flippable="true"])) > :first-child,
 			.praxity-flashcard-face
 		) {
 		padding-inline: 0;
@@ -4082,6 +4072,11 @@ html.praxity-assessment-group-ready [data-group-oneof-unselected] {
 	}
 	[data-praxity-root] .praxity-card[data-flippable="true"] .praxity-card-media[data-media="inset"] {
 		padding-inline: 0;
+	}
+	[data-praxity-root]
+		.praxity-card[data-flippable="false"]
+		.praxity-card-media[data-media="inset"] {
+		padding-inline: var(--space-4);
 	}
 	[data-praxity-root]
 		.praxity-card
@@ -4812,7 +4807,6 @@ select.praxity-fill-blank-input {
 .praxity-rating-slider {
 	width: 100%;
 	min-height: var(--target-size);
-	accent-color: var(--praxity-color-primary);
 }
 
 .praxity-rating-options[hidden] {
@@ -5419,16 +5413,11 @@ html:not(.praxity-js) [data-card-root] .praxity-slides-item {
 }
 
 @container course-shell (width < 400px) {
-	[data-praxity-root]
-		[data-card-root][data-layout="grid"]
-		> .praxity-card[data-flippable="false"]
-		:is(
-			.praxity-card-header--outline,
-			.praxity-card-header--minimal,
-			.praxity-card-body--outline,
-			.praxity-card-body--minimal
-		) {
-		padding-block: var(--block-gap);
+	[data-praxity-root] [data-layout="grid"] > [data-flippable="false"] {
+		padding-block-end: var(--block-gap);
+	}
+	[data-praxity-root] [data-layout="grid"] > [data-flippable="false"] > :first-child {
+		padding-block-start: var(--block-gap);
 	}
 }
 
@@ -5865,6 +5854,12 @@ html:not(.praxity-js) [data-card-root] .praxity-slides-item {
 }
 [data-praxity-root] input[type="checkbox"] {
 	border-radius: var(--radius-key);
+}
+[data-praxity-root] input {
+	accent-color: var(--accent);
+}
+.praxity-theme-dark input {
+	color-scheme: dark;
 }
 
 .praxity-chart-container :is(text, tspan) {

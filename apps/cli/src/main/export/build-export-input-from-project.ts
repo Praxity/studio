@@ -67,6 +67,7 @@ import {
 	resolveLessonSources,
 	resolveLessonSourcesForWrite,
 } from "../lesson-source";
+import { assertListedLessons } from "../missing-lessons";
 import {
 	assertOutsideProjectLockCache,
 	readFileWithin,
@@ -79,6 +80,7 @@ import {
 	lessonAuthorWarnings,
 	logicWarnings,
 } from "./accessibility-enforcement";
+import { outdatedRecordingWarnings } from "./export-warnings";
 import { ProjectAssetInventory } from "./project-asset-inventory";
 
 export class ProjectLessonPreparation {
@@ -103,6 +105,8 @@ interface RetainedLessonPreparations {
 const lessonPreparations = new WeakMap<ProjectLessonPreparation, RetainedLessonPreparations>();
 
 export interface BuildExportInputFromProjectOptions {
+	adviceLocale?: "en" | "fr";
+	allowMissingLessons?: boolean;
 	identitySession?: CourseIdentitySession;
 	assetInventory?: ProjectAssetInventory;
 	lessonPreparation?: ProjectLessonPreparation;
@@ -402,7 +406,10 @@ function withLessonIdentity(
 }
 
 async function readExportManifest(options: BuildExportInputFromProjectOptions) {
-	return readCourseManifestData(options.projectDir);
+	const data = await readCourseManifestData(options.projectDir);
+	if (!options.allowMissingLessons)
+		await assertListedLessons(options.projectDir, data, options.adviceLocale);
+	return data;
 }
 const digest = (source: string) => createHash("sha256").update(source).digest("hex");
 async function prepareIdentity(
@@ -584,6 +591,13 @@ async function buildLessonInputFromProject(
 		authorWarnings: [
 			...lessonAuthorWarnings(parsedLesson, targetLesson, resolved.locale, options.preparePdf),
 			...logicWarnings([targetLesson], identity.lessons, resolved.locale),
+			...(options.preparePdf
+				? []
+				: outdatedRecordingWarnings(
+						targetLesson,
+						narration.outdatedRecordings,
+						options.adviceLocale,
+					)),
 		],
 		...selfChecks,
 		designWarnings: resolved.designWarnings.map(({ source, ...warning }) => ({
@@ -763,12 +777,12 @@ async function prepareCourseLesson({
 		preparedLessons,
 		pageStyles,
 		warnings,
-		authorWarnings: lessonAuthorWarnings(
-			parsedLesson,
-			filename,
-			resolved.locale,
-			options.preparePdf,
-		),
+		authorWarnings: [
+			...lessonAuthorWarnings(parsedLesson, filename, resolved.locale, options.preparePdf),
+			...(options.preparePdf
+				? []
+				: outdatedRecordingWarnings(filename, narration.outdatedRecordings, options.adviceLocale)),
+		],
 		resolved,
 		description: narration.frontmatter.description,
 	};

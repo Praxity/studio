@@ -59,8 +59,12 @@ try {
 		const { writeManifestFixtureLessons } = await import("../../../test-utils/manifest-fixture");
 		await writeManifestFixtureLessons(root);
 	} else if (action === "create") {
-		const { createCourseLesson } = await import("../../course-io");
-		await createCourseLesson(root, "new.prax", "---\ntitle: new\n---\n\n");
+		const { planManifestLessons } = await import("../../course-manifest-io");
+		const { writeLessonSource } = await import("../../lesson-source");
+		await writeLessonSource(root, "new.prax", "---\ntitle: new\n---\n\n", undefined, {
+			createOnly: true,
+			additionalChanges: await planManifestLessons(root, (lessons) => [...lessons, "new.prax"]),
+		});
 	} else if (action === "narration") {
 		const { writeGeneratedNarration } = await import("../../narration");
 		const { request, generated } = JSON.parse(
