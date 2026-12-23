@@ -19,7 +19,7 @@ vi.mock("../../template/src/island-loader", () => ({ loadBrowserModule }));
 vi.mock("@praxity/shared-blocks/motion", () => ({ installEntranceMotionGlobal: vi.fn() }));
 
 type Activity = "selfCheck" | "writeDistractors";
-type Script = Activity | "draft";
+type Script = Activity | "draft" | "support";
 const revision = `sha256:${"a".repeat(64)}`;
 const saved = {
 	selfCheck: (answer: string) => ({
@@ -131,11 +131,13 @@ function open(
 		selfCheck: {},
 		writeDistractors: { attachIsland: () => attachWriteDistractors(doc) },
 		draft: { createWriteDistractorsSession },
+		support: {},
 	};
 	const scripts = {
 		"island-self-check": "selfCheck",
 		"island-write-distractors": "writeDistractors",
 		"write-distractors-draft": "draft",
+		"write-distractors-support": "support",
 	} as const;
 	loadBrowserModule.mockImplementation((url: string) => {
 		const name = Object.entries(scripts).find(([file]) => url.includes(file))?.[1];
@@ -438,6 +440,25 @@ it("closes a box that the browser reads after the head script", async () => {
 	expect(f.answer("selfCheck").readOnly).toBe(false);
 });
 
+it("warns in every box when a shared script fails while the page is still being read", async () => {
+	const f = open(["selfCheck"]);
+	const readyState = vi.spyOn(f.doc, "readyState", "get").mockReturnValue("loading");
+	const root = f.doc.querySelector("[data-self-check]") as HTMLElement;
+	root.remove();
+	await f.start();
+	const script = f.doc.createElement("script");
+	script.src = "host-scorm12-ABCDEFGH.js";
+	script.type = "text/plain";
+	f.doc.head.append(script);
+	script.dispatchEvent(new f.win.Event("error"));
+	f.doc.body.prepend(root);
+	await vi.advanceTimersByTimeAsync(0);
+	readyState.mockReturnValue("interactive");
+	f.doc.dispatchEvent(new f.win.Event("readystatechange"));
+	expect(f.answer("selfCheck").readOnly).toBe(false);
+	expect(f.notice("selfCheck")).toBe(messages.en.device);
+});
+
 it.each([
 	["scorm12", Scorm12Runtime],
 	["scorm2004", Scorm2004Runtime],
@@ -477,6 +498,78 @@ describe("write the wrong options, when the script that keeps drafts is late", (
 		expect(f.answer("writeDistractors").value).toBe("New words and more");
 		expect(f.notice("writeDistractors")).toBe(messages.en.device);
 		expect(f.storage()).toBe(f.before);
+	});
+
+	it("lets the learner go on after Back when that script had failed", async () => {
+		const f = open(["selfCheck", "writeDistractors"]);
+		const provider = f.device();
+		provider.set("writeDistractors", saved.writeDistractors("Sam wrote this") as never);
+		await f.start();
+		await f.admit(provider);
+		await f.loads.selfCheck.deliver();
+		await f.loads.writeDistractors.deliver();
+		await f.loads.draft.fail();
+		const failed = vi.fn();
+		f.win.addEventListener("praxity:islands-failed", failed);
+		f.win.dispatchEvent(new f.win.Event("pagehide"));
+		const back = new f.win.Event("pageshow");
+		Object.defineProperty(back, "persisted", { value: true });
+		f.win.dispatchEvent(back);
+		await f.admit(provider);
+		await vi.advanceTimersByTimeAsync(100);
+		expect(failed).not.toHaveBeenCalled();
+	});
+
+	it.each(["fails", "hangs"])(
+		"opens a compared answer's box only once its comparison %s",
+		async (support) => {
+			const f = open(["writeDistractors"]);
+			const provider = f.device();
+			const compared = saved.writeDistractors("Sam wrote this");
+			provider.set("writeDistractors", {
+				...compared,
+				value: { ...compared.value, hadIt: true },
+			} as never);
+			await f.start();
+			await f.admit(provider);
+			await f.loads.writeDistractors.deliver();
+			await f.loads.draft.deliver();
+			const before = f.storage();
+			await vi.advanceTimersByTimeAsync(1_300);
+			expect(f.answer("writeDistractors").readOnly).toBe(true);
+			expect(f.notice("writeDistractors")).toBe(messages.en.loading);
+			if (support === "fails") await f.loads.support.fail();
+			else await vi.advanceTimersByTimeAsync(20_100);
+			expect(f.answer("writeDistractors").readOnly).toBe(false);
+			await f.type("writeDistractors", "N");
+			expect(
+				f.doc.querySelector<HTMLTextAreaElement>("[data-distractor-recovery] textarea")?.value,
+			).toBe("Sam wrote this");
+			expect(f.storage()).toBe(before);
+		},
+	);
+
+	it("keeps a new activity's box closed while the one beside it reads its comparison", async () => {
+		const f = open(["writeDistractors"]);
+		const first = f.doc.querySelector("[data-write-distractors]") as HTMLElement;
+		first.insertAdjacentHTML(
+			"afterend",
+			first.outerHTML.replaceAll("writeDistractors", "second").replaceAll("wd-", "second-"),
+		);
+		const second = f.doc.querySelectorAll<HTMLTextAreaElement>("textarea[id^=second-]")[0];
+		const provider = f.device();
+		const compared = saved.writeDistractors("Sam wrote this");
+		provider.set("writeDistractors", {
+			...compared,
+			value: { ...compared.value, hadIt: true },
+		} as never);
+		await f.start();
+		await f.admit(provider);
+		await f.loads.writeDistractors.deliver();
+		await f.loads.draft.deliver();
+		expect([f.answer("writeDistractors").readOnly, second.readOnly]).toEqual([true, true]);
+		await f.loads.support.fail();
+		expect([f.answer("writeDistractors").readOnly, second.readOnly]).toEqual([false, false]);
 	});
 
 	it("shows both texts and stores neither over the other when the learner selects Retry", async () => {

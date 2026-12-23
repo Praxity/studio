@@ -27,7 +27,8 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 	const roots = (activity: AnswerActivity) => [
 		...doc.querySelectorAll<HTMLElement>(ROOTS[activity]),
 	];
-	let slow = false;
+	let slow = false,
+		failed = false;
 	let loadingTimer: number | undefined, unlockTimer: number | undefined;
 
 	const region = () =>
@@ -98,13 +99,17 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 		settle();
 	};
 	const detach = (activity: AnswerActivity) => {
-		if (!locked.has(activity) || !roots(activity).length) return;
+		if (!locked.has(activity)) return;
 		detached.add(activity);
 		refusals[activity].refuse();
 		open(activity);
 		for (const root of roots(activity)) notify(root, "unavailable");
 	};
 	const detachAll = () => {
+		if (doc.readyState === "loading") {
+			failed = true;
+			return;
+		}
 		for (const activity of ACTIVITIES) detach(activity);
 	};
 	const limit = () => {
@@ -112,7 +117,9 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 	};
 	const lock = () => {
 		const idle = !locked.size;
-		for (const activity of ACTIVITIES) if (!detached.has(activity)) locked.add(activity);
+		for (const activity of ACTIVITIES)
+			if (!detached.has(activity) && (doc.readyState === "loading" || roots(activity).length))
+				locked.add(activity);
 		sweep();
 		if (!idle || !locked.size) return;
 		loadingTimer = view.setTimeout(() => {
@@ -127,7 +134,9 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 		doc.removeEventListener("readystatechange", parsed);
 		parsing.disconnect();
 		sweep();
-		limit();
+		for (const activity of [...locked]) if (!roots(activity).length) open(activity);
+		if (failed) detachAll();
+		else limit();
 	};
 	if (doc.readyState === "loading") {
 		parsing.observe(doc, { childList: true, subtree: true });

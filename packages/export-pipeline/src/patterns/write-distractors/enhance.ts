@@ -30,6 +30,8 @@ declare global {
 }
 
 type Session = ReturnType<typeof createWriteDistractorsSession>;
+const restoring = ({ mount }: WriteDistractorsView) =>
+	mount.restoreStatus === "pending" || (!mount.readDone && mount.restoreStatus !== "unavailable");
 const documents = new WeakMap<Document, { release(): void; consumers: number }>();
 const nativeScopes = new WeakMap<
 	HTMLElement,
@@ -367,10 +369,7 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 					`${answer.id}-saved`,
 				);
 				positionNotice();
-				if (
-					(!mount.readDone && mount.restoreStatus !== "unavailable") ||
-					(mount.restoreStatus === "pending" && revealed)
-				) {
+				if (restoring(view)) {
 					revealed?.suspend();
 					for (const button of [check, retry, reset]) button.setAttribute("aria-disabled", "true");
 					notice.hidden = false;
@@ -378,7 +377,6 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 					return;
 				}
 				rebindView = false;
-				owner.answers.open("writeDistractors");
 				if (replayRefusal) {
 					replayRefusal = false;
 					void dispatch({ type: "check", blockId });
@@ -627,11 +625,16 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 						provider: next.provider,
 						current: () => activeLifetime(next),
 						deferStart: true,
-						async admit(reference, _retry, ticket) {
-							const adapter = await loadCheckSupport(_retry);
+						async admit(reference, retry, ticket) {
+							if (retry) owner.answers.retry("writeDistractors");
+							const refused = owner.answers.detached("writeDistractors");
+							const adapter = await Promise.race([refused, loadCheckSupport(retry)]);
 							if (!activeLifetime(next) || !ticket.current())
 								throw new Error("EWRITEDISTRACTORSCANCELLED");
-							const rules = await adapter.loadWriteDistractorsAsset(reference, doc);
+							const rules = await Promise.race([
+								refused,
+								adapter.loadWriteDistractorsAsset(reference, doc),
+							]);
 							if (!activeLifetime(next) || !ticket.current())
 								throw new Error("EWRITEDISTRACTORSCANCELLED");
 							presentations.set(reference.blockId, rules);
@@ -644,11 +647,14 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 							.map((control) => [control.blockId, control.answer.value]),
 					);
 					session = active;
+					let opened = false;
 					active.subscribe((snapshot, ticket) => {
 						if (!activeLifetime(next) || !ticket.current() || active !== session) return;
+						opened ||= !snapshot.activities.some(restoring);
+						if (opened) owner.answers.open("writeDistractors");
 						for (const control of controls) {
 							const view = snapshot.activities.find((view) => view.blockId === control.blockId);
-							if (view) control.project(view);
+							if (view && (opened || restoring(view))) control.project(view);
 							if (!ticket.current()) return;
 						}
 					});

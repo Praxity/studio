@@ -68,7 +68,7 @@ installEntranceMotionGlobal();
 			loaded.set(name, resource);
 		}
 		const loading =
-			owner && (name === "selfCheck" || name === "writeDistractors")
+			owner && !attached.has(name) && (name === "selfCheck" || name === "writeDistractors")
 				? Promise.race([owner.answers.detached(name), resource])
 				: resource;
 		return loading
