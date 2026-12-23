@@ -138,6 +138,15 @@ Block CSS must preserve reading order, native activation and readable review sta
   property, so the viewer's zero-duration reduced-motion policy cannot turn the visibility swap into
   a transition.
 
+- `[data-praxity-root] .praxity-choice-key` and the tick boxes in choice questions and checklists:
+  Each box is centred on the small letters of the first line of text, and grows with the text size
+  (owner, 2026-12-23). This replaces the 2026-10-07 rule, which put the answer letter and the bottom
+  of the tick box on the text baseline and kept both boxes at a fixed size. `--drop` moves the box
+  down from the baseline until the two middles meet. The margins keep that move out of the row's
+  height. The answer letter is positioned absolutely so that the box's bottom edge, and not the
+  letter, is what sits on the baseline before the move. With forced colours the native radio button
+  replaces the answer letter and follows the same rule.
+
 - `[data-praxity-root] .praxity-assessment-choice-option > input[type="radio"]`: Transparent native
   hit targets retain their circular shape in Chromium.
 

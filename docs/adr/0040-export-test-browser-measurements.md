@@ -25,11 +25,9 @@ Export tests include platform observations, fixture admission rules and measured
 
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not independently verified.
 
-### packages/export-pipeline/tests/a11y/choice-baselines.ts
+### packages/export-pipeline/tests/a11y/choice-centres.ts
 
-- `choiceBaselines`: A zero-size inline box exposes the actual text baseline, independent of glyph ascent or the line box's top. The generated key is measured with an equivalent text child; its dimensions must stay identical while the probe is installed.
-
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not independently verified.
+- `choiceCentres`: A zero-width box 1ex high on the text baseline spans the first line's small letters. Its middle is compared with the middle of the answer letter's box or the tick box, at the page's text size and at 150% and 200% of the browser default. The limit is 0.5 px. The answer letter's bold font has a slightly taller 1ex, which moves its box by up to 0.12 px at 200%.
 
 ### packages/export-pipeline/tests/a11y/choice-control-alignment.spec.ts
 

@@ -8,7 +8,7 @@ import {
 	forcedPalette,
 } from "../focus-assertions";
 import { test } from "../muted-test";
-import { choiceBaselines } from "./choice-baselines";
+import { choiceCentres } from "./choice-centres";
 import { readTestEnv, waitForSettledStyles } from "./helpers";
 
 async function token(target: Locator, property: string, name: string) {
@@ -117,10 +117,19 @@ for (const mode of ["light", "dark"] as const) {
 							Math.abs(after.documentPosition[axis] - before.documentPosition[axis]),
 							`${id} row document ${axis}`,
 						).toBeLessThanOrEqual(0.5);
-					const measured = await choiceBaselines(rows);
-					for (const result of measured) {
-						expect(result.delta, `${id} first-line baseline`).toBeLessThanOrEqual(1);
-						expect(result.shift, "baseline probe preserves key geometry").toBeLessThanOrEqual(0.1);
+					const measured = await choiceCentres(rows);
+					await page.setViewportSize({ width: 320, height: 900 });
+					const narrow = await choiceCentres(rows);
+					await page.setViewportSize({ width, height: 900 });
+					const side = id === "choice" ? 26 : 22;
+					for (const { offsets, sizes, overflow } of [...measured, ...narrow]) {
+						expect(
+							Math.max(...offsets),
+							`${id} marker is centred on the first line at 100%, 150% and 200%: ${offsets}`,
+						).toBeLessThanOrEqual(0.5);
+						for (const [index, scale] of [1, 1.5, 2].entries())
+							for (const length of sizes[index]) expect(length).toBeCloseTo(side * scale, 1);
+						expect(overflow, `${id} row fits its width`).toBeLessThanOrEqual(0);
 					}
 					expect(measured[0].lines).toBe(1);
 					if (width === 390) expect(measured[1].lines).toBeGreaterThan(1);
@@ -134,7 +143,7 @@ for (const mode of ["light", "dark"] as const) {
 					if (id === "choice") await expect(rows.nth(1).locator("input")).toBeChecked();
 					else await expect(first.locator("input")).not.toBeChecked();
 				}
-				await testInfo.attach("baseline-measurements", {
+				await testInfo.attach("centre-measurements", {
 					body: JSON.stringify(measurements),
 					contentType: "application/json",
 				});
@@ -561,11 +570,10 @@ for (const width of [1280, 390]) {
 				);
 				if (course.variant === "dark") await expect(card).toHaveCSS("box-shadow", "none");
 				else await expect(card).not.toHaveCSS("box-shadow", "none");
-				const measurements = await choiceBaselines(
-					card.locator(".praxity-assessment-choice-option"),
-				);
+				const measurements = await choiceCentres(card.locator(".praxity-assessment-choice-option"));
 				expect(measurements.length).toBeGreaterThan(1);
-				for (const measured of measurements) expect(measured.delta).toBeLessThanOrEqual(1);
+				for (const { offsets } of measurements)
+					expect(Math.max(...offsets)).toBeLessThanOrEqual(0.5);
 				if (process.env.PRAXITY_ACTIVITY_SHOTS && browserName === "chromium") {
 					await page.evaluate(() => document.fonts.ready);
 					await page.screenshot({

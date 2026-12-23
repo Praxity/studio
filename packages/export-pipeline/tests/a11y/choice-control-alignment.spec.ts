@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { contrastRatio } from "@praxity/shared-blocks/color-math";
 import { servedReview } from "../../../../apps/cli/e2e/browser-editor/review-fixture";
-import { choiceBaselines } from "./choice-baselines";
+import { choiceCentres } from "./choice-centres";
 import { readTestEnv } from "./helpers";
 
 const SHOTS = process.env.PRAXITY_ALIGNMENT_SHOTS;
@@ -43,7 +43,8 @@ async function markerMeasurements(card: Locator) {
 			document.head.append(rule);
 			key.setAttribute("data-marker-probe", "");
 			const glyph = document.createElement("span");
-			glyph.style.setProperty("text-box", pseudo.getPropertyValue("text-box"));
+			for (const property of ["text-box", "position", "font-size"])
+				glyph.style.setProperty(property, pseudo.getPropertyValue(property));
 			glyph.textContent = row.hasAttribute("data-dont-know")
 				? "?"
 				: String.fromCharCode(65 + index);
@@ -165,7 +166,7 @@ for (const condition of markerConditions) {
 					.soft(row.shift, "Probe preserves the rendered marker position")
 					.toBeLessThanOrEqual(0.1);
 				expect.soft(row.m1, `${state} ${row.glyph} M1`).toBeLessThanOrEqual(0.5);
-				expect.soft(row.m2, `${state} ${row.glyph} M2 first line`).toBeLessThanOrEqual(levelLimit);
+				expect.soft(row.m2, `${state} ${row.glyph} M2 first line`).toBeLessThanOrEqual(0.5);
 				if (row.lines === 1 && !row.hasStatus)
 					expect.soft(row.m3, `${state} ${row.glyph} M3`).toBeLessThanOrEqual(levelLimit);
 			}
@@ -680,10 +681,7 @@ for (const width of [1280, 390]) {
 			await single.locator("input").first().check();
 			await selectThroughRowAndWrapper(singleRows);
 			await selectThroughRowAndWrapper(multipleRows);
-			const geometryByChoice = [
-				await choiceBaselines(singleRows),
-				await choiceBaselines(multipleRows),
-			];
+			const geometryByChoice = [await choiceCentres(singleRows), await choiceCentres(multipleRows)];
 			await waitForControlPaint(page);
 			const enabled = [
 				await checkedColors(single.locator("input").first()),
@@ -707,10 +705,12 @@ for (const width of [1280, 390]) {
 				for (let option = 0; option < 3; option += 1) {
 					const result = geometryByChoice[group][option];
 					const description = `${group === 0 ? "single" : "multiple"} option ${option + 1}`;
-					expect.soft(result.delta, `${description} first-line baseline`).toBeLessThanOrEqual(1);
 					expect
-						.soft(result.shift, `${description} probe preserves geometry`)
-						.toBeLessThanOrEqual(0.1);
+						.soft(
+							Math.max(...result.offsets),
+							`${description} is centred on the first line at the set size, 150% and 200%: ${result.offsets}`,
+						)
+						.toBeLessThanOrEqual(0.5);
 					expect
 						.soft(
 							Math.abs(before[group][option] - after[group][option]),
@@ -747,9 +747,14 @@ for (const width of [1280, 390]) {
 			const checklistRows = page.locator("[data-checklist-item]");
 			await checklistRows.first().locator("input").check();
 			const checklistGeometry = await geometry(checklistRows);
+			const checklistBox = textSize === "large" ? 27.5 : 22;
 			for (const result of checklistGeometry) {
-				expect.soft(result.controlWidth, `${result.label} checklist width`).toBe(22);
-				expect.soft(result.controlHeight, `${result.label} checklist height`).toBe(22);
+				expect.soft(result.controlWidth, `${result.label} checklist width`).toBe(checklistBox);
+				expect.soft(result.controlHeight, `${result.label} checklist height`).toBe(checklistBox);
+			}
+			for (const { offsets, sizes } of await choiceCentres(checklistRows)) {
+				expect.soft(Math.max(...offsets), "checklist box centring").toBeLessThanOrEqual(0.5);
+				expect.soft(sizes[2][0] / sizes[1][0], "checklist box growth").toBeCloseTo(4 / 3, 2);
 			}
 			for (const row of await checklistRows.all())
 				expect(
@@ -766,10 +771,10 @@ for (const width of [1280, 390]) {
 					expect
 						.soft(result.controlHeight, `${result.label} minimum height`)
 						.toBeGreaterThanOrEqual(24);
+					expect
+						.soft(result.centerDifference, `${result.label} first line alignment`)
+						.toBeLessThanOrEqual(1);
 				}
-				expect
-					.soft(result.centerDifference, `${result.label} first line alignment`)
-					.toBeLessThanOrEqual(1);
 				expect.soft(result.controlWidth).toBeLessThanOrEqual(result.wrapperWidth);
 				expect.soft(result.controlHeight).toBeLessThanOrEqual(result.wrapperHeight);
 				expect
