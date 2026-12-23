@@ -15,7 +15,6 @@ import {
 
 const saved = "Sam wrote this";
 const typed = "New words";
-const both = "Sam wrote this\n\nNew words";
 const copy = {
 	en: {
 		waiting:
@@ -26,7 +25,7 @@ const copy = {
 	},
 	fr: {
 		waiting:
-			"Si vous avez déjà répondu ici, votre réponse est en cours de chargement. Ce que vous saisissez maintenant n'est pas encore enregistré.",
+			"Si vous avez déjà répondu ici, votre réponse est en cours de chargement. Ce que vous saisissez maintenant n’est pas encore enregistré.",
 		joined:
 			"Votre réponse précédente est chargée. Elle se trouve au-dessus de ce que vous venez de saisir.",
 		unavailable:
@@ -48,7 +47,7 @@ test.beforeAll(async () => {
 	directory = await mkdtemp(join(tmpdir(), "late-saved-answer-"));
 	for (const locale of ["en", "fr"]) {
 		const read = readLesson(
-			"# Practice\n::: self-check Explain A.\nmodel: Model A.\n:: Reason\nmissed: Hint A.\n:::\n\n::: write-distractors When do access needs matter?\nanswer: Throughout.\n:: Access comes last\noption: At the end.\n:: Everyone has the same needs\noption: Never.\n:::\n",
+			"# Practice\n::: self-check Explain A.\nmodel: Model A.\n:: Reason\nmissed: Hint A.\n:::\n\n::: write-distractors When do access needs matter?\nanswer: Throughout.\n:: Access comes last\noption: At the end.\n:: Everyone has the same needs\noption: Never.\n:::\n\n::: free-response Describe your plan. {private}\n:::\n\n::: free-response Describe one risk.\n:::\n",
 		);
 		const ids = (type: string) =>
 			read.blocks.filter((block) => block.type === type).map((block) => block.id);
@@ -150,23 +149,47 @@ for (const lang of ["en", "fr"] as const)
 				await open();
 				await expect(answer()).toBeEditable();
 				await typeAtTheEnd(typed);
+				for (let i = 0; i < " words".length; i++) await page.keyboard.press("ArrowLeft");
 				await expect(notice()).toHaveText(copy[lang].waiting);
 				await expect(page.locator("#praxity-live-region")).toHaveText(copy[lang].waiting);
 				expect(await storedAnswers(page)).toEqual(before);
 				release();
-				await expect(answer()).toHaveValue(both);
+				await expect(answer()).toHaveValue("Sam wrote this\n\nNew words");
 				await expect(notice()).toHaveText(copy[lang].joined);
+				await expect(page.locator("#praxity-live-region")).toHaveText(copy[lang].joined);
 				await expect(answer()).toHaveAccessibleDescription(new RegExp(copy[lang].joined));
 				await expect(answer()).toBeFocused();
 				await page.keyboard.type("!");
-				await expect(answer()).toHaveValue(`${both}!`);
+				const both = "Sam wrote this\n\nNew! words";
+				await expect(answer()).toHaveValue(both);
 				await expect
 					.poll(async () => (await storedAnswers(page)).join())
-					.toMatch(/Sam wrote this(\\+n){2}New words!/);
+					.toMatch(/Sam wrote this(\\+n){2}New! words/);
+				const joined = await storedAnswers(page);
 				await page.unroute(`**/${script}-*.js`);
+				for (const visit of [() => open(), () => page.reload(), () => page.goBack()]) {
+					await visit();
+					await expect(root().getByRole("button").first()).toBeVisible();
+					await expect(answer()).toHaveValue(both);
+					await expect(notice()).toHaveCount(0);
+					expect(await storedAnswers(page)).toEqual(joined);
+				}
+			});
+
+			test("typing before a late script keeps the stored answer", async () => {
+				let release!: () => void;
+				const held = new Promise<void>((done) => {
+					release = done;
+				});
+				await page.route(`**/${script}-*.js`, async (route) => {
+					await held;
+					await route.continue();
+				});
 				await open();
-				await expect(answer()).toHaveValue(`${both}!`);
-				await expect(notice()).toHaveCount(0);
+				await typeAtTheEnd(typed);
+				release();
+				await expect.poll(async () => (await storedAnswers(page)).join()).toContain("New words");
+				expect((await storedAnswers(page)).join()).toContain("Sam wrote this");
 			});
 
 			test("Back shows the latest saved answer, not the older text the browser put back", async () => {
@@ -199,5 +222,58 @@ for (const lang of ["en", "fr"] as const)
 				await open();
 				await expect(answer()).toHaveValue(saved);
 				await expect(notice()).toHaveCount(0);
+			});
+		});
+
+for (const [index, privacy] of ["private", "ordinary"].entries())
+	for (const script of ["privacy-support", "island-assessment"])
+		test.describe(`${privacy} free response ${script}`, () => {
+			let context: BrowserContext, page: Page, before: string[];
+			const answer = () =>
+				page.locator('[data-island="assessment"]').nth(index).locator("textarea:visible").first();
+			const open = async () => {
+				await page.goto(`${url}/en/${slugs.en}.html`, { waitUntil: "commit" });
+				await answer().waitFor();
+			};
+			test.beforeEach(async ({ browser }) => {
+				context = await browser.newContext();
+				page = await context.newPage();
+				await open();
+				await answer().fill(saved);
+				await expect.poll(async () => (await storedAnswers(page)).length).toBe(1);
+				before = await storedAnswers(page);
+			});
+			test.afterEach(async () => {
+				await context.close();
+			});
+
+			test("a late script leaves the box closed until the saved answer is in it", async () => {
+				let release!: () => void;
+				const held = new Promise<void>((done) => {
+					release = done;
+				});
+				await page.route(`**/${script}-*.js`, async (route) => {
+					await held;
+					await route.continue();
+				});
+				await open();
+				await page.waitForTimeout(1500);
+				await expect(answer()).toBeDisabled();
+				release();
+				await expect(answer()).toBeEnabled();
+				expect(await answer().inputValue()).toBe(saved);
+				expect(await storedAnswers(page)).toEqual(before);
+			});
+
+			test("a blocked script leaves the saved answer stored", async () => {
+				await page.route(`**/${script}-*.js`, (route) => route.abort("connectionfailed"));
+				await open();
+				await page.waitForTimeout(1500);
+				if (script === "island-assessment") await expect(answer()).toBeDisabled();
+				else await expect(answer()).toHaveValue(saved);
+				expect(await storedAnswers(page)).toEqual(before);
+				await page.unroute(`**/${script}-*.js`);
+				await open();
+				await expect(answer()).toHaveValue(saved);
 			});
 		});

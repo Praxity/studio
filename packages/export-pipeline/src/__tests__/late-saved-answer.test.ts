@@ -231,7 +231,7 @@ describe("a saved answer that has not been read", () => {
 		],
 		[
 			"fr",
-			"Si vous avez déjà répondu ici, votre réponse est en cours de chargement. Ce que vous saisissez maintenant n'est pas encore enregistré.",
+			"Si vous avez déjà répondu ici, votre réponse est en cours de chargement. Ce que vous saisissez maintenant n’est pas encore enregistré.",
 		],
 	] as const)("%s says so after one second and stops once it is read", async (lang, message) => {
 		const f = open(lang);

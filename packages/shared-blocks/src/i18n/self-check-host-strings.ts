@@ -82,7 +82,7 @@ export const savedAnswerStrings = {
 	},
 	fr: {
 		waiting:
-			"Si vous avez déjà répondu ici, votre réponse est en cours de chargement. Ce que vous saisissez maintenant n'est pas encore enregistré.",
+			"Si vous avez déjà répondu ici, votre réponse est en cours de chargement. Ce que vous saisissez maintenant n’est pas encore enregistré.",
 		joined:
 			"Votre réponse précédente est chargée. Elle se trouve au-dessus de ce que vous venez de saisir.",
 		unavailable:
