@@ -70,7 +70,7 @@ describe("course manifest and lesson files", () => {
 			expect(second.manifest).toEqual(first.manifest);
 			expect(yaml).toContain("# Course comment");
 			expect(yaml).toBe("# Course comment\ntitle: Test Course\nlessons:\n  - intro.prax\n");
-		}, 15_000);
+		});
 
 		it("detects unlisted .prax files", async () => {
 			await writeCourseYaml("title: Test\nlessons:\n  - intro.prax\n");
@@ -121,7 +121,7 @@ describe("course manifest and lesson files", () => {
 			const identity = await resolveLessonSources(courseDir, {}, { strict: true });
 			expect(identity.lessons.get("test.prax")?.pages[0].id).toMatch(/^[0-9a-f-]{36}$/);
 			expect(await readFile(join(courseDir, "test.prax"), "utf-8")).toBe(result);
-		}, 15_000);
+		});
 
 		it("writes a lesson file", async () => {
 			await writeLessonFile("test.prax", "Original.");
@@ -133,6 +133,6 @@ describe("course manifest and lesson files", () => {
 				(await resolveLessonSources(courseDir, {}, { strict: true })).lessons.get("test.prax")
 					?.pages[0].id,
 			).toMatch(/^[0-9a-f-]{36}$/);
-		}, 15_000);
+		});
 	});
 });
