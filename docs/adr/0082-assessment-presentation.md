@@ -82,6 +82,23 @@ Assessment controls must preserve native semantics, question descriptions and de
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
 
+- `PreviewAssessmentBlock`: Say Correct or Incorrect whenever Studio can check an answer, scored or
+  not, with or without authored feedback. Only `feedback: never` hides it, on
+  every question type; the question then says Completed. The wrong mark reads
+  "Incorrect" in English and French, never "Not quite" or "Pas tout à fait". A private written
+  answer says where it is kept: the LMS's saved progress in SCORM courses, the device elsewhere. A
+  view-only launch keeps nothing, so it shows neither.
+
+  Evidence: owner decision, 2026-12-22.
+
+- `PreviewAssessmentBlock`: Submit is disabled while the answer is empty, including after the
+  learner clears it, so an empty answer never uses an attempt. It stays in place with the hint text
+  responses already use, so clearing an answer moves nothing on the page. A partly answered
+  question can still be submitted.
+
+  Evidence: `packages/shared-blocks/tests/unanswered-submission.test.tsx`, "a question whose answer
+  was cleared".
+
 - `PreviewAssessmentBlock`: Grammar's compatibility projection also promotes option feedback into
   the overall field. Once shown beside that option, do not repeat it below.
 
@@ -91,6 +108,21 @@ Assessment controls must preserve native semantics, question descriptions and de
 
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
+
+### `packages/shared-blocks/src/viewer/assessment-group-runtime.ts`
+
+- `showMissing`: Without `requireAll`, a group marks the answered questions, then shows the
+  `requireAll` message and outlines the missing required ones. Focus stays on the feedback for the
+  questions just marked and moves to the first missing question only when none was marked. When no
+  question is required, that message would be wrong, so the group lists the unanswered questions as
+  its results list names them and leaves focus alone. A question the learner started isn't called
+  unanswered; if nothing else would be said, the group repeats its progress line. Written answers in
+  a group with nothing to check keep only "Responses saved". A question hidden by course logic is
+  never asked for, because the learner can't reach it. The group result still waits for a hidden
+  question it needs.
+
+  Evidence: `packages/shared-blocks/tests/unanswered-submission.test.tsx`, "a group submitted with an
+  unanswered question".
 
 ## Sources
 

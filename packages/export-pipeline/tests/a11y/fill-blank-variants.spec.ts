@@ -22,7 +22,7 @@ async function openVariant(page: Page, title: string, small = false) {
 	return block;
 }
 
-test("inline-only fill-blank focuses a visible summary before retry", async ({ page }) => {
+test("an unscored fill-blank without feedback shows its result before retry", async ({ page }) => {
 	await page.goto(`${readTestEnv().url}/authoring-catalog/${catalogSlug("fill-blank")}.html`);
 	const block = page.locator('[data-island="assessment"]');
 	await block.scrollIntoViewIfNeeded();
@@ -30,13 +30,11 @@ test("inline-only fill-blank focuses a visible summary before retry", async ({ p
 	await block.getByRole("textbox").fill("wrong");
 	await block.locator("[data-assessment-submit]").click();
 	const feedback = block.locator("[data-assessment-feedback]");
-	await expect(feedback.locator(".praxity-assessment-result")).toHaveText(
-		"Answer checked. Review the results above.",
-	);
+	await expect(feedback.locator(".praxity-assessment-result")).toHaveText("Incorrect");
 	await expect(block.getByRole("button", { name: "Try again", exact: true })).toBeFocused();
 	await expect(
 		block.getByRole("button", { name: "Try again", exact: true }),
-	).toHaveAccessibleDescription("");
+	).toHaveAccessibleDescription("Incorrect");
 	expect((await feedback.boundingBox())?.height).toBeGreaterThan(0);
 	const retry = block.getByRole("button", { name: "Try again" });
 	await expect(feedback.getByRole("button", { name: "Try again" })).toBeVisible();

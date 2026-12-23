@@ -7,12 +7,10 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterEach, expect, it } from "vitest";
-import { writeLessonSource } from "../lesson-source";
-import {
-	withProjectFileTransaction,
-	writeProjectFiles,
-	writeProjectTextFile,
-} from "../project-file-transactions";
+import { projectReadErrorKey } from "../../shared/project-write-errors";
+import { saveLessonFixture } from "../../test-utils/identity-fixture";
+
+import { withProjectFileTransaction, writeProjectFiles } from "../project-file-transactions";
 
 const roots: string[] = [];
 const children: ChildProcess[] = [];
@@ -195,7 +193,9 @@ it("T1 refuses a stale second file before any project write", async () => {
 
 it("T1 preserves every other byte in a mixed-ending text edit", async () => {
 	const root = await project();
-	await writeProjectTextFile(root, paths[0], edited[0], original[0]);
+	await writeProjectFiles(root, [
+		{ path: paths[0], content: edited[0], expectedContent: original[0] },
+	]);
 	expect(await bytes(root)).toEqual([edited[0], original[1], original[2]]);
 });
 
@@ -281,6 +281,31 @@ it("T1 preserves unknown lesson bytes and reports a conflict before the durable 
 	]);
 }, 10_000);
 
+it("T1 a failed save keeps bytes another program wrote and reports the rollback conflict", async () => {
+	const root = await project();
+	const error = await writeProjectFiles(
+		root,
+		[
+			{ path: paths[0], content: edited[0], expectedContent: original[0] },
+			{ path: paths[1], content: edited[1], expectedContent: original[1] },
+		],
+		{
+			onStep: async ({ kind, index }) => {
+				if (kind !== "installed" || index !== 0) return;
+				await writeFile(join(root, paths[0]), "Outside writer");
+				throw Object.assign(new Error("File is in use by another program"), {
+					code: "EFILEBUSY",
+				});
+			},
+		},
+	).catch((caught: unknown) => caught);
+	expect(await bytes(root)).toEqual(["Outside writer", original[1], original[2]]);
+	expect(projectReadErrorKey(error)).toBe("projectRecoveryConflict");
+	const archive = String(error).match(/retained in (\S+)/)?.[1];
+	expect(await readdir(join(root, archive ?? "missing archive"))).not.toEqual([]);
+	expect(await readdir(root)).toContain(archive);
+});
+
 it("T1 repeats rollback after the recovering process dies", async () => {
 	const root = await project();
 	await killedWriter(root, "installed:0");
@@ -325,7 +350,9 @@ it("T1 parent admission preserves a nested course journal and its staged bytes",
 	await mkdir(nested);
 	await Promise.all(paths.map((path, index) => writeFile(join(nested, path), original[index])));
 	await killedWriter(nested, "staged:0");
-	await writeProjectTextFile(root, paths[0], edited[0], original[0]);
+	await writeProjectFiles(root, [
+		{ path: paths[0], content: edited[0], expectedContent: original[0] },
+	]);
 	await expect(withProjectFileTransaction(nested, () => bytes(nested), "write")).resolves.toEqual(
 		original,
 	);
@@ -343,7 +370,7 @@ it("T1 finishes a durable abort even when every installed byte matches to", asyn
 for (const step of ["lesson-source", "lesson-head"]) {
 	it(`T1 keeps the existing lesson caller and identity in one journal after death at ${step}`, async () => {
 		const root = await project();
-		await writeLessonSource(root, paths[0], original[0]);
+		await saveLessonFixture(root, paths[0], original[0]);
 		const before = await readFile(join(root, paths[0]), "utf8");
 		const headNames = await readdir(join(root, ".praxity", "identity", "lessons"));
 		const headName = (
@@ -440,7 +467,7 @@ for (const damage of [
 
 it("T1 preserves mixed endings through the existing lesson caller", async () => {
 	const root = await project();
-	await writeLessonSource(root, paths[0], edited[0], original[0]);
+	await saveLessonFixture(root, paths[0], edited[0]);
 	expect(await bytes(root)).toEqual([edited[0], original[1], original[2]]);
 }, 15_000);
 

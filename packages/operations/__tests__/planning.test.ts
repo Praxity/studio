@@ -159,38 +159,14 @@ it("inline policy and planning share the changed parse and the unchanged course 
 	expect(calls.descriptions.sort()).toEqual(["a.prax", "b.prax"]);
 });
 
-it("forward and inverse plans describe and resolve once, without reparsing unchanged lessons", () => {
-	const { files, dependencies, run } = fixture();
+it("a plan describes and resolves once, without reparsing unchanged lessons", () => {
+	const { files, run } = fixture();
 	calls.descriptions.length = 0;
 	calls.parses.length = 0;
 	calls.resolutions = 0;
 	calls.validations = 0;
 	const result = run();
 	expect(result.ok).toBe(true);
-	expect(calls.descriptions.sort()).toEqual(["a.prax", "b.prax"]);
-	expect(calls.parses.filter((source) => source === files[1].source)).toHaveLength(1);
-	expect(calls.resolutions).toBe(1);
-	expect(calls.validations).toBe(4);
-	if (!result.ok) throw new Error(result.code);
-	calls.descriptions.length = 0;
-	calls.parses.length = 0;
-	calls.resolutions = 0;
-	calls.validations = 0;
-	const inverse = applyOperation(
-		result.history.after,
-		{
-			transactionId: "inverse-counts",
-			operation: "applyInverse",
-			targets: [],
-			files: result.history.after.map((file) => ({
-				path: file.path,
-				baseRevision: digest(file.source),
-			})),
-			args: { operation: result },
-		},
-		{ identity: result.identity, readerRoles: true, ...dependencies },
-	);
-	expect(inverse.ok).toBe(true);
 	expect(calls.descriptions.sort()).toEqual(["a.prax", "b.prax"]);
 	expect(calls.parses.filter((source) => source === files[1].source)).toHaveLength(1);
 	expect(calls.resolutions).toBe(1);
@@ -222,27 +198,4 @@ it("copies descriptors once for preparation and once at consumption", () => {
 	} finally {
 		spy.mockRestore();
 	}
-});
-
-it("an inverse refuses stale when both an unrequested lesson and its head snapshot are absent", () => {
-	const { dependencies, run } = fixture();
-	const result = run();
-	if (!result.ok) throw new Error(result.code);
-	const missing = structuredClone(result.identity);
-	missing.heads[1].head = "0".repeat(64);
-	expect(
-		applyOperation(
-			result.history.after.filter((file) => file.path === "a.prax"),
-			{
-				transactionId: "missing-head",
-				operation: "applyInverse",
-				targets: [],
-				files: result.history.after
-					.filter((file) => file.path === "a.prax")
-					.map((file) => ({ path: file.path, baseRevision: digest(file.source) })),
-				args: { operation: result },
-			},
-			{ identity: missing, readerRoles: true, ...dependencies },
-		),
-	).toMatchObject({ ok: false, code: "stale" });
 });

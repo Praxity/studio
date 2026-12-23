@@ -3,13 +3,15 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
+import { canvasTextFields } from "../../test-utils/canvas-text-fields";
+import { saveLessonFixture } from "../../test-utils/identity-fixture";
 import {
 	initializeCourseIdentity,
 	loadIdentityStore,
 	persistCourseIdentity,
 	resolveCourseIdentity,
 } from "../identity-store";
-import { resolveLessonSources, writeLessonSource } from "../lesson-source";
+import { resolveLessonSources } from "../lesson-source";
 import { OperationService } from "../operations/operation-service";
 import { withProjectFileTransaction } from "../project-file-transactions";
 import { createStudioProjectSession } from "../studio/project-session";
@@ -30,9 +32,7 @@ it.each([
 ])("an invalid target lesson refuses a recorded edit as %s", async (source, code) => {
 	const root = await fixture();
 	const service = new OperationService(root);
-	const heading = (await service.canvasTextSnapshot()).fields.find(
-		(field) => field.text === "Other",
-	);
+	const heading = (await canvasTextFields(root)).find((field) => field.text === "Other");
 	if (!heading) throw new Error("Missing other title");
 	await writeFile(join(root, "bad.prax"), source);
 	const original = await bytes(root);
@@ -60,7 +60,7 @@ it("an invalid unsaved lesson receives no identity during a valid save", async (
 	await writeFile(join(root, "course.yaml"), "title: Example\nlessons: [good.prax, bad.prax]\n");
 	await writeFile(join(root, "good.prax"), good);
 	await writeFile(join(root, "bad.prax"), bad);
-	await writeLessonSource(root, "good.prax", `${good}\nAddition.\n`, good);
+	await saveLessonFixture(root, "good.prax", `${good}\nAddition.\n`);
 	const store = await loadIdentityStore(root);
 	expect(store.heads.map((head) => head.path)).toEqual(["good.prax"]);
 	expect(store.snapshots).toHaveLength(1);
@@ -110,7 +110,7 @@ it("a recorded invalid save keeps stored identity and a retiring repair refuses"
 		),
 	);
 	await expect(
-		writeLessonSource(root, "good.prax", "# Good\n\n::: note\nReplacement body.\n:::\n", invalid),
+		saveLessonFixture(root, "good.prax", "# Good\n\n::: note\nReplacement body.\n:::\n"),
 	).rejects.toMatchObject({
 		retirements: [
 			expect.objectContaining({ file: "good.prax", page: "Good", label: "note", line: null }),
@@ -129,10 +129,8 @@ it("an open session leaves an outside-retirement refusal without writes", async 
 	const root = await fixture();
 	const session = await createStudioProjectSession(root, sequencePreview());
 	sessions.push(session);
-	const snapshot = (await new OperationService(root).canvasTextSnapshot()) as Awaited<
-		ReturnType<OperationService["canvasTextSnapshot"]>
-	>;
-	const heading = snapshot.fields.find((field) => field.text === "Heading");
+	const fields = await canvasTextFields(root);
+	const heading = fields.find((field) => field.text === "Heading");
 	if (!heading) throw new Error("Missing heading");
 	await writeFile(join(root, "bad.prax"), "# Other\n");
 	await vi.waitFor(async () => expect(await session.invoke("canvasPreviewBuild", {})).toBe(1));
@@ -184,7 +182,7 @@ it("a valid lesson save leaves an invalid lesson's stored identity exactly untou
 	);
 	await writeFile(join(root, "bad.prax"), bad);
 	const original = await bytes(root);
-	await writeLessonSource(root, "good.prax", `${good}\nAn added paragraph.\n`, good);
+	await saveLessonFixture(root, "good.prax", `${good}\nAn added paragraph.\n`);
 	expect(await readFile(join(root, "bad.prax"), "utf8")).toBe(bad);
 	const after = await loadIdentityStore(root);
 	expect(after.heads.find((candidate) => candidate.path === "bad.prax")).toEqual(head);
@@ -208,9 +206,7 @@ it("a recorded write to the valid lesson also leaves invalid lesson identity unt
 	await writeFile(join(root, "bad.prax"), bad);
 	const before = (await loadIdentityStore(root)).heads.find((head) => head.path === "bad.prax");
 	const service = new OperationService(root);
-	const heading = (await service.canvasTextSnapshot()).fields.find(
-		(field) => field.text === "Heading",
-	);
+	const heading = (await canvasTextFields(root)).find((field) => field.text === "Heading");
 	if (!heading) throw new Error("Missing valid heading");
 	const result = await service.canvasTextApply({
 		transactionId: randomUUID(),
@@ -232,9 +228,7 @@ it("a recorded write to the valid lesson also leaves invalid lesson identity unt
 it("canvas outside-loss refusal is a coded result with unchanged storage", async () => {
 	const root = await fixture();
 	const service = new OperationService(root);
-	const heading = (await service.canvasTextSnapshot()).fields.find(
-		(field) => field.text === "Heading",
-	);
+	const heading = (await canvasTextFields(root)).find((field) => field.text === "Heading");
 	if (!heading) throw new Error("Missing heading");
 	await writeFile(join(root, "bad.prax"), "# Other\n");
 	const original = await bytes(root);

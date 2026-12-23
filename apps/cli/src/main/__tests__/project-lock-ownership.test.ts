@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import { resolveLessonSources } from "../lesson-source";
-import { withProjectFileTransaction, writeProjectTextFile } from "../project-file-transactions";
+import { withProjectFileTransaction, writeProjectFiles } from "../project-file-transactions";
 
 const roots: string[] = [];
 const children: ChildProcess[] = [];
@@ -126,7 +126,9 @@ it("recovers a killed staged text writer and removes abandoned staging directori
 	old.kill("SIGKILL");
 	await exited;
 	expect(await readFile(join(root, "course.yaml"), "utf8")).toBe("title: Original\n");
-	await writeProjectTextFile(root, "course.yaml", "title: Recovered\n", "title: Original\n");
+	await writeProjectFiles(root, [
+		{ path: "course.yaml", content: "title: Recovered\n", expectedContent: "title: Original\n" },
+	]);
 	expect(await readFile(join(root, "course.yaml"), "utf8")).toBe("title: Recovered\n");
 	expect((await readdir(root)).filter((name) => name.startsWith(".praxity-write-"))).toHaveLength(
 		1,
@@ -143,7 +145,9 @@ it("retains differing staging bytes after a writer death without blocking a late
 	const exited = once(old, "exit");
 	old.kill("SIGKILL");
 	await exited;
-	await writeProjectTextFile(root, "course.yaml", "title: Recovered\n", "title: Original\n");
+	await writeProjectFiles(root, [
+		{ path: "course.yaml", content: "title: Recovered\n", expectedContent: "title: Original\n" },
+	]);
 	await withProjectFileTransaction(root, async () => {}, "write");
 	const archives = (await readdir(root)).filter((name) => name.startsWith(".praxity-write-"));
 	expect(archives).toHaveLength(1);
@@ -161,6 +165,8 @@ it("mtime changes cannot compromise an owner or crash its process", async () => 
 	const done = message(old, "done");
 	old.send({ resume: true });
 	expect((await done).error).toBeUndefined();
-	await writeProjectTextFile(root, "course.yaml", "title: Retry\n");
+	await writeProjectFiles(root, [
+		{ path: "course.yaml", content: "title: Retry\n", expectedContent: null },
+	]);
 	expect(await readdir(root)).toEqual([".praxity", "course.yaml", "old.prax"]);
 }, 20_000);

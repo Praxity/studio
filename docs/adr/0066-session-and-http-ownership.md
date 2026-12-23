@@ -22,6 +22,11 @@ The browser identity confirmation form and session-only draft receipts are retir
 
 2026-11-22: The unused canvas renderer and bundle are removed. CLI and preview startup no longer require an editor asset directory. Inspection and review assets retain their packaging and provenance.
 
+2026-12-22: The editing session controller, its shortcuts, draft resolution and the
+local draft and clipboard writers are removed. `LocalEditorStore` only reads. Its
+schema 2 test fixtures are files captured from the last writer. The schema 1
+fixtures hold the same drafts in the layout the earlier writer used.
+
 2026-12-22: The author methods that only the deleted editor called are removed, with
 the compile scheduler, export service, draft-state store and the learner host's
 media and download routes. `canvasPreviewBuild` is the session's one method; any
@@ -105,21 +110,13 @@ advances the preview sequence and invalidates cached identities and assets.
 ### src/main/operations/local-editor-store.ts
 
 - `checkedLocalPath`: Fixed local paths must not alias another directory, even inside the course.
-- `localIgnoreChange`: The author project may have no root ignore rule. Keep all local bytes
-  private.
-- `buckets`: Older recovery projects may use .PRAXITY without any editor storage. Keep their archive
+- `storedDrafts`: Older recovery projects may use .PRAXITY without any editor storage. Keep their archive
   inventory available; existing draft bytes still require exact paths.
-- `LocalEditorStore`: File buckets work before identity is stored. No session capability enters
-  storage.
-- `draftPersist`: Diagnostic completion for persistence; legacy APIs retain their throwing contract.
-- `draftInventory`: Recovery reads optional legacy files without weakening persistence's strict
-  reader.
+- `draftInventory`: One damaged file never hides the readable drafts beside it. Each skipped file is
+  reported with its reason.
 - `draftExport`: A new folder and exclusive files preserve both existing exports and stored drafts.
-- `draftPut`: Ownership and generation checks run under the shared write admission, including when
-  separate windows submit concurrently.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-- `draftPut`: Lost replies do not rewrite current buckets. Legacy retries still migrate atomically.
+- Retired 2026-12-22, `draftPersist`, `draftPut`, `draftDelete` and the clipboard record: only the deleted
+  editor wrote local records. Recovery reads both stored schemas and never changes them.
 
 ### src/main/operations/operation-service.ts
 
@@ -128,7 +125,6 @@ advances the preview sequence and invalidates cached identities and assets.
 - `expectedRevision`: Compare-and-set: unlike ordinary node rebasing, this binds exact file bytes.
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
-- `OperationService`: One session owns history. Clients send IDs, never executable inverse records.
 - `plan`: A direct inverse must never come from a client.
 - `plan`: A token's absolute offsets cannot be safely rebased without its base owner offset.
 - `plan`: O1 expects every parsed lesson represented by the course identity. Unrequested lessons get

@@ -67,7 +67,6 @@ export const selfCheckAuthorOwners = [
 	"packages/content-identity/src/",
 	"packages/content-identity/scripts/",
 	"packages/operations/src/",
-	"packages/editor-core/src/session/",
 	"packages/editor-core/src/lib/a11y/self-check-advice.ts",
 	"packages/editor-core/src/lib/a11y/retrieval-sheet-advice.ts",
 	"packages/editor-core/src/lib/a11y/highlight-advice.ts",
@@ -1225,7 +1224,6 @@ const identityWriterOwners = {
 		"apps/cli/src/main/operations/operation-service.ts",
 	],
 	persistCourseIdentity: [
-		"apps/cli/src/main/lesson-source.ts",
 		"apps/cli/src/main/operations/operation-service.ts",
 		"apps/cli/src/main/export/build-export-input-from-project.ts",
 		"apps/cli/src/main/studio/project-session.ts",
@@ -1251,22 +1249,6 @@ export function checkIdentityWriterImports(path, source, program) {
 				module: /(?:^|\/)project-file-transactions(?:\.[cm]?[jt]s)?(?:[?#].*)?$/u,
 				barrels: [],
 				message: "protected archive deletion belongs only to I4",
-			},
-		),
-		...checkOwnedImports(
-			path,
-			source,
-			program,
-			{
-				planInverseGroup: ["apps/cli/src/main/operations/operation-service.ts"],
-				consumeInverseGroupIdentity: ["apps/cli/src/main/operations/operation-service.ts"],
-			},
-			{
-				definition: "packages/operations/src/index.ts",
-				module:
-					/(?:^@praxity\/operations(?:\/.*)?$|(?:^|\/)operations\/src\/(?:index|inverse)(?:\.[cm]?[jt]s)?(?:[?#].*)?$)/u,
-				barrels: [],
-				message: "import group history capabilities by name only in the operation service",
 			},
 		),
 		...checkOwnedImports(path, source, program, identityWriterOwners, {

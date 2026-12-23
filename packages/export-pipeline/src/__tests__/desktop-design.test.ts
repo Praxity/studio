@@ -1,7 +1,6 @@
 import { contrastRatio } from "@praxity/shared-blocks/color-math";
 import { READING_PALETTES } from "@praxity/shared-blocks/themes/reading-palettes";
 import { describe, expect, it } from "vitest";
-import { designVariantsToCssProperties } from "../../../editor-core/src/lib/themes/design-variants-to-css.ts";
 import { normalizeDesignVariants } from "../../../editor-core/src/lib/themes/normalize-design-variants.ts";
 import { extractDesktopDesignFromFrontmatter } from "../desktop-design.ts";
 import { generateCourseCss } from "../html-gen.ts";
@@ -86,27 +85,17 @@ describe("desktop design colours", () => {
 		).toBe(placement);
 	});
 
-	it.each(["#dc2626", "oklch(57.7% 0.215 27.3)"])(
-		"normalizes %s identically for editor preview and export",
-		(colorAccent) => {
-			const frontmatter = { design: { colorAccent } as never };
-			const preview = normalizeDesignVariants(frontmatter.design);
-			const exported = extractDesktopDesignFromFrontmatter(frontmatter);
+	it.each(["#dc2626", "oklch(57.7% 0.215 27.3)"])("normalizes %s for export", (colorAccent) => {
+		const exported = extractDesktopDesignFromFrontmatter({ design: { colorAccent } as never });
+		expect(exported.cssVars?.["--praxity-color-accent"]).toBe("#db2526");
+	});
 
-			expect(designVariantsToCssProperties(preview, false)["--praxity-color-accent"]).toBe(
-				exported.cssVars?.["--praxity-color-accent"],
-			);
-		},
-	);
-
-	it("falls back identically when persisted colour input is malformed", () => {
+	it("falls back to the default accent when persisted colour input is malformed", () => {
 		const frontmatter = { design: { colorAccent: "oklch(broken)" } as never };
 		const preview = normalizeDesignVariants(frontmatter.design);
 		const exported = extractDesktopDesignFromFrontmatter(frontmatter);
 
-		expect(designVariantsToCssProperties(preview, false)["--praxity-color-accent"]).toBe(
-			exported.cssVars?.["--praxity-color-accent"],
-		);
+		expect(exported.cssVars?.["--praxity-color-accent"]).toBe("#294c78");
 		expect(preview.colorAccent).toBe(READING_PALETTES.standard.light.colorAccent);
 	});
 

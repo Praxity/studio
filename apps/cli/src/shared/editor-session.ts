@@ -1,8 +1,5 @@
-import type { Draft } from "@praxity/editor-core/session";
-import type { OperationRefusal } from "@praxity/grammar/src/operations/contract.ts";
 import { z } from "zod";
 import { grammarSourceSchema, studioLessonFilenameSchema } from "./ipc-schemas";
-import type { ProjectWriteResult } from "./project-write-errors";
 
 export const sourceRevisionSchema = z.string().regex(/^[a-f0-9]{64}$/u);
 export const nodeRefSchema = z
@@ -81,71 +78,7 @@ export const draftSchema = seedSchema
 		outside: seedSchema.optional(),
 	})
 	.strict();
-export const clipboardSchema = z
-	.object({
-		file: studioLessonFilenameSchema,
-		text: grammarSourceSchema,
-		nodeIds: z.array(z.string().uuid()).min(1),
-	})
-	.strict()
-	.refine((record) => new Set(record.nodeIds).size === record.nodeIds.length);
-export type LocalClipboard = z.infer<typeof clipboardSchema>;
-export const draftPutSchema = z
-	.object({
-		draft: draftSchema,
-		expectedVersion: z.number().int().min(-1).safe().optional(),
-	})
-	.strict();
-export const draftDeleteSchema = z
-	.object({ file: studioLessonFilenameSchema, id: safeName })
-	.strict();
-const draftRecordSchema = draftSchema.transform((draft): Draft => draft);
-export const draftPersistenceOperationSchema = z.discriminatedUnion("action", [
-	draftPutSchema.extend({ action: z.literal("put"), draft: draftRecordSchema }),
-	draftDeleteSchema.extend({
-		action: z.literal("remove"),
-		expectedDraft: draftRecordSchema.optional(),
-	}),
-]);
-export type DraftPersistenceOperation = z.infer<typeof draftPersistenceOperationSchema>;
-export const draftPersistenceOutcomeSchema = z.discriminatedUnion("status", [
-	z
-		.object({
-			status: z.literal("succeeded"),
-			writeResult: z.object({ cleanupError: z.string().optional() }).strict(),
-		})
-		.strict(),
-	z
-		.object({
-			status: z.literal("refused"),
-			code: z.string().min(1),
-			reason: z.enum([
-				"superseded-generation",
-				"metadata-conflict",
-				"target-conflict",
-				"corrupt-storage",
-				"unsafe-path",
-				"missing-membership",
-				"invalid-input",
-				"admission-race",
-				"busy",
-				"environment",
-			]),
-			stored: draftRecordSchema.optional(),
-		})
-		.strict(),
-	z.object({ status: z.literal("unknown"), code: z.string().min(1) }).strict(),
-]);
-export type DraftPersistenceOutcome = z.infer<typeof draftPersistenceOutcomeSchema>;
-export type DraftPutResult =
-	| {
-			ok: false;
-			code: "stale" | "conflict";
-			message: OperationRefusal["message"];
-			reason: "superseded-generation" | "metadata-conflict" | "target-conflict";
-			stored: Draft;
-	  }
-	| { ok: true; writeResult: ProjectWriteResult };
+export type Draft = z.output<typeof draftSchema>;
 const safeJson = z.unknown().superRefine((input, context) => {
 	const visit = (value: unknown): void => {
 		if (value === null || typeof value !== "object") return;
@@ -166,8 +99,6 @@ export function parseEditorInput<S extends z.ZodTypeAny>(schema: S, input: unkno
 	return schema.parse(input);
 }
 
-export { seedSchema as draftSeedSchema };
-
 export interface CanvasPageScope {
 	file?: string;
 	editorSeq?: number;
@@ -176,5 +107,4 @@ export interface CanvasPageScope {
 	pageIndex: number;
 	pageIds?: readonly string[];
 	sourceRevisions?: Record<string, string>;
-	allLessonPages?: boolean;
 }

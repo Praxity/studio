@@ -76,7 +76,10 @@ export function designInspectionText(report: DesignInspection, locale: "en" | "f
 		lines.push(
 			"",
 			t("warnings"),
-			...report.warnings.map(({ file, message }) => `  ${t("warning", { file, message })}`),
+			...report.warnings.map((warning) => {
+				const message = "hint" in warning ? `${warning.message}. ${warning.hint}` : warning.message;
+				return `  ${t("warning", { file: warning.file, message })}`;
+			}),
 		);
 	return `${lines.join("\n")}\n`;
 }

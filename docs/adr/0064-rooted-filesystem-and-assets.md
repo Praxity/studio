@@ -62,8 +62,6 @@ Pathnames and timestamps alone cannot establish which bytes a host is authorized
   writer between separate admissions can add a head absent from the captured inventory.
 - `resolveLessonSourcesForWrite`: Explicit write owners request candidates inside their existing
   write admission.
-- `capture`: Descendant parents are created by the journaled plan. Its expected-null writes check
-  collisions after those parents exist, including outside races.
 
 ### src/main/path-security.ts
 
@@ -133,8 +131,6 @@ Pathnames and timestamps alone cannot establish which bytes a host is authorized
 - `openAsset`: The caller owns the handle; admission checks the opened inode before any byte read.
 - `resolveProjectAsset`: Admit public resources by canonical path and file identity, never by their
   text.
-- `openProjectAsset`: The caller owns the handle; admission checks the opened inode before any byte
-  read.
 
 Sources: the named symbols and their comments at commit
 `bed54f6109aa4ae868c981f53233a5ee9c5afdd7`, with the corresponding

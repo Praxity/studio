@@ -167,7 +167,7 @@ test("choice reveal locks wrong answers, completes the group, and restores witho
 		await expect(status.locator("svg")).toHaveAttribute("aria-hidden", "true");
 		expect((await single.locator(".praxity-choice-status").allTextContents()).sort()).toEqual([
 			"Correct answer",
-			"Not quite",
+			"Incorrect",
 		]);
 		expect(await single.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
 			true,
@@ -313,7 +313,7 @@ test("correct choice feedback marks chosen options without repeating the solutio
 	await page.getByRole("checkbox", { name: "Check surroundings" }).check();
 	await page.getByRole("button", { name: "Submit all" }).click();
 	await expect(page.locator('[data-assessment-display][data-result="correct"]')).toHaveCount(2);
-	await expect(page.locator(".praxity-choice-status")).toHaveText([
+	await expect(page.locator("[data-assessment-display] .praxity-choice-status")).toHaveText([
 		"Correct",
 		"Correct",
 		"Correct",

@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { saveLessonFixture } from "../../test-utils/identity-fixture";
 import { runPraxityCli } from "../cli";
 import {
 	buildCourseExportInput,
@@ -20,7 +21,7 @@ import {
 } from "../export/build-export-input-from-project";
 import { estimateProjectScorm12Storage } from "../export/export-project";
 import { loadIdentityStore } from "../identity-store";
-import { writeLessonSource } from "../lesson-source";
+
 import { createStudioProjectSession } from "../studio/project-session";
 
 const runtime = { appVersion: "test", exportAssetsDir: "unused" };
@@ -215,12 +216,7 @@ describe.each([false, true])("duplicate re-derivation, saved pending=%s", (saved
 		await writeFile(join(root, "first.prax"), "# First\n\nRepeated.\n");
 		if (savedPending) {
 			const studio = await createStudioProjectSession(root);
-			await writeLessonSource(
-				root,
-				"first.prax",
-				"# First\n\nRepeated.\n",
-				"# First\n\nRepeated.\n",
-			);
+			await saveLessonFixture(root, "first.prax", "# First\n\nRepeated.\n");
 			await studio.close();
 			expect(
 				(await loadIdentityStore(root)).snapshots.some((snapshot) =>

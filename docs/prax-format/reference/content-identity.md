@@ -5,8 +5,8 @@ Opaque course, lesson, page, block and referenced-child UUIDs live in
 `.praxity/identity/`. A fingerprint describes content; it is not an entity ID.
 
 The pure `@praxity/content-identity` package owns the schema and matching rules,
-including the file schemas, canonical descriptors, operation mappings and undo
-interface. Hosts own file access and transaction durability.
+including the file schemas, canonical descriptors, operation mappings and inverse
+mappings. Hosts own file access and transaction durability.
 
 Identity schema 1 stores `course.json`, lesson heads named by lesson UUID, and
 immutable snapshots named by their canonical JSON SHA-256. Every snapshot has
@@ -55,8 +55,8 @@ See the [CLI workflow](../cli.md#initialize-content-identity).
 Reader projections without a separate source node are ordinary part records with
 `reader-role:*` types. These include page-title blocks, question stems, pair answers,
 generated rating levels and variables. Fill-blank projections use the blank node's
-identity. The host enables reader-role descriptors; matching, retirement and
-recorded undo remain in the identity owner.
+identity. The host enables reader-role descriptors; matching and
+retirement remain in the identity owner.
 
 Recorded modifications and moves keep IDs. Deliberate replacements and copies
 get fresh IDs. A split keeps its chosen survivor; a merge records absorbed IDs.

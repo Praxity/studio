@@ -43,6 +43,7 @@ import {
 	resolveLessonSources,
 	resolveLessonSourcesForWrite,
 } from "../lesson-source";
+import { assertListedLessons, MissingLessonError } from "../missing-lessons";
 import { assertAllowedProjectRoot, resolveExistingPathWithin } from "../path-security";
 import {
 	ProjectConfigError,
@@ -122,10 +123,10 @@ export async function createStudioProjectSession(
 				if (!hasManifest && data.lessonFilesOnDisk.length !== 1) {
 					throw new Error(t("sessionRefusals.standalone"));
 				}
-				for (const filename of data.manifest.lessons) {
-					validateFilename(filename);
+				for (const filename of data.manifest.lessons) validateFilename(filename);
+				await assertListedLessons(root, data, messageLocale);
+				for (const filename of data.manifest.lessons)
 					await resolveExistingPathWithin(root, path.join(root, filename));
-				}
 				if (!data.orderedLessons.length) throw new Error(t("sessionRefusals.lessons"));
 				return data;
 			},
@@ -160,6 +161,7 @@ export async function createStudioProjectSession(
 			{
 				projectDir: root,
 				scope: "course",
+				adviceLocale: messageLocale,
 				inheritWorkspaceSettings: false,
 				assetInventory: new ProjectAssetInventory(root),
 				viewerVersionPath: path.join(root, ".praxity", "local", "viewer.version.json"),
@@ -319,7 +321,7 @@ export async function createStudioProjectSession(
 					throw new StudioSessionError(422, error.code, sourceErrorMessage(locale, error));
 				if (error instanceof EmptyCourseError)
 					throw new StudioSessionError(422, error.code, error.message);
-				if (error instanceof ProjectConfigError)
+				if (error instanceof ProjectConfigError || error instanceof MissingLessonError)
 					throw new StudioSessionError(422, "project_invalid", error.message);
 				throw error;
 			}

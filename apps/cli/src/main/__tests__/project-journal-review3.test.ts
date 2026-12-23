@@ -5,11 +5,9 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, it, vi } from "vitest";
-import { parseCourseManifest } from "../../shared/course-manifest";
 import { projectReadErrorKey } from "../../shared/project-write-errors";
-import { writeManifestFixtureLessons } from "../../test-utils/manifest-fixture";
 import { readCourseManifestData } from "../course-manifest-io";
-import { deleteLessonSource, readLessonSource } from "../lesson-source";
+import { readLessonSource } from "../lesson-source";
 import {
 	applyProjectFilePlan,
 	extractProjectRecovery,
@@ -253,37 +251,4 @@ it("M1 separates a concurrent Git append without a final newline from recovery r
 	await writeProjectFiles(root, [{ path: "a.prax", content: "A new" }]);
 	const exclude = await readFile(join(root, ".git", "info", "exclude"), "utf8");
 	expect(exclude).toContain("AUTHOR-WITHOUT-NEWLINE\n/**/.praxity-transaction.json\n");
-});
-
-const unsafeManifest = [
-	'id: &empty ""\ndescription: *empty\nlessons: [a.prax, b.prax]\n',
-	"unused: &empty null\nid: *empty\nlessons: [a.prax, b.prax]\n",
-	"{title: Author, lessons: [a.prax, b.prax],}\n",
-	"{title: Author, # author\n lessons: [a.prax, b.prax]}\n",
-	"# author notes\r\n",
-	"",
-	"---\ntitle: Author\n...\n---\n\n# Untitled {hideTitle}\n\nprivate: authored\n",
-];
-for (const source of unsafeManifest)
-	it(`S1 refuses a non-plain inventory edit without any writes: ${JSON.stringify(source)}`, async () => {
-		const root = await project();
-		await writeFile(join(root, "course.yaml"), source);
-		const entries = await readdir(root);
-		const error = await writeManifestFixtureLessons(root).catch((error) => error);
-		expect(projectReadErrorKey(error)).toBe("plainYamlRequired");
-		expect(await readFile(join(root, "course.yaml"), "utf8")).toBe(source);
-		expect(await readdir(root)).toEqual(entries);
-	});
-it("S1 changes exactly the lesson inventory and validates the complete manifest through its reader", async () => {
-	const root = await project(),
-		source =
-			'﻿---\r\n"title": Author # title\r\nid: null # id\r\nlessons: [a.prax, b.prax]\r\n...\r\n# end\r\n';
-	await writeFile(join(root, "course.yaml"), source);
-	const _result = await writeManifestFixtureLessons(root);
-	const after = await readFile(join(root, "course.yaml"), "utf8");
-	expect(after).toBe(source.replace("[a.prax, b.prax]", '["b.prax"]'));
-	expect(parseCourseManifest(after)).toEqual({
-		...parseCourseManifest(source),
-		lessons: ["b.prax"],
-	});
 });

@@ -136,6 +136,27 @@ export async function replaceIdentityFixture(root: string, file: string, source:
 	);
 }
 
+export async function saveLessonFixture(
+	root: string,
+	file: string,
+	source: string,
+	options: { operations?: readonly IdentityOperation[] } = {},
+) {
+	return withProjectFileTransaction(
+		root,
+		async (root) => {
+			const { lessonFilesOnDisk } = await readCourseManifestData(root);
+			const resolved = await resolveCourseIdentity(root, {
+				lessonPaths: [...new Set([...lessonFilesOnDisk, file])],
+				sources: { [file]: source },
+				...options,
+			});
+			return (await persistCourseIdentity(root, resolved)).writeResult;
+		},
+		"write",
+	);
+}
+
 export async function persistFixtureIdentity(root: string) {
 	const { lessonFilesOnDisk } = await readCourseManifestData(root);
 	await writeIdentityFixture(

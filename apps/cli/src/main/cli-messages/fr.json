@@ -335,6 +335,39 @@
 		"checkField": "Vérifiez l’orthographe ou retirez ce champ.",
 		"passMarkQuestion": "praxity.json définit un seuil de réussite dans export.passingScore, mais le cours ne contient aucune question obligatoire notée automatiquement. Ajoutez une question notée, ou retirez export.passingScore."
 	},
+	"missingLesson": {
+		"absent": {
+			"message": "course.yaml mentionne {listed}, mais le dossier du cours ne contient aucun fichier de ce nom",
+			"hint": "Ajoutez le fichier, ou retirez-le des leçons dans course.yaml."
+		},
+		"name": {
+			"message": "course.yaml mentionne {listed}, mais le fichier est {found}",
+			"hint": "Remplacez l’entrée dans course.yaml par {found}."
+		},
+		"accents": {
+			"message": "course.yaml mentionne {listed}, et le fichier {found} semble identique, mais ses accents sont enregistrés autrement",
+			"hint": "Renommez le fichier sans accents, et utilisez le même nom dans course.yaml."
+		},
+		"folder": {
+			"message": "course.yaml mentionne {listed}, mais le fichier est {found}",
+			"hint": "Les leçons doivent se trouver à côté de course.yaml. Déplacez-y le fichier, et inscrivez {name} dans la liste."
+		},
+		"extension": {
+			"message": "course.yaml mentionne {listed}, mais le fichier est {found}",
+			"hint": "Le nom d’une leçon doit se terminer par .prax, en minuscules. Renommez le fichier en {name}, gardez-le à côté de course.yaml, et inscrivez {name} dans la liste."
+		},
+		"link": {
+			"message": "course.yaml mentionne {listed}, mais c’est un lien symbolique",
+			"hint": "Remplacez le lien par le fichier de la leçon."
+		}
+	},
+	"exportWarnings": {
+		"assetMissing": "Le cours utilise {path}, mais aucun fichier du dossier assets n’a exactement ce chemin",
+		"assetMissingAtLine": "Le contenu qui commence à la ligne {line, number, ::group-off} utilise {path}, mais aucun fichier du dossier assets n’a exactement ce chemin",
+		"assetHint": "Ajoutez le fichier au dossier assets, ou corrigez son chemin dans la leçon, comme dans assets/guide.pdf. Les majuscules et les accents doivent correspondre.",
+		"recordingsOutdated": "{count, plural, one {# enregistrement ne correspond peut-être plus à son texte, et l’exportation l’utilise quand même} other {# enregistrements ne correspondent peut-être plus à leur texte, et l’exportation les utilise quand même}}",
+		"recordingsHint": "Exécutez praxity narration status sur le cours pour en voir la liste. Faites de nouveaux enregistrements, ou conservez les anciens avec praxity narration accept."
+	},
 	"sessionRefusals": {
 		"root": "La racine du projet doit être un dossier",
 		"lessonPath": "Le chemin de la leçon n’est pas autorisé",

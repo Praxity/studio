@@ -148,7 +148,6 @@ it.each([false, true])("admits captured deck=%s scope and resources", async (dec
 		pageIndex: 0,
 		pageIds: ["page-0", "page-1"],
 		sourceRevisions: undefined,
-		allLessonPages: deck,
 	};
 	expect(server.canvasPageScope(plain.pathname)).toStrictEqual(capturedScope);
 	const first = new URL(`/canvas${plain.pathname}`, plain.origin);
@@ -265,7 +264,7 @@ it("admits compilation once, refuses absent and non-HTML launches, and retains o
 				redirect: "manual",
 			})
 		).status,
-	).toBe(500);
+	).toBe(422);
 	expect((await fetch(previous)).status).toBe(200);
 	await server.close();
 	await expect(fetch(previous)).rejects.toThrow();

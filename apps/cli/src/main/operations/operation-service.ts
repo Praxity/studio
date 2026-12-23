@@ -1,5 +1,4 @@
 import { createHash, randomUUID } from "node:crypto";
-import type { DraftSeed, Resolution } from "@praxity/editor-core/session";
 import type {
 	OperationFileBase,
 	OperationRefusal,
@@ -9,21 +8,14 @@ import type {
 	OperationTarget,
 } from "@praxity/grammar/src/operations/contract.ts";
 import { type AppliedOperation, applyOperation } from "@praxity/operations";
-import { draftRange } from "@praxity/operations/src/ranges.ts";
-import type { PreviewNodeRender } from "@praxity/shared-blocks/course-preview-protocol";
 import { z } from "zod";
-import type { CanvasPageScope } from "../../shared/editor-session";
 import {
-	draftSchema,
-	draftSeedSchema,
 	insertionRefSchema,
 	nodeRefSchema,
-	parseEditorInput,
 	sourceRevisionSchema,
 } from "../../shared/editor-session";
 import { studioLessonFilenameSchema } from "../../shared/ipc-schemas";
 import type { ProjectWriteResult } from "../../shared/project-write-errors";
-import { resolveDesignSettings } from "../../shared/settings-inheritance";
 import { readCourseManifestData } from "../course-manifest-io";
 import {
 	CourseIdentitySession,
@@ -36,18 +28,16 @@ import {
 	type ResolvedCourseIdentity,
 	readCourseIdentity,
 	resolveCourseIdentity,
-	resolveReadIdentityId,
 	resolveReadOperation,
 } from "../identity-store";
 import { readLessonSource } from "../lesson-source";
 import { acknowledgeProjectWrite, withProjectFileTransaction } from "../project-file-transactions";
 
-import { admitCanvasText, canvasTextSnapshotFields } from "./canvas-text-bindings";
+import { admitCanvasText } from "./canvas-text-bindings";
 
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 const lessonPath = studioLessonFilenameSchema;
 const revision = sourceRevisionSchema;
-const id = z.string().uuid();
 const nodeRef = nodeRefSchema;
 const insertionRef = insertionRefSchema;
 const canvasTextRequestSchema = z
@@ -105,31 +95,15 @@ const requestSchema = z
 			context.addIssue({ code: z.ZodIssueCode.custom, message: "invalid-args" });
 		}
 	});
-const historySchema = z
-	.object({
-		transactionId: z.string().min(1),
-		historyId: id,
-		direction: z.enum(["undo", "redo"]),
-	})
-	.strict();
 
 export type OperationServiceResult =
 	| (OperationResult & {
-			historyId: string;
 			writeResult: ProjectWriteResult;
-			seq: number;
 			correspondence: NonNullable<ResolvedCourseIdentity["correspondence"]>;
-			render?: PreviewNodeRender;
-			fields?: Awaited<ReturnType<OperationService["canvasTextSnapshot"]>>["fields"];
 	  })
 	| (OperationRefusal & { retirements?: IdentityRetiredLocation[] });
 interface OperationOptions {
 	expectedRevision?: OperationFileBase;
-	canvas?: { scope?: CanvasPageScope };
-}
-interface HistoryEntry {
-	operation: AppliedOperation;
-	direction: "undo" | "redo";
 }
 const refusal = (
 	transactionId: string,
@@ -152,111 +126,25 @@ export const operationTransactionId = (input: unknown) =>
 		: "";
 
 export class OperationService {
-	private seq = 0;
 	private readonly canvasIdentitySession: CourseIdentitySession;
-	private readonly history = new Map<string, HistoryEntry>();
 	private readonly committed = new Set<string>();
 	constructor(
 		private readonly root: string,
 		private readonly identitySession?: CourseIdentitySession,
-		private readonly renderCommit?: (
-			result: OperationResult & { seq: number },
-			identity: ResolvedCourseIdentity,
-		) => Promise<PreviewNodeRender | undefined>,
-		private readonly observe?: (stage: "snapshot" | "plan" | "commit", ms: number) => void,
 	) {
 		this.canvasIdentitySession = identitySession ?? new CourseIdentitySession(root);
 	}
 
-	admitOutsideChange(): number {
-		return ++this.seq;
-	}
-
-	sequence(): number {
-		return this.seq;
-	}
-
-	async canvasTextSnapshot(scope?: CanvasPageScope) {
-		return withProjectFileTransaction(
-			this.root,
-			async (root) => {
-				const current = await this.snapshot(root, true, this.canvasIdentitySession);
-				const fields = canvasTextSnapshotFields(current, scope);
-				const manifest = await readCourseManifestData(root);
-				const resolvedFile = scope
-					? current.identity.sourceMappings.find(
-							(mapping) =>
-								mapping.path.length === 0 &&
-								mapping.id === resolveReadIdentityId(current, scope.lessonId),
-						)?.file
-					: undefined;
-				const file = resolvedFile ?? scope?.file;
-				const locale = resolveDesignSettings(
-					null,
-					manifest.manifest,
-					(file && current.lessons.get(file)?.frontmatter) || {},
-				).locale;
-				const problem = scope && file ? identitySourceError(current, [file]) : undefined;
-				const error =
-					problem &&
-					current.lessons
-						.get(problem.file)
-						?.errors.find(
-							(error) =>
-								error.line === problem.line &&
-								(error.level === "error" || error.level === "critical"),
-						);
-				const practice =
-					error?.messageRef.key === "grammar.v4.private-choice-practice-only" ||
-					error?.messageRef.key === "grammar.v4.practice-no-tracking";
-				const sourceError =
-					problem && !practice
-						? {
-								file: problem.file,
-								line: problem.line,
-								column: error?.column ?? 1,
-								code:
-									error?.messageRef.key === "grammar.v4.detached-option-feedback"
-										? ("detached-feedback" as const)
-										: ("source-error" as const),
-							}
-						: undefined;
-				const lessonMissing = Boolean(
-					scope?.file &&
-						(!manifest.orderedLessons.includes(scope.file) ||
-							!manifest.lessonFilesOnDisk.includes(scope.file) ||
-							(resolvedFile && scope.file !== resolvedFile)),
-				);
-				return {
-					locale,
-					sourceError,
-					lessonMissing,
-					schema: 1 as const,
-					seq: this.seq,
-					sourceRevisions: Object.fromEntries(
-						[...current.lessons]
-							.map(([file, lesson]) => [file, digest(lesson.tree.stream.source)])
-							.concat([["course.yaml", digest(JSON.stringify(manifest.manifest))]]),
-					),
-					fields: sourceError || lessonMissing ? [] : fields,
-				};
-			},
-			"read",
-			false,
-		);
-	}
-
-	async canvasTextApply(input: unknown, scope?: CanvasPageScope): Promise<OperationServiceResult> {
+	async canvasTextApply(input: unknown): Promise<OperationServiceResult> {
 		const parsed = canvasTextRequestSchema.safeParse(input);
 		if (!parsed.success) return refusal(operationTransactionId(input), "invalid-args");
 		const request = parsed.data;
 		return this.write(request.transactionId, async (root) => {
 			const current = await this.snapshot(root, true, this.canvasIdentitySession);
-			const admitted = admitCanvasText(current, request, scope);
+			const admitted = admitCanvasText(current, request);
 			if ("ok" in admitted) return admitted;
 			return this.apply(admitted, {
 				expectedRevision: { path: request.file, baseRevision: request.baseRevision },
-				canvas: { scope },
 			});
 		});
 	}
@@ -277,63 +165,6 @@ export class OperationService {
 			},
 			"read",
 			false,
-		);
-	}
-
-	async draftResolve(input: unknown): Promise<Resolution> {
-		const { draft } = parseEditorInput(
-			z.object({ draft: z.union([draftSchema, draftSeedSchema]) }).strict(),
-			input,
-		);
-		return withProjectFileTransaction(
-			this.root,
-			async (root) => {
-				const current = await this.snapshot(root, true);
-				const lesson = current.lessons.get(draft.file);
-				if (!lesson) return { kind: "removed" };
-				const source = lesson.tree.stream.source;
-				if (draft.scope === "file") {
-					const seed: DraftSeed = {
-						file: draft.file,
-						target: draft.target,
-						scope: "file",
-						baseRevision: digest(source),
-						expectedText: source,
-						editableText: source,
-					};
-					return { kind: draft.expectedText === source ? "unchanged" : "changed", seed };
-				}
-				if (draft.target.kind !== "node")
-					return { kind: "refused", message: { key: "op.not-allowed", params: {} } };
-				const found = findNode(current, draft.file, draft.target);
-				if (found.code === "orphaned") return { kind: "removed" };
-				if (!found.node)
-					return { kind: "refused", message: { key: `op.${found.code}`, params: {} } };
-				const mapping = found.node;
-				let node = lesson.tree.root;
-				for (const index of mapping.path) {
-					const child = node.children[index];
-					if (!child) return { kind: "refused", message: { key: "op.not-allowed", params: {} } };
-					node = child;
-				}
-				const range = draftRange(node);
-				const expectedText = source.slice(mapping.span.start, mapping.span.end);
-				const seed: DraftSeed = {
-					file: draft.file,
-					target: {
-						kind: "node",
-						nodeId: current.readView?.runtimeIds.includes(mapping.id) ? null : mapping.id,
-						path: mapping.path,
-						fingerprint: mapping.fingerprint,
-					},
-					baseRevision: digest(source),
-					expectedText,
-					editableText: source.slice(range.start, range.end),
-					...(draft.scope ? { scope: draft.scope } : {}),
-				};
-				return { kind: draft.expectedText === expectedText ? "unchanged" : "changed", seed };
-			},
-			"read",
 		);
 	}
 
@@ -368,83 +199,21 @@ export class OperationService {
 		return this.write(parsed.data.transactionId, async (root) => {
 			if (this.committed.has(parsed.data.transactionId))
 				return refusal(parsed.data.transactionId, "not-allowed");
-			let measuredAt = performance.now();
 			const current = await this.snapshot(root);
 			const sourceError = identitySourceError(
 				current,
 				parsed.data.targets.map((target) => target.file),
 			);
 			if (sourceError) throw sourceError;
-			this.observe?.("snapshot", performance.now() - measuredAt);
-			measuredAt = performance.now();
 			const planned = this.plan(parsed.data, current, options.expectedRevision);
-			this.observe?.("plan", performance.now() - measuredAt);
 			if (!planned.ok) return projectWriteRefusal(current, planned);
-			measuredAt = performance.now();
 			const writeResult = await this.commit(root, current, planned);
-			this.observe?.("commit", performance.now() - measuredAt);
 			if (!writeResult) return refusal(parsed.data.transactionId, "conflict");
-			const historyId = randomUUID();
-			this.history.set(historyId, { operation: planned, direction: "undo" });
 			this.committed.add(parsed.data.transactionId);
-			const result = { ...publicResult(planned), seq: ++this.seq };
-			const render = await this.renderCommit?.(result, writeResult.identity);
 			return {
-				...result,
+				...publicResult(planned),
 				correspondence: writeResult.identity.correspondence ?? [],
-				historyId,
 				writeResult: writeResult.writeResult,
-				...(render ? { render } : {}),
-				...(options.canvas
-					? { fields: canvasTextSnapshotFields(writeResult.identity, options.canvas.scope) }
-					: {}),
-			};
-		});
-	}
-
-	async historyApply(input: unknown): Promise<OperationServiceResult> {
-		const parsed = historySchema.safeParse(input);
-		if (!parsed.success) return refusal(operationTransactionId(input), "invalid-args");
-		return this.write(parsed.data.transactionId, async (root) => {
-			const { transactionId, historyId, direction } = parsed.data;
-			const entry = this.history.get(historyId);
-			if (!entry || entry.direction !== direction || this.committed.has(transactionId))
-				return refusal(transactionId, "not-allowed");
-			const current = await this.snapshot(root);
-			const files = sourceFiles(current);
-			const planned = applyOperation(
-				files,
-				{
-					transactionId,
-					operation: "applyInverse",
-					targets: [],
-					files: files.map((file) => ({ path: file.path, baseRevision: digest(file.source) })),
-					args: { operation: entry.operation },
-				},
-				{
-					identity: current.identity,
-					activeHistoryIds: current.activeHistoryIds,
-					readerRoles: true,
-					allocateId: randomUUID,
-					digest,
-				},
-			);
-			if (!planned.ok) return projectWriteRefusal(current, planned);
-			const writeResult = await this.commit(root, current, planned, entry.operation);
-			if (!writeResult) return refusal(transactionId, "conflict");
-			this.history.set(historyId, {
-				operation: planned,
-				direction: direction === "undo" ? "redo" : "undo",
-			});
-			this.committed.add(transactionId);
-			const result = { ...publicResult(planned), seq: ++this.seq };
-			const render = await this.renderCommit?.(result, writeResult.identity);
-			return {
-				...result,
-				correspondence: writeResult.identity.correspondence ?? [],
-				historyId,
-				writeResult: writeResult.writeResult,
-				...(render ? { render } : {}),
 			};
 		});
 	}
@@ -597,7 +366,6 @@ export class OperationService {
 		root: string,
 		current: ResolvedCourseIdentity,
 		planned: AppliedOperation,
-		inverseOf?: AppliedOperation,
 	): Promise<{ identity: ResolvedCourseIdentity; writeResult: ProjectWriteResult } | null> {
 		try {
 			const resolved = await resolveCourseIdentity(root, {
@@ -607,15 +375,6 @@ export class OperationService {
 				identitySession: this.identitySession,
 				sources: Object.fromEntries(planned.history.after.map((file) => [file.path, file.source])),
 				operations: planned.evidence,
-				...(inverseOf
-					? {
-							restore: {
-								identity: inverseOf.history.identity,
-								written: inverseOf.identity,
-								mapping: inverseOf.inverse.mapping,
-							},
-						}
-					: {}),
 			});
 			const durable = await persistCourseIdentity(root, resolved);
 			if (!durable.writeResult)

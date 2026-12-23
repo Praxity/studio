@@ -11,8 +11,9 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Draft } from "@praxity/editor-core/session";
 import { afterEach, beforeAll, expect, it } from "vitest";
+import type { Draft } from "../../shared/editor-session";
+import { writeStoredDrafts } from "../../test-utils/draft-fixture";
 import { runPraxityCli } from "../cli";
 import { LocalEditorStore } from "../operations/local-editor-store";
 import type { StudioServer } from "../studio/server";
@@ -37,7 +38,7 @@ async function fixture() {
 	await mkdir(project);
 	await writeFile(join(project, "course.yaml"), "title: Course\nlessons: [lesson.prax]\n");
 	await writeFile(join(project, "lesson.prax"), original);
-	const store = new LocalEditorStore(project);
+	const storedDrafts = async () => (await new LocalEditorStore(project).draftInventory()).drafts;
 	const draft: Draft = {
 		id: "retained-draft",
 		file: "lesson.prax",
@@ -56,15 +57,12 @@ async function fixture() {
 		validatedGeneration: 1,
 		persistedGeneration: 1,
 	};
-	return { root, project, store, draft };
+	return { root, project, storedDrafts, draft };
 }
 
 it("lists and exports every retained draft as exact plain text without changing saved records", async () => {
-	const { root, project, store, draft } = await fixture();
-	expect((await store.draftPut({ draft })).ok).toBe(true);
-	expect((await store.draftPut({ draft: { ...draft, id: "empty-draft", text: "" } })).ok).toBe(
-		true,
-	);
+	const { root, project, storedDrafts, draft } = await fixture();
+	await writeStoredDrafts(project, [draft, { ...draft, id: "empty-draft", text: "" }]);
 	const buckets = join(project, ".praxity/local/drafts");
 	const files = await readdir(buckets);
 	const before = await Promise.all(files.map((name) => readFile(join(buckets, name))));
@@ -82,12 +80,12 @@ it("lists and exports every retained draft as exact plain text without changing 
 	expect(await readFile(join(output, "draft-1.txt"))).toEqual(Buffer.from(text));
 	expect(await readFile(join(output, "draft-2.txt"))).toEqual(Buffer.alloc(0));
 	expect(await Promise.all(files.map((name) => readFile(join(buckets, name))))).toEqual(before);
-	expect(await store.draftList()).toHaveLength(2);
+	expect(await storedDrafts()).toHaveLength(2);
 });
 
 it("refuses existing export destinations without replacing files or removing drafts", async () => {
-	const { root, project, store, draft } = await fixture();
-	await store.draftPut({ draft });
+	const { root, project, storedDrafts, draft } = await fixture();
+	await writeStoredDrafts(project, [draft]);
 	const output = join(root, "recovered");
 	await mkdir(output);
 	await writeFile(join(output, "draft-1.txt"), "Author file");
@@ -95,12 +93,12 @@ it("refuses existing export destinations without replacing files or removing dra
 	expect(result.exitCode).toBe(1);
 	expect(await readFile(join(output, "draft-1.txt"), "utf8")).toBe("Author file");
 	expect(await readFile(join(project, "lesson.prax"), "utf8")).toBe(original);
-	expect(await store.draftList()).toEqual([draft]);
+	expect(await storedDrafts()).toEqual([draft]);
 });
 
 it.each([false, true])("refuses an existing export folder, unrelated file=%s", async (withFile) => {
-	const { root, project, store, draft } = await fixture();
-	await store.draftPut({ draft });
+	const { root, project, draft } = await fixture();
+	await writeStoredDrafts(project, [draft]);
 	const output = join(root, "existing");
 	await mkdir(output);
 	if (withFile) await writeFile(join(output, "notes.txt"), "Author notes");
@@ -110,8 +108,8 @@ it.each([false, true])("refuses an existing export folder, unrelated file=%s", a
 });
 
 it("recovery skips foreign and malformed files, exports valid drafts and preserves local bytes", async () => {
-	const { root, project, store, draft } = await fixture();
-	await store.draftPut({ draft });
+	const { root, project, draft } = await fixture();
+	await writeStoredDrafts(project, [draft]);
 	const directory = join(project, ".praxity/local/drafts");
 	const [bucket] = await readdir(directory);
 	const copy = bucket.replace(".json", " 2.json");
@@ -170,8 +168,8 @@ it("refuses aliased draft storage before creating any exported files", async () 
 });
 
 it("exports competing valid legacy buckets without discarding either author's text", async () => {
-	const { root, project, store, draft } = await fixture();
-	await store.draftPut({ draft });
+	const { root, project, draft } = await fixture();
+	await writeStoredDrafts(project, [draft]);
 	const lessonId = "00000000-0000-4000-8000-000000000099";
 	await writeFile(
 		join(project, `.praxity/local/drafts/${lessonId}.json`),
@@ -187,14 +185,13 @@ it("exports competing valid legacy buckets without discarding either author's te
 	expect(result.exitCode, result.stderr).toBe(0);
 	expect(await readFile(join(output, "draft-1.txt"), "utf8")).toBe("Competing unsaved text");
 	expect(await readFile(join(output, "draft-2.txt"), "utf8")).toBe(text);
-	await expect(store.draftList()).rejects.toThrow("Duplicate draft lesson file");
 });
 
 it.each([".praxity", ".praxity-write-retained"])(
 	"refuses export into protected %s storage",
 	async (name) => {
-		const { project, store, draft } = await fixture();
-		await store.draftPut({ draft });
+		const { project, storedDrafts, draft } = await fixture();
+		await writeStoredDrafts(project, [draft]);
 		await mkdir(join(project, name), { recursive: true });
 		const result = await runPraxityCli(
 			["recovery", "export-drafts", project, join(project, name, "output")],
@@ -202,7 +199,7 @@ it.each([".praxity", ".praxity-write-retained"])(
 		);
 		expect(result.exitCode).toBe(1);
 		expect(await readdir(join(project, name))).not.toContain("output");
-		expect(await store.draftList()).toEqual([draft]);
+		expect(await storedDrafts()).toEqual([draft]);
 	},
 );
 
@@ -227,8 +224,8 @@ it("lists recovery metadata with uppercase spelling when no drafts exist", async
 it.skipIf(process.platform !== "win32")(
 	"refuses case-aliased existing drafts without exporting their bytes",
 	async () => {
-		const { root, project, store, draft } = await fixture();
-		await store.draftPut({ draft });
+		const { root, project, draft } = await fixture();
+		await writeStoredDrafts(project, [draft]);
 		await rename(join(project, ".praxity"), join(project, ".PRAXITY"));
 		const result = await runPraxityCli(
 			["recovery", "export-drafts", project, join(root, "output")],
@@ -241,8 +238,8 @@ it.skipIf(process.platform !== "win32")(
 );
 
 it("refuses an export destination whose parent aliases project metadata", async () => {
-	const { root, project, store, draft } = await fixture();
-	await store.draftPut({ draft });
+	const { root, project, storedDrafts, draft } = await fixture();
+	await writeStoredDrafts(project, [draft]);
 	await symlink(join(project, ".praxity"), join(root, "alias"), "junction");
 	const result = await runPraxityCli(
 		["recovery", "export-drafts", project, join(root, "alias/output")],
@@ -250,12 +247,12 @@ it("refuses an export destination whose parent aliases project metadata", async 
 	);
 	expect(result.exitCode).toBe(1);
 	expect(await readdir(join(project, ".praxity"))).not.toContain("output");
-	expect(await store.draftList()).toEqual([draft]);
+	expect(await storedDrafts()).toEqual([draft]);
 });
 
 it.each(["en", "fr"] as const)("Studio reports a recoverable draft count in %s", async (locale) => {
-	const { root, project, store, draft } = await fixture();
-	await store.draftPut({ draft });
+	const { project, storedDrafts, draft } = await fixture();
+	await writeStoredDrafts(project, [draft]);
 
 	const result = await runPraxityCli(["studio", project, "--no-open", "--lang", locale], {
 		...runtime,
@@ -267,5 +264,5 @@ it.each(["en", "fr"] as const)("Studio reports a recoverable draft count in %s",
 	expect(result.stderr).toContain("praxity recovery export-drafts");
 	expect(result.stderr).not.toContain(text);
 	expect(await readFile(join(project, "lesson.prax"), "utf8")).toBe(original);
-	expect(await store.draftList()).toEqual([draft]);
+	expect(await storedDrafts()).toEqual([draft]);
 });

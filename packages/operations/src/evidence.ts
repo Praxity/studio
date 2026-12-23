@@ -36,7 +36,6 @@ export function bindAllocatedEvidence(
 				files: first.files,
 				mapping: [],
 				placements: [],
-				...(first.inverse ? { inverse: true } : {}),
 			};
 			result.push(operation);
 		}

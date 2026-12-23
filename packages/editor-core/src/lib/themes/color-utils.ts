@@ -1,9 +1,3 @@
-export function isValidHex(value: string): boolean {
-	if (!value.startsWith("#")) return false;
-	const cleaned = value.slice(1);
-	return /^[0-9a-fA-F]{3,4}$|^[0-9a-fA-F]{6}$|^[0-9a-fA-F]{8}$/.test(cleaned);
-}
-
 export function normalizeHex(hex: string): string | null {
 	const value = hex.trim();
 	const short = /^#([0-9a-fA-F]{3})$/.exec(value);

@@ -3,10 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { IdentityNode } from "@praxity/content-identity";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { saveLessonFixture } from "../../test-utils/identity-fixture";
 import { projectDiskSnapshot } from "../../test-utils/interrupted-project-write";
 import { runPraxityCli } from "../cli";
 import { loadIdentityStore, resolveCourseIdentity } from "../identity-store";
-import { writeLessonSource } from "../lesson-source";
+
 import { createStudioProjectSession } from "../studio/project-session";
 
 const runtime = { appVersion: "test", exportAssetsDir: "unused" };
@@ -206,12 +207,7 @@ describe.each(["en", "fr"])("identity routing in %s", (locale) => {
 				await writeFile(join(root, "first.prax"), `${original}\nRepeated.\n`);
 				if (savedPending) {
 					const studio = await createStudioProjectSession(root);
-					await writeLessonSource(
-						root,
-						"first.prax",
-						`${original}\nRepeated.\n`,
-						`${original}\nRepeated.\n`,
-					);
+					await saveLessonFixture(root, "first.prax", `${original}\nRepeated.\n`);
 					await studio.close();
 					const pending = await loadIdentityStore(root);
 					expect(
@@ -252,12 +248,7 @@ describe.each(["en", "fr"])("identity routing in %s", (locale) => {
 			await writeFile(join(root, "first.prax"), `${original}\nRepeated.\n`);
 			if (savedPending) {
 				const session = await createStudioProjectSession(root);
-				await writeLessonSource(
-					root,
-					"first.prax",
-					`${original}\nRepeated.\n`,
-					`${original}\nRepeated.\n`,
-				);
+				await saveLessonFixture(root, "first.prax", `${original}\nRepeated.\n`);
 				await session.close();
 			}
 			before = await identityBytes(root);
@@ -294,12 +285,7 @@ describe.each(["en", "fr"])("identity routing in %s", (locale) => {
 			rewrittenId = rewritten[0];
 			await writeFile(join(root, "first.prax"), `${original}\nRepeated.\n`);
 			const session = await createStudioProjectSession(root);
-			await writeLessonSource(
-				root,
-				"first.prax",
-				`${original}\nRepeated.\n`,
-				`${original}\nRepeated.\n`,
-			);
+			await saveLessonFixture(root, "first.prax", `${original}\nRepeated.\n`);
 			await session.close();
 			provisionalIds = (await loadIdentityStore(root)).snapshots
 				.flatMap((s) => Object.keys(s.nodes))
