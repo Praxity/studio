@@ -115,7 +115,7 @@ const HOST_GZIP_BUDGETS: Record<ViewerHostName, number> = {
 	scorm2004: 18176,
 };
 
-const LOGIC_INITIAL_RAW_CEILING = 30_976;
+const LOGIC_INITIAL_RAW_CEILING = 32_768;
 const NAV_INITIAL_GZIP_CEILING = 13.25 * 1024;
 
 afterEach(async () => {

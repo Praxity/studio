@@ -163,3 +163,34 @@ export function activityBugsFixture(locale: "en" | "fr"): CourseExportInput {
 		],
 	};
 }
+
+export function wideAnswersFixture(): CourseExportInput {
+	const course = activityBugsFixture("en");
+	const [page] = course.content;
+	const responses = {
+		categorize: {
+			type: "categorize",
+			categories: ["Helpful", "Unhelpful", "Unsure", "Neither"].map((name) => ({
+				id: `category-${name}`,
+				name,
+				items: [`${name} statement`],
+				itemIds: [`item-${name}`],
+			})),
+		},
+		matrix: {
+			type: "matrix",
+			scalePoints: ["Never", "Rarely", "Sometimes", "Often", "Always"].map((label, index) => ({
+				id: `scale-${label}`,
+				value: index + 1,
+				label,
+			})),
+			statements: [{ id: "listen", text: "Listen carefully", correctValues: [5] }],
+		},
+	};
+	const blocks = page.blocks.flatMap((block) =>
+		block.id === "categorize" || block.id === "matrix"
+			? [{ ...block, data: { ...block.data, response: responses[block.id] } }]
+			: [],
+	);
+	return { ...course, id: "wide-answers", content: [{ ...page, blocks }] };
+}

@@ -303,7 +303,8 @@ pages in manifest lesson order, including reserved utility filenames. Hidden pag
 and pages in unlisted lessons have `slug: null` because course export omits them.
 `identitySlug` retains the identity store's allocated page slug, which survives
 heading edits and changes only through an explicit identity slug rename. It is
-separate from the export filename. This field is an additive schema-1 extension;
+separate from the export filename. Two pages can share one `identitySlug` after a
+Git merge, or when a page is added again after its first version was discarded. This field is an additive schema-1 extension;
 consumers should tolerate added fields. Page selectors match current titles,
 export slugs, page numbers and identity slugs together, with no precedence.
 If these identify different pages, selection refuses without writes.
@@ -1020,9 +1021,11 @@ block starts in its lesson file, or `null` when it cannot be located. Nested blo
 appear inside their container's `data`. Narration from `narration.yaml` is merged
 into the page and block `data` it belongs to. `sha256` hashes the lesson source.
 Dialogue blocks have `type: "dialogue"` and resolved turns in `data.turns`, including `side` when set.
-`warnings` lists dialogue speaker resolution notices as `{ "blockId", "message" }`, and
-lesson titles and block settings that need attention as
-`{ "code", "severity", "file", "message", "hint" }`.
+`warnings` lists dialogue speaker resolution notices as `{ "blockId", "message" }`.
+Lesson titles, block settings and rules that need attention have `code`, `severity`, `file`,
+`message` and `hint`. For rules, `unknown-logic-name`
+means a rule names a block that isn't published or a jump finds no other page to open.
+`logic-block-other-page` means a condition reads a block on another page.
 
 Schema `praxity-inspect/0` is experimental. Block `data` mirrors the parsed grammar
 ([block reference](reference/blocks.json)) and may change between Studio versions.

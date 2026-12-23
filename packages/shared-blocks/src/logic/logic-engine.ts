@@ -43,6 +43,8 @@ interface RequiredEffect {
 	indicator: HTMLElement | null;
 }
 
+const COUNTED_KEY_LENGTH = 12;
+
 export class LogicEngine {
 	private logicBlocks: LogicBlockConfig[] = [];
 	private jumpTarget: string | null = null;
@@ -51,6 +53,7 @@ export class LogicEngine {
 	private requiredEffects = new Map<HTMLElement, RequiredEffect>();
 	private completionBlocked = false;
 	private completionReasons: string[] = [];
+	private returning: boolean;
 
 	constructor(
 		private variableStore: VariableStore,
@@ -63,6 +66,7 @@ export class LogicEngine {
 			: selfCheckConsumers(),
 		private dependencyRules: DependencyRule[] = [],
 	) {
+		this.returning = !!learnerTracker?.getMetric("visitCount", "page");
 		this.visibleBlockIds = this.getInitialVisibleBlockIds();
 		this.provider = provider ?? this.createDomDataProvider();
 	}
@@ -72,20 +76,26 @@ export class LogicEngine {
 	}
 
 	evaluate(
-		origin: "initial" | "restore" | "interaction" = "initial",
+		origin: "initial" | "restore" | "interaction" | "retry" = "initial",
 		current: () => boolean = () => true,
 		interactionBlocks?: ReadonlySet<string>,
 	): void {
 		if (!current()) return;
-		this.jumpTarget = null;
-		this.visibleBlockIds = this.getInitialVisibleBlockIds();
-		for (const effect of this.requiredEffects.values()) effect.active = false;
-		this.completionBlocked = false;
-		this.completionReasons = [];
+		const retry = origin === "retry";
+		if (!retry) {
+			this.jumpTarget = null;
+			this.visibleBlockIds = this.getInitialVisibleBlockIds();
+			for (const effect of this.requiredEffects.values()) effect.active = false;
+			this.completionBlocked = false;
+			this.completionReasons = [];
+		}
 		const inputs =
 			interactionBlocks &&
 			new Set([...interactionBlocks].map((id) => resolveBlockRef(this.pageBlocks, id)));
 		const rules = [...this.logicBlocks, ...this.dependencyRules];
+		const { counted } = this.variableStore;
+		const assigned = new Set<string>();
+		let changed = false;
 
 		for (const logic of this.logicBlocks) {
 			if (!current()) return;
@@ -101,28 +111,52 @@ export class LogicEngine {
 					this.completionBlocked = true;
 				continue;
 			}
-			if (evaluateConditions(logic.conditions, this.provider)) {
-				const restoring =
-					origin === "restore" ||
-					(dependencies.some((activity) => activity?.origin === "restore") &&
-						(origin !== "interaction" ||
-							(inputs &&
-								!selfCheckDependencies(this.pageBlocks, rules, logic, inputs).some((id) =>
-									inputs.has(id),
-								))));
-				this.executeActions(
-					restoring
-						? logic.actions.filter((action) =>
+			const key = logic.blockId.slice(-COUNTED_KEY_LENGTH);
+			const mark = (value: 0 | 1) => {
+				changed ||= counted[key] !== value;
+				counted[key] = value;
+			};
+			const countable =
+				logic.actions.some((action) => isCompoundOperation(action.value)) &&
+				logic.conditions.rules.every(
+					({ source }) =>
+						!findBlockElement(
+							resolveBlockRef(this.pageBlocks, source.replace("block:", "")),
+						)?.closest("[data-island]:not([data-hydrated])"),
+				);
+			if (!evaluateConditions(logic.conditions, this.provider)) {
+				if (countable) mark(0);
+				continue;
+			}
+			if (retry) continue;
+			const restoring =
+				origin === "restore" ||
+				(dependencies.some((activity) => activity?.origin === "restore") &&
+					(origin !== "interaction" ||
+						(inputs &&
+							!selfCheckDependencies(this.pageBlocks, rules, logic, inputs).some((id) =>
+								inputs.has(id),
+							))));
+			if (countable && this.returning && counted[key] === undefined) mark(1);
+			const count = countable && (!restoring || !dependencies.length) && !counted[key];
+			if (count) mark(1);
+			this.executeActions(
+				restoring
+					? logic.actions.filter(
+							(action) =>
+								isCompoundOperation(action.value) ||
 								["show", "hide", "require", "disableCompletion"].includes(
 									normalizeAction(action)?.type ?? "",
 								),
-							)
-						: logic.actions,
-					current,
-				);
-			}
+						)
+					: logic.actions,
+				current,
+				count,
+				assigned,
+			);
 		}
-		if (current()) this.restoreInactiveDomEffects();
+		if (changed && current()) this.variableStore.persist();
+		if (!retry && current()) this.restoreInactiveDomEffects();
 	}
 
 	refreshVisibility(current: () => boolean = () => true): void {
@@ -186,7 +220,12 @@ export class LogicEngine {
 		};
 	}
 
-	private executeActions(actions: LogicAction[], current: () => boolean): void {
+	private executeActions(
+		actions: LogicAction[],
+		current: () => boolean,
+		count: boolean,
+		assigned: Set<string>,
+	): void {
 		for (const rawAction of actions) {
 			if (!current()) return;
 			const action = normalizeAction(rawAction);
@@ -210,10 +249,9 @@ export class LogicEngine {
 				case "setVariable":
 					if (action.value !== undefined) {
 						const target = targets[0];
-						if (target) {
-							if (
-								isCompoundOperation(action.value as string | number | boolean | CompoundOperation)
-							) {
+						const compound = isCompoundOperation(action.value);
+						if (target && (!compound || count || assigned.has(target))) {
+							if (compound) {
 								const result = applyCompoundOperation(
 									this.variableStore.get(target),
 									action.value as CompoundOperation,
@@ -221,6 +259,7 @@ export class LogicEngine {
 								);
 								this.variableStore.set(target, result);
 							} else {
+								assigned.add(target);
 								this.variableStore.set(target, action.value as string | number | boolean);
 							}
 						}

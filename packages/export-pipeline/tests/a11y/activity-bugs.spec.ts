@@ -86,9 +86,7 @@ for (const locale of ["en", "fr"])
 		});
 	}
 
-test("tables center 44px answer targets at 590px, and stack below it or with too many columns", async ({
-	page,
-}) => {
+test("tables center 44px answer targets at 590px, and stack below it", async ({ page }) => {
 	await open(page);
 	for (const type of ["categorize", "matrix"]) {
 		const table = page.locator(`.praxity-${type}-table`);
@@ -152,25 +150,42 @@ test("tables center 44px answer targets at 590px, and stack below it or with too
 				: ["Insuffisant", "En développement", "Compétent", "Exemplaire"],
 		);
 		expect(overflow, `long ${type} answers fit their columns`).toBe(0);
-		await table.evaluate(
-			(node, columns) => {
-				const block = node.closest<HTMLElement>(".praxity-block");
-				const row = node.querySelector("thead tr");
-				if (!block || !row) throw new Error("Missing answer table");
-				block.style.width = "590px";
-				while (row.children.length < columns) row.append(document.createElement("th"));
-			},
-			type === "categorize" ? 5 : 6,
-		);
-		await expect(table.locator("thead")).toHaveCSS("position", "absolute");
 		await table.evaluate((node) => {
-			for (const cell of node.querySelectorAll("thead th:empty:not(:first-child)")) cell.remove();
 			node.closest<HTMLElement>(".praxity-block")?.removeAttribute("style");
 		});
 		for (const width of [1440, 390]) {
 			await page.setViewportSize({ width, height: 900 });
 			await table.scrollIntoViewIfNeeded();
 			await capture(page, `${type}-${width}`);
+		}
+	}
+});
+
+test("tables with too many columns for 590px stack there, and stay tables with more room", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto(`${readTestEnv().url}/wide-answers/activity-fixes.html`);
+	for (const [type, columns] of [
+		["categorize", 5],
+		["matrix", 6],
+	] as const) {
+		await expect(
+			page.locator(`[data-island="assessment"][data-block-id="${type}"]`),
+		).toHaveAttribute("data-hydrated", "");
+		const table = page.locator(`.praxity-${type}-table`);
+		await expect(table.locator("thead th")).toHaveCount(columns);
+		for (const [width, position] of [
+			[590, "absolute"],
+			[800, "static"],
+			[590, "absolute"],
+		] as const) {
+			await table.evaluate((node, width) => {
+				const block = node.closest<HTMLElement>(".praxity-block");
+				if (!block) throw new Error("Missing assessment");
+				block.style.width = `${width}px`;
+			}, width);
+			await expect(table.locator("thead")).toHaveCSS("position", position);
 		}
 	}
 });

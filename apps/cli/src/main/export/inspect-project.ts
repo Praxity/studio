@@ -17,7 +17,11 @@ import { readCourseManifestData } from "../course-manifest-io";
 import { parseLessonSource, resolveLessonSources } from "../lesson-source";
 import { readFileWithin } from "../path-security";
 import { withProjectFileTransaction } from "../project-file-transactions";
-import { type AuthorWarning, lessonAuthorWarnings } from "./accessibility-enforcement";
+import {
+	type AuthorWarning,
+	lessonAuthorWarnings,
+	logicWarnings,
+} from "./accessibility-enforcement";
 import { readNarrationSidecar } from "./build-export-input-from-project";
 import { refuseUnsupportedDescriptions } from "./inspection-evidence";
 
@@ -164,6 +168,7 @@ async function inspectProjectSnapshot(
 		});
 	}
 
+	warnings.push(...logicWarnings(orderedLessons, identity.lessons, manifest.locale ?? "en"));
 	return {
 		schema: INSPECT_SCHEMA,
 		studioVersion,
