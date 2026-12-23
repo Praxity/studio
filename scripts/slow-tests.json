@@ -1750,11 +1750,6 @@
 		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 5005 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
 	},
 	{
-		"file": "packages/editor-core/src/session/session.test.ts",
-		"name": "session rules > M1 M2 M3 M4: 10,000 random event sequences close only the innermost layer and preserve typed drafts",
-		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 54032 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."
-	},
-	{
 		"file": "packages/export-pipeline/src/__tests__/build-desktop-mode.test.ts",
 		"name": "buildScormPackage desktop mode > captures the shared SCORM dependency before desktop assets change",
 		"reason": "Linux shared-host baseline at e4a77640a, maxWorkers=2: 2118 ms. Existing test exceeded the budget before this guard; remove when it meets the budget."

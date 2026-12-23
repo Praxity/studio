@@ -1,5 +1,4 @@
 import { findLineEnding, normalizeLineEndings } from "@praxity/grammar/src/line-endings.ts";
-import type { OperationRefusalCode } from "@praxity/grammar/src/operations/contract.ts";
 import type { SourceEdit } from "@praxity/grammar/src/source-edit.ts";
 import type { AnalyzedLessonTree, TreeNode } from "@praxity/grammar/src/v4/tree/index.ts";
 
@@ -30,30 +29,6 @@ export function deletionRange(entry: LocatedNode): { start: number; end: number 
 }
 export function draftRange(node: TreeNode) {
 	return { start: node.span.start, end: node.closer?.start ?? node.span.end };
-}
-
-export function draftText(
-	source: string,
-	expected: { start: number; end: number },
-	editable: { start: number; end: number },
-) {
-	for (const range of [expected, editable]) {
-		if (
-			!range ||
-			!Number.isSafeInteger(range.start) ||
-			!Number.isSafeInteger(range.end) ||
-			range.start < 0 ||
-			range.end < range.start ||
-			range.end > source.length
-		)
-			throw new RangeError("invalid-args" satisfies OperationRefusalCode);
-	}
-	if (editable.start < expected.start || editable.end > expected.end)
-		throw new RangeError("invalid-args" satisfies OperationRefusalCode);
-	return {
-		expectedText: source.slice(expected.start, expected.end),
-		editableText: source.slice(editable.start, editable.end),
-	};
 }
 
 export function minimalEdit(source: string, edit: SourceEdit): SourceEdit | null {

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-	accentDriftIndicator,
 	ensureContrast,
 	findCompliantAccent,
 	oklchToSrgb,
@@ -93,14 +92,5 @@ describe("findCompliantAccent", () => {
 		expect(contrast.passesBody).toBe(true);
 		expect(adjustedOklch.c).toBeLessThan(0.07);
 		expect(adjustedOklch.l).toBeLessThan(0.25);
-		expect(accentDriftIndicator(original, adjusted)).toBeGreaterThan(0.2);
-	});
-});
-
-describe("accentDriftIndicator", () => {
-	it("returns delta-L for identical and adjusted colors", () => {
-		const accent = oklchToSrgb(0.48, 0.16, 220);
-		expect(accentDriftIndicator(accent, accent)).toBe(0);
-		expect(accentDriftIndicator(accent, findCompliantAccent(0, "#3ae3c4"))).toBeGreaterThan(0.2);
 	});
 });

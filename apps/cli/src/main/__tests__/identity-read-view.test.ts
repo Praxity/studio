@@ -227,18 +227,6 @@ it(
 		expect(fresh?.nodeId).toMatch(/^rt-[a-f0-9]{32}$/);
 		expect(fresh?.target.ref).toMatchObject({ nodeId: null });
 		if (!fresh) throw new Error("Missing New");
-		expect(
-			await new OperationService(root).draftResolve({
-				draft: {
-					file: "a.prax",
-					scope: "node",
-					target: fresh.target.ref,
-					baseRevision: digest(inserted),
-					expectedText: fresh.source,
-					editableText: "::: note\nNew\n",
-				},
-			}),
-		).toMatchObject({ kind: "unchanged", seed: { target: { nodeId: null } } });
 		expect(await bytes(root)).toEqual(before);
 		await withProjectFileTransaction(
 			root,
