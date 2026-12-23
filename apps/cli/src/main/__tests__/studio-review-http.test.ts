@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { type IncomingHttpHeaders, METHODS, request } from "node:http";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
@@ -45,7 +45,6 @@ async function running(enabled = true, policy?: ReviewVisibilityPolicy) {
 	const store = await openReviewStore(root, policy);
 	const capability = randomBytes(32).toString("base64url");
 	const server = await startStudioReadOnlyServer({
-		projectDir: root,
 		getEditorOrigin: () => editorOrigin,
 		...(enabled ? { review: { store, capability } } : {}),
 	});
@@ -185,7 +184,6 @@ it.each([
 ])("refuses invalid caller review capability %# before binding", async (capability) => {
 	let started: Awaited<ReturnType<typeof startStudioReadOnlyServer>> | undefined;
 	const startup = startStudioReadOnlyServer({
-		projectDir: admissionFixture.root,
 		getEditorOrigin: () => editorOrigin,
 		review: { store: admissionFixture.store, capability: capability as string },
 	}).then((server) => {
@@ -202,7 +200,6 @@ it.each([
 it("accepts a caller capability longer than 32 bytes", async () => {
 	const capability = randomBytes(48).toString("base64url");
 	const server = await startStudioReadOnlyServer({
-		projectDir: admissionFixture.root,
 		getEditorOrigin: () => editorOrigin,
 		review: { store: admissionFixture.store, capability },
 	});
@@ -895,7 +892,6 @@ it("a fresh listener refuses the previous process capability for the same durabl
 	await first.server.close();
 	const capability = randomBytes(32).toString("base64url");
 	const server = await startStudioReadOnlyServer({
-		projectDir: first.root,
 		getEditorOrigin: () => editorOrigin,
 		review: { store: first.store, capability },
 	});

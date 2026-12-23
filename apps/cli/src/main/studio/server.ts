@@ -189,7 +189,6 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
 		let preview: CoursePreviewService | undefined;
 		await withProjectFileTransaction(projectRoot, assertPlainIdentityStore, "write", false);
 		const readOnly = await startStudioReadOnlyServer({
-			projectDir: projectRoot,
 			preferredPort: explicitPort === undefined || options.review ? port + 1000 : undefined,
 			review: options.review,
 			getEditorOrigin: () => origin,

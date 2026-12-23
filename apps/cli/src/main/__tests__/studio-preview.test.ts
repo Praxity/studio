@@ -89,7 +89,6 @@ describe("isolated Studio previews", () => {
 		servers.push(editor);
 		const token = "a".repeat(43);
 		const readOnly = await startStudioReadOnlyServer({
-			projectDir: files.projectDir,
 			getEditorOrigin: () => editor.origin,
 		});
 		servers.push(readOnly);
@@ -145,9 +144,7 @@ describe("isolated Studio previews", () => {
 				expect((await fetch(`${origin}${route}`)).status, `${origin}${route}`).toBe(404);
 	});
 	it("serves course media with nosniff, a closed asset CSP, CORS and byte ranges", async () => {
-		const files = await fixture();
 		const server = await startStudioReadOnlyServer({
-			projectDir: files.projectDir,
 			getEditorOrigin: () => "http://127.0.0.1:9000",
 		});
 		servers.push(server);
@@ -199,7 +196,6 @@ describe("isolated Studio previews", () => {
 	it("confines course reads to the captured files", async () => {
 		const files = await fixture();
 		const server = await startStudioReadOnlyServer({
-			projectDir: files.projectDir,
 			getEditorOrigin: () => "http://127.0.0.1:9000",
 		});
 		servers.push(server);
@@ -220,9 +216,7 @@ describe("isolated Studio previews", () => {
 	it.each(["normal", "error", "hung"])(
 		"hosts captured files and disposes leases with HTTP close %s",
 		async (mode) => {
-			const files = await fixture();
 			const server = await startStudioReadOnlyServer({
-				projectDir: files.projectDir,
 				getEditorOrigin: () => "http://127.0.0.1:9000",
 			});
 			servers.push(server);
@@ -301,10 +295,8 @@ describe("isolated Studio previews", () => {
 		},
 	);
 	it("gives course files their own policy and grants opaque-origin reads only to captured files", async () => {
-		const files = await fixture();
 		const editorOrigin = "http://127.0.0.1:9000";
 		const server = await startStudioReadOnlyServer({
-			projectDir: files.projectDir,
 			getEditorOrigin: () => editorOrigin,
 		});
 		servers.push(server);

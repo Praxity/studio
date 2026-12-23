@@ -32,7 +32,6 @@ function capabilityMatches(supplied: string, expected: string) {
 }
 
 export async function startStudioReadOnlyServer(options: {
-	projectDir: string;
 	preferredPort?: number;
 	getEditorOrigin: () => string;
 	getCanvasHead?: () => CanvasPreviewDescriptor | undefined;

@@ -71,7 +71,6 @@ export async function retainedSession(
 	} = {},
 ) {
 	const readOnly = await startStudioReadOnlyServer({
-		projectDir,
 		getEditorOrigin: () => options.editorOrigin ?? "http://127.0.0.1:9000",
 	});
 	const temporary = options.exportAssetsDir

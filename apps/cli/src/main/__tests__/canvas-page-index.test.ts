@@ -11,7 +11,6 @@ afterEach(async () => {
 async function fixture() {
 	let head: CanvasPreviewDescriptor | undefined;
 	const server = await startStudioReadOnlyServer({
-		projectDir: process.cwd(),
 		getEditorOrigin: () => "http://127.0.0.1:9000",
 		getCanvasHead: () => head,
 	});

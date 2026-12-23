@@ -100,7 +100,6 @@ it("admits the canvas mode through launch, preserving exact route and origin adm
 
 it.each([false, true])("admits captured deck=%s scope and resources", async (deck) => {
 	const server = await startStudioReadOnlyServer({
-		projectDir: process.cwd(),
 		getEditorOrigin: () => "http://127.0.0.1:9000",
 	});
 	cleanup.push(() => server.close());

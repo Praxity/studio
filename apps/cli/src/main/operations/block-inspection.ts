@@ -12,7 +12,6 @@ import { buildSlugMap } from "@praxity/shared-blocks/viewer/page-slug";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
 import { readCourseManifestData } from "../course-manifest-io";
 import {
-	type CourseIdentitySession,
 	loadIdentityStore,
 	planReadIdentity,
 	type ResolvedCourseIdentity,

@@ -51,7 +51,7 @@ function midBody(url: string, headers?: Record<string, string>): Promise<Incomin
 }
 
 await persistFixtureIdentity(projectDir);
-const server = await startStudioReadOnlyServer({ projectDir, getEditorOrigin: () => "" });
+const server = await startStudioReadOnlyServer({ getEditorOrigin: () => "" });
 const editor = await startStudioServer({ projectDir });
 const openResponse = (url: string) => midBody(url);
 const deploymentStreams = new Set<import("node:stream").Readable>();

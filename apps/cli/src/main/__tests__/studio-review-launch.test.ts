@@ -106,7 +106,6 @@ async function running(
 	const files = await fixture();
 	let head: CanvasPreviewDescriptor | undefined;
 	const server = await startStudioReadOnlyServer({
-		projectDir: files.projectDir,
 		preferredPort,
 		getEditorOrigin: () => editorOrigin,
 		getCanvasHead: () => head,
@@ -221,7 +220,6 @@ it("reuses the preferred review listener port across actual listener restarts", 
 	expect(config(await (await fetch(first.readUrl)).text()).draftOriginChanged).toBeUndefined();
 	await first.server.close();
 	const restarted = await startStudioReadOnlyServer({
-		projectDir: first.projectDir,
 		preferredPort: address.port,
 		getEditorOrigin: () => editorOrigin,
 		review: {
@@ -290,7 +288,6 @@ it("rethrows the port-0 bind failure after a preferred-port refusal", async () =
 	try {
 		await expect(
 			startStudioReadOnlyServer({
-				projectDir: files.projectDir,
 				preferredPort: 56789,
 				getEditorOrigin: () => editorOrigin,
 				review: {
@@ -691,7 +688,6 @@ it.each(["review-comments.js", "review-comments.css"])(
 		await rm(join(files.assetsDir, name));
 		await expect(
 			startStudioReadOnlyServer({
-				projectDir: files.projectDir,
 				getEditorOrigin: () => editorOrigin,
 				review: { store: files.store, capability, assetsDir: files.assetsDir },
 			}),
