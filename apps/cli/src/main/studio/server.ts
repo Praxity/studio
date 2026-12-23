@@ -26,7 +26,7 @@ import { createStudioProjectSession, StudioSessionError } from "./project-sessio
 import { startStudioReadOnlyServer } from "./read-only-server";
 import { prepareStudioTemporaryOutputs } from "./temporary-outputs";
 
-const DEFAULT_PORT_START = 45000;
+const DEFAULT_PORT_START = 28000;
 const DEFAULT_PORT_COUNT = 1000;
 const STUDIO_IDENTITY = z
 	.object({
