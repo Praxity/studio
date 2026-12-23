@@ -786,16 +786,25 @@ The input is a complete project directory with:
 
 Export stops when `course.yaml` lists a lesson that isn't in the course folder, and names
 every missing lesson. Names must match exactly. When a file differs only by capital letters,
-by the way its accents are stored or by its folder, the message names that file. Lesson files
-belong next to `course.yaml`, not in a folder. Studio refuses to open such a course with the
+by the way its accents are stored or by its folder, the message names that file. It doesn't
+look inside another course in a subfolder. Lesson files belong next to `course.yaml`, not in a
+folder, and their names end in `.prax`, in small letters. Studio refuses to open such a course with the
 same message, and shows it if a lesson goes missing while Studio is running. `praxity inspect`
 still reads the other lessons and adds a `lesson-missing` warning for each missing one.
 
 HTML and SCORM export continues when a file that a lesson uses isn't in `assets/`, and adds an
-`asset-missing` warning for each one. It checks images, video, audio, hotspot images,
-corner images and links to downloads, including those inside cards, tabs and feedback. Names
-must match exactly, but a link may encode characters: `assets/my%20file.zip` finds
-`assets/my file.zip`. Web addresses, data URLs, links to pages and unused files give no warning.
+`asset-missing` warning for each one. It checks:
+
+- every local image, video and audio file, including hotspot images and corner images;
+- every link to `assets/`, whatever the file type, including links that start with `../assets/`;
+- links to a relative path outside `assets/` that end in one of these file types: `pdf`, `doc`,
+  `docx`, `xls`, `xlsx`, `ppt`, `pptx`, `odt`, `ods`, `odp`, `rtf`, `csv`, `mp3`, `mp4`, `wav`,
+  `ogg`, `webm`, `avi`, `mov`, `flac`, `zip`, `tar`, `gz`, `rar`, `7z`, `epub` or `mobi`.
+
+It doesn't check web addresses, data URLs, links to pages, other links that start with `../`,
+code samples or unused files. The path must match exactly, so `assets//guide.pdf` and
+`assets/./guide.pdf` give a warning even when `assets/guide.pdf` is there. A link may encode
+characters: `assets/my%20file.zip` finds `assets/my file.zip`.
 A missing narration recording, caption file, avatar, logo or PDF image still stops the export.
 
 HTML and SCORM export keeps a recording whose text or voice settings changed after it was made,

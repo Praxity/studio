@@ -32,7 +32,7 @@ export async function missingLessonWarnings(
 		messages: locale === "fr" ? cliFr : cliEn,
 		namespace: "missingLesson",
 	});
-	const files = filesIn(await readProjectTree(courseDir))
+	const files = filesIn(await readProjectTree(courseDir, { nestedCourses: false }))
 		.filter((file) => !orderedLessons.includes(file))
 		.sort((a, b) => Number(a.includes("/")) - Number(b.includes("/")));
 	return Promise.all(
@@ -48,12 +48,15 @@ export async function missingLessonWarnings(
 				? "link"
 				: !found
 					? "absent"
-					: found.includes("/")
-						? "folder"
-						: found !== listed && found.normalize("NFC") === listed.normalize("NFC")
-							? "accents"
-							: "name";
-			const values = { listed, found: found ?? listed, name: baseName(found ?? listed) };
+					: !found.endsWith(".prax")
+						? "extension"
+						: found.includes("/")
+							? "folder"
+							: found !== listed && found.normalize("NFC") === listed.normalize("NFC")
+								? "accents"
+								: "name";
+			const name = baseName(kind === "extension" ? listed : (found ?? listed));
+			const values = { listed, found: found ?? listed, name };
 			return {
 				code: "lesson-missing",
 				severity: "warning" as const,

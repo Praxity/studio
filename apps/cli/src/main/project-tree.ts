@@ -10,11 +10,18 @@ import {
 const IGNORED_DIRS = new Set([".praxity", ".git", "node_modules", ".DS_Store"]);
 type NestedProject = { root: string; node: FileTreeNode };
 
-export async function readProjectTree(projectDir: string): Promise<FileTreeNode[]> {
-	return readAdmittedTree(projectDir);
+export async function readProjectTree(
+	projectDir: string,
+	{ nestedCourses = true }: { nestedCourses?: boolean } = {},
+): Promise<FileTreeNode[]> {
+	return readAdmittedTree(projectDir, nestedCourses);
 }
 
-async function readAdmittedTree(root: string, displayRoot?: string): Promise<FileTreeNode[]> {
+async function readAdmittedTree(
+	root: string,
+	nestedCourses: boolean,
+	displayRoot?: string,
+): Promise<FileTreeNode[]> {
 	const nested: NestedProject[] = [];
 	const snapshot = await withProjectFileTransaction(
 		root,
@@ -27,8 +34,9 @@ async function readAdmittedTree(root: string, displayRoot?: string): Promise<Fil
 		},
 		"read",
 	);
-	for (const child of nested)
-		child.node.children = await readAdmittedTree(child.root, snapshot.projectRoot);
+	if (nestedCourses)
+		for (const child of nested)
+			child.node.children = await readAdmittedTree(child.root, true, snapshot.projectRoot);
 	return snapshot.tree;
 }
 

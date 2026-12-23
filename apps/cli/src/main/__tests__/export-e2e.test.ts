@@ -132,6 +132,7 @@ describe("SCORM export end-to-end", () => {
 					"@tabler/icons",
 					"@fontsource/source-sans-3",
 					"@fontsource/source-serif-4",
+					"prism-react-renderer",
 				].map(async (name) => {
 					const directory = new URL(`node_modules/${name}/`, pipelineRoot);
 					const { version } = JSON.parse(
@@ -1838,6 +1839,10 @@ describe("SCORM export end-to-end", () => {
 			["assets/talk.mp3", "::: audio assets/talk.mp3\ntranscript: Words\n:::"],
 			["assets/a&b.pdf", "Read [the pack](assets/a&b.pdf) first."],
 			["files/policy.pdf", "Read [the policy](files/policy.pdf) first."],
+			["../assets/safety.webp", "See [the poster](../assets/safety.webp)."],
+			["assets/./safety.webp", "See [the poster](assets/./safety.webp)."],
+			["assets//safety.webp", "See [the poster](assets//safety.webp)."],
+			["assets/x/../safety.webp", "See [the poster](assets/x/../safety.webp)."],
 			["assets/list.png", "- One\n\n  ![Listed](assets/list.png)", "- One"],
 			["assets/button.zip", "::: button [Download](assets/button.zip)\n:::"],
 			["assets/bookmark.docx", "::: bookmark [Form](assets/bookmark.docx)\n:::"],
@@ -1847,6 +1852,17 @@ describe("SCORM export end-to-end", () => {
 				"::: hotspot",
 			],
 			["assets/sheet.xlsx", "| Form |\n| --- |\n| [Sheet](assets/sheet.xlsx) |", "| Form |"],
+			[
+				"assets/pair.pdf",
+				"::: match Which?\n- [One](assets/pair.pdf) -> Two\n- Three -> Four\n:::",
+			],
+			["assets/step.pdf", "::: order Which?\n1. [One](assets/step.pdf)\n2. Two\n:::"],
+			[
+				"assets/entry.pdf",
+				"::: categorize Which?\n:: First\n- [One](assets/entry.pdf)\n:: Second\n- Two\n:::",
+				":: First\n- [One]",
+			],
+			["assets/quote.pdf", "::: quote\n[Words](assets/quote.pdf)\nspeaker: Ada\n:::", "::: quote"],
 			["assets/tab.png", "::: tabs\n:: First\n![In a tab](assets/tab.png)\n:: Second\nText\n:::"],
 			["assets/card.png", "::: cards\n:: Card\n![On a card](assets/card.png)\n:::"],
 			[
@@ -1879,14 +1895,14 @@ describe("SCORM export end-to-end", () => {
 				expect(execution.exitCode, execution.stdout).toBe(0);
 				expect(result.accessibility).toEqual({ status: "passed" });
 				const warnings = missing.map(([asset, source, start]) => {
-					const reference = source.match(/(?:assets|files)\/[^\s)]+/)?.[0] ?? "";
+					const reference = source.match(/(?:\.\.\/)?(?:assets|files)\/[^\s)]+/)?.[0] ?? "";
 					const line = lineOf(body, start ?? reference);
 					return {
 						code: "asset-missing",
 						severity: "warning",
 						file: "02-media.prax",
 						line,
-						message: `The content starting on line ${line} uses ${asset}, but the assets folder has no file with that name`,
+						message: `The content starting on line ${line} uses ${asset}, but no file in the assets folder has that exact path`,
 						hint,
 					};
 				});
@@ -1912,7 +1928,7 @@ describe("SCORM export end-to-end", () => {
 					file: "02-media.prax",
 					line: 7,
 					message:
-						"Le contenu qui commence à la ligne 7 utilise assets/a.pdf, mais le dossier assets ne contient aucun fichier de ce nom",
+						"Le contenu qui commence à la ligne 7 utilise assets/a.pdf, mais aucun fichier du dossier assets n’a exactement ce chemin",
 					hint: "Ajoutez le fichier au dossier assets, ou corrigez son chemin dans la leçon, comme dans assets/guide.pdf. Les majuscules et les accents doivent correspondre.",
 				},
 			]);
@@ -1925,6 +1941,39 @@ describe("SCORM export end-to-end", () => {
 			const { result } = await exportCourse("html");
 			expect(result.warnings.map(({ file, message }: AuthorWarning) => [file, message])).toEqual([
 				["02-media.prax", expect.stringContaining("uses assets/leaf.png,")],
+			]);
+		});
+
+		const code = '`<a href="assets/none.pdf">` and `<img src="assets/none.png">`';
+		it.each([
+			["a paragraph", `Write ${code} here.`],
+			["a heading", `## ${code}`],
+			["a list", `- ${code}`],
+			["a table", `| Tag |\n| --- |\n| ${code} |`],
+			["a note title", `::: note ${code}\nText\n:::`],
+			["a tab", `::: tabs\n:: ${code}\n${code}\n:: Second\nText\n:::`],
+			["a transcript", `::: video https://example.org/a.mp4\ntranscript: ${code}\n:::`],
+			["an image description", `![${code}](assets/safety.webp)`],
+			[
+				"a question",
+				`::: choice Which is ${code}?\n(x) ${code}\nfeedback: ${code}\n( ) \`<img src="assets/none.png">\`\n:::`,
+			],
+			["a code block", '```\n<p><a href="assets/none.pdf">Form</a></p>\n```'],
+			["a code block in a list", '- One\n\n  ```html\n  <img src="assets/none.png">\n  ```'],
+		])("doesn't take code in %s for a file the lesson uses", async (_place, body) => {
+			await writeLessons(`${heading}# Media\n\n${body}\n`);
+			const { execution, result } = await exportCourse("html");
+			expect(execution.exitCode, execution.stdout).toBe(0);
+			expect(result).not.toHaveProperty("warnings");
+		});
+
+		it("still finds a link next to code", async () => {
+			await writeLessons(
+				`${heading}# Media\n\n| Tag |\n| --- |\n| \`<img src="none.png">\` [form](assets/form.pdf) |\n`,
+			);
+			const { result } = await exportCourse("scorm-2004");
+			expect(result.warnings.map(({ message }: AuthorWarning) => message)).toEqual([
+				expect.stringContaining("uses assets/form.pdf,"),
 			]);
 		});
 
@@ -2055,6 +2104,13 @@ describe("SCORM export end-to-end", () => {
 				fr: "course.yaml mentionne 03-quiz.prax, mais le fichier est lessons/03-quiz.prax. Les leçons doivent se trouver à côté de course.yaml. Déplacez-y le fichier, et inscrivez 03-quiz.prax dans la liste.",
 			},
 			{
+				name: "capital letters in .prax",
+				listed: "03-quiz.prax",
+				found: "03-quiz.PRAX",
+				en: "course.yaml lists 03-quiz.prax, but the file is 03-quiz.PRAX. Lesson files must end in .prax, in small letters. Rename the file to 03-quiz.prax, keep it next to course.yaml, and list it as 03-quiz.prax.",
+				fr: "course.yaml mentionne 03-quiz.prax, mais le fichier est 03-quiz.PRAX. Le nom d’une leçon doit se terminer par .prax, en minuscules. Renommez le fichier en 03-quiz.prax, gardez-le à côté de course.yaml, et inscrivez 03-quiz.prax dans la liste.",
+			},
+			{
 				name: "entry with a folder",
 				listed: "lessons/03-quiz.prax",
 				found: "03-quiz.prax",
@@ -2071,11 +2127,11 @@ describe("SCORM export end-to-end", () => {
 		)(
 			"stops the $format export: $name, in $locale",
 			async ({ listed, found, format, locale, message }) => {
+				await persistFixtureIdentity(projectDir);
 				if (found) {
 					await mkdir(path.dirname(path.join(projectDir, found)), { recursive: true });
 					await writeFile(path.join(projectDir, found), "# Quiz\n\nQuiz body.\n");
 				}
-				await persistFixtureIdentity(projectDir);
 				await listLessons("lesson-1.prax", listed);
 				const { execution, output, result } = await exportCourse(format, locale);
 				expect(execution.exitCode).toBe(1);
@@ -2123,9 +2179,40 @@ describe("SCORM export end-to-end", () => {
 			]);
 		});
 
+		it.each([
+			["export", "--format", "html", "--output", "out.zip"],
+			["export", "--format", "scorm-2004", "--output", "out.zip"],
+			["inspect", "--schema", "0"],
+			["inspect", "--schema", "1"],
+			["inspect", "--design", "--json"],
+		])("ignores another course in a subfolder: %s %s %s", async (command, ...options) => {
+			const message =
+				"course.yaml lists 03-quiz.prax, but the course folder has no file with that name";
+			await mkdir(path.join(projectDir, "old"));
+			await writeFile(path.join(projectDir, "old/course.yaml"), "title: Old\n");
+			await writeFile(path.join(projectDir, "old/03-quiz.prax"), "# Quiz\n\nQuiz body.\n");
+			await persistFixtureIdentity(projectDir);
+			await listLessons("lesson-1.prax", "03-quiz.prax");
+			const execution = await runPraxityCli(
+				[
+					command,
+					projectDir,
+					...options.map((option) =>
+						option === "out.zip" ? path.join(projectDir, option) : option,
+					),
+				],
+				{ appVersion: "1.0.0", exportAssetsDir },
+			);
+			expect(execution.exitCode, execution.stdout).toBe(command === "export" ? 1 : 0);
+			const result = JSON.parse(execution.stdout);
+			expect(result.error?.message ?? result.warnings[0].message).toContain(message);
+		});
+
 		it("refuses to start Studio, then names a lesson that goes missing while it runs", async () => {
 			const message =
 				"course.yaml lists 02-second.prax, but the course folder has no file with that name. Add the file, or remove it from the lessons in course.yaml.";
+			await mkdir(path.join(projectDir, "old"));
+			await writeFile(path.join(projectDir, "old/course.yaml"), "title: Old\n");
 			await listLessons("lesson-1.prax", "02-second.prax");
 			const start = () =>
 				startStudioServer({ projectDir, appVersion: "1.0.0", exportAssetsDir, locale: "en" });
