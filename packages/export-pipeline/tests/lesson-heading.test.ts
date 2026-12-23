@@ -223,7 +223,7 @@ describe("lesson heading metadata", () => {
 	);
 	it.each([
 		["single", ["About 12 minutes"]],
-		["multiple", ["2 pages", "~1 min"]],
+		["multiple", ["2 pages"]],
 	] as const)(
 		"keeps the correct sidebar duration for %s lessons after hiding a first page",
 		async (kind, expected) => {
@@ -259,11 +259,13 @@ describe("lesson heading metadata", () => {
 			),
 		).toEqual(["2 pages", "About 20 minutes"]);
 	});
-	it("keeps computed duration without authored time or across multiple lessons", () => {
+	it("shows the reading estimate only when no lesson states its time", () => {
 		expect(sidebarLines(document(lessonPages(), 0))).toEqual(["2 pages", "~1 min"]);
-		const pages = lessonPages({ lessonTime: "About 12 minutes" });
+		const pages = lessonPages();
 		pages[1] = { ...pages[1], lessonId: "lesson-2", isFirstPageOfLesson: true };
 		expect(sidebarLines(document(pages, 0))).toEqual(["2 pages", "~1 min"]);
+		pages[1] = { ...pages[1], lessonTime: "About 45 minutes" };
+		expect(sidebarLines(document(pages, 0))).toEqual(["2 pages"]);
 	});
 	it("uses the shared spacing wrapper when time is the only lesson line", () => {
 		expect(
