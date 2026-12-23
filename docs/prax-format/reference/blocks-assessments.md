@@ -319,6 +319,14 @@ The subject is an optional group title. Nest assessment blocks, each with its ow
 
 The pass mark counts whether or not the questions are scored. If any question has `scored=true`, Studio compares the pass mark with the group's score. Otherwise it compares it with the share of right answers, rounded to the nearest whole percentage. "I don't know" counts as not right. Studio leaves out optional questions the learner didn't answer and written answers it can't check. Without a pass mark, the group passes when every checked answer is right. A group submitted before unscored groups used their pass mark keeps its earlier result until the learner submits it again.
 
+When a learner submits a group with a question unanswered:
+
+- With `requireAll`, Studio marks nothing. It asks for the missing answers and moves focus to the first one.
+- Without it, Studio marks the answered questions. If a required question has no answer, it asks for it and outlines it. Focus stays on the feedback for the answered questions, or moves to the missing question when none was marked. If every question is optional, it lists the ones the learner hasn't started, by number and question text, and leaves focus alone.
+- In a `oneOf` group, Studio asks for an answer to the chosen question. The learner can still choose another.
+
+Studio doesn't ask for an answer to a question that `visible` has hidden, but the group's results still wait for it if the group needs its answer. A question that uses up its attempts counts as submitted.
+
 [Shared block settings](blocks.md#shared-block-settings) apply.
 
 | Setting | Values | Default | Purpose |
@@ -326,7 +334,7 @@ The pass mark counts whether or not the questions are scored. If any question ha
 | `mode` | `all`, `oneOf` | `all` | Select the mode. |
 | `passingScore` | number, at least 0, at most 100 | Omitted | Group pass threshold as a percentage. |
 | `showResultsSummary` | `true`, `false` | Omitted | Show the group results summary. |
-| `requireAll` | `true`, `false` | Omitted | Require all group members. |
+| `requireAll` | `true`, `false` | Omitted | Mark nothing until every question has an answer. |
 | `pointsOverride` | number, at least 0 | Omitted | Authored group points override. |
 | `deckGate` | `attempt`, `pass` | Omitted | Guided-slide release rule. A pass gate requires an automatically checked answer. |
 
