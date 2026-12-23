@@ -56,7 +56,7 @@ import { ReviewAssetsError } from "./studio/read-only-server";
 import { isLinkedReviewWorktree, openReviewStore, ReviewStoreError } from "./studio/review-store";
 import type { StudioServer } from "./studio/server";
 
-const CLI_FORMATS = new Set<ExportFormat>(["html", "scorm-1.2", "scorm-2004", "pdf"]);
+const CLI_FORMATS = new Set<ExportFormat>(["html", "scorm-1.2", "scorm-2004", "runtime", "pdf"]);
 const draftExportCommand = "praxity recovery export-drafts <project-dir> <new-directory>";
 
 const help = (args: string[]) => {

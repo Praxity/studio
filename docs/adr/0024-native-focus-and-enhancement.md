@@ -50,7 +50,7 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
 - Observe the existing store's identity admission, without a second identity lookup that could mint an attempt early or consume its new-attempt cleanup. Governed code: `packages/export-pipeline/template/src/hosts/private-choice-bootstrap.ts`, `createPrivateChoiceProvider`.
 
-- Native hrefs carry explicit arrival through middle activation and browser menus too. Arrival consumes the marker before the course becomes ready. Governed code: `packages/export-pipeline/template/src/hosts/standalone.ts`, `initializeStandaloneHost`.
+- Native hrefs carry explicit arrival through middle activation and browser menus too. Arrival consumes the marker before the course becomes ready. Governed code: `packages/export-pipeline/template/src/hosts/local-host.ts`, `initializeLocalHost`.
 
   Evidence: the code comment this replaced (commit bed54f6); not independently verified.
 

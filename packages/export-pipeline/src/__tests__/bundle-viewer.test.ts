@@ -73,6 +73,7 @@ const TEST_HOST_FILES = {
 	scorm12: "host-scorm12-TEST.js",
 	scorm2004: "host-scorm2004-TEST.js",
 	xapi: "host-xapi-TEST.js",
+	runtime: "host-runtime-TEST.js",
 } as const;
 const TEST_RESUME_FILE = "course-resume-TEST.js";
 const TEST_SHELL_FILE = "course-shell-TEST.js";
@@ -108,6 +109,7 @@ const TEST_ISLAND_FILES = Object.fromEntries(
 ) as Record<IslandManifestEntryName, string>;
 const HOST_GZIP_BUDGETS: Record<ViewerHostName, number> = {
 	standalone: 15616,
+	runtime: 15616,
 	xapi: 18176,
 	scorm12: 26368,
 	scorm2004: 18176,
@@ -123,7 +125,7 @@ afterEach(async () => {
 async function assertBufferedPrivateHost(
 	outDir: string,
 	manifest: ViewerBundleManifest,
-	hostName: "standalone" | "scorm12" | "scorm2004" | "xapi",
+	hostName: ViewerHostName,
 	fallback = false,
 	failedLocale?: "en" | "fr-CA",
 	retryAfterFailure = false,
@@ -369,7 +371,7 @@ async function assertBufferedPrivateHost(
 		expect(dom.window.document.documentElement.dataset.praxityLearnerState).toBeUndefined();
 		expect(state.set("public", { answer: "PUBLIC ANSWER" })).toEqual({
 			status: "saved",
-			destination: hostName === "standalone" || hostName === "xapi" || fallback ? "device" : "lms",
+			destination: !hostName.startsWith("scorm") || fallback ? "device" : "lms",
 		});
 		expect(state.get("check")).toEqual(draft);
 		if (hostName === "scorm12" && !fallback) {
@@ -384,7 +386,8 @@ async function assertBufferedPrivateHost(
 		const stored = Array.from({ length: storageDom.window.localStorage.length }, (_, i) =>
 			storageDom.window.localStorage.getItem(storageDom.window.localStorage.key(i) ?? ""),
 		);
-		if (hostName === "standalone" || fallback) expect(stored.join("\n")).toContain("PUBLIC ANSWER");
+		if (hostName === "standalone" || hostName === "runtime" || fallback)
+			expect(stored.join("\n")).toContain("PUBLIC ANSWER");
 		else expect(stored.join("\n")).toContain("PRIVATE ANSWER");
 		expect(writes.join("\n")).not.toContain("PRIVATE ANSWER");
 	} finally {
@@ -1747,6 +1750,7 @@ describe("computeViewerSourceHash", () => {
 				scorm12: expect.stringMatching(/^host-scorm12-[A-Z0-9]{8}\.js$/u),
 				scorm2004: expect.stringMatching(/^host-scorm2004-[A-Z0-9]{8}\.js$/u),
 				xapi: expect.stringMatching(/^host-xapi-[A-Z0-9]{8}\.js$/u),
+				runtime: expect.stringMatching(/^host-runtime-[A-Z0-9]{8}\.js$/u),
 			});
 			expect(result.manifest.shell).toMatch(/^course-shell-[A-Z0-9]{8}\.js$/u);
 			expect(path.basename(result.shellPath)).toBe(result.manifest.shell);
@@ -1979,6 +1983,7 @@ describe("computeViewerSourceHash", () => {
 
 		it.each([
 			["standalone", false, undefined],
+			["runtime", false, undefined],
 			["scorm12", false, undefined],
 			["scorm2004", false, undefined],
 			["xapi", false, undefined],

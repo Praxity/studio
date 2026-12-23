@@ -28,7 +28,7 @@ export { readCourseHostConfig } from "./course-config";
 import { isRecord, readJsonElement } from "./host-json";
 import { createPrivateBlockStateRuntime } from "./private-block-state";
 
-export type CourseHostFormat = "standalone" | "scorm12" | "scorm2004" | "xapi";
+export type CourseHostFormat = "standalone" | "scorm12" | "scorm2004" | "xapi" | "runtime";
 
 export interface CourseHostConfig extends Partial<AdmittedChoiceStateFacts> {
 	version: 1;
@@ -118,6 +118,7 @@ export function initializeCourseHost(
 	const page = readCourseHostConfig(environment.doc);
 	if (!page) return false;
 	const blockStatePolicy = { ...page.blockStatePolicy };
+	const localHost = adapter.format === "standalone" || adapter.format === "runtime";
 	if (page.pageRole === "glossary" && !adapter.canStartGlossary?.(environment)) return false;
 
 	const hostView = environment.win as Window & typeof globalThis;
@@ -168,7 +169,7 @@ export function initializeCourseHost(
 			requiredAssessmentIds: page.requiredAssessmentIds,
 			passMark: page.passMark,
 			scoredAssessmentIds: page.scoredAssessmentIds,
-			...(adapter.format === "standalone"
+			...(localHost
 				? {
 						reportOutcome: false,
 						getAssessmentState: (id: string) => hostWindow.__praxityBlockState?.get(id),
@@ -214,9 +215,7 @@ export function initializeCourseHost(
 		if (provider && page.deferVisits && page.pageRole === "content" && !page.deck) {
 			const tracker = hostWindow.__praxityTracker;
 			const bookmark =
-				adapter.format === "standalone" ||
-				adapter.format === "xapi" ||
-				(runtime && adapter.isFallback?.(runtime))
+				localHost || adapter.format === "xapi" || (runtime && adapter.isFallback?.(runtime))
 					? page.pageId
 					: `index.html?praxity-page=${encodeURIComponent(page.pageId)}`;
 			provider.finalizeLearner = (pass) => {
@@ -290,9 +289,7 @@ export function initializeCourseHost(
 					};
 				if (page.pageRole === "content" && !page.deck) {
 					const bookmark =
-						adapter.format === "standalone" ||
-						adapter.format === "xapi" ||
-						adapter.isFallback?.(runtime) === true
+						localHost || adapter.format === "xapi" || adapter.isFallback?.(runtime) === true
 							? page.pageId
 							: `index.html?praxity-page=${encodeURIComponent(page.pageId)}`;
 					if (!page.deferVisits) recordVisit(tracker, bookmark);
@@ -531,7 +528,12 @@ function installScormLifecycle(
 export function readBasicCourseDeploymentConfig(doc: Document): CourseDeploymentConfig | null {
 	const value = readJsonElement(doc, "praxity-deployment-config");
 	if (!value) return null;
-	if (value.format === "standalone" || value.format === "scorm12" || value.format === "scorm2004") {
+	if (
+		value.format === "standalone" ||
+		value.format === "scorm12" ||
+		value.format === "scorm2004" ||
+		value.format === "runtime"
+	) {
 		return { format: value.format };
 	}
 	return null;

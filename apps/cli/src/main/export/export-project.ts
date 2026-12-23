@@ -198,7 +198,7 @@ function pdfRefusalMessage(message: string, input: ProjectExportInput): string {
 
 function toPipelineFormat(
 	format: Exclude<ExportFormat, "pdf">,
-): "scorm12" | "scorm2004" | "xapi" | "html" {
+): CoursePackageDeploymentTarget["format"] {
 	if (format === "scorm-1.2") return "scorm12";
 	if (format === "scorm-2004") return "scorm2004";
 	return format;

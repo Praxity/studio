@@ -163,7 +163,7 @@ new-tab option; use a `button` block with `{newTab}`.
 
 ```sh
 praxity export <project-dir> \
-  --format html|scorm-1.2|scorm-2004|pdf \
+  --format html|scorm-1.2|scorm-2004|runtime|pdf \
   --output <file-path> \
   [--paper-size a4|letter] \
   [--include-answer-sheet] \
@@ -184,12 +184,39 @@ Duplicates combined with other unmatched edits require unique text first, then
 the unpublished-course re-derivation route.
 
 `--format` and `--output` are required. The output is the exact filename, and its
-parent directory must already exist. HTML and SCORM formats produce a ZIP, so the
-filename must end in `.zip`. The `pdf` format produces a single file ending in
+parent directory must already exist. HTML, SCORM and `runtime` formats produce a
+ZIP, so the filename must end in `.zip`. The `pdf` format produces a single file ending in
 `.pdf`. The command replaces an existing file only after the new one has been
 built, so a failed export leaves the old file in place.
 
-For HTML exports, set [`courseHomeUrl` in course.yaml](reference/course-manifest.md#lesson-order-and-navigation)
+The `runtime` format is for a host that signs learners in and serves the course
+itself. Its ZIP holds two things:
+
+- `site/` is the HTML export, with pages that load the `runtime` host script. It
+  names no server, customer or secret, and it sends nothing over the network.
+  Like every HTML export, its pages contain the answers they check.
+- `course.json` holds the answer key. Keep it private: the host reads it when the
+  course is installed and must never serve it.
+
+`course.json` has `format` (1), `courseId`, `version` (a SHA-256 of the course
+files that changes when their content changes), `title` and `lessons`. Each lesson
+has `id`, `title`, `language`, `pageIds` and `questions`. Each question has:
+
+| Field | Value |
+|---|---|
+| `id` | The block's recorded ID. |
+| `pattern` | `choice`, `highlight`, `self-check` or `write-distractors`. |
+| `wording` | The question as plain text, including any description under it. A highlight without a `question:` uses its title. |
+| `multiple` | Whether the learner can select more than one option. |
+| `dontKnow` | Whether the question offers "I don't know". |
+| `options` | Each option's `id`, plain-text `label` and `correct`. A highlight's options are its passages. Self-check and write-distractors have none. |
+
+`correct` is `null` when a choice has no right answer. Private choices, retrieval
+sheets and every other question type are left out. The IDs match the ones a page
+saves with the learner's answer. A `runtime` export stops if two questions share an ID or if
+an ID has characters other than letters, digits, `-` and `_` or is longer than 128.
+
+For HTML and `runtime` exports, set [`courseHomeUrl` in course.yaml](reference/course-manifest.md#lesson-order-and-navigation)
 to choose where the glossary's "Back to the course" link and the Pages and Guided
 "Back to course" actions go.
 It accepts a relative URL or an absolute HTTPS URL and defaults to `index.html`.

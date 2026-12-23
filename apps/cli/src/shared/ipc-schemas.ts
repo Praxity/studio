@@ -33,4 +33,4 @@ export const studioLessonFilenameSchema = lessonFilenameSchema.refine(
 	(filename) => !filename.startsWith(".") && !/[:\x00-\x1f]/u.test(filename),
 );
 
-export type ExportFormat = "scorm-1.2" | "scorm-2004" | "xapi" | "html" | "pdf";
+export type ExportFormat = "scorm-1.2" | "scorm-2004" | "xapi" | "html" | "runtime" | "pdf";

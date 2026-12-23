@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Records existing behaviour without changing executable code.
+Accepted. Records existing behaviour without changing executable code. The runtime-format entries, added on 2026-12-23, are new behaviour.
 
 ## Context
 
@@ -43,6 +43,16 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 - A nested {type:"module"} file sets module scope, not package ownership. Governed code: `packages/export-pipeline/src/third-party-notices.ts`, `readPackageNotice`.
 
 - Copied presentation needs MIT attribution even without an upstream JS import. Governed code: `packages/export-pipeline/src/third-party-notices.ts`, `collectRuntimeNotices`.
+
+- The `runtime` package puts the pages in `site/` and `course.json` beside it, so a host can serve one folder whole without publishing the answer key. Governed code: `packages/export-pipeline/src/build.ts`, `deployCourseArtifact`.
+
+- `course.json` takes choice wording, option IDs and right answers from the same compiled facts the pages carry, so the host compares the IDs a page saves. Options keep the author's order, because the compiled facts sort them by ID. Governed code: `packages/export-pipeline/src/runtime-course.ts`, `runtimeCourse`.
+
+- `version` in `course.json` is the artifact revision, computed before a deployment target adds its host script. Changing only the host script keeps the version. Governed code: `packages/export-pipeline/src/build.ts`, `deployCourseArtifact`.
+
+- ID checks run only for the `runtime` format, so a course that other formats accept keeps exporting. Governed code: `packages/export-pipeline/src/runtime-course.ts`, `runtimeCourse`.
+
+- The `standalone` and `runtime` hosts share one local implementation and save progress in the browser. Governed code: `packages/export-pipeline/template/src/hosts/local-host.ts`, `initializeLocalHost`.
 
 ## Consequences
 

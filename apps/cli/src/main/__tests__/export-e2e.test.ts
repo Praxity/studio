@@ -42,6 +42,7 @@ const HOST_FILENAMES = {
 	scorm12: "host-scorm12-TEST1234.js",
 	scorm2004: "host-scorm2004-TEST1234.js",
 	xapi: "host-xapi-TEST1234.js",
+	runtime: "host-runtime-TEST1234.js",
 } as const;
 const SHELL_FILENAME = "course-shell-TEST1234.js";
 const RESUME_FILENAME = "course-resume-TEST1234.js";
@@ -666,6 +667,50 @@ describe("SCORM export end-to-end", () => {
 			expect(exported.exitCode, exported.stderr).toBe(0);
 		},
 	);
+
+	it("exports a course for the runtime with its answer key beside the site", async () => {
+		await writeFile(
+			path.join(projectDir, "course.yaml"),
+			"title: Example\nlocale: en\nlessons: [lesson-1.prax]\n",
+		);
+		await writeFile(
+			path.join(projectDir, "lesson-1.prax"),
+			"---\ntitle: Tools\n---\n\n# First page\n\n::: choice Which tool fits?\n(x) A wrench\n( ) A hammer\n:::\n",
+		);
+		const runtime = { appVersion: "1.0.0", exportAssetsDir };
+		const output = path.join(exportAssetsDir, "runtime.zip");
+		expect((await runPraxityCli(["identity", "init", projectDir], runtime)).exitCode).toBe(0);
+		const exported = await runPraxityCli(
+			["export", projectDir, "--format", "runtime", "--output", output],
+			runtime,
+		);
+		expect(exported.exitCode, exported.stderr).toBe(0);
+		expect(JSON.parse(exported.stdout)).toMatchObject({ ok: true, format: "runtime" });
+		const zip = new AdmZip(output);
+		expect(zip.readAsText("site/first-page.html")).toContain('{"format":"runtime"}');
+		expect(zip.getEntry("site/course.json")).toBeNull();
+		const { course, snapshots } = await loadIdentityStore(projectDir);
+		expect(JSON.parse(zip.readAsText("course.json"))).toMatchObject({
+			courseId: course?.courseId,
+			title: "Example",
+			lessons: [
+				{
+					id: snapshots[0].lessonId,
+					title: "Tools",
+					language: "en",
+					questions: [
+						{
+							wording: "Which tool fits?",
+							options: [
+								{ label: "A wrench", correct: true },
+								{ label: "A hammer", correct: false },
+							],
+						},
+					],
+				},
+			],
+		});
+	});
 
 	it("exports a hand-written multi-lesson course only after explicit identity initialization", async () => {
 		await writeFile(

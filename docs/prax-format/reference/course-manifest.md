@@ -30,7 +30,7 @@ design:
 | title | string | Course title |
 | description | string | Optional course description |
 | locale | string | Default language, such as en or fr |
-| courseHomeUrl | string | HTML export destination for glossary and Pages/Guided course-return actions. Defaults to `index.html`. Accepts a relative URL or an absolute HTTPS URL. |
+| courseHomeUrl | string | HTML and `runtime` export destination for glossary and Pages/Guided course-return actions. Defaults to `index.html`. Accepts a relative URL or an absolute HTTPS URL. |
 | theme | string | Optional shared or built-in theme name |
 | moduleDeck | boolean | Guided-slide playback. Omitted means false. See [module decks](module-deck.md). |
 | narrationEnabled | boolean | Enable narration unless a lesson overrides it in the narration sidecar |
@@ -58,7 +58,7 @@ prevents the course from loading in Studio or CLI commands, including non-HTML
 exports. Correct or remove the field in `course.yaml` to load it again. CLI refusal
 messages use `--lang`, independently of the course's `locale`. Omit the field to keep
 the existing `index.html` links. The Pages end page shows "Back to course" only in HTML
-exports that set this field; otherwise it offers "Review course", which opens the first
+and `runtime` exports that set this field; otherwise it offers "Review course", which opens the first
 page.
 
 ## Course cast

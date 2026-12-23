@@ -34,6 +34,7 @@ const HOST_FILENAMES = {
 	scorm12: "host-scorm12-TEST1234.js",
 	scorm2004: "host-scorm2004-TEST1234.js",
 	xapi: "host-xapi-TEST1234.js",
+	runtime: "host-runtime-TEST1234.js",
 } as const;
 const RESUME_FILENAME = "course-resume-TEST1234.js";
 const SHELL_FILENAME = "course-shell-TEST1234.js";
