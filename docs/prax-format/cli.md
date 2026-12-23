@@ -218,7 +218,20 @@ sheets and every other question type are left out. The IDs match the ones a page
 saves with the learner's answer. A `runtime` export stops if two questions share an ID or if
 an ID has characters other than letters, digits, `-` and `_` or is longer than 128. It also stops if a question has more than 256 options or passages.
 
-Each checked choice question is one `POST /api/course-events` with a JSON body:
+The host names the learner in the `<head>` of every page it serves:
+
+```html
+<meta name="praxity-learner" content="<learner>" data-signed-in-for="<milliseconds>">
+```
+
+`content` is an opaque name that differs for each learner. `data-signed-in-for` is
+the time left on the learner's sign-in when the host served the page. The page saves
+progress and answers in the browser under that name, so two people who share a
+computer each find their own. Serve these pages with `Cache-Control: no-store`.
+A page without the tag saves on the device like an HTML export and sends nothing.
+
+Each checked choice question is one `POST /api/course-events` with the learner's name
+in a `Praxity-Learner` header and a JSON body:
 
 | Field | Value |
 |---|---|
@@ -228,16 +241,25 @@ Each checked choice question is one `POST /api/course-events` with a JSON body:
 | `questionId` | The question's `id`. |
 | `selectedOptionIds` | The selected options' `id` values. Empty for "I don't know". |
 | `response` | `selected` or `dont-know`. |
+| `try` | 1 for the learner's first answer to the question, 2 for the next. It returns to 1 after the learner restarts the question. |
 | `age` | Milliseconds since the learner checked the answer. The page works it out again each time it sends. |
 
-The page sends an answer again after a lost connection, a 429 or a 5xx status, for as
-long as it stays open. It waits 30 seconds, then longer each time, up to 10 minutes, and sends the waiting
-answers at once when another answer gets through.
-Any other status is final, so an answer checked after the learner's sign-in ends (a
-401) is lost. The host identifies the learner from its own sign-in and works out
-right or wrong from `course.json`. If someone else signs in from another tab while a
-page is open, that page's answers carry the new sign-in, so the host should refuse
-answers from a page that another learner opened.
+The host identifies the learner from its own sign-in and works out right or wrong from
+`course.json`. It returns 401 when nobody is signed in, and 412 when the
+`Praxity-Learner` header is missing or names anyone but the signed-in learner.
+
+The page keeps each answer in the browser until the host replies, so an answer that
+couldn't be sent goes out from the next page the same learner opens on that device.
+While a page is open it tries again after 30 seconds, then waits longer each time, up to
+10 minutes. It also tries when the connection returns, when the learner comes back to
+the tab and when another answer gets through. What a reply does:
+
+| Status | What the page does |
+|---|---|
+| No reply, 429 or 5xx | Keeps the answer and sends it again. |
+| 401 once the sign-in time has run out | Keeps the answer and asks the learner to sign in again with the same email address. |
+| 401 before then, or 412 | Drops the answer just given and tells the learner it wasn't saved. Earlier waiting answers stay for the learner who gave them. |
+| Any other status | Removes the answer. |
 
 For HTML and `runtime` exports, set [`courseHomeUrl` in course.yaml](reference/course-manifest.md#lesson-order-and-navigation)
 to choose where the glossary's "Back to the course" link and the Pages and Guided

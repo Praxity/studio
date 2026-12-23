@@ -56,7 +56,9 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
 - Each `runtime` page carries `course.json`'s `version` in its deployment settings, so an answer from a page opened before a new version is installed names the wording the learner saw. It is written after the hash is taken, since a file cannot hold its own hash. Governed code: `packages/export-pipeline/src/build.ts`, `versionRuntimeSite`.
 
-- The `runtime` host keeps unsent answers in memory and never in browser storage, so closing the page ends any chance that the next learner on a shared device sends them as their own. While the page stays open that can still happen: the host takes the learner from its sign-in, and the page can't tell when someone else signs in from another tab. Only the host can refuse such an answer. Answers still unsent when the page closes get one last attempt. Governed code: `packages/export-pipeline/template/src/hosts/runtime-answers.ts`, `sendRuntimeAnswers`.
+- A `runtime` page saves work and unsent answers in the browser under the learner its server named in the page, and sends that name with each answer. The server can then refuse an answer when someone else has signed in, and an unsent answer waits for the learner who gave it. A sign-in that ends early means someone signed out, perhaps to let another person use the computer, so the page drops the answer given after that instead of keeping it under the first learner's name. Governed code: `packages/export-pipeline/template/src/hosts/runtime.ts`, `initializeRuntimeHost`.
+
+- An answer is stored before it is first sent, because a page can close before any reply. Each has its own storage key, so two tabs can't overwrite each other's answers, and its own ID, so the server can ignore a second copy. Governed code: `packages/export-pipeline/template/src/hosts/runtime-answers.ts`, `sendRuntimeAnswers`.
 
 ## Consequences
 

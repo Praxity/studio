@@ -4,9 +4,16 @@ import { initializeLocalHost } from "./local-host";
 import { sendRuntimeAnswers } from "./runtime-answers";
 
 export function initializeRuntimeHost(): boolean {
-	if (!initializeLocalHost("runtime")) return false;
+	const served = document.querySelector<HTMLMetaElement>('meta[name="praxity-learner"]');
+	const learner = served?.content;
+	if (!initializeLocalHost("runtime", learner)) return false;
 	const version = readJsonElement(document, "praxity-deployment-config")?.version;
-	if (isNonemptyString(version)) sendRuntimeAnswers(window, version);
+	if (learner && isNonemptyString(version))
+		sendRuntimeAnswers(window, {
+			version,
+			learner,
+			signedInUntil: Date.now() + Number(served.dataset.signedInFor),
+		});
 	return true;
 }
 

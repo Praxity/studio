@@ -1,10 +1,13 @@
 import { LocalStorageRuntime } from "../../../src/scorm/local-storage-runtime";
 import { initializeCourseHost, prepareStandaloneResume } from "./course-host";
 
-export function initializeLocalHost(format: "standalone" | "runtime"): boolean {
+export function initializeLocalHost(format: "standalone" | "runtime", learner?: string): boolean {
 	return initializeCourseHost({
 		format,
-		createRuntime: (page) => new LocalStorageRuntime(undefined, page.courseId, "default"),
+		createRuntime: (page) => {
+			const runtime = new LocalStorageRuntime(undefined, page.courseId, learner || "default");
+			return learner ? Object.assign(runtime, { getLearnerId: () => learner }) : runtime;
+		},
 		prepareResume: prepareStandaloneResume,
 		installLifecycle: (_runtime, _page, environment) => {
 			const decorate = (href: string) => {
