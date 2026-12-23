@@ -407,13 +407,13 @@ export interface LexicalProfile {
 	trigramSet: () => Multiset;
 }
 export function lexicalProfile(text: string): LexicalProfile {
-	const tokens = lexicalTokens(text);
+	const lowered = normalizeText(text).toLowerCase();
 	let grams: Multiset | undefined;
 	return {
-		tokens,
-		tokenSet: multiset(tokens),
+		tokens: lexicalTokens(text),
+		tokenSet: multiset(lexicalTokens(lowered)),
 		trigramSet: () => {
-			grams ??= multiset(trigrams(normalizeText(text).toLowerCase()));
+			grams ??= multiset(trigrams(lowered));
 			return grams;
 		},
 	};

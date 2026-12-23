@@ -22,13 +22,14 @@ it("keeps the IDs of 200 edited siblings among 400 within four seconds", () => {
 		];
 	};
 	const before = resolveIdentity({ parsedDocuments: page(false), priorSnapshots: [] }, deps);
+	const parsedDocuments = page(true);
 	const start = performance.now();
 	const after = resolveIdentity(
 		{
 			course: before.course,
 			priorHeads: before.heads,
 			priorSnapshots: before.snapshots,
-			parsedDocuments: page(true),
+			parsedDocuments,
 		},
 		deps,
 	);

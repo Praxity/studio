@@ -1,10 +1,4 @@
-import {
-	type LexicalProfile,
-	lexicalProfile,
-	normalizeText,
-	profileScore,
-	serializeIdentity,
-} from "./canonical.ts";
+import { lexicalProfile, normalizeText, profileScore, serializeIdentity } from "./canonical.ts";
 import type { CanonicalDescriptor, IdentityNode } from "./types.ts";
 
 export interface PriorDescriptor {
@@ -109,7 +103,7 @@ export function matchSimilar(
 	const used = new Set(bindings.values());
 	const previous = old.filter((a) => a.node.kind === kind && !used.has(a.id));
 	const next = current.filter((b) => b.kind === kind && !bindings.has(b) && b.valid);
-	const profile = memo<string, LexicalProfile>(lexicalProfile);
+	const profile = memo(lexicalProfile);
 	const parentOf = memo(parentKey);
 	const oldIdentity = memo((a: PriorDescriptor) => identityKey(a.node));
 	const newIdentity = memo((b: CanonicalDescriptor) => identityKey(b));
