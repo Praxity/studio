@@ -15,18 +15,10 @@
 	},
 	"include": [
 		"src/**/*.d.ts",
-		"src/PraxityEditor.tsx",
-		"src/index.ts",
-		"src/adapters/**/*.ts",
 		"src/types/**/*.ts",
 		"src/lib/**/*.ts",
-		"src/lib/**/*.tsx",
-		"src/hooks/**/*.ts",
-		"src/stores/**/*.ts",
 		"src/session/**/*.ts",
-		"src/frame-bridge/**/*.ts",
-		"src/contexts/**/*.tsx",
-		"src/__tests__/test-utils.tsx"
+		"src/frame-bridge/**/*.ts"
 	],
 	"exclude": ["node_modules", "dist", "src/components/**", "src/**/*.test.ts", "src/**/*.test.tsx"]
 }

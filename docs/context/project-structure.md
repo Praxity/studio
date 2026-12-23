@@ -60,14 +60,12 @@ Shared React block renderers and authoring projections.
 
 ### `packages/editor-core/`
 
-Reusable authoring UI and state.
+Accessibility checks, theme resolution and the editor session protocol. It has no editor interface.
 
-- `src/components/`: grammar editor, design controls, media workflows, and accessibility UI.
-- `src/stores/`: grammar document and editor stores.
-- `src/adapters/`: host capabilities supplied by retained service adapters. The standalone CLI and Read preview own the supported host; the Electron app is retired.
+- `src/session/`, `src/frame-bridge/` and `src/shortcuts/`: editing session state, inspection frame messages and shortcut names.
 - `src/lib/a11y/`: structural accessibility checker, rule metadata, and tests.
 - `src/lib/themes/`: design variants, tokens, and theme resolution.
-- `src/messages/`: English and French editor strings.
+- `src/messages/`: English and French interface strings.
 
 ### `packages/export-pipeline/`
 

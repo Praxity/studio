@@ -258,7 +258,7 @@ language spans; speech waits at least 150 ms. Bursts queue each effect once in
 order, with its own language and urgency. Retain the original effect object across
 shell re-renders; a fresh equivalent translator does not resubmit that effect.
 The controller retains background
-typing deferral. The legacy shell re-exports the same `LiveRegion` implementation.
+typing deferral.
 Inspection overrides explicit and implicit learner live regions with `aria-live="off"`,
 resets atomic/relevant overrides, and restores authored attributes on disposal.
 
