@@ -60,9 +60,8 @@ Shared React block renderers and authoring projections.
 
 ### `packages/editor-core/`
 
-Accessibility checks, theme resolution and editing session state. It has no editor interface.
+Accessibility checks, theme resolution and interface messages. It has no editor interface.
 
-- `src/session/` and `src/shortcuts/`: editing session state and shortcut names.
 - `src/lib/a11y/`: structural accessibility checker, rule metadata, and tests.
 - `src/lib/themes/`: design variants, tokens, and theme resolution.
 - `src/messages/`: English and French interface strings.

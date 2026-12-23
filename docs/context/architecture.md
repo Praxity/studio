@@ -90,8 +90,8 @@ Historical browser transport: operation and history RPCs returned correspondence
 on the authenticated author origin. Sequence numbers and connection epochs fenced
 delayed replies without retrying writes. The controller applied pairs before reading
 durable seeds and omitted them from history. Browser RPC and event transport are
-retired. Internal session services still retain correspondence and guarded draft
-targets; they expose no browser write route.
+retired, with the session controller. The operation service still returns
+correspondence to its CLI caller.
 The store retains per-snapshot validation proofs within a 16 MiB payload budget
 and an eight-course LRU limit. Every load still reads the complete store through
 the existing path guards. A proof binds the exact admitted UTF-8 bytes' SHA-256,
@@ -367,8 +367,7 @@ Insertion points can supply ID-free `parentRef`, `afterRef` and `beforeRef`
 from snapshot node targets for unstored anchors. The insertion owner reuses
 node resolution, requires the current file revision and sibling adjacency,
 and normalizes accepted anchors to candidate IDs for operation evidence.
-Runtime IDs and contradictory ID/ref pairs refuse. Draft target comparison
-includes these anchors so two insertion drafts cannot share a slot accidentally.
+Runtime IDs and contradictory ID/ref pairs refuse.
 All targets resolve before the registry plans edits.
 
 Apply journals source, immutable snapshots and identity heads through I4 and T1.
@@ -381,69 +380,30 @@ acknowledge committed bytes. Executable history records stay inside the service.
 checks current written slices and boundaries before applying all files together.
 
 This first service slice accepts lesson node and insertion targets. Clipboard
-operations await integration with the S2 local store. Stale insertion boundaries and absolute inline
+operations refuse with `not-allowed`. Stale insertion boundaries and absolute inline
 token offsets refuse with `stale`; rebasing them needs additional base guards.
 Manifest and course targets also await their host adapters. A mutation to an
 indirectly selected lesson requires that lesson's client revision binding.
 
-The internal session retains operation, local storage and metadata APIs; they
-have no browser transport. `LocalEditorStore` journals draft buckets at
-`.praxity/local/drafts/file-<sha256-of-filename>.json` and the clipboard at
-`.praxity/local/clipboard.json`. These versioned, strict records survive changes
-to the browser origin and server port. Schema 2 draft buckets contain the lesson
-filename and drafts, with no lesson identity. Unstored lessons use the same file
-bucket without allocating or persisting a provisional lesson UUID. Schema 1 UUID
-buckets remain readable; the next put or delete migrates that bucket atomically,
-including exact retries. Malformed or duplicate buckets refuse without losing
-their bytes. Draft IDs include a session UUID and are unique across windows.
-First-draft membership uses the manifest's on-disk lesson list inside the write
-admission, so corrupt identity metadata and retained write archives cannot block
-draft storage. Bucket updates and last-draft deletions guard the captured bytes;
-legacy deletion also validates the migration target's local path.
-Reuse for another file, scope or target returns a coded `conflict` refusal;
-An older generation returns `stale`. An exact retry at the same generation and
-`persistenceVersion` succeeds without rewriting a schema 2 bucket. Client acknowledgement
-and validation counters do not change that payload. A same-generation metadata
-update requires unchanged text, a higher `persistenceVersion`, and an
-`expectedVersion` matching the stored version. Missing legacy versions mean zero;
-competing metadata updates return `stale`. These checks hold the shared write admission.
-The retired browser controller tracked `persistedVersion` separately from `persistedGeneration`;
-its adapters passed the put effect's `expectedVersion` to `draftPut` and replied with its
-request ID and submitted generation. Identical in-flight blurs kept that request.
-The unmounted U7 project/lesson adapters, persistence queue, staged host and
-outline have been retired. The Read preview never mounts those
-adapters and never calls draft persistence or draft rendering. Existing local
-records remain untouched.
+`LocalEditorStore` reads drafts that older versions left at
+`.praxity/local/drafts/`. Nothing writes them any more. `praxity recovery list` reports
+them, `praxity recovery export-drafts` copies their exact text into a new folder,
+and `praxity studio` prints a notice when it finds any. No reader changes, migrates
+or deletes a stored record.
 
-The internal `LocalEditorStore.draftPersist` preserves storage diagnostics through
-its internal storage interface. Generation supersession, metadata competition and target reuse carry their
-distinct reasons and stored snapshot. The owner can compare that stored version
-with its retained prerequisite; the store does not invent missing predecessors.
-Corrupt buckets, unsafe local paths, missing membership and invalid requests retain
-their diagnostic cause. Unclassified execution failures stay unknown. Committed
-bytes with a cleanup warning still return success. The legacy draft APIs retain
-their success and throwing contracts, and storage acceptance predicates are unchanged.
+Both stored formats are strict and versioned:
 
-The browser session's draft persistence, receipt and reconciliation APIs were
-retired on 2026-11-22. `LocalEditorStore` remains the local recovery storage owner;
-`praxity recovery` lists and exports retained records.
+- Schema 2 files are named `file-<sha256-of-filename>.json` and hold the lesson
+  filename and its drafts.
+- Schema 1 files are named `<lesson-uuid>.json` and also hold that lesson UUID.
 
-Deleting one draft preserves its siblings. Listing and deletion retain orphaned
-drafts when a lesson disappears. Local paths refuse symlinks and case aliases.
-Local writes also journal `.praxity/local/.gitignore`, so author projects ignore
-the directory without needing a root ignore rule. Asset/export readers refuse
-aliases into it, including a local directory moved into assets by an outside writer.
-
-The browser `draftResolve` API was retired on 2026-11-22. Its historical contract
-used S1's node-ID or unique-fingerprint lookup under a read admission and returned
-`unchanged`, `changed`, `removed` or a refusal. It supplied guarded source without
-replacing draft text or persisting outside identity. The shared operation and
-local recovery owners remain.
-
-`packages/operations/src/ranges.ts` owns `draftText`, which validates UTF-16
-bounds and editable containment before slicing exact source strings.
-The author-only `editorDraftSeed` adapter in `shared/editor-session.ts` accepts
-a lesson's ranges and source, refusing a node outside that lesson's node list.
+A file whose name, schema or drafts don't match these rules is listed under
+`skippedDraftFiles` with its reason, and the other drafts stay available. Several
+files for one lesson are all returned. Orphaned drafts stay listed when their lesson
+disappears, and corrupt identity metadata or retained write archives don't block
+reading. Local paths refuse symlinks and case aliases. Asset and export readers refuse
+aliases into `.praxity/local/`, including a local directory moved into assets by an
+outside writer.
 
 The browser `manifestEdit` wrapper was removed on 2026-11-22. Historically it accepted a file, source SHA-256 `baseRevision`, YAML key path and
 JSON value. It refused stale revisions, edited `course.yaml` through `setYamlPath`
@@ -456,9 +416,7 @@ Grammar's `frontmatter-range.ts` owns BOM-aware fence detection for the lexer,
 metadata readers and source edits, retaining raw offsets for every line ending.
 `project-assets.ts` owns recursive asset listing and source/internal-file admission,
 shared by the cached export inventory and PDF asset reads. Both inventories retain
-symlink containment and cycle checks. The clipboard APIs currently store the
-cut record's file, text and node IDs; operation integration, retirement and
-clipboard history remain a separate slice.
+symlink containment and cycle checks.
 
 `praxity edit` translates one source-node selector into an S1 request. Dry runs
 use `resolve`; writes use `apply`. An explicit expected file revision is checked
@@ -977,9 +935,8 @@ authored image description or localized group name.
 
 `rule-metadata.ts` is the reviewed catalog for every emitted source rule. Checker
 occurrences emit only `failed` or `cantTell`; absence of an occurrence is not a pass.
-`buildA11yOccurrenceId()` identifies one occurrence from its rule, page, block, and
-authored source location. The identifier is internal and must not depend on evidence
-wording or scan order.
+An occurrence's rule, page, block and authored source location identify it. They must
+not depend on evidence wording or scan order.
 
 Self-check advice takes an explicit author-source map as the third argument to
 `checkCourseAccessibility()`. `self-check-advice.ts` is the sole checker owner
