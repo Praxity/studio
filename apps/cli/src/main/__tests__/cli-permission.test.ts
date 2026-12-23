@@ -40,7 +40,7 @@ beforeAll(async () => {
 			contents: `
 				import { readFile } from 'node:fs/promises';
 				import { runPraxityCli } from './src/main/cli';
-				import { writeLessonSource } from './src/main/lesson-source';
+				import { saveLessonFixture } from './src/test-utils/identity-fixture';
 				import { initializeCourseIdentity } from './src/main/identity-store';
 				import { withProjectFileTransaction } from './src/main/project-file-transactions';
 				import { openReviewStore } from './src/main/studio/review-store';
@@ -63,8 +63,7 @@ beforeAll(async () => {
 				} else if (action === 'temporary-save') {
 				    await prepareStudioTemporaryOutputs(args[0]);
 				} else if (action === 'save') {
-					const expected = await readFile(args[0] + '/lesson.prax', 'utf8');
-					await writeLessonSource(args[0], 'lesson.prax', args[1], expected);
+					await saveLessonFixture(args[0], 'lesson.prax', args[1]);
 				} else if (action === 'read') {
 					await readFile(args[0]);
 				} else {

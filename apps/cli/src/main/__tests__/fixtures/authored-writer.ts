@@ -55,16 +55,9 @@ fs.link = async (...args) => {
 };
 syncBuiltinESMExports();
 try {
-	if (action === "manifest") {
-		const { writeManifestFixtureLessons } = await import("../../../test-utils/manifest-fixture");
-		await writeManifestFixtureLessons(root);
-	} else if (action === "create") {
-		const { planManifestLessons } = await import("../../course-manifest-io");
-		const { writeLessonSource } = await import("../../lesson-source");
-		await writeLessonSource(root, "new.prax", "---\ntitle: new\n---\n\n", undefined, {
-			createOnly: true,
-			additionalChanges: await planManifestLessons(root, (lessons) => [...lessons, "new.prax"]),
-		});
+	if (action === "create") {
+		const { saveLessonFixture } = await import("../../../test-utils/identity-fixture");
+		await saveLessonFixture(root, "new.prax", "---\ntitle: new\n---\n\n");
 	} else if (action === "narration") {
 		const { writeGeneratedNarration } = await import("../../narration");
 		const { request, generated } = JSON.parse(
@@ -77,10 +70,24 @@ try {
 			root,
 		);
 	} else {
-		const { deleteLessonSource, renameProjectSource } = await import("../../lesson-source");
-		await (action === "delete"
-			? deleteLessonSource(root, "lesson.prax")
-			: renameProjectSource(root, "lesson.prax", "renamed.prax"));
+		const { writeProjectFiles } = await import("../../project-file-transactions");
+		const manifest = await fs.readFile(join(root, "course.yaml"));
+		const lesson = await fs.readFile(join(root, "lesson.prax"));
+		const lessons = { manifest: "b.prax", delete: "", rename: "renamed.prax" }[action];
+		await writeProjectFiles(root, [
+			...(action === "rename"
+				? [{ path: "renamed.prax", content: lesson, expectedContent: null }]
+				: []),
+			...(action === "manifest"
+				? []
+				: [{ path: "lesson.prax", content: null, expectedContent: lesson }]),
+			{
+				path: "course.yaml",
+				content: `title: Authored\nlessons: [${lessons}]\n`,
+				expectedContent: manifest,
+				head: true,
+			},
+		]);
 	}
 	process.send?.({ error: "Writer did not pause" });
 } catch (error) {

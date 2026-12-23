@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { lstat, readdir, rmdir } from "node:fs/promises";
 import { join } from "node:path";
 import { type IdentityOperation, serializeIdentity } from "@praxity/content-identity";
 import {
@@ -8,25 +7,15 @@ import {
 	readLesson,
 	resolveDialogueSpeakers,
 } from "@praxity/grammar";
-import type { ProjectWriteResult } from "../shared/project-write-errors";
-import { planManifestLessons, readCourseManifestData } from "./course-manifest-io";
+import { readCourseManifestData } from "./course-manifest-io";
 import {
 	type CourseIdentitySession,
-	persistCourseIdentity,
 	type ResolvedCourseIdentity,
 	readCourseIdentity,
 	resolveCourseIdentity,
-	withIdentityStoreReuse,
 } from "./identity-store";
-import { readFileWithin, resolveWritablePathWithin } from "./path-security";
-import {
-	applyProjectFilePlan,
-	assertProjectWritesAllowed,
-	isProjectRecoveryPath,
-	type ProjectFileChange,
-	ProjectFileConflictError,
-	withProjectFileTransaction,
-} from "./project-file-transactions";
+import { readFileWithin } from "./path-security";
+import { withProjectFileTransaction } from "./project-file-transactions";
 
 function assertLessonFilename(filename: string): void {
 	if (!/^[^/\\]+\.prax$/i.test(filename) || filename === ".prax")
@@ -58,52 +47,6 @@ export async function readLessonSource(
 			return source;
 		},
 		"read",
-	);
-}
-
-export async function writeLessonSource(
-	courseDir: string,
-	filename: string,
-	source: string,
-	expectedSource?: string,
-	options: {
-		requireExpectedSource?: boolean;
-		createOnly?: boolean;
-		additionalChanges?: readonly ProjectFileChange[];
-		operations?: readonly IdentityOperation[];
-	} = {},
-): Promise<ProjectWriteResult> {
-	assertProjectWritesAllowed();
-	assertLessonFilename(filename);
-	refuseGrammar3(source);
-	return withProjectFileTransaction(
-		courseDir,
-		async (root) =>
-			withIdentityStoreReuse(async () => {
-				let current: string | null = null;
-				try {
-					current = await readLessonSource(root, filename);
-				} catch (error) {
-					if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-				}
-				if (expectedSource !== undefined && current !== expectedSource)
-					throw new ProjectFileConflictError("Lesson changed on disk since it was opened");
-				if (options.requireExpectedSource && expectedSource === undefined && current !== null)
-					throw new Error("Existing lessons require an expected source");
-				if (options.createOnly && current !== null)
-					throw Object.assign(new Error("File already exists"), { code: "EEXIST" });
-				const { lessonFilesOnDisk } = await readCourseManifestData(root);
-				const resolved = await resolveCourseIdentity(root, {
-					lessonPaths: [...new Set([...lessonFilesOnDisk, filename])],
-					sources: { [filename]: source },
-					operations: options.operations,
-				});
-				const durable = await persistCourseIdentity(root, resolved, options.additionalChanges);
-				if (!durable.writeResult)
-					throw new Error("Identity save returned no write acknowledgement");
-				return durable.writeResult;
-			}),
-		"write",
 	);
 }
 
@@ -182,119 +125,4 @@ export async function parseLessonSource(
 		revision: snapshot.sourceHash,
 		identity: resolved,
 	};
-}
-
-export async function deleteLessonSource(courseDir: string, filename: string): Promise<void> {
-	assertProjectWritesAllowed();
-	assertLessonFilename(filename);
-	await withProjectFileTransaction(
-		courseDir,
-		async (root) => {
-			const source = await readLessonSource(root, filename);
-			const { lessonFilesOnDisk } = await readCourseManifestData(root);
-			const resolved = await resolveCourseIdentity(root, {
-				lessonPaths: lessonFilesOnDisk.filter((file) => file !== filename),
-				removedPaths: [filename],
-			});
-			await persistCourseIdentity(root, resolved, [
-				{ path: filename, content: null, expectedContent: source },
-				...(await planManifestLessons(root, (lessons) =>
-					lessons.filter((file) => file !== filename),
-				)),
-			]);
-		},
-		"write",
-	);
-}
-
-export async function renameProjectSource(
-	courseDir: string,
-	from: string,
-	to: string,
-): Promise<void> {
-	assertProjectWritesAllowed();
-	if (from === to) return;
-	if (
-		to.startsWith(`${from}/`) ||
-		[from, to].some(
-			(path) => isProjectRecoveryPath(path) || path.replaceAll("\\", "/").startsWith(".praxity/"),
-		)
-	)
-		throw new Error("Invalid rename target");
-	await withProjectFileTransaction(
-		courseDir,
-		async (root) => {
-			const changes: ProjectFileChange[] = [];
-			const directories: string[] = [];
-			const oldDirectories: string[] = [];
-			const sources: Record<string, string> = {};
-			const removedPaths: string[] = [];
-			const target = await resolveWritablePathWithin(root, join(root, to));
-			try {
-				await lstat(target);
-				throw Object.assign(new Error("Rename destination already exists"), { code: "EEXIST" });
-			} catch (error) {
-				if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-			}
-			async function capture(oldPath: string, newPath: string): Promise<void> {
-				const original = await resolveWritablePathWithin(root, join(root, oldPath));
-				const entry = await lstat(original);
-				if (entry.isSymbolicLink()) throw new Error("Symbolic links are not allowed");
-				if (entry.isDirectory()) {
-					directories.push(newPath);
-					oldDirectories.push(original);
-					for (const child of await readdir(original))
-						await capture(`${oldPath}/${child}`, `${newPath}/${child}`);
-				} else {
-					if (!entry.isFile()) throw new Error("Rename source is not a regular file");
-					const isLesson = oldPath.toLowerCase().endsWith(".prax");
-					if (isLesson) assertLessonFilename(newPath);
-					const bytes = (await readFileWithin(root, original)) as Buffer;
-					changes.push(
-						{ path: newPath, content: bytes, expectedContent: null },
-						{ path: oldPath, content: null, expectedContent: bytes },
-					);
-					if (isLesson) {
-						removedPaths.push(oldPath);
-						sources[newPath] = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
-							bytes,
-						);
-					}
-				}
-			}
-			await capture(from, to);
-			changes.push(
-				...(await planManifestLessons(root, (lessons) =>
-					lessons.map((file) =>
-						file === from
-							? to
-							: file.startsWith(`${from}/`)
-								? `${to}${file.slice(from.length)}`
-								: file,
-					),
-				)),
-			);
-			if (removedPaths.length) {
-				const { lessonFilesOnDisk } = await readCourseManifestData(root);
-				const resolved = await resolveCourseIdentity(root, {
-					lessonPaths: [
-						...lessonFilesOnDisk.filter((file) => !removedPaths.includes(file)),
-						...Object.keys(sources),
-					],
-					removedPaths,
-					sources,
-				});
-				await persistCourseIdentity(root, resolved, changes, { createDirectories: directories });
-			} else await applyProjectFilePlan(root, changes, { createDirectories: directories });
-			for (const directory of oldDirectories.reverse()) {
-				try {
-					await rmdir(directory);
-				} catch (error) {
-					if (!["ENOTEMPTY", "EEXIST"].includes((error as NodeJS.ErrnoException).code ?? ""))
-						throw error;
-				}
-			}
-		},
-		"write",
-	);
 }

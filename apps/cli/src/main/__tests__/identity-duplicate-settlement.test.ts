@@ -10,6 +10,7 @@ import {
 } from "@praxity/content-identity";
 import { readLesson } from "@praxity/grammar";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { saveLessonFixture } from "../../test-utils/identity-fixture";
 import { projectDiskSnapshot } from "../../test-utils/interrupted-project-write";
 import { runPraxityCli } from "../cli";
 import {
@@ -18,11 +19,7 @@ import {
 	persistCourseIdentity,
 	resolveCourseIdentity,
 } from "../identity-store";
-import {
-	resolveLessonSources,
-	resolveLessonSourcesForWrite,
-	writeLessonSource,
-} from "../lesson-source";
+import { resolveLessonSources, resolveLessonSourcesForWrite } from "../lesson-source";
 import { OperationService } from "../operations/operation-service";
 import { withProjectFileTransaction } from "../project-file-transactions";
 import { createStudioProjectSession } from "../studio/project-session";
@@ -526,7 +523,7 @@ async function pendingTemplate() {
 	await writeFile(join(root, "one.prax"), duplicate);
 	const session = await createStudioProjectSession(root);
 	try {
-		await writeLessonSource(root, "one.prax", duplicate, duplicate);
+		await saveLessonFixture(root, "one.prax", duplicate);
 	} finally {
 		await session.close();
 	}
@@ -756,7 +753,7 @@ it.each([
 					matchText: "Unclosed.",
 				});
 			const grammar = anchoredSource.replace("computer,", "computre,") + retainedText;
-			await writeLessonSource(root, "one.prax", grammar, intermediate);
+			await saveLessonFixture(root, "one.prax", grammar);
 			expect((await nodes(root))[donor].status).toBe("active");
 			if (retained)
 				expect((await nodes(root))[retained[0]]).toMatchObject({
@@ -920,7 +917,7 @@ it.each(["removed", "reworded"])(
 		try {
 			expect(await projectDiskSnapshot(root)).toEqual(saved);
 			const grammar = change === "removed" ? base : `${base}\nA distinct copy.\n`;
-			await writeLessonSource(root, "one.prax", grammar, duplicate);
+			await saveLessonFixture(root, "one.prax", grammar);
 			const current = await nodes(root);
 			expect(current[donor].status).toBe("active");
 			expect(Object.values(current).filter((node) => node.status === "pending")).toEqual([]);

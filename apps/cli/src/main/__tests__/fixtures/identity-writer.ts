@@ -1,4 +1,5 @@
-import { parseLessonSource, writeLessonSource } from "../../lesson-source";
+import { saveLessonFixture } from "../../../test-utils/identity-fixture";
+import { parseLessonSource } from "../../lesson-source";
 import { withProjectFileTransaction } from "../../project-file-transactions";
 
 process.on(
@@ -16,7 +17,7 @@ process.on(
 				);
 				return;
 			}
-			await writeLessonSource(message.root, message.filename, message.source);
+			await saveLessonFixture(message.root, message.filename, message.source);
 			const parsed = await parseLessonSource(message.root, message.filename, message.source);
 			process.send?.({ result: parsed.pages.map((page) => page.id) });
 		} catch (error) {

@@ -62,8 +62,6 @@ Pathnames and timestamps alone cannot establish which bytes a host is authorized
   writer between separate admissions can add a head absent from the captured inventory.
 - `resolveLessonSourcesForWrite`: Explicit write owners request candidates inside their existing
   write admission.
-- `capture`: Descendant parents are created by the journaled plan. Its expected-null writes check
-  collisions after those parents exist, including outside races.
 
 ### src/main/path-security.ts
 

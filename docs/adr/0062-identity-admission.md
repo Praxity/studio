@@ -16,8 +16,6 @@ Display identities and caller-owned objects cannot authorize persisted identity 
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
 - `snapshotRecords`: Private canonical facts for validated current heads.
-- `withIdentityStoreReuse`: Retain private validation only until this save completes, independently
-  of the global budget.
 - `recordSlug` and `reserveSlug`: Loading a store and installing a save record every saved slug and
   alias, even when two pages hold the same one. Git can merge two branches that each added a page
   with the same title, and a discarded snapshot can hold the slug of a page that was added again.
