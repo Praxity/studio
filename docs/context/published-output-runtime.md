@@ -691,6 +691,12 @@ Self-check publication remains refused until its output capability is enabled.
 
 The shell retains its direct session-reset implementation for launch redirects.
 
+The `runtime` package holds the HTML pages in `site/` with the `runtime` host,
+which behaves like the standalone host and sends nothing over the network. The
+private answer key, `course.json`, sits beside `site/`. See
+[ADR 0020](../adr/0020-export-bundle-boundaries.md) and the
+[CLI reference](../prax-format/cli.md#export-a-course).
+
 The retained `standalone` target serves the same host and HTML bytes as the
 published HTML package without making a ZIP. It exposes the immutable manifest, a
 stable non-sensitive course token, manifest-checked streaming reads and disposal,
@@ -943,7 +949,10 @@ receives `tabindex="-1"` and focus; without feedback, the question text retains 
 Group submissions focus an available member Retry, then Continue, the remaining
 group Check action, or enabled page/deck navigation, described by the group score.
 The summary is plain and not focusable when an action exists. Terminal groups
-without an action focus the summary with tabindex=-1. Group submission suppresses
+without an action focus the summary with tabindex=-1. The group reads its members'
+results 100 ms after submission. If the learner has moved focus by then to a control
+outside the answered questions, focus stays there: the status region announces the
+score, and the alert announces a missing answer. Group submission suppresses
 member focus once its required responses are ready, so its shared result owns the announcement.
 Incomplete groups retain individual feedback focus until a summary exists. Result refreshes retain
 the summary node. Partial saves retain the score and review links without adding

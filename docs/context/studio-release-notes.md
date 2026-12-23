@@ -21,6 +21,8 @@ Save open edits before upgrading. Durable drafts from the retired editor remain 
 
 Long lines of code inside list items, notes and quotes now wrap, and code blocks in cards scroll in their own box, so the page no longer scrolls sideways on phones or at high zoom. Screen readers and voice control now use the words shown on the Previous and Next buttons. Export a published course again to get both fixes.
 
+Submitting a question group no longer takes focus away from a control the learner moves to right after submitting. Screen readers still hear the result or the missing-answer message. Export a published course again to get the fix.
+
 In a SCORM 1.2 course, a learner's progress is now stored compressed once it no longer fits as plain text. Before, only courses with choice questions did this. Other courses could stop recording pages and results after a few long written answers. Learners' existing progress stays, and scores and completion are reported as before. When the storage does fill up, the learner sees a notice on the answer that wasn't saved and can shorten it. Export a published course again to get this.
 
 Don't put an older copy of a SCORM 1.2 course back in the LMS once learners have used the new one. A copy exported before 24 October 2026 can't read compressed progress: learners see a course with no progress, and what they do there isn't saved. Their earlier progress isn't lost. It opens again when you restore the newer copy. A copy exported between 24 October 2026 and this version shows the progress, but if the course has no choice question, it can't save anything more for a learner whose progress is compressed.

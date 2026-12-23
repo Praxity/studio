@@ -227,6 +227,6 @@ export interface InteractionRecord extends AssessmentAttemptMetadata {
 	timestamp: number;
 }
 
-export type ExportFormat = "scorm12" | "scorm2004" | "xapi" | "html";
+export type ExportFormat = "scorm12" | "scorm2004" | "xapi" | "html" | "runtime";
 
 export type Scorm2004Edition = "3rd" | "4th";
