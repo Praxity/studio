@@ -1,0 +1,76 @@
+name: Nightly alert
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: CI run ID to treat as the nightly run
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  issues: write
+
+jobs:
+  alert:
+    if: github.repository == (vars.STUDIO_SOURCE_REPO || github.repository) && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'schedule')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: nightly-alert
+      cancel-in-progress: false
+    steps:
+      - name: Open, update or close the nightly issue
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
+          LABEL: nightly-failure
+        run: |
+          if [[ ! "$RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::The run ID must be a number."
+            exit 1
+          fi
+          run=$(gh run view "$RUN_ID" --json conclusion,createdAt,event,jobs,status,url)
+          read -r event status url created conclusion <<< "$(jq -r '[.event, .status, .url, .createdAt, .conclusion] | join(" ")' <<< "$run")"
+          if [[ "$event" != schedule && "$event" != workflow_dispatch ]]; then
+            echo "::error::Only scheduled and manual CI runs can be reported."
+            exit 1
+          fi
+          if [[ "$status" != completed ]]; then
+            echo "::error::Run $RUN_ID has not finished."
+            exit 1
+          fi
+          if [[ "$conclusion" == skipped || "$conclusion" == neutral ]]; then
+            echo "Run $RUN_ID ended as $conclusion. Nothing to report."
+            exit 0
+          fi
+          issue=$(gh issue list --state open --label "$LABEL" --json number --jq '.[0].number // empty')
+          if [[ "$conclusion" == success ]]; then
+            if [[ -n "$issue" ]]; then
+              gh issue close "$issue" --comment "The CI run started at $created passed: $url"
+            else
+              echo "Run $RUN_ID passed and no nightly issue is open."
+            fi
+            exit 0
+          fi
+          jobs=$(jq -r '[.jobs[] | select(.conclusion | IN("success", "skipped", "neutral") | not) | "- `\(.name)`: \(.conclusion)"] | if length == 0 then "- None listed. The run may have stopped before any job started." else .[] end' <<< "$run")
+          body="The CI run started at $created ended with the result \`$conclusion\`: $url
+
+          Jobs that did not pass:
+
+          $jobs
+
+          Open the run, read the log of each job, then fix the cause or rerun the failed jobs. This issue closes when a nightly run passes."
+          if [[ -n "$issue" ]]; then
+            gh issue comment "$issue" --body "$body"
+          else
+            gh label create "$LABEL" --force --color B60205 --description "The nightly CI run on main did not pass"
+            gh issue create --title "Nightly CI run on main did not pass" --label "$LABEL" --assignee aharlap --body "$body"
+          fi
