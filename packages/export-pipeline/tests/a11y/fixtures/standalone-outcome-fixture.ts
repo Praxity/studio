@@ -1,6 +1,6 @@
 import { buildScormPackage, type CourseExportInput } from "../../../src/build";
 import { extractDesktopDesignFromFrontmatter } from "../../../src/desktop-design";
-import { inkAccentDesign } from "../../preset-design";
+import { designWithInkAccent } from "../../preset-design";
 import { activityBugsFixture } from "./activity-bugs-fixture";
 
 export async function buildStandaloneOutcome(
@@ -34,7 +34,7 @@ export async function buildStandaloneOutcome(
 	const course: CourseExportInput = {
 		...base,
 		...extractDesktopDesignFromFrontmatter({
-			design: inkAccentDesign(dark),
+			design: designWithInkAccent(dark),
 		}),
 		id: `outcome-${locale}-${dark}-${attempts}-${passMark}`,
 		title: french ? "Résultat du cours" : "Course result",

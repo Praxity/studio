@@ -1,5 +1,5 @@
 import { extractDesktopDesignFromFrontmatter } from "../../../src/desktop-design";
-import { inkAccentDesign } from "../../preset-design";
+import { designWithInkAccent } from "../../preset-design";
 import { activityBugsFixture } from "./activity-bugs-fixture";
 
 export function activityCardsFixture(locale: "en" | "fr", dark = false) {
@@ -7,7 +7,7 @@ export function activityCardsFixture(locale: "en" | "fr", dark = false) {
 	Object.assign(
 		course,
 		extractDesktopDesignFromFrontmatter({
-			design: inkAccentDesign(dark),
+			design: designWithInkAccent(dark),
 		}),
 	);
 	const question = course.content[0].blocks.find((block) => block.type === "assessment");

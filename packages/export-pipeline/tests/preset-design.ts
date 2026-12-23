@@ -14,7 +14,7 @@ export function presetDesign(
 	} as DesignVariants;
 }
 
-export function inkAccentDesign(dark: boolean): DesignVariants {
+export function designWithInkAccent(dark: boolean): DesignVariants {
 	return {
 		...presetDesign(dark ? "clay" : "ink", dark ? "dark" : "light"),
 		colorAccent: READING_PALETTES.ink.light.colorAccent,
