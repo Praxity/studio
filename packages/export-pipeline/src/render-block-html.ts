@@ -842,6 +842,10 @@ function renderTable(
 		: ` aria-label="${escapeHtml(strings.dataTable)}"`;
 	const headerRow = data.highlightHeaderRow !== false;
 	const headerCol = data.highlightHeaderCol === true;
+	const isNumeric = (field: (string | number)[]) =>
+		/^[+\-−]?(?:\d+(?:[, \u00a0\u202f]\d{3})*(?:\.\d+)?|\d+(?:\.\d{3})*(?:,\d+)?)(?:%)?$/u.test(
+			htmlToPlainText(renderInlineField(data, field)).trim(),
+		);
 	const renderCells = (cells: string[], rowIndex?: number) =>
 		cells
 			.map((_cell, index) => {
@@ -852,14 +856,15 @@ function renderTable(
 				const alignment = data.columnAlignments?.[index];
 				const field = rowIndex === undefined ? ["headers", index] : ["rows", rowIndex, index];
 				const content = renderInlineField(data, field);
-				const numeric =
-					/^[+\-−]?(?:\d+(?:[, \u00a0\u202f]\d{3})*(?:\.\d+)?|\d+(?:\.\d{3})*(?:,\d+)?)(?:%)?$/u.test(
-						htmlToPlainText(content).trim(),
-					);
+				const numeric = isNumeric(field);
+				const headsNumbers =
+					isColumnHeader &&
+					rows.length > 0 &&
+					rows.every((_row, row) => isNumeric(["rows", row, index]));
 				const align =
 					alignment === "center" || alignment === "right" || alignment === "left"
 						? alignment
-						: numeric
+						: numeric || headsNumbers
 							? "end"
 							: "left";
 				return `<${tag}${scope}${numeric ? ' data-numeric="true"' : ""} style="text-align:${align}">${content}</${tag}>`;
