@@ -1928,6 +1928,113 @@ describe("PreviewAssessmentBlock — hotspot", () => {
 		expect(container.querySelector("[data-passed]")).toHaveAttribute("data-passed", "true");
 	});
 
+	const spots = (gaugeCorrect: boolean) =>
+		adaptGrammarPreviewBlocks(
+			readBlockSource(`::: hotspot Select the faults {scored points=10 attempts=2}
+![Equipment controls](/assets/controls.png)
+- Valve {x=30 y=40 correct}
+- Gauge {x=60 y=50${gaugeCorrect ? " correct" : ""}}
+- Lamp {x=80 y=20}
+:::
+`).blocks,
+		)[0];
+	const showSpots = (block: ReturnType<typeof spots>, locale = "en") =>
+		render(
+			<Wrapper>
+				<LocaleContext.Provider value={locale}>
+					<PreviewAssessmentBlock
+						data={block.data as unknown as AssessmentBlockData}
+						blockId="spots"
+					/>
+				</LocaleContext.Provider>
+			</Wrapper>,
+		);
+	const spot = (name: string) => screen.getByRole("button", { name });
+
+	it("accepts every correct spot, reports each one and restores the answer", () => {
+		const block = spots(true);
+		const ids = (block.data.response as { hotspots: { id: string }[] }).hotspots.map(
+			({ id }) => id,
+		);
+		const { values } = installLearnerBlockState();
+		const reports: Array<{ responseText: string }> = [];
+		const collect = (event: Event) => reports.push((event as CustomEvent).detail);
+		document.addEventListener("praxity:assessment-response", collect);
+		const first = showSpots(block);
+		fireEvent.click(spot("Valve"));
+		fireEvent.click(spot("Lamp"));
+		fireEvent.click(spot("Gauge"));
+		fireEvent.click(spot("Lamp"));
+		expect(spot("Valve")).toHaveAttribute("aria-pressed", "true");
+		expect(spot("Gauge")).toHaveAttribute("aria-pressed", "true");
+		expect(spot("Lamp")).toHaveAttribute("aria-pressed", "false");
+		fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+		document.removeEventListener("praxity:assessment-response", collect);
+		expect(first.container.querySelector("[data-score]")).toHaveAttribute("data-score", "10");
+		expect(reports.map(({ responseText }) => responseText)).toEqual([
+			[ids[0], ids[1]].sort().join("[,]"),
+		]);
+		expect(values.get("spots")).toMatchObject({ correct: true, attemptCount: 1 });
+		first.unmount();
+		const second = showSpots(block);
+		expect(spot("Valve")).toHaveAttribute("aria-pressed", "true");
+		expect(spot("Gauge")).toHaveAttribute("aria-pressed", "true");
+		expect(second.container.querySelector("[data-score]")).toHaveAttribute("data-score", "10");
+	});
+
+	it("marks one of two correct spots as wrong", () => {
+		const { container } = showSpots(spots(true));
+		fireEvent.click(spot("Valve"));
+		fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+		expect(container.querySelector("[data-result]")).toHaveAttribute("data-result", "incorrect");
+	});
+
+	it("restores a wrong answer saved when only one spot could be selected", () => {
+		const block = spots(true);
+		const [valve] = (block.data.response as { hotspots: { id: string }[] }).hotspots;
+		const saved = {
+			version: 1,
+			kind: "assessment",
+			assessmentType: "hotspot",
+			attemptCount: 1,
+			checked: true,
+			correct: false,
+			completed: false,
+			interacted: true,
+			answer: [valve.id],
+		};
+		const { write } = installLearnerBlockState({ spots: saved });
+		Element.prototype.scrollIntoView = vi.fn();
+		const { container } = showSpots(block);
+		expect(spot("Valve")).toHaveAttribute("aria-pressed", "true");
+		expect(container.querySelector("[data-attempted]")).toHaveAttribute("data-result", "incorrect");
+		expect(write).not.toHaveBeenCalled();
+		fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+		fireEvent.click(spot("Valve"));
+		fireEvent.click(spot("Gauge"));
+		fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+		expect(container.querySelector("[data-score]")).toHaveAttribute("data-score", "10");
+	});
+
+	it.each([
+		["en", true, "3 regions. Select all that apply."],
+		["en", false, "3 regions. Select a region."],
+		["fr", true, "3 zones. Sélectionnez toutes les zones applicables."],
+		["fr", false, "3 zones. Sélectionnez une zone."],
+	])("prompts in %s when several spots are correct: %s", (locale, several, prompt) => {
+		const { container } = showSpots(spots(several), locale);
+		expect(screen.getByRole("group", { name: prompt })).toBeInTheDocument();
+		expect(container.querySelector(".praxity-hotspot-caption")).toHaveTextContent(prompt);
+	});
+
+	it("keeps one selection when one spot is correct", () => {
+		showSpots(spots(false));
+		fireEvent.click(spot("Valve"));
+		fireEvent.click(spot("Gauge"));
+		expect(spot("Valve")).toHaveAttribute("aria-pressed", "false");
+		expect(spot("Gauge")).toHaveAttribute("aria-pressed", "true");
+	});
+
 	it("discards a completed answer when its hotspot was removed", () => {
 		installLearnerBlockState({
 			"edited-hotspot": {

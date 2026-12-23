@@ -1307,6 +1307,11 @@ function HotspotPreview({
 		(response as unknown as { regions?: HotspotResponse["hotspots"] }).regions ??
 		[];
 
+	const selectionPrompt = interpolate(
+		isSingle ? s.hotspotSelectionPrompt : s.hotspotMultipleSelectionPrompt,
+		{ total: hotspots.length },
+	);
+
 	const toggleHotspot = (id: string) => {
 		if (disabled) return;
 		let nextIds: Set<string>;
@@ -1341,7 +1346,7 @@ function HotspotPreview({
 			<div
 				role="group"
 				className="praxity-hotspot-scroll"
-				aria-label={interpolate(s.hotspotSelectionPrompt, { total: hotspots.length })}
+				aria-label={selectionPrompt}
 				// biome-ignore lint/a11y/noNoninteractiveTabindex: named image scroll region must be keyboard reachable
 				tabIndex={0}
 			>
@@ -1465,7 +1470,7 @@ function HotspotPreview({
 							selected: selectedIds.size,
 							total: hotspots.length,
 						})
-					: interpolate(s.hotspotSelectionPrompt, { total: hotspots.length })}
+					: selectionPrompt}
 			</Text>
 		</Stack>
 	);
@@ -1989,7 +1994,7 @@ export function PreviewAssessmentBlock({
 			case "textResponse":
 				return textResponseValue;
 			case "hotspot":
-				return [...hotspotSelectedIds].sort().join(",");
+				return [...hotspotSelectedIds].sort().join("[,]");
 			case "matching":
 				return JSON.stringify(matchingSelections);
 			case "sequence":

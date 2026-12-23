@@ -268,9 +268,9 @@ The subject is the question. Write a numbered scale of 2 to 10 labels, then at l
 
 ## hotspot
 
-Ask learners to select a region of an image. See the [example](../examples/patterns/hotspot-regions.prax).
+Ask learners to select one or more regions of an image. See the [example](../examples/patterns/hotspot-regions.prax).
 
-The subject is the question. Put exactly one image before a nonempty flat bullet list of spots. Each spot is `- Label {settings}`. At least one spot must be correct. Coordinates are percentages of the image. Shapes must stay inside its bounds. See the spot settings below.
+The subject is the question. Put exactly one image before a nonempty flat bullet list of spots. Each spot is `- Label {settings}`. At least one spot must be correct. When several are, learners are asked to select all that apply, and the answer is right only when they select every correct spot and no other. Coordinates are percentages of the image. Shapes must stay inside its bounds. See the spot settings below.
 
 [Shared block settings](blocks.md#shared-block-settings) apply.
 
