@@ -470,8 +470,13 @@ has a finite score. Courses without a pass mark keep their existing completion b
   optional questions are excluded. Groups with every question required keep the same score.
 - The tracker and manifest use the same pass mark, rounded to two decimal places in
   percent, so the SCO and an LMS agree at the boundary.
-- Standalone HTML ignores a saved pass mark: it has no LMS to report to. An invalid
-  `passingScore` in `praxity.json` stops the export instead of silently dropping it.
+- Standalone HTML shows the result to the learner: it has no LMS to report to.
+- Every field in `praxity.json` is optional and has a default. Invalid JSON or an unusable
+  value in any known field stops HTML, SCORM and xAPI exports, and the Studio preview,
+  with a message that names the field. An unknown field only adds an export warning. The
+  field list is in `docs/prax-format/cli.md`, "Export settings".
+- The Studio preview accepts a pass mark in a course without a counted question and shows no
+  result. `deployCourse` refuses it for packaged exports.
 
 Regression coverage: `tests/tracking.test.ts` (decision timing, groups, retries, SCORM 1.2
 status), `build-desktop-mode.test.ts` (host config and both manifests from a real package),
