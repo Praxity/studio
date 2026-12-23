@@ -107,7 +107,6 @@ for (const condition of markerConditions) {
 			scale: 1,
 			...condition,
 		};
-		const levelLimit = settings.large ? 1.5 : settings.width < 360 ? 1.25 : 1;
 		const context = await browser.newContext({
 			viewport: { width: settings.width, height: 900 },
 			deviceScaleFactor: settings.scale,
@@ -159,6 +158,10 @@ for (const condition of markerConditions) {
 					await expect(radio).toBeVisible();
 					expect(await radio.evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
 				}
+				for (const { offsets } of await choiceCentres(
+					card.locator(".praxity-assessment-choice-option"),
+				))
+					expect.soft(Math.max(...offsets), "native radio centring").toBeLessThanOrEqual(0.5);
 				return;
 			}
 			for (const row of measurements) {
@@ -168,7 +171,7 @@ for (const condition of markerConditions) {
 				expect.soft(row.m1, `${state} ${row.glyph} M1`).toBeLessThanOrEqual(0.5);
 				expect.soft(row.m2, `${state} ${row.glyph} M2 first line`).toBeLessThanOrEqual(0.5);
 				if (row.lines === 1 && !row.hasStatus)
-					expect.soft(row.m3, `${state} ${row.glyph} M3`).toBeLessThanOrEqual(levelLimit);
+					expect.soft(row.m3, `${state} ${row.glyph} M3`).toBeLessThanOrEqual(0.75);
 			}
 			const first = measurements[0];
 			const unknown = measurements.at(-1);
@@ -752,7 +755,12 @@ for (const width of [1280, 390]) {
 				expect.soft(result.controlWidth, `${result.label} checklist width`).toBe(checklistBox);
 				expect.soft(result.controlHeight, `${result.label} checklist height`).toBe(checklistBox);
 			}
-			for (const { offsets, sizes } of await choiceCentres(checklistRows)) {
+			const checklistCentres = await choiceCentres(checklistRows);
+			await page.setViewportSize({ width: 320, height: 900 });
+			checklistCentres.push(...(await choiceCentres(checklistRows)));
+			await page.setViewportSize({ width, height: 900 });
+			for (const { offsets, sizes, overflow } of checklistCentres) {
+				expect.soft(overflow, "checklist row fits its width").toBeLessThanOrEqual(0);
 				expect.soft(Math.max(...offsets), "checklist box centring").toBeLessThanOrEqual(0.5);
 				expect.soft(sizes[2][0] / sizes[1][0], "checklist box growth").toBeCloseTo(4 / 3, 2);
 			}

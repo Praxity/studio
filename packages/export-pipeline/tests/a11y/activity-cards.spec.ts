@@ -25,6 +25,52 @@ async function token(target: Locator, property: string, name: string) {
 	);
 }
 
+for (const [lang, whole, long] of [
+	["en", ["Wednesday", "deliberately"], "Internationalization"],
+	["fr", ["Mercredi", "Apprentissage"], "Anticonstitutionnellement"],
+] as const)
+	test(`${lang} words stay whole beside the larger boxes on a small phone`, async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 900 });
+		await page.goto(`${readTestEnv().url}/activity-cards-${lang}-light/index.html`);
+		for (const id of ["choice", "multiple"]) {
+			const island = page.locator(`[data-island="assessment"][data-block-id="${id}"]`);
+			await island.scrollIntoViewIfNeeded();
+			await expect(island).toHaveAttribute("data-hydrated", "");
+			await page.evaluate(() => document.fonts.ready);
+			const label = island.locator(".praxity-choice-label").first();
+			await expect(label).toHaveCSS("hyphens", "manual");
+			await page.evaluate(() =>
+				document.documentElement.style.setProperty("font-size", "200%", "important"),
+			);
+			await page.setViewportSize({ width: 319, height: 900 });
+			await page.setViewportSize({ width: 320, height: 900 });
+			await expect(label).toHaveCSS("hyphens", "auto");
+			const measured = await label.evaluate(
+				(element, words) => {
+					element.style.setProperty("hyphens", "manual");
+					const row = element.closest(".praxity-assessment-choice-option");
+					if (!row) throw new Error("Missing option row");
+					const text = document.createElement("span");
+					element.replaceChildren(text);
+					return words.map((word) => {
+						text.textContent = word;
+						return {
+							word,
+							lines: text.getClientRects().length,
+							overflow: row.scrollWidth - row.clientWidth,
+						};
+					});
+				},
+				[...whole, long],
+			);
+			for (const { word, lines, overflow } of measured) {
+				expect(overflow, `${word} fits its row`).toBeLessThanOrEqual(0);
+				if (word !== long) expect(lines, `${word} stays whole`).toBe(1);
+			}
+			await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+		}
+	});
+
 for (const mode of ["light", "dark"] as const) {
 	for (const width of [1280, 390]) {
 		for (const direction of ["ltr", "rtl"] as const) {

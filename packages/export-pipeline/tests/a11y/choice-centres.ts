@@ -6,7 +6,8 @@ export async function choiceCentres(rows: Locator) {
 		const root = document.documentElement;
 		const measure = (row: Element) => {
 			const text = row.querySelector<HTMLElement>(LABEL);
-			const marker = row.querySelector(".praxity-choice-key") ?? row.querySelector("input");
+			const key = row.querySelector(".praxity-choice-key");
+			const marker = key?.getClientRects().length ? key : row.querySelector("input");
 			if (!text || !marker) throw new Error("Missing choice text or marker");
 			const probe = document.createElement("span");
 			probe.style.cssText =
