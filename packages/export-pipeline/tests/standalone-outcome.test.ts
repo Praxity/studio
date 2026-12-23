@@ -28,76 +28,79 @@ function fixture(passMark: number | undefined, ids = ["question"]) {
 }
 
 describe("standalone course outcome", () => {
-	it("the standalone host derives outcomes without saving score or success", () => {
-		const { dom, runtime } = fixture(80);
-		dom.window.document.body.innerHTML = `<script id="praxity-host-config" type="application/json">${JSON.stringify(
-			{
-				version: 1,
-				courseId: "outcome",
-				pageId: "summary",
-				pageTitle: "Summary",
-				currentPage: 1,
-				totalPages: 1,
-				currentSlug: "summary",
-				availableSlugs: ["summary"],
-				pageIdMap: { summary: "summary" },
-				completionMethod: "allPages",
-				pageRole: "content",
-				strings: {},
-				passMark: 80,
-				scoredAssessmentIds: ["question"],
-			},
-		)}</script><script id="praxity-deployment-config" type="application/json">{"format":"standalone"}</script>`;
-		Object.defineProperty(dom.window.document, "readyState", { value: "complete" });
-		initializeCourseHost(
-			{ format: "standalone", createRuntime: () => runtime },
-			{
-				win: dom.window as unknown as Window,
-				doc: dom.window.document,
-				location: dom.window.location,
-				history: dom.window.history,
-			},
-		);
-		const host = dom.window as unknown as Window;
-		runtime.setBlockState("question", { completed: false });
-		dom.window.document.dispatchEvent(
-			new dom.window.CustomEvent("praxity:assessment-response", {
-				detail: {
-					blockId: "question",
-					responseText: "Yes",
-					correct: false,
-					score: 0,
-					maxScore: 100,
-					attemptsUsed: 1,
-					maxAttempts: 2,
+	it.each(["standalone", "runtime"] as const)(
+		"the %s host derives outcomes without saving score or success",
+		(format) => {
+			const { dom, runtime } = fixture(80);
+			dom.window.document.body.innerHTML = `<script id="praxity-host-config" type="application/json">${JSON.stringify(
+				{
+					version: 1,
+					courseId: "outcome",
+					pageId: "summary",
+					pageTitle: "Summary",
+					currentPage: 1,
+					totalPages: 1,
+					currentSlug: "summary",
+					availableSlugs: ["summary"],
+					pageIdMap: { summary: "summary" },
+					completionMethod: "allPages",
+					pageRole: "content",
+					strings: {},
+					passMark: 80,
+					scoredAssessmentIds: ["question"],
 				},
-			}),
-		);
-		expect(host.__praxityTracker?.getOutcome?.()).toBeUndefined();
-		runtime.setBlockState("question", { completed: true });
-		dom.window.document.dispatchEvent(
-			new dom.window.CustomEvent("praxity:assessment-response", {
-				detail: {
-					blockId: "question",
-					responseText: "Yes",
-					correct: true,
-					score: 80,
-					maxScore: 100,
-					attemptsUsed: 2,
-					maxAttempts: 2,
+			)}</script><script id="praxity-deployment-config" type="application/json">${JSON.stringify({ format })}</script>`;
+			Object.defineProperty(dom.window.document, "readyState", { value: "complete" });
+			initializeCourseHost(
+				{ format, createRuntime: () => runtime },
+				{
+					win: dom.window as unknown as Window,
+					doc: dom.window.document,
+					location: dom.window.location,
+					history: dom.window.history,
 				},
-			}),
-		);
-		const key = dom.window.localStorage.key(0);
-		assert(key);
-		const saved = dom.window.localStorage.getItem(key);
-		expect(host.__praxityTracker?.getOutcome?.()).toEqual({ score: 80, passed: true });
-		expect(dom.window.localStorage.getItem(key)).toBe(saved);
-		expect(runtime.getScore()).toBeNull();
-		expect(runtime.getCompletion()).toBe("completed");
-		expect(dom.window.localStorage.length).toBe(1);
-		dom.window.close();
-	});
+			);
+			const host = dom.window as unknown as Window;
+			runtime.setBlockState("question", { completed: false });
+			dom.window.document.dispatchEvent(
+				new dom.window.CustomEvent("praxity:assessment-response", {
+					detail: {
+						blockId: "question",
+						responseText: "Yes",
+						correct: false,
+						score: 0,
+						maxScore: 100,
+						attemptsUsed: 1,
+						maxAttempts: 2,
+					},
+				}),
+			);
+			expect(host.__praxityTracker?.getOutcome?.()).toBeUndefined();
+			runtime.setBlockState("question", { completed: true });
+			dom.window.document.dispatchEvent(
+				new dom.window.CustomEvent("praxity:assessment-response", {
+					detail: {
+						blockId: "question",
+						responseText: "Yes",
+						correct: true,
+						score: 80,
+						maxScore: 100,
+						attemptsUsed: 2,
+						maxAttempts: 2,
+					},
+				}),
+			);
+			const key = dom.window.localStorage.key(0);
+			assert(key);
+			const saved = dom.window.localStorage.getItem(key);
+			expect(host.__praxityTracker?.getOutcome?.()).toEqual({ score: 80, passed: true });
+			expect(dom.window.localStorage.getItem(key)).toBe(saved);
+			expect(runtime.getScore()).toBeNull();
+			expect(runtime.getCompletion()).toBe("completed");
+			expect(dom.window.localStorage.length).toBe(1);
+			dom.window.close();
+		},
+	);
 	it.each([
 		[0, false],
 		[79, false],

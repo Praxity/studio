@@ -27,6 +27,7 @@ async function fixture() {
 			scorm12: "host.js",
 			scorm2004: "host.js",
 			xapi: "host.js",
+			runtime: "host.js",
 		},
 		islands: {} as ViewerBundleManifest["islands"],
 		islandDependencies: {} as ViewerBundleManifest["islandDependencies"],

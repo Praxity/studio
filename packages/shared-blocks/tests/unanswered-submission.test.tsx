@@ -300,6 +300,62 @@ describe("a group submitted with an unanswered question", () => {
 		);
 	});
 
+	const moveToNotesAfterSubmitting = async (name: string) => {
+		const submit = await screen.findByRole("button", { name });
+		submit.focus();
+		fireEvent.click(submit);
+		const notes = screen.getByRole("textbox", { name: "Notes" });
+		notes.focus();
+		await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
+		return notes;
+	};
+	const notesField = <input aria-label="Notes" />;
+
+	it.each([
+		["oneOf", "Submit selected"],
+		["all", "Submit all"],
+	])(
+		"leaves focus where the learner moved it after submitting a mode=%s group",
+		async (mode, button) => {
+			installState();
+			render(
+				<>
+					<Page
+						blocks={group(
+							`mode=${mode}`,
+							choice("First", "scored dontKnow=false"),
+							choice("Second", "scored dontKnow=false"),
+						)}
+					/>
+					{notesField}
+				</>,
+			);
+			expect(await moveToNotesAfterSubmitting(button)).toHaveFocus();
+			expect(screen.getByRole("alert")).toHaveTextContent(requiredMessage);
+			expect(radio("First right")).toHaveAccessibleDescription(requiredMessage);
+		},
+	);
+
+	it.each([
+		["right", "1 of 1 correct · Score: 100% - Passed"],
+		["wrong", "0 of 1 correct · Score: 0% - Not passed"],
+	])(
+		"announces the result of a %s answer without taking focus from where the learner moved it",
+		async (answer, result) => {
+			installState();
+			render(
+				<>
+					<Page blocks={group("mode=all", choice("First", "scored attempts=2 dontKnow=false"))} />
+					{notesField}
+				</>,
+			);
+			fireEvent.click(radio(`First ${answer}`));
+			expect(await moveToNotesAfterSubmitting("Submit all")).toHaveFocus();
+			expect(document.querySelector(".praxity-ag-results-score")).toHaveTextContent(result);
+			expect(document.querySelector("[data-assessment-group-status]")).toHaveTextContent(result);
+		},
+	);
+
 	it("reports a question whose answer was cleared as missing", async () => {
 		installState();
 		const blocks = group(

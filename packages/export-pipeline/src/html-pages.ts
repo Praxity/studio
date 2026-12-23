@@ -85,6 +85,8 @@ export async function generateHtmlPages(
 		runtimeMode,
 		islands: [...courseIslands].sort(),
 		stylesheetsUsed: [...usedStylesheets],
+		publishedPages: prepared.config.pages,
+		choiceFacts: prepared.choiceFacts,
 		pages: config.pages.map((page, index) => {
 			const runtime = pageRuntimePlans.get(page.id);
 			if (!runtime) throw new Error(`Missing page runtime plan: ${page.id}`);
