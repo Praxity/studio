@@ -87,7 +87,7 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 		view.clearTimeout(unlockTimer);
 		slow = false;
 	};
-	const open = (activity: AnswerActivity, boxes = closed(activity)) => {
+	const open = (activity: AnswerActivity, boxes = closed(activity), message?: string) => {
 		if (!locked.has(activity)) return;
 		let announcement = "",
 			checking = false;
@@ -99,7 +99,7 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 			const strings = savedAnswerStrings[resolveLocale(root.lang)];
 			if (answer) answer.readOnly = false;
 			checking ||= live?.textContent === strings.loading;
-			if (doc.activeElement === answer && line(root)) announcement = strings.ready;
+			if (doc.activeElement === answer && line(root)) announcement = message ?? strings.ready;
 			notify(root);
 		}
 		const done = checking && !doc.querySelector('[data-saved-answer="loading"]');
@@ -179,6 +179,8 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 				}
 		},
 		unavailable(root: HTMLElement, failed: boolean) {
+			const live = region();
+			if (!failed && live && live.textContent === line(root)?.textContent) live.textContent = "";
 			notify(root, failed ? "unavailable" : undefined);
 		},
 		dispose() {

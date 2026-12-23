@@ -1,4 +1,6 @@
+import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
 import type { getDistractorPresentationStrings } from "@praxity/shared-blocks/i18n/practice-host-strings";
+import { comparedAnswerShown } from "@praxity/shared-blocks/i18n/self-check-host-strings";
 import { captureLearnerBlockState } from "@praxity/shared-blocks/learner-block-state";
 import { requestSelfCheckFrame } from "@praxity/shared-blocks/self-check-consumers";
 import {
@@ -380,7 +382,15 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 					return;
 				}
 				rebindView = false;
-				owner.answers.open("writeDistractors", [root]);
+				const checked = mount.checkedAnswer && !mount.restoreWriteHold;
+				const keptBelow = mount.readDone && mount.restoreStatus === "unavailable";
+				if (keptBelow && doc.activeElement === answer && root.querySelector("[data-saved-answer]"))
+					announce(ui.distractorsInvalid);
+				owner.answers.open(
+					"writeDistractors",
+					[root],
+					checked ? comparedAnswerShown[resolveLocale(root.lang)] : keptBelow ? "" : undefined,
+				);
 				if (replayRefusal) {
 					replayRefusal = false;
 					void dispatch({ type: "check", blockId });
@@ -389,7 +399,6 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 				const ready = mount.readDone || mount.restoreStatus === "unavailable";
 				baseline.hidden = true;
 				container.hidden = !ready;
-				const checked = mount.checkedAnswer && !mount.restoreWriteHold;
 				answer.readOnly = checked;
 				if (answer.value !== mount.value.answer) answer.value = mount.value.answer;
 				check.setAttribute(
@@ -646,6 +655,7 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 							const rules = await waiting(adapter.loadWriteDistractorsAsset(reference, doc));
 							if (!activeLifetime(next) || !ticket.current())
 								throw new Error("EWRITEDISTRACTORSCANCELLED");
+							owner.answers.retry("writeDistractors");
 							presentations.set(reference.blockId, rules);
 							return rules;
 						},
