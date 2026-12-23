@@ -186,6 +186,20 @@ export function initializeCourseHost(
 				!adapter.isFallback?.(runtime),
 		});
 
+	const recordVisit = (tracker: CourseTracker | undefined, bookmark: string) => {
+		const runtime = hostWindow.__praxityRuntime;
+		const canComplete =
+			page.passMark === undefined &&
+			page.completionMethod !== "quiz" &&
+			runtime?.getCompletion() === "incomplete";
+		tracker?.trackPageVisit(page.pageId, bookmark);
+		try {
+			if (canComplete && runtime.getCompletion() === "completed") runtime.commit();
+		} catch (error) {
+			console.warn(error);
+		}
+	};
+
 	const announce = (lifetime = owner?.lifetime()) => {
 		const authority = owner;
 		if (authority && (!lifetime?.current() || announcing === lifetime)) return;
@@ -210,8 +224,7 @@ export function initializeCourseHost(
 					? page.pageId
 					: `index.html?praxity-page=${encodeURIComponent(page.pageId)}`;
 			provider.finalizeLearner = (pass) => {
-				if ((!authority || lifetime?.current()) && pass.current())
-					tracker?.trackPageVisit(page.pageId, bookmark);
+				if ((!authority || lifetime?.current()) && pass.current()) recordVisit(tracker, bookmark);
 			};
 		}
 		const publish = () => {
@@ -286,10 +299,10 @@ export function initializeCourseHost(
 						adapter.isFallback?.(runtime) === true
 							? page.pageId
 							: `index.html?praxity-page=${encodeURIComponent(page.pageId)}`;
-					if (!page.deferVisits) tracker.trackPageVisit(page.pageId, bookmark);
+					if (!page.deferVisits) recordVisit(tracker, bookmark);
 					else {
 						provider.finalizeLearner = (pass) => {
-							if (owned() && pass.current()) tracker.trackPageVisit(page.pageId, bookmark);
+							if (owned() && pass.current()) recordVisit(tracker, bookmark);
 						};
 					}
 				}
