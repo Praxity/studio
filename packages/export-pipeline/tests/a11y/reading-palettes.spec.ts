@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import { resolveDesignTokens } from "@praxity/shared-blocks/themes/resolve-design-tokens";
 import { buildSync } from "esbuild";
-import { ensureContrast } from "../../../editor-core/src/lib/themes/oklch";
+import { ensureContrast } from "../../../shared-blocks/src/themes/oklch";
 import { type CourseConfig, generateCourseCss, generateHtmlPage } from "../../src/html-gen";
 import { presetDesign } from "../preset-design";
 import { waitForSettledStyles } from "./helpers";

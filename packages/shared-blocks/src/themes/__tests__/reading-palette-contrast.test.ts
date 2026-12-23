@@ -1,9 +1,9 @@
 import type { DesignVariants } from "@praxity/grammar";
-import { contrastRatio } from "@praxity/shared-blocks/color-math";
-import { READING_PALETTES } from "@praxity/shared-blocks/themes/reading-palettes";
-import { resolveDesignTokens } from "@praxity/shared-blocks/themes/resolve-design-tokens";
 import { describe, expect, it } from "vitest";
+import { contrastRatio } from "../../color-math";
 import { ensureContrast } from "../oklch";
+import { READING_PALETTES } from "../reading-palettes";
+import { resolveDesignTokens } from "../resolve-design-tokens";
 
 const prefix = "--praxity-color-";
 

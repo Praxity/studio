@@ -1,14 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { lstat, realpath, stat } from "node:fs/promises";
 import path from "node:path";
-import en from "@praxity/editor-core/messages/en" with { type: "json" };
-import fr from "@praxity/editor-core/messages/fr" with { type: "json" };
-import { DEFAULT_PROJECT_CONFIG } from "@praxity/editor-core/types";
 import { ViewerAssetsError } from "@praxity/export-pipeline/bundle-viewer";
 import { CoursePracticeAdmissionError } from "@praxity/grammar";
 import { createTranslator } from "use-intl/core";
 import { CourseHomeUrlError } from "../shared/course-manifest";
 import { type ExportFormat, studioPortSchema } from "../shared/ipc-schemas";
+import en from "../shared/messages/en.json" with { type: "json" };
+import fr from "../shared/messages/fr.json" with { type: "json" };
 import type { SelfCheckNarrationWarning } from "../shared/narration-sidecar";
 import { previewMessages } from "../shared/preview-messages";
 import {
@@ -23,6 +22,7 @@ import cliEn from "./cli-messages/en.json" with { type: "json" };
 import cliFr from "./cli-messages/fr.json" with { type: "json" };
 import { type CommentsExitCode, commentsHelp, runCommentsCli } from "./comments-cli";
 import { COURSE_MANIFEST_FILENAME } from "./course-manifest-io";
+import { DEFAULT_PROJECT_CONFIG } from "./default-project-config";
 import {
 	type EditExitCode,
 	editHelp,

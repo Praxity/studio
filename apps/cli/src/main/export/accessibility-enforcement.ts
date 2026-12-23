@@ -1,17 +1,3 @@
-import {
-	type A11yIssue,
-	checkCourseAccessibility,
-	checkLessonTitleAccessibility,
-	collectAllBlocksDeep,
-} from "@praxity/editor-core/lib/a11y/checker.ts";
-import {
-	findFlashingGifSources,
-	type GifSkipReason,
-} from "@praxity/editor-core/lib/a11y/gif-flash-detector.ts";
-import { isExportBlockingIssue } from "@praxity/editor-core/lib/a11y/rule-metadata.ts";
-import { checkWriteDistractorsAccessibility } from "@praxity/editor-core/lib/a11y/write-distractors-advice.ts";
-import en from "@praxity/editor-core/messages/en" with { type: "json" };
-import fr from "@praxity/editor-core/messages/fr" with { type: "json" };
 import type { DesktopExportInput } from "@praxity/export-pipeline";
 import {
 	type ReadLessonResult,
@@ -21,6 +7,17 @@ import {
 import { matchingDesktopAssetPath } from "@praxity/shared-blocks/desktop-asset-path";
 import type { PraxityPage } from "@praxity/shared-blocks/types";
 import { createTranslator } from "use-intl/core";
+import en from "../../shared/messages/en.json" with { type: "json" };
+import fr from "../../shared/messages/fr.json" with { type: "json" };
+import {
+	type A11yIssue,
+	checkCourseAccessibility,
+	checkLessonTitleAccessibility,
+	collectAllBlocksDeep,
+} from "../accessibility/checker";
+import { findFlashingGifSources, type GifSkipReason } from "../accessibility/gif-flash-detector";
+import { isExportBlockingIssue } from "../accessibility/rule-metadata";
+import { checkWriteDistractorsAccessibility } from "../accessibility/write-distractors-advice";
 
 export interface AuthorWarning {
 	code: string;

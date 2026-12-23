@@ -1,8 +1,8 @@
 import { readLesson } from "@praxity/grammar";
 import { createTranslator } from "use-intl/core";
 import { expect, it } from "vitest";
-import en from "../../../messages/en.json";
-import fr from "../../../messages/fr.json";
+import en from "../../../shared/messages/en.json";
+import fr from "../../../shared/messages/fr.json";
 import { checkCourseAccessibility } from "../checker";
 import { isExportBlockingIssue, RULE_METADATA } from "../rule-metadata";
 

@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import reviewEn from "@praxity/editor-core/messages/en" with { type: "json" };
-import reviewFr from "@praxity/editor-core/messages/fr" with { type: "json" };
 import { REVIEW_LIMITS, REVIEW_TEXT_RULES } from "@praxity/review-share/review";
 import type { CanvasPageScope } from "../../shared/editor-session";
+import reviewEn from "../../shared/messages/en.json" with { type: "json" };
+import reviewFr from "../../shared/messages/fr.json" with { type: "json" };
 
 export interface StudioReviewBootstrap {
 	reviewId: string;

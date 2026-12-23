@@ -1,8 +1,8 @@
 import { readLesson } from "@praxity/grammar";
 import { createTranslator } from "use-intl/core";
 import { expect, it } from "vitest";
-import en from "../../../messages/en.json";
-import fr from "../../../messages/fr.json";
+import en from "../../../shared/messages/en.json";
+import fr from "../../../shared/messages/fr.json";
 import { checkCourseAccessibility } from "../checker";
 import { RULE_METADATA } from "../rule-metadata";
 
@@ -149,7 +149,7 @@ it("does not forward planted hidden diagnostic arguments", () => {
 	const read = readLesson(source(undefined, undefined, undefined, "HIDDEN_RIGHT"));
 	const warning = read.diagnostics.find((d) => d.code === "write-distractors-author-right");
 	if (!warning) throw new Error("Missing warning");
-	warning.message.args.excerpt = "HIDDEN_DIAGNOSTIC_EXCERPT";
+	Object.assign(warning.message.args, { excerpt: "HIDDEN_DIAGNOSTIC_EXCERPT" });
 	const report = checkCourseAccessibility(
 		read.pages,
 		undefined,

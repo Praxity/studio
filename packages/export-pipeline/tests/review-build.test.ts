@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url";
 import AdmZip from "adm-zip";
 import { JSDOM } from "jsdom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import reviewEn from "../../editor-core/src/messages/en.json" with { type: "json" };
-import reviewFr from "../../editor-core/src/messages/fr.json" with { type: "json" };
+import reviewEn from "../../../apps/cli/src/shared/messages/en.json" with { type: "json" };
+import reviewFr from "../../../apps/cli/src/shared/messages/fr.json" with { type: "json" };
 import {
 	create as createThread,
 	listThreads,

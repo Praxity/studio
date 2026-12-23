@@ -15,10 +15,10 @@ import {
 	isDecorativeImage,
 	readAltText,
 } from "@praxity/shared-blocks/image-a11y";
+import { checkContrastPairs } from "@praxity/shared-blocks/themes/contrast";
 import type { PraxityBlock, PraxityPage } from "@praxity/shared-blocks/types";
 import { isDirectVideoUrl } from "@praxity/shared-blocks/video-url-utils";
 import { checkChoiceRawHtmlFootnotes } from "./choice-raw-html-footnote-advice";
-import { checkContrastPairs } from "./contrast";
 import { checkHighlightAccessibility } from "./highlight-advice";
 import { checkRetrievalSheetAccessibility } from "./retrieval-sheet-advice";
 import { checkSelfCheckAccessibility, type SelfCheckAuditSource } from "./self-check-advice";

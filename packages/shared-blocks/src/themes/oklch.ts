@@ -1,8 +1,4 @@
-import {
-	contrastRatioFromLuminances,
-	linearRgbLuminance,
-	srgbToLinear,
-} from "@praxity/shared-blocks/color-math";
+import { contrastRatioFromLuminances, linearRgbLuminance, srgbToLinear } from "../color-math";
 import { normalizeHex } from "./color-utils";
 
 export interface OklchColor {
