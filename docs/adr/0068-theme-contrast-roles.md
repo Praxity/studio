@@ -2,7 +2,11 @@
 
 ## Status
 
-Accepted. Records existing behaviour; no rendering change.
+Superseded on 2026-12-23. These rules coloured the window of the old editor. The
+editor is gone and nothing else imported its themes, so
+`apps/cli/src/renderer/themes/` and its contrast test were deleted. The sections
+below retain historical rationale. Course colours are corrected in
+`packages/shared-blocks/src/themes/resolve-design-tokens.ts`, recorded in ADR 0086.
 
 ## Context
 
@@ -54,7 +58,7 @@ In `apps/cli/src/renderer/themes/registry.ts`, `familyOrder` places the app's
 own theme first. Sorting it below other families made the default appear missing.
 
 In `apps/cli/src/renderer/themes/__tests__/theme-contrast.test.ts`, `PAIRS`
-covered the combinations rendered by the retired `apps/desktop/src/shared/canvas-styles.ts`. The browser canvas controls were removed on 2026-11-22; retain these contrast roles for surviving theme consumers.
+covered the combinations rendered by the retired `apps/desktop/src/shared/canvas-styles.ts`. The browser canvas controls were removed on 2026-11-22.
 Text uses 4.5:1 under WCAG 1.4.3; control boundaries and focus indicators use 3:1
 under WCAG 1.4.11.
 

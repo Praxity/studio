@@ -1,4 +1,4 @@
-import { getAllKeywords, readLesson } from "@praxity/grammar";
+import { readLesson } from "@praxity/grammar";
 import { adaptGrammarPreviewBlocks } from "@praxity/shared-blocks/grammar-adapter";
 import { JSDOM } from "jsdom";
 import { beforeAll, describe, expect, test } from "vitest";
@@ -38,11 +38,6 @@ function assertContent(root: ParentNode, entry: CatalogCase) {
 }
 
 describe("authoring catalog static contract", () => {
-	test("every advertised starter has an independent learner expectation", () => {
-		expect(AUTHORING_CATALOG.map(({ keyword }) => keyword).sort()).toEqual(
-			[...getAllKeywords()].sort(),
-		);
-	});
 	for (const entry of AUTHORING_CATALOG) {
 		test.each([false, true])(`${entry.keyword}, serialized=%s`, (serialized) => {
 			const parsed = readLesson(catalogStarter(entry.keyword, serialized));

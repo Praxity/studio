@@ -1338,11 +1338,6 @@ for (const [name, files, expected] of [
 	["grammar", ["packages/grammar/src/read-lesson.ts"], true],
 	["CLI resource assets", ["apps/cli/resources/icon.png"], true],
 	["CLI affected selector", ["apps/cli/scripts/test-affected.mjs"], true],
-	[
-		"compositions used by the suites",
-		["apps/cli/src/renderer/components/panels/compositions-data.ts"],
-		true,
-	],
 	["suite fixture assets", ["docs/test-fixtures/assets/narration-sample.mp3"], true],
 	["lockfile", ["pnpm-lock.yaml"], true],
 	["this workflow", [".github/workflows/ci.yml"], true],

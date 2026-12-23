@@ -215,7 +215,7 @@ Export tests include platform observations, fixture admission rules and measured
 - `open`: JSDOM has no layout hit testing; individual occlusion cases supply their own hit.
 
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not independently verified.
-- `fill`: CSS color-mix(in srgb, …, transparent) composites encoded sRGB channels; the theme's compositeOver helper deliberately mixes linear RGB instead.
+- `fill`: CSS color-mix(in srgb, …, transparent) composites encoded sRGB channels.
 
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not independently verified.
 

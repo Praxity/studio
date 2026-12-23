@@ -16,7 +16,7 @@
 		"prepare:typst": "node scripts/prepare-typst.mjs",
 		"prebuild": "tsx scripts/prebuild-viewer.ts",
 		"export-assets:verify": "tsx scripts/verify-export-assets.ts",
-		"typecheck": "tsc --noEmit -p tsconfig.main.json && tsc --noEmit -p tsconfig.renderer.json && tsc --noEmit -p e2e/browser-editor/tsconfig.json",
+		"typecheck": "tsc --noEmit -p tsconfig.main.json && tsc --noEmit -p e2e/browser-editor/tsconfig.json",
 		"test": "node --test scripts/*.test.mjs && vitest run",
 		"e2e:browser-editor": "playwright test --config=e2e/browser-editor/playwright.config.ts"
 	},

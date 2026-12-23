@@ -13,6 +13,6 @@
 			"@/*": ["./src/*"]
 		}
 	},
-	"include": ["src/**/*.d.ts", "src/types/**/*.ts", "src/lib/**/*.ts", "src/session/**/*.ts"],
+	"include": ["src/**/*.d.ts", "src/types/**/*.ts", "src/lib/**/*.ts"],
 	"exclude": ["node_modules", "dist", "src/**/*.test.ts", "src/**/*.test.tsx"]
 }
