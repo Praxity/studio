@@ -466,7 +466,8 @@ function reserveRecord(names: string[], saved: Record<string, unknown> = {}) {
 	const kept = Object.entries(saved).filter(
 		([name, value]) => typeof value === "string" || !names.includes(name),
 	);
-	return { ...Object.fromEntries(names.map((name) => [name, 1])), ...Object.fromEntries(kept) };
+	const entries = [...names.map((name) => [name, 1]), ...kept];
+	return entries.length ? Object.fromEntries(entries) : undefined;
 }
 
 export function scorm12CourseRoom({
