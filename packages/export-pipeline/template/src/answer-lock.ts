@@ -182,11 +182,12 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 			const live = region(),
 				text = line(root)?.textContent;
 			notify(root, failed ? "unavailable" : undefined);
-			if (!failed && live && live.textContent === text)
-				live.textContent =
-					(doc.activeElement !== field(root) &&
-						doc.querySelector('[data-saved-answer="unavailable"]')?.textContent) ||
-					"";
+			if (failed || !live || live.textContent !== text) return;
+			const box = doc.activeElement?.closest<HTMLElement>(Object.values(ROOTS).join());
+			const next =
+				(box ? line(box) : doc.querySelector('[data-saved-answer="unavailable"]'))?.textContent ??
+				"";
+			if (next !== text) live.textContent = next;
 		},
 		dispose() {
 			for (const activity of [...locked]) open(activity);

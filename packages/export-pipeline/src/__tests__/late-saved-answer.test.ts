@@ -912,6 +912,43 @@ describe("write the wrong options, when the script that keeps drafts is late", (
 			},
 		);
 
+		it.each([
+			{ waiting: "the self-check", policy: "device", left: messages.en.device },
+			{ waiting: "the second activity", policy: "lms", left: "" },
+		] as const)(
+			"announces the notice once and leaves only what is true of $waiting, where the learner is",
+			async ({ waiting, policy, left }) => {
+				const f = open(["selfCheck", "writeDistractors"], { policy });
+				const first = f.doc.querySelector("[data-write-distractors]") as HTMLElement;
+				first.insertAdjacentHTML(
+					"afterend",
+					first.outerHTML.replaceAll("writeDistractors", "second").replaceAll("wd-", "second-"),
+				);
+				const second = f.doc.querySelector("textarea[id^=second-]") as HTMLTextAreaElement;
+				const provider = f.device();
+				const compared = saved.writeDistractors("Sam compared this");
+				const value = { ...compared, value: { ...compared.value, hadIt: true } };
+				provider.set("selfCheck", saved.selfCheck("Sam wrote this") as never);
+				provider.set("writeDistractors", value as never);
+				provider.set("second", value as never);
+				await f.start();
+				await f.admit(provider);
+				await f.loads.writeDistractors.deliver();
+				await f.loads.draft.deliver();
+				(waiting === "the self-check" ? f.answer("selfCheck") : second).focus();
+				await vi.advanceTimersByTimeAsync(1_300);
+				const region = f.doc.getElementById("praxity-live-region") as HTMLElement;
+				const announced: (string | null)[] = [];
+				new f.win.MutationObserver((records) => {
+					for (const record of records)
+						for (const node of record.addedNodes) announced.push(node.textContent);
+				}).observe(region, { childList: true });
+				await vi.advanceTimersByTimeAsync(20_000);
+				expect(announced.filter((text) => text === messages.en.device)).toHaveLength(1);
+				expect(f.live()).toBe(left);
+			},
+		);
+
 		it("doesn't say the answer could not be restored while Retry is still loading it", async () => {
 			const f = await pair();
 			await f.start();
