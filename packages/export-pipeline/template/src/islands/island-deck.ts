@@ -274,6 +274,7 @@ export function initDeck(): (() => void) | undefined {
 				sourceBlockId: item.blockId,
 				turnIndex: item.turnIndex,
 				cardTargets: item.cardTargets,
+				heading: item.heading,
 				pauseAfter: item.pauseAfter || (page.stop && index === segments.length - 1),
 			} satisfies NarrationPlaylistItem,
 		}));
