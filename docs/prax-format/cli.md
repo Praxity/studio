@@ -782,7 +782,7 @@ The input is a complete project directory with:
 - `course.yaml`, including the ordered lesson list;
 - every listed `.prax` lesson;
 - any local files referenced under `assets/`;
-- optional `praxity.json` export settings.
+- optional [`praxity.json` export settings](#export-settings).
 
 ## Course cast
 
@@ -804,16 +804,49 @@ without changing the key used by lessons. Define speakers in the course cast; lo
 Invalid sides warn and are ignored. Without a side, the first speaker in a dialogue uses start and other speakers use end.
 
 Course and lesson settings take precedence over an immediate parent
-`workspace.praxity.yaml`. Fixed defaults apply when neither defines a value.
-`praxity.json` can also set a pass mark, `export.passingScore`, as a fraction such as
-`0.8`. SCORM and xAPI exports then report passed or failed from the learner's score on
-required questions marked `scored: true`, once every one has been answered.
-`praxity.json` supplies the completion threshold when valid; otherwise the fixed
-threshold is `1`, so learners must visit every page, including the last page.
-Saved explicit thresholds keep their value. The command does not read Studio's
-global settings.
+`workspace.praxity.yaml`. Fixed defaults apply when neither defines a value. The
+command does not read Studio's global settings.
 
 The CLI resolves [identity sidecars](reference/content-identity.md) in `.praxity/identity/`. It does not add machine IDs to lesson source or course YAML. Preserve `.praxity` and narration.yaml with the project.
+
+## Export settings
+
+`praxity.json`, next to `course.yaml`, sets when a course is complete and when a learner
+passes. The file is optional, and so is every field in it. This file sets only a pass
+mark:
+
+```json
+{ "export": { "passingScore": 0.8 } }
+```
+
+| Field | Value | When left out |
+|---|---|---|
+| `export.passingScore` | Pass mark: a fraction above `0` through `1` | No pass mark. The course reports completion only |
+| `export.completionThreshold` | Share of pages a learner must visit: a fraction from `0` through `1` | `1`: every page, including the last |
+| `export.requireKnowledgeChecks` | `true` or `false`. With `true`, learners must also pass every required, automatically scored question | `false` |
+| `export.format` | `"scorm-1.2"`, `"scorm-2004"` or `"html"`. `praxity export` uses `--format` instead | `"scorm-1.2"` |
+| `version` | A whole number of `1` or more | `1` |
+
+With a pass mark, SCORM and xAPI exports report passed or failed from the learner's score
+on required questions marked `scored: true`, once every one has been answered. An HTML
+export shows the result to the learner. You can set the pass mark before you write the
+questions: Studio opens the course, and the export stops until the course has at least one
+such question.
+
+If `praxity.json` isn't valid JSON, or one of these fields has an unusable value, HTML and
+SCORM exports stop and Studio doesn't open the course. The message names each field and
+what to write. PDF exports don't read the file.
+
+A field that isn't in the table has no effect. HTML and SCORM exports still finish, with a
+warning that names the field and, when only its place or its capital letters are wrong, the
+name to use. There is no warning for `badge` and `cloud`, which earlier versions of Studio
+wrote.
+
+Earlier versions ignored the whole file, without a message, when it left out `version`,
+`export.format` or `export.completionThreshold`, or when one value was unusable. If your
+file was ignored, its settings apply the next time you export: the course can start to
+report passed or failed, and its completion rule can change. Packages you already exported
+don't change.
 
 ## Validate authored lessons
 
@@ -1153,7 +1186,8 @@ assessments include `blankStyle`, a shared `wordBank`, and `blanks` with `answer
 Each answer rule declares `match: "literal"`
 or `"wildcard"`; a wildcard also retains its authored pattern after the leading `~`,
 including escapes for literal `*` or `?`. Typed comparisons normalize Unicode, case
-and whitespace; selectable choices compare literal values. These records use deterministic snapshot
+and whitespace, and treat curly and straight apostrophes and quotation marks as the
+same; selectable choices compare literal values. These records use deterministic snapshot
 refs. Answer values are evidence only and must not be added to visible prose.
 Matrix statements/scale points and open response types do not imply correctness.
 

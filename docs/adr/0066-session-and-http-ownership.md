@@ -133,8 +133,11 @@ advances the preview sequence and invalidates cached identities and assets.
 
 ### src/main/project-config.ts
 
-- `readCompletionSettings`: A pass mark decides pass/fail, so an unusable one must not silently fall
-  back to a completion-only package (or drop the other saved completion rules with it).
+- `readConfigFile`: Every reader of `praxity.json` passes through here. A pass mark decides
+  pass/fail, so an unusable value must not silently fall back to a completion-only package (or drop
+  the other saved completion rules with it). Any unusable known field, or invalid JSON, refuses the
+  read, even when the caller overrides that field. Left-out fields take their defaults, and an
+  absent file means all defaults.
 
 ### src/main/response-stream.ts
 

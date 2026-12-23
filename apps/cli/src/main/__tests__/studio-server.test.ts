@@ -517,6 +517,17 @@ describe("Studio startup admission", () => {
 		}
 	}, 20_000);
 
+	it("names an unusable praxity.json field instead of opening with default settings", async () => {
+		const files = await fixture();
+		await writeFile(
+			join(files.projectDir, "praxity.json"),
+			'{ "export": { "completionThreshold": 80 } }',
+		);
+		await expect(startStudioServer({ ...files, appVersion: "test" })).rejects.toThrow(
+			"praxity.json export.completionThreshold must be a fraction from 0 through 1",
+		);
+	});
+
 	it("refuses hidden or traversing manifest lesson names", async () => {
 		const files = await fixture();
 		for (const filename of ["../outside.prax", ".praxity/private.prax", "missing.prax"]) {

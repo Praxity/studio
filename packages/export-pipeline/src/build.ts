@@ -45,6 +45,7 @@ import {
 import { buildExportCssBundle } from "./export-css.ts";
 import {
 	type CourseConfig,
+	collectRequiredAssessmentIds,
 	DEPLOYMENT_HEAD_MARKER,
 	escapeJsonForScript,
 	generateCourseCss,
@@ -104,6 +105,14 @@ export class EmptyCourseError extends Error {
 	readonly code = "EEMPTYCOURSE";
 	constructor(locale: string) {
 		super(getPreviewStrings(locale).emptyCourse);
+	}
+}
+
+export class PassMarkQuestionError extends Error {
+	constructor() {
+		super(
+			"A course passing score needs at least one required, automatically scored question. Add one or remove the passing score.",
+		);
 	}
 }
 
@@ -509,6 +518,7 @@ interface CompiledCourseArtifact {
 		| "completionMethod"
 		| "courseHomeUrl"
 	>;
+	passMarkHasQuestion: boolean;
 	pageCount: number;
 	options: CompileCourseOptions;
 	manifest: CourseArtifactManifest;
@@ -1260,6 +1270,9 @@ async function compileCourseArtifact(
 				passingScore: normalizedCourse.passingScore,
 				completionMethod: normalizedCourse.completionMethod,
 			},
+			passMarkHasQuestion:
+				normalizedCourse.passingScore === undefined ||
+				collectRequiredAssessmentIds(context.pages, "passingScore").length > 0,
 			pageCount,
 			options: { ...options },
 			manifest: await createCourseArtifactManifest(
@@ -1421,6 +1434,7 @@ async function deployCourseArtifact(
 	artifact: CompiledCourseArtifact,
 	target: CoursePackageDeploymentTarget,
 ): Promise<ExportResult> {
+	if (!artifact.passMarkHasQuestion) throw new PassMarkQuestionError();
 	const { course, options, pageCount } = artifact;
 	const reportProgress = (step: string, percent: number) => {
 		options.onProgress?.(step, percent);
