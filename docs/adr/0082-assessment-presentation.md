@@ -114,10 +114,12 @@ Assessment controls must preserve native semantics, question descriptions and de
 - `showMissing`: Without `requireAll`, a group marks the answered questions, then shows the
   `requireAll` message and outlines the missing required ones. Focus stays on the feedback for the
   questions just marked and moves to the first missing question only when none was marked. When no
-  question is required, that message would be wrong, so the group lists the unanswered questions by
-  number and leaves focus alone. Written answers in a group with nothing to check keep only
-  "Responses saved".
-  A question hidden by course logic is never asked for, because the learner can't reach it.
+  question is required, that message would be wrong, so the group lists the unanswered questions as
+  its results list names them and leaves focus alone. A question the learner started isn't called
+  unanswered; if nothing else would be said, the group repeats its progress line. Written answers in
+  a group with nothing to check keep only "Responses saved". A question hidden by course logic is
+  never asked for, because the learner can't reach it. The group result still waits for a hidden
+  question it needs.
 
   Evidence: `packages/shared-blocks/tests/unanswered-submission.test.tsx`, "a group submitted with an
   unanswered question".

@@ -331,6 +331,10 @@ function isMissing(member: GroupMember): boolean {
 	);
 }
 
+function needsAnswer(member: GroupMember): boolean {
+	return isMissing(member) && !member.el.closest("[hidden]");
+}
+
 function memberResult(member: GroupMember, labels: AssessmentGroupLabels) {
 	const card = getCommittedResult(member.el);
 	const result = card.getAttribute("data-result");
@@ -1150,7 +1154,7 @@ function initAssessmentGroupLifetime(
 								writeAssessmentGroupState(group, selectedId, true, current);
 							} else if (current() && !isSubmitted(member)) {
 								lockPicker(false);
-								if (isMissing(member)) showMissing([member]);
+								if (needsAnswer(member)) showMissing([member]);
 							}
 						},
 						100,
@@ -1173,8 +1177,6 @@ function initAssessmentGroupLifetime(
 			}
 
 			if (readOnly) continue;
-			const missingMembers = () =>
-				members.filter((member) => isMissing(member) && !member.el.closest("[hidden]"));
 			const onSubmit = () => {
 				const current = selfCheckEpochTicket(root.ownerDocument);
 				if (!current() || disposed || refuseEndedSession()) return;
@@ -1182,7 +1184,7 @@ function initAssessmentGroupLifetime(
 				status.classList.add("praxity-sr-only");
 				clearMissing();
 				if (!results.querySelector(".praxity-ag-results-score")) results.textContent = "";
-				const unanswered = missingMembers();
+				const unanswered = members.filter(needsAnswer);
 				if (group.requireAll && unanswered.length > 0) {
 					showMissing(unanswered);
 					return;
@@ -1239,9 +1241,14 @@ function initAssessmentGroupLifetime(
 											: labels.assessmentGroupSaved,
 									);
 							}
-							const missing = missingMembers().filter((member) => requiredIds.has(member.id));
+							const missing = members.filter(
+								(member) => requiredIds.has(member.id) && needsAnswer(member),
+							);
+							const notAnswered = missing.filter(
+								(member) => memberResult(member, labels)?.result === "unanswered",
+							);
 							if (
-								missing.length > 0 &&
+								notAnswered.length > 0 &&
 								scoreRequiredIds.size === 0 &&
 								(messages.length === 0 || assessmentGroupHasProgress(memberBlocks))
 							)
@@ -1250,15 +1257,24 @@ function initAssessmentGroupLifetime(
 										labels.assessmentGroupNotAnswered,
 										root.ownerDocument.documentElement.lang,
 									) +
-										missing
+										notAnswered
 											.map((member) =>
-												labels.assessmentGroupQuestionFallback.replace(
-													"{index}",
-													String(members.indexOf(member) + 1),
+												getQuestionLabel(
+													member.el,
+													members.indexOf(member),
+													labels.assessmentGroupQuestionFallback,
+													labels.assessmentGroupQuestionReview,
 												),
 											)
-											.join(", "),
+											.join("; "),
 								);
+							else if (
+								missing.length > 0 &&
+								scoreRequiredIds.size === 0 &&
+								messages.length === 0 &&
+								progress?.textContent
+							)
+								messages.push(progress.textContent);
 							const message = messages.join(" · ");
 							if (hasScore) status.classList.toggle("praxity-sr-only", !message);
 							else results.textContent = message;

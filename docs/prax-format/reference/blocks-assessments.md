@@ -322,10 +322,10 @@ The pass mark counts whether or not the questions are scored. If any question ha
 When a learner submits a group with a question unanswered:
 
 - With `requireAll`, Studio marks nothing. It asks for the missing answers and moves focus to the first one.
-- Without it, Studio marks the answered questions. If a required question has no answer, it asks for it and outlines it. Focus stays on the feedback for the answered questions, or moves to the missing question when none was marked. If every question is optional, it lists the unanswered ones by number and leaves focus alone.
+- Without it, Studio marks the answered questions. If a required question has no answer, it asks for it and outlines it. Focus stays on the feedback for the answered questions, or moves to the missing question when none was marked. If every question is optional, it lists the ones the learner hasn't started, by number and question text, and leaves focus alone.
 - In a `oneOf` group, Studio asks for an answer to the chosen question. The learner can still choose another.
 
-Studio doesn't ask for an answer to a question that `visible` has hidden. A question that uses up its attempts counts as submitted.
+Studio doesn't ask for an answer to a question that `visible` has hidden, but the group's results still wait for it if the group needs its answer. A question that uses up its attempts counts as submitted.
 
 [Shared block settings](blocks.md#shared-block-settings) apply.
 

@@ -48,6 +48,13 @@ function Page({ blocks, locale = "en" }: { blocks: PraxityBlock[]; locale?: stri
 			<LocaleContext.Provider value={locale}>
 				<div ref={root}>
 					{blocks
+						.filter((block) => block.type === "assessmentGroup")
+						.map((block) => (
+							<div data-assessment-group-header={block.id} key={block.id}>
+								<p data-assessment-group-progress />
+							</div>
+						))}
+					{blocks
 						.filter((block) => block.type === "assessment")
 						.map((block) => (
 							<div className="praxity-block" data-block-id={block.id} key={block.id}>
@@ -319,9 +326,9 @@ describe("a group submitted with an unanswered question", () => {
 	});
 
 	it.each([
-		["en", "wrong", "Check all", "Not answered: Question 2"],
-		["en", "right", "Check all", "Responses saved · Not answered: Question 2"],
-		["fr", "wrong", "Tout vérifier", "Sans réponse\u202f: Question 2"],
+		["en", "wrong", "Check all", "Not answered: Question 2: Second"],
+		["en", "right", "Check all", "Responses saved · Not answered: Question 2: Second"],
+		["fr", "wrong", "Tout vérifier", "Sans réponse\u202f: Question 2\u00a0: Second"],
 	])(
 		"names a missing optional question in %s after a %s answer, without calling it required",
 		async (locale, answer, button, message) => {
@@ -337,6 +344,60 @@ describe("a group submitted with an unanswered question", () => {
 			expect(document.querySelector("[aria-invalid]")).toBeNull();
 		},
 	);
+
+	it("names every missing optional question", async () => {
+		installState();
+		render(<Page blocks={group("mode=all", choice("First"), choice("Second"))} />);
+		await submitGroup("Check all");
+		expect(document.querySelector("[data-assessment-group-status]")?.textContent).toBe(
+			"Not answered: Question 1: First; Question 2: Second",
+		);
+	});
+
+	it.each([
+		["wrong", "Questions completed: 0 of 2"],
+		["right", "Responses saved"],
+	])(
+		"does not call a partly answered optional question unanswered after a %s answer",
+		async (answer, message) => {
+			installState();
+			const blocks = group(
+				"mode=all",
+				choice("First"),
+				`::: match Second
+- One -> Uno
+- Two -> Dos
+:::
+`,
+			);
+			render(<Page blocks={blocks} />);
+			fireEvent.click(radio(`First ${answer}`));
+			fireEvent.click(screen.getAllByRole("combobox")[0]);
+			fireEvent.click(await screen.findByRole("option", { name: "Uno" }));
+			await submitGroup("Check all");
+			expect(document.querySelector("[data-assessment-group-status]")?.textContent).toBe(message);
+		},
+	);
+
+	it("does not demand an answer to a hidden question in a choose-one group", async () => {
+		installState();
+		const blocks = group(
+			"mode=oneOf",
+			choice("First", "scored dontKnow=false"),
+			choice("Second", "scored dontKnow=false"),
+		);
+		render(<Page blocks={blocks} />);
+		const [first] = memberIds(blocks);
+		await screen.findByRole("button", { name: "Submit selected" });
+		(member(first).closest(".praxity-block") as HTMLElement).hidden = true;
+		await submitGroup("Submit selected");
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(
+			within(screen.getByRole("group", { name: "Choose one" })).getByRole("radio", {
+				name: /Second/,
+			}),
+		).toBeEnabled();
+	});
 
 	it("leaves an optional question out when the required ones are answered", async () => {
 		installState();
