@@ -9,17 +9,12 @@ import { truncateInteractionResponse } from "../interaction-response";
 import { LocalStorageRuntime } from "../local-storage-runtime";
 import { appendPrivateScorm12Interaction } from "../private-scorm12-policy";
 import {
-	fitScorm12SuspendData,
-	parseScorm12SuspendData,
 	preflightScorm12SuspendData,
-	SCORM12_RESPONSE_LIMIT,
 	SCORM12_SUSPEND_DATA_LIMIT,
 	type Scorm12CourseRecords,
 	type Scorm12SuspendData,
-	type Scorm12SuspendDataCodec,
 	scorm12CompactSuspendDataCodec,
 	scorm12CourseRoom,
-	serializeScorm12SuspendData,
 } from "../scorm12-suspend-data";
 import {
 	assessmentEvidenceMetadata,
@@ -62,7 +57,7 @@ interface SCORM12API {
 	LMSGetDiagnostic(errorCode: string): string;
 }
 
-export { SCORM12_SUSPEND_DATA_LIMIT, type Scorm12SuspendData, serializeScorm12SuspendData };
+export { SCORM12_SUSPEND_DATA_LIMIT, type Scorm12SuspendData };
 
 export class Scorm12Runtime implements SCORMRuntime {
 	readonly destinations = LMS_DESTINATIONS;
@@ -92,7 +87,7 @@ export class Scorm12Runtime implements SCORMRuntime {
 	private submission?: { blockId: string; data: Scorm12SuspendData };
 	private reportingSubmission = false;
 	private readonly suspendData = new SuspendDataReader<Scorm12SuspendData>(
-		(raw) => (this.suspendDataCodec?.parse ?? parseScorm12SuspendData)(raw),
+		(raw) => scorm12CompactSuspendDataCodec.parse(raw),
 		() => ({ visitedPages: [], interactions: [] }),
 		"1.2",
 	);
@@ -101,11 +96,9 @@ export class Scorm12Runtime implements SCORMRuntime {
 	private heldMemory = new Map<string, LearnerStateValue>();
 	constructor(
 		private readonly courseId?: string,
-		private readonly suspendDataCodec?: Scorm12SuspendDataCodec,
 		courseRecords?: Scorm12CourseRecords,
 	) {
-		if (courseRecords)
-			this.requireCourseRoom = scorm12CourseRoom(courseRecords, suspendDataCodec?.encode);
+		if (courseRecords) this.requireCourseRoom = scorm12CourseRoom(courseRecords);
 	}
 	getUnsavedBlockState(blockId: string) {
 		return this.heldMemory.has(blockId)
@@ -244,15 +237,13 @@ export class Scorm12Runtime implements SCORMRuntime {
 			throw new Error("Choice response exceeds the SCORM 1.2 CMIFeedback limit");
 		}
 		const storedResponse =
-			options?.assessmentType === "choice"
-				? response
-				: truncateInteractionResponse(response, SCORM12_RESPONSE_LIMIT);
+			options?.assessmentType === "choice" ? response : truncateInteractionResponse(response, 250);
 		const isRating = options?.assessmentType === "rating";
 		if (isRating && this.suspendData.unreadable) return;
 		if (!isRating)
 			data.interactions = recordInteraction(data.interactions, {
 				id,
-				response: storedResponse,
+				response: options?.assessmentType === "choice" ? response : "",
 				correct,
 				score,
 				...assessmentEvidenceMetadata(options),
@@ -405,11 +396,13 @@ export class Scorm12Runtime implements SCORMRuntime {
 		return val === "" ? null : val;
 	}
 
-	setSuspendData(data: string): boolean {
+	setSuspendData(data: string, savedDraftId?: string): boolean {
 		this.ensureInitialized();
 		const payload = this.loadSuspendPayload();
 		payload.custom = data;
-		return this.saveSuspendPayload(payload, true);
+		const saved = this.saveSuspendPayload(payload, true);
+		if (saved && savedDraftId && !this.submission) this.blockSaveResults.delete(savedDraftId);
+		return saved;
 	}
 
 	getSuspendData(): string | null {
@@ -537,13 +530,11 @@ export class Scorm12Runtime implements SCORMRuntime {
 		}
 		if (data.custom) data.custom = filterPrivateSuspendData(data.custom, this.blockStatePolicy);
 		data = JSON.parse(filterPrivateSuspendData(JSON.stringify(data), this.blockStatePolicy));
-		const serialized = this.suspendDataCodec
-			? preflightScorm12SuspendData(
-					data,
-					this.suspendDataCodec.serialize(data),
-					this.suspendDataCodec.parse,
-				)
-			: fitScorm12SuspendData(data);
+		const serialized = preflightScorm12SuspendData(
+			data,
+			scorm12CompactSuspendDataCodec.serialize(data),
+			scorm12CompactSuspendDataCodec.parse,
+		);
 		if (keepCourseRoom)
 			this.requireCourseRoom?.(data, () =>
 				this.suspendData.load(() => this.readSuspendData(), this.session),

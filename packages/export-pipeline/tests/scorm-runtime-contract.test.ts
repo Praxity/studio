@@ -13,6 +13,7 @@ import { readSessionState, resetSessionState } from "../src/scorm/api/session";
 import { CourseTracker } from "../src/scorm/tracking";
 import { type CourseHostConfig, initializeCourseHost } from "../template/src/hosts/course-host";
 import { createPrivateBlockStateRuntime } from "../template/src/hosts/private-block-state";
+import { noise } from "./fixtures/full-save";
 
 const g = globalThis as Record<string, unknown>;
 
@@ -750,7 +751,7 @@ for (const version of ["1.2", "2004"] as const) {
 		if (version === "1.2")
 			it("shows the 4096-character save failure without truncating the draft", () => {
 				const { dom, state } = host(new StrictScorm12Api(), true);
-				const large = { ...saved, draft: { ...saved.draft, answer: "x".repeat(5000) } };
+				const large = { ...saved, draft: { ...saved.draft, answer: noise.slice(0, 5000) } };
 				expect(state.set("check", large)).toEqual({
 					status: "not-saved",
 					code: "runtime-write-failed",
@@ -1208,8 +1209,8 @@ describe("SCORM runtime strict LMS contracts", () => {
 		const runtime = new Scorm12Runtime();
 
 		expect(runtime.initialize()).toBe(true);
-		expect(() => runtime.setSuspendData("x".repeat(SCORM12_SUSPEND_DATA_LIMIT))).toThrow(
-			/SCORM 1\.2 suspend_data payload/,
+		expect(() => runtime.setSuspendData(noise.slice(0, SCORM12_SUSPEND_DATA_LIMIT))).toThrow(
+			/ESCORM12STORAGE/,
 		);
 		expect(api.data.get("cmi.suspend_data")).toBe("");
 	});
@@ -2438,7 +2439,7 @@ describe("SCORM 1.2 privacy append high water", () => {
 					([name, key]) => name === "LMSSetValue" && key.startsWith("cmi.interactions."),
 				),
 			).toEqual([]);
-			expect(runtime.getInteractions()).toMatchObject([{ id: "public", response: "ordinary" }]);
+			expect(runtime.getInteractions()).toMatchObject([{ id: "public" }]);
 		},
 	);
 	it.each(["", "invalid", "-1", "2.5", "1e3", "9007199254740992"])(

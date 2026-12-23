@@ -7,12 +7,8 @@ import * as codec from "../src/scorm/scorm12-suspend-data";
 import type { CourseHostConfig } from "../template/src/hosts/course-host";
 import { createPrivateBlockStateRuntime } from "../template/src/hosts/private-block-state";
 
-type WireCodec = {
-	serialize(data: codec.Scorm12SuspendData): string;
-	parse(raw: string): codec.Scorm12SuspendData | null;
-};
-const compact: WireCodec = codec.scorm12CompactSuspendDataCodec;
-const Runtime = Scorm12Runtime as new (courseId?: string, wireCodec?: WireCodec) => Scorm12Runtime;
+const compact = codec.scorm12CompactSuspendDataCodec;
+const { serialize } = compact;
 const choice = {
 	version: 1,
 	kind: "assessment",
@@ -48,13 +44,16 @@ function lms() {
 	vi.stubGlobal("window", dom.window);
 	return { values, writes, dom };
 }
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+});
 
 it("preflights a compact replacement exactly once at the real adapter boundary", () => {
 	const { dom, values } = lms();
 	const parse = vi.spyOn(codec.scorm12CompactSuspendDataCodec, "parse");
 	try {
-		const runtime = new Runtime(undefined, compact);
+		const runtime = new Scorm12Runtime();
 		runtime.initialize();
 		expect(runtime.setSuspendData("x".repeat(4096))).toBe(true);
 		expect(values.get("cmi.suspend_data")?.[0]).toBe("[");
@@ -68,7 +67,7 @@ it("preflights a compact replacement exactly once at the real adapter boundary",
 it("reloads the exact lone-surrogate text draft after a choice and its row", () => {
 	const { values, dom } = lms();
 	try {
-		const runtime = new Runtime(undefined, compact);
+		const runtime = new Scorm12Runtime();
 		runtime.initialize();
 		const provider = createPrivateBlockStateRuntime(
 			runtime,
@@ -94,7 +93,7 @@ it("reloads the exact lone-surrogate text draft after a choice and its row", () 
 		expect(values.get("cmi.suspend_data")).toBe(
 			JSON.stringify(compact.parse(values.get("cmi.suspend_data") ?? "")),
 		);
-		const loaded = new Runtime(undefined, compact);
+		const loaded = new Scorm12Runtime();
 		loaded.initialize();
 		expect(
 			createPrivateBlockStateRuntime(
@@ -126,7 +125,7 @@ it.each(replacementCases)(
 	(fault, form) => {
 		const { values, writes, dom } = lms();
 		try {
-			const original = new Runtime(undefined, compact);
+			const original = new Scorm12Runtime();
 			original.initialize();
 			if (form === "compact")
 				expect(original.setSuspendData(JSON.stringify({ padding: "p".repeat(4096) }))).toBe(true);
@@ -142,22 +141,19 @@ it.each(replacementCases)(
 			});
 			const before = values.get("cmi.suspend_data");
 			expect(Array.isArray(JSON.parse(before ?? ""))).toBe(form === "compact");
-			const bad: WireCodec = {
-				...compact,
-				serialize: (data) => {
-					if (fault === "unreadable") return '["praxity-evidence-1"]';
-					if (fault === "over-cap") return " ".repeat(4097);
-					const altered = structuredClone(data);
-					if (fault === "different-custom") altered.custom += " ";
-					else {
-						const custom = JSON.parse(altered.custom ?? "");
-						custom.blockState.choice.answer = ["wrong"];
-						altered.custom = JSON.stringify(custom);
-					}
-					return compact.serialize(altered);
-				},
-			};
-			const runtime = new Runtime(undefined, bad);
+			vi.spyOn(compact, "serialize").mockImplementation((data) => {
+				if (fault === "unreadable") return '["praxity-evidence-1"]';
+				if (fault === "over-cap") return " ".repeat(4097);
+				const altered = structuredClone(data);
+				if (fault === "different-custom") altered.custom += " ";
+				else {
+					const custom = JSON.parse(altered.custom ?? "");
+					custom.blockState.choice.answer = ["wrong"];
+					altered.custom = JSON.stringify(custom);
+				}
+				return serialize(altered);
+			});
+			const runtime = new Scorm12Runtime();
 			runtime.initialize();
 			const provider = createPrivateBlockStateRuntime(
 				runtime,
@@ -193,7 +189,7 @@ it.each(replacementCases)(
 it("checks the privacy-filtered payload and preserves opaque custom text", () => {
 	const { values, dom } = lms();
 	try {
-		const runtime = new Runtime(undefined, compact);
+		const runtime = new Scorm12Runtime();
 		runtime.initialize();
 		runtime.setBlockStatePolicy({ secret: "device" });
 		const custom = JSON.stringify({ blockState: { public: choice, secret: choice } });
@@ -242,7 +238,7 @@ it("retains at least 42 original UUID answers and rows before an atomic capacity
 		return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 	};
 	try {
-		const runtime = new Runtime(undefined, compact);
+		const runtime = new Scorm12Runtime();
 		runtime.initialize();
 		const provider = createPrivateBlockStateRuntime(
 			runtime,
@@ -289,7 +285,7 @@ it("retains at least 42 original UUID answers and rows before an atomic capacity
 		}
 		expect(refused).toBe(true);
 		expect(saved.size).toBeGreaterThanOrEqual(42);
-		const loaded = new Runtime(undefined, compact);
+		const loaded = new Scorm12Runtime();
 		loaded.initialize();
 		const restored = createPrivateBlockStateRuntime(
 			loaded,

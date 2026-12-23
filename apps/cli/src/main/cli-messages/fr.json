@@ -286,9 +286,13 @@
 		"accessibilityBlocked": "Des problèmes critiques d’accessibilité ont bloqué l’exportation.",
 		"accessibilityFailed": "L’exportation Praxity a échoué : {count, plural, one {# problème critique} other {# problèmes critiques}} d’accessibilité.",
 		"accessibilityWarning": "Attention : exportation effectuée malgré {count, plural, one {# problème critique} other {# problèmes critiques}} d’accessibilité.",
-		"storageWarning": "Attention : une tentative complète exige environ {length} caractères dans l’espace de stockage de la progression SCORM 1.2, limité à {limit} caractères. {advice}",
-		"storageAnswers": "La progression et le texte des réponses peuvent dépasser la limite de stockage SCORM 1.2. Exportez en SCORM 2004 si votre système de gestion de l’apprentissage le prend en charge, ou choisissez le stockage sur l’appareil uniquement pour les réponses d’autoévaluation.",
-		"storageCourse": "Ce cours est peut-être trop long pour SCORM 1.2. L’enregistrement de la progression pourrait s’arrêter en cours de route. Exportez en SCORM 2004 si votre système de gestion de l’apprentissage le prend en charge.",
+		"storageWarning": "Attention : la progression d’une personne qui termine ce cours pourrait occuper environ {length} caractères en SCORM 1.2, même compressée. SCORM 1.2 en permet {limit}. {advice} Une fois l’espace rempli, les longues réponses pourraient ne plus être enregistrées. Exportez en SCORM 2004 si votre système de gestion de l’apprentissage le prend en charge.",
+		"storage": {
+			"pages": "Cet espace sert surtout à noter lesquelles des {count} pages ont été visitées.",
+			"writtenAnswers": "Cet espace sert surtout à conserver les réponses à {count, plural, one {# question à réponse écrite} other {# questions à réponse écrite}}.",
+			"selfChecks": "Cet espace sert surtout à conserver les réponses à {count, plural, one {# autoévaluation} other {# autoévaluations}}. Vous pouvez choisir le stockage sur l’appareil uniquement pour les réponses d’autoévaluation.",
+			"questions": "Cet espace sert surtout à conserver les résultats et les réponses de {count, plural, one {# question} other {# questions}}."
+		},
 		"notDirectory": "Ce chemin ne désigne pas un dossier",
 		"outputDirectory": "Le chemin de sortie désigne un dossier"
 	},

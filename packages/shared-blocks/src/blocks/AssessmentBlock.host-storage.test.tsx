@@ -11,6 +11,7 @@ import type {} from "../../../export-pipeline/template/src/hosts/privacy-bootstr
 import { createPrivateBlockStateRuntime } from "../../../export-pipeline/template/src/hosts/private-block-state";
 import type {} from "../../../export-pipeline/template/src/islands/self-check-implementation";
 import type {} from "../../../export-pipeline/template/src/self-check-document";
+import { noise } from "../../../export-pipeline/tests/fixtures/full-save";
 import { LocaleContext } from "../i18n/locale-context";
 import type { AssessmentBlockData } from "../types";
 import { PreviewAssessmentBlock } from "./AssessmentBlock";
@@ -152,6 +153,7 @@ it.each(
 				).toBe(true);
 		} finally {
 			cleanup();
+			vi.restoreAllMocks();
 			document.removeEventListener("praxity:assessment-response", report);
 			delete window.__praxityBlockState;
 			vi.unstubAllGlobals();
@@ -401,13 +403,15 @@ it.each(
 			const type = (value: string) =>
 				fireEvent.change(screen.getByRole("textbox"), { target: { value } });
 			type("Wet floor");
-			expect(screen.queryByText(notice)).toBeNull();
+			const status = screen.getByRole("status");
+			expect(status).toBeEmptyDOMElement();
 			const saved = provider.get("open");
-			type("a".repeat(4000));
-			expect(screen.getByRole("status")).toHaveTextContent(notice);
+			let length = 4000;
+			type(noise.slice(0, length));
+			expect(status).toHaveTextContent(notice);
 			expect(provider.get("open")).toEqual(saved);
-			type("a".repeat(3700));
-			expect(screen.queryByText(notice)).toBeNull();
+			while (status.textContent) type(noise.slice(0, --length));
+			expect(length).toBeGreaterThan(3500);
 			const submit = () =>
 				fireEvent.click(document.querySelector("[data-assessment-submit]") as HTMLElement);
 			submit();
@@ -417,16 +421,21 @@ it.each(
 			expect(screen.getByRole("textbox")).toBeEnabled();
 			expect(document.querySelector('[data-completed="true"]')).toBeNull();
 			if (outcome === "shortens") {
-				type("a".repeat(3000));
+				type(noise.slice(0, 3000));
 				submit();
 				expect(screen.queryByText(notice)).toBeNull();
 				expect(runtime.getInteractions()).toHaveLength(1);
 				expect(provider.get("open")).toMatchObject({
 					checked: true,
 					completed: true,
-					answer: "a".repeat(3000),
+					answer: noise.slice(0, 3000),
 				});
 			} else {
+				submit();
+				expect(screen.getByRole("textbox")).toBeEnabled();
+				expect(document.querySelector('[data-completed="true"]')).toBeNull();
+				const refusedAt = performance.now();
+				vi.spyOn(performance, "now").mockReturnValue(refusedAt + 1000);
 				submit();
 				expect(screen.getByText(notice)).toBeVisible();
 				expect(runtime.getInteractions()).toEqual([]);
@@ -434,6 +443,7 @@ it.each(
 			expect(document.querySelector('[data-completed="true"]')).not.toBeNull();
 		} finally {
 			cleanup();
+			vi.restoreAllMocks();
 			document.removeEventListener("praxity:assessment-response", report);
 			delete window.__praxityBlockState;
 			delete (window as Window & { API?: unknown }).API;

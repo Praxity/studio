@@ -173,7 +173,7 @@ import {
 	showsCourseOutline,
 } from "./runtime-plan.ts";
 import { sanitizeCss, sanitizeCssValue } from "./sanitize-css.ts";
-import { scorm12RequiredResultLengths } from "./scorm/scorm12-storage.ts";
+import { scorm12SavedIds } from "./scorm/scorm12-storage.ts";
 import { passMarkPercent } from "./scorm/tracking.ts";
 import { SLIDE_ARTWORK_CSS } from "./slide-artwork-css.ts";
 
@@ -1755,11 +1755,6 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		config.passingScore === undefined
 			? undefined
 			: collectRequiredAssessmentIds(config.pages, "passingScore");
-	const requiredResultLengths = scorm12RequiredResultLengths(
-		config.pages.flatMap((coursePage) => coursePage.blocks),
-		[...(requiredAssessmentIds ?? []), ...(scoredAssessmentIds ?? [])],
-		choiceFacts,
-	);
 	const hostConfigJson = JSON.stringify({
 		version: 1,
 		...publishedChoiceFacts,
@@ -1786,7 +1781,10 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 					passMark: passMarkPercent(config.passingScore),
 					scoredAssessmentIds,
 				}),
-		...(Object.keys(requiredResultLengths).length ? { requiredResultLengths } : {}),
+		...scorm12SavedIds(
+			config.pages.flatMap((coursePage) => coursePage.blocks),
+			[...(requiredAssessmentIds ?? []), ...(scoredAssessmentIds ?? [])],
+		),
 		completionQuizId: config.completionQuizId,
 		strings: {
 			scormResumePositionPrefix: interpolate(localeStrings.scormResumePositionPrefix, {

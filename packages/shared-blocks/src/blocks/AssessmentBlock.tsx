@@ -1648,6 +1648,8 @@ function FileUploadPreview({ response }: { response: FileUploadResponse }) {
 	);
 }
 
+const RESUBMIT_PAUSE_MS = 1000;
+
 export function PreviewAssessmentBlock({
 	data,
 	blockId,
@@ -2078,7 +2080,7 @@ export function PreviewAssessmentBlock({
 		...(assessmentType === "choice" ? { reviewedChoiceIds: [...reviewedChoiceIds] } : {}),
 	});
 	const lastPersistedState = useRef({ blockId, serialized: serializedBlockState });
-	const refusedText = useRef<string | null>(null);
+	const refusedText = useRef<{ text: string; at: number } | null>(null);
 	const readSaveResult = () => readLearnerBlockSaveResult(blockId);
 	const [saveResult, setSaveResult] = useState(readSaveResult);
 	const sessionEnded = saveResult?.status === "not-saved" && saveResult.code === "commit-refused";
@@ -2116,7 +2118,11 @@ export function PreviewAssessmentBlock({
 		const provider = window.__praxityBlockState;
 		const atomicSubmission =
 			(assessmentType === "choice" ||
-				(assessmentType === "textResponse" && refusedText.current !== textResponseValue)) &&
+				(assessmentType === "textResponse" &&
+					!(
+						refusedText.current?.text === textResponseValue &&
+						performance.now() - refusedText.current.at >= RESUBMIT_PAUSE_MS
+					))) &&
 			data.private !== true &&
 			!!provider?.stageSubmission;
 		if (isChecked || sessionEnded) return;
@@ -2181,7 +2187,7 @@ export function PreviewAssessmentBlock({
 			setIsCorrectAnswer(isCorrectAnswer);
 			setReviewedChoiceIds(reviewedChoiceIds);
 			setJournalSavedAt(journalSavedAt);
-			refusedText.current = textResponseValue;
+			refusedText.current = { text: textResponseValue, at: performance.now() };
 			focusFeedbackAfterSubmit.current = false;
 			lastPersistedState.current.serialized = serializedBlockState;
 			for (const [name, value] of priorAttributes) {
@@ -2736,6 +2742,18 @@ export function PreviewAssessmentBlock({
 		Boolean(authoredFeedbackEnabled && feedbackHtml) || revealedAnswerLabels.length > 0;
 	const AnswerList = assessmentType === "sequence" ? "ol" : "ul";
 
+	const saveNotice =
+		typeof window !== "undefined" &&
+		saveResult?.status === "not-saved" &&
+		(window.__praxityBlockState?.stageSubmission || saveResult.code === "commit-refused") &&
+		((assessmentType === "choice" && data.private !== true) ||
+			sessionEnded ||
+			saveResult.code === "runtime-write-failed" ||
+			saveResult.code === "unreadable-state")
+			? sessionEnded
+				? s.assessmentSessionEndedNotice
+				: s.assessmentStorageNotice
+			: null;
 	const showsPrivateAnswer =
 		isPrivateAnswer && !(saveResult?.status === "saved" && saveResult.destination === "memory");
 	const questionMeta = (
@@ -2836,17 +2854,16 @@ export function PreviewAssessmentBlock({
 				{journal && questionMeta}
 
 				{assessmentDisplay !== "scenario" && descriptionMarkup}
-				{typeof window !== "undefined" &&
-					saveResult?.status === "not-saved" &&
-					(window.__praxityBlockState?.stageSubmission || saveResult.code === "commit-refused") &&
-					((assessmentType === "choice" && data.private !== true) ||
-						sessionEnded ||
-						saveResult.code === "runtime-write-failed" ||
-						saveResult.code === "unreadable-state") && (
-						<Text size="sm" role="status" c="dimmed">
-							{sessionEnded ? s.assessmentSessionEndedNotice : s.assessmentStorageNotice}
-						</Text>
-					)}
+				{(saveNotice || !(assessmentType === "choice" && data.private === true)) && (
+					<Text
+						size="sm"
+						role="status"
+						c="dimmed"
+						className={saveNotice ? undefined : "praxity-sr-only"}
+					>
+						{saveNotice}
+					</Text>
+				)}
 
 				{(choiceReviewPending || (newChoiceAttempt && retryFocusPending)) && (
 					<Stack gap="xs">

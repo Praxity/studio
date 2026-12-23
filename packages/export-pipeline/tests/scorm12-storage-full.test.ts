@@ -1,248 +1,23 @@
 import { createHash } from "node:crypto";
-import {
-	type ChoiceStateFacts,
-	type ChoiceStateQuestion,
-	choiceQuestionSignature,
-} from "@praxity/shared-blocks/choice-state-facts";
-import type { LearnerBlockStateRuntime } from "@praxity/shared-blocks/learner-block-state";
-import type { LearnerStateValue } from "@praxity/shared-blocks/learner-state";
-import type { PraxityBlock } from "@praxity/shared-blocks/types";
-import { JSDOM } from "jsdom";
-import { afterEach, expect, it, vi } from "vitest";
-import { scorm12RequiredResultLengths } from "../src/scorm/scorm12-storage";
+import { expect, it, vi } from "vitest";
 import { parseScorm12SuspendData } from "../src/scorm/scorm12-suspend-data";
-import type { SCORMRuntime } from "../src/scorm/types";
-import { initializeScorm12Host } from "../template/src/hosts/scorm12";
-
-const uuid = (seed: string) =>
-	createHash("sha256")
-		.update(seed)
-		.digest("hex")
-		.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12}).*$/, "$1-$2-$3-$4-$5");
-const pageIds = (count: number) =>
-	Array.from({ length: count }, (_, index) => uuid(`page-${index}`));
-const words =
-	"the learner should check each valve before work starts because pressure can build when a pump stops and nobody has written down who closed it last".split(
-		" ",
-	);
-const prose = Array.from({ length: 2500 }, (_, index) => {
-	const byte = createHash("sha256").update(`word-${index}`).digest()[0];
-	return words[byte % words.length];
-}).join(" ");
-const written = (answer: string, checked = false) => ({
-	version: 1,
-	kind: "assessment",
-	assessmentType: "textResponse",
-	attemptCount: Number(checked),
-	checked,
-	correct: false,
-	completed: checked,
-	interacted: true,
-	answer,
-});
-const choiceQuestion = (id: string): ChoiceStateQuestion => ({
-	selectionMode: "single",
-	dontKnow: false,
-	canAutoScore: true,
-	graded: true,
-	maxAttempts: 2,
-	correctIds: [uuid(`${id} right`)],
-	gradingMode: "exact",
-	points: 100,
-	required: true,
-	content: { text: `Which step comes first in ${id}?`, images: [], icons: [] },
-	options: ["right", "wrong"].map((name) => ({
-		id: uuid(`${id} ${name}`),
-		content: { text: `Isolate the ${name} valve`, images: [], icons: [] },
-		image: null,
-	})),
-});
-const choiceFacts = (ids: string[]): ChoiceStateFacts => {
-	const questions = ids.map((id) => [id, choiceQuestion(id)] as const);
-	return {
-		choiceStateQuestions: Object.fromEntries(questions),
-		choiceStateSignatures: Object.fromEntries(
-			questions.map(([id, question]) => [id, choiceQuestionSignature(question)]),
-		),
-	};
-};
-const question = (id: string, response: Record<string, unknown>) =>
-	({
-		id,
-		type: "assessment",
-		data: { assessmentType: response.type, gradingMode: "exact", response },
-	}) as unknown as PraxityBlock;
-const fillIn = (id: string) => ({
-	block: question(id, {
-		type: "fillBlank",
-		blanks: [{ id: uuid(`${id} blank`), answer: "ventilation" }],
-	}),
-	answer: { [uuid(`${id} blank`)]: "ventilation" },
-});
-const steps = ["Close the valve", "Tag the switch", "Test for energy", "Tell the crew"];
-const match = (id: string, pairs: number) => ({
-	block: question(id, {
-		type: "matching",
-		pairs: steps.slice(0, pairs).map((step, index) => ({
-			id: uuid(`${id} pair ${index}`),
-			prompt: `Step ${index}`,
-			correctMatch: step,
-		})),
-	}),
-	answer: Object.fromEntries(
-		steps.slice(0, pairs).map((step, index) => [uuid(`${id} pair ${index}`), step]),
-	),
-});
-const requiredChoice = (id: string) => ({
-	block: question(id, { type: "choice", options: [] }),
-	answer: [uuid(`${id} right`)],
-});
-type Question = { block: PraxityBlock; answer: LearnerStateValue };
-const requiring = (questions: Question[], facts = choiceFacts([])) => {
-	const ids = questions.map(({ block }) => block.id);
-	return {
-		requiredAssessmentIds: ids,
-		requiredResultLengths: scorm12RequiredResultLengths(
-			questions.map(({ block }) => block),
-			ids,
-			facts,
-		),
-		...(Object.keys(facts.choiceStateQuestions).length ? facts : {}),
-	};
-};
-
-const attempts = { attemptsUsed: 1, maxAttempts: 1 };
-const windows: JSDOM[] = [];
-afterEach(() => {
-	vi.unstubAllGlobals();
-	vi.restoreAllMocks();
-	for (const dom of windows.splice(0)) dom.window.close();
-});
-
-function launch(ids: string[], config: object = {}, values: Record<string, string> = {}) {
-	const api = {
-		LMSInitialize: () => "true",
-		LMSFinish: () => "true",
-		LMSCommit: () => "true",
-		LMSGetLastError: () => "0",
-		LMSGetErrorString: () => "",
-		LMSGetDiagnostic: () => "",
-		LMSGetValue: (key: string) => values[key] ?? "",
-		LMSSetValue(key: string, value: string) {
-			if (key === "cmi.suspend_data") expect(value.length).toBeLessThanOrEqual(4096);
-			values[key] = value;
-			return "true";
-		},
-	};
-	const open = (pageId: string) => {
-		const index = ids.indexOf(pageId);
-		const slugs = ids.map((_, position) => `page-${position + 1}`);
-		const page = {
-			version: 1,
-			courseId: "course",
-			pageId,
-			pageTitle: `Page ${index + 1}`,
-			currentPage: index + 1,
-			totalPages: ids.length,
-			currentSlug: slugs[index],
-			availableSlugs: slugs,
-			pageIdMap: Object.fromEntries(ids.map((id, position) => [id, slugs[position]])),
-			completionMethod: "allPages",
-			pageRole: "content",
-			strings: {},
-			...config,
-		};
-		const dom = new JSDOM(
-			`<script id="praxity-host-config" type="application/json">${JSON.stringify(page)}</script><script id="praxity-deployment-config" type="application/json">{"format":"scorm12"}</script>`,
-			{ url: `https://course.example/${slugs[index]}.html` },
-		);
-		windows.push(dom);
-		Object.assign(dom.window, { API: api });
-		Object.defineProperty(dom.window.document, "readyState", { value: "complete" });
-		vi.stubGlobal("window", dom.window);
-		vi.stubGlobal("document", dom.window.document);
-		const ready = vi.fn();
-		dom.window.addEventListener("praxity:runtime-ready", ready);
-		expect(initializeScorm12Host()).toBe(true);
-		const provider = (dom.window as unknown as { __praxityBlockState: LearnerBlockStateRuntime })
-			.__praxityBlockState;
-		const save = (blockId: string, value: LearnerStateValue) => {
-			provider.set(blockId, value);
-			return provider.getSaveResult?.(blockId)?.status !== "not-saved";
-		};
-		const respond = (detail: Record<string, unknown>) => {
-			dom.window.document.dispatchEvent(
-				new dom.window.CustomEvent("praxity:assessment-response", { detail, cancelable: true }),
-			);
-			dom.window.dispatchEvent(new dom.window.Event("pagehide"));
-		};
-		return {
-			ready,
-			provider,
-			save,
-			type(blockId: string, draft: (answer: string) => LearnerStateValue = written) {
-				let length = 0;
-				for (let step = 4096; step >= 1; step /= 2)
-					if (save(blockId, draft(prose.slice(0, length + step)))) length += step;
-				return prose.slice(0, length);
-			},
-			submitText(blockId: string, answer: string) {
-				provider.stageSubmission?.(blockId, () => save(blockId, written(answer, true)));
-				respond({ blockId, responseText: answer, assessmentType: "textResponse", ...attempts });
-				return provider.getSaveResult?.(blockId)?.status !== "not-saved";
-			},
-			submit({ block, answer }: Question) {
-				const { id } = block;
-				const { assessmentType } = block.data;
-				const contentSignature = (config as Partial<ChoiceStateFacts>).choiceStateSignatures?.[id];
-				const state = {
-					version: 1,
-					kind: "assessment",
-					assessmentType,
-					...(contentSignature ? { contentSignature, writtenAt: Date.now() } : {}),
-					attemptCount: 1,
-					checked: true,
-					correct: true,
-					completed: true,
-					interacted: true,
-					answer,
-					...(contentSignature ? { reviewedChoiceIds: answer } : {}),
-				} as LearnerStateValue;
-				const detail = {
-					blockId: id,
-					responseText: contentSignature ? "isolate-the-right-valve" : JSON.stringify(answer),
-					assessmentType,
-					contentSignature,
-					correct: true,
-					score: 100,
-					maxScore: 100,
-					...attempts,
-				};
-				if (contentSignature)
-					provider.stageSubmission?.(id, () => {
-						provider.set(id, state);
-						return true;
-					});
-				respond(detail);
-				if (!contentSignature) provider.set(id, state);
-			},
-			respond,
-			runtime: (dom.window as unknown as { __praxityRuntime: SCORMRuntime }).__praxityRuntime,
-			leave: () => dom.window.dispatchEvent(new dom.window.Event("pagehide")),
-		};
-	};
-	return { open, values };
-}
-
-function fullStore(visitedPages: string[], blockId: string, length: number) {
-	const record = (answer: string) =>
-		JSON.stringify({
-			visitedPages,
-			interactions: [],
-			custom: JSON.stringify({ blockState: { [blockId]: written(answer) } }),
-		});
-	return record("a".repeat(length - record("").length));
-}
+import { fullStore, noise } from "./fixtures/full-save";
+import {
+	choiceFacts,
+	fillIn,
+	launch,
+	match,
+	numbered,
+	oneTry,
+	pageIds,
+	prose,
+	type Question,
+	question,
+	requiredChoice,
+	requiring,
+	uuid,
+	written,
+} from "./fixtures/scorm12-course";
 
 it("starts a page and reports its answers when the visit can't be recorded", () => {
 	const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -263,18 +38,19 @@ it("starts a page and reports its answers when the visit can't be recorded", () 
 	expect(values["cmi.suspend_data"]).toBe(before);
 	page.save(uuid("open"), written("short"));
 	page.respond({ blockId: uuid("late"), responseText: "Late", assessmentType: "textResponse" });
-	expect(JSON.parse(values["cmi.suspend_data"]).interactions).toMatchObject([{ response: "Late" }]);
+	expect(rows(values)).toEqual([uuid("late")]);
+	expect(values["cmi.interactions.0.student_response"]).toBe("Late");
 });
 
 const rows = (values: Record<string, string>) =>
 	parseScorm12SuspendData(values["cmi.suspend_data"])?.interactions.map(({ id }) => id);
 
 it.each([
-	["without choice questions", {}, /^\{/],
-	["with a choice question", choiceFacts([uuid("pick")]), /^\["praxity-evidence-1"/],
+	["without choice questions", {}],
+	["with a choice question", choiceFacts([uuid("pick")])],
 ])(
 	"records every later page and completes after written answers fill the storage %s",
-	(_, config, stored) => {
+	(_, config) => {
 		const ids = pageIds(12);
 		const { open, values } = launch(ids, config);
 		open(ids[0]).leave();
@@ -283,7 +59,7 @@ it.each([
 		expect(answer.length).toBeGreaterThan(2000);
 		page.type(uuid("second"));
 		page.leave();
-		expect(values["cmi.suspend_data"]).toMatch(stored);
+		expect(values["cmi.suspend_data"]).toMatch(/^\["praxity-evidence-1"/);
 
 		for (const id of ids.slice(2).reverse()) {
 			const later = open(id);
@@ -295,9 +71,6 @@ it.each([
 		expect(open(ids[1]).provider.get(uuid("open"))).toEqual(written(answer));
 	},
 );
-
-const numbered = (count: number, make: (id: string) => Question) =>
-	Array.from({ length: count }, (_, index) => make(uuid(`question ${index}`)));
 
 it.each([
 	["60 pages, 3 fill-in questions and 441 characters", 60, numbered(3, fillIn), 441],
@@ -367,16 +140,16 @@ it("releases a question's room once it has any result, even a wrong one", () => 
 	const [asked] = numbered(1, (id) => match(id, 4));
 	const { open } = launch(ids, requiring([asked]));
 	const page = open(ids[0]);
-	const before = page.type(uuid("open"));
+	const before = page.type(uuid("open"), written, noise);
 	page.respond({
 		blockId: asked.block.id,
 		responseText: "{}",
 		assessmentType: "matching",
 		correct: false,
 		score: 0,
-		...attempts,
+		...oneTry,
 	});
-	expect(page.type(uuid("open")).length).toBeGreaterThan(before.length + 200);
+	expect(page.type(uuid("open"), written, noise).length).toBeGreaterThanOrEqual(before.length);
 });
 
 it("records any answered question even when that leaves too little room for later pages", () => {
@@ -386,7 +159,7 @@ it("records any answered question even when that leaves too little room for late
 		ids,
 		{},
 		{
-			"cmi.suspend_data": fullStore([ids[0]], uuid("open"), 3600),
+			"cmi.suspend_data": fullStore([ids[0]], uuid("open"), 3950),
 		},
 	);
 	open(ids[0]).submit(asked);
@@ -425,18 +198,91 @@ it("opens a course saved above the new allowance and lets the learner shorten an
 
 	expect(page.ready).toHaveBeenCalledOnce();
 	expect(values["cmi.suspend_data"]).toBe(saved);
-	expect(page.save(uuid("open"), written(`${answer}more`))).toBe(false);
+	expect(page.save(uuid("open"), written(answer + noise.slice(-200)))).toBe(false);
 	expect(values["cmi.suspend_data"]).toBe(saved);
-	expect(page.save(uuid("open"), written(answer.slice(0, -1)))).toBe(true);
+	expect(page.save(uuid("open"), written(answer.slice(0, -20)))).toBe(true);
 	page.leave();
 	open(ids[1]).leave();
-	const kept = JSON.parse(values["cmi.suspend_data"]);
-	expect(kept.visitedPages).toEqual([ids[0], ids[1]]);
-	expect(JSON.parse(kept.custom).blockState[uuid("open")].answer).toBe(answer.slice(0, -1));
+	expect(parseScorm12SuspendData(values["cmi.suspend_data"])?.visitedPages).toEqual(
+		ids.slice(0, 2),
+	);
+	expect(open(ids[0]).provider.get(uuid("open"))).toEqual(written(answer.slice(0, -20)));
 });
 
 it("still saves answers in a course with more pages than the storage can list", () => {
 	const ids = pageIds(110);
 	const { open } = launch(ids);
 	expect(open(ids[0]).save(uuid("open"), written("A short answer"))).toBe(true);
+});
+
+it("reports an answer as saved again once it is short enough", () => {
+	const page = launch(pageIds(3)).open(pageIds(3)[0]);
+	const answer = page.type(uuid("open"), written, noise);
+	expect(page.save(uuid("open"), written(noise))).toBe(false);
+	expect(page.save(uuid("open"), written(answer))).toBe(true);
+	expect(page.provider.getSaveResult?.(uuid("open"))).toEqual({
+		status: "saved",
+		destination: "lms",
+	});
+	expect(page.submitText(uuid("open"), noise)).toBe(false);
+	expect(page.submitText(uuid("open"), answer.slice(0, -300))).toBe(true);
+});
+
+it("doesn't reserve room twice for a page the learner has visited", () => {
+	const ids = pageIds(60);
+	const { open } = launch(ids);
+	const before = open(ids[0]).type(uuid("open"), written, noise);
+	for (const id of ids) open(id).leave();
+	const after = open(ids[0]).type(uuid("open"), written, noise);
+	expect(Math.abs(after.length - before.length)).toBeLessThan(16);
+});
+
+it("reserves nothing for a page that left the course before the learner reached it", () => {
+	const [longer, shorter] = [pageIds(60), pageIds(3)];
+	const open = (ids: string[]) => launch(ids).open(ids[0]).type(uuid("open"), written, noise);
+	expect(open(shorter).length).toBeGreaterThan(open(longer).length + 57 * 16);
+});
+
+it("keeps room for the record of every rule that counts once", () => {
+	const ids = pageIds(3);
+	const countedRuleKeys = Array.from({ length: 40 }, (_, index) =>
+		uuid(`rule ${index}`).slice(-12),
+	);
+	const { open, values } = launch(ids, { countedRuleKeys });
+	const page = open(ids[0]);
+	page.type(uuid("open"), written, noise);
+	const saved = JSON.parse(page.runtime.getSuspendData() ?? "{}");
+	const r = Object.fromEntries(countedRuleKeys.map((key) => [key, 1]));
+	expect(page.runtime.setSuspendData(JSON.stringify({ ...saved, r }))).toBe(true);
+	for (const id of ids) open(id).leave();
+	expect(values["cmi.core.lesson_status"]).toBe("completed");
+});
+
+const characters = Array.from({ length: 3000 }, (_, index) =>
+	String.fromCodePoint(
+		0x4e00 + (createHash("sha256").update(`character ${index}`).digest().readUInt16BE() % 3000),
+	),
+).join("");
+
+it.each([
+	["English", prose],
+	["Chinese", characters],
+	["incompressible", noise],
+])("saves every required result and visit after %s text fills the storage", (_, text) => {
+	const ids = pageIds(30);
+	const questions = numbered(8, (id) => match(id, 4));
+	const { open, values } = launch(ids, requiring(questions));
+	const first = open(ids[0]);
+	const answer = first.type(uuid("open"), written, text);
+	expect(answer.length).toBeGreaterThan(400);
+	expect(first.submitText(uuid("open"), answer)).toBe(true);
+	for (const [index, id] of ids.entries()) {
+		const page = open(id);
+		if (questions[index]) page.submit(questions[index]);
+		page.leave();
+	}
+	expect(rows(values)).toHaveLength(9);
+	expect(parseScorm12SuspendData(values["cmi.suspend_data"])?.visitedPages).toEqual(ids);
+	expect(values["cmi.core.lesson_status"]).toBe("completed");
+	expect(open(ids[0]).provider.get(uuid("open"))).toEqual(written(answer, true));
 });

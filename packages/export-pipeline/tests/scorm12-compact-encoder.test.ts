@@ -100,12 +100,11 @@ it("refuses an over-cap compact wire", () => {
 	);
 });
 
-it("selects compact before the estimate's reserved room would overflow raw JSON", () => {
+it("measures a save as compact when plain JSON would not leave the reserved room", () => {
 	const data = { visitedPages: [], interactions: [], custom: "x".repeat(3700) };
-	const wire = codec.serializeScorm12CompactSuspendData(data, 512);
-	expect(wire[0]).toBe("[");
-	expect(wire.length + 512).toBeLessThanOrEqual(4096);
-	expect(codec.scorm12CompactSuspendDataCodec.parse(wire)).toEqual(data);
+	expect(encode(data)).toBe(JSON.stringify(data));
+	expect(codec.scorm12SavedLength(data, 0)).toBe(JSON.stringify(data).length);
+	expect(codec.scorm12SavedLength(data, 512)).toBeLessThan(1000);
 });
 
 it("refuses data beyond the reader's decoded and typed bounds", () => {

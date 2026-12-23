@@ -8,9 +8,11 @@ import { computeBlockFields } from "./computed-fields.ts";
 import {
 	applyCompoundOperation,
 	type CompoundOperation,
+	countedRuleKey,
 	type DataProvider,
 	evaluateConditions,
 	isCompoundOperation,
+	isCountingRule,
 	type LogicAction,
 	type LogicConditions,
 	normalizeAction,
@@ -42,8 +44,6 @@ interface RequiredEffect {
 	position: string;
 	indicator: HTMLElement | null;
 }
-
-const COUNTED_KEY_LENGTH = 12;
 
 export class LogicEngine {
 	private logicBlocks: LogicBlockConfig[] = [];
@@ -111,13 +111,13 @@ export class LogicEngine {
 					this.completionBlocked = true;
 				continue;
 			}
-			const key = logic.blockId.slice(-COUNTED_KEY_LENGTH);
+			const key = countedRuleKey(logic.blockId);
 			const mark = (value: 0 | 1) => {
 				changed ||= counted[key] !== value;
 				counted[key] = value;
 			};
 			const countable =
-				logic.actions.some((action) => isCompoundOperation(action.value)) &&
+				isCountingRule(logic.actions) &&
 				logic.conditions.rules.every(
 					({ source }) =>
 						!findBlockElement(

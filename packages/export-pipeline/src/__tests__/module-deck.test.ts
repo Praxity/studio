@@ -1020,7 +1020,7 @@ it("tells every exported module which gates and required results the whole cours
 			const html = await readFile(path.join(dir, `${slug}.html`), "utf8");
 			expect(readCourseHostConfig(new JSDOM(html).window.document)).toMatchObject({
 				deckGateIds: ["one-question", "two-question", "steps"],
-				requiredResultLengths: { steps: "cut,tag".length },
+				requiredResultIds: ["steps"],
 			});
 		}
 	} finally {

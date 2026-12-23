@@ -376,25 +376,16 @@ export function parseScorm12CompactSuspendData(raw: string): Scorm12SuspendData 
 }
 
 export interface Scorm12SuspendDataCodec {
-	encode(data: Scorm12SuspendData): string;
 	serialize(data: Scorm12SuspendData): string;
 	parse(raw: string): Scorm12SuspendData | null;
 }
 
-function encodeScorm12CompactSuspendData(data: Scorm12SuspendData, reservedCharacters = 0): string {
+export function serializeScorm12CompactSuspendData(data: Scorm12SuspendData): string {
 	const raw = JSON.stringify(data);
-	return raw.length + reservedCharacters <= SCORM12_SUSPEND_DATA_LIMIT ? raw : encodeEvidence(raw);
-}
-
-export function serializeScorm12CompactSuspendData(
-	data: Scorm12SuspendData,
-	reservedCharacters = 0,
-): string {
-	return fitScorm12Candidate(encodeScorm12CompactSuspendData(data, reservedCharacters));
+	return fitScorm12Candidate(raw.length <= SCORM12_SUSPEND_DATA_LIMIT ? raw : encodeEvidence(raw));
 }
 
 export const scorm12CompactSuspendDataCodec: Scorm12SuspendDataCodec = {
-	encode: encodeScorm12CompactSuspendData,
 	serialize: serializeScorm12CompactSuspendData,
 	parse: parseScorm12SuspendData,
 };
@@ -418,41 +409,6 @@ function fitScorm12Candidate(candidate: string): string {
 
 function limitError(length: number): Error {
 	return new Error(`ESCORM12STORAGE: replacement exceeds the character limit: ${length}`);
-}
-
-export function serializeScorm12SuspendData(
-	data: Scorm12SuspendData,
-	reservedCharacters = 0,
-): string {
-	const raw = JSON.stringify(data);
-	if (raw.length + reservedCharacters <= SCORM12_SUSPEND_DATA_LIMIT) return raw;
-	try {
-		const states = data.custom && JSON.parse(data.custom).blockState;
-		if (
-			!states ||
-			!Object.values(states).some(
-				(state: unknown) =>
-					!!state &&
-					typeof state === "object" &&
-					"assessmentType" in state &&
-					state.assessmentType === "choice",
-			)
-		)
-			return raw;
-	} catch {
-		return raw;
-	}
-	const bytes = strToU8(raw);
-	if (bytes.length > LEARNER_STATE_MAX_BYTES) return raw;
-	const compressed = zlibSync(bytes);
-	const encoded = JSON.stringify({
-		encoding: "praxity-zlib-1",
-		size: bytes.length,
-		crc32: crc32(bytes),
-		compressedCrc32: crc32(compressed),
-		data: base64(compressed),
-	});
-	return encoded.length < raw.length ? encoded : raw;
 }
 
 export function parseScorm12SuspendData(raw: string): Scorm12SuspendData | null {
@@ -483,92 +439,61 @@ export function parseScorm12SuspendData(raw: string): Scorm12SuspendData | null 
 	}
 }
 
-export function fitScorm12SuspendData(data: Scorm12SuspendData): string {
-	const serialized = serializeScorm12SuspendData(data);
-	if (serialized.length > SCORM12_SUSPEND_DATA_LIMIT) {
-		throw new Error(
-			`SCORM 1.2 suspend_data payload is ${serialized.length} characters; limit is ${SCORM12_SUSPEND_DATA_LIMIT} (ESCORM12STORAGE).`,
-		);
-	}
-	return serialized;
-}
-
 export interface Scorm12CourseRecords {
 	pageIdMap: Record<string, string>;
 	deckGateIds?: string[];
-	requiredResultLengths?: Record<string, number>;
+	requiredResultIds?: string[];
+	countedRuleKeys?: string[];
 }
 
-export const SCORM12_RESPONSE_LIMIT = 250;
-export const ESTIMATED_TIMESTAMP = 1_800_000_000_000;
-const VISIT_ORDER_ALLOWANCE = 64;
-
-export function sampleNumbers(length: number, seed: number): number[] {
-	let state = seed;
-	return Array.from({ length }, () => {
-		state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
-		return state >>> 16;
-	});
-}
-
-function withCourseRecords(
+export function scorm12SavedLength(
 	data: Scorm12SuspendData,
-	records: Scorm12CourseRecords,
-): Scorm12SuspendData {
-	const custom = JSON.parse(data.custom || "{}");
-	const interactions = [...data.interactions];
-	const recorded = new Set(interactions.map((row) => row.id));
-	const reserve = (id: string, response: string, details: object) => {
-		if (!recorded.has(id))
-			interactions.push({
-				id,
-				response,
-				...details,
-				attemptsUsed: 1,
-				maxAttempts: 1,
-				timestamp: ESTIMATED_TIMESTAMP + interactions.length * 7_919_317,
-			});
-	};
-	for (const [id, state] of Object.entries<{ assessmentType?: string; answer?: string } | null>(
-		custom.blockState ?? {},
-	))
-		if (state?.assessmentType === "textResponse")
-			reserve(id, String(state.answer).slice(0, SCORM12_RESPONSE_LIMIT), {
-				savedAt: new Date(ESTIMATED_TIMESTAMP).toISOString(),
-			});
-	for (const [id, length] of Object.entries(records.requiredResultLengths ?? {}))
-		reserve(
-			id,
-			sampleNumbers(length, interactions.length)
-				.map((sample) => (sample % 36).toString(36))
-				.join(""),
-			{ correct: true, score: 100 },
-		);
-	return {
-		visitedPages: [...new Set([...Object.keys(records.pageIdMap), ...data.visitedPages])],
-		interactions,
-		custom: JSON.stringify({
-			...custom,
-			...(records.deckGateIds && { deck: { released: records.deckGateIds } }),
-		}),
-	};
+	room: number,
+	plainRoom = room,
+): number {
+	const raw = JSON.stringify(data);
+	return raw.length + plainRoom <= SCORM12_SUSPEND_DATA_LIMIT
+		? raw.length + plainRoom
+		: encodeEvidence(raw).length + room;
 }
 
-export function scorm12CourseRoom(
-	records: Scorm12CourseRecords,
-	encode: Scorm12SuspendDataCodec["encode"] = serializeScorm12SuspendData,
-): (next: Scorm12SuspendData, stored: () => Scorm12SuspendData) => void {
-	const size = (data: Scorm12SuspendData, kept: Scorm12CourseRecords) => {
-		const complete = withCourseRecords(data, kept);
-		const encoded = encode(complete);
-		const reorders =
-			complete.visitedPages.length > data.visitedPages.length &&
-			encoded !== JSON.stringify(complete);
-		return encoded.length + (reorders ? VISIT_ORDER_ALLOWANCE : 0);
+const COURSE_ROOM = 192;
+const PLAIN_RESULT_ROOM = 800;
+export const RESULT_ROOM = 120;
+
+export function scorm12CourseRoom({
+	pageIdMap,
+	deckGateIds,
+	requiredResultIds = [],
+	countedRuleKeys = [],
+}: Scorm12CourseRecords): (next: Scorm12SuspendData, stored: () => Scorm12SuspendData) => void {
+	const size = (data: Scorm12SuspendData, required: string[]) => {
+		const custom = JSON.parse(data.custom || "{}");
+		const drafts = Object.entries<{ checked?: boolean; submitted?: unknown } | null>(
+			custom.blockState ?? {},
+		).flatMap(([id, state]) => (state?.checked === false || state?.submitted === null ? [id] : []));
+		const awaited = new Set([...required, ...drafts]);
+		for (const { id } of data.interactions) awaited.delete(id);
+		const complete = {
+			...data,
+			visitedPages: [...new Set([...data.visitedPages, ...Object.keys(pageIdMap)])],
+			custom: JSON.stringify({
+				...custom,
+				...(deckGateIds && { deck: { released: deckGateIds } }),
+				...(countedRuleKeys.length && {
+					r: { ...Object.fromEntries(countedRuleKeys.map((key) => [key, 1])), ...custom.r },
+				}),
+			}),
+		};
+		return scorm12SavedLength(
+			complete,
+			COURSE_ROOM + awaited.size * RESULT_ROOM,
+			COURSE_ROOM + awaited.size * PLAIN_RESULT_ROOM,
+		);
 	};
-	const kept = [records, { ...records, requiredResultLengths: {} }].find(
-		(candidate) =>
-			size({ visitedPages: [], interactions: [] }, candidate) <= SCORM12_SUSPEND_DATA_LIMIT,
+	const kept = [requiredResultIds, []].find(
+		(required) =>
+			size({ visitedPages: [], interactions: [] }, required) <= SCORM12_SUSPEND_DATA_LIMIT,
 	);
 	return (next, stored) => {
 		if (!kept) return;

@@ -132,7 +132,11 @@ it("saves one journal answer and restores it before the required plan is answere
 	);
 	expect(values.get("plan")).toBeUndefined();
 	expect(values.get("journal")).not.toMatchObject({ completed: true });
-	await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/saved/i));
+	await waitFor(() =>
+		expect(screen.getAllByRole("status").map(({ textContent }) => textContent)).toContainEqual(
+			expect.stringMatching(/saved/i),
+		),
+	);
 	expect(screen.getByRole("alert")).toHaveTextContent(
 		"Answer all required questions before submitting.",
 	);
@@ -155,7 +159,7 @@ it("saves one journal answer and restores it before the required plan is answere
 	});
 	expect(document.querySelectorAll("[data-assessment-group-download] button")).toHaveLength(2);
 	expect(document.querySelector(".praxity-ag-submit-btn")).toBeNull();
-	expect(screen.getByRole("status")).toBeEmptyDOMElement();
+	for (const status of screen.getAllByRole("status")) expect(status).toBeEmptyDOMElement();
 	delete window.__praxityBlockState;
 });
 
@@ -308,7 +312,7 @@ describe("assessment group initializer", () => {
 		expect(document.querySelector("[data-assessment-group-results]")).toHaveTextContent(
 			/Score: 100% - Passed/,
 		);
-		expect(screen.getByRole("status")).toBeEmptyDOMElement();
+		for (const status of screen.getAllByRole("status")) expect(status).toBeEmptyDOMElement();
 		expect(members[1]).toHaveAttribute("data-group-has-footer");
 		expect(onComplete).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -351,7 +355,7 @@ describe("assessment group initializer", () => {
 			graded.replaceWith(graded.cloneNode(true));
 			expect(root.isConnected).toBe(true);
 			act(() => vi.advanceTimersByTime(100));
-			expect(screen.getByRole("status")).toBeEmptyDOMElement();
+			for (const status of screen.getAllByRole("status")) expect(status).toBeEmptyDOMElement();
 			expect(document.querySelector("[data-assessment-group-results]")).toBeEmptyDOMElement();
 			expect(screen.getByText("Questions completed: 0 of 2")).toBeInTheDocument();
 			expect(onComplete).not.toHaveBeenCalled();
