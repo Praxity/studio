@@ -25,18 +25,16 @@ Export tests include platform observations, fixture admission rules and measured
 
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not independently verified.
 
-### packages/export-pipeline/tests/a11y/choice-baselines.ts
+### packages/export-pipeline/tests/a11y/choice-centres.ts
 
-- `choiceBaselines`: A zero-size inline box exposes the actual text baseline, independent of glyph ascent or the line box's top. The generated key is measured with an equivalent text child; its dimensions must stay identical while the probe is installed.
-
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not independently verified.
+- `choiceCentres`: A zero-width box 1ex high on the text baseline spans the first line's small letters. Its middle is compared with the middle of the answer letter's box or the tick box, at the page's own text size and with the root font size forced to 150% and 200%. Studio sets the root font size to 16 px (20 px with Larger text), so the browser's own font-size setting doesn't change it. The limit is 0.5 px. The answer letter's bold font has a slightly taller 1ex, which moves its box by up to 0.12 px at 200%.
 
 ### packages/export-pipeline/tests/a11y/choice-control-alignment.spec.ts
 
 - `markerMeasurements`: Zero-width baseline probes expose the font's ex/cap metrics without relying on the height of a line box or the particular letters in an answer.
 
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not independently verified.
-- `levelLimit`: Below 360 px, --type-body clamps to 16 px while the key stays 15 px, leaving 0.5 * |key cap - text x-height| = 1.07 px. 1.25 px holds that worst case. See packages/shared-blocks/src/reading-rhythm.css.
+- `M3`: The middle of a one-line answer sits up to 0.53 px from the middle of its row, because of the row's borders and rounding. The limit is 0.75 px.
 - `intercepted`: WebKit can reuse a warmed preload without invoking a late route. Hold the loader before this context's first course navigation.
 
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not independently verified.

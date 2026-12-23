@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { contrastRatio } from "@praxity/shared-blocks/color-math";
 import { servedReview } from "../../../../apps/cli/e2e/browser-editor/review-fixture";
-import { choiceBaselines } from "./choice-baselines";
+import { choiceCentres, enlargeOnSmallPhone, wordLines } from "./choice-centres";
 import { readTestEnv } from "./helpers";
 
 const SHOTS = process.env.PRAXITY_ALIGNMENT_SHOTS;
@@ -43,7 +43,8 @@ async function markerMeasurements(card: Locator) {
 			document.head.append(rule);
 			key.setAttribute("data-marker-probe", "");
 			const glyph = document.createElement("span");
-			glyph.style.setProperty("text-box", pseudo.getPropertyValue("text-box"));
+			for (const property of ["text-box", "position", "font-size"])
+				glyph.style.setProperty(property, pseudo.getPropertyValue(property));
 			glyph.textContent = row.hasAttribute("data-dont-know")
 				? "?"
 				: String.fromCharCode(65 + index);
@@ -106,7 +107,6 @@ for (const condition of markerConditions) {
 			scale: 1,
 			...condition,
 		};
-		const levelLimit = settings.large ? 1.5 : settings.width < 360 ? 1.25 : 1;
 		const context = await browser.newContext({
 			viewport: { width: settings.width, height: 900 },
 			deviceScaleFactor: settings.scale,
@@ -158,6 +158,10 @@ for (const condition of markerConditions) {
 					await expect(radio).toBeVisible();
 					expect(await radio.evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
 				}
+				for (const { offsets } of await choiceCentres(
+					card.locator(".praxity-assessment-choice-option"),
+				))
+					expect.soft(Math.max(...offsets), "native radio centring").toBeLessThanOrEqual(0.5);
 				return;
 			}
 			for (const row of measurements) {
@@ -165,9 +169,9 @@ for (const condition of markerConditions) {
 					.soft(row.shift, "Probe preserves the rendered marker position")
 					.toBeLessThanOrEqual(0.1);
 				expect.soft(row.m1, `${state} ${row.glyph} M1`).toBeLessThanOrEqual(0.5);
-				expect.soft(row.m2, `${state} ${row.glyph} M2 first line`).toBeLessThanOrEqual(levelLimit);
+				expect.soft(row.m2, `${state} ${row.glyph} M2 first line`).toBeLessThanOrEqual(0.5);
 				if (row.lines === 1 && !row.hasStatus)
-					expect.soft(row.m3, `${state} ${row.glyph} M3`).toBeLessThanOrEqual(levelLimit);
+					expect.soft(row.m3, `${state} ${row.glyph} M3`).toBeLessThanOrEqual(0.75);
 			}
 			const first = measurements[0];
 			const unknown = measurements.at(-1);
@@ -680,10 +684,7 @@ for (const width of [1280, 390]) {
 			await single.locator("input").first().check();
 			await selectThroughRowAndWrapper(singleRows);
 			await selectThroughRowAndWrapper(multipleRows);
-			const geometryByChoice = [
-				await choiceBaselines(singleRows),
-				await choiceBaselines(multipleRows),
-			];
+			const geometryByChoice = [await choiceCentres(singleRows), await choiceCentres(multipleRows)];
 			await waitForControlPaint(page);
 			const enabled = [
 				await checkedColors(single.locator("input").first()),
@@ -707,10 +708,12 @@ for (const width of [1280, 390]) {
 				for (let option = 0; option < 3; option += 1) {
 					const result = geometryByChoice[group][option];
 					const description = `${group === 0 ? "single" : "multiple"} option ${option + 1}`;
-					expect.soft(result.delta, `${description} first-line baseline`).toBeLessThanOrEqual(1);
 					expect
-						.soft(result.shift, `${description} probe preserves geometry`)
-						.toBeLessThanOrEqual(0.1);
+						.soft(
+							Math.max(...result.offsets),
+							`${description} is centred on the first line at the set size, 150% and 200%: ${result.offsets}`,
+						)
+						.toBeLessThanOrEqual(0.5);
 					expect
 						.soft(
 							Math.abs(before[group][option] - after[group][option]),
@@ -747,9 +750,19 @@ for (const width of [1280, 390]) {
 			const checklistRows = page.locator("[data-checklist-item]");
 			await checklistRows.first().locator("input").check();
 			const checklistGeometry = await geometry(checklistRows);
+			const checklistBox = textSize === "large" ? 27.5 : 22;
 			for (const result of checklistGeometry) {
-				expect.soft(result.controlWidth, `${result.label} checklist width`).toBe(22);
-				expect.soft(result.controlHeight, `${result.label} checklist height`).toBe(22);
+				expect.soft(result.controlWidth, `${result.label} checklist width`).toBe(checklistBox);
+				expect.soft(result.controlHeight, `${result.label} checklist height`).toBe(checklistBox);
+			}
+			const checklistCentres = await choiceCentres(checklistRows);
+			await page.setViewportSize({ width: 320, height: 900 });
+			checklistCentres.push(...(await choiceCentres(checklistRows)));
+			await page.setViewportSize({ width, height: 900 });
+			for (const { offsets, sizes, overflow } of checklistCentres) {
+				expect.soft(overflow, "checklist row fits its width").toBeLessThanOrEqual(0);
+				expect.soft(Math.max(...offsets), "checklist box centring").toBeLessThanOrEqual(0.5);
+				expect.soft(sizes[2][0] / sizes[1][0], "checklist box growth").toBeCloseTo(4 / 3, 2);
 			}
 			for (const row of await checklistRows.all())
 				expect(
@@ -766,10 +779,10 @@ for (const width of [1280, 390]) {
 					expect
 						.soft(result.controlHeight, `${result.label} minimum height`)
 						.toBeGreaterThanOrEqual(24);
+					expect
+						.soft(result.centerDifference, `${result.label} first line alignment`)
+						.toBeLessThanOrEqual(1);
 				}
-				expect
-					.soft(result.centerDifference, `${result.label} first line alignment`)
-					.toBeLessThanOrEqual(1);
 				expect.soft(result.controlWidth).toBeLessThanOrEqual(result.wrapperWidth);
 				expect.soft(result.controlHeight).toBeLessThanOrEqual(result.wrapperHeight);
 				expect
@@ -813,3 +826,29 @@ for (const width of [1280, 390]) {
 		});
 	}
 }
+
+for (const [lang, whole, [split, phrase]] of [
+	["en", ["maintenance", "environment", "Management"], ["communication", "A communication answer"]],
+	["fr", ["équipements", "Apprentissage"], ["communication", "À communication longue"]],
+] as const)
+	test(`${lang} checklist words stay whole beside the larger boxes on a small phone`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 320, height: 900 });
+		await page.goto(`${readTestEnv().url}/choice-control-alignment/choice-control-alignment.html`);
+		await page.evaluate((lang) => {
+			for (const element of document.querySelectorAll("[lang]")) element.setAttribute("lang", lang);
+		}, lang);
+		const rows = page.locator("[data-checklist-item]");
+		const text = rows.first().locator(".praxity-checklist-label");
+		await expect(text).toHaveCSS("hyphens", "manual");
+		await enlargeOnSmallPhone(page);
+		await expect(text).toHaveCSS("hyphens", "auto");
+		expect(await wordLines(text, split, phrase), `${split} is hyphenated`).toBe(2);
+		await text.evaluate((element) => element.style.setProperty("hyphens", "manual"));
+		for (const word of whole) expect(await wordLines(text, word), `${word} stays whole`).toBe(1);
+		for (const { offsets, overflow } of await choiceCentres(rows, ["200%"])) {
+			expect(offsets[0], "checklist box centring in a narrow row").toBeLessThanOrEqual(0.5);
+			expect(overflow, "narrow checklist row fits its width").toBeLessThanOrEqual(0);
+		}
+	});
