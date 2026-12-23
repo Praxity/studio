@@ -1059,6 +1059,10 @@ describe("media blocks and the heading outline", () => {
 		expect(html).toContain('role="math"');
 		expect(html).toContain("katex");
 		const doc = new JSDOM(html).window.document;
+		const scroller = doc.querySelector(".praxity-math-block");
+		expect(scroller?.getAttribute("tabindex")).toBe("0");
+		expect(scroller?.getAttribute("role")).toBe("group");
+		expect(scroller?.getAttribute("aria-label")).toBe("Equation");
 		expect(doc.querySelectorAll("math")).toHaveLength(1);
 		expect(doc.querySelectorAll(".katex-html")).toHaveLength(0);
 		expect(html).not.toContain("$$");

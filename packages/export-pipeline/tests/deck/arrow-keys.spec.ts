@@ -161,7 +161,6 @@ test("arrow keys inside a slides card answer the question and keep the learner o
 
 test("arrow keys scroll a focused table, code block or equation and leave the slide in place", async ({
 	page,
-	browserName,
 }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.emulateMedia({ reducedMotion: "reduce" });
@@ -181,14 +180,12 @@ test("arrow keys scroll a focused table, code block or equation and leave the sl
 		await expect.poll(() => scroller.evaluate((node) => node.scrollLeft)).toBe(0);
 		await expect(slide).toBeVisible();
 	}
-	if (browserName === "chromium") {
-		const equation = slide.locator(".praxity-math-block");
-		await page.keyboard.press("Tab");
-		await expect(equation).toBeFocused();
-		await page.keyboard.press("ArrowRight", { delay: 150 });
-		await expect.poll(() => equation.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
-		await expect(slide).toBeVisible();
-	}
+	const equation = slide.locator(".praxity-math-block");
+	await page.keyboard.press("Tab");
+	await expect(equation).toBeFocused();
+	await page.keyboard.press("ArrowRight", { delay: 150 });
+	await expect.poll(() => equation.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+	await expect(slide).toBeVisible();
 	await page.locator("#main-content").focus();
 	await page.keyboard.press("ArrowRight");
 	await expect(page.locator("#slide-3")).toBeVisible();

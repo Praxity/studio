@@ -234,10 +234,15 @@ describe("card island", () => {
 	});
 
 	describe("arrow keys in a slides card set", () => {
-		const press = (target: Element | null, key: string) => {
+		const press = (target: Element | null, key: string, modifiers: KeyboardEventInit = {}) => {
 			assert(target instanceof HTMLElement);
 			target.focus();
-			const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+			const event = new KeyboardEvent("keydown", {
+				key,
+				bubbles: true,
+				cancelable: true,
+				...modifiers,
+			});
 			target.dispatchEvent(event);
 			return event;
 		};
@@ -311,6 +316,29 @@ describe("card island", () => {
 				press(target, "ArrowUp");
 				expect(position()).toBe("1 / 3");
 			}
+			cleanup();
+		});
+
+		it("leaves browser shortcuts such as Alt+Left alone", () => {
+			const { cleanup, root, position } = enhance();
+			press(root, "ArrowRight");
+			for (const modifier of ["altKey", "ctrlKey", "metaKey", "shiftKey"])
+				expect(press(root, "ArrowLeft", { [modifier]: true }).defaultPrevented).toBe(false);
+			expect(position()).toBe("2 / 3");
+			cleanup();
+		});
+
+		it.each([
+			"praxity-hotspot-scroll",
+			"praxity-matrix-table-wrap",
+			"praxity-categorize-table-wrap",
+		])("leaves them to a focused %s", (name) => {
+			const { cleanup, root, position } = enhance();
+			const scroller = root.querySelector('[tabindex="-1"]');
+			assert(scroller);
+			scroller.className = name;
+			expect(press(scroller, "ArrowRight").defaultPrevented).toBe(false);
+			expect(position()).toBe("1 / 3");
 			cleanup();
 		});
 

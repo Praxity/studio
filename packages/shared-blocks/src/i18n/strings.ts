@@ -151,6 +151,7 @@ export interface LearnerStrings {
 	tabbedContentSections: string;
 	copyCodeToClipboard: string;
 	codeRegion: string;
+	equationRegion: string;
 	copyLabel: string;
 	copiedToClipboard: string;
 	codeExample: string;
@@ -475,6 +476,7 @@ const en: LearnerStrings = {
 	tabbedContentSections: "Tabbed content sections",
 	copyCodeToClipboard: "Copy code to clipboard",
 	codeRegion: "Code",
+	equationRegion: "Equation",
 	copyLabel: "Copy",
 	copiedToClipboard: "Copied to clipboard",
 	codeExample: "Code example: {title}",
@@ -799,6 +801,7 @@ const fr: LearnerStrings = {
 	tabbedContentSections: "Sections de contenu à onglets",
 	copyCodeToClipboard: "Copier le code dans le presse-papiers",
 	codeRegion: "Code",
+	equationRegion: "Équation",
 	copyLabel: "Copier",
 	copiedToClipboard: "Copié dans le presse-papiers",
 	codeExample: "Exemple de code : {title}",

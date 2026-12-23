@@ -389,6 +389,7 @@ function enhanceCardRoot(root: HTMLElement): () => void {
 	const keydown = (event: KeyboardEvent) => {
 		const target = event.target as Element;
 		if (event.defaultPrevented || target.closest("[data-card-root]") !== root) return;
+		if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
 		if (!controls?.contains(target) && keepsArrowKeys(target)) return;
 		const rtl = document.documentElement.dir === "rtl";
 		if (event.key === (rtl ? "ArrowLeft" : "ArrowRight") || event.key === "ArrowDown") {
