@@ -131,6 +131,41 @@ it("preserves authored silence without labelling missing audio as silent", () =>
 	expect(compile({ data: { narration: "" } }).narrationSilent).toBe(true);
 });
 
+it("tells the slide player which recordings are headings", () => {
+	const { pages } = setup();
+	const { segments } = deckPageData(
+		{
+			id: "slide-1",
+			title: "Slide 1",
+			narrationEnabled: true,
+			data: { narrationAudio: "audio/title.mp3" },
+			blocks: [
+				{
+					id: "body",
+					type: "text",
+					data: { content: "<p>Body text</p>", narrationAudio: "audio/body.mp3" },
+				},
+			],
+		},
+		{},
+		"slide-1",
+		"first-module",
+		"en",
+	);
+	const config = document.getElementById("praxity-config");
+	assert(config);
+	config.textContent = JSON.stringify({
+		...JSON.parse(config.textContent),
+		deckPages: [{ ...pages[0], segments }, ...pages.slice(1)],
+	});
+	cleanup = initDeck();
+	const { items } = vi.mocked(mountDeckNarration).mock.calls[0][0];
+	expect(items.slice(0, 2).map((item) => [item.src, item.heading])).toEqual([
+		["audio/title.mp3", true],
+		["audio/body.mp3", undefined],
+	]);
+});
+
 function setup(audio = true, localCount = 3) {
 	const pages: DeckPage[] = [1, 2, 3].map((index) => ({
 		id: `slide-${index}`,

@@ -914,6 +914,7 @@ describe("narration island", () => {
 				src: "audio/title.mp3",
 				duration: 1,
 				pauseAfter: false,
+				heading: true,
 				authoredIndex: 0,
 			},
 			{
