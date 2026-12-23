@@ -7,7 +7,7 @@ Apply [keep required content visible](learners.md#keep-required-content-visible)
 ```prax
 # Safety terms
 
-::: cards {layout=slides style=outline}
+::: cards {layout=slides}
 :: Lockout/tagout
 What does it mean?
 ::: back

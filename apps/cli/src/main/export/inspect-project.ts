@@ -20,7 +20,7 @@ import { readFileWithin } from "../path-security";
 import { withProjectFileTransaction } from "../project-file-transactions";
 import {
 	type AuthorWarning,
-	lessonTitleWarnings,
+	lessonAuthorWarnings,
 	logicWarnings,
 } from "./accessibility-enforcement";
 import { readNarrationSidecar } from "./build-export-input-from-project";
@@ -112,7 +112,7 @@ async function inspectProjectSnapshot(
 			manifest,
 			parsed.frontmatter as Record<string, unknown>,
 		).locale;
-		warnings.push(...lessonTitleWarnings(parsed.frontmatter, file, locale));
+		warnings.push(...lessonAuthorWarnings(parsed, file, locale));
 		for (const { source, ...warning } of resolveDesignSettings(null, manifest, parsed.frontmatter)
 			.designWarnings) {
 			const blockId = source === "course" ? "course.yaml" : file;

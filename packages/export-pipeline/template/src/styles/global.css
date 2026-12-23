@@ -1136,8 +1136,7 @@ textarea {
 }
 
 .praxity-ag-review-links {
-	display: flex;
-	flex-wrap: wrap;
+	display: grid;
 	gap: var(--space-3);
 	font-size: var(--type-small);
 }

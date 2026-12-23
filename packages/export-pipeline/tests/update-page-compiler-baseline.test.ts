@@ -40,7 +40,7 @@ it("records every P2 baseline hash from full build output", async () => {
 			documents: {
 				"index.html": "2ce74ff5b722f57711ea82d0cd6c565e102cf49e8cd98ea87adea69c0b8424df",
 				"page-1.html": "faf9c9f356a04e34b537f5356921b8190a0f35fbde38be76654f75052f8d385b",
-				"tiny-page.html": "c7a00bd75daa721075e024f7f6731ff54ca22cf39265252d9e752f2e95eef236",
+				"tiny-page.html": "066de4041ae5ffa349cd0ea2b44a76ecfb4846ea2f1ff54da61b413939d3b151",
 			},
 		},
 		pages: {
@@ -50,7 +50,7 @@ it("records every P2 baseline hash from full build output", async () => {
 			documents: {
 				"index.html": "20f13e71ff6bcab5b7a46e1ec4652b5b88a3c809d11c7e791e1f24092665be4e",
 				"page-1.html": "faf9c9f356a04e34b537f5356921b8190a0f35fbde38be76654f75052f8d385b",
-				"tiny-page.html": "7975ea205af7532c6fea483af000cf8d83d454db1c1b9df46cd5aa5e3d3abccf",
+				"tiny-page.html": "a7ac78f6ea6432c8c5f128bbb5e0a097af294db88f132e8dba241a1f2331cae7",
 			},
 		},
 	});
@@ -86,7 +86,7 @@ it("omits the three inert choice fact fields from recorded document hashes", asy
 		},
 	];
 	expect((await recordBaseline([input])).choice.documents["tiny-page.html"]).toBe(
-		"23b46350f0f7015adb475cddc692c73a6ab5e0cec5657ade3bdc6efe095478e4",
+		"2e56b54c3cf5aeeeec91e2fd529174c39d72318c9e0ef0e114fe95e6338e450e",
 	);
 });
 

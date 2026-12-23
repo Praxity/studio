@@ -77,7 +77,7 @@ import { listProjectAssets } from "../project-assets";
 import { withProjectFileTransaction } from "../project-file-transactions";
 import {
 	type AuthorWarning,
-	lessonTitleWarnings,
+	lessonAuthorWarnings,
 	logicWarnings,
 } from "./accessibility-enforcement";
 import { outdatedRecordingWarnings } from "./export-warnings";
@@ -589,7 +589,7 @@ async function buildLessonInputFromProject(
 	return {
 		warnings,
 		authorWarnings: [
-			...lessonTitleWarnings(parsedLesson.frontmatter, targetLesson, resolved.locale),
+			...lessonAuthorWarnings(parsedLesson, targetLesson, resolved.locale, options.preparePdf),
 			...logicWarnings([targetLesson], identity.lessons, resolved.locale),
 			...(options.preparePdf
 				? []
@@ -778,7 +778,7 @@ async function prepareCourseLesson({
 		pageStyles,
 		warnings,
 		authorWarnings: [
-			...lessonTitleWarnings(parsedLesson.frontmatter, filename, resolved.locale),
+			...lessonAuthorWarnings(parsedLesson, filename, resolved.locale, options.preparePdf),
 			...(options.preparePdf
 				? []
 				: outdatedRecordingWarnings(filename, narration.outdatedRecordings, options.adviceLocale)),

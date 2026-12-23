@@ -111,9 +111,7 @@ for (const [palette, dark, locale] of [
 					{ exact: true },
 				),
 			).toBeVisible();
-			await expect(
-				card.getByText(locale === "fr" ? "Pas tout à fait" : "Not quite", { exact: true }),
-			).toHaveCount(0);
+			await expect(card.getByText("Incorrect", { exact: true })).toHaveCount(0);
 			if (testInfo.project.name === "chromium")
 				await card.screenshot({
 					path: testInfo.outputPath(`r3-${palette}-${dark}-${locale}-${width}-after.png`),

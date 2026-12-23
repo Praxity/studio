@@ -172,6 +172,107 @@ it("dates a journal only when saved, preserves its date at restore, and keeps it
 	}
 });
 
+it("doesn't say where a private answer is kept in a view-only launch, which keeps nothing", () => {
+	installLearnerBlockState();
+	const data = {
+		assessmentType: "textResponse",
+		gradingMode: "none",
+		private: true,
+		feedback: {},
+		stem: [{ id: "stem", type: "text", data: { content: "Reflect" } }],
+		response: { type: "textResponse", inputType: "short" },
+	} as AssessmentBlockData;
+	const saved = render(<PreviewAssessmentBlock blockId="private" data={data} />, {
+		wrapper: Wrapper,
+	});
+	expect(screen.getByText(/Your LMS keeps a copy/)).toBeVisible();
+	saved.unmount();
+	Object.assign(window.__praxityBlockState ?? {}, {
+		getSaveResult: () => ({ status: "saved", destination: "memory" }),
+	});
+	render(<PreviewAssessmentBlock blockId="private" data={data} />, { wrapper: Wrapper });
+	expect(screen.getByRole("textbox")).toBeVisible();
+	expect(screen.queryByText(/Your LMS keeps a copy/)).toBeNull();
+});
+
+it.each(
+	(
+		[
+			{
+				type: "matching",
+				pairs: [
+					{ id: "a", prompt: "Red", correctMatch: "Stop" },
+					{ id: "b", prompt: "Green", correctMatch: "Go" },
+				],
+			},
+			{
+				type: "categorize",
+				categories: [
+					{ id: "a", name: "Fruit", items: ["Apple"] },
+					{ id: "b", name: "Tool", items: ["Saw"] },
+				],
+			},
+			{ type: "fillBlank", blanks: [{ id: "a", answer: "Lima" }] },
+			{
+				type: "sequence",
+				items: [
+					{ id: "a", label: "First", correctPosition: 0 },
+					{ id: "b", label: "Second", correctPosition: 1 },
+				],
+			},
+		] as const
+	).flatMap((response) =>
+		(["none", "graded"] as const).map((gradingMode) => ({ response, gradingMode })),
+	),
+)(
+	"hides every mark of a $gradingMode $response.type question only when feedback is off",
+	({ response, gradingMode }) => {
+		const text = (feedbackEnabled: boolean | undefined) => {
+			installLearnerBlockState();
+			window.__praxityBlockState?.set("marks", {
+				version: 1,
+				kind: "assessment",
+				assessmentType: response.type,
+				attemptCount: 1,
+				checked: true,
+				correct: false,
+				completed: gradingMode === "graded",
+				interacted: true,
+				answer:
+					response.type === "matching"
+						? { a: "Go", b: "Stop" }
+						: response.type === "categorize"
+							? { '["Apple",0]': "b", '["Saw",0]': "a" }
+							: response.type === "fillBlank"
+								? { a: "Quito" }
+								: ["b", "a"],
+			} as never);
+			const { container, unmount } = render(
+				<PreviewAssessmentBlock
+					blockId="marks"
+					data={
+						{
+							assessmentType: response.type,
+							stem: [{ id: "stem", type: "text", data: { content: "Question" } }],
+							response,
+							feedback: {},
+							gradingMode,
+							...(feedbackEnabled === undefined ? {} : { feedbackEnabled }),
+						} as unknown as AssessmentBlockData
+					}
+				/>,
+				{ wrapper: Wrapper },
+			);
+			const shown = container.textContent ?? "";
+			unmount();
+			return shown;
+		};
+		expect(text(undefined)).toMatch(/Incorrect|Should be|0 of 2 correct/);
+		expect(text(false)).toContain("Completed");
+		expect(text(false)).not.toMatch(/Incorrect|Should be|of 2 correct/);
+	},
+);
+
 it("keeps a journal entry without a saved date in a view-only launch", () => {
 	const { values } = installLearnerBlockState();
 	Object.assign(window.__praxityBlockState ?? {}, {
@@ -518,7 +619,7 @@ describe("I don't know", () => {
 		expect(view.container.querySelector('[data-choice-result="unknown"]')?.textContent).toContain(
 			'You chose "I don\'t know"',
 		);
-		expect(screen.queryByText("Not quite")).toBeNull();
+		expect(screen.queryByText("Incorrect")).toBeNull();
 		expect(screen.getByText("Correct answer")).toBeTruthy();
 		expect(screen.getByText("Here is why.")).toBeTruthy();
 		expect(view.container.querySelector('[data-result="unknown"]')).toHaveAttribute(
@@ -594,9 +695,35 @@ describe("assessment review states", () => {
 			expect(summary).toHaveTextContent(/^1 of 2 attempts usedTry again$/);
 			expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
 			expect(screen.getByRole("button", { name: "Try again" })).toHaveAccessibleDescription(
-				"Not quite",
+				"Incorrect",
 			);
-			expect(document.querySelector("[data-option-feedback]")).toHaveTextContent("Not quite");
+			expect(document.querySelector("[data-option-feedback]")).toHaveTextContent("Incorrect");
+		},
+	);
+	it.each([
+		["en", undefined, "Wrong answer", "Incorrect"],
+		["en", undefined, "Right answer", "Correct"],
+		["fr", undefined, "Wrong answer", "Incorrect"],
+		["en", false, "Wrong answer", ""],
+	])(
+		"says whether an unscored %s answer is right when the author wrote no feedback (feedbackEnabled %s, %s)",
+		(lang, feedbackEnabled, answer, verdict) => {
+			const data = makeChoiceData({ feedbackEnabled, feedback: {} });
+			const { container } = render(
+				<Wrapper>
+					<LocaleContext.Provider value={lang}>
+						<PreviewAssessmentBlock data={data} blockId="no-feedback" />
+					</LocaleContext.Provider>
+				</Wrapper>,
+			);
+			fireEvent.click(getRadio(answer));
+			fireEvent.click(screen.getByRole("button", { name: lang === "fr" ? "Vérifier" : "Check" }));
+			expect(
+				Array.from(
+					container.querySelectorAll(".praxity-choice-status"),
+					(status) => status.textContent,
+				).join(),
+			).toBe(verdict);
 		},
 	);
 	it("reveals the verdict without authored option feedback when feedback is disabled", () => {
@@ -609,7 +736,7 @@ describe("assessment review states", () => {
 		);
 		fireEvent.click(getRadio("Wrong answer"));
 		fireEvent.click(screen.getByRole("button", { name: "Check" }));
-		expect(screen.getAllByText("Not quite")).toHaveLength(1);
+		expect(screen.getAllByText("Incorrect")).toHaveLength(1);
 		expect(screen.queryByText("Compare the two responses.")).not.toBeInTheDocument();
 	});
 	it.each([false, true])(
@@ -657,7 +784,7 @@ describe("assessment review states", () => {
 		);
 		expect(
 			restored.container.querySelector('[data-node-id="a"] [data-option-feedback]'),
-		).toHaveTextContent("Not quite");
+		).toHaveTextContent("Incorrect");
 		expect(getRadio("Wrong answer")).not.toBeChecked();
 		expect(getRadio("Wrong answer")).not.toBeDisabled();
 	});
@@ -672,11 +799,11 @@ describe("assessment review states", () => {
 		fireEvent.click(getRadio("Wrong answer"));
 		fireEvent.click(screen.getByRole("button", { name: "Check" }));
 		const wrong = container.querySelector('[data-node-id="a"]');
-		expect(wrong).toHaveTextContent("Not quite");
+		expect(wrong).toHaveTextContent("Incorrect");
 		expect(wrong).toHaveTextContent("Compare the two responses.");
 		expect(container.querySelector('[data-node-id="b"]')).not.toHaveTextContent("Correct answer");
 		fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-		expect(wrong).toHaveTextContent("Not quite");
+		expect(wrong).toHaveTextContent("Incorrect");
 		fireEvent.click(getRadio("Wrong answer"));
 		fireEvent.click(screen.getByRole("button", { name: "Check" }));
 		expect(container.querySelector('[data-node-id="b"]')).toHaveTextContent("Correct answer");
@@ -759,14 +886,14 @@ describe("parsed assessment feedback", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Check" }));
 		expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
 		expect(screen.getByRole("button", { name: "Try again" })).toHaveAccessibleDescription(
-			"Not quite First reply.",
+			"Incorrect First reply.",
 		);
 		view.rerender(
 			<PreviewAssessmentBlock data={{ ...data, attempts: 3 }} blockId="rich-feedback" />,
 		);
 		expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
 		expect(screen.getByRole("button", { name: "Try again" })).toHaveAccessibleDescription(
-			"Not quite First reply.",
+			"Incorrect First reply.",
 		);
 		data.feedback.incorrect = [
 			{ id: "explanation", type: "text", data: { content: "<p>Other reply.</p>" } },
@@ -774,7 +901,7 @@ describe("parsed assessment feedback", () => {
 		view.rerender(<PreviewAssessmentBlock data={data} blockId="rich-feedback" />);
 		expect(screen.getByText("Other reply.")).toBeVisible();
 		expect(screen.getByRole("button", { name: "Try again" })).toHaveAccessibleDescription(
-			"Not quite Other reply.",
+			"Incorrect Other reply.",
 		);
 		expect(screen.queryByText("First reply.")).toBeNull();
 	});
@@ -1494,10 +1621,51 @@ describe("PreviewAssessmentBlock — choice", () => {
 		expect(stem).toBeTruthy();
 		expect(privacyLabel).toBeTruthy();
 		expect(stem?.contains(privacyLabel)).toBe(false);
-		expect(privacyLabel?.textContent).toBe("Your reflection is private");
+		expect(privacyLabel?.textContent).toBe(
+			"Your answer isn't in the answer report. Your LMS keeps a copy with your saved progress.",
+		);
 		fireEvent.change(screen.getByRole("textbox"), { target: { value: "A private thought" } });
 		expect(screen.getByRole("button", { name: "Complete reflection" })).toBeInTheDocument();
 	});
+
+	it.each([
+		["en", true, "none", "Your answer is saved on this device only."],
+		["fr", true, "none", "Votre réponse est enregistrée sur cet appareil seulement."],
+		[
+			"fr",
+			false,
+			"none",
+			"Votre réponse ne figure pas dans le rapport de réponses. Votre LMS en garde une copie avec votre progression.",
+		],
+		[
+			"en",
+			false,
+			"completion",
+			"Your answer isn't in the answer report. Your LMS keeps a copy with your saved progress.",
+		],
+	] as const)(
+		"says where a private %s answer is kept (device %s, %s)",
+		(lang, onDevice, gradingMode, text) => {
+			const data = {
+				assessmentType: "textResponse",
+				stem: [{ id: "s1", type: "text", data: { content: "<p>Notes</p>" } }],
+				response: { type: "textResponse", inputType: "short" },
+				feedback: {},
+				gradingMode,
+			} as AssessmentBlockData;
+			const view = (value: AssessmentBlockData) => (
+				<Wrapper>
+					<LocaleContext.Provider value={lang}>
+						<PreviewAssessmentBlock data={value} blockId="kept" privateAnswerOnDevice={onDevice} />
+					</LocaleContext.Provider>
+				</Wrapper>
+			);
+			const { rerender } = render(view({ ...data, private: true } as AssessmentBlockData));
+			expect(screen.getByText(text)).toBeVisible();
+			rerender(view(data));
+			expect(screen.queryByText(text)).toBeNull();
+		},
+	);
 
 	it("uses an authored reflection button label", () => {
 		render(
@@ -1596,7 +1764,7 @@ describe("PreviewAssessmentBlock — choice", () => {
 		expect(container.querySelector("[data-assessment-feedback]")).toHaveTextContent(
 			"1 of 1 attempts used",
 		);
-		expect(screen.queryByText("Not quite")).not.toBeInTheDocument();
+		expect(screen.queryByText("Incorrect")).not.toBeInTheDocument();
 		expect(container.querySelector("[data-block-id='survey']")).toHaveAttribute(
 			"data-completed",
 			"true",
@@ -1715,7 +1883,7 @@ describe("PreviewAssessmentBlock — choice", () => {
 			fireEvent.click(getRadio("Wrong answer"));
 			fireEvent.click(screen.getByRole("button", { name: "Check" }));
 
-			expect(screen.getAllByText("Not quite")).toHaveLength(1);
+			expect(screen.getAllByText("Incorrect")).toHaveLength(1);
 			expect(screen.getByText("Not quite.")).toBeTruthy();
 		});
 
@@ -1838,7 +2006,7 @@ describe("PreviewAssessmentBlock — choice", () => {
 			fireEvent.click(screen.getByRole("button", { name: "Submit" }));
 
 			expect(feedback).toHaveTextContent("1 of 1 attempts used");
-			expect(document.querySelector("[data-option-feedback]")).toHaveTextContent("Not quite");
+			expect(document.querySelector("[data-option-feedback]")).toHaveTextContent("Incorrect");
 			expect(feedback?.querySelector("[data-feedback-details]")).toBeNull();
 			expect(feedback).not.toHaveTextContent("Not quite.");
 		});
@@ -2222,7 +2390,7 @@ describe("PreviewAssessmentBlock — fill blank", () => {
 		expect(card).toHaveAttribute("data-score", "0");
 		expect(card).toHaveAttribute("data-passed", "false");
 		expect(screen.getByRole("textbox")).toHaveAttribute("aria-invalid", "true");
-		expect(container.querySelector("[data-assessment-feedback]")).toHaveTextContent("Not quite");
+		expect(container.querySelector("[data-assessment-feedback]")).toHaveTextContent("Incorrect");
 	});
 
 	it("normalizes case, surrounding and internal whitespace, and canonical Unicode", () => {
@@ -2996,7 +3164,7 @@ it.each([
 		expect(
 			view.container.querySelector("[data-option-feedback], [data-feedback-explanation]")
 				?.textContent,
-		).toContain("Not quite");
+		).toContain("Incorrect");
 		expect(state.write).not.toHaveBeenCalled();
 	} finally {
 		view.unmount();

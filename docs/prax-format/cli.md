@@ -1055,7 +1055,8 @@ into the page and block `data` it belongs to. `sha256` hashes the lesson source.
 Dialogue blocks have `type: "dialogue"` and resolved turns in `data.turns`, including `side` when set.
 `warnings` lists dialogue speaker resolution notices as `{ "blockId", "message" }`, and
 missing lessons as `{ "code": "lesson-missing", "severity", "file", "message", "hint" }`.
-Rule warnings have `code`, `severity`, `file`, `message` and `hint`: `unknown-logic-name`
+Lesson titles, block settings and rules that need attention have `code`, `severity`, `file`,
+`message` and `hint`. For rules, `unknown-logic-name`
 means a rule names a block that isn't published or a jump finds no other page to open.
 `logic-block-other-page` means a condition reads a block on another page.
 
