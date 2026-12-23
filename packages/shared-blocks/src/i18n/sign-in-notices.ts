@@ -8,7 +8,7 @@ const signInNotices = {
 			action: "Sign in again",
 		},
 		ended: {
-			text: "The person who opened this page is no longer signed in, so your last answer wasn't saved. Open the page again to continue.",
+			text: "The person who opened this page is no longer signed in, so the last answer wasn't saved. Open the page again, then answer the question again.",
 			action: "Open the page again",
 		},
 	},
@@ -19,7 +19,7 @@ const signInNotices = {
 			action: "Se reconnecter",
 		},
 		ended: {
-			text: "La personne qui a ouvert cette page n’est plus connectée : votre dernière réponse n’a pas été enregistrée. Rouvrez la page pour continuer.",
+			text: "La personne qui a ouvert cette page n’est plus connectée : la dernière réponse n’a pas été enregistrée. Rouvrez la page, puis répondez de nouveau à la question.",
 			action: "Rouvrir la page",
 		},
 	},

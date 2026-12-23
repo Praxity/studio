@@ -19,15 +19,20 @@ const page = {
 };
 const storage = new JSDOM("", { url: "https://course.example.org" }).window.localStorage;
 
-async function visit(learner?: string) {
+async function visit(learner?: string, status = 204) {
 	const { window } = new JSDOM(
-		`<head>${learner ? `<meta name="praxity-learner" content="${learner}" data-signed-in-for="1000">` : ""}</head><body><main></main><script id="praxity-host-config" type="application/json">${JSON.stringify(page)}</script><script id="praxity-deployment-config" type="application/json">{"format":"runtime","version":"version-1"}</script></body>`,
+		`<head>${learner ? `<meta name="praxity-learner" content="${learner}" data-signed-in-for="3600000">` : ""}</head><body><main></main><script id="praxity-host-config" type="application/json">${JSON.stringify(page)}</script><script id="praxity-deployment-config" type="application/json">{"format":"runtime","version":"version-1"}</script></body>`,
 		{ url: "https://course.example.org/practice.html" },
 	);
 	Object.defineProperty(window, "localStorage", { value: storage });
 	Object.defineProperty(window.document, "readyState", { value: "complete" });
-	const fetch = vi.fn(async () => new Response(null, { status: 204 }));
+	const fetch = vi.fn(async () => new Response(null, { status }));
 	Object.assign(window, { fetch });
+	Object.assign(window.HTMLDialogElement.prototype, {
+		showModal(this: HTMLDialogElement) {
+			this.open = true;
+		},
+	});
 	vi.stubGlobal("window", window);
 	vi.stubGlobal("document", window.document);
 	vi.stubGlobal("localStorage", storage);
@@ -53,7 +58,8 @@ async function visit(learner?: string) {
 			),
 		fetch,
 		show: () => window.dispatchEvent(new window.Event("pageshow")),
-		body: window.document.body,
+		page: window.document.documentElement,
+		notice: () => window.document.querySelector("[data-sign-in-notice] p")?.textContent,
 	};
 }
 afterEach(() => {
@@ -76,12 +82,18 @@ it("keeps each learner's saved work apart on a shared computer", async () => {
 it("closes a page left open once someone else opens the course", async () => {
 	const robin = await visit("robin");
 	robin.show();
-	expect(robin.body.inert).toBeFalsy();
+	expect(robin.page.style.display).toBe("");
 	await visit("alex");
 	robin.answer();
 	expect(robin.fetch).not.toHaveBeenCalled();
 	robin.show();
-	expect(robin.body.inert).toBe(true);
+	expect(robin.page.style.display).toBe("none");
+});
+
+it("tells a sign-out from an expired sign-in by the time the server gave", async () => {
+	const robin = await visit("robin", 401);
+	robin.answer();
+	await vi.waitFor(() => expect(robin.notice()).toContain("no longer signed in"));
 });
 
 it("works without a server that names the learner, and sends nothing", async () => {

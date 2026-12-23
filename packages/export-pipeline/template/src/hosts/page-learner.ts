@@ -15,8 +15,7 @@ export function followPageLearner(win: Window & typeof globalThis, learner: stri
 	if (!isCurrent()) return () => true;
 	const follow = () => {
 		if (isCurrent()) return;
-		win.document.documentElement.style.visibility = "hidden";
-		win.document.body.inert = true;
+		win.document.documentElement.style.display = "none";
 		win.location.reload();
 	};
 	win.addEventListener("storage", follow);
@@ -37,7 +36,7 @@ function keepInputsOutOfHistory(win: Window & typeof globalThis): void {
 			HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
 		>(":is(input,select,textarea):not([autocomplete=off])")) {
 			control.setAttribute("autocomplete", "off");
-			if (control.localName !== "textarea") continue;
+			if (control.localName === "input") continue;
 			if (control.form) control.form.setAttribute("autocomplete", "off");
 			else control.setAttribute("form", form.id);
 		}

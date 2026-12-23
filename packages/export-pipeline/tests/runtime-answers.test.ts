@@ -260,7 +260,7 @@ it.each([
 	reply = refusal;
 	await page.answer({ blockId: "later" });
 	expect(page.notice()).toBe(
-		"The person who opened this page is no longer signed in, so your last answer wasn't saved. Open the page again to continue.",
+		"The person who opened this page is no longer signed in, so the last answer wasn't saved. Open the page again, then answer the question again.",
 	);
 	await page.fire("online");
 	expect(questions()).toEqual([
@@ -320,7 +320,7 @@ it("neither keeps nor sends an answer once someone else has opened the course", 
 	openPage("alex");
 	reply = "offline";
 	await page.answer();
-	expect(page.notice()).toContain("your last answer wasn't saved");
+	expect(page.notice()).toContain("the last answer wasn't saved");
 	expect(sent).toEqual([]);
 	expect(Object.keys(storage)).toEqual(["praxity-learner"]);
 });
@@ -336,8 +336,7 @@ it.each(["storage", "pageshow", "visibilitychange"])(
 		openPage("alex");
 		await page.fire(name, target);
 		expect(page.reloads()).toBe(1);
-		expect(page.document.body.inert).toBe(true);
-		expect(page.document.documentElement.style.visibility).toBe("hidden");
+		expect(page.document.documentElement.style.display).toBe("none");
 	},
 );
 
@@ -357,17 +356,21 @@ it("doesn't open its own page again and again when the browser can't record its 
 it("keeps what a learner typed out of the browser's history, which refills a page after Back", async () => {
 	const { document } = openPage();
 	const main = document.querySelector("main") as HTMLElement;
-	main.innerHTML = '<textarea></textarea><input type="radio"><form><textarea></textarea></form>';
+	main.innerHTML =
+		'<textarea></textarea><input type="radio"><form><textarea></textarea></form><select></select>';
 	await settle();
-	const controls = [...main.querySelectorAll<HTMLTextAreaElement>("textarea,input")];
+	const controls = [...main.querySelectorAll<HTMLTextAreaElement>("textarea,input,select")];
 	expect(controls.map((control) => control.getAttribute("autocomplete"))).toEqual([
+		"off",
 		"off",
 		"off",
 		"off",
 	]);
 	expect(
-		[controls[0], controls[2]].map((control) => control.form?.getAttribute("autocomplete")),
-	).toEqual(["off", "off"]);
+		[controls[0], controls[2], controls[3]].map((control) =>
+			control.form?.getAttribute("autocomplete"),
+		),
+	).toEqual(["off", "off", "off"]);
 });
 
 it("ignores a stored answer it can't read", async () => {
