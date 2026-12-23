@@ -1820,7 +1820,6 @@ describe("SCORM export end-to-end", () => {
 		await writeFile(path.join(projectDir, "praxity.json"), '{ "export": { "passingScore": 0.8 } }');
 		const server = await startStudioServer({
 			projectDir,
-			appVersion: "1.0.0",
 			exportAssetsDir,
 			locale: "fr",
 		});
