@@ -1143,9 +1143,9 @@ Highlight delivery has an explicit `highlight` runtime capability and an indepen
 ordinary courses select no highlight assets. Source hashing and the prepared viewer
 inventory cover the island, owned presentation files and CSS. Copied presentation
 retains the upstream MIT terms; its memory-only enhancer imports the admitted upstream rules and strings.
-Highlight publishes with limited support in preview, HTML, SCORM 1.2/2004, xAPI and module decks. Marks and Check results stay in page memory and reset on reload. Browser Print / Save as PDF prints the authored passage and complete Answer. Native PDF and block narration remain unavailable. Read preview runs the learner activity. Inspection shows the script-stripped passage and native Answer. Source edits use `praxity edit`; highlight has no rendered text-edit bindings.
+Highlight publishes with limited support in preview, HTML, SCORM 1.2/2004, xAPI and module decks. Marks and Check results stay in page memory and reset on reload; a course served by the runtime also receives the marked passages on Check. Browser Print / Save as PDF prints the authored passage and complete Answer. Native PDF and block narration remain unavailable. Read preview runs the learner activity. Inspection shows the script-stripped passage and native Answer. Source edits use `praxity edit`; highlight has no rendered text-edit bindings.
 
-Highlight is optional practice. It reports no marks, results, score or completion. The complete no-JavaScript baseline includes a native Answer disclosure. A failed enhancer keeps that baseline and adds a localized failure notice. The [bilingual source example](../prax-format/examples/highlight/course.yaml) is compiled by `tests/deck/highlight-acceptance.spec.ts` through the real CLI and captured preview/xAPI deployment owners. The suite checks local HTTP ESM and file classic delivery, keyboard operation, denied assets and browser print. Chromium and Firefox also pass with offline emulation; WebKit file checks deny HTTP(S) requests because offline emulation fails on plain local files. WebKit offline acceptance is not claimed. Screen-reader speech needs separate manual evidence.
+Highlight is optional practice. It reports no marks, results, score or completion to an LMS or LRS. Check with nothing marked asks for a mark and keeps the answers hidden. Each other Check dispatches `praxity:highlight-checked` with the block ID and the marked passage IDs. Only the runtime host listens: `sendRuntimeAnswers` sends them to the course as a choice answer, always as try 1, because Start over begins again after the answers were shown. A page served to a learner carries `meta[name="praxity-learner"]`, and only there a notice between the passage and Check says that marks are sent; Check refers to it with `aria-describedby`. The complete no-JavaScript baseline includes a native Answer disclosure. A failed enhancer keeps that baseline and adds a localized failure notice. The [bilingual source example](../prax-format/examples/highlight/course.yaml) is compiled by `tests/deck/highlight-acceptance.spec.ts` through the real CLI and captured preview/xAPI deployment owners. The suite checks local HTTP ESM and file classic delivery, keyboard operation, denied assets and browser print. Chromium and Firefox also pass with offline emulation; WebKit file checks deny HTTP(S) requests because offline emulation fails on plain local files. WebKit offline acceptance is not claimed. Screen-reader speech needs separate manual evidence.
 
 The memory-only enhancer hides Answer after attach until Check reveals and opens
 it; reset and destroy close and hide it. When attach hides a focused baseline
@@ -1167,9 +1167,7 @@ rule permits measured caps plus 1 KiB rounded up to 256 B; existing shell/host
 caps remain. Shipping acceptance measures maximum page/deck closures of
 39,978 / 132,262 B gzip against the recorded 40,704 / 132,864 B caps.
 Highlight CSS is 3,649 B raw / 970 B gzip. Both adapters together measure
-27,750 B raw against the recorded 28,928 B cap. The focus-restoration change
-added 2,541 B to the earlier 25,209 B adapter total; the existing C5 rule set
-the cap to that measurement plus 1 KiB, rounded up to 256 B. These are the
+31,284 B raw against the 33,536 B cap recorded in ADR 0043. These are the
 highlight-only default-navigation probes used by the budget tests. An acceptance
 course's ordinary reporting choice and public-variable control add their own
 runtime dependencies.

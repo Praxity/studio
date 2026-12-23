@@ -296,7 +296,26 @@ for (const mode of ["key", "evidence"] as const)
 			await expect(ui(page, "restart")).toBeHidden();
 			await scan(page);
 		});
-		for (const selection of ["zero", "partial", "all"] as const)
+		test(`${mode} ${lang}: Check with nothing marked asks for a mark and keeps the answers hidden`, async ({
+			page,
+		}) => {
+			await page.goto(`${url}/${mode}-${lang}-${theme}.html`);
+			const message = lang === "en" ? "Mark a passage first." : "Marquez d’abord un passage.";
+			await ui(page, "check").focus();
+			await page.keyboard.press("Enter");
+			await expect(ui(page, "limit")).toBeVisible();
+			await expect(ui(page, "limit")).toHaveText(message);
+			expect(await speech(page)).toEqual([message]);
+			await expect(ui(page, "check")).toBeFocused();
+			await expect(ui(page, "fallback")).toBeHidden();
+			await expect(page.locator("[data-highlight-outcome]")).toHaveCount(0);
+			await scan(page);
+			await chunk(page).first().press("Enter");
+			await expect(ui(page, "limit")).toBeHidden();
+			await ui(page, "check").click();
+			await expect(ui(page, "fallback")).toBeVisible();
+		});
+		for (const selection of ["partial", "all"] as const)
 			test(`${mode} ${lang}: ${selection} Check locks, describes Start over, opens all notes`, async ({
 				page,
 			}) => {
@@ -325,19 +344,15 @@ for (const mode of ["key", "evidence"] as const)
 					await items.evaluateAll((nodes) => nodes.map((n) => n.getAttribute("aria-disabled"))),
 				).toEqual(["true", "true", "true", "true"]);
 				const outcomes =
-					selection === "zero"
-						? [null, "missed", "missed", null]
-						: selection === "partial"
-							? ["wrong", "correct", "missed", null]
-							: [null, "correct", "correct", null];
+					selection === "partial"
+						? ["wrong", "correct", "missed", null]
+						: [null, "correct", "correct", null];
 				expect(
 					await items.evaluateAll((nodes) =>
 						nodes.map((n) => n.getAttribute("data-highlight-outcome")),
 					),
 				).toEqual(outcomes);
-				await expect(ui(page, "summary")).toContainText(
-					selection === "zero" ? "0" : selection === "partial" ? "1" : "2",
-				);
+				await expect(ui(page, "summary")).toContainText(selection === "partial" ? "1" : "2");
 				await items.first().press("Enter");
 				expect(await items.first().getAttribute("aria-pressed")).toBe(
 					selection === "partial" ? "true" : "false",
@@ -430,6 +445,7 @@ test("Answer closes/reopens natively, destroy hides it, reattach starts empty wi
 	page,
 }) => {
 	await page.goto(`${url}/key-en-light.html`);
+	await chunk(page).first().click();
 	await ui(page, "check").click();
 	await page.keyboard.press("Tab");
 	await expect(ui(page, "fallback").locator("summary")).toBeFocused();
