@@ -49,6 +49,14 @@ ${code}
 Text.
 :::
 
+::: cards {layout=slides}
+:: Recall card
+${code}
+::: back
+Say the steps aloud.
+:::
+:::
+
 # End
 
 Read the last page.

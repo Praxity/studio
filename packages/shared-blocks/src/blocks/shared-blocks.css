@@ -160,6 +160,7 @@
 
 .praxity-cards > *,
 .praxity-card > *,
+.praxity-slides-item,
 .praxity-sequence-frame {
 	min-width: 0;
 }

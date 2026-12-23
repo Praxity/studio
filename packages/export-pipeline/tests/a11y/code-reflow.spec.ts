@@ -17,7 +17,7 @@ for (const [locale, previous, next] of [
 
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 		const boxes = page.locator("main pre");
-		await expect(boxes).toHaveCount(6);
+		await expect(boxes).toHaveCount(7);
 		for (const box of await boxes.all()) {
 			const size = await box.evaluate((element) => ({
 				content: element.scrollWidth,
@@ -31,7 +31,7 @@ for (const [locale, previous, next] of [
 			await page.keyboard.press("ArrowRight");
 			await expect.poll(() => box.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
 		}
-		await expect(page.locator("main pre[tabindex]")).toHaveCount(2);
+		await expect(page.locator("main pre[tabindex]")).toHaveCount(3);
 
 		const navigation = page.locator("#praxity-page-nav");
 		await expect(navigation.getByRole("link", { name: previous, exact: true })).toBeVisible();
