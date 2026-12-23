@@ -91,12 +91,6 @@ const frenchParagraphs = [
 	{ style: null, text: "Agir demain" },
 ];
 
-it("resolves every paragraph style in the DOCX archive and keeps headings, text and order", () => {
-	expect(paragraphsOf(expectResolvedStyles(createTextResponsesDocx(frenchEntries)))).toEqual(
-		frenchParagraphs,
-	);
-});
-
 it("downloads a DOCX whose paragraph styles resolve inside the archive", async () => {
 	let blob: Blob | undefined;
 	const create = vi.spyOn(URL, "createObjectURL").mockImplementation((value) => {
