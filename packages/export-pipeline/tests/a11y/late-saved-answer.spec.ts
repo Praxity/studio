@@ -169,6 +169,20 @@ for (const lang of ["en", "fr"] as const)
 				await expect(notice()).toHaveCount(0);
 			});
 
+			test("Back shows the latest saved answer, not the older text the browser put back", async () => {
+				await page.goto(`${url}/${lang}/${slugs[lang]}.html?again`);
+				await expect(answer()).toHaveValue(saved);
+				await answer().fill(typed);
+				await expect
+					.poll(async () => (await storedAnswers(page)).join())
+					.not.toContain("Sam wrote this");
+				const latest = await storedAnswers(page);
+				await page.goBack();
+				await expect(answer()).toHaveValue(typed);
+				await expect(notice()).toHaveCount(0);
+				expect(await storedAnswers(page)).toEqual(latest);
+			});
+
 			test("a blocked script leaves the box open and the saved answer stored", async () => {
 				await page.route(`**/${script}-*.js`, (route) => route.abort("connectionfailed"));
 				await open();

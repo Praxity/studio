@@ -541,6 +541,9 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 						(acceptUnmarkedNative && answer.value !== "")
 					);
 				},
+				ignoreRefill() {
+					acceptUnmarkedNative = false;
+				},
 				needsSession() {
 					return replayRefusal || rebindView;
 				},
@@ -706,9 +709,13 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 			const access = captureLearnerBlockState(next.provider, next.current);
 			let needsSession = false;
 			try {
+				const saved = controls.filter(
+					(control) => access.read(control.blockId, next).value !== undefined,
+				);
+				for (const control of saved) control.ignoreRefill();
 				needsSession = controls.some(
 					(control) =>
-						access.read(control.blockId, next).value !== undefined ||
+						saved.includes(control) ||
 						control.answer.hasAttribute("data-self-check-edited") ||
 						control.answer.value !== "" ||
 						control.needsSession(),

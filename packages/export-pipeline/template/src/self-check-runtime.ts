@@ -480,7 +480,7 @@ function createDocumentAttachment(doc: Document, owner: SelfCheckDocument): Self
 		if (!owned()) return;
 		for (const root of doc.querySelectorAll<HTMLElement>("[data-self-check]")) {
 			const answer = root.querySelector("textarea");
-			if (answer && (answer.hasAttribute("data-self-check-edited") || (!read && answer.value))) {
+			if (answer?.hasAttribute("data-self-check-edited")) {
 				retained.set(root.dataset.selfCheckId ?? "", { answer: answer.value, replay: true });
 				answer.removeAttribute("data-self-check-edited");
 			}

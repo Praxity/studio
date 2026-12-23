@@ -135,7 +135,7 @@ describe("a self-check answer typed before the saved one was read", () => {
 		expect(f.live()).toBe("Your earlier answer has loaded. It is above what you just typed.");
 	});
 
-	it("joins words typed before any script ran", () => {
+	it("tells the learner in French", () => {
 		const f = open("fr");
 		const provider = createPrivateBlockStateRuntime(
 			new LocalStorageRuntime(f.win.localStorage, "course"),
@@ -143,8 +143,9 @@ describe("a self-check answer typed before the saved one was read", () => {
 			f.win,
 		);
 		provider.set("check", saved("Déjà écrit"));
+		const page = f.start();
 		f.type("Nouveau");
-		f.start().attach(provider);
+		page.attach(provider);
 		expect(provider.get("check")).toEqual(saved("Déjà écrit\n\nNouveau"));
 		expect(f.notice()).toBe(
 			"Votre réponse précédente est chargée. Elle se trouve au-dessus de ce que vous venez de saisir.",
@@ -169,6 +170,22 @@ describe("a self-check answer typed before the saved one was read", () => {
 		expect(f.notice()).toBeUndefined();
 		f.type("Sam rewrote this");
 		expect(provider.get("check")).toEqual(saved("Sam rewrote this"));
+	});
+
+	it("ignores older text the browser put back in the box", () => {
+		const f = open();
+		const provider = createPrivateBlockStateRuntime(
+			new LocalStorageRuntime(f.win.localStorage, "course"),
+			f.page,
+			f.win,
+		);
+		provider.set("check", saved("Sam rewrote this"));
+		const write = vi.spyOn(provider, "set");
+		f.answer.value = "Sam wrote this";
+		f.start().attach(provider);
+		expect(f.answer.value).toBe("Sam rewrote this");
+		expect(write).not.toHaveBeenCalled();
+		expect(f.notice()).toBeUndefined();
 	});
 
 	it("joins once: a later provider keeps the learner's draft as it stands", () => {

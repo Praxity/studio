@@ -1928,9 +1928,7 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 			islandsNeeded.has("writeDistractors")) &&
 		opts.islandAssets?.selfCheckLifetime
 	)
-		lines.push(
-			`<script${islandsNeeded.has("rating") || islandsNeeded.has("writeDistractors") ? "" : " defer"} src="${escapeHtml(opts.islandAssets.selfCheckLifetime)}"></script>`,
-		);
+		lines.push(`<script src="${escapeHtml(opts.islandAssets.selfCheckLifetime)}"></script>`);
 	if (hasPrivatePolicy && opts.islandAssets?.privacy) {
 		const asset = opts.islandAssets.privacy;
 		lines.push(
