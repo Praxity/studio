@@ -950,7 +950,10 @@ receives `tabindex="-1"` and focus; without feedback, the question text retains 
 Group submissions focus an available member Retry, then Continue, the remaining
 group Check action, or enabled page/deck navigation, described by the group score.
 The summary is plain and not focusable when an action exists. Terminal groups
-without an action focus the summary with tabindex=-1. Group submission suppresses
+without an action focus the summary with tabindex=-1. The group reads its members'
+results 100 ms after submission. If the learner has moved focus by then to a control
+outside the answered questions, focus stays there: the status region announces the
+score, and the alert announces a missing answer. Group submission suppresses
 member focus once its required responses are ready, so its shared result owns the announcement.
 Incomplete groups retain individual feedback focus until a summary exists. Result refreshes retain
 the summary node. Partial saves retain the score and review links without adding

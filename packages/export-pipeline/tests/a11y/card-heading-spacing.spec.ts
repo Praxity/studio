@@ -342,3 +342,25 @@ for (const [layout, reading] of [
 		]);
 	});
 }
+
+for (const width of [1280, 390])
+	test(`the highlight and the retrieval sheet sit in the same card as a self-check at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.route("**/*", (route) => route.abort());
+		await page.setContent(
+			`<main data-praxity-root style="--rule:gray;--paper:white;--shadow-card:0 1px 2px black"><div style="container:course-shell / inline-size">${["self-check", "highlight", "retrieval-sheet"].map((name) => `<div class="praxity-${name}">Practice</div>`).join("")}</div></main>`,
+		);
+		await page.addStyleTag({ content: styles });
+		const cards = await page.locator("[data-praxity-root] > div > div").evaluateAll((elements) =>
+			elements.map((element) => {
+				const { border, borderRadius, padding, backgroundColor, boxShadow } =
+					getComputedStyle(element);
+				return { border, borderRadius, padding, backgroundColor, boxShadow };
+			}),
+		);
+		expect(cards[0]?.border).toBe("1px solid rgb(128, 128, 128)");
+		expect(cards[1]).toEqual(cards[0]);
+		expect(cards[2]).toEqual(cards[0]);
+	});

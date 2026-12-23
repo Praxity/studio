@@ -453,6 +453,13 @@ test("ordinary print keeps two complete sheets and the course", async () => {
 	await enterPrint();
 	await expect(page.locator("[data-retrieval-side]:visible")).toHaveCount(4);
 	await expect(page.locator("#praxity-completion-heading")).toBeVisible();
+	for (const [property, value] of [
+		["border-top-width", "0px"],
+		["padding-left", "0px"],
+		["box-shadow", "none"],
+		["background-color", "rgba(0, 0, 0, 0)"],
+	])
+		await expect(first(), "no card on paper").toHaveCSS(property, value);
 	const captures = process.env.PRAXITY_RETRIEVAL_PRINT_CAPTURES;
 	if (captures)
 		await page.pdf({

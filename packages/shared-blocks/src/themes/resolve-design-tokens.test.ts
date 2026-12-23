@@ -2,7 +2,11 @@ import type { DesignVariants } from "@praxity/grammar";
 import { describe, expect, it } from "vitest";
 import { contrastRatio, hexToOklab, hexToOklch } from "../color-math";
 import { READING_PALETTES } from "./reading-palettes";
-import { enforceDesignTokenContrast, resolveDesignTokens } from "./resolve-design-tokens";
+import {
+	enforceDesignTokenContrast,
+	resolveDesignTokens,
+	tintFromText,
+} from "./resolve-design-tokens";
 
 describe("look v2 colour roles", () => {
 	it.each(["ink", "forest", "plum", "clay", "clear"])(
@@ -176,5 +180,109 @@ describe("focus contrast floor", () => {
 			"--praxity-color-focus": "#1e40af",
 		});
 		expect(tokens["--praxity-color-focus"]).toBe("#1e40af");
+	});
+});
+
+describe("secondary text and borders tinted by the author's text colour", () => {
+	const current = { secondary: "#555c67", border: "#868d98" };
+
+	it.each([
+		[
+			"nearly keeps the default colours for the default text",
+			{ ink: "#16181d", paper: "#ffffff", surfaces: ["#f7f8fa"] },
+			{ secondary: "#55565a", border: "#868789" },
+		],
+		[
+			"tints both",
+			{ ink: "#2b1a3d", paper: "#fbf5ea" },
+			{ secondary: "#63556c", border: "#8f8390" },
+		],
+		[
+			"keeps both current colours when both tints miss",
+			{ ink: "#5a5a5a", paper: "#ffffff" },
+			current,
+		],
+		[
+			"keeps only the current border when only the border misses",
+			{ ink: "#404040", paper: "#ffffff" },
+			{ secondary: "#747474", border: "#868d98" },
+		],
+		[
+			"checks every surface",
+			{ ink: "#404040", paper: "#ffffff", surfaces: ["#eeeeee"] },
+			{ secondary: "#555c67", border: "#868d98" },
+		],
+	])("%s", (_name, colours, expected) => {
+		expect(tintFromText({ ...colours, current })).toEqual(expected);
+	});
+
+	it("reaches published courses only when the author sets a text colour", () => {
+		const design = { colorBackgroundLight: "#fbf5ea" };
+		const plain = resolveDesignTokens(design as DesignVariants, "light");
+		const tinted = resolveDesignTokens(
+			{ ...design, colorText: "#2b1a3d" } as DesignVariants,
+			"light",
+		);
+		expect(tinted["--ink-2"]).toBe("#63556c");
+		expect(tinted["--praxity-color-text-muted"]).toBe("#63556c");
+		expect(tinted["--line"]).toBe("#8f8390");
+		expect(tinted["--praxity-color-control-border"]).toBe("#8f8390");
+		expect(plain["--ink-2"]).toBe("#414a54");
+		expect(plain["--line"]).toBe("#78808a");
+	});
+
+	it.each(["light", "dark"] as const)(
+		"leaves a course without its own text colour alone when %s colours are resolved again",
+		(mode) => {
+			for (const palette of Object.keys(READING_PALETTES))
+				for (const background of [undefined, "#fbf5ea", "#5a5a5a"]) {
+					const design = {
+						palette,
+						colorBackgroundLight: background,
+						colorBackgroundDark: background,
+					};
+					const once = resolveDesignTokens(design as DesignVariants, mode);
+					const twice = resolveDesignTokens(
+						{ ...design, colorText: once["--praxity-color-text"] } as DesignVariants,
+						mode,
+					);
+					for (const role of ["--ink-2", "--line"])
+						expect(twice[role], `${palette} ${background} ${role}`).toBe(once[role]);
+				}
+		},
+	);
+
+	it("keeps the current colours when the page colour leaves too little contrast", () => {
+		const design = { colorBackgroundLight: "#808080" };
+		const plain = resolveDesignTokens(design as DesignVariants, "light");
+		const tinted = resolveDesignTokens(
+			{ ...design, colorText: "#2b1a3d" } as DesignVariants,
+			"light",
+		);
+		for (const role of ["--ink-2", "--line"]) expect(tinted[role], role).toBe(plain[role]);
+	});
+
+	it.each(["light", "dark"] as const)("stays readable on every %s surface", (mode) => {
+		for (const palette of Object.keys(READING_PALETTES))
+			for (const colorText of ["#000000", "#2b1a3d", "#5b1a1a", "#0a5bd0", "#777777"]) {
+				const tokens = resolveDesignTokens({ palette, colorText } as DesignVariants, mode);
+				for (const surface of [
+					"--paper",
+					"--paper-2",
+					"--accent-soft",
+					"--success-tint",
+					"--error-tint",
+					"--warning-tint",
+				])
+					expect(
+						contrastRatio(tokens["--ink-2"], tokens[surface]),
+						`${palette} ${colorText} ${surface}`,
+					).toBeGreaterThanOrEqual(4.5);
+				for (const surface of ["--paper", "--paper-2"])
+					expect(
+						contrastRatio(tokens["--praxity-color-control-border"], tokens[surface]),
+						`${palette} ${colorText} border ${surface}`,
+					).toBeGreaterThanOrEqual(3);
+			}
 	});
 });

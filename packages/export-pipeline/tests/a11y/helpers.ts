@@ -9,6 +9,8 @@ export function textFitsWithin(element: Locator): Promise<boolean> {
 		const bounds = button.getBoundingClientRect();
 		const range = document.createRange();
 		range.selectNodeContents(button);
+		const title = button.querySelector(".praxity-pagination-title");
+		if (title && getComputedStyle(title).position === "absolute") range.setEndBefore(title);
 		return [...range.getClientRects()].every(
 			(rect) =>
 				rect.width === 0 ||
