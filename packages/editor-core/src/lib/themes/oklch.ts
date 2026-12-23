@@ -184,10 +184,6 @@ function scoreBodyCompliance(contrast: ContrastCompliance): number {
 	return Math.min(contrast.wcagRatio / BODY_WCAG_RATIO, Math.abs(contrast.apcaLc) / BODY_APCA_LC);
 }
 
-function toOklchColor(color: string | OklchColor): OklchColor {
-	return typeof color === "string" ? srgbToOklch(color) : color;
-}
-
 function oklchToHex(color: OklchColor): string {
 	return linearRgbToHex(oklchToLinearRgb(color.l, color.c, color.h));
 }
@@ -413,13 +409,4 @@ export function findCompliantAccent(hue: number, background: string): string {
 	}
 
 	return fallback.hex;
-}
-
-export function accentDriftIndicator(
-	original: string | OklchColor,
-	adjusted: string | OklchColor,
-): number {
-	const originalColor = toOklchColor(original);
-	const adjustedColor = toOklchColor(adjusted);
-	return Math.abs(originalColor.l - adjustedColor.l);
 }

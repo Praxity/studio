@@ -2,12 +2,12 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Draft } from "@praxity/editor-core/session";
 import { afterEach, expect, it } from "vitest";
+import type { Draft } from "../../shared/editor-session";
+import { writeStoredDrafts } from "../../test-utils/draft-fixture";
 import { persistFixtureIdentity } from "../../test-utils/identity-fixture";
 import { buildCourseExportInput } from "../export/build-export-input-from-project";
 import { resolveLessonSources } from "../lesson-source";
-import { LocalEditorStore } from "../operations/local-editor-store";
 import { listProjectAssets } from "../project-assets";
 import { createStudioProjectSession } from "../studio/project-session";
 import { sequencePreview } from "./fixtures/studio-session";
@@ -78,7 +78,7 @@ it("listProjectAssets lists nested files and refuses symlinks leaving the root",
 
 it(".praxity/local never enters an export, including an asset alias", async () => {
 	const { root, draft } = await fixture();
-	await new LocalEditorStore(root).draftPut({ draft });
+	await writeStoredDrafts(root, [draft]);
 	const versionPath = join(root, "viewer.version.json");
 	await writeFile(versionPath, '{"viewerSourceHash":"test"}');
 	const options = {
@@ -102,7 +102,7 @@ it.each(["list", "export"])(
 	"%s refuses local data whose canonical directory moved into assets",
 	async (operation) => {
 		const { root, draft } = await fixture();
-		await new LocalEditorStore(root).draftPut({ draft });
+		await writeStoredDrafts(root, [draft]);
 		await mkdir(join(root, "assets"));
 		await rename(join(root, ".praxity", "local"), join(root, "assets", "private"));
 		await symlink(join(root, "assets", "private"), join(root, ".praxity", "local"), "junction");

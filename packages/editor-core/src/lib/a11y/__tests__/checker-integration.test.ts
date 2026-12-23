@@ -1,9 +1,15 @@
 import { readLesson } from "@praxity/grammar";
 import type { PraxityBlock, PraxityPage } from "@praxity/shared-blocks/types";
 import { describe, expect, it } from "vitest";
-import { checkCourseAccessibility, checkDesignSystemAccessibility } from "../checker";
-import { buildA11yOccurrenceId } from "../occurrence-id";
+import {
+	type A11yIssue,
+	checkCourseAccessibility,
+	checkDesignSystemAccessibility,
+} from "../checker";
 import { RULE_METADATA } from "../rule-metadata";
+
+const sourceOccurrence = ({ rule, pageId, blockId, sourceLocation }: A11yIssue) =>
+	JSON.stringify([rule, pageId, blockId, sourceLocation]);
 
 let blockId = 0;
 function b(type: string, data: Record<string, unknown>): PraxityBlock {
@@ -599,7 +605,7 @@ describe("inaccessible course integration test", () => {
 	});
 
 	it("gives every occurrence a unique authored-source identity", () => {
-		const ids = report.issues.map(buildA11yOccurrenceId);
+		const ids = report.issues.map(sourceOccurrence);
 		expect(report.issues.every((issue) => issue.sourceLocation.length > 0)).toBe(true);
 		expect(new Set(ids).size).toBe(ids.length);
 	});

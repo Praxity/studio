@@ -144,6 +144,10 @@ Author transports, source editing and test adapters preserve ownership rather th
 
 - `safeJson`: Zod can discard __proto__ while cloning. Reject it, inherited objects and prototype
   names before a schema or YAML setter can interpret them.
+- `draftSchema`: Describes drafts that older versions stored. `expectedText` is the exact owned slice,
+  with its closer and original line endings; `editableText` leaves out a container's closer.
+  `outside` holds a changed source version beside the author's text. Records without
+  `persistenceVersion` predate it.
 - Retired 2026-11-22, `StudioEditorBridge`: Rooted browser editor APIs; persistence carries the controller's exact
   draft.
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
@@ -165,16 +169,6 @@ Author transports, source editing and test adapters preserve ownership rather th
   newline as an empty final paragraph, so its presence or removal is authoritative.
 - `preserveEditorLineEndings`: Pair edited lines between unchanged anchors; new lines inherit the
   local style.
-
-### src/shared/keyboard-shortcuts.ts
-
-- `LEGACY_SHORTCUTS`: Digits follow each ribbon top-to-bottom, so the number matches what the eye
-  counts. They used to be arbitrary, Design was 1, Accessibility 2, Compositions 3, and Blocks (the
-  most-used panel) had no binding at all.
-- `LEGACY_BROWSER_UNAVAILABLE_SHORTCUT_IDS`: These combinations address browser tabs, windows,
-  navigation, print, bookmarks or zoom.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
 
 ### src/shared/module-deck.ts
 
