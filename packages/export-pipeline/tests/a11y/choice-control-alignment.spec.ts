@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { contrastRatio } from "@praxity/shared-blocks/color-math";
 import { servedReview } from "../../../../apps/cli/e2e/browser-editor/review-fixture";
-import { choiceCentres } from "./choice-centres";
+import { choiceCentres, enlargeOnSmallPhone, wordLines } from "./choice-centres";
 import { readTestEnv } from "./helpers";
 
 const SHOTS = process.env.PRAXITY_ALIGNMENT_SHOTS;
@@ -826,3 +826,33 @@ for (const width of [1280, 390]) {
 		});
 	}
 }
+
+for (const [lang, whole, [split, phrase]] of [
+	[
+		"en",
+		["maintenance", "environment", "Management"],
+		["deliberately", "A deliberately long answer"],
+	],
+	["fr", ["équipements", "Apprentissage"], ["communication", "À communication longue"]],
+] as const)
+	test(`${lang} checklist words stay whole beside the larger boxes on a small phone`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 320, height: 900 });
+		await page.goto(`${readTestEnv().url}/choice-control-alignment/choice-control-alignment.html`);
+		await page.evaluate((lang) => {
+			for (const element of document.querySelectorAll("[lang]")) element.setAttribute("lang", lang);
+		}, lang);
+		const rows = page.locator("[data-checklist-item]");
+		const text = rows.first().locator(".praxity-checklist-label");
+		await expect(text).toHaveCSS("hyphens", "manual");
+		await enlargeOnSmallPhone(page);
+		await expect(text).toHaveCSS("hyphens", "auto");
+		expect(await wordLines(text, split, phrase), `${split} is hyphenated`).toBe(2);
+		await text.evaluate((element) => element.style.setProperty("hyphens", "manual"));
+		for (const word of whole) expect(await wordLines(text, word), `${word} stays whole`).toBe(1);
+		for (const { offsets, overflow } of await choiceCentres(rows, ["200%"])) {
+			expect(offsets[0], "checklist box centring in a narrow row").toBeLessThanOrEqual(0.5);
+			expect(overflow, "narrow checklist row fits its width").toBeLessThanOrEqual(0);
+		}
+	});

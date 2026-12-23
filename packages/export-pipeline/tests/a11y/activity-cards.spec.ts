@@ -8,7 +8,7 @@ import {
 	forcedPalette,
 } from "../focus-assertions";
 import { test } from "../muted-test";
-import { choiceCentres } from "./choice-centres";
+import { choiceCentres, enlargeOnSmallPhone, wordLines } from "./choice-centres";
 import { readTestEnv, waitForSettledStyles } from "./helpers";
 
 async function token(target: Locator, property: string, name: string) {
@@ -25,9 +25,19 @@ async function token(target: Locator, property: string, name: string) {
 	);
 }
 
-for (const [lang, whole, long] of [
-	["en", ["Wednesday", "deliberately"], "Internationalization"],
-	["fr", ["Mercredi", "Apprentissage"], "Anticonstitutionnellement"],
+for (const [lang, whole, long, [split, phrase]] of [
+	[
+		"en",
+		["Wednesday", "deliberately"],
+		"Internationalization",
+		["deliberately", "A deliberately long answer"],
+	],
+	[
+		"fr",
+		["Mercredi", "Apprentissage"],
+		"Anticonstitutionnellement",
+		["communication", "À communication longue"],
+	],
 ] as const)
 	test(`${lang} words stay whole beside the larger boxes on a small phone`, async ({ page }) => {
 		await page.setViewportSize({ width: 320, height: 900 });
@@ -39,12 +49,9 @@ for (const [lang, whole, long] of [
 			await page.evaluate(() => document.fonts.ready);
 			const text = island.locator(".praxity-choice-label > span").first();
 			await expect(text).toHaveCSS("hyphens", "manual");
-			await page.evaluate(() =>
-				document.documentElement.style.setProperty("font-size", "200%", "important"),
-			);
-			await page.setViewportSize({ width: 319, height: 900 });
-			await page.setViewportSize({ width: 320, height: 900 });
+			await enlargeOnSmallPhone(page);
 			await expect(text).toHaveCSS("hyphens", "auto");
+			expect(await wordLines(text, split, phrase), `${split} is hyphenated`).toBe(2);
 			const measured = await text.evaluate(
 				(element, words) => {
 					const row = element.closest(".praxity-assessment-choice-option");
@@ -68,12 +75,14 @@ for (const [lang, whole, long] of [
 				expect(overflow, `${word} fits its row`).toBeLessThanOrEqual(0);
 				if (word !== long) expect(lines, `${word} stays whole`).toBe(1);
 			}
-			await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
+			const rows = island.locator(".praxity-assessment-choice-option");
+			for (const { offsets } of await choiceCentres(rows, ["200%"]))
+				expect(offsets[0], "box centring in a narrow row").toBeLessThanOrEqual(0.5);
 		}
 	});
 
-test("a narrow column on a wide page keeps the usual answer rows", async ({ page }) => {
-	await page.setViewportSize({ width: 1280, height: 900 });
+test("a narrow column beside others keeps the usual answer rows", async ({ page }) => {
+	await page.setViewportSize({ width: 540, height: 900 });
 	await page.goto(`${readTestEnv().url}/activity-cards-en-light/index.html`);
 	const island = page.locator('[data-island="assessment"][data-block-id="choice"]');
 	await island.scrollIntoViewIfNeeded();

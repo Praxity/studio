@@ -5730,35 +5730,40 @@ html:not(.praxity-js) [data-card-root] .praxity-slides-item {
 [data-praxity-root] .praxity-choice-label {
 	display: block;
 }
-@container course-shell (width < 600px) {
+.praxity-checklist-items {
+	container-type: inline-size;
+}
+@container course-shell (width < 480px) {
 	@container (width < 11rem) {
-		[data-praxity-root] .praxity-choice-text {
-			grid-column: 1 / -1;
+		[data-praxity-root] .praxity-checklist-items label {
+			display: grid;
 		}
-		[data-praxity-root] .praxity-choice-label {
+		[data-praxity-root] :is(.praxity-choice-text, .praxity-checklist-label) {
+			grid-area: 1 / 1 / auto / -1;
+			align-self: baseline;
+		}
+		[data-praxity-root] :is(.praxity-choice-label, .praxity-checklist-label) {
 			line-height: 1.5;
 		}
-		[data-praxity-root] .praxity-choice-label :not(code, kbd, samp) {
+		[data-praxity-root] :is(.praxity-choice-label, .praxity-checklist-label),
+		[data-praxity-root] :is(.praxity-choice-label, .praxity-checklist-label) :not(code, kbd, samp) {
 			-webkit-hyphens: auto;
 			hyphens: auto;
 			-webkit-hyphenate-limit-before: 5;
 			-webkit-hyphenate-limit-after: 5;
 			hyphenate-limit-chars: 12 5 5;
 		}
-		[data-praxity-root] .praxity-choice-label :is(code, kbd, samp) {
+		[data-praxity-root] :is(.praxity-choice-label, .praxity-checklist-label) :is(code, kbd, samp) {
 			-webkit-hyphens: manual;
 			hyphens: manual;
 		}
-		[data-praxity-root] .praxity-choice-label::before {
+		[data-praxity-root] :is(.praxity-choice-label, .praxity-checklist-label)::before {
 			content: "";
 			display: inline-block;
-			inline-size: calc(1.625rem + 12px);
-		}
-		[data-praxity-root]
-			input[type="checkbox"]
-			+ .praxity-choice-text
-			> .praxity-choice-label::before {
 			inline-size: calc(1.375rem + 12px);
+		}
+		[data-praxity-root] .praxity-choice-key + .praxity-choice-text > .praxity-choice-label::before {
+			inline-size: calc(1.625rem + 12px);
 		}
 	}
 }
