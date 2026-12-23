@@ -24,7 +24,7 @@ const previewScript = buildSync({
 	stdin: {
 		contents: `import { initAssessmentGroups } from "../shared-blocks/src/viewer/assessment-group-runtime";
 const blocks = JSON.parse(document.getElementById("praxity-config").textContent).blocks;
-initAssessmentGroups({ blocks, root: document.getElementById("main-content"), readOnly: true });`,
+initAssessmentGroups({ blocks, root: document.getElementById("main-content") });`,
 		resolveDir: resolve(import.meta.dirname, "../.."),
 	},
 	bundle: true,

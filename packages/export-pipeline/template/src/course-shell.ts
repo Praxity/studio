@@ -1,5 +1,4 @@
 import { isSelfCheckForwardBlocked } from "@praxity/shared-blocks/self-check-consumers";
-import { isSmallPreviewDocument } from "@praxity/shared-blocks/small-preview-document";
 import {
 	applyA11yPreferences,
 	applyReducedMotion,
@@ -46,7 +45,6 @@ declare global {
 	interface Window {
 		__PRAXITY_INIT_ENTRANCE_MOTION__?: (root: HTMLElement) => void;
 		__PRAXITY_STRINGS__?: Record<string, string>;
-		__praxitySmallPreviewDecorations?: Promise<unknown>;
 		__PRAXITY_FOCUS_SCORM_RESUME__?: (doc: Document, options: ScormResumeCueOptions) => void;
 	}
 }
@@ -137,14 +135,9 @@ function applyColorMode(mode: PageShellConfig["colorMode"]): void {
 	media?.addEventListener("change", (event) => apply(event.matches));
 }
 
-function applyFirstPaintPreferences(config: PageShellConfig, smallPreview = false): void {
-	const stored = smallPreview
-		? { textSize: "default" as const, focusChoice: null }
-		: readA11yPreferences();
-	applyA11yPreferences(
-		stored.textSize ?? "default",
-		smallPreview ? false : (stored.focusChoice ?? config.pageFocusDefault),
-	);
+function applyFirstPaintPreferences(config: PageShellConfig): void {
+	const stored = readA11yPreferences();
+	applyA11yPreferences(stored.textSize ?? "default", stored.focusChoice ?? config.pageFocusDefault);
 	const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 	applyReducedMotion(motion?.matches ?? false);
 	motion?.addEventListener("change", (event) => applyReducedMotion(event.matches));
@@ -152,8 +145,8 @@ function applyFirstPaintPreferences(config: PageShellConfig, smallPreview = fals
 	document.documentElement.classList.add("praxity-shell-ready");
 	if (document.documentElement.dataset.praxityIslands?.split(",").includes("assessmentGroup"))
 		document.documentElement.classList.add("praxity-assessment-group-ready");
-	if (!smallPreview && config.enableJsNav) document.documentElement.classList.add("praxity-js");
-	if (!smallPreview && (config.entrance !== "none" || config.stagger !== "none")) {
+	if (config.enableJsNav) document.documentElement.classList.add("praxity-js");
+	if (config.entrance !== "none" || config.stagger !== "none") {
 		document.documentElement.dataset.praxityMotionEntrance = config.entrance;
 		document.documentElement.dataset.praxityMotionStagger = config.stagger;
 	}
@@ -188,15 +181,11 @@ function restoreFallbackWhenRuntimeFails(config: PageShellConfig): void {
 	);
 }
 
-function applyBodyState(config: PageShellConfig, smallPreview = false): boolean {
+function applyBodyState(config: PageShellConfig): boolean {
 	if (!document.body) return false;
 	const params = new URLSearchParams(location.search);
-	if (smallPreview || params.get("minimal") === "1" || params.get("embed") === "1") {
+	if (params.get("minimal") === "1" || params.get("embed") === "1") {
 		document.body.classList.add("praxity-minimal");
-	}
-	if (smallPreview) {
-		document.body.classList.add("praxity-small-preview");
-		return true;
 	}
 	if (config.sidebarPreferenceKey) {
 		try {
@@ -208,120 +197,13 @@ function applyBodyState(config: PageShellConfig, smallPreview = false): boolean 
 	return true;
 }
 
-function installBodyState(config: PageShellConfig, smallPreview = false): void {
-	if (applyBodyState(config, smallPreview)) return;
+function installBodyState(config: PageShellConfig): void {
+	if (applyBodyState(config)) return;
 	const observer = new MutationObserver(() => {
-		if (!applyBodyState(config, smallPreview)) return;
+		if (!applyBodyState(config)) return;
 		observer.disconnect();
 	});
 	observer.observe(document.documentElement, { childList: true });
-}
-
-function installSmallPreviewPresentation(): void {
-	const projectSlide = () => {
-		const slides = [...document.querySelectorAll<HTMLElement>("[data-deck-slide]")];
-		if (!slides.length) return;
-		let requested = location.hash.slice(1);
-		try {
-			requested = decodeURIComponent(requested);
-		} catch {}
-		const selected = slides.find((slide) => slide.dataset.deckSlide === requested) ?? slides[0];
-		for (const slide of slides) slide.hidden = slide !== selected;
-		document
-			.querySelectorAll<HTMLElement>(
-				"#deck-script,.deck-panels,[data-deck-enhanced],.deck-utilities,.deck-module-links,#main-content > .praxity-page-title",
-			)
-			.forEach((node) => {
-				node.hidden = true;
-			});
-	};
-	if (document.readyState === "loading")
-		document.addEventListener("DOMContentLoaded", projectSlide, { once: true });
-	else projectSlide();
-	window.addEventListener("hashchange", projectSlide);
-	document.documentElement.dataset.praxitySmallPreview = "true";
-	const reportReady = async () => {
-		await window.__praxitySmallPreviewDecorations;
-		await document.fonts?.ready;
-		requestAnimationFrame(() => {
-			requestAnimationFrame(() => {
-				document.documentElement.dataset.praxitySmallPreviewReady = "true";
-				window.parent.postMessage({ type: "praxity-small-preview-ready", url: location.href }, "*");
-			});
-		});
-	};
-	if (document.readyState === "complete") void reportReady();
-	else window.addEventListener("load", () => void reportReady(), { once: true });
-	if (new URLSearchParams(location.search).get("praxity-preview-expand") === "1") {
-		document.documentElement.dataset.praxityPreviewExpand = "true";
-		const observeHeight = () => {
-			const main = document.getElementById("main-content");
-			if (!main || window.parent === window) return;
-			let previousHeight = -1;
-			const observer = new ResizeObserver(() => {
-				const height = Math.ceil(main.getBoundingClientRect().height);
-				if (height === previousHeight) return;
-				previousHeight = height;
-				window.parent.postMessage(
-					{ type: "praxity-small-preview-height", url: location.href, height },
-					"*",
-				);
-			});
-			observer.observe(main);
-		};
-		if (document.readyState === "loading")
-			document.addEventListener("DOMContentLoaded", observeHeight, { once: true });
-		else observeHeight();
-	}
-
-	const preventInteraction = (event: Event) => {
-		const target = event.target;
-		if (!(target instanceof Element)) return;
-		if (target.closest("a,button,summary,input,select,textarea,[role=button]")) {
-			event.preventDefault();
-			event.stopImmediatePropagation();
-		}
-	};
-	document.addEventListener("click", preventInteraction, true);
-	document.addEventListener("submit", preventInteraction, true);
-
-	const guardMedia = (media: HTMLMediaElement) => {
-		if (media.dataset.praxitySmallPreviewGuarded === "true") return;
-		media.dataset.praxitySmallPreviewGuarded = "true";
-		media.autoplay = false;
-		media.removeAttribute("autoplay");
-		media.preload = "none";
-		try {
-			media.pause();
-		} catch {}
-		media.addEventListener(
-			"play",
-			() => {
-				try {
-					media.pause();
-				} catch {}
-			},
-			true,
-		);
-	};
-	const preventMediaPlayback = (event: Event) => {
-		const target = event.target;
-		if (!(target instanceof HTMLMediaElement)) return;
-		guardMedia(target);
-		try {
-			target.pause();
-		} catch {}
-	};
-	const ownerDocument = document;
-	const guardCurrentMedia = () => {
-		ownerDocument.querySelectorAll<HTMLMediaElement>("audio,video").forEach(guardMedia);
-	};
-	document.addEventListener("play", preventMediaPlayback, true);
-	guardCurrentMedia();
-	const observer = new MutationObserver(guardCurrentMedia);
-	if (ownerDocument.documentElement) {
-		observer.observe(ownerDocument.documentElement, { childList: true, subtree: true });
-	}
 }
 
 function installStrings(): void {
@@ -496,20 +378,14 @@ function installEntranceMotion(config: PageShellConfig): void {
 
 export function initializeCourseShell(): void {
 	const config = readConfig();
-	const smallPreview = isSmallPreviewDocument(location.search);
 	if (config?.kind === "redirect") {
 		redirect(config);
 		return;
 	}
 	if (config?.kind !== "page") return;
-	applyFirstPaintPreferences(config, smallPreview);
-	if (smallPreview) document.documentElement.dataset.praxitySmallPreview = "true";
-	installBodyState(config, smallPreview);
+	applyFirstPaintPreferences(config);
+	installBodyState(config);
 	installStrings();
-	if (smallPreview) {
-		installSmallPreviewPresentation();
-		return;
-	}
 	const bindGlossaryLinks = () => {
 		for (const link of document.querySelectorAll<HTMLAnchorElement>(
 			'a[href="glossary.html"][target="_blank"]',

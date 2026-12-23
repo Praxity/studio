@@ -7,8 +7,7 @@ for (const width of [1280, 390]) {
 			page,
 		}) => {
 			await page.setViewportSize({ width, height: 720 });
-			const url = `${readTestEnv().url}/design-navigation/outline-${outline}/navigation.html`;
-			await page.goto(url);
+			await page.goto(`${readTestEnv().url}/design-navigation/outline-${outline}/navigation.html`);
 			const header = page.locator(".praxity-top-bar-fallback").filter({ visible: true });
 			await expect(header).toBeVisible();
 			await page.locator("#main-content").evaluate((main) => {
@@ -23,9 +22,6 @@ for (const width of [1280, 390]) {
 			await expect
 				.poll(() => header.evaluate((element) => element.getBoundingClientRect().top))
 				.toBe(0);
-			await page.goto(`${url}?minimal=1&praxity-small-preview=1`);
-			await expect(page.locator(".praxity-top-bar-fallback")).toBeHidden();
-			await expect(page.locator("#main-content")).toBeVisible();
 		});
 	}
 }

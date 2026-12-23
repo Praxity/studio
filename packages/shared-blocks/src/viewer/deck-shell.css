@@ -571,7 +571,7 @@ body:has(.praxity-deck:not([data-ready="true"])) {
 }
 
 @media screen {
-	.praxity-shell-ready:not([data-praxity-fallback], [data-praxity-small-preview])
+	.praxity-shell-ready:not([data-praxity-fallback])
 		.praxity-deck:not([data-ready])
 		:is(.deck-workspace, .deck-module-links) {
 		display: none;

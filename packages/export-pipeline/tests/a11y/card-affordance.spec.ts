@@ -177,42 +177,33 @@ test("unhydrated card links remain clickable on the active face", async ({ brows
 });
 
 for (const appearance of ["light", "dark"]) {
-	for (const mode of ["small", "full"]) {
-		test(`${appearance} ${mode} cards keep the prompt above a named answer button`, async ({
-			page,
-		}) => {
-			await page.setViewportSize({ width: mode === "small" ? 640 : 1280, height: 900 });
-			await page.goto(
-				`${readTestEnv().url}/design-container-surfaces-${appearance}/container-surfaces.html${mode === "small" ? "?minimal=1&praxity-small-preview=1" : ""}`,
-			);
-			await expect(page.locator(".praxity-card-flip-cue")).toHaveCount(0);
-			for (const layout of CARD_SURFACE_LAYOUTS) {
-				const root = page
-					.locator("[data-card-root]")
-					.filter({ hasText: `Card ${layout} flip outline` });
-				const toggle = root.locator("[data-card-flip]");
-				await root.scrollIntoViewIfNeeded();
-				const front = root.locator('[data-card-side="front"]');
-				const back = root.locator('[data-card-side="back"]');
-				await expect(front).toBeVisible();
-				if (mode === "small") {
-					await expect(toggle).toBeHidden();
-					await expect(back).toBeVisible();
-					continue;
-				}
-				await expect(toggle).toHaveAttribute("aria-expanded", "false");
-				await expect(toggle).toHaveText("I have my answer");
-				await expect(back).toBeHidden();
-				await toggle.click();
-				await expect(toggle).toHaveAttribute("aria-expanded", "true");
-				await expect(toggle).toHaveText("Hide answer");
-				await expect(front).toBeVisible();
-				await expect(back).toBeVisible();
-				await toggle.click();
-				await expect(toggle).toHaveAttribute("aria-expanded", "false");
-			}
-		});
-	}
+	test(`${appearance} cards keep the prompt above a named answer button`, async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await page.goto(
+			`${readTestEnv().url}/design-container-surfaces-${appearance}/container-surfaces.html`,
+		);
+		await expect(page.locator(".praxity-card-flip-cue")).toHaveCount(0);
+		for (const layout of CARD_SURFACE_LAYOUTS) {
+			const root = page
+				.locator("[data-card-root]")
+				.filter({ hasText: `Card ${layout} flip outline` });
+			const toggle = root.locator("[data-card-flip]");
+			await root.scrollIntoViewIfNeeded();
+			const front = root.locator('[data-card-side="front"]');
+			const back = root.locator('[data-card-side="back"]');
+			await expect(front).toBeVisible();
+			await expect(toggle).toHaveAttribute("aria-expanded", "false");
+			await expect(toggle).toHaveText("I have my answer");
+			await expect(back).toBeHidden();
+			await toggle.click();
+			await expect(toggle).toHaveAttribute("aria-expanded", "true");
+			await expect(toggle).toHaveText("Hide answer");
+			await expect(front).toBeVisible();
+			await expect(back).toBeVisible();
+			await toggle.click();
+			await expect(toggle).toHaveAttribute("aria-expanded", "false");
+		}
+	});
 }
 
 test("long prompts and answers stay in document flow at every card layout", async ({ page }) => {

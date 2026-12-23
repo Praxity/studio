@@ -200,42 +200,27 @@ for (const width of [390, 1280]) {
 	}
 }
 
-test("choose-a-question composition keeps its group presentation in small and full previews", async ({
-	page,
-}, testInfo) => {
+test("choose-a-question composition keeps its group presentation", async ({ page }, testInfo) => {
 	const url = `${readTestEnv().url}/authoring-catalog/composition-assessment-choice.html`;
-	for (const small of [true, false]) {
-		await page.goto(`${url}${small ? "?minimal=1&praxity-small-preview=1" : ""}`);
-		if (small) {
-			await expect(page.locator("html")).toHaveAttribute(
-				"data-praxity-small-preview-ready",
-				"true",
-			);
-		}
-		const picker = page.locator(".praxity-assessment-group-picker");
-		await expect(picker).toBeVisible();
-		await expect(picker.locator("input")).toHaveCount(2);
-		await expect(picker.locator("input").first()).toBeChecked();
-		const members = page.locator('.praxity-block[data-island="assessment"]');
-		await expect(members).toHaveCount(2);
-		await expect(members.first()).toBeVisible();
-		await expect(members.last()).toBeHidden();
-		await expect(members.first().locator(".praxity-assessment-description")).toHaveText(
-			"A calendar invite has the wrong room. Select the first step.",
-		);
-		await expect(members.first().locator('input[type="radio"]')).toHaveCount(3);
-		await expect(page.locator(".praxity-ag-submit-btn")).toHaveText("Submit selected");
-		await expect(page.locator("#main-content")).not.toContainText("feedback:");
-		await page.locator("#main-content").screenshot({
-			path: testInfo.outputPath(`${small ? "small" : "full"}-assessment-group.png`),
-		});
-		if (small) {
-			await expect(members.first()).not.toHaveAttribute("data-hydrated");
-			await expect(picker.locator("input").first()).toBeDisabled();
-		} else {
-			await picker.locator("input").last().check();
-			await expect(members.first()).toBeHidden();
-			await expect(members.last()).toBeVisible();
-		}
-	}
+	await page.goto(url);
+	const picker = page.locator(".praxity-assessment-group-picker");
+	await expect(picker).toBeVisible();
+	await expect(picker.locator("input")).toHaveCount(2);
+	await expect(picker.locator("input").first()).toBeChecked();
+	const members = page.locator('.praxity-block[data-island="assessment"]');
+	await expect(members).toHaveCount(2);
+	await expect(members.first()).toBeVisible();
+	await expect(members.last()).toBeHidden();
+	await expect(members.first().locator(".praxity-assessment-description")).toHaveText(
+		"A calendar invite has the wrong room. Select the first step.",
+	);
+	await expect(members.first().locator('input[type="radio"]')).toHaveCount(3);
+	await expect(page.locator(".praxity-ag-submit-btn")).toHaveText("Submit selected");
+	await expect(page.locator("#main-content")).not.toContainText("feedback:");
+	await page.locator("#main-content").screenshot({
+		path: testInfo.outputPath("assessment-group.png"),
+	});
+	await picker.locator("input").last().check();
+	await expect(members.first()).toBeHidden();
+	await expect(members.last()).toBeVisible();
 });

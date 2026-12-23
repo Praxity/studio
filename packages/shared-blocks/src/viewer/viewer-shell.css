@@ -42,33 +42,6 @@ body {
 	overflow-x: hidden;
 }
 
-html[data-praxity-root][data-praxity-preview-expand="true"]
-	:is(body, .praxity-layout-wrapper, #main-content, .praxity-slide) {
-	height: auto !important;
-	min-height: 0 !important;
-	max-height: none !important;
-	flex: none !important;
-	overflow-y: visible !important;
-}
-
-[data-praxity-root][data-praxity-small-preview="true"]
-	.praxity-layout-wrapper
-	> :not(#main-content):not(:has(#main-content)),
-[data-praxity-root][data-praxity-small-preview="true"]
-	:is(#praxity-narrative-bar, .praxity-floating-toc, .praxity-skip-link, .praxity-scroll-progress) {
-	display: none !important;
-}
-
-:where([data-praxity-root][data-praxity-small-preview="true"]) .praxity-layout-wrapper {
-	display: flex !important;
-	flex-direction: column;
-}
-
-[data-praxity-root][data-praxity-small-preview="true"]
-	:is(a, button, summary, input, select, textarea, [role="button"]) {
-	pointer-events: none !important;
-}
-
 .praxity-viewer-shell {
 	--praxity-toolbar-height: 52px;
 	min-height: 100%;
@@ -3590,10 +3563,6 @@ body.praxity-layout-slides:has(.praxity-slide[data-slide-chrome="minimal"])
 	inline-size: var(--_target-w);
 	max-inline-size: var(--measure-wide);
 	margin-inline: calc((100% - var(--_target-w)) / 2);
-}
-[data-praxity-root][data-praxity-small-preview="true"],
-[data-praxity-root][data-praxity-small-preview="true"] #main-content {
-	--praxity-container-width: 100vw !important;
 }
 .praxity-page-content .praxity-block[data-heading-level="2"] {
 	margin-block-start: var(--section-before);

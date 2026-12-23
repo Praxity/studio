@@ -30,27 +30,24 @@ test("retired tab orientation keeps one horizontal label row", async ({ page }) 
 	}
 });
 
-for (const mode of ["small", "full"]) {
-	const query = mode === "small" ? "?minimal=1&praxity-small-preview=1" : "";
-	test(`${mode} comparison default selects slider while explicit side-by-side keeps its content layout`, async ({
-		page,
-	}) => {
-		await page.goto(`${root()}/defaults-comparison-layout/default.html${query}`);
-		await expect(page.locator(".praxity-comparison-slider")).toBeVisible();
-		await page.goto(`${root()}/defaults-comparison-layout/override.html${query}`);
-		await expect(page.locator(".praxity-comparison-slider")).toHaveCount(0);
-		await expect(page.getByText("Before", { exact: true }).first()).toBeVisible();
-	});
-	test(`${mode} signature default changes the initially visible input`, async ({ page }) => {
-		for (const [slug, visible] of [
-			["default", "type"],
-			["override", "draw"],
-		]) {
-			await page.goto(`${root()}/defaults-signature-mode/${slug}.html${query}`);
-			await expect(page.locator(`[data-signature-panel="${visible}"]`)).toBeVisible();
-		}
-	});
-}
+test("comparison default selects slider while explicit side-by-side keeps its content layout", async ({
+	page,
+}) => {
+	await page.goto(`${root()}/defaults-comparison-layout/default.html`);
+	await expect(page.locator(".praxity-comparison-slider")).toBeVisible();
+	await page.goto(`${root()}/defaults-comparison-layout/override.html`);
+	await expect(page.locator(".praxity-comparison-slider")).toHaveCount(0);
+	await expect(page.getByText("Before", { exact: true }).first()).toBeVisible();
+});
+test("signature default changes the initially visible input", async ({ page }) => {
+	for (const [slug, visible] of [
+		["default", "type"],
+		["override", "draw"],
+	]) {
+		await page.goto(`${root()}/defaults-signature-mode/${slug}.html`);
+		await expect(page.locator(`[data-signature-panel="${visible}"]`)).toBeVisible();
+	}
+});
 
 for (const [setting, selector] of [
 	["outline", "#course-nav-sidebar"],
@@ -58,19 +55,13 @@ for (const [setting, selector] of [
 	["side-arrows", ".praxity-edge-arrow-nav a"],
 	["inpage", ".praxity-floating-toc"],
 ]) {
-	test(`${setting} controls full preview navigation and stays absent in small preview`, async ({
-		page,
-	}) => {
+	test(`${setting} setting controls its navigation`, async ({ page }) => {
 		for (const enabled of [true, false]) {
 			await page.goto(`${root()}/${setting}-${enabled}/navigation.html`);
 			if (enabled) await expect(page.locator(selector)).toBeVisible();
 			else
 				for (const element of await page.locator(selector).all())
 					await expect(element).toBeHidden();
-			await page.goto(
-				`${root()}/${setting}-${enabled}/navigation.html?minimal=1&praxity-small-preview=1`,
-			);
-			for (const element of await page.locator(selector).all()) await expect(element).toBeHidden();
 		}
 	});
 }
@@ -96,9 +87,7 @@ test("glossary toggle changes the generated destination", async ({ page }) => {
 		else await expect(links).toHaveCount(0);
 	}
 });
-test("brand placement and light/dark variants work while small preview suppresses branding", async ({
-	page,
-}) => {
+test("brand placement and light/dark variants work", async ({ page }) => {
 	for (const placement of ["header", "sidebar"]) {
 		await page.goto(`${root()}/brand-${placement}/navigation.html`);
 		const region = placement === "header" ? ".praxity-top-bar" : "#course-nav-sidebar";
@@ -108,11 +97,6 @@ test("brand placement and light/dark variants work while small preview suppresse
 		await page.emulateMedia({ colorScheme: "dark" });
 		await expect(page.locator(`${region} .praxity-brand-logo--dark`)).toBeVisible();
 		await expect(page.locator(`${region} .praxity-brand-logo--light`)).toBeHidden();
-		await page.goto(
-			`${root()}/brand-${placement}/navigation.html?minimal=1&praxity-small-preview=1`,
-		);
-		for (const image of await page.locator(".praxity-brand-logo").all())
-			await expect(image).toBeHidden();
 	}
 	for (const state of ["hidden", "removed"]) {
 		await page.goto(`${root()}/brand-${state}/navigation.html`);
@@ -131,19 +115,10 @@ for (const [preset, visible] of [
 	["embedded", ".praxity-native-page-nav"],
 	["none", "main"],
 ]) {
-	test(`${preset} preset renders its navigation and suppresses it in small preview`, async ({
-		page,
-	}) => {
+	test(`${preset} preset renders its navigation`, async ({ page }) => {
 		await page.goto(`${root()}/preset-${preset}/navigation.html`);
 		await expect(page.locator(visible).first()).toBeVisible();
 		if (preset === "none") await expect(page.locator("#praxity-a11y-preferences")).toHaveCount(0);
-		await page.goto(`${root()}/preset-${preset}/navigation.html?minimal=1&praxity-small-preview=1`);
-		for (const item of await page
-			.locator(
-				"#course-nav-sidebar, .praxity-top-bar, .praxity-slide-nav, .praxity-native-page-nav, .praxity-floating-toc, #praxity-a11y-preferences",
-			)
-			.all())
-			await expect(item).toBeHidden();
 	});
 }
 for (const mode of ["bar", "dots", "dotsArrows", "hidden"]) {
@@ -161,36 +136,33 @@ for (const mode of ["bar", "dots", "dotsArrows", "hidden"]) {
 		}
 	});
 }
-for (const mode of ["small", "full"]) {
-	test(`${mode} card transition default reaches the active slide deck`, async ({ page }) => {
-		const query = mode === "small" ? "?minimal=1&praxity-small-preview=1" : "";
-		for (const [slug, transition] of [
-			["default", "slide"],
-			["override", "none"],
-		]) {
-			await page.goto(`${root()}/defaults-card-transition/${slug}.html${query}`);
-			await expect(page.locator("[data-card-root]")).toHaveAttribute("data-layout", "single");
-			await expect(page.locator(".praxity-slides-grid")).toHaveAttribute(
-				"data-transition",
-				transition,
-			);
-			await expect(page.locator(".praxity-slides-grid")).toBeVisible();
-			const active = page.locator('.praxity-slides-item[data-active="true"]');
-			await expect(active).toHaveCSS("opacity", "1");
-			await expect(active).toHaveCSS("transform", /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
-			await page.emulateMedia({ reducedMotion: "reduce" });
-			await expect
-				.poll(() =>
-					active.evaluate((element) =>
-						Number.parseFloat(getComputedStyle(element).transitionDuration),
-					),
-				)
-				.toBeLessThanOrEqual(0.00001);
-			await expect(active).toHaveCSS("transform", /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
-			await page.emulateMedia({ reducedMotion: "no-preference" });
-		}
-	});
-}
+test("card transition default reaches the active slide deck", async ({ page }) => {
+	for (const [slug, transition] of [
+		["default", "slide"],
+		["override", "none"],
+	]) {
+		await page.goto(`${root()}/defaults-card-transition/${slug}.html`);
+		await expect(page.locator("[data-card-root]")).toHaveAttribute("data-layout", "single");
+		await expect(page.locator(".praxity-slides-grid")).toHaveAttribute(
+			"data-transition",
+			transition,
+		);
+		await expect(page.locator(".praxity-slides-grid")).toBeVisible();
+		const active = page.locator('.praxity-slides-item[data-active="true"]');
+		await expect(active).toHaveCSS("opacity", "1");
+		await expect(active).toHaveCSS("transform", /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
+		await page.emulateMedia({ reducedMotion: "reduce" });
+		await expect
+			.poll(() =>
+				active.evaluate((element) =>
+					Number.parseFloat(getComputedStyle(element).transitionDuration),
+				),
+			)
+			.toBeLessThanOrEqual(0.00001);
+		await expect(active).toHaveCSS("transform", /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
+		await page.emulateMedia({ reducedMotion: "no-preference" });
+	}
+});
 
 test("full assessment group default accepts one selected question while explicit all requires both", async ({
 	page,
@@ -214,46 +186,4 @@ test("full assessment group default accepts one selected question while explicit
 	await page.getByRole("button", { name: "Submit all", exact: true }).click();
 	await expect(page.locator("[data-assessment-group-results]")).toContainText("Score: 100%");
 	await expect(page.locator("[data-assessment-group-results]")).toContainText("Passed");
-});
-
-test("small assessment group preserves default and override modes with inert question content", async ({
-	page,
-}) => {
-	for (const [slug, mode] of [
-		["default", "oneOf"],
-		["override", "all"],
-	]) {
-		await page.goto(
-			`${root()}/defaults-assessment-group-mode/${slug}.html?minimal=1&praxity-small-preview=1`,
-		);
-		await expect(page.locator("html")).toHaveAttribute("data-praxity-small-preview-ready", "true");
-		await expect(page.getByRole("heading", { name: "Knowledge check", exact: true })).toBeVisible();
-		const compiledMode = await page
-			.locator("#praxity-config")
-			.evaluate(
-				(element) =>
-					JSON.parse(element.textContent ?? "{}").blocks.find(
-						(block: { type: string }) => block.type === "assessmentGroup",
-					).data.mode,
-			);
-		expect(compiledMode).toBe(mode);
-		await expect(page.getByRole("radio", { name: "Correct answer", exact: true })).toBeDisabled();
-		const members = page.locator('[data-island="assessment"]');
-		await expect(members).toHaveCount(2);
-		await expect(members.last().locator('input[type="radio"]').first()).toBeDisabled();
-		const picker = page.locator(".praxity-assessment-group-picker");
-		if (mode === "oneOf") {
-			await expect(members.last()).toBeHidden();
-			await expect(picker).toBeVisible();
-			await expect(picker.locator("input")).toHaveCount(2);
-			await expect(picker.locator("input").first()).toBeChecked();
-			await expect(picker.locator("input").first()).toBeDisabled();
-			await expect(picker.locator("input").last()).toBeDisabled();
-		} else {
-			await expect(
-				page.getByRole("radio", { name: "Second correct answer", exact: true }),
-			).toBeVisible();
-			await expect(picker).toHaveCount(0);
-		}
-	}
 });
