@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
-import { writeLessonSource } from "../../lesson-source";
+import { saveLessonFixture } from "../../../test-utils/identity-fixture";
+
 import { withProjectFileTransaction } from "../../project-file-transactions";
 
 const [root] = process.argv.slice(2);
@@ -38,7 +39,7 @@ process.on("message", async (message: { start?: boolean; resume?: boolean }) => 
 			async (admitted) => {
 				process.send?.({ admitted: true });
 				await resumed;
-				await writeLessonSource(admitted, "lesson-1.prax", "# Second\n");
+				await saveLessonFixture(admitted, "lesson-1.prax", "# Second\n");
 			},
 			"write",
 		);

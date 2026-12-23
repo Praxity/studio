@@ -10,17 +10,14 @@ import {
 } from "@praxity/content-identity";
 import { readLesson } from "@praxity/grammar";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
+import { saveLessonFixture } from "../../test-utils/identity-fixture";
 import { runPraxityCli } from "../cli";
 import {
 	identityWriteRetirements,
 	initializeCourseIdentity,
 	loadIdentityStore,
 } from "../identity-store";
-import {
-	resolveLessonSources,
-	resolveLessonSourcesForWrite,
-	writeLessonSource,
-} from "../lesson-source";
+import { resolveLessonSources, resolveLessonSourcesForWrite } from "../lesson-source";
 import { withProjectFileTransaction } from "../project-file-transactions";
 import { createStudioProjectSession } from "../studio/project-session";
 
@@ -93,7 +90,7 @@ it.each(
 		const { root, donor } = await initializedFixture();
 		let session = await createStudioProjectSession(root);
 		try {
-			if (savedPending) await writeLessonSource(root, "one.prax", duplicate, duplicate);
+			if (savedPending) await saveLessonFixture(root, "one.prax", duplicate);
 		} finally {
 			await session.close();
 		}
@@ -111,7 +108,7 @@ it.each(
 			).toEqual([]);
 			expect(await bytes(root)).toEqual(original);
 			const grammar = change === "removed" ? base : `${base}\nA distinct copy.\n`;
-			await writeLessonSource(root, "one.prax", grammar, duplicate);
+			await saveLessonFixture(root, "one.prax", grammar);
 			expect(
 				await withProjectFileTransaction(
 					root,
@@ -190,7 +187,7 @@ it.each(["removed", "reworded"])(
 			).toEqual([]);
 			expect(await bytes(root)).toEqual(original);
 			const grammar = change === "removed" ? base : `${base}\nA distinct copy.\n`;
-			await writeLessonSource(root, "one.prax", grammar, duplicate);
+			await saveLessonFixture(root, "one.prax", grammar);
 			expect(
 				await withProjectFileTransaction(
 					root,
