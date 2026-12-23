@@ -1022,6 +1022,9 @@ appear inside their container's `data`. Narration from `narration.yaml` is merge
 into the page and block `data` it belongs to. `sha256` hashes the lesson source.
 Dialogue blocks have `type: "dialogue"` and resolved turns in `data.turns`, including `side` when set.
 `warnings` lists dialogue speaker resolution notices as `{ "blockId", "message" }`.
+Rule warnings have `code`, `severity`, `file`, `message` and `hint`: `unknown-logic-name`
+means a rule names a block that isn't published or a jump finds no other page to open.
+`logic-block-other-page` means a condition reads a block on another page.
 
 Schema `praxity-inspect/0` is experimental. Block `data` mirrors the parsed grammar
 ([block reference](reference/blocks.json)) and may change between Studio versions.
