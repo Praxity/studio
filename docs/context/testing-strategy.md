@@ -178,6 +178,14 @@ candidate. Every job shares that group. Diagnostic steps use
 CI runs every gate in every engine nightly on main at 06:00 UTC. Merges do not
 start another run. An ordinary `gh workflow run ci.yml --ref <branch>` dispatch
 uses `gate=all` by default and retains the same complete nightly behaviour.
+
+Don't start an all-engine run by hand after a merge. The candidate run covers
+the merged change in Chromium, the nightly run covers main in every engine, and
+`nightly-alert.yml` opens an issue when the nightly run doesn't pass. Start one
+by hand only before a release, when the release check says the commit has no
+passing full run, or to reproduce or confirm the fix for a failure in Firefox or
+WebKit.
+
 Other events retain GitHub's default run names. Where protection is available,
 require `merge-gate` and `fast-checks` from GitHub Actions. The merge verdict
 requires actual success for each selected check and rejects every failure or
