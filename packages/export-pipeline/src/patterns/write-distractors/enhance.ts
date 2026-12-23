@@ -383,9 +383,12 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 				}
 				rebindView = false;
 				const checked = mount.checkedAnswer && !mount.restoreWriteHold;
-				const keptBelow = mount.readDone && mount.restoreStatus === "unavailable";
+				const keptBelow =
+					mount.readDone && mount.restoreWriteHold && mount.restoreStatus !== "pending";
 				if (keptBelow && doc.activeElement === answer && root.querySelector("[data-saved-answer]"))
-					announce(ui.distractorsInvalid);
+					announce(
+						mount.restoreStatus === "out-of-date" ? ui.distractorsChanged : ui.distractorsInvalid,
+					);
 				owner.answers.open(
 					"writeDistractors",
 					[root],
@@ -647,7 +650,9 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 							const root = roots.find((root) => root.dataset.distractorId === reference.blockId);
 							const waiting = <T>(loading: Promise<T>) =>
 								root && owner.answers.closed("writeDistractors", root)
-									? Promise.race([loading, owner.answers.detached("writeDistractors")])
+									? Promise.race([loading, owner.answers.detached("writeDistractors")]).finally(
+											() => owner.answers.retry("writeDistractors"),
+										)
 									: loading;
 							const adapter = await waiting(loadCheckSupport(_retry));
 							if (!activeLifetime(next) || !ticket.current())
@@ -655,7 +660,6 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 							const rules = await waiting(adapter.loadWriteDistractorsAsset(reference, doc));
 							if (!activeLifetime(next) || !ticket.current())
 								throw new Error("EWRITEDISTRACTORSCANCELLED");
-							owner.answers.retry("writeDistractors");
 							presentations.set(reference.blockId, rules);
 							return rules;
 						},

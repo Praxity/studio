@@ -89,7 +89,7 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 	};
 	const open = (activity: AnswerActivity, boxes = closed(activity), message?: string) => {
 		if (!locked.has(activity)) return;
-		let announcement = "",
+		let announcement: string | undefined,
 			checking = false;
 		const live = region();
 		for (const root of boxes) {
@@ -103,7 +103,7 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 			notify(root);
 		}
 		const done = checking && !doc.querySelector('[data-saved-answer="loading"]');
-		if (live && (announcement || done)) live.textContent = announcement;
+		if (live && (announcement !== undefined || done)) live.textContent = announcement ?? "";
 		if (!closed(activity).length) locked.delete(activity);
 		settle();
 	};
@@ -179,9 +179,16 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 				}
 		},
 		unavailable(root: HTMLElement, failed: boolean) {
-			const live = region();
-			if (!failed && live && live.textContent === line(root)?.textContent) live.textContent = "";
+			const live = region(),
+				text = line(root)?.textContent;
 			notify(root, failed ? "unavailable" : undefined);
+			if (
+				!failed &&
+				live &&
+				live.textContent === text &&
+				!doc.querySelector('[data-saved-answer="unavailable"]')
+			)
+				live.textContent = "";
 		},
 		dispose() {
 			for (const activity of [...locked]) open(activity);

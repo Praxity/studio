@@ -142,7 +142,7 @@ const GENERATED_ISLAND_ENTRY = new RegExp(
 const GENERATED_HOST_ENTRY =
 	/^(?:course-(?:bootstrap|shell|resume)|scorm-support|host-(?:standalone|electron-preview|scorm12|scorm2004|xapi|runtime)(?:-private)?|privacy-(?:bootstrap|support)|private-choice-bootstrap)-[A-Z0-9]{8}(?:\.classic)?\.(?:js|map)$/;
 
-export const SELF_CHECK_INITIAL_RAW_CEILING = 67_072;
+export const SELF_CHECK_INITIAL_RAW_CEILING = 69_376;
 
 export interface ViewerBundleManifest {
 	selfCheckSupport?: string[];
