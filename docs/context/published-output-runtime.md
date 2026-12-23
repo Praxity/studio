@@ -815,7 +815,8 @@ show, hide, require and disableCompletion, while suppressing assignments, compou
 mutations and jumps. Hydration, Retry and Start over use that reversible pass;
 hydration preserves an existing jump from a deliberate interaction.
 Compound mutations run only when their rule's condition becomes true; ADR 0084 records how that
-result is saved. Deliberate Show feedback runs its ordinary interaction pass once and counts as a new answer. Ordinary learner
+result is saved. Deliberate Show feedback runs its ordinary interaction pass once; Start over makes the condition false, so the next
+Show feedback counts again. Ordinary learner
 input, including a rating after self-check resume, also runs an interaction pass.
 A rule consuming that new input may write variables and jump; unrelated rules
 consuming only restored self-check state keep their reversible effects. The same dependency resolver follows block

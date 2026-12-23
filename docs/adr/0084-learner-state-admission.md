@@ -80,7 +80,7 @@ An observation, a proposed write and a confirmed write carry different authority
 - `counted`: A rule with `add` or `subtract` runs when its condition becomes true
   (decided 2026-12-22, including no second run when the page is reopened). Suspend data keeps the
   last result of each such rule under `r`, keyed by the last 12 characters of the rule's block ID:
-  17 characters for each rule, plus 6 for the key. It is written with the variables, so a refused
+  about 19 characters for each rule once SCORM escapes the quotes, plus 8 for the key. It is written with the variables, so a refused
   save loses both or neither. Data without `r` stays valid.
 
 ### `packages/shared-blocks/src/logic/logic-engine.ts`

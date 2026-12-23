@@ -196,3 +196,26 @@ it.each([
 		expect(await exported("course")).toEqual(expected);
 	},
 );
+
+it("says a condition's block isn't published when only a hidden page holds it", async () => {
+	await course("en", {
+		"start.prax": lesson(
+			"Start",
+			"# Start",
+			"::: note Here {name=here}",
+			"Text.",
+			":::",
+			...rule("block:secret.isCompleted is true", "show @here"),
+			"# Hidden {hide}",
+			"::: note Secret {name=secret}",
+			"Text.",
+			":::",
+		),
+	});
+	expect(await inspected("1")).toMatchObject([
+		{
+			code: "unknown-logic-name",
+			message: expect.stringContaining('no published block has the name "secret"'),
+		},
+	]);
+});

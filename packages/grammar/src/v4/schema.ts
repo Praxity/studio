@@ -2108,6 +2108,10 @@ export function validateCourse(
 			const holders = namePages.get(name);
 			if (!page || !holders || isHidden(page) || holders.has(page) || selfCheckNames.has(name))
 				return;
+			if ([...holders.keys()].every(isHidden)) {
+				report(lesson, "unknown-logic-name", start, { name, kind: "block" });
+				return;
+			}
 			const [[target, targetLesson]] = holders;
 			report(lesson, "logic-block-other-page", start, {
 				name,

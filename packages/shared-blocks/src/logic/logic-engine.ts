@@ -138,10 +138,7 @@ export class LogicEngine {
 								inputs.has(id),
 							))));
 			if (countable && this.returning && counted[key] === undefined) mark(1);
-			const count =
-				countable &&
-				(!restoring || !dependencies.length) &&
-				(!counted[key] || (origin === "interaction" && !inputs && dependencies.length > 0));
+			const count = countable && (!restoring || !dependencies.length) && !counted[key];
 			if (count) mark(1);
 			this.executeActions(
 				restoring

@@ -524,3 +524,47 @@ it("an unavailable compound operand skips every action in its rule", () => {
 	expect(store.get("count")).toBe(7);
 	expect(runtime.setSuspendData).not.toHaveBeenCalled();
 });
+
+it("counts each of two self-checks once, and again after Start over", () => {
+	const activities = new Map<string, ReturnType<typeof view>>(
+		["A", "B"].map((blockId) => [blockId, view({ blockId, origin: "fresh", completed: false })]),
+	);
+	const store = new VariableStore([{ name: "count", dataType: "number", defaultValue: 0 }], {
+		getSuspendData: () => null,
+		setSuspendData() {},
+		commit() {},
+	});
+	const engine = new LogicEngine(
+		store,
+		["A", "B"].map((id) => ({ id, type: "selfCheck", data: {} })),
+		undefined,
+		undefined,
+		{ read: (id) => activities.get(id) },
+	);
+	for (const [blockId, operand] of [
+		["A", 1],
+		["B", 10],
+	] as const)
+		engine.registerLogicBlock({
+			blockId: `rule-${blockId}`,
+			conditions: {
+				operator: "and",
+				rules: [
+					{ source: `block:${blockId}`, field: "isCompleted", comparison: "is", value: true },
+				],
+			},
+			actions: [{ type: "setVariable", target: "count", value: { operation: "add", operand } }],
+		});
+	const completed = (blockId: string, value: boolean) => {
+		activities.set(
+			blockId,
+			view({ blockId, origin: value ? "interaction" : "fresh", completed: value }),
+		);
+		engine.evaluate(value ? "interaction" : "retry");
+		return store.get("count");
+	};
+	expect(completed("A", true)).toBe(1);
+	expect(completed("B", true)).toBe(11);
+	expect(completed("A", false)).toBe(11);
+	expect(completed("A", true)).toBe(12);
+});
