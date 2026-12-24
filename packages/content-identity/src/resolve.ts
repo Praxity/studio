@@ -1,6 +1,12 @@
 import { buildSlugMap, pageSlug } from "@praxity/content-model";
 import { isDisplayNodeId, isIdentityNodeId, isRuntimeNodeId } from "@praxity/content-model/types";
-import { describeDocument, lexicalScore, serializeIdentity } from "./canonical.ts";
+import {
+	describeDocument,
+	lexicalProfile,
+	lexicalScore,
+	profileScore,
+	serializeIdentity,
+} from "./canonical.ts";
 import {
 	assertHash,
 	assertId,
@@ -14,7 +20,7 @@ import {
 	parseLessonHead,
 } from "./files.ts";
 import { invertIdentityMapping } from "./mappings.ts";
-import { identityKey, MIN_REUSE_LEXICAL, matchSimilar } from "./reconcile.ts";
+import { identityKey, MIN_REUSE_LEXICAL, matchSimilar, memo } from "./reconcile.ts";
 import type {
 	CanonicalDescriptor,
 	ContestedIdentity,
@@ -1271,9 +1277,12 @@ function resolve(
 		}
 	}
 	const contested: ContestedIdentity[] = [];
-	const vacatedLesson = (root: CanonicalDescriptor, lessonId: string) => {
+	const boundAt = new Map([...bindings].map(([d, id]) => [id, d]));
+	const profile = memo(lexicalProfile);
+	const vacatedLesson = memo((lessonId: string) => {
+		const file = boundAt.get(lessonId)?.file;
 		const current = descriptors.filter(
-			(d) => d.file === root.file && (d.kind === "page" || d.kind === "block"),
+			(d) => d.file === file && (d.kind === "page" || d.kind === "block"),
 		);
 		return Object.values((lessonSnapshots.get(lessonId) as IdentitySnapshot).nodes).every(
 			(node) =>
@@ -1283,22 +1292,23 @@ function resolve(
 						d.kind === node.kind &&
 						d.type === node.type &&
 						(exactKey(d) === exactKey(node) ||
-							lexicalScore(d.matchText, node.matchText) >= MIN_REUSE_LEXICAL),
+							(profileScore(profile(d.matchText), profile(node.matchText), MIN_REUSE_LEXICAL) ??
+								0) >= MIN_REUSE_LEXICAL),
 				),
 		);
-	};
+	});
 	const placeKey = (d: CanonicalDescriptor, place: readonly number[]) =>
 		serializeIdentity([d.file, d.kind === "block" ? place.slice(0, 1) : place, d.kind, d.type]);
 	const unplaced = bucket(
 		eligibleNew().filter((d) => d.parentPath !== null),
 		(d) => placeKey(d, d.parentPath as number[]),
 	);
-	const boundAt = new Map([...bindings].map(([d, id]) => [id, d]));
 	for (const [d, id] of [...bindings].sort(([a], [b]) => a.path.length - b.path.length)) {
 		const saved = old.get(id)?.node;
 		if (!saved?.parent || d.parentPath === null || explicit.has(d) || !bindings.has(d)) continue;
 		const place = boundAt.get(saved.parent);
 		if (!place || place === byLocation.get(location(d.file, d.parentPath))) continue;
+		if (d.kind === "block" && d.file === place.file && d.path[0] === place.path[0]) continue;
 		const rival = unplaced
 			.get(placeKey({ ...d, file: place.file }, place.path))
 			?.find(
@@ -1306,7 +1316,7 @@ function resolve(
 					!PLAIN_TEXT_TYPES.has(d.type) ||
 					lexicalScore(candidate.matchText, saved.matchText) >= MIN_REWORDED_LEXICAL,
 			);
-		if (!rival || (place.kind === "lesson" && vacatedLesson(place, saved.parent))) continue;
+		if (!rival || (place.kind === "lesson" && vacatedLesson(saved.parent))) continue;
 		contested.push({
 			id,
 			found: { file: d.file, path: [...d.path] },

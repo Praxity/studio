@@ -21,7 +21,7 @@ function groupBy<K, V>(values: Iterable<V>, key: (value: V) => K): Map<K, V[]> {
 	}
 	return groups;
 }
-function memo<K, V>(compute: (key: K) => V): (key: K) => V {
+export function memo<K, V>(compute: (key: K) => V): (key: K) => V {
 	const values = new Map<K, V>();
 	return (key) => {
 		let value = values.get(key);

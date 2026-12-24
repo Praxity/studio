@@ -130,7 +130,8 @@ A saved page, block or part found under another owner is a copy or a move. It is
 a move when its saved place is vacant. If its saved owner is still in the course
 and holds a new or changed node of the same kind and type, nothing proves which
 of the two is the original, so neither takes the saved ID and the ID counts as
-unmatched. For a block, the place searched is its whole saved page; for a page,
+unmatched. For a block, the place searched is its whole saved page, and a
+block that stays on that page is exempt; for a page,
 its saved lesson; for a part, its direct owner. For paragraphs, headings, lists
 and list entries, the new or changed node competes only when its L with the saved
 text is at least `.50`. Pages may leave a lesson whose saved content is all gone
@@ -140,7 +141,12 @@ places. Recorded operations are exempt.
 
 This rule has limits:
 
-- Within one owner, the unchanged text keeps the ID, even when it is the copy.
+- Within one page, or for pages within one lesson, the unchanged text keeps the
+  ID, even when it is the copy. A duplicated page therefore takes the page and
+  question IDs when the first one is retitled.
+- The rival must match the relocated node's own type. If a copied container or
+  page has no rival because the original's container or heading was removed, it
+  takes its saved ID, and the unchanged blocks inside it follow.
 - If the original was deleted, or changed to another type of block, the unchanged
   copy looks like a move and keeps the ID.
 - If a copied paragraph's original is reworded below L `.50`, the copy keeps the

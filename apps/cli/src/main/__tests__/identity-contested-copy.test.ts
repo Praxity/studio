@@ -203,6 +203,73 @@ describe("a copied question whose original changed", () => {
 	});
 });
 
+describe("grouping a saved block with a new one on its page keeps every ID", () => {
+	const image = (file: string, alt: string) => `![${alt}](/assets/${file}.png)\n`;
+	const page = (body: string) => `# Lifting safely\n\nBend your knees.\n\n${body}`;
+	const [saved, added] = [questionOf(lifting), questionOf(hazards)];
+	const [box, belt] = [image("box", "A heavy box"), image("belt", "A lifting belt")];
+	it.each([
+		["a question in an accordion", saved, `::: accordion\n:: One\n${saved}\n:: Two\n${added}:::\n`],
+		["an image in columns", box, `::: columns\n::\n${box}\n::\n${belt}:::\n`],
+	])("%s", async (_, before, grouped) => {
+		const { step, records } = await newCourse({ "01.prax": page(before) });
+		const original = await records();
+		expect((await step({ "01.prax": page(grouped) })).exitCode).toBe(0);
+		const after = new Map((await records()).map((node) => [node.id, node]));
+		expect(after.size).toBeGreaterThan(original.length);
+		for (const { id, kind, type } of original) expect(after.get(id)).toMatchObject({ kind, type });
+	});
+});
+
+describe("changing the copy first, then the original with praxity edit, keeps the IDs", () => {
+	const question = questionOf(lifting);
+	const inNote = lifting.replace(question, `::: note\n${question}:::\n`);
+	const warehouse = (source: string) =>
+		source.replace("Lifting safely", "Lifting in the warehouse");
+	const second = `\n# Practice\n\n${question}`;
+	it.each<[string, Lessons, Lessons, string[], string, number]>([
+		[
+			"copied lesson, then the note round the original question is removed",
+			{ "01.prax": inNote },
+			{ "02.prax": warehouse(inNote) },
+			["wrapIn", "--at", "01.prax#2.1", "--arg", "unwrap=true"],
+			lifting,
+			1,
+		],
+		[
+			"copied lesson, then the original page heading is removed",
+			{ "01.prax": lifting },
+			{ "02.prax": warehouse(lifting) },
+			["mergePage", "--at", "01.prax#2"],
+			lifting.replace("# Knowledge check\n", ""),
+			2,
+		],
+		[
+			"duplicated page, then the original is retitled",
+			{ "01.prax": lifting },
+			{ "01.prax": lifting + second },
+			["setText", "--at", "01.prax#2", "--arg", "field=subject", "--arg", "text=Check yourself"],
+			lifting.replace("Knowledge check", "Check yourself") + second,
+			0,
+		],
+	])("%s", async (_, files, copy, edit, expected, gone) => {
+		const { root, init, step, records } = await newCourse(files);
+		const original = await records();
+		expect((await step({ ...files, ...copy })).exitCode).toBe(0);
+		expect((await runPraxityCli(["edit", root, ...edit], runtime)).exitCode).toBe(0);
+		expect(await readFile(join(root, "01.prax"), "utf8")).toBe(expected);
+		expect((await init()).exitCode).toBe(0);
+		const after = new Map((await records()).map((node) => [node.id, node]));
+		const choice = original.find(({ type }) => type === "choice");
+		const kept = (await records()).find(({ id }) => id === choice?.id);
+		expect(kept?.file).toBe("01.prax");
+		const owner = after.get(kept?.parent as string);
+		expect(owner?.text).not.toContain("Practice");
+		expect(original.filter(({ id }) => !after.has(id))).toHaveLength(gone);
+		for (const { id } of original) expect([undefined, "01.prax"]).toContain(after.get(id)?.file);
+	});
+});
+
 describe("the way out for moved text and renumbered lessons keeps every ID", () => {
 	const more = "\nAsk your supervisor if anything is unclear.\n";
 	const question = questionOf(lifting);
@@ -255,5 +322,41 @@ describe("the way out for moved text and renumbered lessons keeps every ID", () 
 		expect(
 			original.filter(({ id, parent }) => after.get(id)?.parent !== parent).map(({ text }) => text),
 		).toEqual(movedText);
+	});
+
+	it("two swapped lessons, one with a reworded question", async () => {
+		const { root, init, step, records } = await newCourse(course);
+		const original = await records();
+		const reworded = fire.replace("When may you", "When can you");
+		const wanted = { "01.prax": welcome, "02.prax": reworded, "03.prax": lifting };
+		expect((await step(wanted)).exitCode).toBe(1);
+		for (const files of [
+			course,
+			{ "01.prax": welcome, "02.prax": lifting, "swap.prax": fire },
+			{ "01.prax": welcome, "03.prax": lifting, "swap.prax": fire },
+			{ "01.prax": welcome, "02.prax": fire, "03.prax": lifting },
+		])
+			expect((await step(files)).exitCode).toBe(0);
+		const edit = await runPraxityCli(
+			[
+				"edit",
+				root,
+				"setText",
+				"--at",
+				"02.prax#2.1",
+				"--arg",
+				"field=subject",
+				"--arg",
+				"text=When can you go back inside?",
+			],
+			runtime,
+		);
+		expect(edit.exitCode).toBe(0);
+		expect(await readFile(join(root, "02.prax"), "utf8")).toBe(reworded);
+		expect((await init()).exitCode).toBe(0);
+		const after = new Map((await records()).map((node) => [node.id, node]));
+		const moved: Record<string, string> = { "02.prax": "03.prax", "03.prax": "02.prax" };
+		for (const { id, file, type } of original)
+			if (type !== "reader-role:stem") expect(after.get(id)?.file).toBe(moved[file] ?? file);
 	});
 });
