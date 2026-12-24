@@ -2859,7 +2859,9 @@ export function PreviewAssessmentBlock({
 				: {})}
 			data-selected-option={selectedOption}
 			data-assessment-answered={responseIsAnswered ? "true" : "false"}
-			data-assessment-started={hasInteracted && !answerIsEmpty ? "true" : undefined}
+			data-assessment-started={
+				(assessmentType === "sequence" ? hasInteracted : !answerIsEmpty) ? "true" : undefined
+			}
 		>
 			<Stack gap="md" data-assessment-display={assessmentDisplay}>
 				{assessmentDisplay === "scenario" && descriptionMarkup}

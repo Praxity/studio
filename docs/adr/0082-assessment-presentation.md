@@ -131,7 +131,8 @@ Assessment controls must preserve native semantics, question descriptions and de
   questions just marked and moves to the first missing question only when none was marked. When no
   question is required, that message would be wrong, so the group lists the unanswered questions as
   its results list names them and leaves focus alone. The required message ends with the same list,
-  because a learner whose focus stays on feedback can't tell which question is outlined. A `oneOf`
+  because a learner whose focus stays on feedback can't tell which question is outlined. The
+  outlined control is described by the instruction alone, so the list isn't read twice. A `oneOf`
   group names the question as its picker does. A partly answered question isn't called unanswered,
   but one whose answer was cleared is; if nothing else would be said, the group repeats its progress
   line. Written answers in a group with nothing to check keep only "Responses saved". A question

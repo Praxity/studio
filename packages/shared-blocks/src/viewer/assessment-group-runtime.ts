@@ -1047,12 +1047,13 @@ function initAssessmentGroupLifetime(
 			const showMissing = (missing: GroupMember[], moveFocus = true) => {
 				clearMissing();
 				const error = root.ownerDocument.createElement("p");
-				error.id = requiredMessageId;
 				error.className = "praxity-ag-required-error";
 				error.setAttribute("role", "alert");
-				error.textContent = [labels.assessmentGroupRequiredError, nameUnanswered(missing)]
-					.filter(Boolean)
-					.join(" ");
+				const instruction = root.ownerDocument.createElement("span");
+				instruction.id = requiredMessageId;
+				instruction.textContent = labels.assessmentGroupRequiredError;
+				const names = nameUnanswered(missing);
+				error.append(instruction, names && ` ${names}`);
 				submitContainer.prepend(error);
 				for (const { el } of missing) el.classList.add("praxity-required-ring");
 				clearMemberValidation = markRequiredMember(missing[0].el, requiredMessageId, moveFocus);
