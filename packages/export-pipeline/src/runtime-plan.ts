@@ -22,6 +22,7 @@ import {
 	type DependencyRule,
 	selfCheckDependencies,
 } from "@praxity/shared-blocks/logic/self-check-dependencies";
+import { startsHidden } from "@praxity/shared-blocks/logic/visibility";
 import { extractNarrationSegments, type NarrationSegment } from "@praxity/shared-blocks/narration";
 import {
 	groupBlocksIntoSections,
@@ -396,8 +397,7 @@ export function planPageRuntime(
 		}
 		if (island) islands.add(island);
 		if (blockRequiresPageGate(block)) needsGateAwareNavigation = true;
-		const visible = (block.data as Record<string, unknown>)?.visible;
-		if (typeof visible === "string" && visible.trim().length > 0) islands.add("logic");
+		if (startsHidden((block.data ?? {}) as Record<string, unknown>)) islands.add("logic");
 		return island === undefined || island === "card" || island === "accordion" || island === "tabs";
 	});
 	const hasNarration = getPageNarrationSegments(config, page).length > 0;

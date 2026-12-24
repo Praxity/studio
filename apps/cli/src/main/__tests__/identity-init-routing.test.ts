@@ -353,6 +353,28 @@ describe.each(["en", "fr"])("identity routing in %s", (locale) => {
 			});
 		});
 	});
+	const unclosed =
+		locale === "en"
+			? 'The "note" block that starts here is not closed. Add a line with ":::" at its end.'
+			: "Le bloc «\u00a0note\u00a0» qui commence ici n’est pas fermé. Ajoutez une ligne «\u00a0:::\u00a0» à la fin.";
+	it("names a self-check's long field and its limit, never the model answer", async () => {
+		const root = await fixture("first.prax");
+		await writeFile(
+			join(root, "first.prax"),
+			`# First\n::: self-check Task\nmodel: ${"SECRET ".repeat(230)}\n:: Criterion\nmissed: Hint\n:::\n`,
+		);
+		for (const command of ["init", "export"]) {
+			const result = await run(root, command, locale);
+			expect(result.exitCode).toBe(1);
+			expect(result.stderr).toContain("first.prax:3");
+			expect(result.stderr).toContain(
+				locale === "en"
+					? "Keep the model answer to 1500 characters or fewer."
+					: "Limitez la réponse modèle à 1500 caractères.",
+			);
+			expect(`${result.stdout}${result.stderr}`).not.toContain("SECRET");
+		}
+	});
 	it.each(["init", "export"])("explains an invalid lesson language on %s", async (command) => {
 		const root = await fixture("first.prax");
 		await writeFile(join(root, "first.prax"), "---\ntitle: T\nlang: fr_CA\n---\n# First\nBody\n");
@@ -406,16 +428,13 @@ describe.each(["en", "fr"])("identity routing in %s", (locale) => {
 			expect(JSON.parse(result.stdout).error.message).toBe(
 				locale === "en"
 					? command === "init"
-						? `Identity initialization refused: ${file}:2 contains a source error. Fix the source, then run praxity identity init '${root}'.`
-						: `Export refused: ${file}:2 contains a source error. Fix it, run praxity identity init '${root}', then export again.`
+						? `Identity initialization refused: ${file}:2 contains a source error. Fix the source, then run praxity identity init '${root}'. ${unclosed}`
+						: `${file}:2:1: unclosed-block: ${unclosed}`
 					: command === "init"
-						? `Initialisation des identités refusée : ${file}:2 contient une erreur de source. Corrigez la source, puis lancez praxity identity init '${root}'.`
-						: `Export refusé : ${file}:2 contient une erreur de source. Corrigez-la, lancez praxity identity init '${root}', puis relancez l'export.`,
+						? `Initialisation des identités refusée : ${file}:2 contient une erreur de source. Corrigez la source, puis lancez praxity identity init '${root}'. ${unclosed}`
+						: `${file}:2:1: unclosed-block: ${unclosed}`,
 			);
 			expect(result.stderr).toContain(`${file}:2`);
-			expect(result.stderr).toContain(
-				locale === "en" ? "contains a source error" : "contient une erreur de source",
-			);
 			expect(result.stderr).not.toContain("Studio");
 			expect(result.stderr).not.toContain("--rederive");
 			expect(result.stderr).not.toContain(locale === "en" ? 'block "' : 'bloc "');
@@ -434,11 +453,11 @@ describe.each(["en", "fr"])("identity routing in %s", (locale) => {
 			expect(JSON.parse(result.stdout).error.message).toBe(
 				locale === "en"
 					? command === "init"
-						? `Identity initialization refused: second.prax:2 contains a source error. Fix the source, then run praxity identity init '${root}'.`
-						: `Export refused: second.prax:2 contains a source error. Fix it, run praxity identity init '${root}', then export again.`
+						? `Identity initialization refused: second.prax:2 contains a source error. Fix the source, then run praxity identity init '${root}'. ${unclosed}`
+						: `second.prax:2:1: unclosed-block: ${unclosed}`
 					: command === "init"
-						? `Initialisation des identités refusée : second.prax:2 contient une erreur de source. Corrigez la source, puis lancez praxity identity init '${root}'.`
-						: `Export refusé : second.prax:2 contient une erreur de source. Corrigez-la, lancez praxity identity init '${root}', puis relancez l'export.`,
+						? `Initialisation des identités refusée : second.prax:2 contient une erreur de source. Corrigez la source, puis lancez praxity identity init '${root}'. ${unclosed}`
+						: `second.prax:2:1: unclosed-block: ${unclosed}`,
 			);
 			expect(await identityBytes(root)).toEqual(before);
 		},

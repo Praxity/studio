@@ -105,7 +105,7 @@ export type OperationServiceResult =
 			retirements?: IdentityRetiredLocation[];
 			sourceError?: SourceRefusal;
 	  });
-export type SourceRefusal = Pick<IdentitySourceError, "file" | "line" | "diagnostic" | "intended">;
+export type SourceRefusal = Pick<IdentitySourceError, "file" | "line" | "diagnostic" | "args">;
 interface OperationOptions {
 	expectedRevision?: OperationFileBase;
 }
@@ -128,7 +128,7 @@ const sourceRefusal = (transactionId: string, error: IdentitySourceError) => ({
 		file: error.file,
 		line: error.line,
 		diagnostic: error.diagnostic,
-		intended: error.intended,
+		args: error.args,
 	},
 });
 export const operationTransactionId = (input: unknown) =>

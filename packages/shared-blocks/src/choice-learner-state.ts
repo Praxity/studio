@@ -153,6 +153,7 @@ export function bindChoiceDependencyView(view: ChoiceDependencyView): ChoiceDepe
 				mode: group?.mode,
 				selectedMemberId: group?.mode === "oneOf" ? input.selectedMemberId : null,
 				completed: input.completed === true,
+				skippedMemberIds: input.skippedMemberIds,
 			};
 			const selected = {
 				...view,
@@ -311,17 +312,23 @@ function savedGroupSelection(state: unknown, group: ChoiceStateGroup): string | 
 	return group.memberIds.find((member) => member === state.selectedMemberId) ?? null;
 }
 
+function savedGroupSkips(state: unknown): readonly unknown[] {
+	return isRecord(state) && Array.isArray(state.skippedMemberIds) ? state.skippedMemberIds : [];
+}
+
 export function choiceGroupDependencyIds(id: string, view: ChoiceDependencyView): string[] {
 	const group = dependencyGroup(id, view);
 	if (!group) return [];
 	if (group.mode === "oneOf")
 		return [savedGroupSelection(view.readState(id), group) ?? group.memberIds[0]];
+	const skipped = savedGroupSkips(view.readState(id));
 	return group.memberIds
 		.filter(
 			(member) =>
-				group.requiredIds.includes(member) ||
-				latestChoiceRow(member, view) !== undefined ||
-				hasSubmittedChoice(view.readState(member)),
+				!skipped.includes(member) &&
+				(group.requiredIds.includes(member) ||
+					latestChoiceRow(member, view) !== undefined ||
+					hasSubmittedChoice(view.readState(member))),
 		)
 		.sort();
 }

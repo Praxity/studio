@@ -1,7 +1,7 @@
 import {
-	type PracticeDiagnosticCode,
-	practiceDiagnosticMessage,
-} from "@praxity/grammar/src/practice-diagnostics.ts";
+	type LessonErrorCode,
+	lessonErrorMessage,
+} from "@praxity/grammar/src/lesson-error-messages.ts";
 import type { HighlightData, RetrievalSheetData } from "@praxity/shared-blocks/types";
 import { validateContent as validateHighlightContent } from "learning-patterns/patterns/highlight/logic.js";
 import { validateContent } from "learning-patterns/patterns/retrieval-sheet/logic.js";
@@ -9,13 +9,20 @@ import { validateContent } from "learning-patterns/patterns/retrieval-sheet/logi
 export class PracticeAdmissionError extends Error {
 	readonly messageRef;
 	constructor(
-		readonly code: PracticeDiagnosticCode,
+		readonly code: LessonErrorCode,
 		readonly blockId: string,
 		readonly referencePath: string,
 		locale = "en",
 		blockType?: "write-distractors",
 	) {
-		super(practiceDiagnosticMessage(code, locale, blockType));
+		super(
+			lessonErrorMessage(
+				code === "unsupported-runtime" && blockType === "write-distractors"
+					? "write-distractors-unsupported-runtime"
+					: code,
+				locale,
+			),
+		);
 		this.name = "PracticeAdmissionError";
 		const args: Record<string, string> = blockType ? { type: blockType } : {};
 		this.messageRef = { key: `grammar.v4.${code}` as const, args };

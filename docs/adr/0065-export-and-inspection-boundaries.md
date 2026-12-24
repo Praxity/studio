@@ -127,6 +127,9 @@ Author inspection, preview and publication have different identity and content r
   refusal added to the pipeline reaches inspect without a second list. Assets aren't loaded. A
   required file that is missing becomes a warning and the step runs again, so it can't hide a later
   refusal.
+- A refused export throws the same `LessonDiagnosticsError` as inspect, so both list every lesson
+  error with its file, line and explanation in the advice language. Codes stay in the output because
+  scripts and assistants read them.
 - `inspect-refusals.test.ts` maps every grammar and practice code to a sample. A new code fails the
   type check until someone adds a sample that export and inspect treat alike.
 

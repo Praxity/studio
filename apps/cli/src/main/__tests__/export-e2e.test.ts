@@ -1185,7 +1185,9 @@ describe("SCORM export end-to-end", () => {
 				);
 				for (const result of [await init(), await exportCourse()]) {
 					expect(result.exitCode).toBe(1);
-					expect(result.stderr).toContain("praxity identity init");
+					expect(result.stderr).toContain(
+						route === "invalid source" ? "lesson-1.prax:7" : "praxity identity init",
+					);
 					if (route === "invalid source") expect(result.stderr).not.toContain("--rederive");
 				}
 				await writeFile(file, repaired);

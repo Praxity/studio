@@ -61,6 +61,14 @@ export type BodyKind =
 	| "spots"
 	| "lists"
 	| "tables";
+export interface SettingRule {
+	type?: string;
+	values?: readonly string[];
+	min?: number;
+	max?: number;
+	exclusiveMin?: boolean;
+	accepts?: (value: string | boolean) => boolean;
+}
 export interface BodyDefinition {
 	literalText?: boolean;
 	body?: BodyKind;
@@ -68,16 +76,7 @@ export interface BodyDefinition {
 	heading?: boolean;
 	itemHeading?: boolean;
 	parts?: readonly string[];
-	settings?: Readonly<
-		Record<
-			string,
-			{
-				type?: string;
-				values?: readonly string[];
-				accepts?: (value: string | boolean) => boolean;
-			}
-		>
-	>;
+	settings?: Readonly<Record<string, SettingRule>>;
 	settingAliases?: Readonly<Record<string, string>>;
 	itemDefinition?: BodyDefinition;
 	validate?: (node: TreeNode, parent?: TreeNode) => readonly DefinitionIssue[];
@@ -91,6 +90,7 @@ export interface DefinitionIssue {
 export interface AnalysisOptions {
 	definition: (type: string) => BodyDefinition | undefined;
 	suggestType?: (type: string) => string | undefined;
+	isSettingName?: (name: string) => boolean;
 	glossaryDefinitions?: readonly {
 		term: string;
 		definition: string;

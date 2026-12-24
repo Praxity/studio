@@ -34,7 +34,7 @@ import {
 	resolveIdentity,
 	serializeIdentity,
 } from "@praxity/content-identity";
-import { parseFrontmatter } from "@praxity/grammar";
+import { type LessonReadError, parseFrontmatter } from "@praxity/grammar";
 import type {
 	InsertionPoint,
 	NodeRef,
@@ -1486,7 +1486,7 @@ export class IdentitySourceError extends Error {
 		readonly sameTitlePages = false,
 		readonly code: "bad_yaml" | "source_invalid" = "source_invalid",
 		readonly diagnostic?: string,
-		readonly intended?: string,
+		readonly args: LessonReadError["messageRef"]["args"] = {},
 	) {
 		super(`${file}:${line}`);
 	}
@@ -1530,9 +1530,7 @@ function lessonIdentitySourceError(
 				false,
 				"source_invalid",
 				error.messageRef.key.replace(/^grammar\.v4\./, ""),
-				typeof error.messageRef.args.intended === "string"
-					? error.messageRef.args.intended
-					: undefined,
+				error.messageRef.args,
 			)
 		: undefined;
 }

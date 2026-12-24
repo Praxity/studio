@@ -417,6 +417,10 @@ Its native link Tab traversal requires the Safari/macOS keyboard settings descri
 in the a11y skill. Headless WebKit's link-skipping focus model cannot establish that
 manual outcome; composite and native form-control keyboard checks still run.
 
+WebKit on Linux hyphenates only when the `hyphen-en-us` and `hyphen-fr` packages
+are installed. CI installs them for WebKit jobs; Safari uses dictionaries that
+come with the operating system.
+
 Published-output CI uses four-CPU runners, two workers per engine, and file-level
 scheduling by default. Submitted assessment review themes opt into parallel test
 scheduling, each with its own browser context. They submit all six assessment
