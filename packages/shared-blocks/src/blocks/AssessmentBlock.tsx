@@ -32,7 +32,6 @@ import {
 	blocksToText,
 	optionFeedbackHtml,
 	optionLabelHtml,
-	optionReport,
 	prepareAssessmentContent,
 	prepareAssessmentDescriptionHtml,
 	prepareAssessmentOptionHtml,
@@ -79,7 +78,6 @@ import { assessmentAttemptsLabel, assessmentPointsLabel } from "../i18n/assessme
 import { useLocale } from "../i18n/locale-context";
 import { getChoiceRecoveryStrings, interpolate } from "../i18n/strings";
 import { useStrings } from "../i18n/use-strings";
-import { getInlineField } from "../inline-markdown";
 import { isJournal, journalSavedDate, readJournalSavedAt } from "../journal";
 import {
 	readLearnerBlockSaveResult,
@@ -525,31 +523,6 @@ function ChoicePreview({
 	);
 }
 
-function preparedInline(owner: unknown, path: string | readonly (string | number)[]) {
-	return getInlineField({ _inline: (owner as { _inline?: unknown })._inline }, path) || undefined;
-}
-
-function QuestionText({
-	owner,
-	path,
-	text,
-}: {
-	owner: unknown;
-	path: string | readonly (string | number)[];
-	text: string;
-}) {
-	return preparedInline(owner, path) ? <InlineContent owner={owner} field={path} /> : text;
-}
-
-function questionPlainText(
-	owner: unknown,
-	path: string | readonly (string | number)[],
-	text: string,
-) {
-	const html = preparedInline(owner, path);
-	return html ? htmlToPlainText(html) : text;
-}
-
 function matchingOptions(
 	pairs: MatchingResponse["pairs"],
 	distractors: MatchingResponse["distractors"],
@@ -612,14 +585,6 @@ function MatchingPreview({
 		const ordered = shuffle ? shuffleArray(deduped) : deduped;
 		return ordered;
 	}, [shuffle, rawPairs.length, response.distractors?.length]);
-	const matchLabel = (value: string | null | undefined) =>
-		value == null
-			? undefined
-			: questionPlainText(
-					rawPairs.find((pair) => pair.correctMatch === value) ?? {},
-					"correctMatch",
-					value,
-				);
 	const placeholder =
 		typeof response.placeholder === "string" && response.placeholder.trim()
 			? response.placeholder
@@ -641,9 +606,7 @@ function MatchingPreview({
 								<InlineContent owner={pair} field="prompt" />
 							</Text>
 							<label htmlFor={selectId} className="praxity-sr-only">
-								{interpolate(s.matchFor, {
-									prompt: questionPlainText(pair, "prompt", pair.prompt),
-								})}
+								{interpolate(s.matchFor, { prompt: pair.prompt })}
 							</label>
 							<div
 								className="praxity-matching-answer"
@@ -651,17 +614,14 @@ function MatchingPreview({
 							>
 								<div className="praxity-matching-control">
 									<span className="praxity-matching-value" aria-hidden="true">
-										{matchLabel(selections[pair.id]) ?? placeholder}
+										{selections[pair.id] ?? placeholder}
 									</span>
 									<MantineThemeProvider
 										theme={{ components: { ComboboxOptions: { defaultProps: { id: optionsId } } } }}
 									>
 										<Select
 											id={selectId}
-											data={matchOptions.map((value) => ({
-												value,
-												label: matchLabel(value) ?? value,
-											}))}
+											data={matchOptions}
 											placeholder={placeholder}
 											aria-required={required || undefined}
 											disabled={checked}
@@ -854,9 +814,7 @@ function SequencePreview({
 								size={actionButtonSize}
 								onClick={(event) => moveItem(index, "up", event.currentTarget)}
 								disabled={disabled}
-								aria-label={interpolate(s.moveUp, {
-									label: questionPlainText(item, "label", item.label),
-								})}
+								aria-label={interpolate(s.moveUp, { label: item.label })}
 								style={{
 									color: "var(--praxity-color-accent-text, var(--praxity-color-accent, #228be6))",
 									"--ai-hover": "var(--praxity-color-background-alt, #f5f5f5)",
@@ -875,9 +833,7 @@ function SequencePreview({
 								size={actionButtonSize}
 								onClick={(event) => moveItem(index, "down", event.currentTarget)}
 								disabled={disabled}
-								aria-label={interpolate(s.moveDown, {
-									label: questionPlainText(item, "label", item.label),
-								})}
+								aria-label={interpolate(s.moveDown, { label: item.label })}
 								style={{
 									color: "var(--praxity-color-accent-text, var(--praxity-color-accent, #228be6))",
 									"--ai-hover": "var(--praxity-color-background-alt, #f5f5f5)",
@@ -1278,11 +1234,7 @@ function CategorizePreview({
 						{items.map((item) => (
 							<Table.Tr key={item.key} data-node-id={item.nodeId}>
 								<Table.Th scope="row" id={assessmentElementId(blockId, "cat", item.index)}>
-									<QuestionText
-										owner={item.category}
-										path={["items", item.itemIndex]}
-										text={item.text}
-									/>
+									{item.text}
 									{showMarks && (
 										<AssessmentRowResult
 											correct={assignments[item.key] === item.correctCategoryId}
@@ -1303,11 +1255,7 @@ function CategorizePreview({
 										>
 											<Radio
 												aria-label={interpolate(s.categoryChoiceFor, {
-													item: questionPlainText(
-														item.category,
-														["items", item.itemIndex],
-														item.text,
-													),
+													item: item.text,
 													category: category.name,
 												})}
 												value={category.id}
@@ -1616,7 +1564,7 @@ function MatrixPreview({
 					{statements.map((statement) => (
 						<Table.Tr key={statement.id} data-node-id={statement.id}>
 							<Table.Th scope="row">
-								<QuestionText owner={statement} path="text" text={statement.text} />
+								{statement.text}
 								{showMarks && matrixRowCorrect(statement, selections[statement.id]) !== null && (
 									<AssessmentRowResult
 										correct={matrixRowCorrect(statement, selections[statement.id]) === true}
@@ -1638,10 +1586,7 @@ function MatrixPreview({
 									>
 										{isMultiple ? (
 											<Checkbox
-												aria-label={controlLabel(
-													questionPlainText(statement, "text", statement.text),
-													point.label,
-												)}
+												aria-label={controlLabel(statement.text, point.label)}
 												disabled={disabled}
 												checked={selections[statement.id]?.includes(point.value) ?? false}
 												onChange={(event) => {
@@ -1657,10 +1602,7 @@ function MatrixPreview({
 											/>
 										) : (
 											<Radio
-												aria-label={controlLabel(
-													questionPlainText(statement, "text", statement.text),
-													point.label,
-												)}
+												aria-label={controlLabel(statement.text, point.label)}
 												disabled={disabled}
 												value={String(point.value)}
 												name={`${radioGroupScope}-${statement.id}`}
@@ -2058,7 +2000,10 @@ export function PreviewAssessmentBlock({
 	function choiceReport() {
 		if (response?.type !== "choice") return null;
 		return choiceInteractionReport(
-			response.options.map(optionReport),
+			response.options.map((option) => ({
+				id: option.id,
+				label: htmlToPlainText(optionLabelHtml(option as unknown as Record<string, unknown>)),
+			})),
 			response.selectionMode === "multiple"
 				? choiceSelectedIds
 				: new Set(selectedOption ? [selectedOption] : []),
@@ -2799,22 +2744,16 @@ export function PreviewAssessmentBlock({
 			case "matching":
 				return response.pairs
 					.filter((pair) => matchingSelections[pair.id] !== pair.correctMatch)
-					.map(
-						(pair) =>
-							`${preparedInline(pair, "prompt") ?? pair.prompt}: ${preparedInline(pair, "correctMatch") ?? pair.correctMatch}`,
-					);
+					.map((pair) => `${pair.prompt}: ${pair.correctMatch}`);
 			case "sequence":
 				return [...response.items]
 					.sort((a, b) => a.correctPosition - b.correctPosition)
-					.map((item) => preparedInline(item, "label") ?? item.label);
+					.map((item) => item.label);
 			case "fillBlank":
 				return response.blanks.map((blank) => blank.answer);
 			case "categorize":
 				return response.categories.flatMap((category) =>
-					category.items.map(
-						(item, index) =>
-							`${preparedInline(category, ["items", index]) ?? item}: ${category.name}`,
-					),
+					category.items.map((item) => `${item}: ${category.name}`),
 				);
 			default:
 				return [];

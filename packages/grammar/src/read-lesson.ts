@@ -1,4 +1,5 @@
 import { isInlineProjectionMetadataKey } from "@praxity/content-model/inline-fields";
+import { prepareInlineBlocks } from "@praxity/content-model/inline-preparation";
 import { intendedLanguageTag, languageTag } from "@praxity/content-model/language-tag";
 import type { HighlightContent, PraxityBlock } from "@praxity/content-model/types";
 import { validateContent as validateHighlightContent } from "learning-patterns/patterns/highlight/logic.js";
@@ -27,6 +28,7 @@ import { lineColumn, tokenizeLesson } from "./v4/lex/index.ts";
 import {
 	type CourseGlossary,
 	getDefinition,
+	glossaryTerm,
 	highlightContent,
 	readTreeFrontmatter,
 	retrievalSheetContent,
@@ -541,10 +543,11 @@ export function lessonDisplayBlocks(
 	const ids = new Map<TreeNode, Map<string | undefined, string>>();
 	for (const { id, node, role } of read.nodes.values())
 		ids.set(node, (ids.get(node) ?? new Map()).set(role, id));
-	return projectLesson(read.tree, read.frontmatter, {
+	const { blocks } = projectLesson(read.tree, read.frontmatter, {
 		ids: (node, role) => ids.get(node)?.get(role) ?? "",
 		glossary,
-	}).blocks;
+	});
+	return prepareInlineBlocks(blocks, (term) => glossary.get(glossaryTerm(term)));
 }
 
 export function lessonNodeAtLine(read: ReadLessonResult, line: number) {

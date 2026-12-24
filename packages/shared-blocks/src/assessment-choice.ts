@@ -45,7 +45,7 @@ export function choiceAnswerResult(response: ChoiceResponse, selected: readonly 
 }
 
 export function choiceInteractionReport(
-	options: readonly { id: string; label: string; identifierText?: string }[],
+	options: readonly { id: string; label: string }[],
 	selected: ReadonlySet<string>,
 	language: string,
 	responseLimit?: number,
@@ -63,7 +63,7 @@ export function choiceInteractionReport(
 			continue;
 		}
 		const slug =
-			(option.identifierText ?? option.label)
+			option.label
 				.normalize("NFD")
 				.replace(/\p{Diacritic}/gu, "")
 				.toLowerCase()

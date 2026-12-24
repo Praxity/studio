@@ -37,7 +37,7 @@ test.beforeAll(async () => {
 
 Check your [PPE]{} first.
 
-::: choice Which one keeps you safe?
+::: choice Which [PPE]{} keeps you safe?
 (x) Wear [PPE]{}
 ( ) Run
 :::
@@ -130,23 +130,20 @@ for (const format of formats)
 		await expect(term.locator(".inline-tooltip-fallback")).toHaveText(" (Protective gear)");
 	});
 
-test("live questions show the definition and keep plain control names", async ({ page }) => {
+test("live questions define the term in the stem and only name it in answers", async ({ page }) => {
 	await page.goto(`${base}/html/${slug}.html`);
-	await expect(page.getByRole("radio", { name: "Wear PPE (Protective gear)" })).toBeEnabled();
-	await opensDefinition(page.locator(".praxity-matching-prompt .inline-tooltip-trigger"));
+	await expect(page.getByRole("radio", { name: "Wear PPE", exact: true })).toBeEnabled();
+	await opensDefinition(page.locator(".inline-tooltip-trigger", { hasText: "PPE" }).nth(1));
 	await page.getByRole("combobox").first().click();
-	await page.getByRole("option", { name: "Stores PPE (Protective gear)" }).click();
-	await expect(page.locator(".praxity-matching-value").first()).toHaveText(
-		"Stores PPE (Protective gear)",
-	);
+	await page.getByRole("option", { name: "Stores PPE", exact: true }).click();
+	await expect(page.locator(".praxity-matching-value").first()).toHaveText("Stores PPE");
 	for (const [family, name] of [
 		["categorize", "Clean PPE"],
 		["matrix", "I check PPE"],
 	]) {
 		const table = page.locator(`.praxity-${family}-table`);
-		await expect(table).not.toContainText("<span");
 		await expect(table.getByRole("radio", { name: new RegExp(`${name}.*`) }).first()).toBeEnabled();
-		await opensDefinition(table.locator(".inline-tooltip-trigger"));
+		await expect(table).not.toContainText(/<span|\[PPE|Protective gear/);
 	}
 	const { violations } = await new AxeBuilder({ page })
 		.withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])

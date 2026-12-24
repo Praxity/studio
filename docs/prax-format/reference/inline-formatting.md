@@ -32,9 +32,7 @@ Glossary labels can contain emphasis, as in `[**PPE**]{Protective equipment}`. D
 
 Export, `praxity inspect` and the preview refuse a mention that no listed lesson defines (`undefined-glossary-term`) and a term with two different definitions (`conflicting-glossary-definitions`). The message gives the lesson, line and term.
 
-Where a control can't open a popover, such as answer options, match answers, tab and accordion labels, buttons and text around blanks, the definition follows the term in parentheses.
-
-A mention gets no definition when the text it sits in, such as a title, label, table cell or feedback, also contains an HTML tag or escaped brackets. Export and `praxity inspect` warn you, with the lesson, line and term (`glossary-mention-unfilled`).
+A mention shows its definition where the learner can open it: page text, headings, captions, table cells and question stems. In answer options, the other parts of an answer, labels, buttons, menus, page titles, text around blanks, feedback and transcripts, a mention shows only the term.
 
 Set design.glossaryPage to false to keep tooltips without publishing the aggregated glossary page.
 

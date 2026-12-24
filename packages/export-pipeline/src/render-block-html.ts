@@ -33,7 +33,7 @@ import { getSelfCheckCompletionStrings } from "@praxity/shared-blocks/i18n/self-
 import { getStrings, interpolate, type LearnerStrings } from "@praxity/shared-blocks/i18n/strings";
 import { isDecorativeImage, readAltText } from "@praxity/shared-blocks/image-a11y";
 import { getImageFloatSide, imageFloatRegions } from "@praxity/shared-blocks/image-float";
-import { inlineMarkdown } from "@praxity/shared-blocks/inline-markdown";
+import { getInlineField, inlineMarkdown } from "@praxity/shared-blocks/inline-markdown";
 import { isJournal } from "@praxity/shared-blocks/journal";
 import { mathBlockHtml, processMathBlocks } from "@praxity/shared-blocks/math";
 import { htmlToPlainText, splitHeadingContent } from "@praxity/shared-blocks/sanitize";
@@ -976,7 +976,7 @@ function renderCard(
 				type: "heading",
 				data: {
 					level: titleLevel,
-					content: `<p>${renderInlineField({ _inline: block.data._inline }, "title") || inlineMarkdown(title)}</p>`,
+					content: `<p>${getInlineField({ _inline: block.data._inline }, "title") || inlineMarkdown(title)}</p>`,
 				},
 			})
 		: "";
@@ -1614,14 +1614,14 @@ function renderAssessment(
 				response.type === "matrix"
 					? (Array.isArray(response.statements) ? response.statements : []).map((statement) => ({
 							id: statement.id,
-							label: questionHtml(statement, "text", statement.text),
+							label: statement.text,
 						}))
 					: categories.flatMap((category) =>
 							category.items.map((label, index) => ({
 								id:
 									(category as { itemIds?: string[] }).itemIds?.[index] ||
 									`${category.id}-item-${index}`,
-								label: questionHtml(category, ["items", index], label),
+								label,
 							})),
 						);
 			const inputType =
@@ -1649,7 +1649,7 @@ function renderAssessment(
 				})
 				.join("");
 			const controlTag = response.type === "categorize" ? "label" : "div";
-			controls = `<div class="praxity-${family}-table-wrap"><table class="praxity-${family}-table"${response.type === "matrix" ? ` style="--praxity-matrix-min-width:${14 + columns.length * 7.5}rem"` : ""}>${colgroup}<thead><tr><th scope="col"${response.type === "categorize" ? ' class="praxity-categorize-item-heading"' : ""}>${firstHeading}</th>${headings}</tr></thead><tbody>${rows.map((row, rowIndex) => `<tr data-node-id="${escapeHtml(row.id)}"><th scope="row">${row.label}</th>${columns.map((column, columnIndex) => `<td data-category="${escapeHtml(htmlToPlainText(sanitizeInline(column)))}"><${controlTag} class="praxity-assessment-table-control"><input type="${inputType}" name="${escapeHtml(block.id)}-row-${rowIndex}" value="${columnIndex}" aria-label="${escapeHtml(htmlToPlainText(row.label))}: ${escapeHtml(htmlToPlainText(sanitizeInline(column)))}"${description.describedBy} disabled /></${controlTag}></td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+			controls = `<div class="praxity-${family}-table-wrap"><table class="praxity-${family}-table"${response.type === "matrix" ? ` style="--praxity-matrix-min-width:${14 + columns.length * 7.5}rem"` : ""}>${colgroup}<thead><tr><th scope="col"${response.type === "categorize" ? ' class="praxity-categorize-item-heading"' : ""}>${firstHeading}</th>${headings}</tr></thead><tbody>${rows.map((row, rowIndex) => `<tr data-node-id="${escapeHtml(row.id)}"><th scope="row">${sanitizeInline(row.label)}</th>${columns.map((column, columnIndex) => `<td data-category="${escapeHtml(htmlToPlainText(sanitizeInline(column)))}"><${controlTag} class="praxity-assessment-table-control"><input type="${inputType}" name="${escapeHtml(block.id)}-row-${rowIndex}" value="${columnIndex}" aria-label="${escapeHtml(htmlToPlainText(sanitizeInline(row.label)))}: ${escapeHtml(htmlToPlainText(sanitizeInline(column)))}"${description.describedBy} disabled /></${controlTag}></td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 		} else if (response.type === "matching") {
 			const pairs = Array.isArray(response.pairs) ? response.pairs : [];
 			const choices = [
@@ -1658,13 +1658,13 @@ function renderAssessment(
 				.map((label) => {
 					const pair = pairs.find((pair) => pair.correctMatch === label);
 					const matchId = (pair as { matchId?: string } | undefined)?.matchId;
-					return `<option${matchId ? ` data-node-id="${escapeHtml(matchId)}"` : ""}>${escapeHtml(htmlToPlainText(questionHtml(pair, "correctMatch", label)))}</option>`;
+					return `<option${matchId ? ` data-node-id="${escapeHtml(matchId)}"` : ""}>${escapeHtml(htmlToPlainText(sanitizeInline(label)))}</option>`;
 				})
 				.join("");
 			controls = `<div class="praxity-matching-grid">${pairs
 				.map((pair, index) => {
 					const id = `${block.id}-match-${index}`;
-					return `<div class="praxity-matching-row" data-node-id="${escapeHtml(pair.id)}"><label class="praxity-matching-prompt" for="${escapeHtml(id)}">${questionHtml(pair, "prompt", pair.prompt)}</label><div class="praxity-matching-control"><span class="praxity-matching-value" aria-hidden="true">${escapeHtml(response.placeholder || strings.selectAMatch)}</span><div class="praxity-matching-select"><select id="${escapeHtml(id)}" class="praxity-assessment-select-input"${description.describedBy} disabled><option value="">${escapeHtml(response.placeholder || strings.selectAMatch)}</option>${choices}</select></div></div></div>`;
+					return `<div class="praxity-matching-row" data-node-id="${escapeHtml(pair.id)}"><label class="praxity-matching-prompt" for="${escapeHtml(id)}">${sanitizeInline(pair.prompt)}</label><div class="praxity-matching-control"><span class="praxity-matching-value" aria-hidden="true">${escapeHtml(response.placeholder || strings.selectAMatch)}</span><div class="praxity-matching-select"><select id="${escapeHtml(id)}" class="praxity-assessment-select-input"${description.describedBy} disabled><option value="">${escapeHtml(response.placeholder || strings.selectAMatch)}</option>${choices}</select></div></div></div>`;
 				})
 				.join("")}</div>`;
 		} else if (response.type === "sequence") {
@@ -1680,7 +1680,7 @@ function renderAssessment(
 						index < items.length - 1
 							? `<button type="button" aria-label="${escapeHtml(strings.moveDown).replace("{label}", label)}" disabled>↓</button>`
 							: '<span aria-hidden="true"></span>';
-					return `<li class="praxity-order-item" data-node-id="${escapeHtml(item.id)}"><span class="praxity-order-position" aria-hidden="true">${index + 1}</span><span class="praxity-order-label">${questionHtml(item, "label", item.label)}</span><div class="praxity-order-controls">${up}${down}</div></li>`;
+					return `<li class="praxity-order-item" data-node-id="${escapeHtml(item.id)}"><span class="praxity-order-position" aria-hidden="true">${index + 1}</span><span class="praxity-order-label">${sanitizeInline(item.label)}</span><div class="praxity-order-controls">${up}${down}</div></li>`;
 				})
 				.join("")}</ol>`;
 		}
@@ -1711,15 +1711,6 @@ function renderAssessment(
 			strings.assessmentNeedsScript || DEFAULT_RENDER_STRINGS.assessmentNeedsScript,
 		),
 	});
-}
-
-function questionHtml(
-	owner: unknown,
-	path: string | readonly (string | number)[],
-	source: unknown,
-): string {
-	const prepared = (owner as { _inline?: unknown } | undefined)?._inline;
-	return renderInlineField({ _inline: prepared }, path) || sanitizeInline(source);
 }
 
 function renderAssessmentGroup(
@@ -1839,7 +1830,7 @@ function renderRating(block: PraxityBlock, strings: RenderBlockHtmlStrings): str
 		typeof data.maxValue === "number" && Number.isFinite(data.maxValue) && data.maxValue > 0
 			? Math.floor(data.maxValue)
 			: 5;
-	const title = questionHtml(data, "label", data.label) || escapeHtml(strings.ratingLabel);
+	const title = sanitizeInline(data.label) || escapeHtml(strings.ratingLabel);
 	const required = data.required
 		? `<span class="praxity-required-indicator"><span aria-hidden="true" class="praxity-required-marker"></span><span class="praxity-sr-only">${escapeHtml(strings.required)}</span></span>`
 		: "";

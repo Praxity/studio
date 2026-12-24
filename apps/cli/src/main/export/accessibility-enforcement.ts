@@ -30,7 +30,7 @@ export interface AuthorWarning {
 }
 
 export function lessonAuthorWarnings(
-	lesson: Pick<ReadLessonResult, "frontmatter" | "tree" | "unfilledMentions">,
+	lesson: Pick<ReadLessonResult, "frontmatter" | "tree">,
 	file: string,
 	locale: string,
 	pdf = false,
@@ -61,16 +61,7 @@ export function lessonAuthorWarnings(
 				hint: t(`rules.${code}.description`),
 			};
 		});
-	const mentions = lesson.unfilledMentions.map(
-		({ term, line }): AuthorWarning => ({
-			code: "glossary-mention-unfilled",
-			severity: "warning",
-			file,
-			message: t("rules.glossary-mention-unfilled.title", { term, line: String(line) }),
-			hint: t("rules.glossary-mention-unfilled.description"),
-		}),
-	);
-	return [...titles, ...settings, ...mentions];
+	return [...titles, ...settings];
 }
 
 export function logicWarnings(

@@ -104,8 +104,7 @@ export function collectGlossaryTerms(
 			if (isLiteralTextBlockType(owner.type)) return;
 			const htmlFields = Array.isArray(owner._htmlFields) ? owner._htmlFields : [];
 			for (const [key, entry] of Object.entries(owner)) {
-				if (key === "_reportLabel" || isInlineProjectionMetadataKey(key, { keepDisplay: true }))
-					continue;
+				if (isInlineProjectionMetadataKey(key, { keepDisplay: true })) continue;
 				visit(
 					entry,
 					page,

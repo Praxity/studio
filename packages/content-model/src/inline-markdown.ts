@@ -4,6 +4,7 @@ import {
 	type InlineInteractivity,
 	type InlineNode,
 	type InlineSource,
+	type InlineTerm,
 	type InlineTree,
 	type InlineValue,
 	ownInlineTrivia,
@@ -13,7 +14,6 @@ import {
 export interface InlineMarkdownOptions {
 	interactive?: InlineInteractivity;
 	emphasisOnly?: boolean;
-	mentions?: boolean;
 }
 
 function closingBrace(text: string, open: number): number {
@@ -63,11 +63,7 @@ function closingItalic(text: string, start: number): number {
 	return -1;
 }
 
-function parse(
-	text: string,
-	{ emphasisOnly = false, mentions = false }: InlineMarkdownOptions,
-	offset = 0,
-): InlineNode[] {
+function parse(text: string, emphasisOnly = false, offset = 0): InlineNode[] {
 	const nodes: InlineNode[] = [];
 	let plainStart = 0;
 	let index = 0;
@@ -89,10 +85,15 @@ function parse(
 		index = node.end - offset;
 		plainStart = index;
 	};
-	const unresolved = (end: number) =>
-		append({ kind: "unresolved", ...span(index, end), status: "unresolved" });
+	const unresolved = (end: number, mention?: InlineTerm) =>
+		append({
+			kind: "unresolved",
+			...span(index, end),
+			status: "unresolved",
+			...(mention ? { mention } : {}),
+		});
 	const children = (start: number, end: number) =>
-		parse(text.slice(start, end), { emphasisOnly, mentions }, offset + start);
+		parse(text.slice(start, end), emphasisOnly, offset + start);
 
 	while (index < text.length) {
 		if (escapeLength(text, index)) {
@@ -193,7 +194,7 @@ function parse(
 				if (text[labelEnd + 1] === "{") {
 					const end = closingBrace(text, labelEnd + 1);
 					const definition = end === -1 ? "" : text.slice(labelEnd + 2, end);
-					if ((definition || (mentions && end !== -1)) && findUnescaped(definition, "{") === -1) {
+					if (definition && findUnescaped(definition, "{") === -1) {
 						append({
 							kind: "term",
 							...span(index, end + 1),
@@ -203,7 +204,17 @@ function parse(
 						continue;
 					}
 					const literalEnd = end === -1 ? text.length : end + 1;
-					unresolved(literalEnd);
+					unresolved(
+						literalEnd,
+						end === labelEnd + 2
+							? {
+									kind: "term",
+									...span(index, end + 1),
+									children: children(index + 1, labelEnd),
+									definition: value(end, end),
+								}
+							: undefined,
+					);
 					continue;
 				}
 			}
@@ -247,7 +258,7 @@ export function parseInlineMarkdown(text: string, options: InlineMarkdownOptions
 		source: text,
 		start: 0,
 		end: text.length,
-		children: parse(text, options),
+		children: parse(text, options.emphasisOnly),
 	});
 }
 

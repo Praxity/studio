@@ -8,10 +8,15 @@ import {
 	choiceContentSignature,
 	choiceInteractionReport,
 } from "@praxity/shared-blocks/assessment-choice";
-import { optionReport } from "@praxity/shared-blocks/assessment-content";
+import { optionLabelHtml } from "@praxity/shared-blocks/assessment-content";
 import { categorizeItems } from "@praxity/shared-blocks/assessment-saved-state";
 import { preparePageFootnotes } from "@praxity/shared-blocks/page-footnotes";
-import type { AssessmentBlockData, PraxityBlock } from "@praxity/shared-blocks/types";
+import { htmlToPlainText } from "@praxity/shared-blocks/sanitize";
+import type {
+	AssessmentBlockData,
+	ChoiceResponse,
+	PraxityBlock,
+} from "@praxity/shared-blocks/types";
 import { JSDOM } from "jsdom";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { persistFixtureIdentity } from "../../test-utils/identity-fixture";
@@ -40,7 +45,7 @@ feedback: Yes, [PPE]{} fits.
 :::
 
 ::: match Match them
-- [PPE]{} -> Uses [PPE]{}
+- Hold [PPE]{} -> Uses [PPE]{}
 - Tools -> Uses hands
 :::
 
@@ -66,6 +71,14 @@ Wear [PPE]{} in the {lab}.
 2. Good
 :::
 `;
+const slider = `
+::: comparison {layout=slider}
+:: Before [PPE]{}
+![Photo [PPE]{}](https://example.com/a.png)
+:: After
+![Photo](https://example.com/b.png)
+:::
+`;
 const mentioningLesson = `# Practice [PPE]{}
 
 Body [PPE]{} and code \`[PPE]{}\`.
@@ -82,6 +95,13 @@ Text.
 
 ::: accordion
 :: Panel [PPE]{}
+Text.
+:::
+
+::: columns
+:: Column [PPE]{}
+Text.
+:: Other
 Text.
 :::
 
@@ -138,45 +158,61 @@ async function pageDocument(index: number) {
 }
 
 const definition = " (Protective gear)";
-const shown = [
+const definedText = [
 	"Practice PPE",
 	"Body PPE",
 	"List PPE",
 	"Head PPE",
 	"Cell PPE",
 	"Note PPE",
-	"Panel PPE",
 	"Deck PPE",
 	"Card PPE",
+	"Column PPE",
 	"Caption PPE",
 	"Said PPE",
 	"Tasks PPE",
+	"Which PPE",
+	"Pick your PPE",
+	"Rate your PPE",
+];
+const labels = [
+	"Panel PPE",
 	"Task PPE",
 	"Go PPE",
 	"Speaker PPE",
-	"Which PPE",
-	"Pick your PPE",
 	"Use PPE",
 	"Bold PPE",
 	"Wear PPE",
+	"Hold PPE",
 	"Uses PPE",
 	"Safe PPE",
 	"Item PPE",
 	"Low PPE",
 	"Row PPE",
-	"Rate your PPE",
 	"Poor PPE",
+	"Before PPE",
 ];
 
-it("shows a definition from another lesson in text, blocks and questions", async () => {
-	await course({ "practice.prax": mentioningLesson, "rules.prax": definingLesson });
-	const text = (await pageDocument(0)).body.textContent ?? "";
-	expect(shown.filter((entry) => !text.includes(entry + definition))).toEqual([]);
+it("defines a term from another lesson in page text and shows only the term in labels", async () => {
+	await course({ "practice.prax": mentioningLesson + slider, "rules.prax": definingLesson });
+	const { body } = await pageDocument(0);
+	const text = body.textContent ?? "";
+	expect(definedText.filter((entry) => !text.includes(entry + definition))).toEqual([]);
+	expect(labels.filter((entry) => !text.includes(entry))).toEqual([]);
+	expect(labels.filter((entry) => text.includes(entry + definition))).toEqual([]);
+	expect(body.innerHTML).toContain('alt="Photo PPE"');
+	const { pages } = await createCourseContext(await input());
+	expect(pages[0]).toMatchObject({ title: "Practice PPE", slug: "practice-ppe" });
 	expect(text.split("[PPE]{}")).toHaveLength(2);
 	expect(text).toContain("code [PPE]{}");
+	expect(
+		body.querySelectorAll(
+			'[aria-label*="]{"], [alt*="]{"], [title*="]{"], [aria-label*="Protective"]',
+		),
+	).toHaveLength(0);
 });
 
-it("prints a definition from another lesson, in text and questions", async () => {
+it("prints the definition in page text and only the term in labels", async () => {
 	await course({ "practice.prax": mentioningLesson, "rules.prax": definingLesson });
 	const { preparedLessons, locale } = await input({ preparePdf: true, loadAssets: false });
 	const { typstSource } = buildCoursePdfSource({
@@ -187,11 +223,21 @@ it("prints a definition from another lesson, in text and questions", async () =>
 	const plain = typstSource
 		.replaceAll(/#(?:text|strong|emph)\[|\\/g, "")
 		.replaceAll(/#"([^"]*)"/g, "$1");
-	for (const entry of ["Body PPE", "Cell PPE", "Use PPE", "Uses PPE", "Item PPE", "Row PPE"])
-		expect(plain).toContain(entry);
-	expect(typstSource.match(/Protective gear/g)?.length).toBeGreaterThan(20);
+	const following = (entry: string) =>
+		[...plain.matchAll(new RegExp(`${entry}(.{0,30})`, "gs"))].map(([, after]) => after);
+	for (const entry of ["Body PPE", "Cell PPE", "Note PPE", "Which PPE", "Rate your PPE"])
+		expect(following(entry).join()).toContain("Protective gear");
+	for (const entry of ["Use PPE", "Uses PPE", "Item PPE", "Row PPE", "Panel PPE", "Safe PPE"]) {
+		expect(following(entry)).not.toEqual([]);
+		expect(following(entry).join()).not.toContain("Protective gear");
+	}
+	expect(plain.split("[PPE]{}")).toHaveLength(2);
 });
 
+const optionReport = (option: ChoiceResponse["options"][number]) => ({
+	id: option.id,
+	label: htmlToPlainText(optionLabelHtml(option as unknown as Record<string, unknown>)),
+});
 function assessments(blocks: PraxityBlock[]) {
 	return blocks
 		.filter((block) => block.type === "assessment")
@@ -372,25 +418,19 @@ it("refuses two definitions in one lesson, naming the line and term", async () =
 	expect(result.stderr).toContain(message);
 });
 
-it.each([
-	["en", "The mention of “PPE” on line 4 shows no definition"],
-	["fr", "La mention de « PPE » à la ligne 4 n’affiche aucune définition"],
-])("warns in %s when a mention can't show its definition", async (locale, message) => {
-	await course(
-		{
-			"practice.prax":
-				"# Practice\n\n::: choice Which one?\n(x) Use `<em>` for [PPE]{}\n( ) Use [PPE]{}\n:::\n",
-			"rules.prax": definingLesson,
-		},
-		locale,
-	);
-	const warning = { code: "glossary-mention-unfilled", file: "practice.prax", message };
-	for (const scope of ["course", "lesson"] as const)
-		expect((await input({ scope })).authorWarnings).toContainEqual(
-			expect.objectContaining(warning),
-		);
-	const { stdout } = await runPraxityCli(["inspect", root, "--lang", locale], runtime);
-	expect(JSON.parse(stdout).warnings).toContainEqual(expect.objectContaining(warning));
+it("resolves a mention beside an HTML tag, in page text and in an option", async () => {
+	const lesson = (term: string) =>
+		`# Practice\n\n| Use <em>only</em> ${term} | x |\n| --- | --- |\n| a | b |\n\n::: choice Which one?\n(x) Use <em>all</em> ${term}\n( ) None\n:::\n`;
+	await course({ "practice.prax": lesson("[PPE]{}"), "rules.prax": definingLesson });
+	const { body } = await pageDocument(0);
+	expect(body.querySelector("th")?.textContent).toBe(`Use only PPE${definition}`);
+	expect(body.textContent).toContain("Use all PPE");
+	expect(body.textContent).not.toContain(`Use all PPE${definition}`);
+	const context = await createCourseContext(await input());
+	const [choice] = assessments(context.normalizedCourse.content.flatMap((page) => page.blocks));
+	if (choice.response.type !== "choice") throw new Error("Expected a choice");
+	for (const [index, option] of choice.response.options.entries()) option.id = `option-${index}`;
+	expect(choiceContentSignature(choice, false)).toBe("s96:IOhYSOfrBySvwvJE");
 });
 
 it("shows special characters in match and order questions as written", async () => {

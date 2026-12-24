@@ -199,7 +199,7 @@ describe("G6 rendering and recovery", () => {
 			'<span class="inline-tooltip-trigger" data-tooltip-content="gear"><strong>PPE</strong></span> <span class="inline-tooltip-trigger" data-tooltip-content="gear">PPE</span>',
 		);
 		expect(renderInlineTree(tree, { interactive: false, resolveTerm: () => "gear" })).toBe(
-			"<strong>PPE</strong> (gear) PPE (gear)",
+			"<strong>PPE</strong> (gear) PPE",
 		);
 		expect(renderInlineTree(tokenizeInline("[**PPE**]{}"))).toBe("<strong>PPE</strong>");
 	});

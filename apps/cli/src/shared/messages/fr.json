@@ -88,10 +88,6 @@
 				"title": "Le réglage « {setting} » du bloc {block} ne change rien dans le cours publié (lignes : {lines})",
 				"description": "Supprimez ce réglage."
 			},
-			"glossary-mention-unfilled": {
-				"title": "La mention de « {term} » à la ligne {line} n’affiche aucune définition",
-				"description": "Studio ne peut pas ajouter la définition quand le même texte contient aussi une balise HTML, comme strong ou em, ou des crochets échappés. Retirez la balise ou les crochets échappés."
-			},
 			"block-setting-pdf-only": {
 				"title": "Le réglage « {setting} » du bloc {block} ne change que l’exportation en PDF (lignes : {lines})",
 				"description": "Supprimez ce réglage si vous n’exportez pas ce cours en PDF."

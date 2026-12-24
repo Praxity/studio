@@ -1,6 +1,6 @@
 import { nestedBlockHtml } from "@praxity/content-model";
 import { inlineField } from "@praxity/content-model/inline-fields";
-import { inlineTextTree } from "@praxity/content-model/inline-preparation";
+import { inlineTextTree, isInlineHtml } from "@praxity/content-model/inline-preparation";
 import {
 	type InlineTree,
 	inlineMaterial,
@@ -148,17 +148,6 @@ export function optionLabelHtml(option: Record<string, unknown>): string {
 		: inlineMarkdown(text, { interactive: false });
 }
 
-export function optionReport(option: ChoiceResponse["options"][number]) {
-	const owner = option as unknown as Record<string, unknown>;
-	const label = htmlToPlainText(optionLabelHtml(owner));
-	const reportLabel = owner._reportLabel;
-	return {
-		id: option.id,
-		label,
-		identifierText: typeof reportLabel === "string" ? htmlToPlainText(reportLabel) : label,
-	};
-}
-
 export function prepareAssessmentOptionHtml(option: Record<string, unknown>): string {
 	return sanitizeHtml(optionLabelHtml(option), { interactive: false });
 }
@@ -237,10 +226,12 @@ export function assessmentMaterialOption(option: Record<string, unknown>): Choic
 	const { field, text } = optionLabelSource(option);
 	const trees = field && fieldTrees(option, field, optionLabelHtml(option), false);
 	if (trees) return combineMaterial([treeMaterial(trees)]);
-	if (field && typeof (option._inline as Record<string, unknown> | undefined)?.[field] === "string")
+	if (
+		!isInlineHtml(text) &&
+		field &&
+		typeof (option._inline as Record<string, unknown> | undefined)?.[field] === "string"
+	)
 		return combineMaterial([htmlMaterial(prepareAssessmentOptionHtml(option))]);
 	const tree = inlineTextTree(text);
-	return tree
-		? combineMaterial([treeMaterial([tree])])
-		: combineMaterial([htmlMaterial(optionLabelHtml(option))]);
+	return tree ? combineMaterial([treeMaterial([tree])]) : combineMaterial([htmlMaterial(text)]);
 }

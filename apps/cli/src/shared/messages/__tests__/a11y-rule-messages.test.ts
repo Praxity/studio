@@ -34,7 +34,6 @@ describe("messages looked up by code", () => {
 		"ignored-lesson-layout-setting",
 		"block-setting-without-effect",
 		"block-setting-pdf-only",
-		"glossary-mention-unfilled",
 	];
 
 	it.each([

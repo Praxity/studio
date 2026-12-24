@@ -63,7 +63,7 @@ Authored values, rendered HTML, answer keys and durable identities have differen
 - `getInlineField`: Display HTML only. Never use this result as an answer value or accessible name.
 - `prepareInlineBlocks`: Prepare display fields before collectors and runtime planning inspect them. Raw labels and answer values stay intact; render-only HTML lives beside them. Existing content/stem child blocks already hold HTML from the grammar parser.
 - `prepareInlineBlocks.visit`: Matching/categorization values also serve as answer keys. Keep them raw.
-- `_inline` for glossary mentions: Match answers, categorize items and option labels keep the text they had before the mention was resolved, because saved answers, answer signatures and LMS response names are built from it. The definition goes only in the `_inline` display copy. `_reportLabel` holds the option label that names the answer in LMS reports. `preparePageFootnotes` gives the kept text the same footnote numbers as its display copy, because those numbers are part of saved match and categorize answers. A display copy is the output of the renderer the field already used, with only the definition added: without the definitions, it is the same text as before. When that renderer passes HTML through untouched, the mention gets no definition and the author gets the notice `glossary-mention-unfilled`.
+- `prepareInlineBlocks.resolveTerm`: Fills glossary mentions in the fields that are rendered later. A definition never goes into lesson text, because a later parser would read its brackets, stars or tags as markup. It only enters the finished HTML, as a tooltip. Saved answers, answer signatures and LMS response names come from the lesson text, so they don't change when a mention gains its definition.
 
 ### `packages/content-model/src/inline-tree.ts`
 
@@ -76,7 +76,8 @@ Authored values, rendered HTML, answer keys and durable identities have differen
 - `ownInlineTrivia.sequence.flatten`: Nested annotations keep local trivia; the parent stays one ancillary boundary.
 - `ownInlineTrivia.sequence.retained`: Between material siblings the last existing gap remains a word separator.
 - `inlineParagraph`: Mark the generated paragraph while its source constructs are still available.
-- `InlineTreeRenderOptions.resolveTerm`: `toBlocks` supplies course definitions from `readCourseGlossary`; this renderer never builds a glossary.
+- `InlineTreeRenderOptions.resolveTerm`: `lessonDisplayBlocks` supplies course definitions from `readCourseGlossary`; this renderer never builds a glossary. It asks for a definition only where the popover can open (`interactive: true`). Everywhere else a mention is only its term: a definition would make an option or label long, become part of its accessible name and could give the answer away.
+- `InlineNode.mention`: `[term]{}` stays unresolved here, so answer signatures keep counting the braces they always counted.
 - `renderInlineTree`: Render parsed semantics without scanning source. Sanitize at the existing HTML sink.
 
 ### `packages/content-model/src/narration-display.ts`
