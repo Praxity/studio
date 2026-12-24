@@ -326,8 +326,23 @@ async function textBreaks(page: Page) {
 				const unbroken = document.createRange();
 				unbroken.selectNodeContents(measure);
 				const width = unbroken.getBoundingClientRect().width;
-				const split = new Set(lines.map((r) => Math.round(r.top))).size > 1;
-				if (split && (width <= contentWidth || button))
+				const isSplit = () =>
+					new Set(
+						[...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)),
+					).size > 1;
+				const split = isSplit();
+				let hyphenated = false;
+				if (
+					split &&
+					match[0].length >= 10 &&
+					css.hyphens === "auto" &&
+					element.closest(".praxity-choice-label,.praxity-checklist-label")
+				) {
+					element.style.hyphens = "manual";
+					hyphenated = !isSplit();
+					element.style.hyphens = "";
+				}
+				if (split && !hyphenated && (width <= contentWidth || button))
 					brokenWords.push(
 						`${element.id || element.className || element.tagName} in ${element.closest("[data-block-id]")?.getAttribute("data-block-id") ?? "shell"}: ${match[0]} (${width.toFixed(2)}/${contentWidth.toFixed(2)}px; ${css.fontSize} ${css.fontFamily}; lines=${JSON.stringify(lines.map((rect) => ({ top: rect.top, width: rect.width })))})`,
 					);

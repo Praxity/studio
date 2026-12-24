@@ -553,16 +553,27 @@ function artifactMediaType(filePath: string): string {
 function assertRevisionRelativeReferences(filePath: string, content: Buffer): void {
 	if (!filePath.endsWith(".html") && !filePath.endsWith(".css")) return;
 	const text = content.toString("utf8");
-	const rootRelativeReference = text.match(
-		filePath.endsWith(".html")
-			? /\b(?:action|href|poster|src|srcset)\s*=\s*["']\//iu
-			: /\burl\(\s*["']?\//iu,
-	);
+	const rootRelativeReference = filePath.endsWith(".html")
+		? rootRelativeAttribute(text)
+		: text.match(/\burl\(\s*["']?\//iu)?.[0];
 	if (rootRelativeReference) {
 		throw new Error(
-			`Course artifact reference must be revision-relative or an absolute HTTPS URL: ${filePath} (${rootRelativeReference[0]})`,
+			`Course artifact reference must be revision-relative or an absolute HTTPS URL: ${filePath} (${rootRelativeReference})`,
 		);
 	}
+}
+
+const COMMENT_OR_RAW_TEXT =
+	/<!--[\s\S]*?-->|(<(script|style)\b(?:"[^"]*"|'[^']*'|[^"'>])*>)[\s\S]*?<\/\2\s*>/giu;
+const START_TAG = /<[a-z](?:"[^"]*"|'[^']*'|[^"'>])*>/giu;
+const ATTRIBUTE = /([^\s"'<>/=]+)\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+)/gu;
+
+function rootRelativeAttribute(html: string): string | undefined {
+	for (const [tag] of html.replace(COMMENT_OR_RAW_TEXT, "$1").matchAll(START_TAG))
+		for (const [attribute, name, value] of tag.matchAll(ATTRIBUTE))
+			if (/^(?:action|href|poster|src|srcset)$/iu.test(name) && /^["']?\s*\//u.test(value))
+				return attribute;
+	return undefined;
 }
 
 async function createCourseArtifactManifest(

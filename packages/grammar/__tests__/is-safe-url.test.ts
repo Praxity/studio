@@ -113,6 +113,65 @@ describe("URLs in lesson source", () => {
 		expect(JSON.stringify(diagnostic.message.args)).not.toMatch(/alert|AAAA|svg/);
 	});
 
+	const choice = (option: string) => `::: choice Question?\n(x) ${option}\n( ) No\n:::`;
+	const selfCheck = (model: string) =>
+		`::: self-check Task\nmodel: ${model}\n:: Point\nmissed: Add it.\n:::`;
+
+	it.each([
+		["Read [it](/other/page).", 3, 6],
+		["**[Go](//example.org/page)**", 3, 3],
+		["[Go](/Assets/guide.pdf)", 3, 1],
+		["Text ![Plan](/other/plan.png)", 3, 7],
+		["Text @source{[Report](/report)}", 3, 14],
+		["| A | B |\n| --- | --- |\n| x | [Go](/page) |", 5, 7],
+		[choice("[Go](/page)"), 4, 5],
+		["![Plan](/other/plan.png)", 3, 1],
+		["::: video /other/a.mp4\ntranscript: Words\n:::", 3, 1],
+		["::: audio /other/a.mp3\ntranscript: Words\n:::", 3, 1],
+		["::: button [Go](/page)\n:::", 3, 1],
+		["::: bookmark [Go](/page)\n:::", 3, 1],
+	])("refuses the address that starts with a slash in %j", (source, line, column) => {
+		expect(read(source)).toEqual([
+			expect.objectContaining({ code: "root-relative-address", severity: "error", line, column }),
+		]);
+	});
+
+	it.each([
+		["Read [it](/assets/my guide.pdf).", 3, 6],
+		["**[Go](my page)**", 3, 3],
+		['[Go](https://example.org "Title")', 3, 1],
+		["[Go]( https://example.org )", 3, 1],
+		[choice("[Go](my page)"), 4, 5],
+		[selfCheck("[Go](my page)"), 4, 8],
+		["::: button [Go](my page)\n:::", 3, 1],
+	])("refuses the space in the address of %j", (source, line, column) => {
+		const found = read(source);
+		expect(found).toEqual([
+			expect.objectContaining({ code: "link-address-space", severity: "error", line, column }),
+		]);
+		expect(JSON.stringify(found[0].message)).not.toContain("my page");
+	});
+
+	it("doesn't report a space when the link has no closing parenthesis", () => {
+		expect(codes("- See [a](https://example.org/a and [b](https://example.org/b)")).toEqual([]);
+	});
+
+	it.each([
+		"[Go](/assets/my%20guide.pdf) and [on](page) and [up](#top)",
+		"![Plan](/assets/my plan.png)",
+		"::: video //example.org/a.mp4\ntranscript: Words\n:::",
+		"::: button [Go](//example.org/page)\n:::",
+		"Text `[Go](/page)` and `[Go](my page)`",
+		"```md\n[Go](/page)\n[Go](my page)\n```",
+		"\\[Go](my page)",
+		"Text @source{/r/ethics on Reddit}",
+		"Text @source{Privacy Act [Canada](s. 4)}",
+		"A [term]{see [Go](/page)}",
+		selfCheck("[Go](/page)"),
+	])("accepts the addresses and code in %j", (source) => {
+		expect(codes(source)).toEqual([]);
+	});
+
 	it("explains a refused SVG data: image in English and French", () => {
 		expect(lessonErrorMessage("svg-data-url", "en")).toBe(
 			"SVG can’t be embedded as a data: URL because it can carry scripts. Use an image file in the project’s assets folder, or a PNG or JPEG data: URL.",
