@@ -7,7 +7,7 @@ import { COURSE_MANIFEST_FILENAME, type CourseManifestData } from "./course-mani
 import type { AuthorWarning } from "./export/accessibility-enforcement";
 import { isNestedProjectDirectory } from "./project-file-transactions";
 
-type ListedLessons = Pick<CourseManifestData, "missingLessons" | "orderedLessons">;
+export type ListedLessons = Pick<CourseManifestData, "missingLessons" | "orderedLessons">;
 
 export class MissingLessonError extends Error {}
 

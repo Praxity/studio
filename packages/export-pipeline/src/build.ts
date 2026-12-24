@@ -58,7 +58,11 @@ import { optimizeResolvedImages } from "./optimize-resolved-images.ts";
 import { hasAnswerKeys } from "./patterns/choice/answer-key.ts";
 import type { MissingAsset } from "./preview/asset-references.ts";
 import { preparePageCompiler } from "./preview/compile-page.ts";
-import { createCourseContext, isDesktopExportInput } from "./preview/course-context.ts";
+import {
+	type CourseContext,
+	createCourseContext,
+	isDesktopExportInput,
+} from "./preview/course-context.ts";
 import { preparePublishedImages } from "./published-images.ts";
 import { deployReviewOnly } from "./review-only.ts";
 import { authoredImageSources } from "./reviewer-notes.ts";
@@ -664,6 +668,18 @@ export async function preparePublicationContext(course: CourseExportInput | Desk
 	}
 	preparePageCompiler(context);
 	return context;
+}
+
+function passMarkHasQuestion({ normalizedCourse, pages }: CourseContext) {
+	return (
+		normalizedCourse.passingScore === undefined ||
+		collectRequiredAssessmentIds(pages, "passingScore").length > 0
+	);
+}
+
+export async function assertCoursePublication(course: CourseExportInput | DesktopExportInput) {
+	if (!passMarkHasQuestion(await preparePublicationContext(course)))
+		throw new PassMarkQuestionError();
 }
 
 async function compileCourseArtifact(
@@ -1274,9 +1290,7 @@ async function compileCourseArtifact(
 			},
 			content: { pages: runtimeAssets.publishedPages, choiceFacts: runtimeAssets.choiceFacts },
 			missingAssets: context.missingAssets,
-			passMarkHasQuestion:
-				normalizedCourse.passingScore === undefined ||
-				collectRequiredAssessmentIds(context.pages, "passingScore").length > 0,
+			passMarkHasQuestion: passMarkHasQuestion(context),
 			pageCount,
 			options: { ...options },
 			manifest: await createCourseArtifactManifest(
@@ -1820,7 +1834,7 @@ function contentDocumentCount(artifact: CompiledCourseArtifact): number {
 		: artifact.pageCount;
 }
 
-export type { MissingAsset } from "./preview/asset-references.ts";
+export { type MissingAsset, MissingAssetError } from "./preview/asset-references.ts";
 export type { CompiledPage, Fragment } from "./preview/compile-page.ts";
 export {
 	compileDocument,
