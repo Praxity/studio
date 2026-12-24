@@ -1,3 +1,4 @@
+import { assessmentStatePolicy } from "@praxity/content-model";
 import { normalizeHeadingLevel } from "../heading-styles";
 import type { PraxityBlock } from "../types";
 import {
@@ -88,32 +89,56 @@ export function resolveBlockTargetIds(blocks: readonly VisibilityBlock[], ref: s
 	return ids;
 }
 
-const unanswered: Record<string, unknown> = {
+const unanswered = {
 	isAttempted: false,
 	isCompleted: false,
 	isCorrect: false,
 	passed: false,
 	score: 0,
 	result: "",
-	selectedOption: "",
 };
-const completed: Record<string, unknown> = {
-	isAttempted: true,
-	isCompleted: true,
-	allChecked: true,
-	isSigned: true,
-	signed: true,
-};
+
+function finishedStates(block: VisibilityBlock | undefined): Record<string, unknown>[] {
+	const done = { isAttempted: true, isCompleted: true };
+	const data = block?.data ?? {};
+	switch (block?.type) {
+		case "selfCheck":
+			return [done];
+		case "signature":
+			return [{ ...done, isSigned: true, signed: true }];
+		case "checklist":
+			return [{ ...done, allChecked: true, completedCount: (data.items as unknown[]).length }];
+		case "card": {
+			const backs = (data.items as { back?: unknown[] }[]).filter(({ back }) => back?.length);
+			return [{ ...done, flippedPercentage: 100, flippedCount: backs.length }];
+		}
+		case "rating":
+			return Array.from({ length: Number(data.maxValue) }, (_, index) => ({
+				...done,
+				value: index + 1,
+				ratingScore: index + 1,
+			}));
+		case "assessment": {
+			const right = { ...done, isCorrect: true, passed: true, score: 100, result: "correct" };
+			const wrong = { ...unanswered, ...done, result: "incorrect" };
+			return assessmentStatePolicy(data, true).maxAttempts === Infinity ? [right] : [right, wrong];
+		}
+		default:
+			return [{}];
+	}
+}
 
 export function findRuleHidingQuestions(
 	blocks: readonly ScopedLogicBlock[],
 	questionIds: readonly string[],
 ): string | undefined {
 	const keepsResult = ({ source, field = "", comparison, value }: LogicRule) => {
-		if (!source.startsWith("block:")) return false;
-		const own = questionIds.includes(resolveBlockRef(blocks, source.slice(6)));
-		const fields = own ? unanswered : completed;
-		return field in fields && !compareValues(fields[field], comparison, value);
+		if (!source.startsWith("block:")) return true;
+		const id = resolveBlockRef(blocks, source.slice(6));
+		const states: Record<string, unknown>[] = questionIds.includes(id)
+			? [unanswered]
+			: finishedStates(blocks.find((block) => block.id === id));
+		return !states.some((state) => compareValues(state[field], comparison, value));
 	};
 	const hiddenBy = new Map<string, Set<string>>();
 	for (const block of blocks) {

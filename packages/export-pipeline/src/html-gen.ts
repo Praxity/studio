@@ -39,7 +39,10 @@ import {
 	prepareInlineBlocks,
 	renderInlineIcons,
 } from "@praxity/shared-blocks/inline-markdown";
-import { flattenLogicBlocks } from "@praxity/shared-blocks/logic/flatten-blocks";
+import {
+	flattenLogicBlocks,
+	type LogicBlockLike,
+} from "@praxity/shared-blocks/logic/flatten-blocks";
 import {
 	findRuleHidingQuestions,
 	initiallyHiddenBlockIds,
@@ -903,6 +906,36 @@ function assertPracticePublication(pages: readonly PraxityPage[], locale = "en")
 	assertPracticeLogic(pages, locale);
 }
 
+function autoScored(block: LogicBlockLike): boolean {
+	if (block.type !== "assessment") return false;
+	const data = block.data;
+	if ((data.gradingMode ?? (data.graded ? "exact" : "none")) === "none") return false;
+	const assessmentType = data.assessmentType ?? "choice";
+	if (assessmentType === "choice") {
+		const response = data.response as { options?: { isCorrect?: boolean }[] } | undefined;
+		return (
+			Array.isArray(response?.options) &&
+			response.options.some((option) => option?.isCorrect === true)
+		);
+	}
+	if (assessmentType !== "fillBlank") {
+		return ["hotspot", "matching", "sequence", "categorize"].includes(String(assessmentType));
+	}
+	const response = data.response as
+		| { blanks?: { answer?: string; alternatives?: string[] }[] }
+		| undefined;
+	return (
+		Array.isArray(response?.blanks) &&
+		response.blanks.some(
+			(blank) =>
+				blank &&
+				[blank.answer, ...(Array.isArray(blank.alternatives) ? blank.alternatives : [])].some(
+					(answer) => typeof answer === "string" && answer.trim().length > 0,
+				),
+		) === true
+	);
+}
+
 export function collectRequiredAssessmentIds(
 	pages: readonly PraxityPage[],
 	purpose: "knowledgeChecks" | "passingScore" = "knowledgeChecks",
@@ -919,35 +952,6 @@ export function collectRequiredAssessmentIds(
 			if (!hiddenIds.has(block.id)) continue;
 			for (const child of flattenLogicBlocks([block])) hiddenIds.add(child.id);
 		}
-		const autoScored = (block: (typeof blocks)[number]) => {
-			if (block.type !== "assessment") return false;
-			const data = block.data;
-			if ((data.gradingMode ?? (data.graded ? "exact" : "none")) === "none") return false;
-			const assessmentType = data.assessmentType ?? "choice";
-			if (assessmentType === "choice") {
-				const response = data.response as { options?: { isCorrect?: boolean }[] } | undefined;
-				return (
-					Array.isArray(response?.options) &&
-					response.options.some((option) => option?.isCorrect === true)
-				);
-			}
-			if (assessmentType !== "fillBlank") {
-				return ["hotspot", "matching", "sequence", "categorize"].includes(String(assessmentType));
-			}
-			const response = data.response as
-				| { blanks?: { answer?: string; alternatives?: string[] }[] }
-				| undefined;
-			return (
-				Array.isArray(response?.blanks) &&
-				response.blanks.some(
-					(blank) =>
-						blank &&
-						[blank.answer, ...(Array.isArray(blank.alternatives) ? blank.alternatives : [])].some(
-							(answer) => typeof answer === "string" && answer.trim().length > 0,
-						),
-				) === true
-			);
-		};
 		const requiredChecks = new Set(
 			blocks
 				.filter((block) => block.data.required !== false && autoScored(block))
@@ -965,7 +969,6 @@ export function collectRequiredAssessmentIds(
 				throw new Error(`Required knowledge check "${block.id}" is ${reason}. ${repair}`);
 			}
 		}
-		const scoredMembers = new Map<string, string[]>();
 		for (const group of blocks) {
 			if (group.type !== "assessmentGroup" || !Array.isArray(group.data.memberBlockIds)) continue;
 			const members = group.data.memberBlockIds as string[];
@@ -981,29 +984,43 @@ export function collectRequiredAssessmentIds(
 				);
 			}
 			for (const id of members) requiredChecks.delete(id);
-			if (required) {
-				requiredChecks.add(group.id);
-				scoredMembers.set(
-					group.id,
-					members.filter((id) => blocks.some((block) => block.id === id && autoScored(block))),
-				);
-			}
+			if (required) requiredChecks.add(group.id);
 		}
 		for (const id of requiredChecks) {
 			if (hiddenIds.has(id)) {
 				throw new Error(`Required knowledge check "${id}" is hidden or conditional. ${repair}`);
 			}
-			const ruleId =
-				purpose === "passingScore" &&
-				findRuleHidingQuestions(blocks, scoredMembers.get(id) ?? [id]);
-			if (ruleId)
-				throw new Error(
-					`The rule "${ruleId}" can hide the scored question "${id}", so the course could end without a pass or fail. ${repair}`,
-				);
 			requiredIds.add(id);
 		}
 	}
 	return [...requiredIds];
+}
+
+export function findRuleHidingCountedQuestion(
+	pages: readonly PraxityPage[],
+	countedIds: readonly string[],
+): { ruleId: string; questionId: string } | undefined {
+	const all = pages.flatMap((page) => flattenLogicBlocks(page.blocks));
+	for (const page of pages) {
+		const blocks = flattenLogicBlocks(page.blocks);
+		const local = new Set(blocks.map(({ id }) => id));
+		const readable = [
+			...blocks,
+			...all.filter(({ id, type }) => type === "selfCheck" && !local.has(id)),
+		];
+		for (const { id, data } of blocks.filter((block) => countedIds.includes(block.id))) {
+			const members = data.memberBlockIds as string[] | undefined;
+			const questions = members
+				? blocks.filter((block) => members.includes(block.id) && autoScored(block))
+				: [{ id }];
+			const ruleId = findRuleHidingQuestions(
+				readable,
+				questions.map((question) => question.id),
+			);
+			if (ruleId) return { ruleId, questionId: questions[0].id };
+		}
+	}
+	return undefined;
 }
 
 export function publishedReadingTimes(pages: readonly Pick<PraxityPage, "blocks">[]) {
