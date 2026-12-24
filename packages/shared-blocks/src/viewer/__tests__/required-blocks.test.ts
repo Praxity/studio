@@ -75,6 +75,42 @@ describe("required block validation", () => {
 		expect(document.activeElement).toBe(document.querySelector("textarea"));
 		expect(document.querySelector(".praxity-required-message")?.textContent).toBe(message);
 	});
+	it.each([
+		["assessment", "Please attempt this question", "Répondez à cette question"],
+		["checklist", "Please complete this checklist", "Remplissez cette liste de vérification"],
+		["rating", "Please provide a rating", "Donnez votre évaluation"],
+		["signature", "Please sign above", "Signez ci-dessus"],
+		["card", "Please review these cards", "Passez ces cartes en revue"],
+		["accordion", "Please complete this activity", "Terminez cette activité"],
+	])("asks for a required %s in the page's language", (type, en, fr) => {
+		document.body.innerHTML = `<div data-required="true" data-block-type="${type}"><button></button></div>`;
+		try {
+			for (const [lang, message] of [
+				["en", en],
+				["fr-CA", fr],
+				["", en],
+			]) {
+				document.documentElement.lang = lang;
+				expect(showRequiredValidation()).toBe(true);
+				expect(document.querySelector(".praxity-required-message")?.textContent).toBe(message);
+			}
+		} finally {
+			document.documentElement.removeAttribute("lang");
+		}
+	});
+	it.each([
+		["card", "Passez ces cartes en revue"],
+		["accordion", "Autoévaluation à terminer"],
+	])("chooses the message for a required %s that holds a self-check", (type, message) => {
+		document.body.innerHTML = `<div data-required="true" data-block-type="${type}"><div data-self-check data-self-check-incomplete="Autoévaluation à terminer"><textarea></textarea></div></div>`;
+		document.documentElement.lang = "fr";
+		try {
+			expect(showRequiredValidation()).toBe(true);
+			expect(document.querySelector(".praxity-required-message")?.textContent).toBe(message);
+		} finally {
+			document.documentElement.removeAttribute("lang");
+		}
+	});
 	it("restores owned ARIA state and removes only its described-by token", () => {
 		document.body.innerHTML = `
 			<div data-required="true" data-block-type="assessment">
