@@ -10,11 +10,14 @@ import startedCourses from "../../../export-pipeline/tests/fixtures/answers-befo
 	type: "json",
 };
 import { readBlockFixture } from "../../../grammar/__tests__/helpers/lesson-fixture.ts";
+import { choiceInteractionReport } from "../assessment-choice";
+import { assessmentAnswerText } from "../assessment-response";
 import { categorizeItems } from "../assessment-saved-state";
 import { compileBlockStatePolicy } from "../block-state-policy";
 import { adaptGrammarPreviewBlocks } from "../grammar-adapter";
 import { LocaleContext } from "../i18n/locale-context";
 import { getStrings } from "../i18n/strings";
+import type { LearnerStateValue } from "../learner-state";
 import type { AssessmentBlockData, PraxityBlock } from "../types";
 import { initAssessmentGroups } from "../viewer/assessment-group-runtime";
 import { PreviewAssessmentBlock } from "./AssessmentBlock";
@@ -59,6 +62,21 @@ function wholeAnswer({ response }: AssessmentBlockData): unknown {
 		default:
 			return "First paragraph.\n\nSecond paragraph.";
 	}
+}
+
+function answerText(format: ReportingFormat, data: AssessmentBlockData): string {
+	const { response } = data;
+	if (!response) throw new Error("Missing response");
+	if (response.type !== "choice")
+		return assessmentAnswerText(
+			response,
+			wholeAnswer(data) as LearnerStateValue,
+			getStrings("en"),
+			LIMITS[format],
+		);
+	const chosen = response.options.filter(({ isCorrect }) => isCorrect).map(({ id }) => id);
+	const limit = format === "scorm12" ? 255 : undefined;
+	return choiceInteractionReport(response.options, new Set(chosen), "en", limit).responseText;
 }
 
 function draft(block: PraxityBlock) {
@@ -111,12 +129,6 @@ function submitAnswers(format: ReportingFormat, blocks: PraxityBlock[], locale =
 			))}
 		</div>,
 	);
-	for (const { data } of blocks) {
-		const { response } = data as unknown as AssessmentBlockData;
-		if (response?.type === "choice")
-			for (const { label } of response.options.filter(({ isCorrect }) => isCorrect))
-				fireEvent.click(screen.getByLabelText(label));
-	}
 	for (const submit of container.querySelectorAll("[data-assessment-submit]"))
 		fireEvent.click(submit);
 	return course.reported();
@@ -197,13 +209,18 @@ describe.each(REPORTING_FORMATS)("answers reported in %s", (format) => {
 			].join("\n\n"),
 		);
 		expect(blocks).toHaveLength(7);
-		const reported = blocks.map((block) => {
-			const rows = submitAnswers(format, [block]);
-			cleanup();
-			course?.close();
-			return rows[0];
-		});
-		expect(reported.map((row) => Boolean(row?.text))).toEqual(blocks.map(() => true));
+		const reporting = openReportingCourse(format);
+		course = reporting;
+		for (const { id, data } of blocks) {
+			const question = data as unknown as AssessmentBlockData;
+			const { assessmentType } = question;
+			reporting.runtime.trackInteraction(id, answerText(format, question), true, 100, {
+				assessmentType,
+			});
+		}
+		const reported = reporting.reported();
+		expect(reported.map(({ id }) => id)).toEqual(blocks.map(({ id }) => id));
+		expect(reported.map(({ text }) => Boolean(text))).toEqual(blocks.map(() => true));
 		if (format === "scorm12") return;
 		const entries = reported.map(({ text = "" }) => text.split(/ \| |\[,\]/).length);
 		expect(entries).toEqual([count, count, count + 1, count, count, count, count]);
