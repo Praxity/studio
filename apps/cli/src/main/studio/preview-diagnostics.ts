@@ -6,8 +6,15 @@ import {
 } from "@praxity/grammar";
 import { previewMessages } from "../../shared/preview-messages";
 
+const SHOWN_CODES = [
+	"practice-no-tracking",
+	"private-choice-practice-only",
+	"require-not-completable",
+	"unknown-block-field",
+] as const;
+
 export interface CanvasPracticeDiagnostic {
-	code: "practice-no-tracking" | "private-choice-practice-only" | "require-not-completable";
+	code: (typeof SHOWN_CODES)[number];
 	args?: PracticeSourceDiagnostic["messageRef"]["args"];
 	file?: string;
 	line?: number;
@@ -17,9 +24,7 @@ export interface CanvasPracticeDiagnostic {
 export function canvasPracticeDiagnostics(error: unknown): CanvasPracticeDiagnostic[] | undefined {
 	const diagnostics: CanvasPracticeDiagnostic[] = [];
 	const shown = (code: string): code is CanvasPracticeDiagnostic["code"] =>
-		["practice-no-tracking", "private-choice-practice-only", "require-not-completable"].includes(
-			code,
-		);
+		SHOWN_CODES.some((known) => known === code);
 	if (error instanceof CoursePracticeAdmissionError) {
 		for (const { code, file, line, column, messageRef } of error.diagnostics)
 			if (shown(code))
@@ -28,7 +33,9 @@ export function canvasPracticeDiagnostics(error: unknown): CanvasPracticeDiagnos
 					file,
 					line,
 					column,
-					...(code === "require-not-completable" ? { args: messageRef.args } : {}),
+					...(["require-not-completable", "unknown-block-field"].includes(code)
+						? { args: messageRef.args }
+						: {}),
 				});
 	} else if (error instanceof PracticeAdmissionError && shown(error.code))
 		diagnostics.push({ code: error.code });

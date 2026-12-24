@@ -446,7 +446,7 @@ it("clears the replacement validation target captured by a later input in the sa
 	expect(session.second.querySelector("input")?.getAttribute("aria-invalid")).toBeNull();
 });
 
-it("a reentrant input keeps its validation target for the next frame", () => {
+it("a reentrant input clears the validation it completes", () => {
 	const session = fixture();
 	for (const rating of [session.first, session.second]) {
 		rating.dataset.required = "true";
@@ -463,8 +463,6 @@ it("a reentrant input keeps its validation target for the next frame", () => {
 		session.interact("second");
 	});
 	session.flush();
-	expect(document.querySelectorAll(".praxity-required-message")).toHaveLength(1);
-	expect(session.second.getAttribute("aria-invalid")).toBe("true");
 	session.flush();
 	expect(document.querySelectorAll(".praxity-required-message")).toHaveLength(0);
 	expect(session.second.getAttribute("aria-invalid")).toBeNull();

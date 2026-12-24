@@ -187,7 +187,7 @@ export type AnalysisDiagnosticCode =
 	| "highlight-no-target"
 	| "highlight-invalid"
 	| "self-check-invalid"
-	| "self-check-no-correctness"
+	| "unknown-block-field"
 	| "private-choice-practice-only"
 	| "practice-no-tracking"
 	| "require-not-completable"

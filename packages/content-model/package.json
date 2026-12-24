@@ -9,6 +9,7 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./types": "./src/types.ts",
+		"./block-fields": "./src/block-fields.ts",
 		"./constants": "./src/constants.ts",
 		"./inline-fields": "./src/inline-fields.ts",
 		"./inline-footnotes": "./src/inline-footnotes.ts",

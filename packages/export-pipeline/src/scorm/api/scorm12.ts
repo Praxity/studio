@@ -5,7 +5,11 @@ import {
 	type LearnerStateValue,
 } from "@praxity/shared-blocks/learner-state";
 import { findWindowProperty } from "../api-discovery.ts";
-import { truncateInteractionResponse } from "../interaction-response";
+import {
+	isWordedAnswer,
+	SCORM12_RESPONSE_LIMIT,
+	truncateInteractionResponse,
+} from "../interaction-response";
 import { LocalStorageRuntime } from "../local-storage-runtime";
 import { appendPrivateScorm12Interaction } from "../private-scorm12-policy";
 import {
@@ -237,7 +241,9 @@ export class Scorm12Runtime implements SCORMRuntime {
 			throw new Error("Choice response exceeds the SCORM 1.2 CMIFeedback limit");
 		}
 		const storedResponse =
-			options?.assessmentType === "choice" ? response : truncateInteractionResponse(response, 250);
+			options?.assessmentType === "choice"
+				? response
+				: truncateInteractionResponse(response, SCORM12_RESPONSE_LIMIT);
 		const isRating = options?.assessmentType === "rating";
 		if (isRating && this.suspendData.unreadable) return;
 		if (!isRating)
@@ -285,7 +291,7 @@ export class Scorm12Runtime implements SCORMRuntime {
 			) {
 				this.setReportValue(
 					`cmi.interactions.${idx}.type`,
-					options?.assessmentType === "choice"
+					options?.assessmentType === "choice" || isWordedAnswer(options?.assessmentType)
 						? "performance"
 						: options?.assessmentType === "textResponse" || options?.assessmentType === "fillBlank"
 							? "fill-in"

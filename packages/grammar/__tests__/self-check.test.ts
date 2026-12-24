@@ -39,9 +39,9 @@ describe("self-check declaration through the public reader", () => {
 				],
 			]) {
 				const result = validateCourse(lessons);
-				expect(
-					result.diagnostics.filter((d) => d.code === "self-check-no-correctness"),
-				).toMatchObject([{ path: "rule.prax", line: 3, column: 1, severity: "error" }]);
+				expect(result.diagnostics.filter((d) => d.code === "unknown-block-field")).toMatchObject([
+					{ path: "rule.prax", line: 3, column: 1, severity: "error" },
+				]);
 			}
 		},
 	);
@@ -56,9 +56,7 @@ describe("self-check declaration through the public reader", () => {
 				{ path: "activity.prax", tree: activity.tree },
 				{ path: "rule.prax", tree: rule.tree },
 			]);
-			expect(
-				result.diagnostics.filter((d) => d.code === "self-check-no-correctness"),
-			).toMatchObject([
+			expect(result.diagnostics.filter((d) => d.code === "unknown-block-field")).toMatchObject([
 				{ path: "rule.prax", line: 2, severity: "error" },
 				{ path: "rule.prax", line: 7, severity: "error" },
 				{ path: "rule.prax", line: 12, severity: "error" },
@@ -68,51 +66,61 @@ describe("self-check declaration through the public reader", () => {
 	it.each([
 		[
 			"en",
-			"Self-check has no correctness or score. Remove this condition.",
+			'The condition on line 8 reads "score" from @PRIVATE-NAME, but a "self-check" block has no field with that name. Use one of these: isAttempted, isCompleted.',
 			'The "deckGate" setting doesn’t accept this value. Use one of these: attempt.',
 		],
 		[
 			"fr",
-			"L'autoévaluation n'a ni résultat correct ni score. Retirez cette condition.",
+			"La condition de la ligne 8 lit « score » dans @PRIVATE-NAME, mais un bloc « self-check » n’a pas de champ de ce nom. Utilisez l’un de ceux-ci : isAttempted, isCompleted.",
 			"Le réglage « deckGate » n’accepte pas cette valeur. Utilisez l’une de celles-ci : attempt.",
 		],
-	])("%s diagnostics are localized and content-free", (locale, correctness, pass) => {
-		const lesson = readLesson(
-			`${source(
-				"model: MODEL_SECRET\n:: LABEL_SECRET\nmissed: HINT_SECRET",
-				" {name=PRIVATE-NAME deckGate=pass}",
-				"TASK_SECRET",
-			)}::: rule\nif: PRIVATE-NAME.score >= 50\nthen: disableCompletion\n:::\n`,
-		);
-		const result = validateCourse([{ path: "lesson.prax", tree: lesson.tree }]);
-		const diagnostics = result.diagnostics.filter(
-			(d) => d.code === "self-check-no-correctness" || d.code === "bad-setting-value",
-		);
-		expect(
-			diagnostics.map((d) => ({
-				code: d.code,
-				line: d.line,
-				message: lessonErrorMessage(d.code, locale, d.message.args),
-			})),
-		).toEqual([
-			{ code: "bad-setting-value", line: 2, message: pass },
-			{ code: "self-check-no-correctness", line: 8, message: correctness },
-		]);
-		expect(diagnostics.map((d) => d.message.args)).toEqual([
-			{
-				line: 2,
-				column: 47,
-				name: "deckGate",
-				value: "pass",
-				type: "self-check",
-				allowed: ["attempt"],
-			},
-			{ line: 8, column: 1 },
-		]);
-		expect(JSON.stringify(diagnostics)).not.toMatch(
-			/TASK_SECRET|MODEL_SECRET|LABEL_SECRET|HINT_SECRET|PRIVATE-NAME/,
-		);
-	});
+	])(
+		"%s diagnostics are localized and leave out what the author wrote",
+		(locale, correctness, pass) => {
+			const lesson = readLesson(
+				`${source(
+					"model: MODEL_SECRET\n:: LABEL_SECRET\nmissed: HINT_SECRET",
+					" {name=PRIVATE-NAME deckGate=pass}",
+					"TASK_SECRET",
+				)}::: rule\nif: PRIVATE-NAME.score >= 50\nthen: disableCompletion\n:::\n`,
+			);
+			const result = validateCourse([{ path: "lesson.prax", tree: lesson.tree }]);
+			const diagnostics = result.diagnostics.filter(
+				(d) => d.code === "unknown-block-field" || d.code === "bad-setting-value",
+			);
+			expect(
+				diagnostics.map((d) => ({
+					code: d.code,
+					line: d.line,
+					message: lessonErrorMessage(d.code, locale, d.message.args),
+				})),
+			).toEqual([
+				{ code: "bad-setting-value", line: 2, message: pass },
+				{ code: "unknown-block-field", line: 8, message: correctness },
+			]);
+			expect(diagnostics.map((d) => d.message.args)).toEqual([
+				{
+					line: 2,
+					column: 47,
+					name: "deckGate",
+					value: "pass",
+					type: "self-check",
+					allowed: ["attempt"],
+				},
+				{
+					line: 8,
+					column: 1,
+					name: "PRIVATE-NAME",
+					field: "score",
+					type: "self-check",
+					fields: ["isAttempted", "isCompleted"],
+				},
+			]);
+			expect(JSON.stringify(diagnostics)).not.toMatch(
+				/TASK_SECRET|MODEL_SECRET|LABEL_SECRET|HINT_SECRET/,
+			);
+		},
+	);
 	it("keeps correctness predicates for ordinary assessments and variables", () => {
 		const lesson = readLesson(
 			"# P\n::: choice Question {name=quiz scored}\n(x) Yes\n( ) No\n:::\n::: rule\nif: quiz.isCorrect is true\nand: quiz.score >= 50\nthen: disableCompletion\n:::\n::: rule\nif: score >= 50\nthen: disableCompletion\n:::\n",
