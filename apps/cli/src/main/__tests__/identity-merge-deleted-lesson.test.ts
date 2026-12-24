@@ -125,7 +125,6 @@ it.each([
 		const init = await f.identity("init");
 		expect(JSON.parse(init.stdout)).toMatchObject({ ok: true, changed: false });
 	},
-	30_000,
 );
 
 it("keeps a deleted lesson's record when a new lesson has taken its file name", async () => {
@@ -142,24 +141,20 @@ it("keeps a deleted lesson's record when a new lesson has taken its file name", 
 		paths: ["01.prax", "02.prax", "03.prax", `retired-${deleted}.prax`],
 		statuses: new Set(["retired"]),
 	});
-}, 30_000);
+});
 
 it.each([
 	["uses", [{ "04.prax": page("masks") }]],
 	["also used and deleted", [{ "04.prax": page("masks") }, { "04.prax": null }]],
-])(
-	"merges when one branch used and deleted a file name the other %s",
-	async (_, steps) => {
-		const f = await course();
-		await f.branch("ours", { "04.prax": page("drums") }, { "04.prax": null });
-		const theirs = await f.branch("theirs", ...steps);
-		f.merge();
-		const result = await f.identity("merge");
-		expect(result.exitCode, result.stderr).toBe(0);
-		expect(await f.ids()).toEqual(theirs);
-	},
-	30_000,
-);
+])("merges when one branch used and deleted a file name the other %s", async (_, steps) => {
+	const f = await course();
+	await f.branch("ours", { "04.prax": page("drums") }, { "04.prax": null });
+	const theirs = await f.branch("theirs", ...steps);
+	f.merge();
+	const result = await f.identity("merge");
+	expect(result.exitCode, result.stderr).toBe(0);
+	expect(await f.ids()).toEqual(theirs);
+});
 
 const boxes = page("boxes");
 const ladders = page("ladders");
@@ -177,7 +172,7 @@ it("merges a lesson both branches deleted after one had edited it", async () => 
 	const result = await f.identity("merge");
 	expect(result.exitCode, result.stderr).toBe(0);
 	expect(await f.ids()).toEqual(theirs);
-}, 30_000);
+});
 
 it("merges a used and deleted file name when the author renames the other branch's lesson", async () => {
 	const f = await course();
@@ -189,7 +184,7 @@ it("merges a used and deleted file name when the author renames the other branch
 	expect(result.exitCode, result.stderr).toBe(0);
 	const { "04.prax": masks, ...others } = theirs;
 	expect(await f.ids()).toEqual({ ...others, "05.prax": masks });
-}, 30_000);
+});
 
 it("merges both branches' edits when a lesson was deleted before they split", async () => {
 	const f = await course({ "04.prax": page("drums") }, { "04.prax": null });
@@ -203,7 +198,7 @@ it("merges both branches' edits when a lesson was deleted before they split", as
 		paths: ["01.prax", "02.prax", "03.prax", "04.prax"],
 		statuses: new Set(["retired"]),
 	});
-}, 30_000);
+});
 
 const gone = { "02.prax": null };
 it.each<[string, Changes, Changes, Changes, Changes]>([
@@ -254,5 +249,4 @@ it.each<[string, Changes, Changes, Changes, Changes]>([
 		expect(result.exitCode, result.stderr).toBe(3);
 		expect(await f.identityFiles()).toEqual(before);
 	},
-	30_000,
 );
