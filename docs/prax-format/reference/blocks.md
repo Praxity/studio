@@ -69,7 +69,9 @@ drafts return a refusal. The numeric value `2` remains valid. Other grammar
 diagnostics keep their existing admission policy.
 
 After an individual Check, the feedback describes the focused Try again or
-Continue action. Once the feedback reveal finishes, the feedback and focused
+Continue action. When a choice question allows several answers, that description
+gives each ticked option's name, mark and feedback, then the feedback for the
+whole question. Once the feedback reveal finishes, the feedback and focused
 action scroll into view using the nearest edge, clear of sticky navigation bars.
 Choice feedback beside selected options starts with the first selected option.
 If the feedback and action cannot fit together, the focused action takes priority.
