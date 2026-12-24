@@ -5,7 +5,7 @@ import {
 	splitUnescaped,
 } from "@praxity/content-model";
 import { SECTION_PALETTES } from "@praxity/content-model/constants";
-import type { InlineNode } from "@praxity/content-model/inline-tree";
+import type { InlineNode, InlineTerm } from "@praxity/content-model/inline-tree";
 import {
 	type CardBlockData,
 	type HighlightContent,
@@ -1142,7 +1142,7 @@ function listEntries(node: TreeNode, ordered: boolean): TreeNode[] {
 		.filter((n) => n.kind === "list" && n.ordered === ordered)
 		.flatMap((n) => n.children);
 }
-export function maskedBlankContent(raw: string): string {
+function maskedInline(raw: string): string {
 	const chars = raw.split("");
 	const mask = (nodes: ReturnType<typeof tokenizeInline>["children"]) => {
 		for (const n of nodes) {
@@ -1156,6 +1156,27 @@ export function maskedBlankContent(raw: string): string {
 		if (["code", "code-fence", "math", "math-fence"].includes(line.kind))
 			for (let i = line.start; i < line.end; i++) chars[i] = " ";
 	return chars.join("");
+}
+const inlineTerms = (nodes: readonly InlineNode[]): InlineTerm[] =>
+	nodes.flatMap((n) => (n.kind === "term" ? n : "children" in n ? inlineTerms(n.children) : []));
+function blankSpans(raw: string): { start: number; end: number; terms: InlineTerm[] }[] {
+	const terms = inlineTerms(tokenizeInline(raw).children);
+	let end = 0;
+	return fillBlankParts(maskedInline(raw)).flatMap((part) => {
+		const start = end;
+		end += part.text.length;
+		return part.blank
+			? { start, end, terms: terms.filter((term) => start <= term.start && term.end <= end) }
+			: [];
+	});
+}
+export function maskedBlankContent(raw: string): string {
+	return blankSpans(raw)
+		.filter(({ terms }) => terms.length)
+		.reduce(
+			(text, { start, end }) => text.slice(0, start) + " ".repeat(end - start) + text.slice(end),
+			maskedInline(raw),
+		);
 }
 const choiceResponseInvariant = {
 	single: { maxCorrect: 1 },
@@ -1269,10 +1290,22 @@ function responseConstraints(node: TreeNode): DefinitionIssue[] {
 	}
 	if (node.type === "checklist") empty(node.children.filter((n) => n.kind === "task"));
 	if (node.type === "fill-blank") {
-		const content = node.children
-			.filter((n) => n.kind === "body")
-			.map((n) => maskedBlankContent(n.raw))
-			.join("\n");
+		const bodies = node.children.filter((n) => n.kind === "body");
+		const answerTerms = bodies.flatMap((body) =>
+			blankSpans(body.raw).flatMap(({ terms }) =>
+				terms.map((term) => ({
+					...body.span,
+					start: body.span.start + term.start,
+					end: body.span.start + term.end,
+				})),
+			),
+		);
+		if (answerTerms.length)
+			return [
+				...issues,
+				...answerTerms.map((span) => ({ code: "blank-answer-glossary-term" as const, span })),
+			];
+		const content = bodies.map((n) => maskedBlankContent(n.raw)).join("\n");
 		const style = settingValue(node, "style") ?? "typed";
 		const blanks = parseFillBlankContent(content, style);
 		if (!blanks.length) fail("blanks-required");
@@ -1932,15 +1965,10 @@ export function learnerInline(lesson: CourseLesson): InlineNode[] {
 				result.push(...children);
 				return;
 			}
-			let offset = start;
-			const answers: { start: number; end: number }[] = [];
-			for (const part of fillBlankParts(maskedBlankContent(stream.source.slice(start, end)))) {
-				if (part.blank) answers.push({ start: offset, end: offset + part.text.length });
-				offset += part.text.length;
-			}
+			const answers = blankSpans(stream.source.slice(start, end));
 			const outsideAnswers = (nodes: InlineNode[]): InlineNode[] =>
 				nodes
-					.filter((n) => !answers.some((a) => a.start <= n.start && n.end <= a.end))
+					.filter((n) => !answers.some((a) => start + a.start <= n.start && n.end <= start + a.end))
 					.map((n) => ("children" in n ? { ...n, children: outsideAnswers(n.children) } : n));
 			result.push(...outsideAnswers(children));
 		};

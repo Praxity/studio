@@ -77,6 +77,7 @@ Authored values, rendered HTML, answer keys and durable identities have differen
 - `inlineParagraph`: Mark the generated paragraph while its source constructs are still available.
 - `InlineTreeRenderOptions.resolveTerm`: The semantic schema supplies course definitions; this renderer never builds a glossary.
 - `renderInlineTree`: Render parsed semantics without scanning source. Sanitize at the existing HTML sink.
+- `renderInlineTree`: A link to `/assets/` becomes relative here, because every page, activity and printed copy gets its lesson links from this function and an LMS serves the course from a subfolder.
 
 ### `packages/content-model/src/narration-display.ts`
 
