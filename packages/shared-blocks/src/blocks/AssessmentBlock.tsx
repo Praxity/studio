@@ -346,6 +346,15 @@ function isWrongOnlyByQuoteStyle(
 	);
 }
 
+function isEmptyAnswer(answer: LearnerStateValue): boolean {
+	return (
+		answer !== null &&
+		Object.values(answer).every((part) =>
+			Array.isArray(part) ? part.length === 0 : String(part).trim() === "",
+		)
+	);
+}
+
 function resolveOptionLabel(option: Record<string, unknown>) {
 	return (
 		<span
@@ -1847,7 +1856,9 @@ export function PreviewAssessmentBlock({
 			? (restoredRecord as Record<string, number[]>)
 			: {},
 	);
-	const [hasInteracted, setHasInteracted] = useState(restored?.interacted ?? false);
+	const [hasInteracted, setHasInteracted] = useState(
+		restored ? restored.interacted && !isEmptyAnswer(restored.answer) : false,
+	);
 	const hidesResult = data.feedbackEnabled === false && !revealAnswers;
 	const showsVerdict = canAutoScore && !hidesResult;
 	const [isChecked, setIsChecked] = useState(restored?.checked ?? false);
@@ -2540,11 +2551,7 @@ export function PreviewAssessmentBlock({
 			maxLength: (response as TextResponseConfig).maxLength,
 			numericRange: (response as TextResponseConfig).numericRange,
 		});
-	const answerIsEmpty =
-		savedAnswer !== null &&
-		Object.values(savedAnswer).every((part) =>
-			Array.isArray(part) ? part.length === 0 : String(part).trim() === "",
-		);
+	const answerIsEmpty = isEmptyAnswer(savedAnswer);
 	const isSubmitDisabled = isTextResponseSubmitDisabled || answerIsEmpty;
 	const textResponseHasDownloads =
 		assessmentType === "textResponse" &&
@@ -2852,7 +2859,9 @@ export function PreviewAssessmentBlock({
 				: {})}
 			data-selected-option={selectedOption}
 			data-assessment-answered={responseIsAnswered ? "true" : "false"}
-			data-assessment-started={hasInteracted ? "true" : undefined}
+			data-assessment-started={
+				(assessmentType === "sequence" ? hasInteracted : !answerIsEmpty) ? "true" : undefined
+			}
 		>
 			<Stack gap="md" data-assessment-display={assessmentDisplay}>
 				{assessmentDisplay === "scenario" && descriptionMarkup}
@@ -3041,11 +3050,15 @@ export function PreviewAssessmentBlock({
 								>
 									{buttonLabel}
 								</Button>
-								{isSubmitDisabled && (
-									<span id={`${blockId}-submit-hint`} className="praxity-sr-only">
-										{s.assessmentEnterResponse}
-									</span>
-								)}
+								<Text
+									id={`${blockId}-submit-hint`}
+									size="sm"
+									aria-live="polite"
+									c="dimmed"
+									className={isSubmitDisabled ? undefined : "praxity-sr-only"}
+								>
+									{isSubmitDisabled && s.assessmentEnterResponse}
+								</Text>
 							</>
 						)}
 				</div>

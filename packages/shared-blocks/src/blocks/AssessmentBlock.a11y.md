@@ -91,7 +91,9 @@ uses Canvas/CanvasText for marks, badges and matching answer text.
 - Rejected: always-visible aria-disabled Check. Reserving its row preserves the
   accepted submission policy without introducing empty submissions.
   Check still appears only after the learner's first interaction. If they then clear
-  the answer, it stays in place, disabled, with the "Enter a response" hint.
+  the answer, it stays in place, disabled, with the "Enter a response" hint shown beside it.
+  A disabled button can't take focus, so a polite live region announces the hint. Focus stays on the
+  control the learner just cleared.
 - Rejected: focusing empty feedback or adding a second live result channel.
   Inline review needs a meaningful target, while the next action carries the feedback description.
 

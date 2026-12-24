@@ -102,9 +102,14 @@ Assessment controls must preserve native semantics, question descriptions and de
   Evidence: owner decision, 2026-12-22.
 
 - `PreviewAssessmentBlock`: Submit is disabled while the answer is empty, including after the
-  learner clears it, so an empty answer never uses an attempt. It stays in place with the hint text
-  responses already use, so clearing an answer moves nothing on the page. A partly answered
-  question can still be submitted.
+  learner clears it, so an empty answer never uses an attempt. The button stays in place and the
+  "Enter a response" hint appears beside it and is announced politely; on a narrow page the hint
+  wraps below the button. The hint isn't a second `status` region, because that one carries save
+  notices. `isEmptyAnswer` decides what counts as no answer: nothing selected, matched, sorted or
+  rated, or only blank text. An ordering question always holds an order, so it counts as unanswered
+  until the learner moves an item. A partly answered question can still be submitted. A cleared
+  question that is reopened looks untouched, with no Submit button or hint, so a page never opens
+  with the message.
 
   Evidence: `packages/shared-blocks/tests/unanswered-submission.test.tsx`, "a question whose answer
   was cleared".
@@ -125,10 +130,13 @@ Assessment controls must preserve native semantics, question descriptions and de
   `requireAll` message and outlines the missing required ones. Focus stays on the feedback for the
   questions just marked and moves to the first missing question only when none was marked. When no
   question is required, that message would be wrong, so the group lists the unanswered questions as
-  its results list names them and leaves focus alone. A question the learner started isn't called
-  unanswered; if nothing else would be said, the group repeats its progress line. Written answers in
-  a group with nothing to check keep only "Responses saved". A question hidden by course logic is
-  never asked for, because the learner can't reach it. The group result still waits for a hidden
+  its results list names them and leaves focus alone. The required message ends with the same list,
+  because a learner whose focus stays on feedback can't tell which question is outlined. The
+  outlined control is described by the instruction alone, so the list isn't read twice. A `oneOf`
+  group names the question as its picker does. A partly answered question isn't called unanswered,
+  but one whose answer was cleared is; if nothing else would be said, the group repeats its progress
+  line. Written answers in a group with nothing to check keep only "Responses saved". A question
+  hidden by course logic is never asked for, because the learner can't reach it. The group result still waits for a hidden
   question it needs.
 
   Evidence: `packages/shared-blocks/tests/unanswered-submission.test.tsx`, "a group submitted with an
