@@ -2368,7 +2368,7 @@ async function resolveAdmittedCourseIdentity(
 						"prior lesson head",
 					);
 					const path = headLessons.has(oldHead.path)
-						? `retired/${snapshot.lessonId}.prax`
+						? `retired-${snapshot.lessonId}.prax`
 						: oldHead.path;
 					identity.heads.push({ ...oldHead, path });
 					headLessons.set(path, snapshot.lessonId);

@@ -119,7 +119,7 @@ Identity resolution must preserve history when identical source, moved content a
 
 ### `apps/cli/src/main/identity-store.ts`, deleted lessons
 
-- `resolveAdmittedCourseIdentity.headLessons`: The store keeps a deleted lesson's record so that its IDs are never used again, and every record needs a file name of its own. When another lesson takes the deleted lesson's file name, the old record's name becomes `retired/<lesson ID>.prax`. No such file exists, and the format does not change. Verification: `apps/cli/src/main/__tests__/identity-reused-lesson-name.test.ts`.
+- `resolveAdmittedCourseIdentity.headLessons`: The store keeps a deleted lesson's record so that its IDs are never used again, and every record needs a file name of its own. When another lesson takes the deleted lesson's file name, the old record's name becomes `retired-<lesson ID>.prax`. No such file exists, and the format does not change. Verification: `apps/cli/src/main/__tests__/identity-reused-lesson-name.test.ts`.
 
 ### `packages/content-identity/src/types.ts`
 
