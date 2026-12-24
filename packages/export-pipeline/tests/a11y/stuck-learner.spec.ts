@@ -100,6 +100,7 @@ const devicePixelsCutOff = (target: Locator) =>
 					},
 				);
 				observer.observe(element);
+				requestAnimationFrame(() => {});
 			}),
 	);
 const next = (page: Page) => page.locator("#praxity-page-nav [data-page-number='2']").first();
@@ -194,12 +195,14 @@ test("a keyboard learner is led to a required activity on the back of another sl
 	await expect(turn).toBeInViewport();
 	await expect(turn).toHaveAttribute("aria-expanded", "false");
 	await expect(turn).toHaveAccessibleDescription("Please complete this checklist");
+	await expect(message).toBeInViewport();
 	await expect.poll(() => devicePixelsCutOff(message)).toBeLessThan(1);
 	await page.keyboard.press("Enter");
 	await expect(turn).toHaveAttribute("aria-expanded", "true");
 	await expect(page.locator('[data-island="checklist"]')).toHaveAttribute("data-hydrated", "");
 	await goNext();
 	await expect(task).toBeFocused();
+	await expect(message).toBeInViewport();
 	await expect.poll(() => devicePixelsCutOff(message)).toBeLessThan(1);
 	await page.keyboard.press("Space");
 	await goNext();
