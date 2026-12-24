@@ -49,8 +49,9 @@ import {
 	collectRequiredAssessmentIds,
 	DEPLOYMENT_HEAD_MARKER,
 	escapeJsonForScript,
-	findRuleHidingCountedQuestion,
 	generateCourseCss,
+	type HiddenPassMarkQuestion,
+	rulesHidingPassMarkQuestions,
 	type UnresolvedNode,
 } from "./html-gen.ts";
 import { generateHtmlPages } from "./html-pages.ts";
@@ -120,14 +121,6 @@ export class PassMarkQuestionError extends Error {
 	constructor() {
 		super(
 			"A course passing score needs at least one required, automatically scored question. Add one or remove the passing score.",
-		);
-	}
-}
-
-export class HiddenPassMarkQuestionError extends Error {
-	constructor(readonly hidden: { ruleId: string; countedId: string; isGroup: boolean }) {
-		super(
-			`The rule "${hidden.ruleId}" can ${hidden.isGroup ? `leave the group "${hidden.countedId}" without a scored question` : `hide the scored question "${hidden.countedId}"`} before the learner answers, so the course could end without a pass or fail.`,
 		);
 	}
 }
@@ -384,6 +377,7 @@ export interface CourseArtifactPage {
 export interface CourseArtifact {
 	readonly manifest: CourseArtifactManifest;
 	readonly missingAssets: readonly MissingAsset[];
+	readonly hiddenPassMarkQuestions: readonly HiddenPassMarkQuestion[];
 	dispose(): Promise<void>;
 }
 
@@ -534,7 +528,8 @@ interface CompiledCourseArtifact {
 		| "courseHomeUrl"
 	>;
 	content: RuntimeCourseContent;
-	passMarkProblem: Error | undefined;
+	passMarkHasQuestion: boolean;
+	hiddenPassMarkQuestions: readonly HiddenPassMarkQuestion[];
 	missingAssets: readonly MissingAsset[];
 	pageCount: number;
 	options: CompileCourseOptions;
@@ -679,17 +674,25 @@ export async function preparePublicationContext(course: CourseExportInput | Desk
 	return context;
 }
 
-function passMarkProblem({ normalizedCourse, pages }: CourseContext): Error | undefined {
-	if (normalizedCourse.passingScore === undefined) return undefined;
-	const countedIds = collectRequiredAssessmentIds(pages, "passingScore");
-	if (countedIds.length === 0) return new PassMarkQuestionError();
-	const hidden = findRuleHidingCountedQuestion(pages, countedIds);
-	return hidden && new HiddenPassMarkQuestionError(hidden);
+function passMarkHasQuestion({ normalizedCourse, pages }: CourseContext) {
+	return (
+		normalizedCourse.passingScore === undefined ||
+		collectRequiredAssessmentIds(pages, "passingScore").length > 0
+	);
 }
 
-export async function assertCoursePublication(course: CourseExportInput | DesktopExportInput) {
-	const problem = passMarkProblem(await preparePublicationContext(course));
-	if (problem) throw problem;
+function hiddenPassMarkQuestions({ normalizedCourse, pages }: CourseContext) {
+	return normalizedCourse.passingScore === undefined
+		? []
+		: rulesHidingPassMarkQuestions(pages, collectRequiredAssessmentIds(pages, "passingScore"));
+}
+
+export async function assertCoursePublication(
+	course: CourseExportInput | DesktopExportInput,
+): Promise<readonly HiddenPassMarkQuestion[]> {
+	const context = await preparePublicationContext(course);
+	if (!passMarkHasQuestion(context)) throw new PassMarkQuestionError();
+	return hiddenPassMarkQuestions(context);
 }
 
 async function compileCourseArtifact(
@@ -1300,7 +1303,8 @@ async function compileCourseArtifact(
 			},
 			content: { pages: runtimeAssets.publishedPages, choiceFacts: runtimeAssets.choiceFacts },
 			missingAssets: context.missingAssets,
-			passMarkProblem: passMarkProblem(context),
+			passMarkHasQuestion: passMarkHasQuestion(context),
+			hiddenPassMarkQuestions: hiddenPassMarkQuestions(context),
 			pageCount,
 			options: { ...options },
 			manifest: await createCourseArtifactManifest(
@@ -1488,7 +1492,7 @@ async function deployCourseArtifact(
 	artifact: CompiledCourseArtifact,
 	target: CoursePackageDeploymentTarget,
 ): Promise<ExportResult> {
-	if (artifact.passMarkProblem) throw artifact.passMarkProblem;
+	if (!artifact.passMarkHasQuestion) throw new PassMarkQuestionError();
 	const { course, options, pageCount } = artifact;
 	const reportProgress = (step: string, percent: number) => {
 		options.onProgress?.(step, percent);
@@ -1723,6 +1727,7 @@ export async function compileCourse(
 	artifact = Object.freeze({
 		manifest: compiled.manifest,
 		missingAssets: compiled.missingAssets,
+		hiddenPassMarkQuestions: compiled.hiddenPassMarkQuestions,
 		dispose: async () => {
 			const retained = compiledArtifacts.get(artifact);
 			if (!retained) return;
@@ -1844,6 +1849,7 @@ function contentDocumentCount(artifact: CompiledCourseArtifact): number {
 		: artifact.pageCount;
 }
 
+export type { HiddenPassMarkQuestion } from "./html-gen.ts";
 export { type MissingAsset, MissingAssetError } from "./preview/asset-references.ts";
 export type { CompiledPage, Fragment } from "./preview/compile-page.ts";
 export {

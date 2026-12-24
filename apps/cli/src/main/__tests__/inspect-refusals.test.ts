@@ -410,14 +410,6 @@ const accessibility: Record<string, { line: number; body: string } | string> = {
 	"practice-option-too-long": refusedAsSource,
 };
 
-const lowRating = "::: rating Sure? {name=sure}\n1. Low\n2. High\n:::\n";
-const scoredChoice = (name: string, settings = "") =>
-	`::: choice Question? {name=${name} scored${settings}}\n(x) Yes\n( ) No\n:::\n`;
-const hideWhenLow = (name: string) => `::: rule\nif: @sure.value is 1\nthen: hide @${name}\n:::\n`;
-const choiceGroup = `::: group Check\n${scoredChoice("first")}${scoredChoice("second")}:::\n`;
-const hiddenGroup = lowRating + choiceGroup + hideWhenLow("first") + hideWhenLow("second");
-const hiddenQuestion = lowRating + scoredChoice("quiz") + hideWhenLow("quiz");
-
 const publication: {
 	name: string;
 	body: string;
@@ -441,21 +433,6 @@ const publication: {
 		message: "is hidden or conditional",
 	},
 	{
-		name: "a rule that can hide the question the pass mark needs",
-		body: "::: rating Sure? {name=sure}\n1. Low\n2. High\n:::\n::: choice Question? {name=quiz scored}\n(x) Yes\n( ) No\n:::\n::: rule\nif: @sure.value is 1\nthen: hide @quiz\n:::",
-		config: '{"export":{"passingScore":0.8}}',
-		expected: [{ code: "hidden-scored-question", line: 14 }],
-		message: "This rule can hide the question at lesson.prax:10 before the learner answers it.",
-	},
-	{
-		name: "rules that can hide every scored question of a group",
-		body: hiddenGroup,
-		config: '{"export":{"passingScore":0.8}}',
-		expected: [{ code: "hidden-scored-question", line: 24 }],
-		message:
-			"This rule can leave the group at lesson.prax:10 without a scored question before the learner answers one.",
-	},
-	{
 		name: "a pass mark without a scored question",
 		body: "Text",
 		config: '{"export":{"passingScore":0.8}}',
@@ -463,6 +440,119 @@ const publication: {
 		message: "pass mark",
 	},
 ];
+
+describe("rules that hide a question the pass mark needs", () => {
+	const rating = "::: rating Sure? {name=sure}\n1. Low\n2. High\n:::\n";
+	const question = (name: string, settings = "scored") =>
+		`::: choice Question? {name=${name} ${settings}}\n(x) Yes\n( ) No\n:::\n`;
+	const rule = (action: string) => `::: rule\nif: @sure.value is 1\nthen: ${action}\n:::\n`;
+	const group = `::: group Check {name=check}\n${question("first")}${question("second")}${question("third", "")}:::\n`;
+	const save = async (root: string, body: string, passingScore?: number) => {
+		await writeFile(join(root, "lesson.prax"), page(body));
+		await writeFile(join(root, "praxity.json"), JSON.stringify({ export: { passingScore } }));
+		await persistFixtureIdentity(root);
+	};
+	const hiding = async (root: string, ...options: string[]) => {
+		const results = [await exported(root, ...options), ...(await inspected(root))];
+		return results.map(({ exitCode, output }) => {
+			expect(exitCode).toBe(0);
+			return (output.warnings ?? []).filter(
+				({ code }: { code: string }) => code === "scored-question-hidden",
+			);
+		});
+	};
+
+	it.each([
+		["the question", rating + question("quiz") + rule("hide @quiz"), [1]],
+		[
+			"its section",
+			`${rating}## Part {name=part}\n\n${question("quiz")}${rule("hide @part")}`,
+			[1],
+		],
+		[
+			"the accordion around it",
+			`${rating}::: accordion {name=panels}\n:: Panel\n${question("quiz")}:::\n${rule("hide @panels")}`,
+			[1],
+		],
+		[
+			"two questions, in one rule",
+			rating + question("quiz") + question("other") + rule("hide @quiz, @other"),
+			[1],
+		],
+		[
+			"the question, in two rules",
+			rating + question("quiz") + rule("hide @quiz") + rule("hide @quiz"),
+			[1, 2],
+		],
+		["every scored question of a group", rating + group + rule("hide @first, @second"), [1]],
+		[
+			"every scored question of a group, in two rules",
+			rating + group + rule("hide @first") + rule("hide @second"),
+			[1],
+		],
+		["one scored question of a group", rating + group + rule("hide @first"), []],
+		["a group's heading, not its questions", rating + group + rule("hide @check"), []],
+		[
+			"an optional question and one without a score",
+			rating +
+				question("quiz") +
+				question("extra", "scored required=false") +
+				question("poll", "") +
+				rule("hide @extra, @poll"),
+			[],
+		],
+	])(
+		"export and inspect warn once per rule, and once per group, about %s",
+		async (_name, body, expected) => {
+			const root = await course({ "lesson.prax": "" });
+			await save(root, body, 0.8);
+			const rules = page(body)
+				.split("\n")
+				.flatMap((text, index) => (text === "::: rule" ? [index + 1] : []));
+			for (const warnings of await hiding(root))
+				expect(warnings.map(({ line }: { line: number }) => line)).toEqual(
+					expected.map((number) => rules[number - 1]),
+				);
+		},
+	);
+
+	it.each([
+		[
+			"question",
+			question("quiz"),
+			"hide @quiz",
+			"show @quiz",
+			"The rule on line 14 can hide the question at lesson.prax:10, which the pass mark needs",
+			"La règle de la ligne 14 peut masquer la question à lesson.prax:10, dont le seuil de réussite a besoin",
+		],
+		[
+			"group",
+			group,
+			"hide @first, @second",
+			"show @second",
+			"The rule on line 24, alone or with other rules on its page, can hide every scored question in the group at lesson.prax:10. The pass mark needs an answer to one of them",
+			"La règle de la ligne 24, seule ou avec d’autres règles de sa page, peut masquer toutes les questions notées du groupe à lesson.prax:10. Le seuil de réussite a besoin d’une réponse à l’une d’elles",
+		],
+	])(
+		"each way out in the warning about a %s clears it",
+		async (_name, body, hide, show, en, fr) => {
+			const root = await course({ "lesson.prax": "" });
+			const hidden = rating + body + rule(hide);
+			await save(root, hidden, 0.8);
+			for (const [language, message] of [
+				["en", en],
+				["fr", fr],
+			]) {
+				const [[warning]] = await hiding(root, "--lang", language);
+				expect(warning).toMatchObject({ severity: "warning", file: "lesson.prax", message });
+			}
+			await save(root, hidden + rule(show), 0.8);
+			expect(await hiding(root)).toEqual([[], [], []]);
+			await save(root, hidden);
+			expect(await hiding(root)).toEqual([[], [], []]);
+		},
+	);
+});
 
 describe("other reasons export refuses a lesson", () => {
 	it.each(publication)("inspect reports $name", async (sample) => {
@@ -485,41 +575,6 @@ describe("other reasons export refuses a lesson", () => {
 			).toEqual(sample.expected);
 		}
 	});
-
-	it.each([
-		["a question that always stays", hiddenQuestion, lowRating + scoredChoice("quiz"), 0.8],
-		["no pass mark for a question", hiddenQuestion, hiddenQuestion, undefined],
-		[
-			"required=false when another question is scored",
-			hiddenQuestion + scoredChoice("other"),
-			lowRating +
-				scoredChoice("quiz", " required=false") +
-				hideWhenLow("quiz") +
-				scoredChoice("other"),
-			0.8,
-		],
-		[
-			"a scored question of the group that always stays",
-			hiddenGroup,
-			lowRating + choiceGroup + hideWhenLow("first"),
-			0.8,
-		],
-		["no pass mark for a group", hiddenGroup, hiddenGroup, undefined],
-	])(
-		"the advice for a hidden scored question clears the refusal: %s",
-		async (_name, refused, fixed, passingScore) => {
-			const root = await course({ "lesson.prax": page(refused) });
-			await writeFile(join(root, "praxity.json"), '{"export":{"passingScore":0.8}}');
-			await persistFixtureIdentity(root);
-			expect((await exported(root)).output.error.diagnostics[0].code).toBe(
-				"hidden-scored-question",
-			);
-			await writeFile(join(root, "lesson.prax"), page(fixed));
-			await writeFile(join(root, "praxity.json"), JSON.stringify({ export: { passingScore } }));
-			await persistFixtureIdentity(root);
-			expect((await exported(root)).exitCode).toBe(0);
-		},
-	);
 
 	it("inspect names each missing file and the file that asks for it", async () => {
 		const video = "::: video /assets/tour.mp4 {captions=/assets/tour.vtt}\ntranscript: Tour\n:::";

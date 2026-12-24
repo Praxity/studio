@@ -25,7 +25,7 @@ then: disableCompletion because "Submit a correct answer before continuing."
 :::
 ```
 
-Conditions accept is, isNot, >, <, >=, <=, contains, isEmpty, isNotEmpty and isAnyOf. Block fields use `block:name.field`. A condition reads blocks on its own page, plus self-checks on any page. A rule with `add` or `subtract` that reads a self-check must be on the self-check's own page; on a later page it doesn't count. To use another question's result on a later page, add a rule on the question's page that sets a variable, then test that variable on the later page. In a course with a pass mark, don't let such a rule hide a question the pass mark needs: a learner who never sees the question gets no pass or fail, and export doesn't report it. Variable names start with an ASCII letter and continue with letters, digits or hyphens. Names are case-sensitive. Values can be strings, numbers or booleans.
+Conditions accept is, isNot, >, <, >=, <=, contains, isEmpty, isNotEmpty and isAnyOf. Block fields use `block:name.field`. A condition reads blocks on its own page, plus self-checks on any page. A rule with `add` or `subtract` that reads a self-check must be on the self-check's own page; on a later page it doesn't count. To use another question's result on a later page, add a rule on the question's page that sets a variable, then test that variable on the later page. Variable names start with an ASCII letter and continue with letters, digits or hyphens. Names are case-sensitive. Values can be strings, numbers or booleans.
 
 | Action | Form |
 |---|---|
@@ -49,5 +49,7 @@ While its rule is true, `jump @name` makes Next open the page that holds the blo
 The optional because clause is a JSON double-quoted string. Escape quotes, backslashes and control characters with JSON escapes. The reason explains the unavailable Continue control. Without a reason, a localized fallback cannot describe your prerequisite.
 
 Conditional visibility uses braces, as in `::: note Hint {visible="attempts >= 3"}`. Put learner text in the body. Use hide for initially hidden content shown by rules.
+
+In a course with a pass mark, make sure every learner can answer the questions it needs. If a learner finishes while a rule hides one of them, the LMS gets no pass or fail. Export and `praxity inspect` [warn about such a rule](../cli.md#export-settings).
 
 Course validation checks referenced variables, block names and fields. Unknown actions fail visibly. Export and `praxity inspect` still succeed, with a warning, when a rule names a block that isn't published, a jump finds no other page to open, or a condition reads a block on another page. Use the [Continue gate pattern](../examples/patterns/continue-gate.prax) and [scenario feedback pattern](../examples/patterns/scenario-feedback.prax) for complete examples. Guided module decks and static PDF workbooks refuse unsupported dynamic logic.

@@ -4,7 +4,6 @@ import {
 	type CoursePackageDeploymentTarget,
 	EmptyCourseError,
 	type ExportResult,
-	HiddenPassMarkQuestionError,
 	PassMarkQuestionError,
 	preparePublicationContext,
 } from "@praxity/export-pipeline";
@@ -44,12 +43,8 @@ import {
 	NarrationUnlinkedError,
 	type ProjectExportInput,
 } from "./build-export-input-from-project";
-import { missingAssetWarnings } from "./export-warnings";
-import {
-	hiddenQuestionRefusal,
-	LessonDiagnosticsError,
-	resolvePublishableLessons,
-} from "./lesson-diagnostics";
+import { hiddenQuestionWarnings, missingAssetWarnings } from "./export-warnings";
+import { LessonDiagnosticsError, resolvePublishableLessons } from "./lesson-diagnostics";
 import { resolvePdfAssets } from "./resolve-pdf-assets";
 import { resolveTypstExecutable } from "./resolve-typst-executable";
 
@@ -419,6 +414,7 @@ export async function exportProject(
 		baseInput.authorWarnings = [
 			...(baseInput.authorWarnings ?? []),
 			...missingAssetWarnings(artifact.missingAssets, lessons, options.adviceLocale),
+			...hiddenQuestionWarnings(artifact.hiddenPassMarkQuestions, lessons, options.adviceLocale),
 		];
 		const format = toPipelineFormat(options.format);
 		const target: CoursePackageDeploymentTarget = {
@@ -437,8 +433,6 @@ export async function exportProject(
 		}
 	} catch (error) {
 		if (error instanceof EmptyCourseError) throw error;
-		if (error instanceof HiddenPassMarkQuestionError)
-			throw hiddenQuestionRefusal(error, lessons, options.adviceLocale);
 		if (error instanceof PassMarkQuestionError)
 			throw new ProjectExportError("export_failed", passMarkQuestionMessage(options.adviceLocale), {
 				cause: error,

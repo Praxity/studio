@@ -1,7 +1,6 @@
 import {
 	assertCoursePublication,
 	EmptyCourseError,
-	HiddenPassMarkQuestionError,
 	MissingAssetError,
 	PassMarkQuestionError,
 	PracticeAdmissionError,
@@ -28,7 +27,11 @@ import { listProjectAssets } from "../project-assets";
 import { passMarkQuestionMessage, resolveCompletionSettings } from "../project-config";
 import type { AuthorWarning } from "./accessibility-enforcement";
 import { buildAdmittedCoursePreviewInput } from "./build-export-input-from-project";
-import { requiredAssetWarnings, unreadableAssetsWarning } from "./export-warnings";
+import {
+	hiddenQuestionWarnings,
+	requiredAssetWarnings,
+	unreadableAssetsWarning,
+} from "./export-warnings";
 
 export interface LessonDiagnostic
 	extends Partial<Pick<PracticeSourceDiagnostic, "messageRef" | "span">> {
@@ -56,33 +59,6 @@ export class LessonDiagnosticsError extends Error {
 		);
 		this.name = "LessonDiagnosticsError";
 	}
-}
-
-export function hiddenQuestionRefusal(
-	error: HiddenPassMarkQuestionError,
-	lessons: ReadonlyMap<string, ReadLessonResult>,
-	locale = "en",
-): Error {
-	const { ruleId, countedId, isGroup } = error.hidden;
-	const places = [ruleId, countedId].flatMap((id) =>
-		[...lessons].flatMap(([file, read]) => {
-			const span = read.spans.get(id);
-			return span ? [{ file, line: span.startLine + 1, read }] : [];
-		}),
-	);
-	if (places.length !== 2) return error;
-	const [{ file, line, read }, counted] = places;
-	const code = "hidden-scored-question";
-	const message = lessonErrorMessage(code, locale, {
-		targetPath: counted.file,
-		targetLine: counted.line,
-		isGroup,
-	});
-	return new LessonDiagnosticsError(
-		"project_invalid",
-		[{ code, message, file, line, column: 1, block: lessonBlockAtLine(read, line) }],
-		error,
-	);
 }
 
 const refusedSource = (
@@ -201,8 +177,8 @@ export async function preparationWarnings(
 		const warnings = assets ? [] : [unreadableAssetsWarning(adviceLocale)];
 		for (;;) {
 			try {
-				await assertCoursePublication(input);
-				return warnings;
+				const hidden = await assertCoursePublication(input);
+				return [...warnings, ...hiddenQuestionWarnings(hidden, identity.lessons, adviceLocale)];
 			} catch (error) {
 				if (
 					missingLessons.length &&
@@ -246,8 +222,6 @@ export async function preparationWarnings(
 		}
 	} catch (error) {
 		if (!(error instanceof Error)) throw error;
-		if (error instanceof HiddenPassMarkQuestionError)
-			throw hiddenQuestionRefusal(error, identity.lessons, adviceLocale);
 		const { code, message } = publicationRefusal(error, adviceLocale);
 		const diagnostics = [...identity.lessons].flatMap(([file, read]) =>
 			refusedLines(read, error).map((line) => ({

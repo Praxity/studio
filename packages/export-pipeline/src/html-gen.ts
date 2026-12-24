@@ -1,3 +1,4 @@
+import { assessmentStatePolicy } from "@praxity/content-model";
 import {
 	compileVisibleExpression,
 	type DeckDesign,
@@ -16,6 +17,7 @@ import { getPageFocusDefault } from "@praxity/grammar/src/page-nav-overrides.ts"
 import {
 	choiceFactError,
 	choiceStateQuestion,
+	hasAutomaticAnswer,
 	resolveAssessmentDontKnow,
 } from "@praxity/shared-blocks/assessment-choice";
 import { compileBlockStatePolicy } from "@praxity/shared-blocks/block-state-policy";
@@ -39,14 +41,12 @@ import {
 	prepareInlineBlocks,
 	renderInlineIcons,
 } from "@praxity/shared-blocks/inline-markdown";
+import { type LogicAction, normalizeAction } from "@praxity/shared-blocks/logic/evaluate";
+import { flattenLogicBlocks } from "@praxity/shared-blocks/logic/flatten-blocks";
 import {
-	flattenLogicBlocks,
-	type LogicBlockLike,
-} from "@praxity/shared-blocks/logic/flatten-blocks";
-import {
-	findRuleHidingQuestions,
 	initiallyHiddenBlockIds,
 	resolveBlockRef,
+	resolveBlockTargetIds,
 } from "@praxity/shared-blocks/logic/visibility";
 import {
 	narrationDisplayText,
@@ -906,36 +906,6 @@ function assertPracticePublication(pages: readonly PraxityPage[], locale = "en")
 	assertPracticeLogic(pages, locale);
 }
 
-function autoScored(block: LogicBlockLike): boolean {
-	if (block.type !== "assessment") return false;
-	const data = block.data;
-	if ((data.gradingMode ?? (data.graded ? "exact" : "none")) === "none") return false;
-	const assessmentType = data.assessmentType ?? "choice";
-	if (assessmentType === "choice") {
-		const response = data.response as { options?: { isCorrect?: boolean }[] } | undefined;
-		return (
-			Array.isArray(response?.options) &&
-			response.options.some((option) => option?.isCorrect === true)
-		);
-	}
-	if (assessmentType !== "fillBlank") {
-		return ["hotspot", "matching", "sequence", "categorize"].includes(String(assessmentType));
-	}
-	const response = data.response as
-		| { blanks?: { answer?: string; alternatives?: string[] }[] }
-		| undefined;
-	return (
-		Array.isArray(response?.blanks) &&
-		response.blanks.some(
-			(blank) =>
-				blank &&
-				[blank.answer, ...(Array.isArray(blank.alternatives) ? blank.alternatives : [])].some(
-					(answer) => typeof answer === "string" && answer.trim().length > 0,
-				),
-		) === true
-	);
-}
-
 export function collectRequiredAssessmentIds(
 	pages: readonly PraxityPage[],
 	purpose: "knowledgeChecks" | "passingScore" = "knowledgeChecks",
@@ -952,6 +922,35 @@ export function collectRequiredAssessmentIds(
 			if (!hiddenIds.has(block.id)) continue;
 			for (const child of flattenLogicBlocks([block])) hiddenIds.add(child.id);
 		}
+		const autoScored = (block: (typeof blocks)[number]) => {
+			if (block.type !== "assessment") return false;
+			const data = block.data;
+			if ((data.gradingMode ?? (data.graded ? "exact" : "none")) === "none") return false;
+			const assessmentType = data.assessmentType ?? "choice";
+			if (assessmentType === "choice") {
+				const response = data.response as { options?: { isCorrect?: boolean }[] } | undefined;
+				return (
+					Array.isArray(response?.options) &&
+					response.options.some((option) => option?.isCorrect === true)
+				);
+			}
+			if (assessmentType !== "fillBlank") {
+				return ["hotspot", "matching", "sequence", "categorize"].includes(String(assessmentType));
+			}
+			const response = data.response as
+				| { blanks?: { answer?: string; alternatives?: string[] }[] }
+				| undefined;
+			return (
+				Array.isArray(response?.blanks) &&
+				response.blanks.some(
+					(blank) =>
+						blank &&
+						[blank.answer, ...(Array.isArray(blank.alternatives) ? blank.alternatives : [])].some(
+							(answer) => typeof answer === "string" && answer.trim().length > 0,
+						),
+				) === true
+			);
+		};
 		const requiredChecks = new Set(
 			blocks
 				.filter((block) => block.data.required !== false && autoScored(block))
@@ -996,31 +995,54 @@ export function collectRequiredAssessmentIds(
 	return [...requiredIds];
 }
 
-export function findRuleHidingCountedQuestion(
+export interface HiddenPassMarkQuestion {
+	readonly ruleId: string;
+	readonly countedId: string;
+	readonly isGroup: boolean;
+}
+
+export function rulesHidingPassMarkQuestions(
 	pages: readonly PraxityPage[],
 	countedIds: readonly string[],
-): { ruleId: string; countedId: string; isGroup: boolean } | undefined {
-	const all = pages.flatMap((page) => flattenLogicBlocks(page.blocks));
-	for (const page of pages) {
+): HiddenPassMarkQuestion[] {
+	return pages.flatMap((page) => {
 		const blocks = flattenLogicBlocks(page.blocks);
-		const local = new Set(blocks.map(({ id }) => id));
-		const readable = [
-			...blocks,
-			...all.filter(({ id, type }) => type === "selfCheck" && !local.has(id)),
-		];
+		const rules = blocks.filter(({ type }) => type === "logic");
+		const targets = (rule: PraxityBlock, type: "show" | "hide") =>
+			((rule.data.actions ?? []) as LogicAction[])
+				.map(normalizeAction)
+				.flatMap((action) => (action?.type === type ? action.targets : []))
+				.flatMap((target) => resolveBlockTargetIds(blocks, target));
+		const shown = new Set(rules.flatMap((rule) => targets(rule, "show")));
+		const hiding = rules.map((rule) => {
+			const ids = targets(rule, "hide").filter((id) => !shown.has(id));
+			const hidden = flattenLogicBlocks(blocks.filter(({ id }) => ids.includes(id)));
+			return { ruleId: rule.id, hidden: new Set(hidden.map(({ id }) => id)) };
+		});
+		const found = new Map<string, HiddenPassMarkQuestion>();
 		for (const { id, data } of blocks.filter((block) => countedIds.includes(block.id))) {
 			const members = data.memberBlockIds as string[] | undefined;
 			const questions = members
-				? blocks.filter((block) => members.includes(block.id) && autoScored(block))
-				: [{ id }];
-			const ruleId = findRuleHidingQuestions(
-				readable,
-				questions.map((question) => question.id),
+				? blocks
+						.filter(
+							(block) =>
+								members.includes(block.id) &&
+								assessmentStatePolicy(block.data as unknown as AssessmentBlockData, true).graded &&
+								hasAutomaticAnswer(block),
+						)
+						.map((block) => block.id)
+				: [id];
+			if (!questions.every((question) => hiding.some(({ hidden }) => hidden.has(question))))
+				continue;
+			const free = hiding.filter(
+				({ ruleId, hidden }) =>
+					!found.has(ruleId) && questions.some((question) => hidden.has(question)),
 			);
-			if (ruleId) return { ruleId, countedId: id, isGroup: members !== undefined };
+			for (const { ruleId } of members ? free.slice(0, 1) : free)
+				found.set(ruleId, { ruleId, countedId: id, isGroup: members !== undefined });
 		}
-	}
-	return undefined;
+		return [...found.values()];
+	});
 }
 
 export function publishedReadingTimes(pages: readonly Pick<PraxityPage, "blocks">[]) {
