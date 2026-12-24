@@ -42,7 +42,7 @@ it.each([
 	expect(html).toContain(
 		' class="praxity-assessment-stem">Explain &lt;b&gt;why&lt;/b&gt; &amp; how</h',
 	);
-	expect(html).toContain("<textarea");
+	expect(html).toMatch(/<textarea id="([^"]+)" name="\1"/);
 	for (const hidden of ["hidden model", "Secret label", "secret hint"])
 		expect(html).not.toContain(hidden);
 });
