@@ -1103,6 +1103,70 @@ for (const [variant, locale] of [
 	});
 }
 
+for (const locale of ["en", "fr"] as const) {
+	for (const [width, textSize] of [
+		[320, "100%"],
+		[1280, "100%"],
+		[1280, "200%"],
+	] as const) {
+		test(`the required activity link shows a long title in full in ${locale} at ${width}px with ${textSize} text`, async ({
+			page,
+		}, testInfo) => {
+			const title =
+				locale === "fr"
+					? "Quels renseignements devez-vous transmettre à la personne responsable du quart suivant avant de quitter la salle de commande ?"
+					: "Which details do you need to give the person responsible for the next shift before you leave the control room?";
+			await page.setViewportSize({ width, height: 720 });
+			await page.goto(base + (locale === "fr" ? frenchEntry : entry));
+			await expect(page.locator(".praxity-deck")).toHaveAttribute("data-ready", "true");
+			await page.addStyleTag({ content: `html { font-size: ${textSize} !important; }` });
+			const next = page.locator("#deck-next");
+			await next.click();
+			await page
+				.locator('[data-deck-slide]:not([hidden]) [data-block-id="practice-gate"]')
+				.locator(".praxity-assessment-stem-content")
+				.evaluate((element, text) => {
+					element.textContent = text;
+				}, title);
+			await next.click();
+			const notice = page.locator(".deck-gate-notice");
+			await expect(notice).toHaveText(
+				`${locale === "fr" ? "Aller à l’activité requise" : "Go to required activity"}: ${title}`,
+			);
+			await expect(notice).toHaveCSS("text-decoration-line", "underline");
+			await page.screenshot({ path: testInfo.outputPath("notice.png") });
+			const layout = await notice.evaluate((element) => {
+				const lines = (node: Element) => {
+					const range = document.createRange();
+					range.selectNodeContents(node);
+					return [...range.getClientRects()];
+				};
+				const status = document.getElementById("deck-status");
+				if (!status) throw new Error("Missing status");
+				const box = element.getBoundingClientRect();
+				return {
+					height: box.height,
+					bottom: box.bottom,
+					statusTop: status.getBoundingClientRect().top,
+					startsWithStatus: Math.abs(lines(element)[0].left - lines(status)[0].left) <= 1,
+					hidden: lines(element).filter((line) =>
+						[line.left + 1, line.right - 1].some(
+							(x) =>
+								x < box.left ||
+								x > box.right ||
+								document.elementFromPoint(x, line.top + line.height / 2) !== element,
+						),
+					).length,
+				};
+			});
+			expect(layout.hidden).toBe(0);
+			expect(layout.startsWithStatus).toBe(true);
+			expect(layout.height).toBeGreaterThanOrEqual(44);
+			expect(layout.bottom).toBeLessThanOrEqual(layout.statusTop + 1);
+		});
+	}
+}
+
 test("direct entry and history explain denied destinations, then open a completed slide", async ({
 	page,
 }) => {

@@ -3014,8 +3014,7 @@ html.praxity-shell-ready [data-a11y-toolbar] {
 .deck-follow > button,
 .deck-panel-heading > button,
 #deck-narration button,
-#deck-resume-follow,
-.deck-gate-notice {
+#deck-resume-follow {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
