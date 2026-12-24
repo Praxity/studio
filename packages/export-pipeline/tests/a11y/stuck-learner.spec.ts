@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { readLesson, readSelfCheckContent } from "@praxity/grammar";
 import { flattenLogicBlocks } from "@praxity/shared-blocks/logic/flatten-blocks";
 import AdmZip from "adm-zip";
@@ -87,6 +87,24 @@ const open = (page: Page, course: Course, waitUntil: "load" | "domcontentloaded"
 	page.goto(`https://course.example/${paths[course]}`, { waitUntil });
 const fail = (page: Page, script: string) =>
 	page.route(`**/${script}-*.js`, (route) => route.abort("failed"));
+const devicePixelsCutOff = (target: Locator) =>
+	target.evaluate(
+		(element) =>
+			new Promise<number>((resolve) => {
+				const observer = new IntersectionObserver(
+					([{ boundingClientRect: all, intersectionRect }]) => {
+						observer.disconnect();
+						const { top, right, bottom, left } = intersectionRect;
+						resolve(
+							Math.max(top - all.top, all.right - right, all.bottom - bottom, left - all.left) *
+								devicePixelRatio,
+						);
+					},
+				);
+				observer.observe(element);
+				requestAnimationFrame(() => {});
+			}),
+	);
 const next = (page: Page) => page.locator("#praxity-page-nav [data-page-number='2']").first();
 const answer = (page: Page) => page.locator("[data-self-check] textarea");
 const complete = async (page: Page) => {
@@ -179,13 +197,15 @@ test("a keyboard learner is led to a required activity on the back of another sl
 	await expect(turn).toBeInViewport();
 	await expect(turn).toHaveAttribute("aria-expanded", "false");
 	await expect(turn).toHaveAccessibleDescription("Please complete this checklist");
-	await expect(message).toBeInViewport({ ratio: 1 });
+	await expect(message).toBeInViewport();
+	await expect.poll(() => devicePixelsCutOff(message)).toBeLessThan(1);
 	await page.keyboard.press("Enter");
 	await expect(turn).toHaveAttribute("aria-expanded", "true");
 	await expect(page.locator('[data-island="checklist"]')).toHaveAttribute("data-hydrated", "");
 	await goNext();
 	await expect(task).toBeFocused();
-	await expect(message).toBeInViewport({ ratio: 1 });
+	await expect(message).toBeInViewport();
+	await expect.poll(() => devicePixelsCutOff(message)).toBeLessThan(1);
 	await page.keyboard.press("Space");
 	await goNext();
 	await expect(page.getByText("The end.")).toBeVisible();
