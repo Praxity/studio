@@ -31,6 +31,8 @@ Tick boxes in questions and checklists, and the boxes around answer letters, now
 
 Learners now read an option's feedback only when they chose that option. In a choice question with feedback on some options, choosing one without any used to show another option's feedback. So did "I don't know". Those answers now show just the result, or the question's own `feedback:` or `incorrect:` text if there is one. In a question with no right answer, each chosen option now shows its own feedback; before, learners could see only the first option's. Answers, scores and progress already saved don't change. Export a published course again to get the fix.
 
+A phone link, or a link to a course file or another page, no longer stops the PDF export. Phone links work in the PDF, and a link to a course page goes to that page. A link to a file prints as its label, with a footnote saying that the file is available in the interactive course. In checklists, that note is now a footnote too. If a link still stops the export, the message names the lesson and the link, in English or French.
+
 ## Owner steps before the first public release
 
 The owner does these three once, before the first public Rubato pack:

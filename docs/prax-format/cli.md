@@ -942,6 +942,12 @@ answer piping, or branching action buttons. The error gives the lesson and block
 Author a static version of that content to export a PDF. HTML and SCORM exports
 are unaffected. Equations also need an authored text alternative before they print.
 
+Web, email and phone links work in the PDF, and so do links to pages and blocks that are printed in it.
+A link to a course file, or to a page that isn't in the PDF, prints as its label. A note says that it is
+available in the interactive course, as a footnote for a link in text and below a button. The export returns
+a diagnostic for each one. A `#` link to hidden or missing content, or a link with an address that isn't
+allowed, stops the export. The error names the lesson and the link.
+
 ## Standalone package
 
 An integrator can supply the standalone Studio package with Node 24.22.1 or later in

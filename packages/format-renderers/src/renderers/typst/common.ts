@@ -9,7 +9,7 @@ export interface TypstHtmlOptions {
 export { escapeTypst, typstString } from "./escaping.ts";
 
 export function safeTypstLink(url: string, content: string): string {
-	if (!/^(https?:|mailto:)/i.test(url) || /[\u0000-\u0020\u007f-\u009f]/.test(url)) {
+	if (!/^(https?:|mailto:|tel:)/i.test(url) || /[\u0000-\u0020\u007f-\u009f]/.test(url)) {
 		return content;
 	}
 	try {
