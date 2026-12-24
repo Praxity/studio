@@ -104,29 +104,25 @@ their IDs. Each command changes one title:
 praxity edit my-course setPageTitle --at week-4.prax#3 --arg 'title=Quick recall from week 3'
 ```
 
-`praxity inspect my-course --blocks` lists each page's address, such as
-`week-4.prax#3`. When you renumber a course, run one command for each page title
-that has a number. You don't need `identity init` between them.
+`praxity inspect my-course --blocks` lists each page with its address, such as
+`week-4.prax#3`, and its title as the `label`. When you renumber a course, run one
+command for each page title that has a number. You don't need `identity init`
+between them. Put a title that is only a number, or `true` or `false`, in double
+quotes: `--arg 'title="2027"'`.
 
-If you edited page titles in the files, `identity init` and export often refuse.
-When titles are the only problem and each page's content shows which page it is,
-the message prints the old titles and one command for each new title. Put all the
-old titles back first, because `praxity edit` refuses until you do. Then run the
-commands, and `identity init` again. Your other edits can stay. If a listed page is
-a new page that reuses the old page's content, put the old page back, remove it
-with `deletePage`, then add the new one.
+If you changed titles or other saved content in the files, `identity init` and
+export often refuse. Put the old titles and text back, and put moved or removed
+content back in its old place, because `praxity edit` refuses until you do. Then
+make each change with `praxity edit`:
 
-Pages with the same content, such as the same reflection question every week, get
-no commands. Praxity can't tell a new title from a moved page there, and a wrong
-guess would shift learners' answers. Undo the change in the file, then use
-`setPageTitle` for a title, `movePage` to move a page or `deletePage` to remove one.
-
-When `identity init` can't match changed text, undo the change in the file, then
-make it with `praxity edit`:
-
-- `setText` for wording;
+- `setPageTitle` for a page title;
+- `setText` for wording, with `--arg field=text` and `--arg 'text=<new text>'`. Use
+  `field=subject` for a question and `field=value` for a `nav:` label;
 - `deleteBlocks` to remove a block or an answer option;
+- `movePage` to move a page, with `--arg direction=up` or `--arg direction=down`;
 - `deletePage` to remove a page.
+
+No command changes page settings such as `{hideTitle}` or removes a `nav:` label.
 
 For a question, use `setText` if it is still the same question. It keeps the ID,
 and a returning learner's old answer can still show, except in multiple choice.
@@ -176,11 +172,11 @@ If you moved the text:
 2. Put the new text back and run `praxity identity init <course>` again.
 
 If you renamed or renumbered lesson files, follow these steps, and keep the
-`lessons` list in `course.yaml` in line with the file names. Your edits can stay,
-except page titles:
+`lessons` list in `course.yaml` in line with the file names. Added text can stay:
 
 1. Take new lessons out of the folder, give each file its old name back, and put
-   back any page title you changed. Run `praxity identity init <course>`.
+   back any saved text, page title, `nav:` label or page setting you changed. Run
+   `praxity identity init <course>`.
 2. Rename one file at a time, last file first, and run
    `praxity identity init <course>` after each rename. If a name is already taken,
    for example when you swap two lessons, use a temporary name first.

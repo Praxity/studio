@@ -18,7 +18,6 @@ import {
 	IdentityStoreError,
 	initializeCourseIdentity,
 	previewCourseIdentityInitialization,
-	type RetitledPage,
 } from "./identity-store";
 import { withProjectFileTransaction } from "./project-file-transactions";
 import { sourceErrorRepair } from "./studio/identity-review";
@@ -42,39 +41,11 @@ export function formatIdentityCourseArgument(course: string): string {
 	return `'${course.replaceAll("'", process.platform === "win32" ? "''" : "'\"'\"'")}'`;
 }
 
-function titleArgument(title: string): string {
-	try {
-		JSON.parse(title);
-		return JSON.stringify(title);
-	} catch {
-		return title;
-	}
-}
-
-export function formatRetitledAdvice(
-	template: string,
-	course: string | undefined,
-	pages: readonly RetitledPage[],
-): string {
-	const courseArgument = course ? formatIdentityCourseArgument(course) : "<course>";
-	const values: Record<string, string> = {
-		"{course}": courseArgument,
-		"{titles}": pages.map(({ file, line, oldLine }) => `${file}:${line}: ${oldLine}`).join("\n"),
-		"{commands}": pages
-			.map(
-				({ address, title }) =>
-					`praxity edit ${courseArgument} setPageTitle --at ${formatIdentityCourseArgument(address)} --arg ${formatIdentityCourseArgument(`title=${titleArgument(title)}`)}`,
-			)
-			.join("\n"),
-	};
-	return template.replace(/\{(?:course|titles|commands)\}/g, (key) => values[key]);
-}
-
 export function formatIdentityAdvice(
 	template: string,
 	course?: string,
 	location?: { file: string; line: number; rivalFile?: string; rivalLine?: number },
-	shared?: { keepIds: string; renamedLessons: string },
+	shared?: { keepIds: string; titleCommand: string; renamedLessons: string },
 ): string {
 	const values: Record<string, string> = {
 		"{course}": course ? formatIdentityCourseArgument(course) : "<course>",
@@ -85,6 +56,7 @@ export function formatIdentityAdvice(
 	};
 	return template
 		.replace("{keepIds}", () => shared?.keepIds ?? "")
+		.replace("{titleCommand}", () => shared?.titleCommand ?? "")
 		.replace("{renamedLessons}", () => shared?.renamedLessons ?? "")
 		.replace(/\{(?:course|file|line|rivalFile|rivalLine)\}/g, (key) => values[key]);
 }
@@ -208,9 +180,6 @@ export async function runIdentityInitCli(
 			error.messageRef.key === "desktop.identity.invalidFile"
 				? projectIdentityRecoveryMessage(locale)
 				: undefined) ??
-			(error instanceof IdentityStoreError && error.initialization?.retitled?.length
-				? formatRetitledAdvice(messages.retitled, args[2], error.initialization.retitled)
-				: undefined) ??
 			(error instanceof IdentityStoreError && error.initialization?.rederive
 				? formatIdentityAdvice(
 						error.initialization.contested
@@ -239,6 +208,7 @@ export async function runIdentityInitCli(
 									: messages.sourceError,
 							args[2],
 							error,
+							messages,
 						),
 						sourceErrorRepair(locale, error),
 					]

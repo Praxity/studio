@@ -109,7 +109,7 @@ describe.each(["en", "fr"])("identity routing in %s", (locale) => {
 				expect(result.exitCode).toBe(1);
 				expect(
 					JSON.parse(result.stdout).error.message.replace(
-						/ (?:If the course has been published|Si le cours a déjà été publié),.*/u,
+						/\s(?:No files were changed|Aucun fichier n'a été modifié)\..*/su,
 						"",
 					),
 				).toBe(
@@ -482,10 +482,10 @@ describe.each(["en", "fr"])("identity routing in %s", (locale) => {
 			const before = await identityBytes(fresh);
 			const result = await run(fresh, command, locale);
 			expect(result.exitCode).toBe(1);
-			expect(JSON.parse(result.stdout).error.message).toBe(
+			expect(JSON.parse(result.stdout).error.message.split("\n")[0]).toBe(
 				locale === "en"
-					? `${command === "init" ? "Identity initialization refused" : "Export refused"}: first.prax:3: several saved blocks had this text and fewer copies remain, so Praxity can't tell which you removed. Restore the removed copy, ${command === "init" ? "then run" : "run"} praxity identity init '${fresh}'${command === "init" ? "." : ", then export again."} If this course has never been published, you can instead run it with --rederive --confirm-unpublished; these blocks then get new IDs.`
-					: `${command === "init" ? "Initialisation des identités refusée" : "Export refusé"} : first.prax:3 : plusieurs blocs enregistrés avaient ce texte et il reste moins de copies ; Praxity ne peut pas savoir laquelle vous avez supprimée. Restaurez la copie supprimée, ${command === "init" ? "puis lancez" : "lancez"} praxity identity init '${fresh}'${command === "init" ? "." : ", puis relancez l'export."} Si ce cours n'a jamais été publié, vous pouvez plutôt lancer cette commande avec --rederive --confirm-unpublished ; ces blocs recevront alors de nouveaux identifiants.`,
+					? `${command === "init" ? "Identity initialization refused" : "Export refused"}: first.prax:3: several saved blocks had this text and fewer copies remain, so Praxity can't tell which you removed. Restore the removed copy, or put the old page title back if you changed a title in the file. ${command === "init" ? "Then run" : "Run"} praxity identity init '${fresh}'${command === "init" ? "." : ", then export again."} If this course has never been published, you can instead run it with --rederive --confirm-unpublished; these blocks then get new IDs. To change a page title after that, use:`
+					: `${command === "init" ? "Initialisation des identités refusée" : "Export refusé"} : first.prax:3 : plusieurs blocs enregistrés avaient ce texte et il reste moins de copies ; Praxity ne peut pas savoir laquelle vous avez supprimée. Restaurez la copie supprimée, ou remettez l'ancien titre de page si vous avez modifié un titre dans le fichier. ${command === "init" ? "Lancez ensuite" : "Lancez"} praxity identity init '${fresh}'${command === "init" ? "." : ", puis relancez l'export."} Si ce cours n'a jamais été publié, vous pouvez plutôt lancer cette commande avec --rederive --confirm-unpublished ; ces blocs recevront alors de nouveaux identifiants. Pour changer ensuite un titre de page, utilisez :`,
 			);
 			expect((await run(fresh, "init", locale)).exitCode).toBe(1);
 			expect(await identityBytes(fresh)).toEqual(before);

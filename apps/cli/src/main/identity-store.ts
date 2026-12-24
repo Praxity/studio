@@ -364,13 +364,6 @@ interface ContestedIdentityLocation {
 	rivalFile: string;
 	rivalLine: number;
 }
-export interface RetitledPage {
-	file: string;
-	line: number;
-	address: string;
-	oldLine: string;
-	title: string;
-}
 interface IdentityInitializationChanges {
 	added: IdentityBlockLocation[];
 	retired: IdentityRetiredLocation[];
@@ -385,7 +378,6 @@ export class IdentityStoreError extends Error {
 			rederive: boolean;
 			contested?: ContestedIdentityLocation;
 			pending?: { file: string; line: number; copyCountDropped: boolean; sameTitlePages?: boolean };
-			retitled?: RetitledPage[];
 		},
 	) {
 		super(fallback, { cause });
@@ -1664,82 +1656,6 @@ function identityInitialization(result: ResolvedCourseIdentity) {
 	};
 }
 
-function retitledPages(result: ResolvedCourseIdentity): RetitledPage[] {
-	const baseline = required(baselines.get(result), "initialization admission");
-	const input = baseline.retirementInput ?? baseline.readInput;
-	const { durable } = identityInitialization(result);
-	const placed = new Map(result.identity.sourceMappings.map(({ id, file }) => [id, file]));
-	const pagesOf = (nodes: [string, IdentityNode][], fileOf: (id: string) => string) =>
-		nodes
-			.filter(([, node]) => node.kind === "page")
-			.map(([id, page]) => ({
-				id,
-				page,
-				file: fileOf(id),
-				settings: serializeIdentity(JSON.parse(page.canonical).settings),
-				blocks: nodes
-					.filter(([, node]) => node.parent === id && node.kind === "block")
-					.map(([, node]) => node.canonical),
-			}));
-	const saved = input.priorSnapshots.flatMap((snapshot) => {
-		const hash = baseline.retirementRecords.get(snapshot.lessonId)?.hash;
-		const file = input.priorHeads?.find((head) => head.head === hash)?.path ?? "";
-		return pagesOf(
-			Object.entries(snapshot.nodes).filter(([id]) => durable.has(id)),
-			() => file,
-		);
-	});
-	const live = pagesOf(
-		result.identity.snapshots
-			.flatMap((snapshot) => Object.entries(snapshot.nodes))
-			.filter(([id]) => placed.has(id)),
-		(id) => placed.get(id) ?? "",
-	);
-	const holds = (now: string[], before: string[]) =>
-		before.length ? before.every((block) => now.includes(block)) : !now.length;
-	const pagesIn = (pages: typeof live, file: string) =>
-		pages.filter((page) => page.file === file).length;
-	const samePages = new Set<string>();
-	const pages = saved.flatMap((before) => {
-		const matches = live.filter(({ blocks }) => holds(blocks, before.blocks));
-		const [after] = matches;
-		if (
-			matches.length !== 1 ||
-			after.settings !== before.settings ||
-			pagesIn(live, after.file) !== pagesIn(saved, after.file) ||
-			saved.filter(({ blocks }) => holds(after.blocks, blocks)).length !== 1
-		)
-			return [];
-		const { tree } = required(result.lessons.get(after.file), "retitled lesson");
-		const subject = tree.root.children.find(
-			({ span }) => span.start === after.page.span.start,
-		)?.subject;
-		const { source } = tree.stream;
-		const title = subject ? source.slice(subject.span.start, subject.span.end) : "";
-		if (!subject || /[{}]/u.test(before.page.label + title)) return [];
-		samePages.add(before.id);
-		if (before.page.label === after.page.label) return [];
-		const { line, column } = lineColumn(source, subject.span.start);
-		const text = source.split(/\r?\n/u)[line - 1];
-		return [
-			{
-				file: after.file,
-				line,
-				address: `${after.file}#${after.page.order + 1}`,
-				oldLine:
-					text.slice(0, column - 1) + before.page.label + text.slice(column - 1 + title.length),
-				title,
-			},
-		];
-	});
-	const unsure = saved.some((before) => {
-		if (samePages.has(before.id)) return false;
-		const after = live.find(({ id }) => id === before.id);
-		return after?.page.label !== before.page.label || !holds(after.blocks, before.blocks);
-	});
-	return unsure ? [] : pages;
-}
-
 export function identityRetirements(result: ResolvedCourseIdentity): IdentityRetiredLocation[] {
 	const baseline = required(baselines.get(result), "initialization admission");
 	const input = baseline.retirementInput ?? baseline.readInput;
@@ -1934,7 +1850,6 @@ export async function initializeCourseIdentity(
 						rederive: true,
 						...(contested ? { contested } : {}),
 						...(pending ? { pending } : {}),
-						retitled: retitledPages(result),
 						added: newIdentityBlocks(result, initialization.prior),
 						retired: identityRetirements(result),
 					},
@@ -3292,7 +3207,6 @@ export function assertIdentityExportable(
 				retired: identityRetirements(result),
 				...(initialization.contested ? { contested: initialization.contested } : {}),
 				...(initialization.pending ? { pending: initialization.pending } : {}),
-				retitled: retitledPages(result),
 			},
 		);
 	}

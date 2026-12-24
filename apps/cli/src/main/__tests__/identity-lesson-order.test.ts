@@ -51,24 +51,6 @@ async function expectSteps(course: Course, steps: Lessons[]) {
 	for (const files of steps) expect(await course.step(files)).toMatchObject({ exitCode: 0 });
 }
 
-async function follow(course: Course, message: string, written: Lessons) {
-	const files = { ...written };
-	for (const [, file, line, title] of message.matchAll(/^(\S+\.prax):(\d+): (# .*)$/gmu)) {
-		const lines = files[file].split("\n");
-		lines[Number(line) - 1] = title;
-		files[file] = lines.join("\n");
-	}
-	await course.write(files);
-	const commands = message.split("\n").filter((line) => line.startsWith("praxity edit "));
-	for (const command of commands) {
-		const args = [...command.matchAll(/(?:'[^']*'|"[^"]*"|[^\s'"])+/gu)].map(([word]) =>
-			word.replace(/'([^']*)'|"([^"]*)"/gu, (_, single, double) => single ?? double),
-		);
-		const edit = await runPraxityCli(args.slice(1), runtime);
-		expect(edit.exitCode, `${command}\n${edit.stderr}`).toBe(0);
-	}
-	return commands.length;
-}
 const readLessons = async (course: Course, files: Lessons): Promise<Lessons> =>
 	Object.fromEntries(
 		await Promise.all(
@@ -80,147 +62,95 @@ const readLessons = async (course: Course, files: Lessons): Promise<Lessons> =>
 	);
 
 describe("page titles edited by hand", () => {
-	const days = (...numbers: number[]) =>
-		numbers
-			.map((day) => `# Day ${day}\n\n${choice("Did you check your harness?", "Yes")}`)
-			.join("\n");
-	const text = "Wait at the assembly point.";
-	it.each<[string, Lessons, Lessons, number]>([
-		["every numbered title in three lessons", course, { ...start, ...renumbered }, 6],
+	const pages = (first: string, second: string, nav = "") =>
+		`# ${first}\n${nav}\nWait at the assembly point.\n\n# ${second}\n\nLabel every drum.\n`;
+	const check = "Knowledge check";
+	const nav = (label: string) => `nav: ${label}\n`;
+	it.each<[string, string, string, string[], string[]]>([
+		["one page", pages("Day 1", "Tools"), pages("Fire", "Tools"), ["Fire"], []],
 		[
-			"a page without content, beside another edit",
-			{ "01.prax": `# Start\n\n${text}\n\n# Break\n` },
-			{ "01.prax": `# Start\n\n${text}\n\nAsk a warden.\n\n# Pause\n` },
-			1,
+			"two pages with the same title",
+			pages(check, check),
+			pages("Check: fire", "Check: drums"),
+			["Check: fire", "Check: drums"],
+			[],
 		],
 		[
-			"a page without content",
-			{ "01.prax": `# Start\n\n${text}\n\n# Break\n` },
-			{ "01.prax": `# Start\n\n${text}\n\n# Pause\n` },
-			1,
+			"one of two pages with the same title",
+			pages(check, check),
+			pages("Check: fire", check),
+			["Check: fire"],
+			[],
 		],
 		[
-			"a page with a setting that also gained a paragraph",
-			{ "01.prax": `# Start {hideTitle}\n\n${text}\n` },
-			{ "01.prax": `# Evacuation {hideTitle}\n\n${text}\n\nAsk a warden.\n` },
-			1,
-		],
-		[
-			"a year, quotes and an apostrophe",
-			{ "01.prax": `# Plan\n\n${text}\n\n# Goals\n\n${topics.drums[0]}\n` },
-			{ "01.prax": `# 2027\n\n${text}\n\n# What's "done"?\n\n${topics.drums[0]}\n` },
-			2,
-		],
-		[
-			"no-break spaces, and an old title with replacement signs",
-			{ "01.prax": `# Semaine 1\u00a0: $& et $1\n\n${text}\n` },
-			{ "01.prax": `# Mardi\u00a0: gants\u202f!\n\n${text}\n` },
-			1,
-		],
-		[
-			"a retitled page that also moved",
-			{ "01.prax": `# Start\n\n${text}\n\n# Break\n\n${topics.drums[0]}\n` },
-			{ "01.prax": `# Pause\n\n${topics.drums[0]}\n\n# Start\n\n${text}\n` },
-			1,
+			"a page whose nav label changed too",
+			pages("Day 1", "Tools", nav("Start")),
+			pages("Fire", "Tools", nav("Exits")),
+			["Fire"],
+			["Exits"],
 		],
 	])(
-		"%s: the printed steps set them and keep every ID",
-		async (_, saved, wanted, count) => {
-			const current = await newCourse(saved);
+		"%s: undo, then the printed commands, keeps every ID",
+		async (_, old, wanted, titles, navs) => {
+			const current = await newCourse({ "01.prax": old });
 			const before = await placeOf(current);
-			const refused = await current.step(wanted);
+			const refused = await current.step({ "01.prax": wanted });
 			expect(refused.exitCode).toBe(1);
-			const steps = JSON.parse(refused.stdout).error.message as string;
-			expect(await follow(current, steps, wanted)).toBe(count);
-			expect(await readLessons(current, wanted)).toEqual(wanted);
+			const message = JSON.parse(refused.stdout).error.message as string;
+			expect(message).toContain(`run praxity inspect '${current.root}' --blocks`);
+			const form = message.split("\n").find((line) => line.startsWith("praxity edit "));
+			expect(form).toBe(
+				`praxity edit '${current.root}' setPageTitle --at '<page address>' --arg 'title=<new title>'`,
+			);
+			await current.write({ "01.prax": old });
+			const listed = await runPraxityCli(["inspect", current.root, "--blocks"], runtime);
+			const addresses = JSON.parse(listed.stdout)
+				.blocks.filter(({ kind }: { kind: string }) => kind === "page")
+				.map(({ address }: { address: string }) => address);
+			const edits = [
+				...titles.map((title, index) => [
+					"setPageTitle",
+					"--at",
+					addresses[index],
+					"--arg",
+					`title=${title}`,
+				]),
+				...navs.map((label) => [
+					"setText",
+					"--at",
+					`${addresses[0]}.1`,
+					"--arg",
+					"field=value",
+					"--arg",
+					`text=${label}`,
+				]),
+			];
+			for (const edit of edits)
+				expect(await runPraxityCli(["edit", current.root, ...edit], runtime)).toMatchObject({
+					exitCode: 0,
+				});
 			expect(await current.init()).toMatchObject({ exitCode: 0 });
-			const after = await placeOf(current);
-			for (const [id, place] of before) expect(after.get(id)).toBe(place);
+			expect(await readLessons(current, { "01.prax": "" })).toEqual({ "01.prax": wanted });
+			expect(await placeOf(current)).toEqual(before);
 		},
-		30_000,
 	);
 
 	it.each([
-		["en", "1. Put these old titles back", "3. Export again."],
-		["fr", "1. Remettez ces anciens titres", "3. Relancez l'export."],
-	])("export prints the same steps in %s", async (lang, first, last) => {
-		const current = await newCourse({ "01.prax": `# Break\n` });
-		await current.write({ "01.prax": `# Pause\n` });
+		["en", "1. In the lesson files, undo your changes", "'title=<new title>'"],
+		["fr", "1. Dans les fichiers de leçon, annulez vos modifications", "'title=<nouveau titre>'"],
+	])("export prints the same steps in %s", async (lang, undo, title) => {
+		const current = await newCourse({ "01.prax": pages("Day 1", "Tools") });
+		await current.write({ "01.prax": pages("Fire", "Tools") });
+		const output = join(current.root, "course.pdf");
 		const refused = await runPraxityCli(
-			[
-				"export",
-				current.root,
-				"--format",
-				"pdf",
-				"--output",
-				join(current.root, "course.pdf"),
-				"--lang",
-				lang,
-			],
+			["export", current.root, "--format", "pdf", "--output", output, "--lang", lang],
 			runtime,
 		);
 		expect(refused.exitCode).toBe(1);
-		const steps = JSON.parse(refused.stdout).error.message as string;
-		expect(steps).toContain(first);
-		expect(steps).toContain(last);
-		expect(steps).toContain("\n01.prax:1: # Break\n");
-		expect(steps).toContain("setPageTitle --at '01.prax#1' --arg 'title=Pause'\n");
-	});
-
-	const page = (title: string, right: string) =>
-		`# ${title}\n\n${choice("Who lifts with you?", right)}\n`;
-	it.each<[string, Lessons, Lessons]>([
-		[
-			"a page was duplicated",
-			{ "01.prax": page("Lifting", "A colleague") },
-			{ "01.prax": page("At the dock", "A trained colleague") + page("Upstairs", "A colleague") },
-		],
-		[
-			"one of two pages with the same question got another one",
-			{ "01.prax": days(1, 2) },
-			{ "01.prax": `${days(2)}\n${page("Day 3", "A colleague")}` },
-		],
-		[
-			"a page took its neighbour's old title and the neighbour isn't the only one of its kind",
-			{ "01.prax": `${days(1)}\n# Day 2\n\n${text}\n`, "02.prax": `# Start\n\n${text}\n` },
-			{ "01.prax": `${days(2)}\n# Day 3\n\n${text}\n`, "02.prax": `# Start\n\n${text}\n` },
-		],
-		[
-			"pages with the same question could be retitled or moved",
-			{ "01.prax": days(1, 2, 3) },
-			{ "01.prax": days(2, 3, 4) },
-		],
-		[
-			"one of two pages with the same question went to another lesson",
-			{ "01.prax": days(1), "02.prax": `# Tools\n\n${text}\n` },
-			{ "01.prax": days(2), "02.prax": `# Tools\n\n${text}\n\n${days(1)}` },
-		],
-		[
-			"a retitled page's settings changed too",
-			{ "01.prax": "# Break\n" },
-			{ "01.prax": "# Pause {hideTitle}\n" },
-		],
-		["a title has braces", { "01.prax": "# Break\n" }, { "01.prax": "# Pause \\{short\\}\n" }],
-		[
-			"an empty page made way for one with content",
-			{ "01.prax": "# Break\n" },
-			{ "01.prax": `# Evacuation\n\n${text}\n` },
-		],
-		[
-			"a page made way for another",
-			{ "01.prax": `# Start\n\n${text}\n` },
-			{ "01.prax": `# Ladders\n\n${topics.ladders[0]}\n` },
-		],
-		[
-			"another lesson lost a paragraph too",
-			{ "01.prax": "# Break\n", "02.prax": `# Start\n\n${text}\n\n${topics.ladders[0]}\n` },
-			{ "01.prax": "# Pause\n", "02.prax": `# Start\n\n${text}\n` },
-		],
-	])("prints no commands when %s", async (_, saved, wanted) => {
-		const refused = await (await newCourse(saved)).step(wanted);
-		expect(refused.exitCode).toBe(1);
-		expect(refused.stdout).toContain("--rederive --confirm-unpublished");
-		expect(refused.stdout).not.toContain("setPageTitle --at '");
+		const { message } = JSON.parse(refused.stdout).error;
+		expect(message).toContain(undo);
+		expect(message).toContain(title);
+		expect(message).not.toMatch(/\{\w+\}/u);
 	});
 });
 

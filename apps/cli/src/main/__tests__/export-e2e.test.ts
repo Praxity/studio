@@ -1037,7 +1037,7 @@ describe("SCORM export end-to-end", () => {
 							expect(result.exitCode).toBe(1);
 							expect(
 								JSON.parse(result.stdout).error.message.replace(
-									/ (?:If the course has been published|Si le cours a déjà été publié),.*/u,
+									/\s(?:No files were changed|Aucun fichier n'a été modifié)\..*/su,
 									"",
 								),
 							).toBe(

@@ -35,7 +35,6 @@ import { saveExport } from "./export/save-export";
 import {
 	formatIdentityAdvice,
 	formatIdentityBlockLocation,
-	formatRetitledAdvice,
 	runIdentityInitCli,
 } from "./identity-init-cli";
 import { identityMergeHelp, runIdentityMergeCli } from "./identity-merge-cli";
@@ -340,13 +339,14 @@ async function errorExecution(
 				: (initialization?.added.map((block) =>
 						formatIdentityBlockLocation(block, messages.blockLocation),
 					) ?? []);
-		const message = initialization?.retitled?.length
-			? formatRetitledAdvice(messages.exportRetitled, course, initialization.retitled)
-			: [
-					...(contested || pending ? [] : [messages.exportRefused]),
-					formatIdentityAdvice(advice, course, contested ?? pending, messages),
-					...locations,
-				].join("\n");
+		const message = [
+			...(contested || pending ? [] : [messages.exportRefused]),
+			formatIdentityAdvice(advice, course, contested ?? pending, messages),
+			...locations,
+			...(initialization?.rederive && !contested && !pending
+				? [formatIdentityAdvice(messages.keepIds, course, undefined, messages)]
+				: []),
+		].join("\n");
 		return errorExecution(
 			new CliError(error === identityError ? "EIDENTITY" : "project_invalid", message, 1),
 			command,
