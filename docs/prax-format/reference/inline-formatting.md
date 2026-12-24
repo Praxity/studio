@@ -32,6 +32,7 @@ Glossary labels can contain emphasis, as in `[**PPE**]{Protective equipment}`. R
 
 To link to a file, put it in the course's `assets/` folder and write its path:
 `[Guide](/assets/guide.pdf)` or `[Guide](assets/guide.pdf)`. Both work the same way.
+Write a space in the file name as `%20`: `[Guide](/assets/my%20guide.pdf)`.
 
 Inline Markdown links open in the current tab. To author a new-tab link, use a
 [button block](blocks-content.md#button) with `{newTab}`. Published new-tab links,
