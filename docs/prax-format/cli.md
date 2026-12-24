@@ -1287,11 +1287,15 @@ without a scored question, has no `diagnostics`.
 | 1 | A lesson or course setting has an error that stops export, or the course can't be read |
 | 2 | The command was written incorrectly |
 
+A course with no lessons exits with status 0 and has no warning, but it can't be exported.
+
 These warnings leave the exit status at 0, but export stops until you deal with them:
 
 - `lesson-missing`: a lesson in `course.yaml` isn't in the folder.
 - `required-asset-missing`: a caption, narration, avatar or logo file isn't in the `assets` folder
-  under the exact path that the course uses.
+  under the exact path that the course uses. `file` names the file that asks for it: the lesson,
+  `course.yaml` or `narration.yaml`.
+- `assets-unreadable`: something in the `assets` folder can't be read, such as a broken link.
 - `ENARRATIONUNLINKED`: a saved narration script has lost its block.
 - `empty-link` and `gif-flash-threshold`: accessibility problems. Only these can be overridden, with
   `--allow-critical-a11y-issues`.

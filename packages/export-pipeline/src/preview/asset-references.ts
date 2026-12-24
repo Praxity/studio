@@ -99,9 +99,9 @@ export function missingAssets(
 export class MissingAssetError extends Error {
 	constructor(
 		readonly kind: "avatar" | "caption" | "local brand logo" | "narration",
-		readonly paths: readonly string[],
+		readonly assets: readonly MissingAsset[],
 	) {
-		super(`Missing ${kind} asset: ${paths.join(", ")}`);
+		super(`Missing ${kind} asset: ${assets.map(({ path }) => path).join(", ")}`);
 		this.name = "MissingAssetError";
 	}
 }

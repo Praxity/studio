@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AnalysisDiagnosticCode, PracticeSourceDiagnostic } from "@praxity/grammar";
@@ -400,11 +400,14 @@ describe("other reasons export refuses a lesson", () => {
 		}
 	});
 
-	it("inspect warns about every file that export requires and doesn't find", async () => {
+	it("inspect names each missing file and the file that asks for it", async () => {
+		const video = "::: video /assets/tour.mp4 {captions=/assets/tour.vtt}\ntranscript: Tour\n:::";
 		const root = await course(
 			{
-				"lesson.prax": page(
-					"::: video /assets/tour.mp4 {captions=/assets/tour.vtt}\ntranscript: Tour\n:::\n\n::: video /assets/lab.mp4 {captions=/assets/my%20lab.vtt}\ntranscript: Lab\n:::\n\n::: video /assets/tour.mp4 {captions=assets/tour.vtt}\ntranscript: Tour\n:::\n\n::: dialogue\n- Ana: Hello\n:::",
+				"first.prax": page(`${video}\n\n::: dialogue\n- Ana: Hello\n:::`),
+				"second.prax": page("Open assets/tour.vtt, /assets/tour.vtt or assets/ana.png."),
+				"third.prax": page(
+					`::: accordion\n:: One\n${video}\n:::\n\n::: video /assets/lab.mp4 {captions=/assets/my%20lab.vtt}\ntranscript: Lab\n:::`,
 				),
 			},
 			"cast:\n  ana:\n    name: Ana\n    avatar: assets/ana.png\n",
@@ -414,7 +417,7 @@ describe("other reasons export refuses a lesson", () => {
 		await persistFixtureIdentity(root);
 		const refusal = await exported(root);
 		expect(refusal.exitCode).toBe(1);
-		expect(refusal.output.error.message).toContain("Missing caption asset: /assets/tour.vtt");
+		expect(refusal.output.error.message).toBe("Missing caption asset: /assets/tour.vtt");
 		for (const [locale, hint] of [
 			["en", "Export stops until you add the file"],
 			["fr", "L’exportation s’arrête tant que"],
@@ -433,18 +436,87 @@ describe("other reasons export refuses a lesson", () => {
 					({ code }: { code: string }) => code === "required-asset-missing",
 				);
 				expect(missing).toMatchObject([
-					{ file: "lesson.prax", line: 6, message: expect.stringContaining("assets/tour.vtt") },
-					{ file: "lesson.prax", line: 14, message: expect.stringContaining("assets/tour.vtt") },
+					{ file: "first.prax", message: expect.stringContaining("/assets/tour.vtt") },
+					{ file: "third.prax", message: expect.stringContaining("/assets/tour.vtt") },
 					{ file: "course.yaml", message: expect.stringContaining("assets/ana.png") },
 				]);
-				for (const warning of missing) expect(warning.hint).toContain(hint);
+				for (const warning of missing) {
+					expect(warning).not.toHaveProperty("line");
+					expect(warning.hint).toContain(hint);
+				}
 			}
+	});
+
+	it.each([
+		{ name: "course.yaml", lesson: "", manifest: "logo.png", file: "course.yaml" },
+		{ name: "the first lesson", lesson: "logo.png", manifest: "", file: "first.prax" },
+	])("inspect names $name when it asks for a missing logo", async ({ lesson, manifest, file }) => {
+		const brand = (logo: string) =>
+			logo ? `design:\n  brand:\n    logoUrl: ${logo}\n    logoDarkUrl: dark.png\n` : "";
+		const root = await course(
+			{
+				"first.prax": `---\ntitle: Lesson\n${brand(lesson)}---\n# Page\n\n![Our logo](/assets/logo.png)\n`,
+				"second.prax": page("![Our logo](/assets/logo.png)"),
+			},
+			brand(manifest),
+		);
+		await mkdir(join(root, "assets"));
+		await writeFile(join(root, "assets/logo.png"), "image");
+		await persistFixtureIdentity(root);
+		expect((await exported(root)).output.error.message).toContain("logo asset: logo.png");
+		for (const { exitCode, output } of await inspected(root)) {
+			expect(exitCode).toBe(0);
+			expect(output.warnings).toMatchObject([
+				{ code: "required-asset-missing", file, message: expect.stringContaining(" logo.png") },
+				{ code: "required-asset-missing", file, message: expect.stringContaining(" dark.png") },
+			]);
+		}
+	});
+
+	it("inspect names the lesson when its own cast asks for a missing avatar", async () => {
+		const dialogue = "::: dialogue\n- Ana: Hello\n:::";
+		const cast = (file: string) => `cast:\n  ana:\n    name: Ana\n    avatar: assets/${file}\n`;
+		const root = await course(
+			{
+				"first.prax": page(dialogue),
+				"second.prax": `---\ntitle: Lesson\n${cast("local.png")}---\n# Page\n\n${dialogue}\n`,
+			},
+			cast("ana.png"),
+		);
+		await persistFixtureIdentity(root);
+		expect((await exported(root)).exitCode).toBe(1);
+		for (const { output } of await inspected(root))
+			expect(
+				output.warnings.sort((a: { file: string }, b: { file: string }) =>
+					a.file.localeCompare(b.file),
+				),
+			).toMatchObject([
+				{ file: "course.yaml", message: expect.stringContaining("assets/ana.png") },
+				{ file: "second.prax", message: expect.stringContaining("assets/local.png") },
+			]);
+	});
+
+	it("inspect warns when export can't read the assets folder", async () => {
+		const root = await course({ "lesson.prax": page("Text") });
+		await mkdir(join(root, "assets"));
+		await symlink("gone.png", join(root, "assets/link.png"));
+		await persistFixtureIdentity(root);
+		expect((await exported(root)).exitCode).toBe(1);
+		for (const { exitCode, output, stderr } of await inspected(root)) {
+			expect(exitCode).toBe(0);
+			expect(output.warnings).toMatchObject([{ code: "assets-unreadable", file: "assets" }]);
+			expect(stderr).toContain("Look for a broken link");
+		}
 	});
 
 	it.each([
 		["avatar", "cast:\n  ana:\n    name: Ana\n    avatar: images/ana.png\n", "images/ana.png"],
 		["logo", "design:\n  brand:\n    logoUrl: images/logo.png\n", "images/logo.png"],
-		["encoded logo", "design:\n  brand:\n    logoUrl: /assets/my%20logo.png\n", "my%20logo.png"],
+		[
+			"encoded logo",
+			"design:\n  brand:\n    logoUrl: /assets/my%20logo.png\n",
+			"/assets/my%20logo.png",
+		],
 		[
 			"remote logo",
 			"design:\n  brand:\n    logoUrl: https://example.org/logo.png\n",

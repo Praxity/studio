@@ -376,6 +376,8 @@
 		"assetMissingAtLine": "The content starting on line {line, number, ::group-off} uses {path}, but no file in the assets folder has that exact path",
 		"assetHint": "Add the file to the assets folder, or correct its path in the lesson, as in assets/guide.pdf. Capital letters and accents must match.",
 		"requiredAssetHint": "Export stops until you add the file to the assets folder or correct its path. Capital letters and accents must match.",
+		"assetsUnreadable": "Export stops because it can't read everything in the assets folder",
+		"assetsUnreadableHint": "Look for a broken link, a link that leads outside the course, a lesson file or a file you don't have permission to open. Replace links with the files themselves. Missing files are checked once the folder can be read.",
 		"recordingsOutdated": "{count, plural, one {# recording may no longer match its text, and the export still uses it} other {# recordings may no longer match their text, and the export still uses them}}",
 		"recordingsHint": "Run praxity narration status on the course to list them. Make new recordings, or keep the old ones with praxity narration accept."
 	},

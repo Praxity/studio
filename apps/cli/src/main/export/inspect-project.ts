@@ -91,7 +91,7 @@ async function inspectProjectSnapshot(
 	const { manifest, orderedLessons } = data;
 	const identity = await resolvePublishableLessons(projectDir, adviceLocale);
 	const preparation = orderedLessons.length
-		? await preparationWarnings(projectDir, identity, data.missingLessons.length > 0, adviceLocale)
+		? await preparationWarnings(projectDir, identity, data, adviceLocale)
 		: [];
 	const sidecar = await readNarrationSidecar(projectDir, identity.identity.course.courseId);
 	const lessons: InspectedLesson[] = [];

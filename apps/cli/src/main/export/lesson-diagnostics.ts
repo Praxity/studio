@@ -7,6 +7,7 @@ import {
 } from "@praxity/export-pipeline";
 import {
 	CoursePracticeAdmissionError,
+	type DesignVariants,
 	lessonBlockAtLine,
 	type PracticeSourceDiagnostic,
 	practiceAdmissionDiagnostics,
@@ -20,11 +21,12 @@ import {
 	type ResolvedCourseIdentity,
 } from "../identity-store";
 import { resolveLessonSources } from "../lesson-source";
+import type { ListedLessons } from "../missing-lessons";
 import { listProjectAssets } from "../project-assets";
 import { passMarkQuestionMessage, resolveCompletionSettings } from "../project-config";
 import type { AuthorWarning } from "./accessibility-enforcement";
 import { buildAdmittedCoursePreviewInput } from "./build-export-input-from-project";
-import { requiredAssetWarnings } from "./export-warnings";
+import { requiredAssetWarnings, unreadableAssetsWarning } from "./export-warnings";
 
 export interface LessonDiagnostic
 	extends Partial<Pick<PracticeSourceDiagnostic, "messageRef" | "span">> {
@@ -141,7 +143,7 @@ export async function resolvePublishableLessons(
 export async function preparationWarnings(
 	projectDir: string,
 	identity: ResolvedCourseIdentity,
-	missingLessons: boolean,
+	{ missingLessons, orderedLessons: [firstLesson] }: ListedLessons,
 	adviceLocale?: "en" | "fr",
 ): Promise<AuthorWarning[]> {
 	const settings = await resolveCompletionSettings({
@@ -164,38 +166,50 @@ export async function preparationWarnings(
 		);
 		const assets = await listProjectAssets(projectDir).catch(() => undefined);
 		for (const asset of assets ?? []) input.resolvedAssets.set(asset, new Uint8Array());
-		const warnings: AuthorWarning[] = [];
+		const warnings = assets ? [] : [unreadableAssetsWarning(adviceLocale)];
 		for (;;) {
 			try {
 				await assertCoursePublication(input);
 				return warnings;
 			} catch (error) {
 				if (
-					missingLessons &&
+					missingLessons.length &&
 					(error instanceof PassMarkQuestionError || error instanceof EmptyCourseError)
 				)
 					return warnings;
 				if (!(error instanceof MissingAssetError)) throw error;
-				const names = [
-					...new Set(
-						error.paths.map((asset) => normalizeDesktopAssetPath(asset.split(/[?#]/, 1)[0])),
-					),
-				];
-				if (assets)
-					warnings.push(
-						...requiredAssetWarnings(error.kind, names, identity.lessons, adviceLocale),
+				const paths = error.assets.map(({ path }) => path);
+				const isMissing = (value: unknown) =>
+					typeof value === "string" && paths.includes(value.trim());
+				const asksForLogo = (design: DesignVariants | undefined) =>
+					Object.values(design?.brand ?? {}).some(isMissing);
+				if (assets) {
+					const lesson = [...identity.lessons].find(
+						([file, read]) => file === firstLesson && asksForLogo(read.frontmatter.design),
 					);
+					warnings.push(
+						...requiredAssetWarnings(
+							error,
+							identity.lessons,
+							lesson?.[0] ?? "course.yaml",
+							adviceLocale,
+						),
+					);
+				}
 				const { design } = input.frontmatter;
-				if (error.kind === "local brand logo")
+				if (error.kind === "local brand logo" && design && asksForLogo(design)) {
+					const brand = Object.fromEntries(
+						Object.entries(design.brand ?? {}).filter(([, value]) => !isMissing(value)),
+					);
 					input = {
 						...input,
-						frontmatter: {
-							...input.frontmatter,
-							...(design && { design: { ...design, brand: undefined } }),
-						},
+						frontmatter: { ...input.frontmatter, design: { ...design, brand } },
 					};
-				else if (names.every((name) => input.resolvedAssets.has(name))) throw error;
-				else for (const name of names) input.resolvedAssets.set(name, new Uint8Array());
+					continue;
+				}
+				const names = paths.map((path) => normalizeDesktopAssetPath(path.split(/[?#]/, 1)[0]));
+				if (names.every((name) => input.resolvedAssets.has(name))) throw error;
+				for (const name of names) input.resolvedAssets.set(name, new Uint8Array());
 			}
 		}
 	} catch (error) {

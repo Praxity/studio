@@ -13,6 +13,7 @@ import { type AuthorWarning, findExportBlockingIssues } from "./accessibility-en
 export const stopsExport = (code: string | undefined): boolean =>
 	code === "lesson-missing" ||
 	code === "required-asset-missing" ||
+	code === "assets-unreadable" ||
 	code === "ENARRATIONUNLINKED" ||
 	(code !== undefined &&
 		code in RULE_METADATA &&
