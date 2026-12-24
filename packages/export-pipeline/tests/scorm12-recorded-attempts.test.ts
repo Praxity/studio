@@ -13,6 +13,11 @@ const cases = Object.entries(attempts).map(
 	([name, attempt]) =>
 		[name, attempt, (recorded as unknown as Record<string, Recorded>)[name]] as const,
 );
+const matchingRows: Record<string, number> = {
+	"written answers and a second try": 1,
+	"a scored group and counted rules": 1,
+	"a long course with choice questions": 17,
+};
 const progress = (raw: string) => {
 	const saved = parseScorm12SuspendData(raw);
 	if (!saved) throw new Error("Unreadable progress");
@@ -46,7 +51,7 @@ function takeRecordingSaves({ pages, config, take }: Attempt, accept: (count: nu
 	return stored;
 }
 
-describe.each(cases)("%s, saved by 017831a9", (_, attempt, before) => {
+describe.each(cases)("%s, saved by 017831a9", (name, attempt, before) => {
 	it("opens with every page, answer, result and bookmark", () => {
 		expect(readAttempt(attempt, { ...before.values })).toEqual(before.opened);
 	});
@@ -71,9 +76,14 @@ describe.each(cases)("%s, saved by 017831a9", (_, attempt, before) => {
 		expect(after.progress).toMatchObject(before.opened.progress);
 	});
 
-	it("still sends the LMS the same results for the same actions", () => {
+	it("still sends the LMS the same results, with matching answers typed as performance", () => {
 		const { calls, values } = recordAttempt(attempt);
-		expect(calls).toEqual(before.calls);
+		const typeOfMatchingRow = `cmi.interactions.${matchingRows[name]}.type`;
+		expect(calls).toEqual(
+			before.calls.map((call) =>
+				call[0] === typeOfMatchingRow ? [typeOfMatchingRow, "performance"] : call,
+			),
+		);
 		const { interactions, ...opened } = readAttempt(attempt, values);
 		const { interactions: earlier, ...expected } = before.opened;
 		expect(opened).toEqual(expected);

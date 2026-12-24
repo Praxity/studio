@@ -2,6 +2,37 @@
 
 Settings go in braces on the opener. Parts hold learner text. Omitted settings keep the schema or renderer default.
 
+## Answers in the LMS report
+
+SCORM and xAPI courses report each submitted answer. This is what a teacher reads:
+
+| Question | Example of a reported answer |
+|---|---|
+| choice | `stop-work-and-isolate-the-hazard` (SCORM 2004 uses `_` instead of `-`) |
+| match | `Hazard: Control \| Risk: Likelihood` |
+| order | `1. Stop work \| 2. Isolate the hazard \| 3. Report it` |
+| categorize | `Banana peel: Compost \| Glass jar: Recycling` |
+| fill-blank | `1. lockout \| 2. supervisor` |
+| matrix | `I feel prepared: Agree \| I know who to call: Disagree` |
+| hotspot | `Valve \| Gauge` |
+| rating | The number chosen, counted from 1 |
+| free-response | The learner's text |
+
+The answer uses the labels in the language of the lesson. If two labels in a question are the same, each shows its position, as in `Valve (2)`. In a French lesson, a space comes before the colon.
+
+A report holds up to 250 characters of an answer in SCORM 1.2 and 3,900 in SCORM 2004. xAPI has no limit. Studio shortens long labels first, then cuts the end, and marks each cut with `…`. Give match, order, categorize, matrix and hotspot items short, distinct labels so that a SCORM 1.2 report shows them whole. The learner's own saved answer is never shortened.
+
+SCORM 2004 reports show a written answer on one line, because Moodle refuses line breaks. The learner still sees the paragraphs.
+
+Moodle shows the answers in different places:
+
+- **SCORM 1.2.** Open the activity, choose Reports, then Interactions report. Each answer is under Response.
+- **SCORM 2004.** The Interactions report leaves the answers out. Open the activity, choose Reports, select the learner's attempt, then Track details. Each answer is beside an element name that ends in `learner_response`.
+
+A course you published earlier keeps reporting codes for these answers until you export it again and replace the package in the LMS. Answers already in the LMS don't change.
+
+Private questions are left out of the report. See [private choice](#choice) and [private free-response](#free-response).
+
 ## choice
 
 Ask learners to choose one or more answers. See the [example](../examples/patterns/assessment-choice.prax).

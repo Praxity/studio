@@ -133,18 +133,42 @@ Interaction IDs remain the block IDs.
 
 The assessment renderer reports choices as lowercase label slugs, at most 250
 characters each, with numeric suffixes for collisions within the question.
-Multi-select responses join those identifiers with `[,]`. Hotspot responses join
-the selected spot IDs the same way. Internal option IDs
+Multi-select responses join those identifiers with `[,]`. Internal option IDs
 still own scoring and saved answer state. No correct-response patterns are
-currently written. Free-text responses retain their existing handling.
+currently written.
 
-In SCORM 2004 reports, the adapter replaces hyphens in choice slugs and spot IDs with
+Match, order, categorize, matrix, hotspot and fill-blank answers are reported in the
+words the learner saw, joined with ` | `. `assessmentAnswerText` in
+`packages/shared-blocks/src/assessment-response.ts` writes that text for all three
+formats. The [question reference](../prax-format/reference/blocks-assessments.md#answers-in-the-lms-report)
+shows an example of each. The learner's saved answer still holds IDs, and nothing reads
+the reported text back, so a course exported again opens attempts started with the
+earlier export.
+
+| Question | SCORM 1.2 type | SCORM 2004 type | xAPI `interactionType` |
+|---|---|---|---|
+| match, order, categorize, matrix, hotspot | `performance` | `other` | `other` |
+| fill-blank | `fill-in` | `long-fill-in` | `long-fill-in` |
+
+`other` is the free-format type in SCORM 2004 (RTE 4.2.9.2). SCORM 1.2 has no such type;
+its `performance` response is free text of up to 255 characters (RTE 3.4.4). The typed
+alternatives, `matching`, `sequencing` and `likert`, hold short identifiers only, and Moodle
+refuses more than 36 of them. A SCORM 2004 choice answer with more than 36 selections
+is also sent as `other`.
+
+An answer text holds at most 250 characters in SCORM 1.2 and 3,900 in SCORM 2004; xAPI
+has no limit. When a text is too long, every label is shortened equally, down to 12
+characters. If it is still too long, the end is cut. Each cut shows `…`. Labels that
+repeat within a question get their authored position, as in `Valve (2)`. A label
+with no text and no image description is reported as its position.
+
+Moodle refuses a SCORM 2004 response that contains a line break. The SCORM 2004 adapter
+replaces each one with a space in the report. The learner's saved answer keeps its paragraphs, and
+SCORM 1.2 and xAPI reports keep them too.
+
+In SCORM 2004 reports, the adapter replaces hyphens in choice slugs with
 underscores for [Moodle's short identifier check](https://github.com/moodle/moodle/blob/MOODLE_503_STABLE/public/mod/scorm/datamodels/scorm_13.js#L80-L119).
-For matching, `1[.]3[,]2[.]1` means the learner paired the first prompt with
-the third option and the second prompt with the first option. Both lists use
-authored order before shuffling. Count each distinct option once, starting
-with the correct matches and then the distractors. Group summaries use type
-`other` and include a percentage only when the group has a score.
+Group summaries use type `other` and include a percentage only when the group has a score.
 
 A rating is reported as a neutral answer holding the number chosen, counted from
 1. SCORM 2004 uses `likert`, and its description ends with the scale, such as
