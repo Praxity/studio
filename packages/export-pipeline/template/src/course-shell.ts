@@ -12,6 +12,7 @@ import { scrollElementIntoView } from "@praxity/shared-blocks/viewer/scroll-into
 import { resetScormSessions } from "../../src/scorm/api/session";
 import { keepsArrowKeys } from "./components/arrow-keys";
 import type { ScormResumeCueOptions } from "./components/scorm-resume-focus";
+import { installEarlyAnswers } from "./early-answers";
 import type { CourseHostConfig } from "./hosts/course-host";
 import { installLoadNotice } from "./load-notice";
 import { installSaveNotice } from "./save-notice";
@@ -424,6 +425,7 @@ export function initializeCourseShell(): void {
 		}
 	});
 	restoreFallbackWhenRuntimeFails(config);
+	installEarlyAnswers(document, window);
 	installLoadNotice(document, window);
 	installSaveNotice(document, window);
 	if (installPageDeeplink(config)) return;

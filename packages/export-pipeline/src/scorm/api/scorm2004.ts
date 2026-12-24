@@ -1,7 +1,11 @@
 import { filterPrivateSuspendData } from "@praxity/shared-blocks/block-state-policy";
 import type { LearnerBlockSaveResult } from "@praxity/shared-blocks/learner-block-state";
 import { findWindowProperty, type WindowLike } from "../api-discovery.ts";
-import { truncateInteractionResponse } from "../interaction-response";
+import {
+	isWordedAnswer,
+	SCORM2004_RESPONSE_LIMIT,
+	truncateInteractionResponse,
+} from "../interaction-response";
 import {
 	assessmentEvidenceMetadata,
 	assessmentRowsEvidence,
@@ -36,21 +40,19 @@ export function readScorm2004InteractionEvidence(raw: string): InteractionEviden
 	}
 }
 
-export const SCORM2004_RESPONSE_LIMIT = 3900;
+const CHOICE_SELECTION_LIMIT = 36;
+const LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/gu;
 
-function scormInteractionType(assessmentType?: string): string {
-	if (assessmentType === "assessmentGroup") return "other";
+function scormInteractionType(assessmentType: string | undefined, response: string): string {
+	if (assessmentType === "assessmentGroup" || isWordedAnswer(assessmentType)) return "other";
 	if (assessmentType === "textResponse" || assessmentType === "fillBlank") return "long-fill-in";
-	if (assessmentType === "sequence") return "sequencing";
-	if (assessmentType === "matrix" || assessmentType === "rating") return "likert";
-	return assessmentType === "matching" || assessmentType === "likert" ? assessmentType : "choice";
+	if (assessmentType === "rating") return "likert";
+	return response.split("[,]").length > CHOICE_SELECTION_LIMIT ? "other" : "choice";
 }
 
-function learnerResponse(type: string, response: string, targets?: number[]) {
-	if (type === "matching")
-		return targets?.map((target, index) => `${index + 1}[.]${target}`).join("[,]");
+function learnerResponse(type: string, response: string): string {
 	if (type === "choice") return response.replaceAll("-", "_");
-	return response;
+	return truncateInteractionResponse(response, SCORM2004_RESPONSE_LIMIT).replace(LINE_BREAK, " ");
 }
 
 export interface SCORM2004API {
@@ -347,10 +349,10 @@ export class Scorm2004Runtime implements SCORMRuntime {
 		this.saveSuspendDataObject(data);
 
 		if (accepted) {
-			const type = scormInteractionType(options?.assessmentType);
+			const type = scormInteractionType(options?.assessmentType, storedResponse);
 			this.report(`cmi.interactions.${n}.type`, type);
-			const answer = learnerResponse(type, storedResponse, options?.matchingTargets);
-			if (answer !== undefined && (answer || type === "long-fill-in"))
+			const answer = learnerResponse(type, storedResponse);
+			if (answer || type === "long-fill-in")
 				this.report(`cmi.interactions.${n}.learner_response`, answer);
 			this.report(
 				`cmi.interactions.${n}.result`,
