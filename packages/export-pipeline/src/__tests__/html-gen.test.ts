@@ -1006,6 +1006,15 @@ describe("generateHtmlPage", () => {
 		expect(html).toMatch(new RegExp(`id="block-${blocks[0].id}"[^>]*\\shidden(?:\\s|>)`, "u"));
 	});
 
+	it.each([
+		["es-419", "es-419", "ltr"],
+		["fr-ca", "fr-CA", "ltr"],
+		["ar", "ar", "rtl"],
+		['fr" onload="x', "en", "ltr"],
+	])("marks a page written in %s as %s", (sourceLocale, lang, dir) => {
+		expect(renderPage({ sourceLocale })).toContain(`<html lang="${lang}" dir="${dir}"`);
+	});
+
 	it("contains required structural elements", () => {
 		const html = renderPage();
 		expect(html).toContain("<!doctype html>");

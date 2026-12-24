@@ -259,3 +259,8 @@ it("says a condition's block isn't published when only a hidden page holds it", 
 		},
 	]);
 });
+
+it("gives a French Canadian course its warnings in French", async () => {
+	await course("fr-ca", jumps);
+	expect((await inspected("1"))[0].message).toMatch(/^Ligne \d+ : jump @/u);
+});

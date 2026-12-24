@@ -31,7 +31,7 @@ design:
 | Key | Meaning |
 |---|---|
 | title | Lesson title. Set it for navigation. The reader accepts files without frontmatter. |
-| lang | Lesson language, such as en or fr. Overrides course locale, then workspace defaultLocale; the fallback is en. |
+| lang | Lesson language code, such as en, fr or fr-CA, in upper or lower case. Overrides course locale, then workspace defaultLocale; the fallback is en. |
 | kicker | Group label, such as Module 1. Renders above the lesson's first page heading. `{hideTitle}` on that page also hides this line from the page content. Omit for no label. |
 | time | Free text describing how long the lesson takes. Renders below the lesson's first page heading. `{hideTitle}` on that page also hides this line from the page content. Omit for no time line. |
 | design | Presentation overrides. See [frontmatter design](frontmatter-design.md). |

@@ -1470,6 +1470,7 @@ export class IdentitySourceError extends Error {
 		readonly sameTitlePages = false,
 		readonly code: "bad_yaml" | "source_invalid" = "source_invalid",
 		readonly diagnostic?: string,
+		readonly intended?: string,
 	) {
 		super(`${file}:${line}`);
 	}
@@ -1513,6 +1514,9 @@ function lessonIdentitySourceError(
 				false,
 				"source_invalid",
 				error.messageRef.key.replace(/^grammar\.v4\./, ""),
+				typeof error.messageRef.args.intended === "string"
+					? error.messageRef.args.intended
+					: undefined,
 			)
 		: undefined;
 }

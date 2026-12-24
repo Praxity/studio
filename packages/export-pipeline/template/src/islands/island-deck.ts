@@ -4,6 +4,7 @@ import {
 	learnerRuntime,
 	learnerTracker,
 	readLearnerBlockPolicy,
+	readLearnerBlockSaveResult,
 } from "@praxity/shared-blocks/learner-block-state";
 import {
 	createSelfCheckResizeObserver,
@@ -390,6 +391,16 @@ export function initDeck(): (() => void) | undefined {
 		heading.scrollIntoView({ block: "center", behavior: "instant" });
 	});
 
+	const saveRefused = () => {
+		const result = readLearnerBlockSaveResult(pages[current].id);
+		return result?.status === "not-saved" && result.code === "commit-refused";
+	};
+	const showNotSaved = () => {
+		if (!saveRefused()) setStatus(t.saved, "error");
+	};
+	const tellSaveRefused = () => {
+		if (saveRefused()) window.dispatchEvent(new CustomEvent("praxity:scorm-session-ended"));
+	};
 	const save = (current: () => boolean) => {
 		if (!current()) return;
 		const runtime = learnerRuntime(current) as SCORMRuntime | undefined;
@@ -406,9 +417,9 @@ export function initDeck(): (() => void) | undefined {
 			)
 				throw new Error("EDECKSAVE");
 			const committed = runtime.commit();
-			if (current() && !committed) setStatus(t.saved, "error");
+			if (current() && !committed) showNotSaved();
 		} catch {
-			setStatus(t.saved, "error");
+			showNotSaved();
 		}
 	};
 	let releaseNavigationFocus = () => {};
@@ -668,6 +679,7 @@ export function initDeck(): (() => void) | undefined {
 				reason === MoveReason.Restore ? "" : `${slidePosition(target)}: ${target.title}`;
 		}
 		save(owned);
+		tellSaveRefused();
 		return true;
 	};
 	const move = (
@@ -1069,6 +1081,7 @@ export function initDeck(): (() => void) | undefined {
 			find("next").removeAttribute("aria-describedby");
 			removeScormResumeCue(root);
 			completing = true;
+			tellSaveRefused();
 			const viewOnly = !!(learnerRuntime(mount) as SCORMRuntime | undefined)?.getViewOnlyMemory?.();
 			document.title = lessonLabel(
 				config.sourceLocale,

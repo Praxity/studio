@@ -49,6 +49,24 @@ describe("resolveDesignSettings", () => {
 		},
 	);
 
+	it("reads the workspace language in any case, and refuses an invalid one only when it is used", () => {
+		const language = (defaultLocale: string, lang?: string) =>
+			resolveDesignSettings(
+				{ defaultLocale },
+				{ title: "Course", lessons: [], design: {} },
+				{ lang },
+			).locale;
+		expect(language("fr-ca")).toBe("fr-CA");
+		expect(language(" ")).toBe("en");
+		expect(
+			resolveDesignSettings(null, { title: "Course", lessons: [], locale: "", design: {} }, {}),
+		).toMatchObject({ locale: "en", localeSource: "default" });
+		expect(language("French", "es")).toBe("es");
+		expect(() => language("fr_CA")).toThrow(
+			"The language code in workspace.praxity.yaml (defaultLocale) isn’t valid. Use fr-CA.",
+		);
+	});
+
 	it("merges workspace -> course -> lesson frontmatter", () => {
 		const workspace: WorkspaceConfig = {
 			defaultLocale: "en",

@@ -2,6 +2,7 @@ import { type AssessmentDeckOptions, resolveAssessmentDontKnow } from "@praxity/
 import { escapeHtml } from "@praxity/content-model/constants";
 import { inlineMarkdown } from "@praxity/content-model/inline-markdown";
 import { isInlineProjectionMetadataKey } from "@praxity/content-model/inline-preparation";
+import { intendedLanguageTag } from "@praxity/content-model/language-tag";
 import { narrationDisplayText, SONIOX_AUDIO_TAGS } from "@praxity/content-model/narration-display";
 import { isDisplayNodeId } from "@praxity/content-model/types";
 import { childRecords } from "./child-records";
@@ -289,7 +290,8 @@ export function resolveNarrationV2(input: {
 			const isCurrent = (recorded: NarrationAudioFor | undefined) =>
 				!!recorded &&
 				normalizeNarrationScript(recorded.script) === currentInputs.script &&
-				recorded.language === currentInputs.language &&
+				(intendedLanguageTag(recorded.language) ?? recorded.language) ===
+					(intendedLanguageTag(currentInputs.language) ?? currentInputs.language) &&
 				recorded.voice === currentInputs.voice &&
 				recorded.speed === currentInputs.speed;
 			const audioForCurrent = isCurrent(entry?.audioFor);

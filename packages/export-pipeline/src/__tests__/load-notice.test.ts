@@ -445,12 +445,15 @@ it.each([
 
 it.each([
 	{ body: "auto", inner: false, focus: "", scrolls: "HTML", top: 80 },
+	{ body: "auto", inner: false, focus: "", scrolls: "HTML", top: 80, from: 20 },
+	{ body: "auto", inner: false, focus: "", scrolls: "", top: 0, from: 0 },
+	{ body: "auto", inner: true, focus: "", scrolls: "", top: 0, from: 0 },
 	{ body: "visible", inner: false, focus: "", scrolls: "HTML", top: 80 },
 	{ body: "auto", inner: true, focus: "", scrolls: "SECTION", top: 80 },
 	{ body: "auto", inner: false, focus: "later", scrolls: "HTML", top: 90 },
 ])(
-	"keeps the learner's place in a browser that doesn't hold it itself: body $body, $scrolls by $top",
-	async ({ body, inner, focus, scrolls, top }) => {
+	"keeps the learner's place in a browser that doesn't hold it itself: body $body, $scrolls by $top from $from",
+	async ({ body, inner, focus, scrolls, top, from = 500 }) => {
 		const reading = `<div id="reading" data-block-id="reading">Text</div><div id="later" data-block-id="later"><button>More</button></div>`;
 		const f = await open(["rating"], {
 			head: `<style>body { overflow-y: ${body} }</style>`,
@@ -471,8 +474,9 @@ it.each([
 			scrolled.push(this.tagName, options);
 		} as never;
 		Object.defineProperty(f.doc, "scrollingElement", { value: f.doc.documentElement });
+		Object.defineProperty(f.win.Element.prototype, "scrollTop", { get: () => from });
 		f.scriptFails("host-standalone");
-		expect(scrolled).toEqual([scrolls, { top, behavior: "instant" }]);
+		expect(scrolled).toEqual(scrolls ? [scrolls, { top, behavior: "instant" }] : []);
 	},
 );
 

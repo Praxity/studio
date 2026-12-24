@@ -1272,7 +1272,7 @@ function initAssessmentGroupLifetime(
 							) {
 								writeAssessmentGroupState(group, null, false, current);
 								if (!current()) return;
-								learnerRuntime(current)?.commit?.();
+								learnerRuntime(current)?.commit?.(group.id);
 								if (refuseEndedSession() || !current()) return;
 								const provider = window.__praxityBlockState;
 								const receipt = provider?.getSaveResult?.(group.id);

@@ -586,6 +586,23 @@ it("keeps a group with no required members open while one response is empty", as
 	dispose();
 });
 
+it("names the group in the save that an incomplete ungraded group makes", async () => {
+	const blocks = [
+		{ id: "group", type: "assessmentGroup", data: { memberBlockIds: ["first", "second"] } },
+		{ id: "first", type: "assessment", data: { gradingMode: "none" } },
+		{ id: "second", type: "assessment", data: { gradingMode: "none", required: true } },
+	] as PraxityBlock[];
+	document.body.innerHTML = assessmentMember("first", true) + assessmentMember("second");
+	const commit = vi.fn(() => true);
+	Object.assign(window, { __praxityRuntime: { commit } });
+	const dispose = initAssessmentGroups({ blocks, root: document.body });
+	await vi.waitFor(() => expect(document.querySelector(".praxity-ag-submit-btn")).not.toBeNull());
+	document.querySelector<HTMLButtonElement>(".praxity-ag-submit-btn")?.click();
+	await vi.waitFor(() => expect(commit.mock.calls).toEqual([["group"]]));
+	dispose();
+	delete (window as { __praxityRuntime?: unknown }).__praxityRuntime;
+});
+
 it("waits for unanswered graded members when no question is required", async () => {
 	const blocks = [
 		{

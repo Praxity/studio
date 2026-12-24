@@ -16,7 +16,8 @@
 		"./inline-preparation": "./src/inline-preparation.ts",
 		"./narration-display": "./src/narration-display.ts",
 		"./inline-markdown": "./src/inline-markdown.ts",
-		"./inline-tree": "./src/inline-tree.ts"
+		"./inline-tree": "./src/inline-tree.ts",
+		"./language-tag": "./src/language-tag.ts"
 	},
 	"scripts": {
 		"typecheck": "tsc --noEmit"
