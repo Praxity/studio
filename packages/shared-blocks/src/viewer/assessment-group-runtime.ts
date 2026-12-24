@@ -18,6 +18,7 @@ import {
 	setSelfCheckTimeout,
 } from "../self-check-consumers";
 import type { AssessmentGroupBlockData, BlockLayoutMode, PraxityBlock } from "../types";
+import type {} from "./navigate-page";
 import { scrollElementIntoView } from "./scroll-into-view";
 
 export { assessmentGroupRequirements };
