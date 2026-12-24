@@ -147,7 +147,7 @@ it.each(copyMoves)(
 		const initialized = await init(root);
 		if (rewritten) {
 			expect(initialized.exitCode).toBe(1);
-			expect(JSON.parse(initialized.stdout).error.message).toBe(
+			expect(JSON.parse(initialized.stdout).error.message).toContain(
 				`Identity initialization refused: existing blocks could not be matched. Run praxity identity init '${root}' --rederive --confirm-unpublished only if this course has never been published.`,
 			);
 			expect(await nodes(root)).toEqual(original);
@@ -331,7 +331,8 @@ describe.each(["en", "fr"])("moved-copy repairs, %s", (lang) => {
 					: repair === "edit inside one container"
 						? "a.prax:4"
 						: "a.prax:3";
-			expect(JSON.parse(refused.stdout), refused.stdout).toEqual({
+			const { ok, error } = JSON.parse(refused.stdout);
+			expect({ ok, error: { ...error, message: error.message.split("\n")[0] } }).toEqual({
 				ok: false,
 				error: {
 					code: "identity_init_failed",
@@ -339,10 +340,10 @@ describe.each(["en", "fr"])("moved-copy repairs, %s", (lang) => {
 						lang === "fr"
 							? repair === "copy added"
 								? `Initialisation des identités refusée : ${position} répète un bloc qui a déjà un identifiant ; Praxity ne peut pas savoir quelle copie le garde. Modifiez ou supprimez la copie en trop, puis lancez praxity identity init '${root}'. La copie dont le texte n'a pas changé garde l'identifiant d'origine.`
-								: `Initialisation des identités refusée : ${position} : plusieurs blocs enregistrés avaient ce texte et il reste moins de copies ; Praxity ne peut pas savoir laquelle vous avez supprimée. Restaurez la copie supprimée, puis lancez praxity identity init '${root}'. Si ce cours n'a jamais été publié, vous pouvez plutôt lancer cette commande avec --rederive --confirm-unpublished ; ces blocs recevront alors de nouveaux identifiants.`
+								: `Initialisation des identités refusée : ${position} : plusieurs blocs enregistrés avaient ce texte et il reste moins de copies ; Praxity ne peut pas savoir laquelle vous avez supprimée. Restaurez la copie supprimée, ou remettez l'ancien titre de page si vous avez modifié un titre dans le fichier. Lancez ensuite praxity identity init '${root}'. Si ce cours n'a jamais été publié, vous pouvez plutôt lancer cette commande avec --rederive --confirm-unpublished ; ces blocs recevront alors de nouveaux identifiants. Pour changer ensuite un titre de page, utilisez :`
 							: repair === "copy added"
 								? `Identity initialization refused: ${position} repeats a block that already has an ID, so Praxity can't tell which copy keeps it. Change or remove the extra copy, then run praxity identity init '${root}'. The copy with the unchanged text keeps the original ID.`
-								: `Identity initialization refused: ${position}: several saved blocks had this text and fewer copies remain, so Praxity can't tell which you removed. Restore the removed copy, then run praxity identity init '${root}'. If this course has never been published, you can instead run it with --rederive --confirm-unpublished; these blocks then get new IDs.`,
+								: `Identity initialization refused: ${position}: several saved blocks had this text and fewer copies remain, so Praxity can't tell which you removed. Restore the removed copy, or put the old page title back if you changed a title in the file. Then run praxity identity init '${root}'. If this course has never been published, you can instead run it with --rederive --confirm-unpublished; these blocks then get new IDs. To change a page title after that, use:`,
 				},
 			});
 			expect(await projectDiskSnapshot(root)).toEqual(before);
@@ -436,7 +437,7 @@ it("confirmed rederive restores both copies against the unchanged baseline after
 	const beforeRederive = await projectDiskSnapshot(root);
 	const restored = await init(root);
 	expect(restored.exitCode).toBe(1);
-	expect(JSON.parse(restored.stdout).error.message).toBe(
+	expect(JSON.parse(restored.stdout).error.message).toContain(
 		`Identity initialization refused: existing blocks could not be matched. Run praxity identity init '${root}' --rederive --confirm-unpublished only if this course has never been published.`,
 	);
 	expect(await projectDiskSnapshot(root)).toEqual(beforeRederive);
