@@ -260,14 +260,21 @@ describe("PDF static content", () => {
 		expect(result).toContain("assets\\/transcript\\.txt");
 		expect(result).toContain("Caption");
 		expect(ctx.warn).not.toHaveBeenCalled();
-		const local = render(
-			"audio",
-			{ src: "/private/secret/audio.mp3", transcript: "<not HTML>" },
-			ctx,
-		);
-		expect(local).not.toContain("secret");
-		expect(local).toContain("not HTML");
-		expect(ctx.warn).toHaveBeenCalled();
+		const local = buildCoursePdfSource({
+			title: "Workbook",
+			locale: "en",
+			lessons: [
+				{
+					id: "lesson",
+					title: "Lesson",
+					locale: "en",
+					blocks: [block("audio", { src: "/private/secret/audio.mp3", transcript: "<not HTML>" })],
+				},
+			],
+		});
+		expect(local.typstSource).not.toContain("secret");
+		expect(local.typstSource).toContain("not HTML");
+		expect(local.diagnostics).toHaveLength(1);
 	});
 	it("discloses absent transcripts and local companion resources", () => {
 		const ctx = context();

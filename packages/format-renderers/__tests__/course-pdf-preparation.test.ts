@@ -381,7 +381,9 @@ describe("course PDF preparation and host boundary", () => {
 		]);
 		expect(buildCoursePdfSource(input).typstSource).toContain("#link(<p-");
 		input.lessons[0].blocks[1].data.hide = true;
-		expect(() => buildCoursePdfSource(input)).toThrow("hidden or missing content");
+		expect(() => buildCoursePdfSource(input)).toThrow(
+			"In the lesson “Lesson”, the link “Next” (#next) goes to content that is hidden or isn’t in the PDF.",
+		);
 	});
 
 	it("keeps answer assets out of the default asset allowlist", () => {

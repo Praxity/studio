@@ -312,28 +312,32 @@ async function errorExecution(
 		identityError.messageRef.key === "desktop.identity.exportRefused"
 	) {
 		const initialization = identityError.initialization;
+		const contested = initialization?.contested;
 		const pending = initialization?.pending;
-		const advice = pending?.sameTitlePages
-			? messages.exportSameTitlePages
-			: pending && initialization?.rederive
-				? messages.exportMixedRederiveAdvice
-				: pending
-					? pending.copyCountDropped
-						? messages.exportCopyCountDropped
-						: messages.exportPendingAdvice
-					: initialization?.rederive
-						? initialization.retired.length && !initialization.added.length
-							? messages.exportDeletionAdvice
-							: messages.exportRederiveAdvice
-						: messages.exportAdvice;
-		const locations = pending
-			? []
-			: (initialization?.added.map((block) =>
-					formatIdentityBlockLocation(block, messages.blockLocation),
-				) ?? []);
+		const advice = contested
+			? messages.exportContested
+			: pending?.sameTitlePages
+				? messages.exportSameTitlePages
+				: pending && initialization?.rederive
+					? messages.exportMixedRederiveAdvice
+					: pending
+						? pending.copyCountDropped
+							? messages.exportCopyCountDropped
+							: messages.exportPendingAdvice
+						: initialization?.rederive
+							? initialization.retired.length && !initialization.added.length
+								? messages.exportDeletionAdvice
+								: messages.exportRederiveAdvice
+							: messages.exportAdvice;
+		const locations =
+			contested || pending
+				? []
+				: (initialization?.added.map((block) =>
+						formatIdentityBlockLocation(block, messages.blockLocation),
+					) ?? []);
 		const message = [
-			...(pending ? [] : [messages.exportRefused]),
-			formatIdentityAdvice(advice, course, pending),
+			...(contested || pending ? [] : [messages.exportRefused]),
+			formatIdentityAdvice(advice, course, contested ?? pending),
 			...locations,
 		].join("\n");
 		return errorExecution(

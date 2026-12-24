@@ -33,6 +33,8 @@ Learners now read an option's feedback only when they chose that option. In a ch
 
 After Check, screen readers now get the feedback for every option a learner ticked in a choice question that allows several answers. Try again or Continue is described with each ticked option's name, whether it is right, and its feedback. Before, the description covered only the first ticked option and didn't name it, so a learner with a wrong answer could hear "Correct". When no button follows, focus now goes to the chosen option's feedback instead of the number of attempts used. Export a published course again to get the fix.
 
+A phone link, or a link to a course file or another page, no longer stops the PDF export. Phone links work in the PDF, and a link to a course page goes to that page. A link to a file prints as its label, with a footnote saying that the file is available in the interactive course. In checklists, that note is now a footnote too. If a link still stops the export, the message names the lesson and the link, in English or French.
+
 ## Owner steps before the first public release
 
 The owner does these three once, before the first public Rubato pack:

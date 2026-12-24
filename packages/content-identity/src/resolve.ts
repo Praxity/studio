@@ -1,6 +1,12 @@
 import { buildSlugMap, pageSlug } from "@praxity/content-model";
 import { isDisplayNodeId, isIdentityNodeId, isRuntimeNodeId } from "@praxity/content-model/types";
-import { describeDocument, serializeIdentity } from "./canonical.ts";
+import {
+	describeDocument,
+	lexicalProfile,
+	lexicalScore,
+	profileScore,
+	serializeIdentity,
+} from "./canonical.ts";
 import {
 	assertHash,
 	assertId,
@@ -14,9 +20,10 @@ import {
 	parseLessonHead,
 } from "./files.ts";
 import { invertIdentityMapping } from "./mappings.ts";
-import { identityKey, matchSimilar } from "./reconcile.ts";
+import { identityKey, MIN_REUSE_LEXICAL, matchSimilar, memo } from "./reconcile.ts";
 import type {
 	CanonicalDescriptor,
+	ContestedIdentity,
 	IdentityDependencies,
 	IdentityMapping,
 	IdentityNode,
@@ -29,6 +36,9 @@ import type {
 	ResolveIdentityInput,
 	UnresolvedIdentity,
 } from "./types.ts";
+
+const PLAIN_TEXT_TYPES = new Set(["body", "heading", "list", "list-entry"]);
+const MIN_REWORDED_LEXICAL = 0.5;
 
 function fail(message: string): never {
 	throw new Error(`Identity: ${message}`);
@@ -1266,6 +1276,59 @@ function resolve(
 			if (progress) matchExact();
 		}
 	}
+	const contested: ContestedIdentity[] = [];
+	const boundAt = new Map([...bindings].map(([d, id]) => [id, d]));
+	const profile = memo(lexicalProfile);
+	const vacatedLesson = memo((lessonId: string) => {
+		const file = boundAt.get(lessonId)?.file;
+		const current = descriptors.filter(
+			(d) => d.file === file && (d.kind === "page" || d.kind === "block"),
+		);
+		return Object.values((lessonSnapshots.get(lessonId) as IdentitySnapshot).nodes).every(
+			(node) =>
+				(node.status !== "active" && node.status !== "pending") ||
+				!current.some(
+					(d) =>
+						d.kind === node.kind &&
+						d.type === node.type &&
+						(exactKey(d) === exactKey(node) ||
+							(profileScore(profile(d.matchText), profile(node.matchText), MIN_REUSE_LEXICAL) ??
+								0) >= MIN_REUSE_LEXICAL),
+				),
+		);
+	});
+	const placeKey = (d: CanonicalDescriptor, place: readonly number[]) =>
+		serializeIdentity([d.file, d.kind === "block" ? place.slice(0, 1) : place, d.kind, d.type]);
+	const unplaced = bucket(
+		eligibleNew().filter((d) => d.parentPath !== null),
+		(d) => placeKey(d, d.parentPath as number[]),
+	);
+	for (const [d, id] of [...bindings].sort(([a], [b]) => a.path.length - b.path.length)) {
+		const saved = old.get(id)?.node;
+		if (!saved?.parent || d.parentPath === null || explicit.has(d) || !bindings.has(d)) continue;
+		const place = boundAt.get(saved.parent);
+		if (!place || place === byLocation.get(location(d.file, d.parentPath))) continue;
+		if (d.kind === "block" && d.file === place.file && d.path[0] === place.path[0]) continue;
+		const rival = unplaced
+			.get(placeKey({ ...d, file: place.file }, place.path))
+			?.find(
+				(candidate) =>
+					!PLAIN_TEXT_TYPES.has(d.type) ||
+					lexicalScore(candidate.matchText, saved.matchText) >= MIN_REWORDED_LEXICAL,
+			);
+		if (!rival || (place.kind === "lesson" && vacatedLesson(saved.parent))) continue;
+		contested.push({
+			id,
+			found: { file: d.file, path: [...d.path] },
+			rival: { file: rival.file, path: [...rival.path] },
+		});
+		for (const released of descriptors.filter((child) => child === d || isBelow(child, d))) {
+			const releasedId = bindings.get(released);
+			if (!releasedId || explicit.has(released)) continue;
+			bindings.delete(released);
+			consumed.delete(releasedId);
+		}
+	}
 	const ambiguous = new Map<CanonicalDescriptor, string[]>();
 	const pendingOld = new Set<string>();
 	const oldGroups = candidateGroups();
@@ -1619,6 +1682,7 @@ function resolve(
 		),
 		sourceMappings,
 		unresolved,
+		contested,
 		exportIds: [...nodesById].filter(([, node]) => node.status === "active").map(([id]) => id),
 		exportable: unresolved.length === 0,
 	};
