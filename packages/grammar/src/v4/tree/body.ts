@@ -236,7 +236,7 @@ function interpretRun(
 				for (let tokenIndex = 0; tokenIndex < tokens.length; tokenIndex++) {
 					const token = tokens[tokenIndex];
 					if (token.kind === "diagnostic") {
-						report(token.value.code, node.span, token.value.name ? { name: token.value.name } : {});
+						report(token.value.code, node.span);
 						continue;
 					}
 					if (token.kind !== "setting-key" && token.kind !== "setting-flag") continue;

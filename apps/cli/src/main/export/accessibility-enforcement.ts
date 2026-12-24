@@ -100,10 +100,15 @@ export function logicWarnings(
 
 export const ACCESSIBILITY_EXPORT_ERROR_PREFIX = "export_accessibility_blocked";
 
-export class ExportAccessibilityError extends Error {
-	readonly issues: A11yIssue[];
+export interface ExportAccessibilityIssue extends A11yIssue {
+	file?: string;
+	line?: number;
+}
 
-	constructor(issues: A11yIssue[]) {
+export class ExportAccessibilityError extends Error {
+	readonly issues: ExportAccessibilityIssue[];
+
+	constructor(issues: ExportAccessibilityIssue[]) {
 		super(`${ACCESSIBILITY_EXPORT_ERROR_PREFIX}:${issues.length}`);
 		this.name = "ExportAccessibilityError";
 		this.issues = issues;
@@ -152,9 +157,9 @@ export async function assertExportAccessibility(
 		if (!bytes) throw new Error(`Missing export asset: ${relativePath}`);
 		return bytes;
 	},
-	sources: readonly ReadLessonResult[] = [],
+	sources: ReadonlyMap<string, ReadLessonResult> = new Map(),
 	options: { locale?: string; authorWarnings?: AuthorWarning[]; checkFlashing?: boolean } = {},
-): Promise<A11yIssue[]> {
+): Promise<ExportAccessibilityIssue[]> {
 	const rawTitle = input.frontmatter?.title;
 	const title =
 		typeof rawTitle === "string" && rawTitle.trim().length > 0 ? rawTitle.trim() : "Course export";
@@ -167,7 +172,7 @@ export async function assertExportAccessibility(
 	const assetPaths = new Set(input.resolvedAssets.keys());
 	const { issues, blocking } = await findExportBlockingIssues(
 		{ id: "export", title, blocks: Array.isArray(input.blocks) ? input.blocks : [] },
-		sources,
+		[...sources.values()],
 		readAsset,
 		{
 			checkFlashing: options.checkFlashing,
@@ -183,14 +188,22 @@ export async function assertExportAccessibility(
 			hint: t("rules.gif-flash-unchecked.guidance.bullet1"),
 		});
 
-	const criticalIssues = blocking.map((issue) =>
-		issue.rule === "gif-flash-threshold"
-			? {
-					...issue,
-					message: `${issue.sourceLocation}: ${t("rules.gif-flash-threshold.description")}`,
-				}
-			: issue,
-	);
+	const criticalIssues = blocking.map((issue): ExportAccessibilityIssue => {
+		const rule = issue.rule as "empty-link";
+		const [file, read] =
+			[...sources].find(([, read]) => issue.blockId && read.spans.has(issue.blockId)) ?? [];
+		const span = read?.spans.get(issue.blockId ?? "");
+		return {
+			...issue,
+			message:
+				issue.rule === "gif-flash-threshold"
+					? `${issue.sourceLocation}: ${t("rules.gif-flash-threshold.description")}`
+					: t.has(`rules.${rule}.description`)
+						? `${t(`rules.${rule}.title`)}. ${t(`rules.${rule}.description`)}`
+						: issue.message,
+			...(file && span ? { file, line: span.startLine + 1 } : {}),
+		};
+	});
 
 	if (enforcementEnabled && criticalIssues.length > 0) {
 		throw new ExportAccessibilityError(criticalIssues);

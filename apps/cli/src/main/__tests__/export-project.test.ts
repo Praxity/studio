@@ -237,7 +237,7 @@ describe("exportProject", () => {
 			input,
 			true,
 			undefined,
-			expect.any(Array),
+			expect.any(Map),
 			expect.objectContaining({ authorWarnings: expect.any(Array), checkFlashing: false }),
 		);
 		expect(mocks.buildCourseExportInput).toHaveBeenCalledWith(

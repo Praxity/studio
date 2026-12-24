@@ -80,8 +80,7 @@ it.each(["2.5", "'2'", "2"])(
 			});
 		};
 		if (attempts === "2") await expect(prepare()).resolves.toBeDefined();
-		else
-			await expect(prepare()).rejects.toThrow('Invalid choice fact for block "source-6": attempts');
+		else await expect(prepare()).rejects.toThrow('Set "attempts" to a whole number without quotes');
 	},
 );
 it("allows identical duplicate IDs across pages", async () => {

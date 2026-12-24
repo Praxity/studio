@@ -158,7 +158,8 @@ const attemptsSource = (attempts: string) =>
 	`# Page\n\n::: choice Pick one {attempts=${attempts}}\n(x) Yes\n( ) No\n:::\n`;
 const attemptsDiagnostic = {
 	code: "choice-invalid-attempts",
-	message: expect.stringMatching(/^Invalid choice fact for block "[^"]+": attempts$/),
+	message:
+		'Set "attempts" to a whole number without quotes: 0 for no limit, or the number of tries allowed.',
 	file: "lesson.prax",
 	line: 3,
 	column: 22,
@@ -373,7 +374,7 @@ it("canvas builds refuse both practice codes with content-free source locations"
 		status: 422,
 		code: "practice_refused",
 		message:
-			"lesson.prax, line 10, column 1: A private choice must be optional, unscored, outside assessment groups and without a gate.\nlesson.prax, line 21, column 1: This practice activity cannot be read by course logic, write course state, supply a score or progression condition, or be required directly or through a container.",
+			'lesson.prax, line 10, column 1: A private choice must be optional, unscored, outside assessment groups and without a gate.\nlesson.prax, line 21, column 1: Practice activities keep no result that a course can use. Remove the rule, condition, "required" or "deckGate" that depends on this activity or on a block that contains it.',
 	});
 	expect(failure.details).toEqual({
 		diagnostics: [
@@ -391,12 +392,12 @@ it.each([
 	[
 		"en",
 		"fr",
-		"lesson.prax, ligne 10, colonne 1 : Un choix privé doit être facultatif, sans score, hors des groupes d’évaluations et sans condition de progression.\nlesson.prax, ligne 21, colonne 1 : Cette activité de pratique ne peut être lue par la logique du cours, modifier l’état du cours, fournir un score ou une condition de progression, ni être obligatoire directement ou par l’intermédiaire d’un conteneur.",
+		"lesson.prax, ligne 10, colonne 1 : Un choix privé doit être facultatif, sans score, hors des groupes d’évaluations et sans condition de progression.\nlesson.prax, ligne 21, colonne 1 : Les activités de pratique ne gardent aucun résultat que le cours peut utiliser. Retirez la règle, la condition, «\u00a0required\u00a0» ou «\u00a0deckGate\u00a0» qui dépend de cette activité ou d’un bloc qui la contient.",
 	],
 	[
 		"fr",
 		"en",
-		"lesson.prax, line 10, column 1: A private choice must be optional, unscored, outside assessment groups and without a gate.\nlesson.prax, line 21, column 1: This practice activity cannot be read by course logic, write course state, supply a score or progression condition, or be required directly or through a container.",
+		'lesson.prax, line 10, column 1: A private choice must be optional, unscored, outside assessment groups and without a gate.\nlesson.prax, line 21, column 1: Practice activities keep no result that a course can use. Remove the rule, condition, "required" or "deckGate" that depends on this activity or on a block that contains it.',
 	],
 ])(
 	"canvas refusal follows an outside locale change from %s to %s",
@@ -435,7 +436,7 @@ it("compiled-only canvas refusals keep the code without inventing a location", a
 		status: 422,
 		code: "practice_refused",
 		message:
-			"This practice activity cannot be read by course logic, write course state, supply a score or progression condition, or be required directly or through a container.",
+			'Practice activities keep no result that a course can use. Remove the rule, condition, "required" or "deckGate" that depends on this activity or on a block that contains it.',
 	});
 	expect(failure.details).toEqual({ diagnostics: [{ code: "practice-no-tracking" }] });
 	expect(JSON.stringify({ message: failure.message, details: failure.details })).not.toMatch(
@@ -455,7 +456,7 @@ it("canvas refusal text is French for French courses and keeps file names litera
 			"fr",
 		),
 	).toBe(
-		"{line} $& {message}.prax, ligne 4, colonne 7 : Cette activité de pratique ne peut être lue par la logique du cours, modifier l’état du cours, fournir un score ou une condition de progression, ni être obligatoire directement ou par l’intermédiaire d’un conteneur.\nUn choix privé doit être facultatif, sans score, hors des groupes d’évaluations et sans condition de progression.",
+		"{line} $& {message}.prax, ligne 4, colonne 7 : Les activités de pratique ne gardent aucun résultat que le cours peut utiliser. Retirez la règle, la condition, «\u00a0required\u00a0» ou «\u00a0deckGate\u00a0» qui dépend de cette activité ou d’un bloc qui la contient.\nUn choix privé doit être facultatif, sans score, hors des groupes d’évaluations et sans condition de progression.",
 	);
 });
 
@@ -699,4 +700,35 @@ it("an editor commit repairs a logic refusal and publishes the retained private 
 	expect(await readFile(path.join(root, "lesson.prax"), "utf8")).toContain(choice);
 	const remaining = (await resolveLessonSources(root)).lessons.get("lesson.prax");
 	expect(remaining?.errors).toEqual([]);
+});
+
+it.each([
+	["locale: french", "en", "The language code in course.yaml (locale) isn’t valid. Use fr."],
+	[
+		"locale: french",
+		"fr",
+		"Le code de langue dans course.yaml (locale) n’est pas valide. Utilisez fr.",
+	],
+	[
+		"courseHomeUrl: http://example.org/",
+		"en",
+		"courseHomeUrl must be a relative URL or an absolute HTTPS URL.",
+	],
+	[
+		"courseHomeUrl: http://example.org/",
+		"fr",
+		"courseHomeUrl doit être une URL relative ou une URL HTTPS absolue.",
+	],
+] as const)("explains %s in a running session in %s", async (setting, locale, message) => {
+	const root = await fixture();
+	const session = await createStudioProjectSession(root, preview(root), locale);
+	sessions.push(session);
+	await writeFile(
+		path.join(root, "course.yaml"),
+		`title: Test\n${setting}\nlessons: [lesson.prax]\n`,
+	);
+	await expect(session.invoke("canvasPreviewBuild", {})).rejects.toMatchObject({
+		status: 422,
+		message,
+	});
 });

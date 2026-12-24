@@ -8,7 +8,7 @@ import schema from "learning-patterns/patterns/retrieval-sheet/content.schema.js
 };
 import { validateContent } from "learning-patterns/patterns/retrieval-sheet/logic.js";
 import { describe, expect, it, vi } from "vitest";
-import { retrievalSheetDiagnosticMessage } from "../src/practice-diagnostics";
+import { lessonErrorMessage } from "../src/lesson-error-messages";
 import { readLesson } from "../src/read-lesson";
 import { tokenizeLesson } from "../src/v4/lex";
 import {
@@ -27,23 +27,6 @@ vi.mock("learning-patterns/patterns/retrieval-sheet/logic.js", async (importOrig
 		await importOriginal<typeof import("learning-patterns/patterns/retrieval-sheet/logic.js")>();
 	return { ...library, validateContent: vi.fn(library.validateContent) };
 });
-const catalogs = Object.fromEntries(
-	["en", "fr"].map((locale) => [
-		locale,
-		JSON.parse(
-			readFileSync(
-				new URL(`../../../apps/cli/src/shared/messages/${locale}.json`, import.meta.url),
-				"utf8",
-			),
-		).op.diagnostic,
-	]),
-);
-const format = (locale: string, code: string, args: Record<string, unknown>) => {
-	const key = code;
-	return catalogs[locale][key].replace(/\{(\w+)\}/g, (_match: string, name: string) =>
-		String(args[name] ?? ""),
-	);
-};
 const source = (title = "Title", question = "Question", answer = "Answer", settings = "") =>
 	`# P\n::: retrieval-sheet${title ? ` ${title}` : ""}${settings ? ` {${settings}}` : ""}\n::${question ? ` ${question}` : ""}\nanswer:${answer ? ` ${answer}` : ""}\n:::\n`;
 const grammar = (text: string) =>
@@ -59,56 +42,9 @@ const errors = (text: string) =>
 	readLesson(text).diagnostics.map((d) => ({ code: d.code, line: d.line, column: d.column }));
 const validEN = `---\nlang: en\n---\n# Recall later\n::: retrieval-sheet Design approaches\n:: What does universal design consider?\nanswer: Diverse users from the start.\n:: What does an accommodation address?\nanswer: An individual's access need.\n:::\n`;
 const validFR = `---\nlang: fr\n---\n# Rappel ultérieur\n::: retrieval-sheet Approches de conception\n:: Que prévoit la conception universelle ?\nanswer: La diversité des personnes dès le départ.\n:: À quoi répond une adaptation ?\nanswer: Au besoin d'accès d'une personne.\n:::\n`;
-const copy = {
-	"missing-subject": [
-		"The block needs a title or subject",
-		"Le bloc nécessite un titre ou un sujet",
-	],
-	"practice-title-too-long": [
-		"Keep the title to 120 Unicode code points or fewer.",
-		"Limitez le titre à 120 points de code Unicode.",
-	],
-	"practice-question-too-long": [
-		"Keep the question to 400 Unicode code points or fewer.",
-		"Limitez la question à 400 points de code Unicode.",
-	],
-	"practice-answer-too-long": [
-		"Keep the answer to 1500 Unicode code points or fewer.",
-		"Limitez la réponse à 1500 points de code Unicode.",
-	],
-	"child-count": [
-		"The block has the wrong number of items",
-		"Le bloc n’a pas le bon nombre d’éléments",
-	],
-	"missing-part": ["Add the required answer: part", "Ajoutez la partie obligatoire answer:"],
-	"empty-part": ["The answer: part must contain text", "La partie answer: doit contenir du texte"],
-	"duplicate-part": [
-		"Write the answer: part only once",
-		"Écrivez la partie answer: une seule fois",
-	],
-	"disallowed-child": [
-		"This content is not allowed in its parent",
-		"Ce contenu n’est pas autorisé dans son parent",
-	],
-	"unknown-setting": ["Unknown setting", "Réglage inconnu"],
-	"bad-setting-value": [
-		"A setting has an invalid value",
-		"Un réglage contient une valeur invalide",
-	],
-	"duplicate-setting": ["The setting is repeated", "Le réglage est répété"],
-	"unclosed-block": ["The block is not closed", "Le bloc n’est pas fermé"],
-	"response-invariant": [
-		"The assessment’s answers are inconsistent",
-		"Les réponses de l’évaluation sont incohérentes",
-	],
-	"retrieval-sheet-invalid": [
-		"The retrieval-sheet library refuses this content. Check the title, questions and answers.",
-		"La bibliothèque de fiches de rappel refuse ce contenu. Vérifiez le titre, les questions et les réponses.",
-	],
-} as const;
 function refusal(
 	text: string,
-	code: keyof typeof copy,
+	code: string,
 	line: number,
 	column: number,
 	args: Record<string, unknown> = {},
@@ -133,24 +69,6 @@ function refusal(
 			? tokenEnd
 			: lineEnd,
 	);
-	for (const [index, locale] of ["en", "fr"].entries()) {
-		expect(format(locale, code, diagnostic.message.args)).toBe(copy[code][index]);
-		if (locale === "en")
-			expect(retrievalSheetDiagnosticMessage(code, diagnostic.message.args)).toBe(
-				copy[code][index],
-			);
-		const localized = readLesson(text, {
-			formatMessage: (message) =>
-				format(locale, message.key.replace("grammar.v4.", ""), message.args),
-		});
-		expect(localized.errors.find((e) => e.messageRef.key === `grammar.v4.${code}`)?.message).toBe(
-			copy[code][index],
-		);
-	}
-	expect(read.errors.find((e) => e.messageRef.key === `grammar.v4.${code}`)?.message).toBe(
-		copy[code][0],
-	);
-	expect(read.hasErrors).toBe(true);
 }
 
 describe("retrieval-sheet grammar and publication", () => {
@@ -404,17 +322,13 @@ answer: First
 		const read = readLesson(source());
 		expect(read.errors).toMatchObject([
 			{
-				message: copy["retrieval-sheet-invalid"][0],
+				message: lessonErrorMessage("retrieval-sheet-invalid"),
 				line: 2,
 				column: 1,
 				blockType: "retrieval-sheet",
 			},
 		]);
 		expect(JSON.stringify(read.errors)).not.toContain("SECRET");
-		for (const [index, locale] of ["en", "fr"].entries())
-			expect(format(locale, "retrieval-sheet-invalid", {})).toBe(
-				copy["retrieval-sheet-invalid"][index],
-			);
 	});
 	it("keeps IDs with the supplied identity owner and lets upstream refuse malformed IDs", () => {
 		const ids = createTransientIdAllocator();

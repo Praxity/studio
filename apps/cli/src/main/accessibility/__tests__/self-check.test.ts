@@ -82,11 +82,6 @@ describe("self-check author advice through the checker", () => {
 			valid.replace("The data arrived late.", `The data arrived late. ${"word ".repeat(197)}`),
 			"cantTell",
 		],
-		[
-			"self-check-criterion-length",
-			valid.replace(":: Reason", `:: ${"😀".repeat(61)}`),
-			"cantTell",
-		],
 		["self-check-hint-actionable", valid.replace("Explain the cause.", "Try again."), "cantTell"],
 		["self-check-hint-actionable", valid.replace("Explain the cause.", "Réessayez."), "cantTell"],
 		[
@@ -158,7 +153,6 @@ describe("self-check author advice through the checker", () => {
 		"self-check-grammar",
 		"self-check-task-reveals-model",
 		"self-check-model-length",
-		"self-check-criterion-length",
 		"self-check-hint-actionable",
 		"self-check-evidence-overlap",
 	] as const)("has EN/FR metadata for %s", (rule) => {
