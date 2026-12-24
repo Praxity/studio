@@ -140,21 +140,30 @@ function findFirstInvalidTarget(root: HTMLElement): HTMLElement | null {
 	);
 }
 
-function openClosedSections(block: HTMLElement): void {
-	const container = block.parentElement;
-	if (!container?.closest('[aria-hidden="true"]') || container.closest("[data-card-root]")) return;
-	let section = container.closest<HTMLElement>("[data-narration-reveal]");
-	for (; section; section = section.parentElement?.closest("[data-narration-reveal]") ?? null)
-		section.dispatchEvent(new CustomEvent("praxity:narration-reveal", { bubbles: true }));
+function showActivity(block: HTMLElement): HTMLElement | null {
+	const hiddenAround = (node: Element | null) => node?.closest('[aria-hidden="true"]');
+	let container: Element | null = block.parentElement;
+	if (!hiddenAround(container)) return null;
+	if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+	let turnButton: HTMLElement | null = null;
+	while (hiddenAround(container)) {
+		container?.dispatchEvent(new CustomEvent("praxity:narration-reveal", { bubbles: true }));
+		const section = hiddenAround(container);
+		if (!section) break;
+		if (section.matches('[data-card-side="back"]'))
+			turnButton = document.querySelector(`[aria-controls="${CSS.escape(section.id)}"]`);
+		container = container === section ? section.parentElement : section;
+	}
 	for (const reveal of document.querySelectorAll("[data-content-reveal]"))
 		for (const animation of reveal.getAnimations?.() ?? []) animation.finish();
+	return turnButton;
 }
 
 export function showRequiredValidation(): boolean {
 	clearRequiredValidation();
 	const result = checkRequiredBlocks();
 	if (result.valid || !result.firstIncomplete) return false;
-	openClosedSections(result.firstIncomplete);
+	const turnButton = showActivity(result.firstIncomplete);
 
 	const message =
 		result.firstIncomplete.querySelector<HTMLElement>("[data-self-check]")?.dataset
@@ -167,23 +176,26 @@ export function showRequiredValidation(): boolean {
 	msgEl.textContent = message;
 	const msgId = `praxity-required-msg-${++_reqMsgCounter}`;
 	msgEl.id = msgId;
-	const invalidTarget = findFirstInvalidTarget(result.firstIncomplete) ?? result.firstIncomplete;
+	const invalidTarget =
+		turnButton ?? findFirstInvalidTarget(result.firstIncomplete) ?? result.firstIncomplete;
 	_ownedAria = {
 		element: invalidTarget,
 		invalid: invalidTarget.getAttribute("aria-invalid"),
 		messageId: msgId,
 		required: invalidTarget.getAttribute("aria-required"),
 	};
-	invalidTarget.setAttribute("aria-invalid", "true");
+	if (!turnButton) {
+		invalidTarget.setAttribute("aria-invalid", "true");
+		invalidTarget.setAttribute("aria-required", "true");
+	}
 	invalidTarget.setAttribute(
 		"aria-describedby",
 		[...new Set([...(invalidTarget.getAttribute("aria-describedby")?.split(/\s+/) ?? []), msgId])]
 			.filter(Boolean)
 			.join(" "),
 	);
-	invalidTarget.setAttribute("aria-required", "true");
 	invalidTarget.setAttribute("data-required-validation-target", "true");
-	result.firstIncomplete.after(msgEl);
+	(turnButton ?? result.firstIncomplete).after(msgEl);
 
 	_activeRequiredValidationBlock = result.firstIncomplete;
 	result.firstIncomplete.setAttribute("data-required-highlight", "true");

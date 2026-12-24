@@ -87,6 +87,12 @@ function directChildren(parent: Element, selector: string): HTMLElement[] {
 	);
 }
 
+function turnButton(card: HTMLElement): HTMLElement | undefined {
+	return [...card.querySelectorAll<HTMLElement>("[data-card-flip]")].find(
+		(button) => button.closest("[data-card-item]") === card,
+	);
+}
+
 function enhanceCardRoot(root: HTMLElement): () => void {
 	if (root.dataset.cardEnhanced === "true") return () => {};
 	root.dataset.cardEnhanced = "true";
@@ -169,7 +175,7 @@ function enhanceCardRoot(root: HTMLElement): () => void {
 	const setFlipped = (card: HTMLElement, flipped: boolean, index: number) => {
 		if (card.dataset.flippable !== "true") return;
 		card.dataset.flipped = String(flipped);
-		const toggle = card.querySelector<HTMLElement>("[data-card-flip]");
+		const toggle = turnButton(card);
 		const inner = card.querySelector<HTMLElement>(".praxity-flashcard-inner");
 		if (toggle) {
 			toggle.hidden = false;
@@ -222,7 +228,7 @@ function enhanceCardRoot(root: HTMLElement): () => void {
 
 	for (const [index, card] of cards.entries()) {
 		if (!card) continue;
-		const toggle = card.querySelector<HTMLElement>("[data-card-flip]");
+		const toggle = turnButton(card);
 		if (!toggle) continue;
 		const flip = (event: Event) => {
 			const owned = selfCheckEpochTicket(root.ownerDocument);
@@ -283,12 +289,13 @@ function enhanceCardRoot(root: HTMLElement): () => void {
 		if (!detail && target?.closest("[data-card-root]") !== root) return;
 		const card = detail
 			? cards.find((candidate) => Number(candidate?.dataset.cardIndex) === detail.itemIndex)
-			: (target?.closest<HTMLElement>("[data-card-item]") ??
+			: (cards.find((candidate) => candidate?.contains(target)) ??
 				target?.querySelector<HTMLElement>("[data-card-item]"));
 		const index = card ? cards.indexOf(card) : -1;
 		if (index < 0 || !card) return;
+		const face = target?.closest<HTMLElement>("[data-card-side]");
 		const back =
-			(detail?.side ?? target?.closest<HTMLElement>("[data-card-side]")?.dataset.cardSide) ===
+			(detail?.side ?? (card.contains(face ?? null) ? face?.dataset.cardSide : undefined)) ===
 			"back";
 		if (back && card.dataset.flipped !== "true") return;
 		if (single) goTo(index, false);

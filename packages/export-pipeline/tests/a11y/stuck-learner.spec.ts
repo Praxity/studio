@@ -21,6 +21,7 @@ const courses = {
 	tabs: `# Practice\n\n${selfCheck}\n${tabs}${second}`,
 	rules: `# Practice\n\n${selfCheck}\n${tabs}\n${rating}\n${rule}${second}`,
 	accordion: `# Practice\n\n::: accordion\n:: First\n${lines}\n:: Second\n${lines}\n\n::: checklist {required=true}\n- [ ] Only task\n:::\n:::\n${second}`,
+	cards: `# Practice\n\n::: cards {layout=slides}\n:: One\nFront one.\n::: back\nBack one.\n:::\n:: Two\n${lines}\n::: back\n::: checklist {required=true}\n- [ ] Only task\n:::\n:::\n:::\n${second}`,
 	earlier: `# First page\n\n${selfCheck.replace("required=true", "name=why")}\n# Waiting page\n\n${lines}\n\n::: rule\nif: block:why.isCompleted is false\nthen: disableCompletion because "Finish the first page."\n:::\n${second}`,
 } as const;
 type Course = keyof typeof courses;
@@ -156,6 +157,34 @@ test("Next opens the closed section that holds a required activity and shows the
 	await expect(sections.first()).toHaveAttribute("aria-expanded", "false");
 	await expect(page.locator(".praxity-required-message")).toBeInViewport({ ratio: 1 });
 	await expect(page.locator('[data-block-type="checklist"] :focus')).toBeInViewport();
+});
+
+test("a keyboard learner is led to a required activity on the back of another slide", async ({
+	page,
+}) => {
+	await open(page, "cards");
+	const turn = page.locator('[data-card-index="1"] [data-card-flip]');
+	const message = page.locator(".praxity-required-message");
+	const task = page.locator('[data-block-type="checklist"] input');
+	const goNext = async () => {
+		await next(page).focus();
+		await page.keyboard.press("Enter");
+	};
+	await expect(turn).toHaveAttribute("aria-expanded", "false");
+	await goNext();
+	await expect(turn).toBeFocused();
+	await expect(turn).toBeInViewport();
+	await expect(turn).toHaveAttribute("aria-expanded", "false");
+	await expect(turn).toHaveAccessibleDescription("Please complete this checklist");
+	await expect(message).toBeInViewport({ ratio: 1 });
+	await page.keyboard.press("Enter");
+	await expect(turn).toHaveAttribute("aria-expanded", "true");
+	await goNext();
+	await expect(task).toBeFocused();
+	await expect(message).toBeInViewport({ ratio: 1 });
+	await page.keyboard.press("Space");
+	await goNext();
+	await expect(page.getByText("The end.")).toBeVisible();
 });
 
 for (const width of [320, 1280])

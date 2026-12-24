@@ -126,9 +126,8 @@ export function attachIsland() {
 		adapt();
 		root.addEventListener("praxity:narration-reveal", (event) => {
 			const target = event.target instanceof Element ? event.target : null;
-			const reveal = target?.closest<HTMLElement>("[data-narration-reveal]");
 			const tab = tabs.find(
-				(candidate) => candidate.dataset.tabId === reveal?.dataset.narrationReveal,
+				(candidate, index) => candidate.contains(target) || panels[index]?.contains(target),
 			);
 			if (tab) activate(tab);
 		});
