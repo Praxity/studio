@@ -159,6 +159,19 @@ it("follows slides, and finishes a lesson when its end screen shows", async () =
 	expect(sent).toEqual(["opened leave", "finished leave"]);
 });
 
+it("opens the lesson when its slides can't start, and not again when they have", async () => {
+	const failed = (win: Window & typeof globalThis) =>
+		win.dispatchEvent(new win.CustomEvent("praxity:islands-failed"));
+	const started = await open("a1", { deck: true });
+	started.document.getElementById("deck-completion")?.setAttribute("data-ready", "true");
+	failed(started);
+	await settle();
+	expect(sent).toEqual([]);
+	failed(await open("b1", { deck: true }));
+	await settle();
+	expect(sent).toEqual(["opened leave"]);
+});
+
 it("doesn't open the first lesson when the course sends a returning learner to a later page", async () => {
 	await open("b1");
 	session.clear();
