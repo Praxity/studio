@@ -39,6 +39,7 @@ Identity resolution must preserve history when identical source, moved content a
 - `semantic.body`: Code and math remain literal. The lexer owns their shielding.
 - `describeDocument.visit.canonical`: Lessons/pages own metadata/title. Children have separate identities and revisions.
 - `describeDocument.visit`: The inline compiler shields code, variables, glossary and other inline syntax from blanks.
+- `blankFinder`: Find blanks as the reader does, before emphasis, because two `*` markers in one paragraph read as italics. Keep the older search, which looks only at text outside formatting, for every question where it finds enough blanks. It also counts braces in display math, so switching those questions would change the IDs of blanks that learners' saved answers use.
 - `describeDocument.type`: Offsets and fragment ordinals locate projections; their content matches identity.
 - `lexicalScore`: L uses multiset token counts and Unicode scalar trigrams.
 

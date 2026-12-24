@@ -249,6 +249,7 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 - `BLOCK_SCHEMA`: Grammar-4 declarations only. Grammar 3 never imports this registry.
 - `BLOCK_SCHEMA.stats.settings`: StatsBlock accepts exactly 2, 3 or 4; its CSS reduces grids at smaller widths.
 - `BLOCK_SCHEMA."write-distractors".settings.count.accepts`: This new setting uses canonical source integers. Keep the legacy level/points numeric parser's leniency unchanged.
+- `maskedBlankContent`: A doodle's braces mark drawn text, so they are not a blank.
 - `learnerInline`: Learner fields only. Never scan structural settings, URLs, frontmatter or rule expressions.
 - `learnerInline.read.cursor`: Split around protected block literals while preserving multiline inline ranges elsewhere.
 - `validateCourse`: Course-wide checks are pure and retain the first definition/name in supplied lesson order.

@@ -7,6 +7,7 @@ import type { InlineNode } from "@praxity/content-model/inline-tree";
 import { tokenizeInline } from "@praxity/grammar/src/v4/inline.ts";
 import {
 	getDefinition,
+	maskedBlankContent,
 	readTreeFrontmatter,
 	type SettingDefinition,
 	SPOT_SETTINGS,
@@ -162,6 +163,25 @@ function matchText(value: unknown): string {
 		.map(([, entry]) => matchText(entry))
 		.join(" ");
 }
+function blanksIn(text: string, start = 0): { text: string; start: number }[] {
+	return fillBlankParts(text).flatMap((part) => {
+		const at = start;
+		start += part.text.length;
+		return part.blank ? [{ text: part.text, start: at }] : [];
+	});
+}
+const readerBlanks = (raw: string) => blanksIn(maskedBlankContent(raw));
+const blanksOutsideFormatting = (raw: string) =>
+	tokenizeInline(raw).children.flatMap((token) =>
+		token.kind === "text" ? blanksIn(token.raw, token.start) : [],
+	);
+function blankFinder(question: TreeNode): typeof readerBlanks {
+	const bodies = question.children.filter((child) => child.kind === "body").map(({ raw }) => raw);
+	return bodies.flatMap((raw) => blanksOutsideFormatting(raw)).length <
+		readerBlanks(bodies.join("\n")).length
+		? readerBlanks
+		: blanksOutsideFormatting;
+}
 export function describeDocument(
 	document: ParsedDocument,
 	options: { readerRoles?: boolean; priorSnapshots?: readonly IdentitySnapshot[] } = {},
@@ -246,36 +266,29 @@ export function describeDocument(
 			if (owner.type === "fill-blank") {
 				const style = owner.settings.find((s) => s.name === "style")?.value.value;
 				let index = node.children.length;
-				for (const token of tokenizeInline(node.raw).children) {
-					if (token.kind !== "text") continue;
-					let offset = token.start;
-					for (const part of fillBlankParts(token.raw)) {
-						if (part.blank) {
-							const descriptor = serializeIdentity({
-								kind: "blank",
-								answers: parseFillBlankContent(part.text, style),
-							});
-							output.push({
-								file: document.path,
-								path: [...path, index],
-								parentPath: path,
-								kind: "part",
-								type: "blank",
-								order: index++,
-								canonical: descriptor,
-								matchText: normalizeText(part.text),
-								label: "",
-								span: {
-									...node.span,
-									start: node.span.start + offset,
-									end: node.span.start + offset + part.text.length,
-								},
-								valid: node.status === "resolved",
-								revisionContent: descriptor,
-							});
-						}
-						offset += part.text.length;
-					}
+				for (const blank of blankFinder(owner)(node.raw)) {
+					const descriptor = serializeIdentity({
+						kind: "blank",
+						answers: parseFillBlankContent(blank.text, style),
+					});
+					output.push({
+						file: document.path,
+						path: [...path, index],
+						parentPath: path,
+						kind: "part",
+						type: "blank",
+						order: index++,
+						canonical: descriptor,
+						matchText: normalizeText(blank.text),
+						label: "",
+						span: {
+							...node.span,
+							start: node.span.start + blank.start,
+							end: node.span.start + blank.start + blank.text.length,
+						},
+						valid: node.status === "resolved",
+						revisionContent: descriptor,
+					});
 				}
 			}
 		}
