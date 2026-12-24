@@ -528,3 +528,26 @@ it("moves focus from a tab to its label, and marks the tabs as done so that rule
 	expect(f.doc.querySelector("[tabindex='0']")).toBeNull();
 	expect(f.doc.querySelector("[data-island]:not([data-hydrated])")).toBeNull();
 });
+
+it.each([
+	{ script: "rating", shown: firstTab, announced: [text.en] },
+	{ script: "island-loader", shown: allText, announced: [] },
+])(
+	"a saved-answer message inside a tab silences the notice only once the tab's text is shown: $script",
+	async ({ script, shown, announced }) => {
+		const f = await open(["tabs", "rating"], { body: `${tabs()}${island("rating")}` });
+		f.doc
+			.querySelectorAll(".praxity-tabs-panel")[1]
+			.insertAdjacentHTML("beforeend", '<p data-saved-answer="unavailable">Its own message</p>');
+		f.hostReady();
+		if (script === "rating") {
+			await f.loader();
+			await f.script("tabs", "arrive");
+			await f.script("rating", "fail");
+		} else f.scriptFails(script);
+		await f.tick();
+		expect(readable(f.doc)).toEqual(shown);
+		expect(f.noticed()).toEqual([["rating", text.en]]);
+		expect(f.announced).toEqual(announced);
+	},
+);
