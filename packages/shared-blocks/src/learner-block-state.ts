@@ -48,7 +48,7 @@ declare global {
 			setCompletion?: (status: string) => void;
 			getCompletion?: () => string;
 			hasUnsavedCompletion?: () => boolean;
-			commit?: () => void;
+			commit?: (answeredId?: string) => void;
 		};
 	}
 }

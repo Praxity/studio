@@ -758,7 +758,7 @@ move focus only when hiding a focused Check. Typing still saves through the capt
 provider while canonical code waits. Provider replacement invalidates attachment
 before rebinding and carries the explicit draft into the successor session.
 
-The self-check initial raw ceiling is 67.75 KiB (69,376 bytes) until a startup split
+The self-check initial raw ceiling is 70 KiB (71,680 bytes) until a startup split
 tightens it. [ADR 0043](../adr/0043-export-test-bundle-budgets.md) records the
 measurements. Its manifest closure charges the
 core, ESM bridge and mandatory canonical
@@ -1543,7 +1543,7 @@ Authored `disableCompletion` gates block forward progress, including Next, short
 
 P27 uses heading-wrapped buttons and following panels for accordions and media transcripts. Server HTML contains visible content and a plain heading label, with its prepared button hidden. An enhancer installs its handler, moves the plain label into the working button, exposes that button and synchronizes `aria-expanded`. It then collapses the panel unless the learner has already focused content inside it. Reader mode or a failed script therefore retains readable content. Buttons reference stable panel IDs through `aria-controls`; accordion trigger IDs keep their existing `-summary-` form for older links.
 
-The accordion island retains authored heading levels, region policy, single-open settings, arrow navigation and narration reveal. State graphics are centered decorative SVGs. Panel collapse uses display styling rather than `[hidden]`, because the required-activity gate uses that attribute for authored concealment. Required activities inside collapsed panels remain eligible. When one holds Next, the gate sends the reveal event to every accordion section and tab around it, so they are open before the message and focus go there. It sends nothing when the activity is already visible. It also sends nothing for an activity inside a card or slide set, because that event would turn an open card back over. Print CSS expands accordion and transcript panels without changing the learner's screen state.
+The accordion island retains authored heading levels, region policy, single-open settings, arrow navigation and narration reveal. State graphics are centered decorative SVGs. Panel collapse uses display styling rather than `[hidden]`, because the required-activity gate uses that attribute for authored concealment. Required activities inside collapsed panels remain eligible. When one holds Next, `showActivity` in `required-blocks.ts` sends the reveal event from inside the innermost hidden section and works outwards, so accordion sections and tabs open and a slides set moves to the right slide. Only the learner turns a card. If a back is still closed, the message and focus go to that card's own turn button, outermost card first, and the back stays closed. Each card uses only the turn button that belongs to it, not one in a set inside it. The gate sends nothing when the activity is already visible. Print CSS expands accordion and transcript panels without changing the learner's screen state.
 
 Narration Follow sends reveal events to the owning custom disclosure island and opens native `<details>` ancestors retained in older content. Both paths leave focus on the learner's control and respect Follow being off. Concealed or ineligible dialogue remains closed when Follow resumes and receives no reveal event.
 

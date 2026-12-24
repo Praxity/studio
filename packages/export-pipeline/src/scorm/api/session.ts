@@ -15,6 +15,8 @@ export interface ScormSessionState extends RuntimeCommitPreparation {
 	viewOnlyMemory?: Map<string, string> | null;
 }
 
+export type ScormSaveRefusal = { answeredId?: string };
+
 interface SessionApi {
 	__praxityScormSession?: ScormSessionState;
 	LMSGetValue?: (element: string) => string;
@@ -34,6 +36,7 @@ export function commitScormSession(
 	state: ScormSessionState,
 	commit: () => string | undefined,
 	win: WindowLike = globalThis.window,
+	answeredId?: string,
 ): boolean {
 	const view = win as unknown as Window & typeof globalThis;
 	try {
@@ -44,7 +47,11 @@ export function commitScormSession(
 	} catch {}
 	state.closed = state.commitRefused = true;
 	state.terminationSucceeded = false;
-	view?.dispatchEvent?.(new view.Event("praxity:scorm-session-ended"));
+	view?.dispatchEvent?.(
+		new view.CustomEvent<ScormSaveRefusal>("praxity:scorm-session-ended", {
+			detail: { answeredId },
+		}),
+	);
 	return false;
 }
 
