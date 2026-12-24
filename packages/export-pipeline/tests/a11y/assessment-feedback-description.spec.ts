@@ -44,6 +44,20 @@ test.beforeAll(async () => {
 		inlineChoice.id = "inline-choice";
 		inlineChoice.data.feedback = {};
 		(inlineChoice.data.response as ChoiceResponse).options[0].feedback = explanation;
+		const severalChoice = JSON.parse(JSON.stringify(inlineChoice), (key, value) =>
+			key === "id" && typeof value === "string" ? `several-${value}` : value,
+		) as PraxityBlock;
+		severalChoice.id = "several-choice";
+		severalChoice.data.dontKnow = false;
+		severalChoice.data.response = {
+			type: "choice",
+			selectionMode: "multiple",
+			options: [
+				{ id: "listen", label: "Listen", isCorrect: true },
+				{ id: "ask", label: "Ask", isCorrect: true },
+				{ id: "interrupt", label: "Interrupt", isCorrect: false, feedback: explanation },
+			],
+		};
 		const free: PraxityBlock = {
 			id: "free",
 			type: "assessment",
@@ -86,6 +100,7 @@ test.beforeAll(async () => {
 					categorize,
 					free,
 					inlineChoice,
+					severalChoice,
 					{ id: "after", type: "text", data: { content: "Next content" } },
 				],
 			},
@@ -244,6 +259,18 @@ for (const locale of ["en", "fr"] as const) {
 		await expect(retry).toHaveAccessibleDescription(`Incorrect ${explanation}`);
 		await expect(card.locator("[data-assessment-status]")).toHaveText(
 			locale === "en" ? "1 of 2 attempts used" : "Tentatives utilisées : 1 sur 2",
+		);
+	});
+	test(`N11 description ${locale} names every ticked option`, async ({ page }) => {
+		await page.goto(`${base}/${locale}/individual.html`);
+		const card = await activity(page, "several-choice");
+		await card.getByRole("checkbox", { name: "Listen", exact: true }).check();
+		await card.getByRole("checkbox", { name: "Interrupt", exact: true }).check();
+		await card.locator("[data-assessment-submit]").click();
+		const retry = card.locator("[data-assessment-retry]");
+		await expect(retry).toBeFocused();
+		await expect(retry).toHaveAccessibleDescription(
+			`Listen Correct Interrupt Incorrect ${explanation}`,
 		);
 	});
 	for (const answer of ["wrong", "unknown", "correct"] as const) {

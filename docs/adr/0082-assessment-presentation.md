@@ -120,6 +120,13 @@ Assessment controls must preserve native semantics, question descriptions and de
   `docs/prax-format/reference/blocks-assessments.md#choice` gives what each answer reads, and
   `packages/shared-blocks/src/blocks/AssessmentBlock.feedback.test.tsx` checks every cell.
 
+- `PreviewAssessmentBlock`: When a question allows several answers, name each ticked option before
+  its mark in the action's description, even when only one is ticked. The mark belongs to that
+  option: "Correct" alone would sound like the result of a question that is still wrong. Focus stays
+  on the action because a choice question shows no overall result to focus.
+  `packages/shared-blocks/src/blocks/AssessmentBlock.feedback-description.test.tsx` checks the
+  description and the focus target.
+
 - `PreviewAssessmentBlock`: NVDA reads the button and its feedback description once in browse and
   focus modes. The summary and row reveals share one timing; keep the scroll anchor off until it
   finishes.

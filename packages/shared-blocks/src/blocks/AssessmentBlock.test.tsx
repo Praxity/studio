@@ -695,7 +695,7 @@ describe("assessment review states", () => {
 			expect(summary).toHaveTextContent(/^1 of 2 attempts usedTry again$/);
 			expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
 			expect(screen.getByRole("button", { name: "Try again" })).toHaveAccessibleDescription(
-				"Incorrect",
+				selectionMode === "single" ? "Incorrect" : "Wrong answer Incorrect",
 			);
 			expect(document.querySelector("[data-option-feedback]")).toHaveTextContent("Incorrect");
 		},

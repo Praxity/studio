@@ -2109,8 +2109,8 @@ body.praxity-layout-none .praxity-navigation-proxy {
 	outline: none;
 }
 
-[data-assessment-feedback]:focus,
 [data-assessment-feedback] [tabindex="-1"]:focus,
+.praxity-choice-feedback:focus,
 [data-row-summary]:focus {
 	outline: none;
 }

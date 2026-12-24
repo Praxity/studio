@@ -164,9 +164,11 @@ for (const locale of ["en", "fr"]) {
 						: "Terminé Pensez à ce que ressent l’autre personne."
 					: kind === "inline"
 						? "Incorrect"
-						: locale === "en"
-							? "Incorrect Consider how the other person feels."
-							: "Incorrect Pensez à ce que ressent l’autre personne.";
+						: `${kind === "multiple" ? "Interrupt " : ""}Incorrect ${
+								locale === "en"
+									? "Consider how the other person feels."
+									: "Pensez à ce que ressent l’autre personne."
+							}`;
 			await expect(focused).toBeFocused();
 			await expect(focused).toHaveAccessibleName(retryName);
 			await expect(focused).toHaveAccessibleDescription(expected);
