@@ -222,6 +222,83 @@ it.each(["en", "fr"])(
 
 it.each(
 	["en", "fr"].flatMap((locale) =>
+		(["choice", "textResponse"] as const).map((assessmentType) => ({ locale, assessmentType })),
+	),
+)(
+	"says in SCORM 2004 that a $assessmentType answer isn't saved when the LMS returns damaged progress, in $locale",
+	({ locale, assessmentType }) => {
+		const damaged = '{"visitedPages":["page-a"],"blockSt';
+		const values: Record<string, string> = {
+			"cmi.suspend_data": damaged,
+			"cmi.completion_status": "incomplete",
+		};
+		const win = {
+			API_1484_11: {
+				Initialize: () => "true",
+				Terminate: () => "true",
+				GetValue: (key: string) => values[key] ?? "",
+				SetValue: (key: string, value: string) => {
+					values[key] = value;
+					return "true";
+				},
+				Commit: () => "true",
+				GetLastError: () => "0",
+				GetErrorString: () => "",
+				GetDiagnostic: () => "",
+			},
+		} as unknown as Window;
+		Object.assign(win, { parent: win });
+		const runtime = new Scorm2004Runtime(win);
+		runtime.initialize();
+		window.__praxityBlockState = createPrivateBlockStateRuntime(
+			runtime as SCORMRuntime,
+			{ courseId: "course", strings: {} } as CourseHostConfig,
+			window,
+		);
+		const question: AssessmentBlockData =
+			assessmentType === "choice"
+				? data
+				: {
+						...data,
+						assessmentType,
+						gradingMode: "none",
+						response: { type: "textResponse", inputType: "short" },
+					};
+		try {
+			render(
+				<MantineProvider>
+					<LocaleContext.Provider value={locale}>
+						<PreviewAssessmentBlock blockId="q" data={question} />
+					</LocaleContext.Provider>
+				</MantineProvider>,
+			);
+			if (assessmentType === "choice") fireEvent.click(screen.getByRole("radio", { name: /Stop/ }));
+			else fireEvent.change(screen.getByRole("textbox"), { target: { value: "Wet floor" } });
+			const submit = screen.getByRole("button", {
+				name: locale === "en" ? "Submit" : "Soumettre",
+			});
+			fireEvent.click(submit);
+			const notice =
+				locale === "en"
+					? "This answer could not be saved. Your previously saved progress is kept."
+					: "Cette réponse n’a pas pu être enregistrée. Votre progression enregistrée précédemment est conservée.";
+			expect(screen.getByRole("status")).toHaveTextContent(notice);
+			expect(submit).toHaveAccessibleDescription(notice);
+			expect(screen.getByRole("status")).not.toHaveClass("praxity-sr-only");
+			if (assessmentType === "choice")
+				expect(screen.getByRole("radio", { name: /Stop/ })).toBeChecked();
+			else expect(screen.getByRole("textbox")).toHaveValue("Wet floor");
+			expect(document.querySelector('[data-completed="true"]')).toBeNull();
+			expect(values["cmi.suspend_data"]).toBe(damaged);
+		} finally {
+			cleanup();
+			delete window.__praxityBlockState;
+		}
+	},
+);
+
+it.each(
+	["en", "fr"].flatMap((locale) =>
 		[false, true].map((privateCourse) => ({ locale, privateCourse })),
 	),
 )(

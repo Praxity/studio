@@ -384,7 +384,10 @@ The compiler supplies content-free dependency references. Forward actions stop
 synchronously before logic, navigation, tracking or completion while the current
 owner is pending. The owner finalizes consumers after every relevant activity has
 settled and its islands have attached. A failed dependency keeps its gates closed;
-an unrelated optional activity cannot hold that batch. Required checks and deck
+an unrelated optional activity cannot hold that batch. A file that fails for any
+other activity doesn't hold it either: the owner finalizes once every file has
+arrived or failed. If the rules file fails, Next stays closed, says that part of the
+page didn't load, and offers a Retry that reloads the page. Required checks and deck
 access read admitted views, never DOM completion attributes or saved release bits.
 The existing navigation band presents EN/FR reasons and Retry/Start over controls.
 The course host publishes provider-ready first, then defers page-visit completion
@@ -1540,7 +1543,7 @@ Authored `disableCompletion` gates block forward progress, including Next, short
 
 P27 uses heading-wrapped buttons and following panels for accordions and media transcripts. Server HTML contains visible content and a plain heading label, with its prepared button hidden. An enhancer installs its handler, moves the plain label into the working button, exposes that button and synchronizes `aria-expanded`. It then collapses the panel unless the learner has already focused content inside it. Reader mode or a failed script therefore retains readable content. Buttons reference stable panel IDs through `aria-controls`; accordion trigger IDs keep their existing `-summary-` form for older links.
 
-The accordion island retains authored heading levels, region policy, single-open settings, arrow navigation and narration reveal. State graphics are centered decorative SVGs. Panel collapse uses display styling rather than `[hidden]`, because the required-activity gate uses that attribute for authored concealment. Required activities inside collapsed panels remain eligible. Print CSS expands accordion and transcript panels without changing the learner's screen state.
+The accordion island retains authored heading levels, region policy, single-open settings, arrow navigation and narration reveal. State graphics are centered decorative SVGs. Panel collapse uses display styling rather than `[hidden]`, because the required-activity gate uses that attribute for authored concealment. Required activities inside collapsed panels remain eligible. When one holds Next, the gate sends the reveal event to every accordion section and tab around it, so they are open before the message and focus go there. It sends nothing when the activity is already visible. It also sends nothing for an activity inside a card or slide set, because that event would turn an open card back over. Print CSS expands accordion and transcript panels without changing the learner's screen state.
 
 Narration Follow sends reveal events to the owning custom disclosure island and opens native `<details>` ancestors retained in older content. Both paths leave focus on the learner's control and respect Follow being off. Concealed or ineligible dialogue remains closed when Follow resumes and receives no reveal event.
 

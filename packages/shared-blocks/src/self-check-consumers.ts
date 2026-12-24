@@ -20,7 +20,7 @@ export interface SelfCheckConsumers {
 		effect: (ticket: SelfCheckTicket, command?: SelfCheckCommand) => void,
 		phase?: "effects" | "settled" | "tracking",
 	): () => void;
-	finalize(): void;
+	finalize(rulesFailed?: boolean): void;
 	presentLogicGate(blocked: boolean, reasons: string[]): void;
 }
 
