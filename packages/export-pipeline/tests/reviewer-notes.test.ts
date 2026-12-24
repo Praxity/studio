@@ -255,7 +255,7 @@ it("resolves each link against the page's address before comparing it with the c
 			title: "Practice",
 			blocks: blocksOf(
 				[
-					"[Continue](next%2Dsteps.html), [Section](practice.html#missing), [Draft](././missing.html), [Back up](../practice.html#block-pl%61n) and [Shop](//shop.example/x).",
+					"[Continue](next%2Dsteps.html), [Section](practice.html#missing), [Draft](././missing.html) and [Back up](../practice.html#block-pl%61n).",
 					"",
 					"[Working](practice.html), [Up](../practice.html) and [Nested](draft/lesson.html).",
 					"",
@@ -265,7 +265,8 @@ it("resolves each link against the page's address before comparing it with the c
 				block("plan", "text", { content: "<p>Plant in rows.</p>" }),
 				block("café", "text", { content: "<p>Coffee.</p>" }),
 				block("mirror", "text", {
-					content: '<p><a href="\\\\cdn.praxity.io/missing.html">Mirror</a></p>',
+					content:
+						'<p><a href="\\\\cdn.praxity.io/missing.html">Mirror</a> <a href="//shop.example/x">Shop</a></p>',
 				}),
 			),
 		},
@@ -275,10 +276,10 @@ it("resolves each link against the page's address before comparing it with the c
 		"Link “Section” goes to “practice.html#missing”, which isn’t on this page.",
 		"Link “Draft” goes to “././missing.html”, a page this course doesn’t have.",
 		"Link “Back up” goes to “../practice.html#block-pl%61n”, a page this course doesn’t have.",
-		"Link “Shop” goes to “//shop.example/x”, which is a placeholder address.",
 		"Link “Up” goes to “../practice.html”, a page this course doesn’t have.",
 		"Link “Nested” goes to “draft/lesson.html”, a page this course doesn’t have.",
 		"Link “Quote” goes to “#missing:~:text=x”, which isn’t on this page.",
+		"Link “Shop” goes to “//shop.example/x”, which is a placeholder address.",
 	]);
 });
 

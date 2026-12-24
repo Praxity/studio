@@ -16,6 +16,8 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
   Evidence: the code comment this replaced (commit bed54f6); not independently verified.
 
+- A built page may not hold an address that starts with `/`. The check reads the attributes of start tags and skips scripts, styles and comments, so HTML code that a lesson shows as text passes. Governed code: `packages/export-pipeline/src/build.ts`, `assertRevisionRelativeReferences`.
+
 - LOM headers refer to license.txt; never replace an incomplete prepared set silently. Governed code: `packages/export-pipeline/src/build.ts`, `loadSchemaFiles`.
 
 - Every file a viewer manifest references, relative to the assets directory with forward slashes. Copy and verify through this list so a new asset field (as `resume` was) cannot be missed by one consumer. Governed code: `packages/export-pipeline/src/bundle-viewer.ts`, `viewerManifestAssetPaths`.

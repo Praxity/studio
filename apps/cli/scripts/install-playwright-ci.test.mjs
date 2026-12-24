@@ -119,6 +119,36 @@ test("only WebKit gets the English and French hyphenation dictionaries, after ap
 
 for (const [succeedsOn, attempts, status] of [
 	[1, 1, 0],
+	[2, 2, 0],
+	[3, 2, 124],
+])
+	test(`browser install that would succeed on attempt ${succeedsOn} exits ${status}`, (t) => {
+		const root = retentionFixture(t, { commands: "" });
+		const commands = fileURLToPath(new URL("commands", root)).replaceAll("\\", "/");
+		const run = `
+sudo() {
+  echo "sudo $*" >> "${commands}"
+  return 1
+}
+sleep() { echo "sleep $*" >> "${commands}"; }
+timeout() {
+  echo "$*" >> "${commands}"
+  test "$(grep -c '^-k' "${commands}")" -ge ${succeedsOn} || return 124
+}
+${install.run}`;
+		const env = { PLAYWRIGHT_PACKAGE: "@praxity/cli", PLAYWRIGHT_BROWSER: "webkit" };
+		stepArguments({}, { run, env }, status, root);
+		const attempt =
+			"-k 10 180 pnpm --filter @praxity/cli exec playwright install --with-deps webkit\n";
+		const stop = "sudo pkill -x apt-get\nsleep 5\nsudo dpkg --configure -a\n";
+		assert.equal(
+			readFileSync(new URL("commands", root), "utf8"),
+			status ? (attempt + stop).repeat(attempts) : (attempt + stop).repeat(attempts - 1) + attempt,
+		);
+	});
+
+for (const [succeedsOn, attempts, status] of [
+	[1, 1, 0],
 	[3, 3, 0],
 	[4, 3, 1],
 ])
@@ -173,6 +203,10 @@ for (const cached of [false, true]) {
 				.replaceAll("/var/cache/apt/archives", path("archives"));
 			assert.ok(!script.includes("/etc/apt/") && !script.includes("/var/cache/apt/"));
 			const run = `${sandboxSudo}
+timeout() { shift 3; "$@"; }
+pkill() { return 1; }
+sleep() { :; }
+dpkg() { return 1; }
 pnpm() {
   printf '%s\\n' "$@" > "$RUNNER_TEMP/arguments"
   test ! -e "${path("apt-config/docker-clean")}" || return 41
