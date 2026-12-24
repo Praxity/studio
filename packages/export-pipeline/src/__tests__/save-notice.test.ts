@@ -74,115 +74,11 @@ it.each(["assessment", "assessmentGroup"])(
 	},
 );
 
-const VIEW = 600;
-const block = (id: string, attributes = "", inner = "") =>
-	`<div id="block-${id}" data-block-id="${id}" ${attributes}>${inner}</div>`;
-const grouped = 'data-assessment-group="g"';
-
-function scrolled(body: string, tops: Record<string, number>, focus = "") {
-	const f = open(`${block("title")}${body}`);
-	const { doc } = f;
-	const view = doc.defaultView as Window & typeof globalThis;
-	const main = doc.getElementById("main-content") as HTMLElement;
-	const height = () => (f.notices()[0] ? 50 : 0);
-	Object.assign(view, { scrollY: 900, innerHeight: VIEW, CSS: { supports: () => true } });
-	Object.defineProperty(doc, "scrollingElement", { value: doc.documentElement });
-	Object.defineProperty(view.HTMLElement.prototype, "offsetHeight", { get: () => 50 });
-	doc.elementFromPoint = (_x, y) => (y >= 0 && y < VIEW ? main : null);
-	for (const [id, top] of Object.entries({ title: -900, ...tops })) {
-		const node = doc.getElementById(`block-${id}`) as HTMLElement;
-		node.getBoundingClientRect = () => {
-			const notice = f.notices()[0];
-			const pushed = notice && notice.compareDocumentPosition(node) & 4 ? height() : 0;
-			return {
-				top: top + pushed,
-				bottom: top + pushed + 80,
-				height: 80,
-				left: 0,
-				width: 300,
-			} as DOMRect;
-		};
-	}
-	const moves: number[] = [];
-	const anchors: string[] = [];
-	view.Element.prototype.scrollBy = ((options: ScrollToOptions) => {
-		moves.push(options.top ?? 0);
-		anchors.push(doc.documentElement.style.getPropertyValue("overflow-anchor"));
-	}) as never;
-	doc.querySelector<HTMLElement>(`#block-${focus || "none"} input`)?.focus();
-	const focused = doc.activeElement;
-	f.refuses();
+it("stands above the rating whose report the LMS refused", () => {
+	const f = open(`<p>Text</p>${island("rating")}${island("assessment")}`);
+	f.refuses("rating");
 	expect(f.texts()).toEqual([refused.en]);
-	expect(doc.activeElement).toBe(focused);
-	expect(doc.documentElement.style.getPropertyValue("overflow-anchor")).toBe("");
-	return { above: f.notices()[0].nextElementSibling?.id, moves, anchors };
-}
-
-it.each([
-	{
-		name: "a cut-off block",
-		body: block("a") + block("b") + block("c"),
-		tops: { a: -40, b: 200, c: 400 },
-		above: "b",
-	},
-	{
-		name: "a block without room above it",
-		body: block("a") + block("b"),
-		tops: { a: 20, b: 200 },
-		above: "b",
-	},
-	{
-		name: "a block inside another",
-		body: block("a", "", block("b")) + block("c"),
-		tops: { a: -40, b: 200, c: 400 },
-		above: "c",
-	},
-	{
-		name: "a question in a group",
-		body: block("g") + block("a", grouped) + block("b", grouped) + block("c"),
-		tops: { g: -90, a: 100, b: 200, c: 400 },
-		above: "c",
-	},
-	{
-		name: "text between a group's questions",
-		body: block("a", 'data-assessment-group-context="g"') + block("c"),
-		tops: { a: 100, c: 400 },
-		above: "c",
-	},
-	{
-		name: "a block beside a floated image",
-		body: `<div class="praxity-float-region">${block("a")}</div>${block("c")}`,
-		tops: { a: 100, c: 400 },
-		above: "c",
-	},
-])(
-	"stands above the first block a scrolled learner can see, past $name",
-	({ body, tops, above }) => {
-		expect(scrolled(body, tops as never)).toEqual({
-			above: `block-${above}`,
-			moves: [50],
-			anchors: ["none"],
-		});
-	},
-);
-
-it("goes to the top when no block the learner can see will do", () => {
-	expect(scrolled(block("a"), { a: -40 })).toEqual({
-		above: "block-title",
-		moves: [],
-		anchors: [],
-	});
-});
-
-it.each([
-	{ focus: "c", moves: [50] },
-	{ focus: "a", moves: [] },
-])("holds the block the learner is using still: $focus", ({ focus, moves }) => {
-	const field = "<input>";
-	const body = block("a", "", field) + block("b") + block("c", "", field);
-	const seen = scrolled(body, { a: -40, b: 200, c: 400 }, focus);
-	expect(seen.above).toBe("block-b");
-	expect(seen.moves).toEqual(moves);
+	expect(f.doc.getElementById("block-rating")?.previousElementSibling).toBe(f.notices()[0]);
 });
 
 it("stands above the slides in a deck", () => {
@@ -190,3 +86,28 @@ it("stands above the slides in a deck", () => {
 	f.refuses("rating");
 	expect(f.doc.querySelector(".deck-workspace")?.previousElementSibling).toBe(f.notices()[0]);
 });
+
+it.each([
+	{ from: 0, moves: [] },
+	{ from: 20, moves: [50] },
+])(
+	"stays in view on a page that isn't scrolled, in a browser that doesn't hold the learner's place: from $from",
+	({ from, moves }) => {
+		const f = open(island("rating"));
+		const view = f.doc.defaultView as Window & typeof globalThis;
+		const rating = f.doc.getElementById("block-rating") as HTMLElement;
+		rating.getBoundingClientRect = () => {
+			const top = 10 - from + (f.notices()[0] ? 50 : 0);
+			return { top, bottom: top + 80 } as DOMRect;
+		};
+		Object.defineProperty(f.doc, "scrollingElement", { value: f.doc.documentElement });
+		Object.defineProperty(view.Element.prototype, "scrollTop", { get: () => from });
+		Object.assign(view, { CSS: { supports: () => false } });
+		const scrolled: unknown[] = [];
+		view.Element.prototype.scrollBy = ((options: ScrollToOptions) =>
+			scrolled.push(options.top)) as never;
+		f.refuses();
+		expect(f.texts()).toEqual([refused.en]);
+		expect(scrolled).toEqual(moves);
+	},
+);

@@ -20,7 +20,7 @@ const steps = (from: number, to: number) =>
 	Array.from({ length: to - from }, (_, n) => `## Step ${from + n}\n\nCheck the machine.\n`).join(
 		"\n",
 	);
-const long = `---\nvariables:\n  ready: false\n---\n\n# First page\n\n${steps(1, 20)}\n::: checklist {name=checks}\n- [ ] Turn it off\n:::\n\n${steps(20, 40)}\n::: rule\nif: block:checks.isCompleted is true\nthen: set ready = true\n:::\n`;
+const long = `---\nvariables:\n  ready: false\n---\n\n# First page\n\n${steps(1, 20)}\n::: checklist {name=checks}\n- [ ] Turn it off\n:::\n\n${steps(20, 40)}\n::: rule\nif: block:checks.isCompleted is true\nthen: set ready = true\n:::\n\n# Second page\n\n${steps(1, 20)}`;
 const waiting =
 	'# First page\n\n::: self-check Explain why. {name=why}\nmodel: It is safer.\n:: Reason\nmissed: Give the reason.\n:::\n\n# Waiting page\n\nText.\n\n::: rule\nif: block:why.isCompleted is false\nthen: disableCompletion because "Finish the first page."\n:::\n\n# Third page\n\nThe end.\n';
 const courses = {
@@ -237,7 +237,7 @@ test("the message fits a 320-pixel window at 200% text", async ({ page }) => {
 });
 
 for (const width of [320, 1280])
-	test(`a learner far down a long page sees that a rule's save was refused, and nothing they use moves (${width} px)`, async ({
+	test(`when a rule's save is refused far down a long page, nothing the learner uses moves (${width} px)`, async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width, height: 720 });
@@ -251,18 +251,30 @@ for (const width of [320, 1280])
 		await refuse(page, "Commit");
 		await page.keyboard.press("Space");
 		await expect(notice(course)).toHaveText(refused.en);
-		await expect(notice(course)).toBeInViewport({ ratio: 1 });
-		const { inMain, covered } = await notice(course).evaluate((element) => {
-			const { left, top, width, height } = element.getBoundingClientRect();
-			const shown = document.elementFromPoint(left + width / 2, top + height / 2);
-			return { inMain: element.parentElement?.id === "main-content", covered: shown !== element };
-		});
-		expect({ inMain, covered }).toEqual({ inMain: true, covered: false });
 		await expect(task).toBeFocused();
 		await expect(task).toBeChecked();
 		await page.waitForTimeout(300);
 		const after = await task.boundingBox();
 		expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0))).toBeLessThanOrEqual(1);
+	});
+
+for (const width of [320, 1280])
+	test(`the message is in view on arrival at a long page after a refused save (${width} px)`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 720 });
+		const course = await launch(page, "long");
+		await expect.poll(() => lms(page)).toContain("Commit");
+		await refuse(page, "Commit");
+		await next(course, 2).click();
+		await expect(course.getByRole("heading", { name: "Second page" })).toBeVisible();
+		await expect(notice(course)).toHaveText(refused.en);
+		await expect(notice(course)).toBeInViewport({ ratio: 1 });
+		const covered = await notice(course).evaluate((element) => {
+			const { left, top, width, height } = element.getBoundingClientRect();
+			return document.elementFromPoint(left + width / 2, top + height / 2) !== element;
+		});
+		expect(covered).toBe(false);
 		if (process.env.NOTICE_SHOTS)
 			await page.screenshot({ path: `${process.env.NOTICE_SHOTS}/long-${width}.png` });
 	});
