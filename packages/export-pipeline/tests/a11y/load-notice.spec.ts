@@ -3,10 +3,11 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
-import { readLesson } from "@praxity/grammar";
+import { readLesson, readSelfCheckContent } from "@praxity/grammar";
 import AdmZip from "adm-zip";
-import { compileCourse, deployCourse } from "../../src/build";
+import { compileCourse, deployCourse, selfCheckContentInput } from "../../src/build";
 
 const copy = {
 	en: "Part of this page didn't load. Your answers here may not be saved, and you may not be able to continue. Copy any text you want to keep, then reload the page.",
@@ -37,6 +38,13 @@ then: disableCompletion because "Answer the first question correctly."
 :::
 `;
 const reading = Array.from({ length: 30 }, (_, index) => `Paragraph ${index + 1}.`).join("\n\n");
+const tabs = `::: tabs
+:: Before you start
+Turn the machine off.
+:: After
+Turn the machine on.
+:::
+`;
 const question = (stem: string) => `::: choice ${stem}\n(x) Yes\n( ) No\n:::\n`;
 const courses = {
 	en: { source: `# Practice\n\n${activities}\n${reading}\n`, format: "html" },
@@ -52,6 +60,17 @@ const courses = {
 	},
 	deck: { source: `# Practice\n\n${activities}\n`, format: "html" },
 	columns: { source: `# Practice {style=scenario}\n\n${activities}\n`, format: "html" },
+	tabs: { source: `# Practice\n\n${tabs}`, format: "html" },
+	tabsScore: {
+		source:
+			"---\nvariables:\n  score: 0\n---\n# Practice\n\nScore: {{score}}\n\n::: tabs\n:: First\nText.\n:: Second\n::: rating Rate it {name=sure}\n1. Low\n2. High\n:::\n:::\n\n::: rule\nif: block:sure.value is 2\nthen: add score + 1\n:::\n",
+		format: "html",
+	},
+	tabsDeck: { source: `# Practice\n\n${tabs}`, format: "html" },
+	tabsSelfCheck: {
+		source: `# Practice\n\n${tabs}\n::: self-check Explain why.\nmodel: It is safer.\n:: Reason\nmissed: Give the reason.\n:::\n`,
+		format: "scorm2004",
+	},
 	group: {
 		source: `# Practice\n\n::: group Check {mode=oneOf}\n${question("One")}\n${question("Two")}\n${question("Three")}:::\n`,
 		format: "html",
@@ -77,7 +96,10 @@ test.beforeAll(async () => {
 				lessonId: "practice",
 				lessonTitle: "Practice",
 			})),
-			...(name === "deck" || name === "columns"
+			selfCheckContents: read.blocks
+				.filter((block) => block.type === "selfCheck")
+				.map((block) => selfCheckContentInput(block.id, readSelfCheckContent(read, block.id))),
+			...(["deck", "columns", "tabsDeck"].includes(name)
 				? { navigationStyle: "slides" as const, moduleDeck: {} }
 				: {}),
 		});
@@ -312,4 +334,84 @@ test("a notice above the learner's place leaves the text they are reading where 
 	await expect(above(page, "rating")).toHaveCount(1);
 	await expect.poll(place).toBeGreaterThanOrEqual(before - 2);
 	expect(await place()).toBeLessThanOrEqual(before + 2);
+});
+
+async function expectAllTabsReadable(page: Page) {
+	await expect(page.getByRole("tab")).toHaveCount(0);
+	for (const [label, text] of [
+		["Before you start", "Turn the machine off."],
+		["After", "Turn the machine on."],
+	]) {
+		const heading = page.getByRole("heading", { name: label, exact: true });
+		await expect(heading).toBeVisible();
+		const paragraph = block(page, "tabs").getByText(text, { exact: true });
+		await expect(paragraph).toBeVisible();
+		const above = await heading.boundingBox();
+		const below = await paragraph.boundingBox();
+		if (!above || !below) throw new Error("Nothing to measure");
+		expect(above.y + above.height).toBeLessThanOrEqual(below.y);
+	}
+}
+
+for (const [course, script] of [
+	["tabs", "island-tabs"],
+	["tabs", "island-loader"],
+	["tabsDeck", "island-tabs"],
+	["tabsSelfCheck", "host-scorm2004"],
+	["tabsSelfCheck", "self-check-lifetime"],
+] as const)
+	test(`${course}: every tab's text can be read when ${script} fails`, async ({ page }) => {
+		await fail(page, script);
+		await open(page, course);
+		await expectAllTabsReadable(page);
+		await expect(page.locator("[data-load-notice]")).toHaveCount(
+			script === "self-check-lifetime" ? 1 : 0,
+		);
+		if (process.env.NOTICE_SHOTS)
+			await page.screenshot({
+				animations: "disabled",
+				path: `${process.env.NOTICE_SHOTS}/${course}-${script}.png`,
+			});
+	});
+
+test("every tab's text can be read in a course opened as a file, where Chromium refuses their script", async ({
+	page,
+	browserName,
+}) => {
+	test.skip(browserName !== "chromium");
+	await page.goto(pathToFileURL(join(directory, paths.tabs)).href);
+	await expectAllTabsReadable(page);
+	await expect(page.locator("[data-load-notice]")).toHaveCount(0);
+});
+
+test("tabs whose script arrives after 20 seconds stay readable", async ({ page }) => {
+	let release!: () => void;
+	const held = new Promise<void>((done) => {
+		release = done;
+	});
+	await page.route("**/island-tabs-*.js", async (route) => {
+		await held;
+		await route.continue();
+	});
+	await page.clock.install();
+	const asked = page.waitForRequest(/island-tabs/);
+	await open(page, "tabs");
+	await asked;
+	await expect(page.getByText("Turn the machine on.", { exact: true })).toBeHidden();
+	await page.clock.runFor(21_000);
+	await expect(page.getByText("Turn the machine on.", { exact: true })).toBeVisible();
+	release();
+	await expect(page.locator('[data-island="tabs"]')).toHaveAttribute("data-hydrated", "");
+	await expect(page.getByText("Turn the machine off.", { exact: true })).toBeVisible();
+	await expect(page.getByText("Turn the machine on.", { exact: true })).toBeVisible();
+});
+
+test("a rule counts an answer inside tabs whose script failed", async ({ page }) => {
+	await fail(page, "island-tabs");
+	await open(page, "tabsScore");
+	await expect(page.getByRole("heading", { name: "Second", exact: true })).toBeVisible();
+	await expect(block(page, "rating")).toHaveAttribute("data-hydrated", "");
+	await expect(page.getByText("Score: 0")).toBeVisible();
+	await page.locator(".praxity-rating-option", { hasText: "High" }).click();
+	await expect(page.getByText("Score: 1")).toBeVisible();
 });
