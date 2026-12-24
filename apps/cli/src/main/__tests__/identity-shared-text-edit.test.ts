@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { type Lessons, newCourse, removeCourses } from "../../test-utils/identity-course";
+import { persistFixtureIdentity } from "../../test-utils/identity-fixture";
 import { projectDiskSnapshot } from "../../test-utils/interrupted-project-write";
 import { runPraxityCli } from "../cli";
 
@@ -68,6 +69,40 @@ describe("praxity edit after a change made by hand to content that shares its te
 		expect(await projectDiskSnapshot(course.root)).toEqual(disk);
 		expect(await course.step(lessons(saved))).toMatchObject({ exitCode: 0 });
 		expect(await course.records()).toEqual(before);
+	});
+
+	it.each([
+		["setPageTitle", "title=Leaving"],
+		["movePage", "direction=down"],
+	])("refuses %s on the page itself", async (operation, argument) => {
+		const saved = page("Exits", `${exit}\n${ask}\n${exit}`) + page("Drums", drum);
+		const changed = page("Exits", `${exit}\n${ask}\nTell a warden.\n`) + page("Drums", drum);
+		const course = await newCourse(lessons(saved));
+		const before = await course.records();
+		await course.write(lessons(changed));
+		const edit = ["edit", course.root, operation, "--at", "01.prax#1", "--arg", argument];
+		expect((await runPraxityCli(edit, runtime)).exitCode).toBe(16);
+		expect(await course.step(lessons(saved))).toMatchObject({ exitCode: 0 });
+		expect(await course.records()).toEqual(before);
+	});
+
+	it("still repairs a course whose IDs an older version saved as pending", async () => {
+		const course = await newCourse(lessons(checks));
+		const before = await course.records();
+		await course.write(lessons(checks + page(check, ask)));
+		await persistFixtureIdentity(course.root);
+		const retitle = (at: string, title: string) =>
+			runPraxityCli(
+				["edit", course.root, "setPageTitle", "--at", at, "--arg", `title=${title}`],
+				runtime,
+			);
+		expect(await retitle("01.prax#3", "Help")).toMatchObject({ exitCode: 0 });
+		expect(await retitle("01.prax#2", "Drums")).toMatchObject({ exitCode: 0 });
+		expect(await course.init()).toMatchObject({ exitCode: 0 });
+		expect(await retitle("01.prax#2", check)).toMatchObject({ exitCode: 0 });
+		expect(await course.init()).toMatchObject({ exitCode: 0 });
+		const after = new Set((await course.records()).map(({ id }) => id));
+		expect(before.filter(({ id }) => !after.has(id))).toEqual([]);
 	});
 
 	it.each([
