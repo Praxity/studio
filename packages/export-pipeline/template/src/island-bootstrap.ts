@@ -1,4 +1,6 @@
 import { installEntranceMotionGlobal } from "@praxity/shared-blocks/motion";
+import { afterSelfCheckFinalization } from "@praxity/shared-blocks/self-check-finalization";
+import type {} from "./early-answers";
 import { loadBrowserModule } from "./island-loader";
 import type {} from "./islands/island-highlight";
 import type {} from "./islands/island-logic";
@@ -62,6 +64,20 @@ installEntranceMotionGlobal();
 		"assessment",
 		"assessmentGroup",
 	]);
+	const enterEarlyAnswers = async (owned: () => boolean) => {
+		const early = window.__praxityEarlyAnswers;
+		if (!early?.answers.size) return;
+		const enter = () => early.enter(owned);
+		if (!needed.has("logic")) return enter();
+		for (let asked = 0; asked < loaded.size; ) {
+			asked = loaded.size;
+			await Promise.allSettled(loaded.values());
+		}
+		await Promise.all([loaded.get("logic"), loaded.get("selfCheck")]).then(
+			() => afterSelfCheckFinalization(document, enter, "settled"),
+			enter,
+		);
+	};
 	function load(name: string, required: boolean, owned = owner?.loadTicket() ?? (() => true)) {
 		if (!owned()) return Promise.resolve();
 		var kebab = name.replace(/[A-Z]/g, (letter: string) => `-${letter.toLowerCase()}`);
@@ -111,6 +127,7 @@ installEntranceMotionGlobal();
 						attached.set(name, release ?? undefined);
 					}
 				}
+				void enterEarlyAnswers(owned);
 				requestAnimationFrame(() => {
 					if (!owned()) return;
 					document.querySelectorAll(`[data-island="${name}"]`).forEach((mount) => {

@@ -120,9 +120,11 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => rm(directory, { recursive: true, force: true }));
 
-function activityScripts() {
+function heldScripts(matching = /\/island-(?:checklist|rating|signature)-/) {
 	let release = () => {};
 	const scripts = {
+		matching,
+		fail: false,
 		held: undefined as Promise<void> | undefined,
 		hold() {
 			scripts.held = new Promise((resolve) => {
@@ -142,7 +144,7 @@ async function launch(
 	page: Page,
 	course: Course,
 	refuses?: Refusal,
-	scripts?: ReturnType<typeof activityScripts>,
+	scripts?: ReturnType<typeof heldScripts>,
 ): Promise<FrameLocator> {
 	await page.route("https://lms.example/**", async (route) => {
 		const { pathname } = new URL(route.request().url());
@@ -177,7 +179,10 @@ window.API = Object.fromEntries(Object.entries(api).map(([name, run]) => ["LMS" 
 			});
 			return;
 		}
-		if (/\/island-(?:checklist|rating|signature)-/.test(pathname)) await scripts?.held;
+		if (scripts?.matching.test(pathname)) {
+			await scripts.held;
+			if (scripts.fail) return route.abort();
+		}
 		const body = await readFile(join(directory, pathname)).catch(() => undefined);
 		const type = pathname.match(/\.(\w+)$/)?.[1] ?? "";
 		await route.fulfill(
@@ -400,7 +405,7 @@ for (const name of ["early12", "early2004"] as const) {
 	test(`${name}: answers given before their scripts run are saved, and rules count them once`, async ({
 		page,
 	}) => {
-		const scripts = activityScripts();
+		const scripts = heldScripts();
 		const course = await launch(page, name, undefined, scripts);
 		const { off, lock, sure, ready, name: signer, signature } = answers(course);
 		await off.click();
@@ -432,7 +437,7 @@ for (const name of ["early12", "early2004"] as const) {
 	});
 
 	test(`${name}: the page says so when the LMS refuses an early tick`, async ({ page }) => {
-		const scripts = activityScripts();
+		const scripts = heldScripts();
 		const course = await launch(page, name, undefined, scripts);
 		const { off, lock } = answers(course);
 		await expect.poll(() => lms(page)).toContain("Commit");
@@ -450,7 +455,7 @@ test("answers that only the browser put back are neither shown nor saved", async
 	page,
 	browserName,
 }) => {
-	const scripts = activityScripts();
+	const scripts = heldScripts();
 	const course = await launch(page, "early2004", undefined, scripts);
 	const { off, sure, ready, name, signature } = answers(course);
 	await off.click();
@@ -482,8 +487,8 @@ test("answers that only the browser put back are neither shown nor saved", async
 	await expect(course.getByText("You rated it.")).toBeHidden();
 });
 
-test("a view-only reopening shows the saved ticks, not an early one", async ({ page }) => {
-	const scripts = activityScripts();
+test("a view-only reopening shows an early tick and saves nothing", async ({ page }) => {
+	const scripts = heldScripts();
 	const course = await launch(page, "early2004", undefined, scripts);
 	const { off, lock } = answers(course);
 	scripts.release();
@@ -492,17 +497,112 @@ test("a view-only reopening shows the saved ticks, not an early one", async ({ p
 	await next(course, 2).click();
 	await expect(course.getByText("More text.")).toBeVisible();
 	scripts.hold();
-	await page.evaluate((src) => {
+	const before = await page.evaluate((src) => {
 		(Function("return values")() as Record<string, string>)["cmi.completion_status"] = "completed";
 		const { API_1484_11: api } = window as unknown as { API_1484_11: Record<string, unknown> };
 		delete api.__praxityScormSession;
 		const frame = document.querySelector("iframe");
 		if (frame) frame.src = src;
+		return (Function("return lms")() as { calls: string[] }).calls.length;
 	}, `/early2004/${slugs.early2004[0]}.html`);
 	await lock.click();
 	await expect(course.locator("[data-course-review-notice]")).not.toBeEmpty();
+	const reopened = (await lms(page)).slice(before).lastIndexOf("Initialize") + before;
+	scripts.release();
+	await expect(course.getByText("Times finished: 1.")).toBeVisible();
+	await expect(off).toBeChecked();
+	await expect(lock).toBeChecked();
+	const calls = (await lms(page)).slice(reopened);
+	expect(calls).toContain("Initialize");
+	expect(calls).not.toContain("SetValue");
+	expect(calls).not.toContain("Commit");
+});
+
+test("early ticks wait for the rules' script, then go in and count once", async ({ page }) => {
+	const scripts = heldScripts(/\/island-logic-/);
+	const course = await launch(page, "early2004", undefined, scripts);
+	const { off, lock } = answers(course);
+	const checklist = course.locator('[data-island="checklist"]');
+	await off.focus();
+	await page.keyboard.press("Space");
+	await lock.click();
+	await expect(checklist).toHaveAttribute("data-hydrated", "");
+	await expect(off).not.toBeChecked();
+	await expect(lock).not.toBeChecked();
+	scripts.release();
+	await expect(course.getByText("Times finished: 1.")).toBeVisible();
+	await expect(off).toBeChecked();
+	await expect(lock).toBeChecked();
+	await next(course, 2).click();
+	await expect(course.getByText("More text.")).toBeVisible();
+	await next(course, 1).click();
+	await expect(course.getByText("Times finished: 1.")).toBeVisible();
+	await expect(off).toBeChecked();
+	await expect(lock).toBeChecked();
+});
+
+test("an early tick is saved when the rules' script fails", async ({ page }) => {
+	const scripts = heldScripts(/\/island-logic-/);
+	const course = await launch(page, "early2004", undefined, scripts);
+	const { off, lock } = answers(course);
+	await off.click();
+	await expect(course.locator('[data-island="checklist"]')).toHaveAttribute("data-hydrated", "");
+	await expect(off).not.toBeChecked();
+	scripts.fail = true;
 	scripts.release();
 	await expect(off).toBeChecked();
-	await expect(lock).not.toBeChecked();
+	scripts.fail = false;
+	await next(course, 2).click();
+	await expect(course.getByText("More text.")).toBeVisible();
+	await next(course, 1).click();
 	await expect(course.getByText("Times finished: 0.")).toBeVisible();
+	await expect(off).toBeChecked();
+	await expect(lock).not.toBeChecked();
+});
+
+test("a name typed while the signature's script arrives keeps its letters and caret", async ({
+	page,
+}) => {
+	const scripts = heldScripts();
+	const course = await launch(page, "early2004", undefined, scripts);
+	const { name, signature } = answers(course);
+	await name.focus();
+	await page.keyboard.type("Ada Lovelac");
+	await page.keyboard.press("ArrowLeft");
+	scripts.release();
+	await page.keyboard.type("-B-", { delay: 40 });
+	await expect(signature).toHaveAttribute("data-completed", "true");
+	await page.keyboard.type("x");
+	await expect(name).toHaveValue("Ada Lovela-B-xc");
+	await expect(name).toBeFocused();
+	await next(course, 2).click();
+	await expect(course.getByText("More text.")).toBeVisible();
+	await next(course, 1).click();
+	await expect(name).toHaveValue("Ada Lovela-B-xc");
+});
+
+test("a name being composed when the signature's script arrives is kept", async ({
+	page,
+	browserName,
+}) => {
+	test.skip(browserName !== "chromium", "Only Chromium lets a test compose text.");
+	const scripts = heldScripts();
+	const course = await launch(page, "early2004", undefined, scripts);
+	const { name, signature } = answers(course);
+	const keyboard = await page.context().newCDPSession(page);
+	const compose = (text: string) =>
+		keyboard.send("Input.imeSetComposition", {
+			text,
+			selectionStart: text.length,
+			selectionEnd: text.length,
+		});
+	await name.focus();
+	await compose("に");
+	await expect(name).toHaveValue("に");
+	scripts.release();
+	await expect(signature).toHaveAttribute("data-completed", "true");
+	await compose("にほん");
+	await keyboard.send("Input.insertText", { text: "日本" });
+	await expect(name).toHaveValue("日本");
+	await expect(signature).toHaveAttribute("data-completed", "true");
 });

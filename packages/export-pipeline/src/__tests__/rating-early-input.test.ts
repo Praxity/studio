@@ -14,6 +14,17 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
+function startRatings() {
+	const dispose = initRatingEnhancements();
+	const frame = vi.spyOn(window, "requestAnimationFrame").mockImplementation((run) => {
+		run(0);
+		return 0;
+	});
+	window.__praxityEarlyAnswers?.enter(() => true);
+	frame.mockRestore();
+	return dispose;
+}
+
 function setup(style = "numeric", required = false) {
 	vi.stubGlobal("__PRAXITY_SELF_CHECK_BUILD__", "rating-early-input-test");
 	const set = vi.fn();
@@ -48,17 +59,17 @@ it.each(["numeric", "likert", "stars", "emoji", "slider"])(
 			control.dispatchEvent(new Event("input", { bubbles: true }));
 			control.dispatchEvent(new Event("change", { bubbles: true }));
 		} else control.click();
-		const dispose = initRatingEnhancements();
+		const dispose = startRatings();
 		try {
 			expect(options.map((option) => option.checked)).toEqual([false, false, true]);
 			expect(document.activeElement).toBe(control);
 			expect(set).toHaveBeenCalledExactlyOnceWith("rating", { value: 3 });
 			expect(document.querySelector('[data-completed="true"]')).not.toBeNull();
 			expect(showRequiredValidation()).toBe(false);
-			initRatingEnhancements()();
+			startRatings()();
 			expect(set).toHaveBeenCalledTimes(1);
 			dispose();
-			const detach = initRatingEnhancements();
+			const detach = startRatings();
 			try {
 				expect(set).toHaveBeenCalledTimes(1);
 			} finally {
@@ -78,7 +89,7 @@ it.each(["reset", "provider"])(
 		if (change === "reset") owner.reset();
 		else window.__praxityBlockState = { get: () => ({ value: 1 }), set };
 		options[2].click();
-		const dispose = initRatingEnhancements();
+		const dispose = startRatings();
 		try {
 			expect(options.map((option) => option.checked)).toEqual([false, false, true]);
 			expect(set).toHaveBeenCalledExactlyOnceWith("rating", { value: 3 });
@@ -109,7 +120,7 @@ it.each(["numeric", "slider"])(
 		const lifetime = owner.lifetime();
 		if (!lifetime) throw new Error("Missing provider lifetime");
 		owner.admit(lifetime);
-		const dispose = initRatingEnhancements();
+		const dispose = startRatings();
 		try {
 			expect(options.map((option) => option.checked)).toEqual([false, false, true]);
 			expect(set).toHaveBeenCalledExactlyOnceWith("rating", { value: 3 });
@@ -132,7 +143,7 @@ it("captures a same-option activation on controls parsed after the owner starts"
 	owner.reset();
 	options[2].click();
 	const set = window.__praxityBlockState?.set;
-	const dispose = initRatingEnhancements();
+	const dispose = startRatings();
 	try {
 		expect(options.map((option) => option.checked)).toEqual([false, false, true]);
 		expect(set).toHaveBeenCalledExactlyOnceWith("rating", { value: 3 });
@@ -156,7 +167,7 @@ it("captures a parsed label's pointer activation without requiring native focus"
 	owner.reset();
 	target.dispatchEvent(new Event("pointerdown", { bubbles: true }));
 	label.click();
-	const dispose = initRatingEnhancements();
+	const dispose = startRatings();
 	try {
 		expect(document.activeElement).toBe(document.body);
 		expect(options.map((option) => option.checked)).toEqual([false, false, true]);
@@ -190,7 +201,7 @@ it.each(["reset", "return"])(
 		const lifetime = owner.lifetime();
 		if (!lifetime) throw new Error("Missing provider lifetime");
 		owner.admit(lifetime);
-		const dispose = initRatingEnhancements();
+		const dispose = startRatings();
 		try {
 			expect({
 				value: document.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.value,
@@ -219,7 +230,7 @@ it.each(["existing", "first install"])(
 		const lifetime = owner.lifetime();
 		if (!lifetime) throw new Error("Missing provider lifetime");
 		owner.admit(lifetime);
-		const dispose = initRatingEnhancements();
+		const dispose = startRatings();
 		try {
 			expect(options.map((option) => option.checked)).toEqual([true, false, false]);
 			expect(set).not.toHaveBeenCalled();
@@ -245,7 +256,7 @@ it.each(["reset", "hide"])("does not carry a pre-provider choice through %s", (c
 	const lifetime = owner.lifetime();
 	if (!lifetime) throw new Error("Missing provider lifetime");
 	owner.admit(lifetime);
-	const dispose = initRatingEnhancements();
+	const dispose = startRatings();
 	try {
 		expect(options.map((option) => option.checked)).toEqual([true, false, false]);
 		expect(set).not.toHaveBeenCalled();
@@ -260,26 +271,7 @@ it.each(["reset", "provider"])("discards an early choice revoked by %s", (change
 	const replacementSet = vi.fn();
 	if (change === "reset") owner.reset();
 	else window.__praxityBlockState = { get: () => ({ value: 1 }), set: replacementSet };
-	const dispose = initRatingEnhancements();
-	try {
-		expect(options.map((option) => option.checked)).toEqual([true, false, false]);
-		expect(set).not.toHaveBeenCalled();
-		expect(replacementSet).not.toHaveBeenCalled();
-	} finally {
-		dispose();
-	}
-});
-
-it("rejects an early ticket when a provider descriptor is replaced without notifying the owner", () => {
-	const { options, set } = setup();
-	options[2].click();
-	const replacementSet = vi.fn();
-	Object.defineProperty(window, "__praxityBlockState", {
-		configurable: true,
-		writable: true,
-		value: { get: () => ({ value: 1 }), set: replacementSet },
-	});
-	const dispose = initRatingEnhancements();
+	const dispose = startRatings();
 	try {
 		expect(options.map((option) => option.checked)).toEqual([true, false, false]);
 		expect(set).not.toHaveBeenCalled();
@@ -299,7 +291,7 @@ it("makes initial input available before publishing the provider lifetime", () =
 	const stop = owner.observe((lifetime) => {
 		if (lifetime?.reason !== "provider" || owner.isAdmitted()) return;
 		owner.admit(lifetime);
-		detach = initRatingEnhancements();
+		detach = startRatings();
 	});
 	const set = vi.fn();
 	try {
@@ -318,7 +310,7 @@ it.each(["reset", "provider"])("accepts a fresh early choice after %s", (change)
 	if (change === "reset") owner.reset();
 	else window.__praxityBlockState = { get: () => ({ value: 1 }), set };
 	options[1].click();
-	const dispose = initRatingEnhancements();
+	const dispose = startRatings();
 	try {
 		expect(options.map((option) => option.checked)).toEqual([false, true, false]);
 		expect(set).toHaveBeenCalledExactlyOnceWith("rating", { value: 2 });
@@ -329,13 +321,13 @@ it.each(["reset", "provider"])("accepts a fresh early choice after %s", (change)
 
 it("restores a replacement provider after a hydrated choice", () => {
 	const { options, set } = setup();
-	const dispose = initRatingEnhancements();
+	const dispose = startRatings();
 	options[2].click();
 	expect(set).toHaveBeenCalledExactlyOnceWith("rating", { value: 3 });
 	dispose();
 	const replacementSet = vi.fn();
 	window.__praxityBlockState = { get: () => undefined, set: replacementSet };
-	const detach = initRatingEnhancements();
+	const detach = startRatings();
 	try {
 		expect(options.map((option) => option.checked)).toEqual([false, false, false]);
 		expect(replacementSet).not.toHaveBeenCalled();
@@ -348,7 +340,7 @@ it("saves only the latest early choice", () => {
 	const { options, set } = setup();
 	options[2].click();
 	options[1].click();
-	const dispose = initRatingEnhancements();
+	const dispose = startRatings();
 	try {
 		expect(options.map((option) => option.checked)).toEqual([false, true, false]);
 		expect(set).toHaveBeenCalledExactlyOnceWith("rating", { value: 2 });
@@ -359,10 +351,10 @@ it("saves only the latest early choice", () => {
 
 it("does not replay an already hydrated input on reattachment", () => {
 	const { options, set } = setup();
-	const dispose = initRatingEnhancements();
+	const dispose = startRatings();
 	options[2].click();
 	dispose();
-	const detach = initRatingEnhancements();
+	const detach = startRatings();
 	try {
 		expect(set).toHaveBeenCalledExactlyOnceWith("rating", { value: 3 });
 	} finally {
@@ -378,7 +370,7 @@ it("cannot save into a provider replaced during the early interaction notificati
 		window.__praxityBlockState = { get: () => ({ value: 1 }), set: replacementSet };
 	});
 	document.addEventListener("praxity:block-interaction", replace);
-	const dispose = initRatingEnhancements();
+	const dispose = startRatings();
 	try {
 		expect(replace).toHaveBeenCalledTimes(1);
 		expect(set).not.toHaveBeenCalled();

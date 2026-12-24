@@ -63,14 +63,13 @@ function enhanceSignatureRoot(root: HTMLElement): () => void {
 
 	const blockId = root.dataset.blockId?.trim() ?? "";
 	const restored = readRestoredSignatureState(blockId);
-	const early = window.__praxityEarlyAnswers?.take(root, blockId);
-	const typed = restored?.recorded || !early?.value ? undefined : early;
+	const typed = !restored?.recorded && window.__praxityEarlyAnswers?.answers.has(root);
 	let activeMethod: SignatureMethod =
 		(typed ? "type" : restored?.method) ??
 		(signature.dataset.initialMethod === "type" ? "type" : "draw");
 	let signed = restored?.completed ?? signature.dataset.signed === "true";
 	let focusMethod = activeMethod;
-	if (restored || !signed) input.value = typed?.value ?? restored?.typedValue ?? "";
+	if (!typed && (restored || !signed)) input.value = restored?.typedValue ?? "";
 	let completedTimer: ReturnType<typeof setSelfCheckTimeout> | undefined;
 	let completionGeneration = 0;
 	let disposed = false;
@@ -171,6 +170,7 @@ function enhanceSignatureRoot(root: HTMLElement): () => void {
 	const selectMethod = (method: SignatureMethod, moveFocus = false, shouldPersist = false) => {
 		const current = selfCheckEpochTicket(root.ownerDocument);
 		if (signed) return;
+		if (method === "draw") window.__praxityEarlyAnswers?.answers.delete(root);
 		activeMethod = method;
 		focusMethod = method;
 		const panelId = panels.find((panel) => panel.dataset.signaturePanel === method)?.id;
@@ -299,13 +299,13 @@ function enhanceSignatureRoot(root: HTMLElement): () => void {
 		selectMethod("type", false, true);
 		input.focus();
 	};
-	const signTyped = (current: () => boolean) => {
+	const inputChanged = () => {
+		const current = selfCheckEpochTicket(root.ownerDocument);
 		const hasValue = input.value.length > 0;
 		setSigned(hasValue, hasValue);
 		if (hasValue) scheduleCompletionTime(current);
 		persist(current);
 	};
-	const inputChanged = () => signTyped(selfCheckEpochTicket(root.ownerDocument));
 
 	canvas.addEventListener("pointerdown", pointerDown);
 	document.addEventListener("pointermove", pointerMove);
@@ -331,7 +331,6 @@ function enhanceSignatureRoot(root: HTMLElement): () => void {
 		setStatus(signature.dataset.signedLabel);
 		scheduleCompletionTime(mounted);
 	}
-	if (typed) signTyped(typed.current);
 	root.dataset.signatureEnhanced = "true";
 	root.setAttribute("data-hydrated", "");
 	return () => {

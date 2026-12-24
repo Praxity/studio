@@ -204,15 +204,20 @@ typed name given before their scripts attach (`early-answers.ts`). It listens to
 pointer goes down on it or its label, and for the rest when the page is parsed. A
 typed name counts only after focus or a pointer has reached the field, and in
 Firefox so does a slider. Containers and document keep no click listener.
-Attachment consumes each recorded answer once through the activity's normal
-interaction and save path. Early ticks are added to the saved ones; an early
-rating replaces the saved one; an early name never replaces a saved signature. A
-view-only reopening, a refused session or a page without a provider drops them and
-restores the saved state.
+An activity starts with its saved answers only. The script loader then enters the
+recorded answers as ordinary clicks and typing, one per animation frame, so the
+rules run between them. On a page without rules that happens as soon as the
+activity starts. On a page with rules, the loader first waits until every script it
+has asked for has arrived or failed and, where rules read a self-check, until the
+rules have run once. If the rules' or the self-check's own script failed, it doesn't
+wait for that run. Early ticks are added to the saved ones; an early rating replaces
+the saved one; an early name never replaces a saved signature. Anything the learner
+does in the started activity wins over the recorded answer, and an answer to an
+activity that a rule has hidden is dropped. A script that neither arrives nor fails
+keeps the answer waiting, and leaving the page during the wait loses it.
 On a page with a document owner, recorded answers survive the first provider install
-from the initial, undefined provider. That admission gives only those answers a
-current ticket before publishing the provider lifetime; the initial ticket itself
-stays revoked. Reset, hide and later provider replacement discard them.
+from the initial, undefined provider. Reset, hide and later provider replacement
+discard them, and the loader enters nothing once its lifetime is revoked.
 Every activation has a distinct revocable lifetime. Hide invalidates it before
 session cancellation; persisted return admits once, including held startup.
 Provider replacement and explicit same-provider reset use fresh admission.

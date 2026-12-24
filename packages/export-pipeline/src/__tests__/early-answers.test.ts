@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import type { LearnerBlockSaveResult } from "@praxity/shared-blocks/learner-block-state";
 import type { PraxityBlock } from "@praxity/shared-blocks/types";
 import { afterEach, expect, it, vi } from "vitest";
 import { installEarlyAnswers } from "../../template/src/early-answers";
@@ -22,7 +21,7 @@ afterEach(() => {
 	document.body.replaceChildren();
 });
 
-function setup(saved: Record<string, unknown>, result?: LearnerBlockSaveResult) {
+function setup(saved: Record<string, unknown>) {
 	document.body.innerHTML = [
 		{
 			id: "checks",
@@ -44,7 +43,6 @@ function setup(saved: Record<string, unknown>, result?: LearnerBlockSaveResult) 
 	window.__praxityBlockState = {
 		get: (id) => saved[id] as never,
 		set,
-		getSaveResult: () => result,
 	};
 	document.addEventListener("praxity:block-interaction", interaction);
 	const control = (selector: string) => {
@@ -73,33 +71,41 @@ function setup(saved: Record<string, unknown>, result?: LearnerBlockSaveResult) 
 	};
 }
 
+const enter = async () => {
+	window.__praxityEarlyAnswers?.enter(() => true);
+	await new Promise((done) => setTimeout(done, 80));
+};
+
 const ticked = () =>
 	[...document.querySelectorAll<HTMLInputElement>('[data-block-id="checks"] input:checked')].map(
 		(input) => input.value,
 	);
 
-it("adds early ticks to the saved ones, saves once and tells the rules once", () => {
+it("adds early ticks to the saved ones, each as an ordinary tick", async () => {
 	const { box, set, start } = setup({ checks: { checkedItemIds: ["one"] } });
 	box("two").click();
 	box("three").click();
 	start();
+	await enter();
 	expect(ticked()).toEqual(["one", "two", "three"]);
-	expect(set).toHaveBeenCalledExactlyOnceWith("checks", {
-		checkedItemIds: ["one", "two", "three"],
-	});
-	expect(interaction).toHaveBeenCalledTimes(1);
+	expect(set.mock.calls).toEqual([
+		["checks", { checkedItemIds: ["one", "two"] }],
+		["checks", { checkedItemIds: ["one", "two", "three"] }],
+	]);
+	expect(interaction).toHaveBeenCalledTimes(2);
 	expect(document.querySelector<HTMLElement>('[data-block-id="checks"]')?.dataset.completed).toBe(
 		"true",
 	);
 });
 
-it("never removes a saved tick and forgets a tick taken back", () => {
+it("never removes a saved tick and forgets a tick taken back", async () => {
 	const { box, set, start } = setup({ checks: { checkedItemIds: ["one"] } });
 	box("one").checked = true;
 	box("one").click();
 	box("two").click();
 	box("two").click();
 	start();
+	await enter();
 	expect(ticked()).toEqual(["one"]);
 	expect(set).not.toHaveBeenCalled();
 	expect(interaction).not.toHaveBeenCalled();
@@ -112,11 +118,12 @@ it.each([
 	["nothing", undefined],
 	["a cleared signature", { completed: false, method: "type", typedValue: "" }],
 	["an unsigned Draw tab", { completed: false, method: "draw", typedValue: "" }],
-])("signs with a name typed early over %s", (_name, saved) => {
+])("signs with a name typed early over %s", async (_name, saved) => {
 	const { name, set, start, type } = setup({ sign: saved });
 	type("Ad");
 	type("Ada");
 	start();
+	await enter();
 	expect(name.value).toBe("Ada");
 	expect(name.closest<HTMLElement>("[data-signature-panel]")?.hidden).toBe(false);
 	expect(signed()).toBe("true");
@@ -131,16 +138,17 @@ it.each([
 it.each([
 	["typed", { completed: true, method: "type", typedValue: "Ada" }, "Ada", "true"],
 	["drawn", { completed: true, method: "draw", typedValue: "" }, "", "false"],
-])("keeps a saved %s signature over a name typed early", (_name, saved, shown, completed) => {
+])("keeps a saved %s signature over a name typed early", async (_name, saved, shown, completed) => {
 	const { name, set, start, type } = setup({ sign: saved });
 	type("Bo");
 	start();
+	await enter();
 	expect(name.value).toBe(shown);
 	expect(signed()).toBe(completed);
 	expect(set).not.toHaveBeenCalled();
 });
 
-it("catches a click on a box that never had focus, once the page is parsed", () => {
+it("catches a click on a box that never had focus, once the page is parsed", async () => {
 	const { box, set, start } = setup({});
 	const boxes = document.querySelector('[data-block-id="checks"]')?.outerHTML ?? "";
 	document.body.replaceChildren();
@@ -151,23 +159,25 @@ it("catches a click on a box that never had focus, once the page is parsed", () 
 	document.dispatchEvent(new Event("readystatechange"));
 	box("two").click();
 	start();
+	await enter();
 	expect(set).toHaveBeenCalledExactlyOnceWith("checks", { checkedItemIds: ["two"] });
 });
 
 it.each([
 	["counts in browsers that restore silently", false, "3"],
 	["doesn't count in Firefox, whose restored tabs send the same event", true, "1"],
-])("a slider changed without focus or a pointer %s", (_name, firefox, shown) => {
+])("a slider changed without focus or a pointer %s", async (_name, firefox, shown) => {
 	if (firefox) vi.stubGlobal("mozInnerScreenX", 0);
 	const { slider, set, start } = setup({ slide: { value: 1 } });
 	slider.value = "3";
 	slider.dispatchEvent(new Event("input", { bubbles: true }));
 	start();
+	await enter();
 	expect(slider.value).toBe(shown);
 	expect(set).toHaveBeenCalledTimes(firefox ? 0 : 1);
 });
 
-it("ignores form values the browser put back, with or without an input event", () => {
+it("ignores form values the browser put back, with or without an input event", async () => {
 	vi.stubGlobal("mozInnerScreenX", 0);
 	const { box, choice, slider, name, set, start } = setup({
 		sure: { value: 1 },
@@ -180,6 +190,7 @@ it("ignores form values the browser put back, with or without an input event", (
 		input.dispatchEvent(new Event("input", { bubbles: true }));
 	box("two").checked = true;
 	start();
+	await enter();
 	expect(ticked()).toEqual([]);
 	expect(choice(1).checked).toBe(true);
 	expect(slider.value).toBe("1");
@@ -188,36 +199,40 @@ it("ignores form values the browser put back, with or without an input event", (
 	expect(set).not.toHaveBeenCalled();
 });
 
-it.each<[string, LearnerBlockSaveResult]>([
-	["a view-only reopening", { status: "saved", destination: "memory" }],
-	["a session that takes no more saves", { status: "not-saved", code: "commit-refused" }],
-])("shows the saved answers and saves nothing in %s", (_name, result) => {
-	const { box, choice, slider, name, set, start, type } = setup(
-		{ checks: { checkedItemIds: ["one"] }, sure: { value: 1 }, slide: { value: 2 } },
-		result,
-	);
+it("keeps what the learner does after the activity starts over the early answer", async () => {
+	const { box, choice, name, set, start, type } = setup({});
 	box("two").click();
 	choice(3).click();
-	slider.focus();
-	slider.value = "3";
-	slider.dispatchEvent(new Event("input", { bubbles: true }));
 	type("Ada");
 	start();
-	expect(name.value).toBe("");
+	expect(ticked()).toEqual([]);
+	expect(name.value).toBe("Ada");
 	expect(signed()).toBe("false");
-	expect(ticked()).toEqual(["one"]);
-	expect(choice(1).checked).toBe(true);
-	expect(slider.value).toBe("2");
+	box("two").click();
+	box("two").click();
+	choice(2).click();
+	type("Ada L");
+	set.mockClear();
+	await enter();
+	expect(ticked()).toEqual([]);
+	expect(choice(2).checked).toBe(true);
+	expect(name.value).toBe("Ada L");
 	expect(set).not.toHaveBeenCalled();
-	expect(interaction).not.toHaveBeenCalled();
 });
 
-it("shows no early answers when the course has nowhere to keep them", () => {
-	const { box, choice, start } = setup({});
-	delete window.__praxityBlockState;
-	box("two").click();
-	choice(3).click();
+it("doesn't replace a signature drawn after the activity starts", async () => {
+	const { name, set, start, type } = setup({});
+	type("Ada");
 	start();
-	expect(ticked()).toEqual([]);
-	expect(document.querySelector('[data-block-id="sure"] input:checked')).toBeNull();
+	const root = name.closest<HTMLElement>('[data-island="signature"]');
+	const canvas = root?.querySelector("canvas");
+	if (!root || !canvas) throw new Error("Missing canvas");
+	const context = new Proxy({}, { get: () => () => {}, set: () => true });
+	vi.spyOn(canvas, "getContext").mockReturnValue(context as never);
+	root.querySelector<HTMLElement>('[role="tab"]')?.click();
+	canvas.dispatchEvent(new MouseEvent("pointerdown", { button: 0 }));
+	expect(signed()).toBe("true");
+	set.mockClear();
+	await enter();
+	expect(set).not.toHaveBeenCalled();
 });

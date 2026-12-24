@@ -7,7 +7,6 @@ import {
 	selfCheckEpochTicket,
 	shouldAttachIslandAutomatically,
 } from "@praxity/shared-blocks/self-check-consumers";
-import type {} from "../early-answers";
 
 export function initChecklistEnhancements(scope: ParentNode = document): () => void {
 	const cleanups: Array<() => void> = [];
@@ -34,16 +33,10 @@ export function initChecklistEnhancements(scope: ParentNode = document): () => v
 					)
 				: [],
 		);
-		let added: (() => boolean) | undefined;
 		for (const item of items) {
 			const input = item.querySelector<HTMLInputElement>('input[type="checkbox"]');
-			if (!input) continue;
-			const early = window.__praxityEarlyAnswers?.take(input, blockId);
-			input.checked = checkedIds.has(item.dataset.itemId?.trim() ?? "");
-			if (early && !input.checked) {
-				input.checked = true;
-				added = early.current;
-			}
+			const itemId = item.dataset.itemId?.trim() ?? "";
+			if (input) input.checked = checkedIds.has(itemId);
 		}
 		const persist = (current: () => boolean) => {
 			if (!blockId) return;
@@ -74,24 +67,23 @@ export function initChecklistEnhancements(scope: ParentNode = document): () => v
 			root.dataset.attempted = String(checked > 0);
 			root.dataset.completed = String(items.length > 0 && checked === items.length);
 		};
-		const save = (current: () => boolean) => {
-			sync();
-			persist(current);
-			dispatchSelfCheckEvent(
-				new CustomEvent("praxity:block-interaction", {
-					detail: { blockId: root.dataset.blockId, blockType: "checklist" },
-				}),
-				current,
-				document,
-			);
-		};
 		for (const input of root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) {
-			const onChange = () => save(selfCheckEpochTicket(root.ownerDocument));
+			const onChange = () => {
+				const current = selfCheckEpochTicket(root.ownerDocument);
+				sync();
+				persist(current);
+				dispatchSelfCheckEvent(
+					new CustomEvent("praxity:block-interaction", {
+						detail: { blockId: root.dataset.blockId, blockType: "checklist" },
+					}),
+					current,
+					document,
+				);
+			};
 			input.addEventListener("change", onChange);
 			cleanups.push(() => input.removeEventListener("change", onChange));
 		}
-		if (added) save(added);
-		else sync();
+		sync();
 		root.setAttribute("data-hydrated", "");
 	}
 	return () => cleanups.forEach((cleanup) => cleanup());

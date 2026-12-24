@@ -45,9 +45,7 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 	let attachment: SelfCheckAttachment | undefined;
 	let admitted = false;
 	let revocationDone = true;
-	let pendingActivation:
-		| { reason: SelfCheckLifetime["reason"]; answers: Array<[HTMLElement, string]> }
-		| undefined;
+	let pendingActivation: SelfCheckLifetime["reason"] | undefined;
 	const listeners = new Set<(lifetime?: SelfCheckLifetime) => void>();
 	const clickControls = new Set<Element>();
 	const clickSelector = "input, textarea, button, select, a[href]";
@@ -68,23 +66,20 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 		revocationDone = false;
 		++epoch;
 		if (!disposed) answers.lock();
-		view.__praxityEarlyAnswers?.answers.clear();
+		if (reason !== "provider" || providerInstalled) view.__praxityEarlyAnswers?.answers.clear();
 		const drained = () => {
 			revocationDone = true;
 			complete?.();
-			if (pendingActivation) activate(pendingActivation.reason, pendingActivation.answers);
+			if (pendingActivation) activate(pendingActivation);
 		};
 		if (attachment) attachment.revoke(reason, drained);
 		else drained();
 		notify();
 	};
-	const activate = (
-		reason: SelfCheckLifetime["reason"],
-		early: Array<[HTMLElement, string]> = [],
-	) => {
+	const activate = (reason: SelfCheckLifetime["reason"]) => {
 		if (disposed || suspended) return;
 		if (!revocationDone) {
-			pendingActivation = { reason, answers: early };
+			pendingActivation = reason;
 			return;
 		}
 		pendingActivation = undefined;
@@ -99,8 +94,6 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 				view.__praxityBlockState === activation.provider,
 		};
 		lifetime = activation;
-		for (const [key, value] of early)
-			view.__praxityEarlyAnswers?.answers.set(key, { value, current: activation.current });
 		admitted = !waitForHost;
 		if (admitted) attachment?.activate();
 		notify();
@@ -111,10 +104,6 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 		writeThrough = false,
 	) => {
 		if (disposed || (!force && replacement === provider)) return;
-		const early: Array<[HTMLElement, string]> = [];
-		if (!force && !providerInstalled && provider === undefined && replacement)
-			for (const [key, answer] of view.__praxityEarlyAnswers?.answers ?? [])
-				if (answer.current()) early.push([key, answer.value]);
 		const transition = epoch + 1;
 		revoke(force ? "reset" : "provider");
 		if (epoch !== transition || disposed) return;
@@ -122,7 +111,7 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 		if (epoch !== transition || disposed) return;
 		provider = writeThrough && descriptor?.get ? descriptor.get.call(view) : replacement;
 		providerInstalled ||= provider !== undefined;
-		activate(force ? "reset" : "provider", early);
+		activate(force ? "reset" : "provider");
 	};
 	const installProvider = () =>
 		Object.defineProperty(view, "__praxityBlockState", {

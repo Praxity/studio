@@ -1,4 +1,4 @@
-type EarlyAnswer = { value: string; current: () => boolean };
+import { hiddenByLogic } from "@praxity/shared-blocks/logic/block-element";
 
 declare global {
 	interface Window {
@@ -13,19 +13,16 @@ const ENHANCED =
 const TYPED = ':is([type="range"], [type="text"])';
 
 export function installEarlyAnswers(doc: Document, view: Window & typeof globalThis) {
-	const answers = new Map<HTMLElement, EarlyAnswer>();
+	const answers = new Map<HTMLElement, [HTMLInputElement, string]>();
 	const record = ({ currentTarget }: Event) => {
 		const input = currentTarget as HTMLInputElement;
 		const root = input.closest<HTMLElement>(ACTIVITIES);
-		if (!root || root.matches(ENHANCED)) return;
-		const owner = view.__praxitySelfCheckDocument;
-		owner?.sync();
-		if (input.type === "checkbox" && !input.checked) answers.delete(input);
-		else
-			answers.set(input.type === "checkbox" ? input : root, {
-				value: input.value,
-				current: owner?.loadTicket() ?? (() => true),
-			});
+		if (!root) return;
+		view.__praxitySelfCheckDocument?.sync();
+		const box = input.type === "checkbox";
+		const key = box ? input : root;
+		if (root.matches(ENHANCED) || !(box ? input.checked : input.value)) answers.delete(key);
+		else answers.set(key, [input, input.value]);
 	};
 	const watch = (input: HTMLInputElement) =>
 		input.addEventListener(input.matches(TYPED) ? "input" : "click", record);
@@ -46,18 +43,31 @@ export function installEarlyAnswers(doc: Document, view: Window & typeof globalT
 	if (doc.readyState === "loading")
 		doc.addEventListener("readystatechange", parsed, { once: true });
 	else parsed();
+	let frame = 0;
 	const early = {
 		answers,
-		take(key: HTMLElement, blockId: string) {
-			const answer = answers.get(key);
-			answers.delete(key);
-			const provider = view.__praxityBlockState;
-			const result = provider?.getSaveResult?.(blockId);
-			const keepsNothing =
-				!provider ||
-				(result?.status === "saved" && result.destination === "memory") ||
-				(result?.status === "not-saved" && result.code === "commit-refused");
-			return !keepsNothing && answer?.current() ? answer : undefined;
+		enter(current: () => boolean) {
+			if (!current()) return;
+			view.cancelAnimationFrame(frame);
+			frame = view.requestAnimationFrame(() => {
+				if (!current()) return;
+				for (const [key, [input, value]] of answers) {
+					const root = input.closest<HTMLElement>(ENHANCED);
+					if (!root) continue;
+					answers.delete(key);
+					if (hiddenByLogic(root, doc.documentElement)) continue;
+					if (!input.matches(TYPED)) {
+						if (input.checked) continue;
+						input.click();
+					} else {
+						if (input.type === "range") input.value = value;
+						else if (root.dataset.signed === "true" || input.value !== value) continue;
+						input.dispatchEvent(new view.Event("input", { bubbles: true }));
+					}
+					early.enter(current);
+					return;
+				}
+			});
 		},
 	};
 	view.__praxityEarlyAnswers = early;
