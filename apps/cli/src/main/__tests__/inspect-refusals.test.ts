@@ -273,6 +273,19 @@ describe("lessons that export refuses", () => {
 		}
 	});
 
+	it("refuses a glossary term in an answer below display math with braces", async () => {
+		const root = await course({
+			"lesson.prax": page(
+				"::: fill-blank Complete it\n$$\nD = \\frac{A}{r^{2}}\n$$\n\nWear {[PPE]{}|gear}.\n:::",
+			),
+		});
+		for (const { output } of [await exported(root), ...(await inspected(root))])
+			expect(output.error).toMatchObject({
+				code: "blank-answer-glossary-term",
+				message: expect.stringContaining("lesson.prax:11:"),
+			});
+	});
+
 	it("accepts a glossary term beside a blank or only in the word bank", async () => {
 		const root = await course({
 			"lesson.prax": page(
