@@ -70,7 +70,7 @@ export function glossaryTermNamer(
 ): TermNamer {
 	const names = new Set(collectGlossaryTerms(pages).map(({ term }) => term.toLowerCase()));
 	return (text) =>
-		text.replace(/\[([^\]]+)\]\{[^}]*\}/g, (source, label: string) => {
+		text.replace(/\[([^\]]+)\]\{[^{}]*\}/g, (source, label: string) => {
 			const term = toPlainText(inlineMarkdown(label));
 			return names.has(term.toLowerCase()) ? term : source;
 		});

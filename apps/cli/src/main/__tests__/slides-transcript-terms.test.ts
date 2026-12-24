@@ -64,6 +64,8 @@ Text.
 Text.
 :: Bold [**Kit**]{Own gear}
 Text.
+:: The [pause]{A short stop} technique
+Text.
 :: Plain
 Text.
 :::
@@ -107,6 +109,7 @@ const passages = [
 	["Tab PPE", "Text."],
 	["Other Mask", "Text."],
 	["Bold Kit", "Text."],
+	["The pause technique", "Text."],
 	["Plain", "Text."],
 	["Step PPE", "Text."],
 	["Last", "Text."],
@@ -140,7 +143,7 @@ it.each(["", "design:\n  glossaryPage: false\n"])(
 	},
 );
 
-it("keeps code as written", async () => {
+it("keeps code and an unfinished definition as written", async () => {
 	const { passages } = await transcript(`# Practice
 
 Wear [PPE]{Protective gear}. Write \`new int[]{1, 2, 3}\`, \`a[href]{color: red}\` and \`\\sqrt[3]{8}\`.
@@ -150,11 +153,14 @@ Wear [PPE]{Protective gear}. Write \`new int[]{1, 2, 3}\`, \`a[href]{color: red}
 Text.
 :: Style \`a[href]{color: red}\`
 Text.
+:: Site [Vest]{See https://example.com} and [PPE]{}
+Text.
 :::
 `);
 	expect(passages).toEqual([
 		["Wear PPE. Write new int[]{1, 2, 3}, a[href]{color: red} and \\sqrt[3]{8}."],
 		["Array `int[]{1}`", "Text."],
 		["Style `a[href]{color: red}`", "Text."],
+		["Site [Vest]{See and PPE", "Text."],
 	]);
 });

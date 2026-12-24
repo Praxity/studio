@@ -126,7 +126,7 @@ function renderDeckReadingScript(
 	nameTerms: TermNamer,
 	block?: PraxityBlock,
 ): string {
-	let script = nameTerms(narrationDisplayText(segment.script));
+	let script = narrationDisplayText(nameTerms(segment.script));
 	const firstStem =
 		block?.type === "assessment" && Array.isArray(block.data.stem)
 			? block.data.stem.find((child) => child.type === "text" || child.type === "heading")
