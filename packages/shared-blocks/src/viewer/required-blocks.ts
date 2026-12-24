@@ -147,7 +147,9 @@ function showActivity(block: HTMLElement): HTMLElement | null {
 	if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 	let turnButton: HTMLElement | null = null;
 	while (hiddenAround(container)) {
-		container?.dispatchEvent(new CustomEvent("praxity:narration-reveal", { bubbles: true }));
+		container?.dispatchEvent(
+			new CustomEvent("praxity:narration-reveal", { bubbles: true, detail: { keepTurned: true } }),
+		);
 		const section = hiddenAround(container);
 		if (!section) break;
 		if (section.matches('[data-card-side="back"]'))

@@ -253,6 +253,20 @@ it.each([
 	clearRequiredValidation();
 });
 
+function stubTabLayout() {
+	vi.stubGlobal(
+		"ResizeObserver",
+		class {
+			observe() {}
+			disconnect() {}
+		},
+	);
+	Object.defineProperty(document, "fonts", {
+		configurable: true,
+		value: { ready: Promise.resolve() },
+	});
+}
+
 const containers: Record<string, (child: string) => string> = {
 	accordion: (child) => `::: accordion\n:: One\nText.\n:: Two\n${child}\n:::`,
 	"narrow tabs": (child) => `::: tabs\n:: One\nText.\n:: Two\n${child}\n:::`,
@@ -263,19 +277,9 @@ const inside = (paths: string[][]) => paths.flatMap((path) => names.map((name) =
 it.each(
 	[...inside([[]]), ...inside(inside([[]]))].map((path) => [path.join(" > "), path] as const),
 )("opens %s around a required activity", async (_name, path) => {
-	vi.stubGlobal(
-		"ResizeObserver",
-		class {
-			observe() {}
-			disconnect() {}
-		},
-	);
+	stubTabLayout();
 	vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
 	vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(200);
-	Object.defineProperty(document, "fonts", {
-		configurable: true,
-		value: { ready: Promise.resolve() },
-	});
 	try {
 		const read = readLesson(
 			`# Page\n\n${path.reduceRight((child, name) => containers[name](child), "::: checklist {required=true}\n- [ ] Task\n:::")}\n`,
@@ -378,4 +382,58 @@ it.each([
 		expect(open()).toContain(back);
 	}
 	clearRequiredValidation();
+});
+
+it.each([
+	["card", ""],
+	["slide", slides],
+])(
+	"Next opens a section on the front of a turned %s and leaves it turned",
+	async (_name, layout) => {
+		const read = readLesson(
+			`# Page\n\n::: cards${layout}\n:: One\n${section(task)}\n::: back\nAnswer.\n:::\n:::\n`,
+		);
+		const activity = showBlock(
+			read.blocks.find(({ type }) => type === "card"),
+			'[data-block-type="checklist"]',
+		);
+		cleanupAudio = initCardEnhancements();
+		await import("../../template/src/islands/island-accordion");
+		const turn = document.querySelector<HTMLElement>("[data-card-flip]");
+		turn?.click();
+		expect(hiddenAround(activity)).not.toBeNull();
+		expect(showRequiredValidation()).toBe(true);
+		expect(hiddenAround(activity)).toBeNull();
+		expect(activity.contains(document.activeElement)).toBe(true);
+		expect(turn?.getAttribute("aria-expanded")).toBe("true");
+		clearRequiredValidation();
+	},
+);
+
+it("turning the cards back for narration leaves the learner's tab open", async () => {
+	const read = readLesson(
+		`# Page\n\n::: tabs\n:: One\nText.\n:: Two\n${flipCards("Text.", "Text.")}\n:::\n`,
+	);
+	showBlock(
+		read.blocks.find(({ type }) => type === "tabs"),
+		"[data-card-root]",
+	);
+	stubTabLayout();
+	try {
+		await import("../../template/src/islands/island-tabs");
+		document
+			.querySelector("[data-card-root]")
+			?.dispatchEvent(
+				new CustomEvent("praxity:narration-reveal", {
+					bubbles: true,
+					detail: { resetCards: true },
+				}),
+			);
+		expect(
+			[...document.querySelectorAll("[role=tab]")].map((tab) => tab.getAttribute("aria-selected")),
+		).toEqual(["true", "false"]);
+	} finally {
+		Reflect.deleteProperty(document, "fonts");
+		vi.unstubAllGlobals();
+	}
 });

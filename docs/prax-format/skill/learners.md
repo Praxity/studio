@@ -133,7 +133,7 @@ Isolate energy before maintenance.
 
 Use flip cards to practise material already visible in the lesson. Use a plain card or list for statements without a question.
 
-Don't put a card set inside another card. Both cards then have an "I have my answer" button, and a learner using a screen reader can't easily tell which card each one turns. Put the second set after the first.
+Don't put a card set inside another card. If both cards have a back, both have an "I have my answer" button, and a learner using a screen reader can't easily tell which card each one turns. Put the second set after the first.
 
 ## Add narration to graphics
 

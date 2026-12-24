@@ -298,8 +298,9 @@ function enhanceCardRoot(root: HTMLElement): () => void {
 			(detail?.side ?? (card.contains(face ?? null) ? face?.dataset.cardSide : undefined)) ===
 			"back";
 		if (back && card.dataset.flipped !== "true") return;
-		if (single) goTo(index, false);
-		setFlipped(card, back, index);
+		const keepTurned = (event as CustomEvent).detail?.keepTurned === true;
+		if (single && !(keepTurned && index === current)) goTo(index, false);
+		if (!keepTurned) setFlipped(card, back, index);
 	};
 	root.addEventListener("praxity:narration-reveal", reveal);
 	cleanups.push(() => root.removeEventListener("praxity:narration-reveal", reveal));

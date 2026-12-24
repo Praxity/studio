@@ -125,6 +125,7 @@ export function attachIsland() {
 		});
 		adapt();
 		root.addEventListener("praxity:narration-reveal", (event) => {
+			if ((event as CustomEvent).detail?.resetCards === true) return;
 			const target = event.target instanceof Element ? event.target : null;
 			const tab = tabs.find(
 				(candidate, index) => candidate.contains(target) || panels[index]?.contains(target),
