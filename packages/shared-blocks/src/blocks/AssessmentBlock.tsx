@@ -41,6 +41,7 @@ import {
 	assessmentAnswerText,
 	assessmentResponseDetail,
 	assessmentSubmissionOutcome,
+	matchingOptions,
 } from "../assessment-response";
 import {
 	admitSavedAssessmentState,
@@ -525,17 +526,6 @@ function ChoicePreview({
 			</div>
 		</fieldset>
 	);
-}
-
-function matchingOptions(
-	pairs: MatchingResponse["pairs"],
-	distractors: MatchingResponse["distractors"],
-) {
-	const options = pairs.map((pair) => pair.correctMatch).filter(Boolean);
-	const extra = Array.isArray(distractors)
-		? distractors.filter((value): value is string => typeof value === "string")
-		: [];
-	return [...new Set([...options, ...extra])];
 }
 
 function MatchingPreview({

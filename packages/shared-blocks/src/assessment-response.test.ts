@@ -108,6 +108,28 @@ describe("the words an LMS receives for an answer", () => {
 		expect(assessmentAnswerText(spots(["A-B", "A_B", "C"]), ["s1", "s0"], en)).toBe("A-B | A_B");
 	});
 
+	it("keeps the position of a repeated label when it shortens the label", () => {
+		const long = "Close the isolation valve and hang your tag on the handle";
+		const labels = [long, "Test the pressure at the outlet of the main supply line", long];
+		const text = assessmentAnswerText(order(labels), ids(3), en, 100);
+		expect(text.length).toBeLessThanOrEqual(100);
+		expect(text).toMatch(/^1\. Close[^|]*… \(1\) \| 2\. Test[^|]*… \| 3\. Close[^|]*… \(3\)$/);
+	});
+
+	it("names a match that has no text by its position", () => {
+		const response: Response = {
+			type: "matching",
+			inputMethod: "dropdown",
+			pairs: [
+				{ id: "a", prompt: "Ice", correctMatch: "Solid" },
+				{ id: "b", prompt: "Steam", correctMatch: "<svg></svg>" },
+			],
+		};
+		expect(assessmentAnswerText(response, { a: "Solid", b: "<svg></svg>" }, en)).toBe(
+			"Ice: Solid | Steam: 2",
+		);
+	});
+
 	it("adds the authored position to a repeated label and replaces an empty one", () => {
 		expect(
 			assessmentAnswerText(spots(["Door", "Window", "Door", ""]), ["s0", "s2", "s3"], en),
@@ -153,6 +175,7 @@ describe("the words an LMS receives for an answer", () => {
 		["a combining accent", "e\u0301"],
 		["a joined emoji", "👩\u200d🚒"],
 		["a skin tone", "👍🏽"],
+		["a flag", "🇨🇦"],
 	])("never cuts through %s", (_, character) => {
 		for (let limit = 20; limit < 40; limit++) {
 			const text = assessmentAnswerText(spots([character.repeat(40)]), ["s0"], en, limit);

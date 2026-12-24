@@ -20,7 +20,7 @@ SCORM and xAPI courses report each submitted answer. This is what a teacher read
 
 The answer uses the labels in the language of the lesson. If two labels in a question are the same, each shows its position, as in `Valve (2)`. In a French lesson, a space comes before the colon.
 
-A report holds up to 250 characters of an answer in SCORM 1.2 and 3,900 in SCORM 2004. xAPI has no limit. Studio shortens long labels first, then cuts the end, and marks each cut with `…`. Give match, order, categorize, matrix and hotspot items short, distinct labels so that a SCORM 1.2 report shows them whole. The learner's own saved answer is never shortened.
+A report holds up to 250 characters of an answer in SCORM 1.2 and 3,900 in SCORM 2004. xAPI has no limit. Studio shortens long labels first, then cuts the end, and marks each cut with `…`. A free-response answer over the limit is cut without a mark. Give match, order, categorize, matrix and hotspot items short, distinct labels so that a SCORM 1.2 report shows them whole. The learner's own saved answer is never shortened.
 
 SCORM 2004 reports show a written answer on one line, because Moodle refuses line breaks. The learner still sees the paragraphs.
 

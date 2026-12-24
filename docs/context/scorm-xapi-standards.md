@@ -160,7 +160,8 @@ An answer text holds at most 250 characters in SCORM 1.2 and 3,900 in SCORM 2004
 has no limit. When a text is too long, every label is shortened equally, down to 12
 characters. If it is still too long, the end is cut. Each cut shows `…`. Labels that
 repeat within a question get their authored position, as in `Valve (2)`. A label
-with no text and no image description is reported as its position.
+with no text is reported as its position, or as `Hotspot 4` for a spot.
+Free-response answers are cut at the same limits without a mark.
 
 Moodle refuses a SCORM 2004 response that contains a line break. The SCORM 2004 adapter
 replaces each one with a space in the report. The learner's saved answer keeps its paragraphs, and
