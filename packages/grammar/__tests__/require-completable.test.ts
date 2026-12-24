@@ -99,6 +99,17 @@ it("reports each block a rule can't require, and leaves other actions and names 
 	);
 });
 
+it("leaves a mistyped or unclosed block to its own source error", () => {
+	for (const body of [
+		`::: chioce Pick one ${name}\n(x) A\n( ) B\n:::\n`,
+		`::: accordion ${name}\n:: One\n::: cheklist\n- [ ] Task\n:::\n:::\n`,
+		`::: accordion ${name}\n:: One\nText.\n`,
+	]) {
+		expect(readLesson(lesson(body)).hasErrors).toBe(true);
+		expect(refusals(lesson(body))).toEqual([]);
+	}
+});
+
 it("names the block, its line and what can be required in English and French", () => {
 	const lessons = [
 		{ path: "01.prax", read: readLesson(lesson(`::: note Tip ${name}\nText.\n:::\n`)) },
@@ -108,10 +119,10 @@ it("names the block, its line and what can be required in English and French", (
 			file: "01.prax",
 			line: 12,
 			message:
-				"Learners can’t complete @supplies (note, 01.prax:6), so this rule would block Next for good. Require a question, a group of questions, a self-check, a checklist, a signature or cards with a back, or a block that contains one of these.",
+				"Learners can’t complete @supplies (note, 01.prax:6), so a rule can’t require it. Require a question, a group of questions, a self-check, a checklist, a signature or cards with a back, or a block that contains one of these.",
 		},
 	]);
 	expect(practiceAdmissionDiagnostics(lessons, "fr-CA")[0].message).toBe(
-		"Les apprenants ne peuvent pas terminer @supplies (note, 01.prax:6). Cette règle bloquerait donc Suivant définitivement. Exigez une question, un groupe de questions, une autoévaluation, une liste de tâches, une signature ou des cartes avec un verso, ou un bloc qui contient l’un de ces éléments.",
+		"Les apprenants ne peuvent pas terminer @supplies (note, 01.prax:6). Une règle ne peut donc pas l’exiger. Exigez une question, un groupe de questions, une autoévaluation, une liste de vérification, une signature ou des cartes avec un verso, ou un bloc qui contient l’un de ces éléments.",
 	);
 });

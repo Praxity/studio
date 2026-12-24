@@ -54,6 +54,23 @@ it.each(["selfCheck", "accordion"])(
 	},
 );
 
+it("a required block waits for every self-check in it that a rule hasn't hidden", () => {
+	const done = new Set<string>();
+	const read = (id: string) => ({ ready: true, available: true, completed: done.has(id) });
+	Object.assign(window, { __praxitySelfCheckDocument: { consumers: { read } } });
+	try {
+		const check = (id: string, hidden = "") =>
+			`<div ${hidden}><div data-self-check data-self-check-id="${id}"></div></div>`;
+		document.body.innerHTML = `<div data-required="true" data-block-type="accordion">${check("hidden", "hidden")}${check("A")}${check("B")}</div>`;
+		done.add("B");
+		expect(checkRequiredBlocks().valid).toBe(false);
+		done.add("A");
+		expect(checkRequiredBlocks().valid).toBe(true);
+	} finally {
+		Reflect.deleteProperty(window, "__praxitySelfCheckDocument");
+	}
+});
+
 it("refuses a raw restored completion flag before admission", () => {
 	document.documentElement.setAttribute("data-self-check-dependencies", "A");
 	document.body.innerHTML =

@@ -2092,10 +2092,15 @@ export function validateCourse(
 		visit(learnerInline(lesson));
 		inline.set(lesson, leaves);
 	}
+	const hasSourceError = (path: string) =>
+		lessons.some(
+			(lesson) =>
+				lesson.path === path && lesson.tree.diagnostics.some((d) => d.severity === "error"),
+		);
 	const checkRequire = (name: string, lesson: CourseLesson, start: number) => {
 		const targets = namedNodes.get(name);
 		const first = names.get(name);
-		if (!first || !targets?.every(canHoldNextForGood)) return;
+		if (!first || hasSourceError(first.path) || !targets?.every(canHoldNextForGood)) return;
 		report(lesson, "require-not-completable", start, {
 			name,
 			type: targets[0].type ?? targets[0].kind,

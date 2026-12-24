@@ -50,14 +50,18 @@ export function isRequiredBlockComplete(el: HTMLElement): boolean {
 	const cards =
 		el.dataset.blockType === "card" ? el.querySelector<HTMLElement>("[data-card-root]") : null;
 	if (cards) return cards.dataset.completed === "true" || !hasCardToTurn(cards);
-	if (el.dataset.blockType === "selfCheck" || el.querySelector("[data-self-check]")) {
-		const id =
-			el.querySelector<HTMLElement>("[data-self-check]")?.dataset.selfCheckId ??
-			el.dataset.blockId ??
-			"";
-		const activity = selfCheckConsumers(el.ownerDocument)?.read(id);
-		return activity?.ready === true && activity.available && activity.completed;
-	}
+	const selfChecks = [...el.querySelectorAll<HTMLElement>("[data-self-check]")];
+	const selfCheckIds =
+		el.dataset.blockType === "selfCheck"
+			? [el.dataset.blockId ?? selfChecks[0]?.dataset.selfCheckId ?? ""]
+			: selfChecks
+					.filter((check) => !check.closest("[hidden]"))
+					.map((check) => check.dataset.selfCheckId ?? "");
+	if (selfCheckIds.length)
+		return selfCheckIds.every((id) => {
+			const activity = selfCheckConsumers(el.ownerDocument)?.read(id);
+			return activity?.ready === true && activity.available && activity.completed;
+		});
 	if (
 		hasAttrTrue(el, "data-completed") ||
 		hasAttrTrue(el, "data-signed") ||

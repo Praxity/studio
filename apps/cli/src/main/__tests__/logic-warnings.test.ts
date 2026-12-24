@@ -118,11 +118,11 @@ it.each([
 it.each([
 	[
 		"en",
-		"Learners can’t complete @tip (note, start.prax:5), so this rule would block Next for good. Require a question, a group of questions, a self-check, a checklist, a signature or cards with a back, or a block that contains one of these.",
+		"Learners can’t complete @tip (note, start.prax:5), so a rule can’t require it. Require a question, a group of questions, a self-check, a checklist, a signature or cards with a back, or a block that contains one of these.",
 	],
 	[
 		"fr",
-		"Les apprenants ne peuvent pas terminer @tip (note, start.prax:5). Cette règle bloquerait donc Suivant définitivement. Exigez une question, un groupe de questions, une autoévaluation, une liste de tâches, une signature ou des cartes avec un verso, ou un bloc qui contient l’un de ces éléments.",
+		"Les apprenants ne peuvent pas terminer @tip (note, start.prax:5). Une règle ne peut donc pas l’exiger. Exigez une question, un groupe de questions, une autoévaluation, une liste de vérification, une signature ou des cartes avec un verso, ou un bloc qui contient l’un de ces éléments.",
 	],
 ])("inspect refuses in %s a rule that would block Next for good", async (locale, message) => {
 	const source = lesson(
