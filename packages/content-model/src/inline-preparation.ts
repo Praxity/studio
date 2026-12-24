@@ -84,7 +84,8 @@ export function prepareInlineBlocks(blocks: PraxityBlock[]): PraxityBlock[] {
 			? renderInlineTree(tree, { interactive })
 			: formatInlineText(source, interactive);
 		if (html !== source) {
-			owner._inline = { ...record(owner._inline), [key]: html };
+			const isHtml = Array.isArray(owner._htmlFields) && owner._htmlFields.includes(key);
+			owner._inline = { ...record(owner._inline), [key]: isHtml ? source : html };
 			if (tree)
 				owner._inlineTrees = {
 					...record(owner._inlineTrees),

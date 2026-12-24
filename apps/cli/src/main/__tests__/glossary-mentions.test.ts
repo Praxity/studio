@@ -2,6 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { compilePage, createCourseContext } from "@praxity/export-pipeline";
+import { collectGlossaryTerms } from "@praxity/export-pipeline/glossary-page";
 import { buildCoursePdfSource } from "@praxity/format-renderers/pipelines/course-pdf";
 import {
 	choiceContentSignature,
@@ -369,6 +370,48 @@ it("refuses two definitions in one lesson, naming the line and term", async () =
 	const result = await runPraxityCli(["inspect", root], runtime);
 	expect(result.exitCode).toBe(1);
 	expect(result.stderr).toContain(message);
+});
+
+it.each([
+	["en", "The mention of “PPE” on line 4 shows no definition"],
+	["fr", "La mention de « PPE » à la ligne 4 n’affiche aucune définition"],
+])("warns in %s when a mention can't show its definition", async (locale, message) => {
+	await course(
+		{
+			"practice.prax":
+				"# Practice\n\n::: choice Which one?\n(x) Use `<em>` for [PPE]{}\n( ) Use [PPE]{}\n:::\n",
+			"rules.prax": definingLesson,
+		},
+		locale,
+	);
+	const warning = { code: "glossary-mention-unfilled", file: "practice.prax", message };
+	for (const scope of ["course", "lesson"] as const)
+		expect((await input({ scope })).authorWarnings).toContainEqual(
+			expect.objectContaining(warning),
+		);
+	const { stdout } = await runPraxityCli(["inspect", root, "--lang", locale], runtime);
+	expect(JSON.parse(stdout).warnings).toContainEqual(expect.objectContaining(warning));
+});
+
+it("shows special characters in match and order questions as written", async () => {
+	await course({
+		"practice.prax":
+			"# Practice\n\n::: match Pair\n- R&D \\*budget\\* -> Finance\n- Hats -> Stores\n:::\n\n::: order Sort\n1. Check R&D\n2. Stop\n:::\n",
+	});
+	const { body } = await pageDocument(0);
+	expect(body.querySelector(".praxity-matching-prompt")?.textContent).toBe("R&D *budget*");
+	expect(body.querySelector(".praxity-order-label")?.textContent).toBe("Check R&D");
+});
+
+it("keeps a code example out of the glossary page", async () => {
+	await course({
+		"practice.prax":
+			"# Practice\n\n::: choice Which one?\n(x) Write `[word]{meaning}` for [PPE]{}\n( ) None\n:::\n",
+		"rules.prax": definingLesson,
+	});
+	const { normalizedCourse } = await createCourseContext(await input());
+	const entries = collectGlossaryTerms([...normalizedCourse.content]);
+	expect(entries.map(({ term }) => term)).toEqual(["PPE"]);
 });
 
 it("does not count a definition in a lesson the course leaves out", async () => {

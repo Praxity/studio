@@ -34,6 +34,8 @@ Export, `praxity inspect` and the preview refuse a mention that no listed lesson
 
 Where a control can't open a popover, such as answer options, match answers, tab and accordion labels, buttons and text around blanks, the definition follows the term in parentheses.
 
+A mention gets no definition when the text it sits in, such as a title, label, table cell or feedback, also contains an HTML tag or escaped brackets. Export and `praxity inspect` warn you, with the lesson, line and term (`glossary-mention-unfilled`).
+
 Set design.glossaryPage to false to keep tooltips without publishing the aggregated glossary page.
 
 Inline Markdown links open in the current tab. To author a new-tab link, use a

@@ -13,6 +13,7 @@ import {
 export interface InlineMarkdownOptions {
 	interactive?: InlineInteractivity;
 	emphasisOnly?: boolean;
+	mentions?: boolean;
 }
 
 function closingBrace(text: string, open: number): number {
@@ -62,7 +63,11 @@ function closingItalic(text: string, start: number): number {
 	return -1;
 }
 
-function parse(text: string, emphasisOnly = false, offset = 0): InlineNode[] {
+function parse(
+	text: string,
+	{ emphasisOnly = false, mentions = false }: InlineMarkdownOptions,
+	offset = 0,
+): InlineNode[] {
 	const nodes: InlineNode[] = [];
 	let plainStart = 0;
 	let index = 0;
@@ -87,7 +92,7 @@ function parse(text: string, emphasisOnly = false, offset = 0): InlineNode[] {
 	const unresolved = (end: number) =>
 		append({ kind: "unresolved", ...span(index, end), status: "unresolved" });
 	const children = (start: number, end: number) =>
-		parse(text.slice(start, end), emphasisOnly, offset + start);
+		parse(text.slice(start, end), { emphasisOnly, mentions }, offset + start);
 
 	while (index < text.length) {
 		if (escapeLength(text, index)) {
@@ -188,7 +193,7 @@ function parse(text: string, emphasisOnly = false, offset = 0): InlineNode[] {
 				if (text[labelEnd + 1] === "{") {
 					const end = closingBrace(text, labelEnd + 1);
 					const definition = end === -1 ? "" : text.slice(labelEnd + 2, end);
-					if (definition && findUnescaped(definition, "{") === -1) {
+					if ((definition || (mentions && end !== -1)) && findUnescaped(definition, "{") === -1) {
 						append({
 							kind: "term",
 							...span(index, end + 1),
@@ -242,7 +247,7 @@ export function parseInlineMarkdown(text: string, options: InlineMarkdownOptions
 		source: text,
 		start: 0,
 		end: text.length,
-		children: parse(text, options.emphasisOnly),
+		children: parse(text, options),
 	});
 }
 
