@@ -454,6 +454,25 @@ it("keeps page names and LMS identifiers when text touches a mention", async () 
 	]);
 });
 
+it("shows only the term in menus for a page with its own menu label", async () => {
+	await course({
+		"practice.prax":
+			"# One\nnav: What is [PPE]{}?\n\nText.\n\n# More [PPE]{} {hideTitle}\n\nText.\n\n# Two\nnav: Our [PPE]{}s\n\nText.\n",
+		"rules.prax": definingLesson,
+	});
+	const { documents, normalizedCourse } = await createCourseContext(await input());
+	expect(normalizedCourse.content.slice(0, 3).map(({ title }) => title)).toEqual([
+		"What is PPE?",
+		"More PPE",
+		"Our [PPE]{}s",
+	]);
+	expect(documents.slice(0, 3).map(({ slug }) => slug)).toEqual([
+		"what-is-ppe",
+		"more-ppe",
+		"our-ppe-s",
+	]);
+});
+
 it("prints the same contents list when text touches a mention in a page title", async () => {
 	await course({
 		"practice.prax":
@@ -533,6 +552,7 @@ it.each([
 	"Pay $5 for [kit]{Tools}, where $x$ is the price.",
 	"Pay $5.\n\nBring [kit]{Tools} for 5$.",
 	"Run `$(a)`, [kit]{Tools}, `$(b)` and `$c`.",
+	"| Item | Total ($) | [kit]{Tools} ($) |\n| --- | --- | --- |\n| Van | 5 | 6 |",
 	"Open Shared\\Temp[kit]{Tools}.",
 ])("reads the definition in %j", async (text) => {
 	await course({

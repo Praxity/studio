@@ -16,6 +16,7 @@ import {
 	updateNarrationV2Entry,
 } from "@praxity/shared-blocks/narration";
 import { isDisplayNodeId, type PraxityBlock, type PraxityPage } from "@praxity/shared-blocks/types";
+import { pageSlug } from "@praxity/shared-blocks/viewer/page-slug";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 
@@ -215,7 +216,10 @@ export function resolveLessonNarration(input: {
 			(block) => block.type === "pageBreak" && block.data.id === page.id,
 		);
 		if (!boundary) throw new Error(`Narration page has no grammar 4 boundary: ${page.id}`);
-		if (displayTitles[index] !== page.title) boundary.data._pageTitle = page.title;
+		const authored = boundary.data.title ?? boundary.data.label;
+		const keepsFileName = pageSlug(displayTitles[index], index) === pageSlug(page.title, index);
+		if (displayTitles[index] !== page.title && !(authored && keepsFileName))
+			boundary.data._pageTitle = page.title;
 		boundary.data._narrationEnabled = resolved.pages[index].enabled;
 		boundary.data._narrationSegments = resolved.pages[index].segments;
 	}

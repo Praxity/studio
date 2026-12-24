@@ -1953,7 +1953,7 @@ export function inlineText(nodes: readonly InlineNode[]): string {
 		.join("");
 }
 const FORMULA =
-	/(?<![\w\\$])(?:\$\$(?:(?!\n\s*\n)[^$`])+\$\$|\$(?=\S)(?:(?!\n\s*\n)[^$`])+(?<=\S)\$(?![\w$]))/g;
+	/(?<![\w\\$])(?:\$\$(?:(?!\n\s*\n)[^$`])+\$\$|\$(?=[^\s)])(?:(?!\n\s*\n)[^$`])+(?<=[^\s(])\$(?![\w$]))/g;
 export const collapseSpace = (text: string) => text.replace(/\s+/gu, " ").trim();
 export function glossaryTerm(term: InlineTerm): string {
 	return collapseSpace(inlineText(term.children));

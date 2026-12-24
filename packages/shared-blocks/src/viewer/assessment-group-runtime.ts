@@ -238,13 +238,23 @@ export function resolveAssessmentGroupLayout(
 	);
 }
 
+function nameText(element: Element | null): string {
+	const name = element?.cloneNode(true) as HTMLElement | undefined;
+	name
+		?.querySelectorAll(
+			".praxity-required-indicator, .inline-tooltip-fallback, .praxity-definition-cue",
+		)
+		.forEach((extra) => extra.remove());
+	return name?.textContent?.trim() ?? "";
+}
+
 function getGroupName(group: AssessmentGroupMeta, root: HTMLElement, fallback: string): string {
 	return (
-		root
-			.querySelector<HTMLElement>(
+		nameText(
+			root.querySelector(
 				`[data-assessment-group-header="${CSS.escape(group.id)}"] .praxity-assessment-group-title`,
-			)
-			?.textContent?.trim() ||
+			),
+		) ||
 		group.groupName ||
 		fallback
 	);
@@ -256,16 +266,10 @@ function getQuestionLabel(
 	fallback: string,
 	reviewLabel?: string,
 ): string {
-	const stem =
+	const stemText = nameText(
 		memberEl.querySelector(".praxity-assessment-stem-content") ??
-		memberEl.querySelector(".praxity-assessment-stem");
-	const label = stem?.cloneNode(true) as HTMLElement | undefined;
-	label
-		?.querySelectorAll(
-			".praxity-required-indicator, .inline-tooltip-fallback, .praxity-definition-cue",
-		)
-		.forEach((extra) => extra.remove());
-	const stemText = label?.textContent?.trim() ?? "";
+			memberEl.querySelector(".praxity-assessment-stem"),
+	);
 	return stemText
 		? (reviewLabel?.replace("{index}", String(index + 1)).replace("{stem}", () => stemText) ??
 				stemText)
