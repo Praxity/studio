@@ -63,6 +63,19 @@ function toPlainText(html: string): string {
 		.trim();
 }
 
+export type TermNamer = (text: string) => string;
+
+export function glossaryTermNamer(
+	pages: Array<{ id: string; title: string; blocks: unknown }>,
+): TermNamer {
+	const names = new Set(collectGlossaryTerms(pages).map(({ term }) => term.toLowerCase()));
+	return (text) =>
+		text.replace(/\[([^\]]+)\]\{[^}]*\}/g, (source, label: string) => {
+			const term = toPlainText(inlineMarkdown(label));
+			return names.has(term.toLowerCase()) ? term : source;
+		});
+}
+
 export function collectGlossaryTerms(
 	pages: Array<{ id: string; title: string; blocks: unknown }>,
 ): GlossaryPageTerm[] {

@@ -101,7 +101,7 @@ export const SLICE_CONSUMERS = {
 	assets: { fragments: "assets", "working-directory": "all" },
 	nav: { shell: "all", "deck-outline": "all" },
 	"glossary.enabled": { shell: "all", "deck-outline": "all" },
-	"glossary.terms": { "glossary-document": "all" },
+	"glossary.terms": { "glossary-document": "all", "reading-script": "all" },
 	assessments: { shell: "all", "deck-outline": "all" },
 	variables: { fragments: "mentions", shell: "all" },
 	narration: { "reading-script": "narration", "deck-outline": "all" },

@@ -263,7 +263,10 @@ describe("P1 course context", () => {
 				previous.pages.find((page) => page.id === id)?.blocks,
 			);
 		}
-		expect(SLICE_CONSUMERS["glossary.terms"]).toEqual({ "glossary-document": "all" });
+		expect(SLICE_CONSUMERS["glossary.terms"]).toEqual({
+			"glossary-document": "all",
+			"reading-script": "all",
+		});
 	});
 
 	it("a cast avatar changes only its speaker slice and reuses pages without that speaker", async () => {

@@ -106,7 +106,7 @@ import {
 } from "@praxity/shared-blocks/viewer/slide-styles";
 import { enforceColorShadeTextContrast, enforceTextColorContrast } from "./export-contrast.ts";
 import { generateColorShades } from "./generate-color-shades.ts";
-import { generateGlossaryPageHtml } from "./glossary-page.ts";
+import { generateGlossaryPageHtml, glossaryTermNamer, type TermNamer } from "./glossary-page.ts";
 import { sanitizeBlockForJson } from "./published-markup.ts";
 import { readingBlocks } from "./reading-policy.ts";
 import {
@@ -123,21 +123,24 @@ const COURSE_COMPLETION_OUTCOME =
 
 function renderDeckReadingScript(
 	segment: DeckPage["segments"][number],
+	nameTerms: TermNamer,
 	block?: PraxityBlock,
 ): string {
-	let script = narrationDisplayText(segment.script);
+	let script = nameTerms(narrationDisplayText(segment.script));
 	const firstStem =
 		block?.type === "assessment" && Array.isArray(block.data.stem)
 			? block.data.stem.find((child) => child.type === "text" || child.type === "heading")
 			: undefined;
-	const title = plainNarrationText(
-		block?.type === "note"
-			? block.data.title
-			: block?.type === "assessmentGroup"
-				? block.data.groupName
-				: firstStem && typeof firstStem.data.content === "string"
-					? splitHeadingContent(firstStem.data.content).heading
-					: "",
+	const title = nameTerms(
+		plainNarrationText(
+			block?.type === "note"
+				? block.data.title
+				: block?.type === "assessmentGroup"
+					? block.data.groupName
+					: firstStem && typeof firstStem.data.content === "string"
+						? splitHeadingContent(firstStem.data.content).heading
+						: "",
+		),
 	);
 	const readingTitle =
 		title &&
@@ -146,16 +149,16 @@ function renderDeckReadingScript(
 			? title
 			: "";
 	if (readingTitle) script = script.slice(readingTitle.length).trimStart();
-	const attribution = segment.quoteAttribution;
+	const itemTitle = nameTerms(segment.itemTitle ?? "");
+	const attribution = nameTerms(segment.quoteAttribution ?? "");
 	if (attribution && script.endsWith(attribution))
 		script = script.slice(0, -attribution.length).trimEnd();
 	let html = renderNarrationScript(script);
-	if (segment.itemTitle) {
+	if (itemTitle) {
 		const first = html.match(/^<p>([\s\S]*?)<\/p>\s*/);
-		if (first && plainTextFromHtml(first[1]) === segment.itemTitle)
-			html = html.slice(first[0].length);
+		if (first && plainTextFromHtml(first[1]) === itemTitle) html = html.slice(first[0].length);
 	}
-	const displayTitle = segment.itemTitle || readingTitle;
+	const displayTitle = itemTitle || readingTitle;
 	if (displayTitle)
 		html = `<p class="deck-script-speaker deck-script-item-title"><strong>${escapeHtml(displayTitle)}</strong></p>${html}`;
 	return `${html}${attribution ? `<p class="deck-script-quote-attribution">${escapeHtml(attribution)}</p>` : ""}`;
@@ -2683,6 +2686,7 @@ export function prepareHtmlCourse(
 		firstSlug,
 		pageRuntimePlans,
 		deckPages,
+		nameTerms: deckPages && glossaryTermNamer(config.pages),
 		choiceFacts,
 		courseFiles,
 	};
@@ -2698,7 +2702,8 @@ export function renderHtmlDocument(
 	usedStylesheets = new Set<string>(),
 	renderRegion?: (fragment: HtmlFragment) => string,
 ): string {
-	const { config, slugMap, slugList, pageRuntimePlans, deckPages, choiceFacts } = prepared;
+	const { config, slugMap, slugList, pageRuntimePlans, deckPages, nameTerms, choiceFacts } =
+		prepared;
 	const {
 		islandAssets,
 		basePath,
@@ -2737,9 +2742,10 @@ export function renderHtmlDocument(
 					},
 				}
 			: config;
-		const deckBody = deckPages
-			? renderDeckBody(moduleConfig, members, deckPages, render, renderRegion)
-			: undefined;
+		const deckBody =
+			deckPages && nameTerms
+				? renderDeckBody(moduleConfig, members, deckPages, nameTerms, render, renderRegion)
+				: undefined;
 		return generateHtmlPage({
 			choiceFacts,
 			config: moduleConfig,
@@ -2886,6 +2892,7 @@ export function renderDeckBody(
 	config: CourseConfig,
 	members: PraxityPage[],
 	pages: DeckPage[],
+	nameTerms: TermNamer,
 	render: (page: PraxityPage) => string,
 	renderRegion?: (fragment: HtmlFragment) => string,
 ): string {
@@ -2962,9 +2969,10 @@ export function renderDeckBody(
 					pages
 						.find((item) => item.id === page.id)
 						?.segments.map((segment, index) =>
-							segment.kind === "pageTitle" && segment.script === plainTextFromHtml(page.title)
+							segment.kind === "pageTitle" &&
+							nameTerms(segment.script) === nameTerms(plainTextFromHtml(page.title))
 								? ""
-								: `<div data-deck-segment="${escapeHtml(segment.id)}">${segment.speaker ? `<p class="deck-script-speaker"><bdi>${escapeHtml(segment.speaker)}</bdi>${escapeHtml(t.speakerSuffix)}</p>` : ""}<div class="deck-script-content praxity-transcript-content" data-block-id="${escapeHtml(segment.id)}">${sanitizeHtml(renderDeckReadingScript(segment, readingBlocks.get(`${page.id}:${segment.blockId}`)))}</div>${segment.src ? `<button type="button" class="deck-script-seek praxity-transcript-seek praxity-focus-reveal" data-deck-enhanced hidden data-deck-seek="${escapeHtml(page.id)}" data-segment-index="${index}" aria-label="${escapeHtml(`${t.seekHere}: ${segment.speaker ? `${segment.speaker}${t.speakerSuffix} ` : ""}${narrationSeekLabel(segment.script)}`)}">${escapeHtml(t.seekHere)}</button>` : ""}</div>`,
+								: `<div data-deck-segment="${escapeHtml(segment.id)}">${segment.speaker ? `<p class="deck-script-speaker"><bdi>${escapeHtml(segment.speaker)}</bdi>${escapeHtml(t.speakerSuffix)}</p>` : ""}<div class="deck-script-content praxity-transcript-content" data-block-id="${escapeHtml(segment.id)}">${sanitizeHtml(renderDeckReadingScript(segment, nameTerms, readingBlocks.get(`${page.id}:${segment.blockId}`)))}</div>${segment.src ? `<button type="button" class="deck-script-seek praxity-transcript-seek praxity-focus-reveal" data-deck-enhanced hidden data-deck-seek="${escapeHtml(page.id)}" data-segment-index="${index}" aria-label="${escapeHtml(`${t.seekHere}: ${segment.speaker ? `${segment.speaker}${t.speakerSuffix} ` : ""}${narrationSeekLabel(nameTerms(segment.script))}`)}">${escapeHtml(t.seekHere)}</button>` : ""}</div>`,
 						)
 						.join("\n") ?? ""
 				}</div>`,
