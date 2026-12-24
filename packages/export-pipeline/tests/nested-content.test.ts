@@ -112,10 +112,12 @@ it("has a sample and a parent for every block type in the schema", () => {
 	expect(owners.filter((owner) => !parents[owner])).toEqual([]);
 });
 
-const inPart = (parent: string) => / (?:item|back)$/.test(parent);
+const inCard = (parent: string) => /^(?:cards|columns) /.test(parent);
+const inItemOnly = (parent: string) => / item$/.test(parent) && !inCard(parent);
 it.each([
-	["an item or a card back", inPart],
-	["any other block", (parent: string) => !inPart(parent)],
+	["a card or a column", inCard],
+	["any other item", inItemOnly],
+	["any other block", (parent: string) => !inCard(parent) && !inItemOnly(parent)],
 ])("publishes every piece of content the format accepts inside %s", async (_name, holds) => {
 	vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
 	vi.spyOn(console, "warn").mockImplementation(() => {});

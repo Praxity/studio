@@ -978,7 +978,7 @@ function apply(
 						args: { type, child, childKind },
 					});
 				if (
-					!WRAP_IN[schemaType(target.entry)]?.includes(type) ||
+					!(childKind === "table" ? wraps : WRAP_IN[schemaType(target.entry)]?.includes(type)) ||
 					target.entry.parent !== parent ||
 					!wrapper?.allowedChildren.includes(childKind) ||
 					(i > 0 &&
@@ -1003,7 +1003,10 @@ function apply(
 				if (!/[\r\n]$/u.test(text)) text += eol;
 			}
 			text += `:::${eol}`;
-			if (replacementText(text, eol) === null) return refuse("not-allowed", ordered[0].target);
+			if (replacementText(text, eol) === null) {
+				refuseNesting(parse({ path: state.file.path, source: `# _\n${text}` }), ordered[0].target);
+				return refuse("not-allowed", ordered[0].target);
+			}
 			const edit = {
 				start: ordered[0].entry.node.span.start,
 				end: (ordered.at(-1) as ResolvedTarget).entry.node.span.end,

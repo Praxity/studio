@@ -329,6 +329,18 @@ describe("O4 wrapping, merging and replacement", () => {
 			expect.objectContaining({ kind: "deleted", nodeId: id(f.target("body", 1)) }),
 		);
 	});
+	it("wraps a plain table in a note but refuses what a note would lose", () => {
+		const table = "| A | B |\n| - | - |\n| 1 | 2 |\n";
+		const f = fixture(`# Page\n${table}`);
+		const result = applied(f.run("wrapIn", [f.target("table")], { type: "note" }));
+		expect(verify(f, result)).toBe(`# Page\n::: note\n${table}:::\n`);
+		const d = fixture("# Page\n::: float\n![A](a.png)\n::: checklist\n- [ ] Task\n:::\n:::\n");
+		expect(d.run("wrapIn", [d.target("float")], { type: "note" })).toMatchObject({
+			ok: false,
+			code: "not-allowed",
+			reason: { diagnostic: "disallowed-child", args: { type: "note", child: "checklist" } },
+		});
+	});
 	it("merge refuses literals and paragraphs across a divider", () => {
 		const f = fixture("# Page\n```\ncode\n```\n\nOther\n");
 		expect(f.run("mergeBlocks", [f.target("body"), f.target("body", 1)])).toMatchObject({

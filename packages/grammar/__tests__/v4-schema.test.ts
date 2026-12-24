@@ -147,6 +147,15 @@ describe("G4 schema public interface", () => {
 		expect(errors(`::: free-response Q\n::: note\n${choice}:::\n:::\n`)).toEqual([
 			[3, "disallowed-child", "free-response", "note"],
 		]);
+		expect(
+			errors(`::: free-response Q\n::: text\n::: text\n${choice}:::\n:::\n:::\n`),
+		).toHaveLength(1);
+	});
+	it("reports only the missing closing line when a note is not closed", () => {
+		const unclosed = parse(
+			"# P\n::: note\nText\n\n::: checklist\n- [ ] T\n:::\n\n::: audio /assets/a.mp3\n:::\n",
+		);
+		expect(unclosed.diagnostics.map((d) => [d.code, d.line])).toEqual([["unclosed-block", 2]]);
 	});
 	it("refuses a spaced part colon in a block that would not publish the line", () => {
 		const tree = parse("# P\n::: video /assets/a.mp4\ncaption \u202f: Attention!\n:::");

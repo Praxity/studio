@@ -201,10 +201,12 @@ A divider can turn into a page only at page level and with a nonempty one-line
 title. The divider's ID becomes the new page ID. Following blocks keep their
 bytes and IDs under the new page; existing page titles remain unchanged.
 
-No operation can put content where Studio wouldn't publish it. For example,
-wrapping a checklist in a note, or turning an accordion that holds a question into
-text, returns `not-allowed`. The refusal's `reason` holds the diagnostic code and
-arguments of the [nesting error](blocks.md#blocks-inside-other-blocks).
+An operation that would put a block inside one that can't publish it returns
+`not-allowed`. Examples are wrapping a checklist in a note, or turning an accordion
+that holds a question into text. The refusal's `reason` holds the diagnostic code
+and arguments of the [nesting error](blocks.md#blocks-inside-other-blocks). Other
+mistakes, such as inserting a second table in a `table` block, are applied, and
+Studio then reports an error in the lesson.
 
 `mergeBlocks` joins adjacent plain paragraphs in document order. Code, math,
 quotes, lists, dividers and containers cannot join this way. The earlier ID is

@@ -20,8 +20,8 @@ A child definition is permitted only where its parent lists it in `allowedChildr
 
 ## Blocks inside other blocks
 
-Studio refuses content that a block can't publish, with an error at its line, so
-nothing you write disappears from the course.
+Studio refuses blocks and text that a block can't publish, with an error at the
+line.
 
 - Items of accordion, tabs, sequence, cards, comparison and columns can hold any
   block. So can the back of a card and a float on the page.

@@ -2820,6 +2820,11 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 	border-radius: 0;
 }
 
+:is(.praxity-note-body, .praxity-text, .praxity-quote, .praxity-assessment-description) img {
+	max-width: 100%;
+	height: auto;
+}
+
 .praxity-hero-cover {
 	position: relative;
 	width: 100vw;

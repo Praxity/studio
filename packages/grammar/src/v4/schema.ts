@@ -483,7 +483,8 @@ function constraints(
 			});
 	}
 	const reportsOwnChildren = node.type !== "group" && parent?.type !== "free-response";
-	for (const child of refusedChildren(definition, node)) {
+	const unclosed = node.kind === "block" && !node.closer;
+	for (const child of unclosed ? [] : refusedChildren(definition, node)) {
 		if (reportsOwnChildren || !definition.allowedChildren.includes(child.kind))
 			issues.push(
 				node.kind === "item" && parent?.type === "self-check" && child.raw.startsWith("model:")
