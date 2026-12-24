@@ -502,6 +502,8 @@ has a finite score. Courses without a pass mark keep their existing completion b
 - A graded `all` group reports the average of answered graded questions and unanswered
   required graded questions. Unanswered required questions count as zero; unanswered
   optional questions are excluded. Groups with every question required keep the same score.
+  A required question with no answer that a rule still hides once the learner has submitted
+  is excluded too, and stays excluded if it appears after the group has a result.
 - The tracker and manifest use the same pass mark, rounded to two decimal places in
   percent, so the SCO and an LMS agree at the boundary.
 - Standalone HTML shows the result to the learner: it has no LMS to report to.

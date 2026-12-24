@@ -216,6 +216,40 @@ it("a new rating after self-check resume runs its compound write and authored ju
 	expect(domRuntime?.getJumpTarget()).toBe("destination");
 });
 
+it("doesn't call a block hidden while an answer waits for the rules", () => {
+	const session = resumedRating(true);
+	const hidden = () => window.__praxityLogicEngine?.isHidden?.("reveal");
+	expect(hidden()).toBe(true);
+	const rating = document.querySelector<HTMLElement>('[data-block-id="rating"]');
+	assert(rating);
+	session.interact();
+	expect(hidden()).toBe(false);
+	session.flush();
+	expect(hidden()).toBe(true);
+	rating.dataset.ratingValue = "2";
+	session.interact();
+	session.flush();
+	expect(hidden()).toBe(false);
+});
+
+it("doesn't call a block hidden until the self-check that shows it is ready", () => {
+	const { engine, update } = fixture(view({ ready: false, completed: false }));
+	engine.registerLogicBlock({
+		blockId: "show",
+		conditions: {
+			operator: "and",
+			rules: [{ source: "block:Practice", field: "isCompleted", comparison: "is", value: true }],
+		},
+		actions: [{ type: "show", target: "reveal" }],
+	});
+	expect(engine.isHidden("reveal")).toBe(false);
+	engine.evaluate();
+	expect(engine.isHidden("reveal")).toBe(false);
+	update(view({ completed: false }));
+	engine.evaluate();
+	expect(engine.isHidden("reveal")).toBe(true);
+});
+
 it.each(["provider", "pagehide"] as const)(
 	"%s revokes old interaction frames before successor writes or validation cleanup",
 	(lifecycle) => {

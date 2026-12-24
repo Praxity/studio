@@ -226,7 +226,12 @@ it("admits raw page APIs including override HTML and hidden nested fragments", (
 			highlightStylesheetFilename: "highlight.css",
 			islandAssets: {
 				loaderFilename: "loader.js",
-				islandFilenames: { accordion: "accordion.js", highlight: "highlight.js", nav: "nav.js" },
+				islandFilenames: {
+					accordion: "accordion.js",
+					highlight: "highlight.js",
+					logic: "logic.js",
+					nav: "nav.js",
+				},
 			},
 		}),
 	).toContain("PREBUILT");
@@ -245,6 +250,7 @@ it.each(["en", "fr-CA"])("admits source and compiled context APIs in %s", async 
 						islandFilenames: {
 							accordion: "accordion.js",
 							highlight: "highlight.js",
+							logic: "logic.js",
 							nav: "nav.js",
 						},
 					},
