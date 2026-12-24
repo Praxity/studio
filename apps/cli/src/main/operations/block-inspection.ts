@@ -7,6 +7,7 @@ import type {
 import { lineColumn } from "@praxity/grammar/src/v4/lex/index.ts";
 import { getDefinition, TURN_INTO, WRAP_IN } from "@praxity/grammar/src/v4/schema.ts";
 import { definitionOf } from "@praxity/grammar/src/v4/tree/index.ts";
+import { setTextFields } from "@praxity/operations";
 import { draftRange, locateTree } from "@praxity/operations/src/ranges.ts";
 import { buildSlugMap } from "@praxity/shared-blocks/viewer/page-slug";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
@@ -162,15 +163,7 @@ export async function readCourseInventory(root: string, includeOperations = fals
 								},
 							})),
 						];
-						for (const field of [
-							"subject",
-							"value",
-							"text",
-							"answer",
-							"alt",
-							"source",
-							"speaker",
-						] as const) {
+						for (const field of setTextFields) {
 							const value = entry.node[field];
 							if (value && typeof value.value === "string")
 								probes.push({ operation: "setText", args: { field, text: value.raw } });

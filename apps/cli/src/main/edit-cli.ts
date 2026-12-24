@@ -350,8 +350,9 @@ export async function runEditCli(args: string[]): Promise<CliExecution> {
 			| Awaited<ReturnType<OperationService["apply"]>>;
 		const summary = messages[language].applied.replace("{operation}", args[2]);
 		if (field) {
-			if (!expected || Object.keys(values).some((key) => !["field", "text"].includes(key)))
-				throw new EditRefusal("invalid-args", { key: "renderedUsage", params: {} });
+			if (!expected) throw new EditRefusal("invalid-args", { key: "renderedUsage", params: {} });
+			if (Object.keys(values).some((key) => !["field", "text"].includes(key)))
+				throw new EditRefusal("invalid-args", await argumentsMessage("setText"));
 			const request = {
 				transactionId: randomUUID(),
 				operation: "setText",
@@ -427,6 +428,8 @@ async function argumentsMessage(operation: string): Promise<RefusalMessage | und
 	const { operationRegistry, setTextFields } = await import("@praxity/operations");
 	if (!Object.hasOwn(operationRegistry, operation))
 		return { key: "unknownOperation", params: { operation } };
+	if (["insertBlock", "insertPage", "pasteBlocks", "mergeBlocks"].includes(operation))
+		return { key: "needsLessonFile", params: { operation } };
 	if (operation === "setText")
 		return { key: "setTextArguments", params: { fields: setTextFields.join(", ") } };
 	const names = operationRegistry[operation].join(", ");

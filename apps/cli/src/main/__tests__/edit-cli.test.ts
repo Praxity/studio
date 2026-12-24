@@ -788,13 +788,18 @@ it.each([
 	],
 	[
 		["setText", "--find", "Exit", "--arg", "field=content", "--arg", "text=Leave"],
-		"setText needs two arguments: --arg field=<field> --arg text=<new text>. The field is one of subject, value, text, answer, alt, source, speaker. Most fields hold one line.",
-		"setText exige deux arguments : --arg field=<champ> --arg text=<nouveau texte>. Le champ est l'un des suivants : subject, value, text, answer, alt, source, speaker. La plupart des champs tiennent sur une ligne.",
+		"setText needs two arguments: --arg field=<field> --arg text=<new text>. The field is one of subject, value, text, answer, alt, source, speaker. Most fields hold one line. Text that is only a number, true, false or null needs JSON quotes, as in --arg text='\"2026\"'.",
+		"setText exige deux arguments : --arg field=<champ> --arg text=<nouveau texte>. Le champ est l'un des suivants : subject, value, text, answer, alt, source, speaker. La plupart des champs tiennent sur une ligne. Un texte composé seulement d'un nombre, de true, de false ou de null doit être entre guillemets JSON, comme dans --arg text='\"2026\"'.",
 	],
 	[
 		["setProperty", "--find", "Exit", "--arg", "tone=warning"],
-		"Check the argument names and values. setProperty takes these arguments: name, value. Give each one as --arg <argument>=<value>.",
-		"Vérifiez les noms et les valeurs des arguments. setProperty accepte ces arguments : name, value. Indiquez chacun avec --arg <argument>=<valeur>.",
+		"Check the argument names and values. setProperty takes these arguments: name, value. Give each one as --arg <argument>=<value>. Text that is only a number, true, false or null needs JSON quotes, as in --arg text='\"2026\"'.",
+		"Vérifiez les noms et les valeurs des arguments. setProperty accepte ces arguments : name, value. Indiquez chacun avec --arg <argument>=<valeur>. Un texte composé seulement d'un nombre, de true, de false ou de null doit être entre guillemets JSON, comme dans --arg text='\"2026\"'.",
+	],
+	[
+		["insertBlock", "--find", "Exit", "--arg", "type=note"],
+		"praxity edit changes one existing block, so it can't run insertBlock. Make this change in the lesson file, then run praxity identity init.",
+		"praxity edit modifie un seul bloc existant et ne peut donc pas exécuter insertBlock. Faites cette modification dans le fichier de la leçon, puis exécutez praxity identity init.",
 	],
 ])("says how to correct the arguments of %j", async (args, en, fr) => {
 	const root = await fixture();

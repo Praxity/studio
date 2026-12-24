@@ -162,18 +162,25 @@ for (const [operation, argumentsAllowed] of Object.entries(operationRegistry)) {
 				code: expect.stringMatching(/^(invalid-args|not-allowed)$/),
 			});
 			if (output.ok) throw new Error("Hostile name was acknowledged");
-			expect([
-				fr.edit[output.code as keyof typeof fr.edit],
-				...(output.code === "invalid-args"
-					? [
-							operation === "setText"
-								? fr.edit.setTextArguments.replace("{fields}", setTextFields.join(", "))
-								: fr.edit.operationArguments
-										.replace("{operation}", operation)
-										.replace("{arguments}", argumentsAllowed.join(", ")),
-						]
-					: []),
-			]).toContain(output.message);
+			const specific = ["insertBlock", "insertPage", "pasteBlocks", "mergeBlocks"].includes(
+				operation,
+			)
+				? fr.edit.needsLessonFile
+				: operation === "setText"
+					? fr.edit.setTextArguments
+					: argumentsAllowed.length
+						? fr.edit.operationArguments
+						: fr.edit["invalid-args"];
+			expect(output.message).toBe(
+				output.code === "invalid-args" &&
+					entry.label !== "key=__proto__" &&
+					entry.label !== "key=constructor"
+					? specific
+							.replace("{operation}", operation)
+							.replace("{fields}", setTextFields.join(", "))
+							.replace("{arguments}", argumentsAllowed.join(", "))
+					: fr.edit[output.code as keyof typeof fr.edit],
+			);
 			expect(cli.exitCode).toBe(editExitCodes[output.code as keyof typeof editExitCodes]);
 			expect(await bytes(root)).toEqual(before);
 		});
