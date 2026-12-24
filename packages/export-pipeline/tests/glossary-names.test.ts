@@ -17,59 +17,59 @@ const exportAssetsDir = fileURLToPath(
 	new URL("../../../apps/cli/resources/export-assets/", import.meta.url),
 );
 const CUE = "cue-word";
-const DEFINITION = /Protective|cue-word/;
-const practice = `# Practice [PPE]{}
+const DEFINITION = /Protective|Face shield|cue-word/;
+const practice = `# Practice [PPE]{} [mask]{Face shield}
 
 Text.
 
-::: choice Which [PPE]{}? {deckGate=attempt}
+::: choice Which [PPE]{} [mask]{Face shield}? {deckGate=attempt}
 (x) Option [PPE]{}
 ( ) None
 :::
 
-::: group Journal [PPE]{} {mode=all requireAll}
-::: free-response Why [PPE]{}? {download=both}
-Think of [PPE]{}.
+::: group Journal [PPE]{} [mask]{Face shield} {mode=all requireAll}
+::: free-response Why [PPE]{} [mask]{Face shield}? {download=both}
+Think of [PPE]{} [mask]{Face shield}.
 :::
-::: free-response When [PPE]{}? {download=both}
+::: free-response When [PPE]{} [mask]{Face shield}? {download=both}
 :::
 :::
 
-# Second [PPE]{}
+# Second [PPE]{} [mask]{Face shield}
 
-::: rating Rate [PPE]{}
+::: rating Rate [PPE]{} [mask]{Face shield}
 1. Low
 2. High
 :::
 
 ::: table {chart=bar}
-title: Chart [PPE]{}
+title: Chart [PPE]{} [mask]{Face shield}
 | Month | Use |
 | --- | --- |
 | May | 3 |
 | June | 4 |
 :::
 
-::: group Pick [PPE]{} {mode=oneOf}
-::: choice First [PPE]{}?
+::: group Pick [PPE]{} [mask]{Face shield} {mode=oneOf}
+::: choice First [PPE]{} [mask]{Face shield}?
 (x) Yes
 ( ) No
 :::
-::: choice Other [PPE]{}?
+::: choice Other [PPE]{} [mask]{Face shield}?
 (x) Yes
 ( ) No
 :::
 :::
 
 ::: sequence
-:: Step [PPE]{}
+:: Step [PPE]{} [mask]{Face shield}
 Text.
 :: Last
 Text.
 :::
 
 ::: audio /assets/a.mp3
-title: Audio [PPE]{}
+title: Audio [PPE]{} [mask]{Face shield}
 :::
 
 ::: embed https://example.com/embed
@@ -97,11 +97,12 @@ afterEach(async () => {
 async function courseInput(moduleDeck: boolean, preparePdf = false) {
 	await writeFile(
 		path.join(root, "course.yaml"),
-		`title: Course\nmoduleDeck: ${moduleDeck}\nlessons: [practice.prax, rules.prax]\n`,
+		`title: Course\nmoduleDeck: ${moduleDeck}\nlessons: [practice.prax, typed.prax, rules.prax]\n`,
 	);
 	await mkdir(path.join(root, "assets"), { recursive: true });
 	await writeFile(path.join(root, "assets/a.mp3"), "Synthetic audio");
 	await writeFile(path.join(root, "practice.prax"), practice);
+	await writeFile(path.join(root, "typed.prax"), practice.replaceAll("[PPE]{} [mask]", "[mask]"));
 	await writeFile(path.join(root, "rules.prax"), "# Rules\n\nWear [PPE]{Protective gear}.\n");
 	await persistFixtureIdentity(root);
 	return buildCourseExportInput({
@@ -113,6 +114,9 @@ async function courseInput(moduleDeck: boolean, preparePdf = false) {
 		...(preparePdf ? { preparePdf, loadAssets: false } : {}),
 	});
 }
+
+const withoutNarration = (key: string, value: unknown) =>
+	key === "script" || key === "itemTitle" ? undefined : value;
 
 function leaks(document: Document): string[] {
 	const page = document.documentElement.cloneNode(true) as HTMLElement;
@@ -126,7 +130,9 @@ function leaks(document: Document): string[] {
 			element.removeAttribute(name);
 	const { strings: _strings, blocks: _blocks, ...names } = config;
 	return (
-		(page.outerHTML + JSON.stringify(names)).match(/.{0,120}(Protective|cue-word).{0,20}/g) ?? []
+		(page.outerHTML + JSON.stringify(names, withoutNarration)).match(
+			/.{0,120}(Protective|Face shield|cue-word).{0,20}/g,
+		) ?? []
 	);
 }
 
@@ -204,14 +210,14 @@ it("names no definition in what the page scripts say, send and save", async () =
 
 	document.getElementById("deck-next")?.click();
 	expect(document.querySelector(".deck-gate-notice")?.textContent).toBe(
-		"Go to required activity: Which PPE?",
+		"Go to required activity: Which PPE mask?",
 	);
 
 	for (const submit of document.querySelectorAll<HTMLElement>(".praxity-ag-submit-btn"))
 		submit.click();
 	expect(
 		[...document.querySelectorAll(".praxity-ag-radio-row")].map((row) => row.textContent),
-	).toEqual(["First PPE?", "Other PPE?"]);
+	).toEqual(["First PPE mask?", "Other PPE mask?"]);
 
 	const saved: Blob[] = [];
 	const files: string[] = [];
@@ -232,12 +238,12 @@ it("names no definition in what the page scripts say, send and save", async () =
 		"[data-assessment-group-download] button",
 	))
 		button.click();
-	await vi.waitFor(() => expect(files).toEqual(["journal-ppe.txt", "journal-ppe.docx"]));
-	expect(await saved[0].text()).toContain("Why PPE?\n\nAnswer\n\nWhen PPE?");
+	await vi.waitFor(() => expect(files).toEqual(["journal-ppe-mask.txt", "journal-ppe-mask.docx"]));
+	expect(await saved[0].text()).toContain("Why PPE mask?\n\nAnswer\n\nWhen PPE mask?");
 	const word = new AdmZip(Buffer.from(await saved[1].arrayBuffer())).readAsText(
 		"word/document.xml",
 	);
-	expect(word).toContain("Why PPE?");
+	expect(word).toContain("Why PPE mask?");
 	expect(word).not.toMatch(DEFINITION);
 
 	const sent: unknown[] = [];
@@ -248,7 +254,7 @@ it("names no definition in what the page scripts say, send and save", async () =
 		.querySelector<HTMLInputElement>('[data-block-type="rating"] input[type="radio"]')
 		?.click();
 	document.dispatchEvent(new window.Event("pointerdown"));
-	expect(sent).toEqual([expect.objectContaining({ questionText: "Rate PPE (1–2)" })]);
+	expect(sent).toEqual([expect.objectContaining({ questionText: "Rate PPE mask (1–2)" })]);
 	expect(leaks(document)).toEqual([]);
 });
 
@@ -286,9 +292,11 @@ it("names no definition in PDF bookmarks, contents and chart descriptions", asyn
 		locale,
 		lessons: preparedLessons ?? [],
 	});
-	const printed = /#context\[(?:#footnote\[Protective gear\]| \(Protective gear\))\]/g;
+	const printed =
+		/#context\[(?:#footnote\[(?:Protective gear|Face shield)\]| \((?:Protective gear|Face shield)\))\]/g;
 	expect(typstSource.match(printed)?.length).toBeGreaterThan(5);
-	expect(typstSource.replace(printed, "")).not.toMatch(/Protective|\[PPE/);
-	expect(typstSource).toContain('alt: "bar chart: Chart PPE"');
+	expect(typstSource.replace(printed, "")).not.toMatch(/Protective|Face shield|\[PPE/);
+	expect(typstSource).toContain('alt: "bar chart: Chart PPE mask"');
+	expect(typstSource).toContain('alt: "bar chart: Chart mask"');
 	expect(typstSource).toContain("Menu PPE");
 });

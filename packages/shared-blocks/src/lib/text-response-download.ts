@@ -107,7 +107,7 @@ export function downloadAssessmentGroup(
 			question: [
 				nameText(
 					member.querySelector(".praxity-assessment-stem-content, .praxity-assessment-stem"),
-				).replace(/\s*required$/i, "") || fallback.replace("{index}", String(index + 1)),
+				) || fallback.replace("{index}", String(index + 1)),
 				...[
 					...(withoutDefinitions(member.querySelector(".praxity-assessment-stem-body"))
 						?.childNodes ?? []),

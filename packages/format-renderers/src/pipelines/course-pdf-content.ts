@@ -347,7 +347,7 @@ export function renderPdfContent(block: PraxityBlock, ctx: PdfContentContext): s
 				data.sortOrder as ChartBlockData["sortOrder"],
 				Number.isInteger(data.sortSeriesIndex) ? (data.sortSeriesIndex as number) : 0,
 			);
-			const name = plain(getInlineField(data, "title", false));
+			const name = plain(getInlineField(data, "title"));
 			const alt = described || `${plain(data.chartType) || "bar"} chart${name ? `: ${name}` : ""}`;
 			const svg = (markup: string) => {
 				let resolved = markup;
