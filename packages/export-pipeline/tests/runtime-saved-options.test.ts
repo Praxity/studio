@@ -61,7 +61,7 @@ it("saves and sends the option IDs that course.json lists when a learner answers
 		cleanup = attachIsland();
 	});
 	const { choiceFacts, config: prepared } = prepareHtmlCourse(config);
-	const [question, single] = runtimeCourse(config, "version", {
+	const [question, single] = runtimeCourse(config, {
 		pages: prepared.pages,
 		choiceFacts,
 	}).lessons[0].questions;

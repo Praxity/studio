@@ -688,7 +688,7 @@ describe("SCORM export end-to-end", () => {
 		expect(JSON.parse(exported.stdout)).toMatchObject({ ok: true, format: "runtime" });
 		const zip = new AdmZip(output);
 		expect(zip.readAsText("site/first-page.html")).toContain(
-			`{"format":"runtime","version":"${JSON.parse(zip.readAsText("course.json")).version}"}`,
+			`{"format":"runtime","version":"${JSON.parse(zip.readAsText("course.json")).version}","lessons":[`,
 		);
 		expect(zip.getEntry("site/course.json")).toBeNull();
 		const { course, snapshots } = await loadIdentityStore(projectDir);

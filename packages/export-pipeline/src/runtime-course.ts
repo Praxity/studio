@@ -107,7 +107,6 @@ function runtimeQuestion(
 
 export function runtimeCourse(
 	course: { id: string; title: string; sourceLocale: string },
-	version: string,
 	{ pages, choiceFacts }: RuntimeCourseContent,
 ) {
 	const lessons = new Map<string, RuntimeLesson>();
@@ -142,7 +141,6 @@ export function runtimeCourse(
 	return {
 		format: 1,
 		courseId: runtimeId(course.id, "course"),
-		version,
 		title: course.title,
 		lessons: [...lessons.values()],
 	};
