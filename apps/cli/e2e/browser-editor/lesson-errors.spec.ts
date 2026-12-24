@@ -78,7 +78,8 @@ for (const locale of ["en", "fr"] as const) {
 			await page.keyboard.press("Enter");
 			await expect(opening).toBeVisible();
 			await page.reload();
-			await expect(opening).toBeVisible();
+			await expect(page.getByRole("heading", { level: 1, name: /Opening$/ })).toBeVisible();
+			await expect(heading).toHaveCount(0);
 
 			await page.goto(ready);
 			await expect(heading).toBeVisible();
