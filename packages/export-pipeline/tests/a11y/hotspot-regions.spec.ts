@@ -187,10 +187,11 @@ for (const width of [160, 1280]) {
 		await expect(submit).toBeDisabled();
 		await expect(submit).toHaveAccessibleDescription("Enter a response before submitting");
 		await expect(rect).toBeFocused();
-		expect(
-			await submit.evaluate((button) => button.scrollWidth <= button.clientWidth),
-			"Submit keeps its whole label",
-		).toBe(true);
+		const label = await submit.locator(".mantine-Button-label").evaluate((element) => ({
+			text: element.scrollWidth,
+			room: element.clientWidth,
+		}));
+		expect(label.text, "Submit keeps its whole label").toBeLessThanOrEqual(label.room);
 		const [button, text] = await Promise.all([submit.boundingBox(), hint.boundingBox()]);
 		if (!button || !text) throw new Error("Missing Submit or its hint");
 		expect(text.x >= button.x + button.width || text.y >= button.y + button.height).toBe(true);
