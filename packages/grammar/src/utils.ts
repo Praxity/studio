@@ -19,7 +19,12 @@ const URL_SCHEME = /^([a-z][a-z\d+.-]*):/i;
 const RASTER_IMAGE_DATA_URL = /^data:image\/(?!svg\+xml)/i;
 const SVG_IMAGE_DATA_URL = /^data:image\/svg\+xml/i;
 
-export type UrlRefusal = "svg-data-url" | "unsafe-media-url" | "unsafe-link-url";
+export type UrlRefusal =
+	| "svg-data-url"
+	| "unsafe-media-url"
+	| "unsafe-link-url"
+	| "root-relative-address"
+	| "link-address-space";
 
 export function isSafeUrl(url: string): boolean {
 	return linkUrlRefusal(url) === undefined;
@@ -48,6 +53,10 @@ function urlRefusal(url: string, media: boolean): UrlRefusal | undefined {
 		if (SVG_IMAGE_DATA_URL.test(normalized)) return "svg-data-url";
 	} else if (scheme !== "data" && SAFE_URL_SCHEMES.has(scheme)) return undefined;
 	return media ? "unsafe-media-url" : "unsafe-link-url";
+}
+
+export function isRootRelativeAddress(url: string): boolean {
+	return url.startsWith("/") && !url.startsWith("/assets/");
 }
 
 export function isSafeCaptionTrackUrl(value: unknown): value is string {

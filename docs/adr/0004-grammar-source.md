@@ -196,6 +196,7 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 - `isSafeUrl`: Whether a URL from course source may go into an href: relative URLs, fragments, and http, https, mailto and tel. Every other scheme is refused, including `data:`, so an unknown or disguised scheme never reaches the page.
 - `isSafeMediaUrl`: Media src attributes accept the same URLs plus raster image `data:` URLs.
 - `urlRefusal`: Read schemes as the URL Standard basic URL parser does (https://url.spec.whatwg.org/#concept-basic-url-parser): remove leading C0 controls and spaces, remove ASCII tabs/newlines throughout, then recognize an ASCII scheme ending in a colon. This makes disguised javascript schemes refuse as the browser would interpret them. Use linear passes; a backtracking edge-trim regex took quadratic time on long whitespace runs.
+- `isRootRelativeAddress`: An LMS serves a course from a subfolder, so an address that starts with `/` leaves the course. `readLesson` reports it as `root-relative-address` so that `inspect`, `identity init` and export give the same answer. `/assets/` is the exception, because rendering makes it relative. A button, bookmark, image, video or audio may start with `//`, because rendering rewrites it to `https://`.
 - `isSafeCaptionTrackUrl`: A caption attachment is a safe VTT path or an HTTPS VTT URL.
 - `isSafeEmbedUrl`: Safe iframe embed URLs must be HTTPS and third-party (not Praxity origin).
 
@@ -224,6 +225,7 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 
 ### `packages/grammar/src/v4/schema.ts`
 
+- `inlineAddressErrors`: A space in a link address is reported in every text, including text that shows links literally, because identity can't record any text that holds an unfinished link. An address that starts with `/` is reported only where the link works.
 - `toggle.default`: Parameter defaults often live in renderers. Do not invent false for omitted settings.
 - `entranceIcons`: These legacy vocabularies have types but no runtime export. Exhaustive keys keep them tied to their owners.
 - `toneIcons`: NoteTone has no runtime constant. This exhaustive record is checked against its owning type.
