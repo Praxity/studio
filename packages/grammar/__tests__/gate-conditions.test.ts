@@ -14,7 +14,6 @@ const refusals = (
 		"runtime",
 		published,
 	).map(({ code, file, line, message }) => ({ code, file, line, message }));
-const free = (settings: string) => `::: free-response Why? {name=why ${settings}}\n:::\n`;
 
 it("refuses a gate that reads a name no published block has", () => {
 	const source = `# One\n${question}${rule("block:quizz.isCompleted isNot true")}`;
@@ -71,45 +70,6 @@ it("accepts gates that work, other actions, hidden pages and part of a course", 
 	expect(refusals([`# One\n${rule(missing)}`], { published: [] })).toEqual([]);
 });
 
-it.each(["download=docx", "download=txt", "download=both scored", "download=docx private scored"])(
-	"refuses to read or require a free-response with %s, which has no Submit button",
-	(settings) => {
-		const source = `# One\n${free(settings)}${rule("why.isCompleted isNot true")}${rule("why.isAttempted is true", "require @why")}`;
-		expect(refusals([source], { published: [] })).toMatchObject([
-			{ code: "unknown-block-field", line: 5 },
-			{ code: "unknown-block-field", line: 9 },
-			{ code: "require-not-completable", line: 10 },
-		]);
-	},
-);
-
-it("says in both languages why a download question can't be read or required", () => {
-	const box = `::: accordion {name=box}\n:: One\n${free("download=docx")}:::\n`;
-	const source = `---\nvariables:\n  ready: true\n---\n# One\n${box}${rule("why.isCompleted isNot true")}${rule("ready is true", "require @box")}`;
-	expect(refusals([source]).map(({ message }) => message)).toEqual([
-		'The condition on line 12 reads "isCompleted" from @why, but a free-response with “download” has no Submit button, so a condition can’t read it. Remove “download”, or read another question.',
-		"Learners can’t complete @box (accordion, 01.prax:6), because a free-response with “download” has no Submit button. Remove “download”, or don’t require this block.",
-	]);
-	expect(refusals([source], { locale: "fr" }).map(({ message }) => message)).toEqual([
-		"La condition de la ligne 12 lit «\u00a0isCompleted\u00a0» dans @why, mais une question free-response avec «\u00a0download\u00a0» n’a pas de bouton Soumettre. Une condition ne peut donc pas la lire. Retirez «\u00a0download\u00a0», ou lisez une autre question.",
-		"Les apprenants ne peuvent pas terminer @box (accordion, 01.prax:6), car une question free-response avec «\u00a0download\u00a0» n’a pas de bouton Soumettre. Retirez «\u00a0download\u00a0», ou n’exigez pas ce bloc.",
-	]);
-});
-
-it("accepts download questions that learners can complete", () => {
-	const both = `${rule("why.isCompleted isNot true")}${rule("why.isAttempted is true", "require @why")}`;
-	for (const body of [
-		free(""),
-		free("download=docx private"),
-		`::: group Check\n${free("download=docx")}:::\n`,
-	])
-		expect(refusals([`# One\n${body}${both}`])).toEqual([]);
-	const box = `::: accordion {name=box}\n:: One\n${free("download=docx")}${question}:::\n`;
-	expect(refusals([`# One\n${box}${rule("quiz.isAttempted is true", "require @box")}`])).toEqual(
-		[],
-	);
-});
-
 const selfCheckNamedQuiz =
 	"::: self-check Explain why. {name=quiz}\nmodel: It is safer.\n:: Reason\nmissed: Give the reason.\n:::\n";
 const gateOnQuiz = `# Gate\n${rule("quiz.isCompleted isNot true")}`;
@@ -145,13 +105,4 @@ it("leaves a gate with a second condition to the warning", () => {
 	expect(refusals([`# One\n${question}${gate.replace("and:", "or:")}`])).toMatchObject([
 		{ code: "unknown-logic-name", line: 8 },
 	]);
-});
-
-it.each(["accordion", "tabs"])("refuses a download question in a group inside %s", (type) => {
-	const inside = (settings: string) =>
-		`# One\n::: ${type}\n:: One\n::: group Check\n${free(settings)}:::\n:::\n${rule("why.isCompleted isNot true")}`;
-	expect(refusals([inside("download=docx")])).toMatchObject([
-		{ code: "unknown-block-field", line: 10 },
-	]);
-	expect(refusals([inside("download=docx private")])).toEqual([]);
 });

@@ -2064,14 +2064,6 @@ const completableTypes: readonly string[] = [
 	"signature",
 	"self-check",
 ];
-function hasNoSubmit(node: TreeNode): boolean {
-	const isOn = (name: string) => [true, "true"].includes(settingValue(node, name) ?? false);
-	return (
-		node.type === "free-response" &&
-		settingValue(node, "download") !== undefined &&
-		(isOn("scored") || !isOn("private"))
-	);
-}
 function oneConditionHoldsNext(rule: TreeNode): boolean {
 	return (
 		!rule.children.some((part) => part.name === "and") &&
@@ -2088,14 +2080,14 @@ function conditionFields({ type = "" }: TreeNode): readonly string[] {
 	if (type === "rating" || type === "checklist" || type === "signature") return BLOCK_FIELDS[type];
 	return ASSESSMENT_TYPES.some((name) => name === type) ? BLOCK_FIELDS.assessment : [];
 }
-function canHoldNextForGood(target: TreeNode, downloadOnly: ReadonlySet<TreeNode>): boolean {
+function canHoldNextForGood(target: TreeNode): boolean {
 	return (
 		["block", "heading", "divider", "image"].includes(target.kind) &&
 		target.type !== "cards" &&
 		!descendants(target).some(
 			(node) =>
 				(node.kind === "back" && node.children.length > 0) ||
-				(completableTypes.includes(node.type ?? "") && !downloadOnly.has(node)),
+				completableTypes.includes(node.type ?? ""),
 		)
 	);
 }
@@ -2117,8 +2109,6 @@ export function validateCourse(
 	const namePages = new Map<string, Map<TreeNode, CourseLesson>>();
 	const isHidden = (page: TreeNode) => [true, "true"].includes(settingValue(page, "hide") ?? false);
 	const practiceAncestors = new Map<CourseLesson, ReadonlySet<TreeNode>>();
-	const downloadOnly = new Set<TreeNode>();
-	const groupsInsideBlocks = new Set<TreeNode>();
 	const publishedNames = new Set<string>();
 	const inline = new Map<CourseLesson, InlineNode[]>();
 	const metadata = new Map<CourseLesson, Record<string, unknown>>();
@@ -2158,13 +2148,6 @@ export function validateCourse(
 		);
 		const all = descendants(lesson.tree.root);
 		nodes.set(lesson, all);
-		for (const owner of all)
-			for (const node of owner.children) {
-				if (node.type === "group" && ["item", "back"].includes(owner.kind))
-					groupsInsideBlocks.add(node);
-				if (hasNoSubmit(node) && (owner.type !== "group" || groupsInsideBlocks.has(owner)))
-					downloadOnly.add(node);
-			}
 		for (const page of lesson.tree.root.children)
 			if (page.kind === "page") for (const node of descendants(page)) pageOf.set(node, page);
 		const practiceOwners = new Set<TreeNode>();
@@ -2258,6 +2241,11 @@ export function validateCourse(
 			(lesson) =>
 				lesson.path === path && lesson.tree.diagnostics.some((d) => d.severity === "error"),
 		);
+	const isGroupInsideBlock = (target: TreeNode) =>
+		target.type === "group" &&
+		[...nodes.values()].some((all) =>
+			all.some((owner) => ["item", "back"].includes(owner.kind) && owner.children.includes(target)),
+		);
 	const checkRequire = (name: string, rule: TreeNode, lesson: CourseLesson, start: number) => {
 		const targets = namedNodes.get(name);
 		const first = names.get(name);
@@ -2267,13 +2255,11 @@ export function validateCourse(
 			.filter((target) => pageOf.get(target) === page)
 			.sort((a, b) => a.span.start - b.span.start);
 		const groupInsideBlock =
-			!!page && !isHidden(page) && !!firstOnPage && groupsInsideBlocks.has(firstOnPage);
-		if (!groupInsideBlock && !targets.every((target) => canHoldNextForGood(target, downloadOnly)))
-			return;
+			!!page && !isHidden(page) && !!firstOnPage && isGroupInsideBlock(firstOnPage);
+		if (!groupInsideBlock && !targets.every(canHoldNextForGood)) return;
 		report(lesson, "require-not-completable", start, {
 			name,
 			groupInsideBlock,
-			downloadOnly: descendants(targets[0]).some((node) => downloadOnly.has(node)),
 			type: targets[0].type ?? targets[0].kind,
 			targetPath: first.path,
 			targetLine: first.line,
@@ -2292,11 +2278,10 @@ export function validateCourse(
 		if (!targets || (page && isHidden(page))) return;
 		const misspelled = (target: TreeNode) =>
 			target.kind === "block" && !getDefinition(target.type ?? "");
-		const fieldsOf = (target: TreeNode) =>
-			downloadOnly.has(target) ? [] : conditionFields(target);
-		if (targets.some((target) => misspelled(target) || fieldsOf(target).includes(field))) return;
+		if (targets.some((target) => misspelled(target) || conditionFields(target).includes(field)))
+			return;
 		const type = targets[0].type ?? targets[0].kind;
-		const fields = fieldsOf(targets[0]);
+		const fields = conditionFields(targets[0]);
 		report(lesson, "unknown-block-field", start, { name, field, type, fields }, span);
 	};
 	for (const { lesson, node } of mentions) {
