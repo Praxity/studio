@@ -77,6 +77,8 @@ Authored values, rendered HTML, answer keys and durable identities have differen
 - `ownInlineTrivia.sequence.retained`: Between material siblings the last existing gap remains a word separator.
 - `inlineParagraph`: Mark the generated paragraph while its source constructs are still available.
 - `InlineTreeRenderOptions.resolveTerm`: `lessonDisplayBlocks` supplies course definitions from `readCourseGlossary`; this renderer never builds a glossary. It asks for a definition only where the popover can open (`interactive: true`). Everywhere else a mention is only its term: a definition would make an option or label long, become part of its accessible name and could give the answer away.
+- `optionReport.identifierText`: LMS response identifiers keep the word break that a mention's braces used to make (`[SDS]{}s` gives `sds-s`), so a re-export doesn't list one answer under two identifiers.
+- `accessibleNameText`: Names read by screen readers leave out glossary definitions, for a mention and for a term defined in place. The question text sent to an LMS keeps them.
 - `InlineNode.mention`: `[term]{}` stays unresolved here, so answer signatures keep counting the braces they always counted.
 - `renderInlineTree`: Render parsed semantics without scanning source. Sanitize at the existing HTML sink.
 

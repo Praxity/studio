@@ -36,7 +36,11 @@ import { getImageFloatSide, imageFloatRegions } from "@praxity/shared-blocks/ima
 import { getInlineField, inlineMarkdown } from "@praxity/shared-blocks/inline-markdown";
 import { isJournal } from "@praxity/shared-blocks/journal";
 import { mathBlockHtml, processMathBlocks } from "@praxity/shared-blocks/math";
-import { htmlToPlainText, splitHeadingContent } from "@praxity/shared-blocks/sanitize";
+import {
+	accessibleNameText,
+	htmlToPlainText,
+	splitHeadingContent,
+} from "@praxity/shared-blocks/sanitize";
 import { renderSceneHeader } from "@praxity/shared-blocks/scene-header";
 import type {
 	AssessmentBlockData,
@@ -619,7 +623,7 @@ function renderVideo(
 	if (!source) return transcript;
 	const titleFallback = strings.videoLabel || DEFAULT_RENDER_STRINGS.videoLabel;
 	const title = renderInlineField(data, "title");
-	const frameTitle = htmlToPlainText(title) || titleFallback;
+	const frameTitle = accessibleNameText(title) || titleFallback;
 	const caption = data.captionEnabled === false ? "" : renderInlineField(data, "caption");
 	const autoplay = !reading && data.autoplay === true;
 	const startTime = getClipBound(data.startTime ?? data.start, true);
@@ -660,7 +664,7 @@ function renderAudio(
 	const data = block.data as Record<string, unknown>;
 	const src = sanitizeUrl(typeof data.src === "string" ? data.src : "");
 	const title = renderInlineField(data, "title");
-	const label = htmlToPlainText(title) || strings.audioLabel;
+	const label = accessibleNameText(title) || strings.audioLabel;
 	const caption = data.captionEnabled === false ? "" : renderInlineField(data, "caption");
 	const transcript = renderTranscript(
 		data.transcript,
@@ -1118,7 +1122,7 @@ function renderSequence(
 	const alignment =
 		data.alignment === "center" || data.alignment === "right" ? data.alignment : "left";
 	const authoredDistribution = data.distribution === "scaled" ? "scaled" : "uniform";
-	const plainLabels = items.map((item) => htmlToPlainText(renderInlineField(item, "label")));
+	const plainLabels = items.map((item) => accessibleNameText(renderInlineField(item, "label")));
 	const scaledPositions =
 		authoredDistribution === "scaled" && variant !== "plain"
 			? sequenceScaledPositions(plainLabels)
@@ -1209,7 +1213,7 @@ function renderResourceEntry(block: PraxityBlock, strings: RenderBlockHtmlString
 				: undefined;
 	const href = rawHref ? sanitizeHref(rawHref) : "";
 	const title = renderInlineField(data, "title");
-	const accessibleTitle = htmlToPlainText(title);
+	const accessibleTitle = accessibleNameText(title);
 	const description = sanitizeInline(data.description);
 	const fileLabel = href
 		? (getFileTypeLabel(href) ?? getFileTypeLabelFromMime(data.mimeType))
@@ -1353,7 +1357,7 @@ function extractAssessmentQuestion(
 		if (block.type === "text" || block.type === "heading") {
 			const value = block.data as Record<string, unknown>;
 			const candidate = sanitizeInline(value.content);
-			if (candidate) return htmlToPlainText(candidate);
+			if (candidate) return accessibleNameText(candidate);
 		}
 	}
 	return fallback;
@@ -2028,7 +2032,7 @@ function renderChart(block: PraxityBlock, reading = false): string {
 	const subtitle = renderInlineField(data, "subtitle");
 	const caption = renderInlineField(data, "caption");
 	const accessibleName =
-		chartText(data.altText) || `${type} chart${title ? `: ${htmlToPlainText(title)}` : ""}`;
+		chartText(data.altText) || `${type} chart${title ? `: ${accessibleNameText(title)}` : ""}`;
 	const tableCaption = title || caption || `${escapeHtml(type)} data`;
 	const header = `<tr><th scope="col">Label</th>${series
 		.map((entry) => `<th scope="col">${escapeHtml(entry.name)}</th>`)

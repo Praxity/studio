@@ -8,10 +8,9 @@ import {
 	choiceContentSignature,
 	choiceInteractionReport,
 } from "@praxity/shared-blocks/assessment-choice";
-import { optionLabelHtml } from "@praxity/shared-blocks/assessment-content";
+import { optionReport } from "@praxity/shared-blocks/assessment-content";
 import { categorizeItems } from "@praxity/shared-blocks/assessment-saved-state";
 import { preparePageFootnotes } from "@praxity/shared-blocks/page-footnotes";
-import { htmlToPlainText } from "@praxity/shared-blocks/sanitize";
 import type {
 	AssessmentBlockData,
 	ChoiceResponse,
@@ -234,9 +233,9 @@ it("prints the definition in page text and only the term in labels", async () =>
 	expect(plain.split("[PPE]{}")).toHaveLength(2);
 });
 
-const optionReport = (option: ChoiceResponse["options"][number]) => ({
+const reportOption = (option: ChoiceResponse["options"][number]) => ({
 	id: option.id,
-	label: htmlToPlainText(optionLabelHtml(option as unknown as Record<string, unknown>)),
+	...optionReport(option as unknown as Record<string, unknown>),
 });
 function assessments(blocks: PraxityBlock[]) {
 	return blocks
@@ -254,7 +253,7 @@ it("keeps what learners saved and what the LMS receives", async () => {
 	expect(choiceContentSignature(choice, false)).toBe("s96:Nl67_ZKR7BNtodmQ");
 	expect(
 		choiceInteractionReport(
-			choice.response.options.map(optionReport),
+			choice.response.options.map(reportOption),
 			new Set(["option-0", "option-1"]),
 			"en",
 		).responseText,
@@ -338,7 +337,7 @@ Text @source{Body note.}
 		);
 		expect(
 			choiceInteractionReport(
-				choice.response.options.map(optionReport),
+				choice.response.options.map(reportOption),
 				new Set([choice.response.options[0].id]),
 				"en",
 			).responseText,
@@ -431,6 +430,43 @@ it("resolves a mention beside an HTML tag, in page text and in an option", async
 	if (choice.response.type !== "choice") throw new Error("Expected a choice");
 	for (const [index, option] of choice.response.options.entries()) option.id = `option-${index}`;
 	expect(choiceContentSignature(choice, false)).toBe("s96:IOhYSOfrBySvwvJE");
+});
+
+it("keeps page names and LMS identifiers when text touches a mention", async () => {
+	await course({
+		"practice.prax":
+			"# Read the [PPE]{}s ([PPE]{})?\n\n::: choice Which one?\n(x) Read the [PPE]{}s first\n( ) \\*Star\\* [PPE]{}s\n:::\n",
+		"rules.prax": definingLesson,
+	});
+	const context = await createCourseContext(await input());
+	expect(context.normalizedCourse.content[0].title).toBe("Read the PPEs (PPE)?");
+	expect(context.documents[0].slug).toBe("read-the-ppes-ppe");
+	const [choice] = assessments(context.normalizedCourse.content.flatMap((page) => page.blocks));
+	if (choice.response.type !== "choice") throw new Error("Expected a choice");
+	const { choiceDefinition } = choiceInteractionReport(
+		choice.response.options.map(reportOption),
+		new Set(),
+		"en",
+	);
+	expect(choiceDefinition.choices).toEqual([
+		{ id: "read-the-ppe-s-first", description: { en: "Read the PPEs first" } },
+		{ id: "star-ppes", description: { en: "*Star* PPEs" } },
+	]);
+});
+
+it("keeps the definition out of the names that screen readers announce", async () => {
+	await course({
+		"practice.prax":
+			"# Practice\n\n::: free-response Why wear ([PPE]{})?\n:::\n\n::: sequence\n:: Step [PPE]{}\nText.\n:: Last\nText.\n:::\n\n::: audio https://example.com/a.mp3\ntitle: About [PPE]{}\n:::\n",
+		"rules.prax": definingLesson,
+	});
+	const { body } = await pageDocument(0);
+	const names = [...body.querySelectorAll("[aria-label]")]
+		.map((element) => element.getAttribute("aria-label") ?? "")
+		.filter((name) => name.includes("PPE"));
+	expect(names).toEqual(expect.arrayContaining(["Why wear (PPE)?", "About PPE"]));
+	expect(names.some((name) => name.includes("Step PPE"))).toBe(true);
+	expect(names.join()).not.toMatch(/Protective|\[PPE/);
 });
 
 it("shows special characters in match and order questions as written", async () => {
