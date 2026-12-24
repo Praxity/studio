@@ -39,7 +39,7 @@ when another indented line follows. Trailing blanks belong to the enclosing bloc
 Continuation lines are body children and internal blanks are part trivia. The
 combined value preserves the indentation and line endings for later interpretation.
 `buildLessonTree` remains the structural interface. G3 callers use
-`analyzeLessonTree(stream, {definition, suggestType?, glossaryDefinitions?})`.
+`analyzeLessonTree(stream, {definition, suggestType?, isSettingName?, glossaryDefinitions?})`.
 G4/G5 inject block declarations, including body kinds, parts, heading roles, item
 containers, setting enums/validators and spelling suggestions. The tree owns no
 block or setting vocabulary. Page, image, divider and item property declarations

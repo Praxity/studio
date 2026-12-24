@@ -230,6 +230,9 @@ for (const mode of ["export", "preview"] as const)
 			expect(JSON.parse(cli.stdout).error).toMatchObject({
 				code: "export_failed",
 				message: expect.stringContaining("practice-no-tracking"),
+				diagnostics: expect.arrayContaining([
+					expect.objectContaining({ code: "practice-no-tracking", file: "lesson.prax", line }),
+				]),
 			});
 			const preview = new CoursePreviewService({
 				getProjectDir: () => root,

@@ -42,8 +42,8 @@ it.each(["en", "fr"])(
 				name: "PracticeAdmissionError",
 				message:
 					locale === "fr"
-						? "La bibliothèque de surlignage refuse ce contenu. Vérifiez les passages, les cibles et les explications."
-						: "The highlight library refuses this content. Check the passages, targets and explanations.",
+						? "Studio ne peut pas utiliser le contenu de cette activité. Vérifiez les passages et les explications."
+						: "Studio can’t use the content of this activity. Check the passages and the explanations.",
 				code: "highlight-invalid",
 				blockId: "block",
 				referencePath: "pages[0].blocks[1].data",
@@ -86,8 +86,8 @@ it.each(["en", "fr"])(
 				code: "highlight-invalid",
 				message:
 					locale === "fr"
-						? "La bibliothèque de surlignage refuse ce contenu. Vérifiez les passages, les cibles et les explications."
-						: "The highlight library refuses this content. Check the passages, targets and explanations.",
+						? "Studio ne peut pas utiliser le contenu de cette activité. Vérifiez les passages et les explications."
+						: "Studio can’t use the content of this activity. Check the passages and the explanations.",
 				blockId: "hl",
 				referencePath: "data",
 				messageRef: { key: "grammar.v4.highlight-invalid" },

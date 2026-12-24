@@ -1,5 +1,4 @@
-import { choiceFactError } from "@praxity/content-model";
-import { practiceDiagnosticMessage } from "./practice-diagnostics.ts";
+import { lessonErrorMessage } from "./lesson-error-messages.ts";
 import type { ReadLessonResult } from "./read-lesson.ts";
 import { lineColumn } from "./v4/lex/index.ts";
 import { type CourseLesson, validateCourse } from "./v4/schema.ts";
@@ -43,12 +42,7 @@ export function practiceAdmissionDiagnostics(
 		return [
 			{
 				code: diagnostic.code,
-				message: practiceDiagnosticMessage(
-					diagnostic.code,
-					locale,
-					undefined,
-					diagnostic.message.args,
-				),
+				message: lessonErrorMessage(diagnostic.code, locale, diagnostic.message.args),
 				messageRef: diagnostic.message,
 				file: diagnostic.path,
 				line: diagnostic.line,
@@ -70,7 +64,7 @@ export function practiceAdmissionDiagnostics(
 			const code = "choice-invalid-attempts";
 			diagnostics.push({
 				code,
-				message: choiceFactError(error.blockId, "attempts", locale).message,
+				message: lessonErrorMessage(code, locale),
 				messageRef: {
 					key: `grammar.v4.${code}`,
 					args: { blockId: error.blockId, line, column: error.column },
@@ -91,7 +85,7 @@ export function practiceAdmissionDiagnostics(
 				const code = "highlight-native-pdf-unsupported";
 				diagnostics.push({
 					code,
-					message: practiceDiagnosticMessage(code, locale),
+					message: lessonErrorMessage(code, locale),
 					messageRef: { key: `grammar.v4.${code}`, args: { ...position, type: "highlight" } },
 					file: lesson.path,
 					...position,
@@ -123,15 +117,5 @@ export function assertCoursePracticeAdmission(
 	format: "runtime" | "native-pdf" = "runtime",
 ): void {
 	const diagnostics = practiceAdmissionDiagnostics(lessons, locale, format);
-	if (diagnostics.length) throw new CoursePracticeAdmissionError(diagnostics);
-}
-
-export function assertCourseRequirements(
-	lessons: readonly PracticeAdmissionLesson[],
-	locale = "en",
-): void {
-	const diagnostics = practiceAdmissionDiagnostics(lessons, locale).filter(
-		({ code }) => code === "require-not-completable",
-	);
 	if (diagnostics.length) throw new CoursePracticeAdmissionError(diagnostics);
 }

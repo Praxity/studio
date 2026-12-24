@@ -588,6 +588,7 @@ describe("planPageRuntime", () => {
 	it.each([
 		page([{ id: "logic", type: "logic", data: { conditions: {}, actions: [] } }]),
 		page([{ id: "text", type: "text", data: { content: "Hi", visible: "score > 0" } }]),
+		page([{ id: "text", type: "text", data: { content: "Hi", hide: true } }]),
 	])("loads page-scoped logic for $blocks.0.type blocks", (candidate) => {
 		expect(planPageRuntime(staticConfig, candidate, true)).toEqual({
 			mode: "islands",

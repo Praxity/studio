@@ -1056,7 +1056,7 @@ don't change.
 
 ## Validate authored lessons
 
-Run `praxity inspect <project-dir> --schema 1` to inspect parsed content and diagnostics. Run an HTML export to apply course, accessibility and asset checks before publishing. Inspect the affected pages in the result. Grammar errors identify the source line; resolve them before export. Inspection alone does not prove export readiness.
+Run `praxity inspect <project-dir> --schema 1` to check the lessons and read the parsed content. It exits with status 1 when a lesson has an error that stops export, and lists every such error with its lesson, line and block. Fix those errors, then read `warnings`. Some of them stop export too; [Errors and exit codes](#errors-and-exit-codes) lists which. Then run an HTML export and look at the affected pages in the result.
 
 Grammar 3 requires conversion before a grammar-4 host reads it. The converter is maintained separately from the authoring format. This reference describes grammar 4 only.
 
@@ -1152,7 +1152,8 @@ diagnostic code in the message. `--lang en|fr` selects the author advice languag
 independently of the course language.
 
 Practice-only refusals, including write-distractors tracking or gating, return
-`export_failed`. Their messages retain the admission diagnostic code and source location.
+`export_failed`. `diagnostics` gives the specific code, explanation and place of each error, in the
+same form as [`inspect`](#errors-and-exit-codes).
 
 `write-distractors` exports as optional, device-private practice. Native PDF creates a prompt-only workbook; `--include-answer-sheet` adds the author answers and labelled options. Course logic, required/gated containers, assessment groups and unsupported settings remain refused.
 
@@ -1188,7 +1189,8 @@ the design token resolver at render time. Authored low-contrast colours alone do
 not refuse export.
 
 A refusal returns `accessibility_blocked`, the issues and a fix hint in the selected
-English or French advice language. During the early alpha,
+English or French advice language. Each issue has a `rule` and a `message`, and the lesson
+`file` and `line` when Studio can locate it. During the early alpha,
 `--allow-critical-a11y-issues` permits an export after the checker runs. The success
 JSON then reports `"status": "overridden"`, the critical issue count, and every issue.
 The flag applies only to that invocation and cannot be enabled through project files.
@@ -1241,12 +1243,73 @@ Lesson titles, block settings and rules that need attention have `code`, `severi
 `message` and `hint`. For rules, `unknown-logic-name`
 means a rule names a block that isn't published or a jump finds no other page to open.
 `logic-block-other-page` means a condition reads a block on another page.
-A rule that requires a block learners can't complete makes `inspect` fail with the error `require-not-completable`. `--design` and `--blocks` still work.
 
 Schema `praxity-inspect/0` is experimental. Block `data` mirrors the parsed grammar
 ([block reference](reference/blocks.json)) and may change between Studio versions.
 A project that Studio has never saved has no durable page or block IDs, so those IDs
-change on every run; line numbers do not. Errors and exit codes match export.
+change on every run; line numbers do not.
+
+### Errors and exit codes
+
+`inspect` uses the same lesson check as `export`, in schema 0 and schema 1. When a lesson has an
+error that stops export, `inspect` exits with status 1 and prints the errors instead of the
+course. It checks every `.prax` file next to `course.yaml`, including lessons that `course.yaml`
+doesn't list, as export does.
+
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "project_invalid",
+    "message": "start.prax:6:1: unknown-setting: A \"note\" block has no \"nosuch\" setting. Check the spelling, or remove the setting.",
+    "diagnostics": [
+      {
+        "code": "unknown-setting",
+        "message": "A \"note\" block has no \"nosuch\" setting. Check the spelling, or remove the setting.",
+        "file": "start.prax",
+        "line": 6,
+        "column": 1,
+        "block": { "type": "note", "line": 6 }
+      }
+    ]
+  }
+}
+```
+
+`diagnostics` lists every error in lesson order. A refused `export` prints the same list.
+`message` explains the error in English, or in French with `--lang fr`; `code` is the same in
+both. `line` and `column` start at 1. `block` is the closest block that Studio could read
+around that line, or `null` when there is none. `error.code` is `project_invalid`, or a more
+specific code when a question or activity can't be published as written, such as
+`require-not-completable` for a rule that requires a block learners can't complete. An error
+that belongs to the course and not to a lesson, such as a pass mark in a course without a
+scored question, has no `diagnostics`.
+
+| Status | Meaning |
+|---|---|
+| 0 | No lesson error stops export. Read `warnings` |
+| 1 | A lesson or course setting has an error that stops export, or the course can't be read |
+| 2 | The command was written incorrectly |
+
+A course with no lessons exits with status 0 and has no warning, but it can't be exported.
+
+These warnings leave the exit status at 0, but export stops until you deal with them:
+
+- `lesson-missing`: a lesson in `course.yaml` isn't in the folder.
+- `required-asset-missing`: a caption, narration, avatar or logo file isn't in the `assets` folder
+  under the exact path that the course uses. `file` names the file that asks for it: the lesson,
+  `course.yaml` or `narration.yaml`.
+- `assets-unreadable`: something in the `assets` folder can't be read, such as a broken link.
+- `ENARRATIONUNLINKED`: a saved narration script has lost its block.
+- `empty-link` and `gif-flash-threshold`: accessibility problems. Only these can be overridden, with
+  `--allow-critical-a11y-issues`.
+
+`inspect` checks what HTML and SCORM exports check, and doesn't know which format you will export.
+PDF export refuses some blocks that `inspect` accepts, such as highlight activities. It also
+ignores the pass mark and required questions in `praxity.json`, so a course with a problem there
+can still export as PDF when `inspect` exits with status 1.
+`inspect --blocks`, `--text-fields`, `--reporting` and `--design` still read a course with lesson
+errors, so you can use them while you repair it.
 
 ### Typed inspection, schema 1
 

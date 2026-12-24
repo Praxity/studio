@@ -54,7 +54,7 @@ describe("grammar 4 reader", () => {
 			const read = readLesson(`---\ntitle: T\nlang: ${lang}\n---\n# First\nBody\n`);
 			expect(read.errors).toContainEqual(
 				expect.objectContaining({
-					message: "grammar.v4.invalid-language",
+					messageRef: expect.objectContaining({ key: "grammar.v4.invalid-language" }),
 					level: "error",
 					line: 3,
 				}),
@@ -188,7 +188,7 @@ describe("grammar 4 reader", () => {
 			expect(lesson.pages[0].blocks.length).toBeGreaterThan(0);
 		},
 	);
-	it("returns today's error fields and the neutral message for an invalid draft", () => {
+	it("returns the error fields for an invalid draft", () => {
 		const lesson = readLesson("# P\n::: choice Q\n(x) One\n(x) Two\n:::\n");
 		expect(lesson.hasErrors).toBe(true);
 		expect(lesson.errors).toContainEqual(
@@ -198,7 +198,6 @@ describe("grammar 4 reader", () => {
 				blockId: lesson.pages[0].blocks[1].id,
 				blockType: "assessment",
 				category: "grammar",
-				message: "grammar.v4.response-invariant",
 				messageRef: expect.objectContaining({ key: "grammar.v4.response-invariant" }),
 			}),
 		);
@@ -338,7 +337,7 @@ describe("grammar 4 reader", () => {
 		expect(lesson.hasErrors).toBe(true);
 		expect(lesson.errors).toContainEqual(
 			expect.objectContaining({
-				message: "grammar.v4.invalid-course-metadata",
+				messageRef: expect.objectContaining({ key: "grammar.v4.invalid-course-metadata" }),
 				level: "error",
 				line: 2,
 			}),

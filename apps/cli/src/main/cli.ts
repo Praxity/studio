@@ -293,7 +293,11 @@ async function errorExecution(
 		(error.cause instanceof IdentityStoreError || error.cause instanceof IdentitySourceError)
 			? error.cause
 			: error;
-	if (command === "export" && identityError instanceof IdentitySourceError) {
+	if (
+		command === "export" &&
+		identityError instanceof IdentitySourceError &&
+		!(error instanceof (await import("./export/lesson-diagnostics")).LessonDiagnosticsError)
+	) {
 		const message = [
 			formatIdentityAdvice(messages.exportSourceError, course, identityError),
 			sourceErrorRepair(locale, identityError),
@@ -375,9 +379,13 @@ async function errorExecution(
 			},
 			(locale === "fr" ? cliFr : cliEn).commandFailed
 				.replace("{command}", command)
-				.replace(
-					"{reason}",
-					previewMessages[locale === "fr" ? "fr" : "en"].exportAccessibilityBlocked,
+				.replace("{reason}", () =>
+					[
+						previewMessages[locale === "fr" ? "fr" : "en"].exportAccessibilityBlocked,
+						...error.issues.map(({ file, line, message }) =>
+							file ? `${file}:${line}: ${message}` : message,
+						),
+					].join("\n"),
 				),
 		);
 	}
@@ -390,23 +398,32 @@ async function errorExecution(
 				.replace("{reason}", () => error.message),
 		);
 	}
-	if (
-		error instanceof CoursePracticeAdmissionError &&
-		(error.code === "unsupported-runtime" ||
-			error.code === "choice-invalid-attempts" ||
-			error.code === "require-not-completable" ||
-			error.code.startsWith("highlight-"))
-	)
+	const { LessonDiagnosticsError } = await import("./export/lesson-diagnostics");
+	if (error instanceof LessonDiagnosticsError || error instanceof CoursePracticeAdmissionError) {
+		const ownCode =
+			command === "inspect" ||
+			[
+				"project_invalid",
+				"unsupported-runtime",
+				"choice-invalid-attempts",
+				"require-not-completable",
+			].includes(error.code) ||
+			error.code.startsWith("highlight-");
 		return jsonExecution(
 			1,
 			{
 				ok: false,
-				error: { code: error.code, message: error.message, diagnostics: error.diagnostics },
+				error: {
+					code: ownCode ? error.code : "export_failed",
+					message: error.message,
+					diagnostics: error.diagnostics,
+				},
 			},
 			(locale === "fr" ? cliFr : cliEn).commandFailed
 				.replace("{command}", command)
 				.replace("{reason}", () => error.message),
 		);
+	}
 	const { ProjectExportError } = await import("./export/export-project");
 	const { EmptyCourseError } = await import("@praxity/export-pipeline");
 	if (error instanceof ProjectExportError || error instanceof EmptyCourseError) {
@@ -855,14 +872,14 @@ export async function runPraxityCli(args: string[], runtime: CliRuntime): Promis
 				runtime.appVersion,
 				adviceLocale,
 			);
+			const { stopsExport } = await import("./export/publication-warnings");
 			return jsonExecution(
 				0,
 				{ ok: true, ...inspected },
 				[
 					...inspected.warnings
 						.filter(
-							(warning): warning is AuthorWarning =>
-								"hint" in warning && warning.code === "lesson-missing",
+							(warning): warning is AuthorWarning => "hint" in warning && stopsExport(warning.code),
 						)
 						.map(authorAdvice),
 					...inspected.warnings
@@ -874,8 +891,9 @@ export async function runPraxityCli(args: string[], runtime: CliRuntime): Promis
 				].join("\n"),
 			);
 		} catch (error) {
+			const { LessonDiagnosticsError } = await import("./export/lesson-diagnostics");
 			return errorExecution(
-				error instanceof CliError || error instanceof CoursePracticeAdmissionError
+				error instanceof CliError || error instanceof LessonDiagnosticsError
 					? error
 					: new CliError(
 							"project_invalid",

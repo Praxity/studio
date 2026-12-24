@@ -1,4 +1,4 @@
-import type { MissingAsset } from "@praxity/export-pipeline";
+import type { MissingAsset, MissingAssetError } from "@praxity/export-pipeline";
 import type { ReadLessonResult } from "@praxity/grammar";
 import { createTranslator } from "use-intl/core";
 import cliEn from "../cli-messages/en.json" with { type: "json" };
@@ -56,4 +56,49 @@ export function missingAssetWarnings(
 		});
 	}
 	return [...warnings.values()];
+}
+
+export function requiredAssetWarnings(
+	{ kind, assets }: MissingAssetError,
+	lessons: ReadonlyMap<string, ReadLessonResult>,
+	logoFile: string,
+	locale?: "en" | "fr",
+): AuthorWarning[] {
+	const t = exportTranslator(locale);
+	return assets.flatMap(({ path, nodeIds }) => {
+		const askingLessons = [...lessons].filter(([, read]) =>
+			nodeIds.some((id) => read.spans.has(id)),
+		);
+		const files = {
+			caption: () => askingLessons.map(([file]) => file),
+			avatar: () =>
+				askingLessons.map(([file, { frontmatter }]) =>
+					Object.values(frontmatter.cast ?? {}).some(
+						(speaker) => (speaker as { avatar?: unknown } | null)?.avatar === path,
+					)
+						? file
+						: "course.yaml",
+				),
+			narration: () => ["narration.yaml"],
+			"local brand logo": () => [logoFile],
+		}[kind]();
+		return [...new Set(files)].map((file) => ({
+			code: "required-asset-missing",
+			severity: "warning" as const,
+			file,
+			message: t("assetMissing", { path }),
+			hint: t("requiredAssetHint"),
+		}));
+	});
+}
+
+export function unreadableAssetsWarning(locale?: "en" | "fr"): AuthorWarning {
+	const t = exportTranslator(locale);
+	return {
+		code: "assets-unreadable",
+		severity: "warning",
+		file: "assets",
+		message: t("assetsUnreadable"),
+		hint: t("assetsUnreadableHint"),
+	};
 }

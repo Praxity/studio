@@ -523,12 +523,12 @@ const safeBrowserReferences = [
 		count: 1,
 		reason: "This accessibility design note links to policy; the template does not load the note.",
 	},
-	...["en", "fr"].map((language) => ({
-		file: `apps/cli/src/shared/messages/${language}.json`,
+	{
+		file: "packages/grammar/src/lesson-error-messages.ts",
 		literal: "docs/context/converter-archive.md",
-		count: 1,
+		count: 2,
 		reason: "The retired grammar diagnostic displays a documentation link; it never reads it.",
-	})),
+	},
 	{
 		file: "packages/grammar/src/read-lesson.ts",
 		literal: "docs/context/converter-archive.md",
