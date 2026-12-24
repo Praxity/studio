@@ -43,7 +43,15 @@ export function projectIdentityRecoveryAdvice(
 			return locale === "fr"
 				? "Ce stockage d'identité utilise la version canonique 2. Ouvrez-le avec une version de Studio qui prend en charge la correspondance de version 2. Conservez les fichiers d'identité. Aucun fichier modifié."
 				: "This identity store uses canonical version 2. Open it with a Studio version that supports version-2 matching. Keep the identity files. No files changed.";
-		const ref = (error as { messageRef?: { key?: unknown } }).messageRef;
+		const ref = (error as { messageRef?: { key?: unknown; args?: { reason?: unknown } } })
+			.messageRef;
+		if (
+			ref?.key === "desktop.identity.invalidFile" &&
+			ref.args?.reason === "Identity: conflict markers"
+		)
+			return locale === "fr"
+				? "Git a laissé des marqueurs de conflit dans les fichiers de .praxity/identity/. Aucun fichier modifié. Ne corrigez pas ces fichiers à la main. Résolvez d'abord les conflits dans les fichiers .prax, puis exécutez praxity identity merge <course>, qui réécrit les fichiers d'identité à partir des deux branches. Cette commande fonctionne seulement avant le commit de la fusion. Si la fusion est déjà enregistrée dans un commit, annulez ce commit et refaites la fusion."
+				: "Git left conflict markers in the files in .praxity/identity/. No files changed. Do not fix these files by hand. First resolve any conflicts in the .prax files, then run praxity identity merge <course>, which rewrites the identity files from both branches. The command works only before the merge is committed. If you already committed the merge, undo that commit and merge again.";
 		if (ref?.key === "desktop.identity.missingEstablished")
 			return projectIdentityRecoveryMessage(locale);
 		error = error instanceof Error ? error.cause : undefined;

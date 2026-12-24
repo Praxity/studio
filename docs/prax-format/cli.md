@@ -858,6 +858,13 @@ merge automatically. Different edits to one block, competing UUIDs, and other
 identity conflicts require an author decision. Conflicts name the lesson, page,
 block and each branch's changes in English and French. A conflict writes nothing.
 
+If a branch deleted a lesson, the merge keeps that lesson's identity record, so its
+IDs are never used again. A new lesson can use the deleted lesson's file name.
+
+Git can leave conflict markers in the files in `.praxity/identity/`. Don't fix them
+by hand. This command rewrites those files from both branches. Until it runs, other
+commands refuse the course and name this command.
+
 A successful merge installs snapshots, their complete ancestry, and lesson heads
 in one durable file transaction, with heads installed last. Source bytes and line
 endings stay unchanged. The command uses only read-only git commands. It leaves

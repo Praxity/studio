@@ -133,6 +133,12 @@ export function mergeIdentity(
 		const path = choose(id, "lesson-path", b.paths.get(id), o.paths.get(id), t.paths.get(id));
 		if (path) paths.set(id, path);
 	}
+	const taken = new Set(documents.map(({ path }) => path));
+	for (const [id, path] of paths) {
+		if (!["retired", "cut"].includes(selected.get(id)?.status ?? "missing")) continue;
+		if (taken.has(path)) paths.set(id, `retired-${id}.prax`);
+		taken.add(path);
+	}
 	if (new Set(paths.values()).size !== paths.size)
 		conflicts.push({ reason: "two-ids-for-entity", ids: [...paths.keys()], field: "lesson-path" });
 	if (conflicts.length) return { resolution: null, conflicts };
@@ -212,6 +218,12 @@ export function mergeIdentity(
 		const snapshot = resolution.snapshots.find((s) => s.lessonId === root?.id);
 		if (!snapshot) throw new Error("Identity: merged head snapshot unavailable");
 		head.head = hash(serializeIdentity(snapshot));
+	}
+	const current = new Set(resolution.heads.map(({ head }) => head));
+	for (const snapshot of resolution.snapshots) {
+		const head = hash(serializeIdentity(snapshot));
+		const path = paths.get(snapshot.lessonId);
+		if (path && !current.has(head)) resolution.heads.push({ schema: 1, path, head });
 	}
 	return { resolution, conflicts: [] };
 }
