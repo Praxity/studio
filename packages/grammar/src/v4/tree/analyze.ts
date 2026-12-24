@@ -101,10 +101,7 @@ export function analyzeLessonTree(
 	if (legacy) {
 		const root = bodyNode(stream, "lesson", 0, stream.tokens.length);
 		root.status = "unresolved";
-		report("grammar-3", span(stream, legacy.tokenStart, legacy.tokenEnd), {
-			command:
-				"pnpm --dir ../praxity-converter --filter @praxity/convert convert <course-copy> --from 3 --out <new-output-directory>",
-		});
+		report("grammar-3", span(stream, legacy.tokenStart, legacy.tokenEnd));
 		return { stream, root, diagnostics, refused: true };
 	}
 	const tree = buildLessonTree(stream, {

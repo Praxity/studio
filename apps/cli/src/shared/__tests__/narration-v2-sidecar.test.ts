@@ -146,9 +146,9 @@ describe("N1 v2 persistence", () => {
 		expect(serializeNarrationSidecarV2(parseNarrationSidecarV2(bytes))).toBe(bytes);
 		expect(parseNarrationSidecarV2(bytes)).toEqual(value);
 	});
-	it("refuses v1 in the grammar 4 path with the conversion command", () => {
+	it("refuses v1 and names the Studio version to use", () => {
 		expect(() => parseNarrationSidecarV2("version: 1\nlessons: {}\n")).toThrow(
-			/pnpm --dir \.\.\/praxity-converter --filter @praxity\/convert convert/,
+			"use the version of Studio it was made with",
 		);
 	});
 	it.each(["role: invalid", "role: body\n          unexpected: true"])(

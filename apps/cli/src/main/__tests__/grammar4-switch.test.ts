@@ -14,8 +14,7 @@ const roots: string[] = [];
 afterEach(async () => {
 	for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
 });
-const command =
-	"pnpm --dir ../praxity-converter --filter @praxity/convert convert <course-copy> --from 3 --out <new-output-directory>";
+const advice = "use the version of Studio it was made with";
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
 test("Studio opens a fresh grammar 4 project with durable I4 identity and unchanged source", async () => {
@@ -34,16 +33,16 @@ test("Studio opens a fresh grammar 4 project with durable I4 identity and unchan
 	}
 }, 15_000);
 
-test("X1 refuses grammar 3 with the archived converter command", async () => {
+test("X1 refuses grammar 3 and names the Studio version to use", async () => {
 	const source = "# Old lesson\n\n## Question\nas: choice\n\n(x) Yes\n( ) No\n";
 	expect(
 		readLesson(source).errors.find((error) => error.messageRef.key === "grammar.v4.grammar-3")
 			?.message,
-	).toContain(command);
+	).toContain(advice);
 	const root = await mkdtemp(join(tmpdir(), "x1-refuse-"));
 	roots.push(root);
 	await writeFile(join(root, "lesson.prax"), source);
-	await expect(readLessonSource(root, "lesson.prax")).rejects.toThrow(command);
+	await expect(readLessonSource(root, "lesson.prax")).rejects.toThrow(advice);
 });
 
 test("X1 reads and saves exact BOM and CRLF source bytes without source IDs", async () => {

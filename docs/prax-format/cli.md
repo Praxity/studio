@@ -1061,7 +1061,7 @@ don't change.
 
 Run `praxity inspect <project-dir> --schema 1` to check the lessons and read the parsed content. It exits with status 1 when a lesson has an error that stops export, and lists every such error with its lesson, line and block. Fix those errors, then read `warnings`. Some of them stop export too; [Errors and exit codes](#errors-and-exit-codes) lists which. Then run an HTML export and look at the affected pages in the result.
 
-Grammar 3 requires conversion before a grammar-4 host reads it. The converter is maintained separately from the authoring format. This reference describes grammar 4 only.
+This version of Studio doesn't read grammar 3. To open or export a grammar 3 course, use the version of Studio it was made with. This reference describes grammar 4 only.
 
 ## Machine-readable results
 

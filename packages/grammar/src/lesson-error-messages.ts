@@ -262,8 +262,8 @@ const messages = {
 		fr: "« {term} » a deux définitions différentes, aux lignes {firstLine} et {secondLine}. Gardez-en une.",
 	},
 	"grammar-3": {
-		en: "This lesson uses the old lesson format (grammar 3), which Studio no longer reads. To convert a copy of the course, set up the converter from tag converter-v3-to-v4 as described in docs/context/converter-archive.md of the Praxity/studio repository on GitHub. Then run: {command}",
-		fr: "Cette leçon utilise l’ancien format de leçon (grammaire 3), que Studio ne lit plus. Pour convertir une copie du cours, installez le convertisseur depuis l’étiquette converter-v3-to-v4, comme l’explique docs/context/converter-archive.md dans le dépôt Praxity/studio sur GitHub. Exécutez ensuite : {command}",
+		en: "This lesson uses the old lesson format (grammar 3), which this version of Studio doesn’t read. To open or export this course, use the version of Studio it was made with.",
+		fr: "Cette leçon utilise l’ancien format de leçon (grammaire 3), que cette version de Studio ne lit pas. Pour ouvrir ou exporter ce cours, utilisez la version de Studio avec laquelle il a été créé.",
 	},
 	"detached-option-feedback": {
 		en: 'This feedback isn’t in the right place. Write "feedback:" on the line after its option, and "correct:" or "incorrect:" before the first option.',

@@ -246,7 +246,7 @@ describe("lessons that export refuses", () => {
 					output.error.diagnostics.find((entry: { code: string }) => entry.code === code).message,
 			);
 			expect(first).toBe(second);
-			expect(first).toMatch(code === "grammar-3" ? /: pnpm .+/ : /^[A-ZÀÉ\d"«].* .*[.)]$/s);
+			expect(first).toMatch(/^[A-ZÀÉ\d"«].* .*[.)]$/s);
 			expect(first).not.toMatch(/grammar\.v4|undefined|null|NaN|\[object|\{(?!decorative\})\w+\}/);
 			for (const { stderr } of refusals)
 				expect(stderr).toMatch(new RegExp(`lesson\\.prax:${sample.line}:\\d+: ${code}: `));

@@ -82,7 +82,7 @@ export function parseNarrationSidecarV2(source: string, courseId?: string): Narr
 	const parsed: unknown = parseYaml(normalizeLineEndings(source));
 	if (isRecord(parsed) && parsed.version === 1)
 		throw new Error(
-			"Narration version 1 cannot be opened for grammar 4. Run pnpm --dir ../praxity-converter --filter @praxity/convert convert <course-copy> --from 3 --out <new-output-directory>.",
+			"This narration file uses the old format (version 1), which this version of Studio doesn't read. To open or export this course, use the version of Studio it was made with.",
 		);
 	const root = object(
 		parsed,

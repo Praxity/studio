@@ -34,6 +34,6 @@ For a multi-file course, define lesson order and shared speakers in [course.yaml
 
 Example media paths are placeholders. Add those assets before exporting a copied example.
 
-Grammar 4 replaces grammar 3 without backward compatibility. Convert older files with the converter before opening them in a grammar-4 host. Exported packages keep their existing format. Source contains no machine IDs; [identity sidecars](reference/content-identity.md) keep learner state and attachments tied to content.
+Grammar 4 replaces grammar 3 without backward compatibility. To open or export a grammar 3 course, use the version of Studio it was made with. Exported packages keep their existing format. Source contains no machine IDs; [identity sidecars](reference/content-identity.md) keep learner state and attachments tied to content.
 
 This folder is the format's source. Releases mirror its committed files to [Praxity/prax-format](https://github.com/Praxity/prax-format). The Studio CLI ships these same reference pages and skill files.
