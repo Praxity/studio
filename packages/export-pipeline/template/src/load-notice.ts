@@ -179,7 +179,7 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 	parsed();
 }
 
-function keepPlace(doc: Document, view: Window & typeof globalThis, change: () => void): void {
+export function keepPlace(doc: Document, view: Window & typeof globalThis, change: () => void) {
 	if (view.CSS?.supports?.("overflow-anchor", "auto")) {
 		change();
 		return;
@@ -206,8 +206,6 @@ function keepPlace(doc: Document, view: Window & typeof globalThis, change: () =
 		!/auto|scroll/.test(view.getComputedStyle(scroller).overflowY)
 	)
 		scroller = scroller.parentElement;
-	(scroller === doc.body ? doc.scrollingElement : scroller)?.scrollBy({
-		top: moved,
-		behavior: "instant",
-	});
+	const scrolls = scroller === doc.body ? doc.scrollingElement : scroller;
+	if (scrolls && scrolls.scrollTop > 0) scrolls.scrollBy({ top: moved, behavior: "instant" });
 }

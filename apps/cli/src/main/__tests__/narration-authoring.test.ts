@@ -145,6 +145,27 @@ it("N2 status lists flagged and unresolved targets without writes", async () => 
 	expect(status.unresolved.map((item: { target: string }) => item.target)).toContain(orphan);
 	expect(await readFile(join(root, "narration.yaml"), "utf8")).toBe(before);
 });
+it.each([
+	[
+		"lesson.prax",
+		"---\nlang: fr_CA\n---\n# Welcome\n\nNew text.\n",
+		"lesson.prax:2: The language code isn’t valid. Use fr-CA.\nlesson.prax:2: Le code de langue n’est pas valide. Utilisez fr-CA.",
+	],
+	[
+		"course.yaml",
+		"title: Course\nlocale: French\nlessons: [lesson.prax]\n",
+		"The language code in course.yaml (locale) isn’t valid. Use fr.\nLe code de langue dans course.yaml (locale) n’est pas valide. Utilisez fr.",
+	],
+])(
+	"narration status says why an invalid language in %s stops it",
+	async (file, source, reasons) => {
+		const { root } = await fixture();
+		await writeFile(join(root, file), source);
+		const result = await runPraxityCli(["narration", "status", root], runtime);
+		expect(result.exitCode).toBe(1);
+		expect(result.stderr).toContain(reasons);
+	},
+);
 it("N2 accept clears a flag while keeping the original recording and provenance", async () => {
 	const { root, target } = await fixture();
 	const result = await runPraxityCli(["narration", "accept", target, "--project", root], runtime);

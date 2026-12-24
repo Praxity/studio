@@ -469,13 +469,14 @@ function adaptBlock(
 		if (isSafeCaptionTrackUrl(captions)) {
 			const tracks = Array.isArray(nextData.captionTracks) ? nextData.captionTracks : [];
 			if (!tracks.some((track) => track.kind === "captions" || track.kind === "subtitles")) {
-				const language = captionLocale === "fr" || captionLocale === "en" ? captionLocale : "und";
+				const base = captionLocale?.split("-")[0];
+				const language = captionLocale && (base === "fr" || base === "en") ? captionLocale : "und";
 				nextData.captionTracks = [
 					...tracks,
 					{
 						kind: "captions",
 						language,
-						label: language === "fr" ? "Français" : language === "en" ? "English" : "",
+						label: base === "fr" ? "Français" : base === "en" ? "English" : "",
 						src: captions,
 						default: true,
 					},

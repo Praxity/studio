@@ -660,6 +660,8 @@
 			"logic-block-other-page": "The condition reads a block on another page",
 			"unknown-page-style": "The page style is unknown",
 			"invalid-course-metadata": "The course settings are invalid",
+			"invalid-language": "The language code isn’t valid. Use a code such as en, fr or fr-CA.",
+			"invalid-language-intended": "The language code isn’t valid. Use {code}.",
 			"spaces-around-equals": "Remove spaces around the setting’s equals sign",
 			"missing-settings-close": "Close the settings braces",
 			"unclosed-setting-quote": "Close the quoted setting value",
