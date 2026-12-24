@@ -22,6 +22,7 @@ const courses = {
 	rules: `# Practice\n\n${selfCheck}\n${tabs}\n${rating}\n${rule}${second}`,
 	accordion: `# Practice\n\n::: accordion\n:: First\n${lines}\n:: Second\n${lines}\n\n::: checklist {required=true}\n- [ ] Only task\n:::\n:::\n${second}`,
 	cards: `# Practice\n\n::: cards {layout=slides}\n:: One\nFront one.\n::: back\nBack one.\n:::\n:: Two\n${lines}\n::: back\n::: checklist {required=true}\n- [ ] Only task\n:::\n:::\n:::\n${second}`,
+	grid: `# Practice\n\n${rating}\n::: cards {name=supplies layout=grid}\n:: One\nFront one.\n::: back\nBack one.\n:::\n:: Two\nFront two.\n::: back\nBack two.\n:::\n:::\n\n::: rule\nif: block:sure.value isNot 2\nthen: require @supplies\n:::\n${second}`,
 	earlier: `# First page\n\n${selfCheck.replace("required=true", "name=why")}\n# Waiting page\n\n${lines}\n\n::: rule\nif: block:why.isCompleted is false\nthen: disableCompletion because "Finish the first page."\n:::\n${second}`,
 } as const;
 type Course = keyof typeof courses;
@@ -183,6 +184,25 @@ test("a keyboard learner is led to a required activity on the back of another sl
 	await expect(message).toBeInViewport({ ratio: 1 });
 	await page.keyboard.press("Space");
 	await goNext();
+	await expect(page.getByText("The end.")).toBeVisible();
+});
+
+test("a rule that requires a grid of cards lets the learner go on once each card is turned", async ({
+	page,
+}) => {
+	await open(page, "grid");
+	const cards = page.locator("[data-card-flip]");
+	const message = page.locator(".praxity-required-message");
+	await expect(cards.last()).toHaveAttribute("aria-expanded", "false");
+	await expect(page.locator('[data-island="nav"]').first()).toHaveAttribute("data-hydrated", "");
+	await expect(page.locator('[data-required="true"]')).toBeVisible();
+	await next(page).click();
+	await expect(message).toHaveText("Please review these cards");
+	await cards.first().click();
+	await next(page).click();
+	await expect(message).toHaveText("Please review these cards");
+	await cards.last().click();
+	await next(page).click();
 	await expect(page.getByText("The end.")).toBeVisible();
 });
 

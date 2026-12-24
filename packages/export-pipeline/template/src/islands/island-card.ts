@@ -136,7 +136,7 @@ function enhanceCardRoot(root: HTMLElement): () => void {
 	const restored = readRestoredCardState(blockId, cards, single);
 	const restoredFlippedIds = new Set(restored?.flippedIds ?? []);
 	const flippedIds = new Set(restoredFlippedIds);
-	const completed = new Set(restored?.completedIds ?? []);
+	const completed = new Set([...(restored?.completedIds ?? []), ...restoredFlippedIds]);
 	let current = 0;
 	let playing = false;
 	let playthrough: (() => boolean) | undefined;
@@ -216,7 +216,6 @@ function enhanceCardRoot(root: HTMLElement): () => void {
 	};
 
 	const updateCompletion = () => {
-		if (!single) return;
 		const flippable = cards.filter((card) => card?.dataset.flippable === "true").length;
 		root.dataset.attempted = String(completed.size > 0);
 		root.dataset.flippedCount = String(completed.size);
@@ -241,7 +240,7 @@ function enhanceCardRoot(root: HTMLElement): () => void {
 			const cardId = card.dataset.cardId || String(index);
 			if (flipped) flippedIds.add(cardId);
 			else flippedIds.delete(cardId);
-			if (single && flipped) {
+			if (flipped) {
 				completed.add(card.dataset.cardId || String(index));
 				updateCompletion();
 				dispatchSelfCheckEvent(
@@ -325,6 +324,7 @@ function enhanceCardRoot(root: HTMLElement): () => void {
 	};
 	if (!single) {
 		restoreFlips();
+		updateCompletion();
 		replayPending();
 		return () => cleanups.forEach((cleanup) => cleanup());
 	}
