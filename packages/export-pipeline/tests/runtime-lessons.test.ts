@@ -130,6 +130,18 @@ it("doesn't finish a lesson when Next kept the learner on its last page", async 
 	expect(sent).toEqual(["opened arrive", "opened leave"]);
 });
 
+it("doesn't finish a lesson when the learner leaves by a link that appeared after the page loaded", async () => {
+	const { document } = await open("a2");
+	document.getElementById("next")?.click();
+	const late = document.createElement("a");
+	late.tabIndex = 0;
+	document.querySelector("main")?.append(late);
+	late.focus();
+	late.click();
+	await open("b1");
+	expect(sent).toEqual(["opened arrive", "opened leave"]);
+});
+
 it("finishes a lesson only for the learner who selected Next", async () => {
 	await select("next", "a2");
 	await open("b1", { learner: "alex" });

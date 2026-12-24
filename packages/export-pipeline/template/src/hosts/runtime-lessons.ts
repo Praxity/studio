@@ -28,8 +28,7 @@ export function followLessons(
 		} catch {}
 	};
 	const followLink = (event: Event) => {
-		const link = (event.target as Element).closest<HTMLAnchorElement>("a");
-		if (!link) return;
+		const link = event.currentTarget as HTMLAnchorElement;
 		const lesson = lessonOf(pageId);
 		try {
 			if (link.dataset.pageDirection === "next" && lesson?.pageIds.at(-1) === pageId)
@@ -49,7 +48,13 @@ export function followLessons(
 			if (!deckEnd.hidden && lesson) report("lesson-finished", lesson.id);
 		}).observe(deckEnd, { attributeFilter: ["hidden"] });
 	};
-	win.document.addEventListener("click", followLink, true);
+	const bindLink = (link: Element) => link.addEventListener("click", followLink, true);
+	for (const link of win.document.querySelectorAll("a")) bindLink(link);
+	for (const type of ["focusin", "pointerdown"])
+		win.document.addEventListener(type, (event) => {
+			const link = (event.target as Element).closest?.("a");
+			if (link) bindLink(link);
+		});
 	if (win.__praxityTracker) start();
 	else win.addEventListener("praxity:runtime-ready", start, { once: true });
 	win.addEventListener("praxity:active-page-change", (event) =>
