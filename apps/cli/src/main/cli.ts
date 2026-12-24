@@ -396,6 +396,7 @@ async function errorExecution(
 		(error instanceof CoursePracticeAdmissionError &&
 			(error.code === "unsupported-runtime" ||
 				error.code === "choice-invalid-attempts" ||
+				error.code === "blank-answer-glossary-term" ||
 				error.code === "require-not-completable" ||
 				error.code === "undefined-glossary-term" ||
 				error.code === "conflicting-glossary-definitions" ||

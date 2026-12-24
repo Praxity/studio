@@ -125,6 +125,10 @@ const lessons: Record<Code, Refused | Accepted | Unreachable> = {
 	"highlight-no-target": at(6, "::: highlight Title\n:: Passage\n:: Other\n:::"),
 	"missing-image-alt": at(6, "![](/assets/chart.png)"),
 	"response-invariant": at(6, "::: choice Question?\n(x) Yes\n(x) No\n:::"),
+	"blank-answer-glossary-term": at(
+		7,
+		"::: fill-blank Complete it\nWear [PPE]{Gear}, or {[PPE]{}|gear}.\n:::",
+	),
 	"invalid-course-metadata": { line: 2, source: "---\ntitle: [\n---\n# Page\n\nText\n" },
 	"invalid-language": {
 		line: 3,
@@ -236,6 +240,64 @@ describe("lessons that export refuses", () => {
 		const published = await exported(root);
 		expect(published.exitCode, published.stderr).toBe(0);
 		for (const { exitCode, stderr } of await inspected(root)) expect(exitCode, stderr).toBe(0);
+	});
+
+	it.each([
+		["typed", "Wear {the [PPE]{}|gear}."],
+		["typed", "Wear {[PPE]{Protective gear}}."],
+		["word-bank", "Wear {[PPE]{}}.\nbank: [PPE]{} | gloves"],
+		["dropdown", "Wear {*gloves|[PPE]{}}."],
+	])("names the line of a glossary term in a %s answer: %s", async (style, body) => {
+		const root = await course({
+			"lesson.prax": page(`::: fill-blank Complete it {style=${style}}\n${body}\n:::`),
+		});
+		for (const [language, message] of [
+			["en", "A blank’s answer can’t contain a glossary term. Write the plain term"],
+			["fr", "La réponse d’un blanc à remplir ne peut pas contenir un terme du glossaire."],
+		]) {
+			const refusals = [
+				await run(
+					"export",
+					root,
+					"--format",
+					"html",
+					"--output",
+					join(root, "course.zip"),
+					"--lang",
+					language,
+				),
+				await run("inspect", root, "--lang", language),
+			];
+			for (const { output } of refusals) {
+				expect(output.error.code).toBe("blank-answer-glossary-term");
+				expect(output.error.message).toContain("lesson.prax:7:");
+				expect(output.error.message).toContain(message);
+			}
+		}
+	});
+
+	it("refuses a glossary term in an answer below display math with braces", async () => {
+		const root = await course({
+			"lesson.prax": page(
+				"::: fill-blank Complete it\n$$\nD = \\frac{A}{r^{2}}\n$$\n\nWear {[PPE]{}|gear}.\n:::",
+			),
+		});
+		for (const { output } of [await exported(root), ...(await inspected(root))])
+			expect(output.error).toMatchObject({
+				code: "blank-answer-glossary-term",
+				message: expect.stringContaining("lesson.prax:11:"),
+			});
+	});
+
+	it("accepts a glossary term beside a blank or only in the word bank", async () => {
+		const root = await course({
+			"lesson.prax": page(
+				"::: fill-blank Complete it {style=word-bank}\nWear [PPE]{Protective gear} and {gloves}.\nbank: gloves | [PPE]{}\n:::",
+			),
+		});
+		expect((await run("identity", "init", root)).exitCode).toBe(0);
+		const published = await exported(root);
+		expect(published.exitCode, published.stderr).toBe(0);
 	});
 
 	it("lists every error with its lesson, line and block", async () => {

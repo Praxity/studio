@@ -146,16 +146,6 @@ const lesson = (source: string) => {
 	return { read, glossary: () => readCourseGlossary(["a.prax"], new Map([["a.prax", read]])) };
 };
 
-it("expects only the term when a mention is the answer to a blank", () => {
-	const { read, glossary } = lesson(
-		"# Page\n\nWear [PPE]{Protective gear}.\n\n::: fill-blank Complete it\nWear {[PPE]{}|gloves} and {[PPE]{}}.\n:::\n",
-	);
-	const question = lessonDisplayBlocks(read, glossary()).find(({ type }) => type === "assessment");
-	expect(question?.data.response).toMatchObject({
-		blanks: [{ answer: "PPE", alternatives: ["gloves"] }, { answer: "PPE" }],
-	});
-});
-
 it("shows the definition for a mention with only a space in its braces", () => {
 	const { read, glossary } = lesson("# Page\n\nWear [PPE]{Protective gear}. Check [PPE]{ }.\n");
 	const html = lessonDisplayBlocks(read, glossary())

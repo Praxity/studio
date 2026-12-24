@@ -10,6 +10,7 @@ export interface CanvasPracticeDiagnostic {
 	code:
 		| "practice-no-tracking"
 		| "private-choice-practice-only"
+		| "blank-answer-glossary-term"
 		| "require-not-completable"
 		| "undefined-glossary-term"
 		| "conflicting-glossary-definitions";
@@ -25,6 +26,7 @@ export function canvasPracticeDiagnostics(error: unknown): CanvasPracticeDiagnos
 		[
 			"practice-no-tracking",
 			"private-choice-practice-only",
+			"blank-answer-glossary-term",
 			"require-not-completable",
 			"undefined-glossary-term",
 			"conflicting-glossary-definitions",

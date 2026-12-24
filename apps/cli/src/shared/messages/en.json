@@ -654,6 +654,7 @@
 			"child-count": "The block has the wrong number of items",
 			"missing-image-alt": "Give the image a description or mark it decorative",
 			"response-invariant": "The assessment’s answers are inconsistent",
+			"blank-answer-glossary-term": "A blank’s answer can’t contain a glossary term. Write the plain term in the answer, such as PPE instead of [PPE]{}, and put the glossary term elsewhere in the sentence.",
 			"undefined-glossary-term": "The glossary term has no definition",
 			"unknown-cast-speaker": "The speaker is not in the course cast",
 			"unknown-logic-name": "The logic target is unknown",
