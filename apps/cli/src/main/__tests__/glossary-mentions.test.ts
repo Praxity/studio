@@ -533,7 +533,7 @@ it.each([
 	"Pay $5 for [kit]{Tools}, where $x$ is the price.",
 	"Pay $5.\n\nBring [kit]{Tools} for 5$.",
 	"Run `$(a)`, [kit]{Tools}, `$(b)` and `$c`.",
-	"Open C:\\Temp[kit]{Tools}.",
+	"Open Shared\\Temp[kit]{Tools}.",
 ])("reads the definition in %j", async (text) => {
 	await course({
 		"practice.prax": "# Practice\n\nBring [kit]{}.\n",
