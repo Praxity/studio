@@ -2637,7 +2637,7 @@ export function PreviewAssessmentBlock({
 				.map((option) => option.querySelector<HTMLElement>(".praxity-choice-feedback"))
 				.find((element) => element?.textContent?.trim());
 		const elements = Array.from(
-			(explanation ?? feedback)?.querySelectorAll<HTMLElement>(
+			(questionExplanation ?? (explanation ? null : feedback))?.querySelectorAll<HTMLElement>(
 				"p, h1, h2, h3, h4, h5, h6, li, dt, dd",
 			) ?? [],
 		).filter((element) => element.textContent?.trim());

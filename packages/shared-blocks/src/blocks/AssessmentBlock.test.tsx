@@ -671,7 +671,7 @@ describe("assessment review states", () => {
 		fireEvent.click(getRadio("Right answer"));
 		fireEvent.click(screen.getByRole("button", { name: "Check" }));
 		expect(container.querySelector(".praxity-choice-feedback")?.innerHTML).toBe(
-			'<p tabindex="-1"><a>x</a> advice.</p>',
+			"<p><a>x</a> advice.</p>",
 		);
 	});
 

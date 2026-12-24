@@ -959,10 +959,11 @@ their count summary; free responses use Completed. Without an explanation, the
 visible result alone describes the action. The generic review status never does.
 Ids derive from block identity. Retry removes feedback descriptions from inputs
 and buttons while keeping the visible answer review. The container is plain, unnamed and non-focusable;
-no live region is added. Without a next action, the overall explanation receives
-`tabindex="-1"` and focus. If there is none, the first nonempty explanation among the ticked
-options does, and the attempt status stays after it in reading order. A choice question without
-either focuses the attempt status; other questions without feedback keep focus on the question text.
+no live region is added. Without a next action, a choice question gives `tabindex="-1"` and focus
+to its overall explanation. If there is none, the first nonempty explanation among the ticked
+options gets them, and the attempt status stays after it in reading order. Without either, focus
+goes to the attempt status, or to the revealed right answers when they replace it. Other questions
+focus their result line or count summary.
 Group submissions focus an available member Retry, then Continue, the remaining
 group Check action, or enabled page/deck navigation, described by the group score.
 The summary is plain and not focusable when an action exists. Terminal groups

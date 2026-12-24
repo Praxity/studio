@@ -1,12 +1,15 @@
 import { MantineProvider } from "@mantine/core";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { readBlockFixture } from "../../../grammar/__tests__/helpers/lesson-fixture.ts";
 import { adaptGrammarPreviewBlocks } from "../grammar-adapter";
 import type { AssessmentBlockData } from "../types";
 import { PreviewAssessmentBlock } from "./AssessmentBlock";
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	vi.unstubAllGlobals();
+});
 
 function check(source: string, chosen: readonly string[], followed = false) {
 	const lesson = readBlockFixture(source);
@@ -135,3 +138,26 @@ it.each([
 	}
 	expect(attempts !== null).toBe(parts === "");
 });
+
+it.each([
+	["one answer", one, ["Red"], "Red own."],
+	["several answers", several("[ ]", false), ["Red", "Green"], "Green own."],
+])(
+	"keeps focus on the feedback when the LMS then ends the session: %s",
+	(_name, options, chosen, text) => {
+		let saveResult: object = { status: "saved", destination: "lms" };
+		vi.stubGlobal("__praxityBlockState", {
+			get: () => undefined,
+			set: () => {},
+			getSaveResult: () => ({ ...saveResult }),
+		});
+		check(question(options), chosen);
+		expect(document.activeElement?.textContent?.trim()).toBe(text);
+		saveResult = { status: "not-saved", code: "commit-refused" };
+		act(() => {
+			window.dispatchEvent(new Event("praxity:scorm-session-ended"));
+		});
+		expect(screen.getByText(/could not be saved/)).toBeVisible();
+		expect(document.activeElement?.textContent?.trim()).toBe(text);
+	},
+);
