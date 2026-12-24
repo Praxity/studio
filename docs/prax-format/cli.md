@@ -1045,7 +1045,7 @@ block that contains it. For a group, there is one warning, and only when the pag
 together can hide every scored question in it. The warning doesn't judge the rule's condition,
 so it also appears for a rule that only holds the question back for a while. If every learner
 gets to answer the question, no change is needed. There is no warning when another rule on the
-page shows the question.
+page shows again what the rule hides.
 
 If `praxity.json` isn't valid JSON, or one of these fields has an unusable value, HTML and
 SCORM exports stop and Studio doesn't open the course. The message names each field and
