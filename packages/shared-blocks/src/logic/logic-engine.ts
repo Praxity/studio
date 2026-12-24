@@ -123,12 +123,8 @@ export class LogicEngine {
 			const waiting = logic.conditions.rules
 				.map(({ source }) => resolveBlockRef(this.pageBlocks, source.replace("block:", "")))
 				.filter((id) => findBlockElement(id)?.closest("[data-island]:not([data-hydrated])"));
-			const answered = waiting.some((id) => readLearnerBlockState(id) !== undefined);
-			if (answered) settled = false;
-			const counts = isCountingRule(logic.actions);
-			const countable = counts && waiting.length === 0;
-			const untouched = waiting.length > 0 && !answered && !this.returning;
-			if (counts && untouched && counted[key] === undefined) mark(0);
+			if (waiting.some((id) => readLearnerBlockState(id) !== undefined)) settled = false;
+			const countable = isCountingRule(logic.actions) && waiting.length === 0;
 			if (!evaluateConditions(logic.conditions, this.provider)) {
 				if (countable) mark(0);
 				continue;
