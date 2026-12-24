@@ -1,34 +1,17 @@
-import { readFileSync } from "node:fs";
+import { lessonErrorMessage } from "@praxity/grammar";
 import { createTranslator } from "use-intl";
 import { describe, expect, it } from "vitest";
 import { RULE_METADATA } from "../../../main/accessibility/rule-metadata";
 import en from "../en.json";
 import fr from "../fr.json";
 
-const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-const unionCodes = (path: string, name: string) => {
-	const body = source(path).match(new RegExp(`export type ${name} =([^;]+);`))?.[1] ?? "";
-	return [...body.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
-};
 const messageAt = (messages: unknown, path: string[]) =>
 	path.reduce<unknown>(
 		(node, key) => (node as Record<string, unknown> | undefined)?.[key],
 		messages,
 	);
 
-describe("messages looked up by code", () => {
-	const lexer = unionCodes(
-		"../../../../../../packages/grammar/src/v4/lex/types.ts",
-		"DiagnosticCode",
-	);
-	const tree = unionCodes(
-		"../../../../../../packages/grammar/src/v4/tree/types.ts",
-		"TreeDiagnosticCode",
-	);
-	const analysis = unionCodes(
-		"../../../../../../packages/grammar/src/v4/tree/types.ts",
-		"AnalysisDiagnosticCode",
-	);
+describe("messages looked up by rule", () => {
 	const rules = [
 		...Object.keys(RULE_METADATA),
 		"ignored-lesson-layout-setting",
@@ -39,17 +22,10 @@ describe("messages looked up by code", () => {
 	it.each([
 		["en", en],
 		["fr", fr],
-	] as const)("has %s text for every grammar code and accessibility rule", (_locale, messages) => {
-		for (const [codes, known] of [
-			[lexer, "duplicate-setting"],
-			[tree, "unclosed-block"],
-			[analysis, "unknown-type"],
-		] as const)
-			expect(codes).toContain(known);
-		const missing = [
-			...[...lexer, ...tree, ...analysis].map((code) => ["op", "diagnostic", code]),
-			...rules.map((rule) => ["a11yAudit", "rules", rule, "title"]),
-		].filter((path) => !messageAt(messages, path));
+	] as const)("has %s text for every accessibility rule", (_locale, messages) => {
+		const missing = [...rules.map((rule) => ["a11yAudit", "rules", rule, "title"])].filter(
+			(path) => !messageAt(messages, path),
+		);
 		expect(missing).toEqual([]);
 	});
 });
@@ -62,7 +38,7 @@ describe("accessibility rule messages", () => {
 	it.each([
 		["en", en],
 		["fr", fr],
-	] as const)("gives every %s rule a specific action", (_locale, messages) => {
+	] as const)("gives every %s rule a specific action", (locale, messages) => {
 		const vaguePhrases = [
 			"Update this item",
 			"Add the missing content",
@@ -74,11 +50,8 @@ describe("accessibility rule messages", () => {
 
 		for (const [rule, message] of Object.entries(messages.a11yAudit.rules)) {
 			const description =
-				"description" in message
-					? message.description
-					: messages.op.diagnostic[rule as keyof typeof messages.op.diagnostic];
-			expect(description, rule).toBeTruthy();
-			expect(description.trim(), rule).not.toBe("");
+				"description" in message ? message.description : lessonErrorMessage(rule, locale);
+			expect(description?.trim(), rule).toBeTruthy();
 			for (const phrase of vaguePhrases) {
 				expect(description, rule).not.toContain(phrase);
 			}

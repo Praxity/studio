@@ -1,4 +1,4 @@
-import { writeDistractorsDiagnosticMessage } from "@praxity/grammar";
+import { lessonErrorMessage } from "@praxity/grammar";
 import type { PraxityBlock } from "@praxity/shared-blocks/types";
 import type { A11yIssue } from "./checker";
 import type { SelfCheckAuditSource } from "./self-check-advice";
@@ -38,7 +38,7 @@ export function checkWriteDistractorsAccessibility(
 				continue;
 			const max = diagnostic.message.args.max;
 			const messageValues: Record<string, number> = typeof max === "number" ? { max } : {};
-			const message = writeDistractorsDiagnosticMessage(diagnostic.code, messageValues);
+			const message = lessonErrorMessage(diagnostic.code, "en", messageValues);
 			if (!message) throw new Error(`Missing diagnostic copy: ${diagnostic.code}`);
 			issues.push({
 				rule: diagnostic.code,

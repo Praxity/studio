@@ -15,6 +15,7 @@ import { resolveLessonSources } from "../lesson-source";
 vi.mock("@praxity/grammar", async (original) => ({
 	...(await original<typeof import("@praxity/grammar")>()),
 	assertCoursePracticeAdmission: vi.fn(),
+	practiceAdmissionDiagnostics: () => [],
 }));
 
 let scratch: string;
@@ -67,15 +68,11 @@ beforeAll(async () => {
 						{ filter: /packages[/\\]grammar[/\\]src[/\\]practice-admission\.ts$/ },
 						async ({ path }) => {
 							const source = await readFile(path, "utf8");
-							const admission =
-								"const diagnostics = practiceAdmissionDiagnostics(lessons, locale, format);";
+							const admission = 'for (const lesson of format === "native-pdf" ? lessons : [])';
 							if (!source.includes(admission))
 								throw new Error("Publication admission seam changed");
 							return {
-								contents: source.replace(
-									admission,
-									'const diagnostics = format === "native-pdf" ? [] : practiceAdmissionDiagnostics(lessons, locale, format);',
-								),
+								contents: source.replace(admission, "for (const lesson of [] as typeof lessons)"),
 								loader: "ts",
 							};
 						},
