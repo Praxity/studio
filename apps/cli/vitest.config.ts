@@ -16,6 +16,7 @@ export default defineConfig({
 		name: "desktop",
 		environment: "node",
 		env: typst ? { PRAXITY_STUDIO_TYPST: typst } : {},
+		globalSetup: [resolve(__dirname, "src/test-utils/export-assets-guard.ts")],
 		setupFiles: [resolve(__dirname, "src/test-utils/setup-tests.ts")],
 		clearMocks: true,
 		restoreMocks: true,
