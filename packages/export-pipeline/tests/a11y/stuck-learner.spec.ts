@@ -21,7 +21,7 @@ const courses = {
 	tabs: `# Practice\n\n${selfCheck}\n${tabs}${second}`,
 	rules: `# Practice\n\n${selfCheck}\n${tabs}\n${rating}\n${rule}${second}`,
 	accordion: `# Practice\n\n::: accordion\n:: First\n${lines}\n:: Second\n${lines}\n\n::: checklist {required=true}\n- [ ] Only task\n:::\n:::\n${second}`,
-	earlier: `# First page\n\n${selfCheck.replace("required=true", "name=why")}\n# Waiting page\n\n${lines}\n\n::: rule\nif: block:why.completed is false\nthen: disableCompletion because "Finish the first page."\n:::\n${second}`,
+	earlier: `# First page\n\n${selfCheck.replace("required=true", "name=why")}\n# Waiting page\n\n${lines}\n\n::: rule\nif: block:why.isCompleted is false\nthen: disableCompletion because "Finish the first page."\n:::\n${second}`,
 } as const;
 type Course = keyof typeof courses;
 
