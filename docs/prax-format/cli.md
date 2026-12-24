@@ -81,6 +81,67 @@ giving those blocks new IDs.
 When a duplicate accompanies other unmatched edits, make the duplicated text
 unique, then rerun. The remaining edits require `--rederive --confirm-unpublished`
 only if the course has never been published.
+
+To copy a lesson or page safely, change the copy first and leave the original
+alone. Run `praxity identity init <course>`. Then change the original with
+`praxity edit`. The original keeps its saved IDs, so the copy can't take learners'
+answers.
+
+`identity init`, export and `praxity edit` refuse when a saved page or block now
+appears in another place, and something new or changed of the same type is where
+it used to be. Praxity can't tell a copy from a move, and a wrong guess would put
+learners' answers on the wrong question. The `identity init` and export messages
+name both places. These edits are refused when made in one go:
+
+- copying a question, image, note or other block to another page, and changing
+  the original;
+- copying a page to another lesson, and changing the original's title;
+- copying a lesson, changing the copy, and changing a question or page title in
+  the original;
+- moving a question, image, note or other block to another page, and putting a
+  new one of the same type on the old page;
+- moving a page to another lesson, and writing a new page in the old lesson;
+- moving an accordion item, answer option or list item to another container, even
+  on the same page, and putting a new one in its place;
+- rewording an answer option such as "Yes", and writing a new question elsewhere
+  with the old wording as an option;
+- renumbering lessons and also editing them or adding a page or lesson, when the
+  lessons share a page title such as "Knowledge check", or repeat any block, such
+  as a divider, logo or closing line.
+
+If you copied the text:
+
+1. Take the copy out and run `praxity identity init <course>`. If it refuses,
+   undo your change to the original and redo it with `praxity edit`: `setText`
+   for wording, `editSource` on an answer option to add its feedback, and
+   `deleteBlocks` to remove an option.
+2. Put the copy back and run `praxity identity init <course>` again.
+
+If you moved the text or renumbered lessons:
+
+1. Put the files back as they were.
+2. Make only the move, then run `praxity identity init <course>`. Rename lesson
+   files one at a time, last file first, and run the command after each rename.
+   If a name is already taken, for example when you swap two lessons, use a
+   temporary name first.
+3. Add the new text and run `praxity identity init <course>` again. If you also
+   reworded saved text, redo that with `praxity edit setText`.
+
+In these cases Praxity does not refuse, and the copy silently takes the saved IDs:
+
+- You copy a lesson and change the copy. Then, in the original, you remove the
+  note or other container around a question, or delete the page heading above it.
+  The question's ID, and learners' answers to it, go to the copy.
+- You duplicate a page inside a lesson and give the first one a new title. The
+  page and its questions pass their IDs to the duplicate.
+- You copy a paragraph and heavily reword the original. The copy takes the ID,
+  with its review comments and narration.
+- You delete the original, or change it to another type of block. The copy looks
+  like a move and takes the ID.
+
+The safe order above avoids all four. A course where a copy already took a saved
+ID can't be detected.
+
 Adding items inside a container, such as an accordion item, choice option or
 list entry, currently counts as a rewrite and can require re-derivation.
 

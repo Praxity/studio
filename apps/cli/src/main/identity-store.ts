@@ -358,6 +358,12 @@ export interface IdentityRetiredLocation extends Omit<IdentityBlockLocation, "li
 	line: number | null;
 	span: { start: number; end: number };
 }
+interface ContestedIdentityLocation {
+	file: string;
+	line: number;
+	rivalFile: string;
+	rivalLine: number;
+}
 interface IdentityInitializationChanges {
 	added: IdentityBlockLocation[];
 	retired: IdentityRetiredLocation[];
@@ -370,6 +376,7 @@ export class IdentityStoreError extends Error {
 		cause?: unknown,
 		readonly initialization?: IdentityInitializationChanges & {
 			rederive: boolean;
+			contested?: ContestedIdentityLocation;
 			pending?: { file: string; line: number; copyCountDropped: boolean; sameTitlePages?: boolean };
 		},
 	) {
@@ -487,6 +494,7 @@ export async function readCourseIdentity(
 				inverseMapping: [],
 				sourceMappings: view.sourceMappings,
 				unresolved: view.unresolved,
+				contested: [],
 				exportIds: [],
 				exportable: false,
 			};
@@ -1609,10 +1617,30 @@ function identityInitialization(result: ResolvedCourseIdentity) {
 		savedPageCount ===
 			result.identity.sourceMappings.filter((mapping) => samePageTitle(records.get(mapping.id)))
 				.length;
+	const lineAt = ({ file, path }: { file: string; path: readonly number[] }) =>
+		lineColumn(
+			required(result.lessons.get(file), "contested lesson").tree.stream.source,
+			required(
+				result.identity.sourceMappings.find(
+					(mapping) =>
+						mapping.file === file &&
+						mapping.path.length === path.length &&
+						mapping.path.every((part, index) => part === path[index]),
+				),
+				"contested source",
+			).span.start,
+		).line;
+	const claim = result.identity.contested.find(({ id }) => durable.has(id) && !kept.has(id));
 	return {
 		prior,
 		durable,
 		kept,
+		contested: claim && {
+			file: claim.found.file,
+			line: lineAt(claim.found),
+			rivalFile: claim.rival.file,
+			rivalLine: lineAt(claim.rival),
+		},
 		ambiguous: ambiguousPrior,
 		unmatched: [...durable.keys()].some((id) => !kept.has(id) && !ambiguousPrior.has(id)),
 		pending: pending
@@ -1800,8 +1828,13 @@ export async function initializeCourseIdentity(
 			let result = await resolveCourseIdentity(root, { lessonPaths });
 			assertIdentitySourceValid(result);
 			const initialization = identityInitialization(result);
-			const { pending } = initialization;
-			if (pending && (!initialization.unmatched || pending.copyCountDropped) && !options.rederive) {
+			const { contested, pending } = initialization;
+			if (
+				pending &&
+				!contested &&
+				(!initialization.unmatched || pending.copyCountDropped) &&
+				!options.rederive
+			) {
 				throw new IdentitySourceError(
 					pending.file,
 					pending.line,
@@ -1817,6 +1850,7 @@ export async function initializeCourseIdentity(
 					undefined,
 					{
 						rederive: true,
+						...(contested ? { contested } : {}),
 						...(pending ? { pending } : {}),
 						added: newIdentityBlocks(result, initialization.prior),
 						retired: identityRetirements(result),
@@ -3165,10 +3199,12 @@ export function assertIdentityExportable(
 			{
 				rederive:
 					initialization.rederive &&
-					(!initialization.pending ||
+					(!!initialization.contested ||
+						!initialization.pending ||
 						(initialization.unmatched && !initialization.pending.copyCountDropped)),
 				added: newIdentityBlocks(result, initialization.prior),
 				retired: identityRetirements(result),
+				...(initialization.contested ? { contested: initialization.contested } : {}),
 				...(initialization.pending ? { pending: initialization.pending } : {}),
 			},
 		);
