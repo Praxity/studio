@@ -1020,6 +1020,11 @@ describe("course PDF workbook", () => {
 		expect(appendix.match(/#link\(<q-/g)).toHaveLength(5);
 	});
 
+	it("keeps a language whose region is an area code", () => {
+		const source = buildCoursePdfSource({ ...course("# Página\n\nTexto."), locale: "es-419" });
+		expect(source.typstSource).toContain('lang: "es", region: none');
+	});
+
 	it("preserves lesson/block/inline languages and omits hidden pages before normalization", () => {
 		const input = course(
 			'# Visible\n\nRead this.\n\n# Hidden {hide hideTitle}\n\n::: choice SECRET {visible="score > 0" level=3}\n(x) ANSWER\n( ) Other\n:::\n',

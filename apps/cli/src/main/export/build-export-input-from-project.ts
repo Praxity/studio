@@ -295,7 +295,7 @@ async function readWorkspaceConfig(
 			const parsed = parseYaml(raw) as Record<string, unknown>;
 			return {
 				defaultTheme: typeof parsed.defaultTheme === "string" ? parsed.defaultTheme : undefined,
-				defaultLocale: typeof parsed.defaultLocale === "string" ? parsed.defaultLocale : undefined,
+				defaultLocale: parsed.defaultLocale == null ? undefined : String(parsed.defaultLocale),
 			};
 		} catch (error) {
 			if ((error as NodeJS.ErrnoException).code === "ELOCKCACHE") throw error;

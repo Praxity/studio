@@ -43,6 +43,23 @@ async function inspect(root: string, ...options: string[]) {
 }
 const change = ["--arg", "name=tone", "--arg", "value=warning"];
 
+it.each([[], ["--dry-run"]])(
+	"says which line stops an edit, and why, with %j",
+	async (...dryRun) => {
+		const root = await fixture();
+		await writeFile(join(root, "lesson.prax"), `---\nlang: fr_CA\n---\n${source}`);
+		const result = await runPraxityCli(
+			["edit", root, "setSetting", "--line", "lesson.prax:6", ...change, "--json", ...dryRun],
+			runtime,
+		);
+		expect(JSON.parse(result.stdout)).toMatchObject({
+			ok: false,
+			code: "source-invalid",
+			details: { reason: "lesson.prax:2: The language code isn’t valid. Use fr-CA." },
+		});
+	},
+);
+
 it("O7 discovers edit and exposes stable inspection addresses, UUIDs, operations and typed settings", async () => {
 	const root = await fixture();
 	const before = await hashes(root);

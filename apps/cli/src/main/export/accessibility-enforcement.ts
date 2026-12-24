@@ -5,6 +5,7 @@ import {
 	settingsWithoutEffect,
 } from "@praxity/grammar";
 import { matchingDesktopAssetPath } from "@praxity/shared-blocks/desktop-asset-path";
+import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
 import type { PraxityPage } from "@praxity/shared-blocks/types";
 import { createTranslator } from "use-intl/core";
 import en from "../../shared/messages/en.json" with { type: "json" };
@@ -36,7 +37,7 @@ export function lessonAuthorWarnings(
 ): AuthorWarning[] {
 	const t = createTranslator({
 		locale,
-		messages: locale === "fr" ? fr : en,
+		messages: resolveLocale(locale) === "fr" ? fr : en,
 		namespace: "a11yAudit",
 	});
 	const titles = checkLessonTitleAccessibility(lesson.frontmatter, file).map(
@@ -70,7 +71,7 @@ export function logicWarnings(
 ): AuthorWarning[] {
 	const t = createTranslator({
 		locale,
-		messages: locale === "fr" ? fr : en,
+		messages: resolveLocale(locale) === "fr" ? fr : en,
 		namespace: "logicAdvice",
 	});
 	const published = files.flatMap((path) => {
@@ -132,7 +133,7 @@ export async function assertExportAccessibility(
 	const locale = options.locale ?? input.locale;
 	const t = createTranslator({
 		locale,
-		messages: locale === "fr" ? fr : en,
+		messages: resolveLocale(locale) === "fr" ? fr : en,
 		namespace: "a11yAudit",
 	});
 	const assetPaths = new Set(input.resolvedAssets.keys());

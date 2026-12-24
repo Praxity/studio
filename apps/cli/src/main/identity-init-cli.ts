@@ -1,5 +1,6 @@
 import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
+import { CourseSettingError } from "../shared/course-manifest";
 import {
 	projectIdentityRecoveryAdvice,
 	projectIdentityRecoveryMessage,
@@ -19,6 +20,7 @@ import {
 	previewCourseIdentityInitialization,
 } from "./identity-store";
 import { withProjectFileTransaction } from "./project-file-transactions";
+import { sourceErrorRepair } from "./studio/identity-review";
 
 export function formatIdentityBlockLocation(
 	block: IdentityBlockLocation | IdentityRetiredLocation,
@@ -185,19 +187,26 @@ export async function runIdentityInitCli(
 					)
 				: undefined) ??
 			(error instanceof IdentitySourceError
-				? formatIdentityAdvice(
-						error.sameTitlePages
-							? messages.sameTitlePages
-							: error.pending
-								? error.copyCountDropped
-									? messages.copyCountDropped
-									: messages.pendingError
-								: messages.sourceError,
-						args[2],
-						error,
-					)
+				? [
+						formatIdentityAdvice(
+							error.sameTitlePages
+								? messages.sameTitlePages
+								: error.pending
+									? error.copyCountDropped
+										? messages.copyCountDropped
+										: messages.pendingError
+									: messages.sourceError,
+							args[2],
+							error,
+						),
+						sourceErrorRepair(locale, error),
+					]
+						.filter(Boolean)
+						.join(" ")
 				: messages.failed.replace("{reason}", () =>
-						error instanceof Error ? error.message : String(error),
+						error instanceof Error
+							? (CourseSettingError.in(locale, error) ?? error).message
+							: String(error),
 					));
 		return result(1, { ok: false, error: { code: "identity_init_failed", message } }, message);
 	}
