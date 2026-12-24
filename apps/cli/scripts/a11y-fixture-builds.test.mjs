@@ -34,6 +34,7 @@ test("a failed fixture build drains the batch before reporting every error", asy
 		),
 		(error) => {
 			assert.deepEqual(error.errors, failures);
+			assert.equal(error.cause, failures[0]);
 			assert.deepEqual(finished.sort(), [0, 1, 2, 3, 4]);
 			return true;
 		},

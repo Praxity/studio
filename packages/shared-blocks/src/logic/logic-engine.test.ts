@@ -637,6 +637,7 @@ describe("LogicEngine", () => {
 					return null;
 				},
 				querySelectorAll: () => [],
+				closest: () => null,
 			};
 			mockElements.set("rating-block-1", ratingEl);
 
