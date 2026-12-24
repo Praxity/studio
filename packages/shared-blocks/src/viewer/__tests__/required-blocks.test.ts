@@ -115,6 +115,20 @@ describe("required block validation", () => {
 		expect(input).toHaveAttribute("aria-invalid", "true");
 	});
 
+	it("doesn't bring back an error that the activity removed while the message showed", () => {
+		document.body.innerHTML =
+			'<div data-required="true" data-block-type="assessment"><input aria-invalid="true" aria-required="true"></div>';
+		expect(showRequiredValidation()).toBe(true);
+		const input = document.querySelector("input");
+		input?.removeAttribute("aria-invalid");
+		input?.removeAttribute("aria-required");
+		input?.parentElement?.setAttribute("data-completed", "true");
+		document.dispatchEvent(new CustomEvent("praxity:block-interaction"));
+		expect(document.querySelector(".praxity-required-message")).toBeNull();
+		expect(input).not.toHaveAttribute("aria-invalid");
+		expect(input).not.toHaveAttribute("aria-required");
+	});
+
 	it("ignores required blocks hidden directly or by an ancestor", () => {
 		document.body.innerHTML = `
 			<div hidden><div data-required="true" data-block-type="assessment"></div></div>

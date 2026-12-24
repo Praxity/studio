@@ -138,6 +138,7 @@ export function clearRequiredValidation(): void {
 			["aria-invalid", _ownedAria.invalid],
 			["aria-required", _ownedAria.required],
 		] as const) {
+			if (value === "true") continue;
 			if (value === null) _ownedAria.element.removeAttribute(attribute);
 			else _ownedAria.element.setAttribute(attribute, value);
 		}
