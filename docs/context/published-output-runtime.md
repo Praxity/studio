@@ -951,13 +951,18 @@ the answers is hidden too, and the result says Completed. Submission focuses Try
 otherwise the card's Continue action. The button retains its visible name and
 uses `aria-describedby` for the result followed by the authored explanation,
 as separate ids in reading order. Choice uses the selected answer's result and
-its inline explanation when no overall explanation exists. Row activities use
+its inline explanation when no overall explanation exists. A choice question that allows
+several answers uses every ticked option in page order: its label, its result and its inline
+explanation, then the overall explanation. It leaves out ticked options that have neither a
+result nor an explanation. Row activities use
 their count summary; free responses use Completed. Without an explanation, the
 visible result alone describes the action. The generic review status never does.
 Ids derive from block identity. Retry removes feedback descriptions from inputs
 and buttons while keeping the visible answer review. The container is plain, unnamed and non-focusable;
-no live region is added. Without a next action, the first nonempty feedback text
-receives `tabindex="-1"` and focus; without feedback, the question text retains focus.
+no live region is added. Without a next action, the overall explanation receives
+`tabindex="-1"` and focus. If there is none, the first nonempty explanation among the ticked
+options does, and the attempt status stays after it in reading order. A choice question without
+either focuses the attempt status; other questions without feedback keep focus on the question text.
 Group submissions focus an available member Retry, then Continue, the remaining
 group Check action, or enabled page/deck navigation, described by the group score.
 The summary is plain and not focusable when an action exists. Terminal groups

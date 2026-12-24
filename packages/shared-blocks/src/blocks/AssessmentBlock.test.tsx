@@ -671,7 +671,7 @@ describe("assessment review states", () => {
 		fireEvent.click(getRadio("Right answer"));
 		fireEvent.click(screen.getByRole("button", { name: "Check" }));
 		expect(container.querySelector(".praxity-choice-feedback")?.innerHTML).toBe(
-			"<p><a>x</a> advice.</p>",
+			'<p tabindex="-1"><a>x</a> advice.</p>',
 		);
 	});
 
@@ -695,7 +695,7 @@ describe("assessment review states", () => {
 			expect(summary).toHaveTextContent(/^1 of 2 attempts usedTry again$/);
 			expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
 			expect(screen.getByRole("button", { name: "Try again" })).toHaveAccessibleDescription(
-				"Incorrect",
+				selectionMode === "single" ? "Incorrect" : "Wrong answer Incorrect",
 			);
 			expect(document.querySelector("[data-option-feedback]")).toHaveTextContent("Incorrect");
 		},

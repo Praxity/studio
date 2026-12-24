@@ -2616,27 +2616,46 @@ export function PreviewAssessmentBlock({
 		() => ({ __html: processMathSpans(sanitizeHtml(feedbackHtml)) }),
 		[feedbackHtml],
 	);
+	const allowsSeveralChoices = response?.type === "choice" && response.selectionMode !== "single";
 	// biome-ignore lint/correctness/useExhaustiveDependencies: Replaced authored HTML needs fresh description references after commit.
 	useLayoutEffect(() => {
 		const feedback = feedbackRef.current;
-		const selectedChoice = responseRef.current
-			?.querySelector<HTMLInputElement>("input:checked")
-			?.closest(".praxity-assessment-choice-option");
-		let summary =
+		const tickedChoices = Array.from(
+			responseRef.current?.querySelectorAll<HTMLInputElement>(
+				".praxity-assessment-choice-option input:checked",
+			) ?? [],
+		).flatMap((input) => input.closest<HTMLElement>(".praxity-assessment-choice-option") ?? []);
+		const selectedChoice = tickedChoices[0];
+		let summary: HTMLElement | null | undefined =
 			feedback?.querySelector<HTMLElement>("[data-row-summary], .praxity-assessment-result") ??
 			selectedChoice?.querySelector<HTMLElement>("[data-option-feedback]");
 		if (summary?.textContent === s.assessmentReviewReady) summary = undefined;
+		const questionExplanation = feedback?.querySelector<HTMLElement>("[data-feedback-explanation]");
 		const explanation =
-			feedback?.querySelector<HTMLElement>("[data-feedback-explanation]") ??
-			selectedChoice?.querySelector<HTMLElement>(".praxity-choice-feedback");
+			questionExplanation ??
+			tickedChoices
+				.map((option) => option.querySelector<HTMLElement>(".praxity-choice-feedback"))
+				.find((element) => element?.textContent?.trim());
 		const elements = Array.from(
 			(explanation ?? feedback)?.querySelectorAll<HTMLElement>(
 				"p, h1, h2, h3, h4, h5, h6, li, dt, dd",
 			) ?? [],
 		).filter((element) => element.textContent?.trim());
-		const text = [summary, explanation].filter((element): element is HTMLElement =>
-			Boolean(element),
-		);
+		const text = (
+			allowsSeveralChoices
+				? [
+						...tickedChoices.flatMap((option) => {
+							const parts = Array.from(
+								option.querySelectorAll<HTMLElement>(
+									".praxity-choice-label, [data-option-feedback], .praxity-choice-feedback",
+								),
+							);
+							return parts.length > 1 ? parts : [];
+						}),
+						questionExplanation,
+					]
+				: [summary, explanation]
+		).filter((element): element is HTMLElement => Boolean(element));
 		const visibleText = text.filter((element) => element.textContent?.trim());
 		const descriptions = visibleText.map((element, index) => {
 			element.id ||= `${feedbackId}-text-${index}`;
@@ -2653,9 +2672,7 @@ export function PreviewAssessmentBlock({
 			focusFeedbackAfterSubmit.current = false;
 			const target =
 				action ??
-				feedback?.querySelector<HTMLElement>(
-					"[data-row-summary], .praxity-assessment-result, [data-assessment-status]",
-				) ??
+				feedback?.querySelector<HTMLElement>("[data-row-summary], .praxity-assessment-result") ??
 				elements[0] ??
 				explanation ??
 				visibleText[0] ??
@@ -2691,7 +2708,7 @@ export function PreviewAssessmentBlock({
 			);
 		}
 		return () => action?.removeAttribute("aria-describedby");
-	}, [continueTarget, feedbackId, feedbackMarkup, isChecked, questionStemId]);
+	}, [allowsSeveralChoices, continueTarget, feedbackId, feedbackMarkup, isChecked, questionStemId]);
 	const authoredFeedbackEnabled = unknownAnswer || feedbackEnabled;
 	const rowSummary = (() => {
 		if (!isChecked || hidesResult || !response) return null;
