@@ -53,7 +53,7 @@ import {
 	mediaUrlRefusal,
 	type UrlRefusal,
 } from "../utils.ts";
-import { tokenizeInline } from "./inline.ts";
+import { hasSpacedAddress, tokenizeInline } from "./inline.ts";
 import { lineColumn, tokenizeLesson } from "./lex/index.ts";
 import { expectedValue } from "./tree/analyze.ts";
 import { readHeaderSettings } from "./tree/build.ts";
@@ -417,11 +417,6 @@ function rootRelativeRefusal(value: string): UrlRefusal | undefined {
 	return isRootRelativeAddress(value) && !value.startsWith("//")
 		? "root-relative-address"
 		: undefined;
-}
-function hasSpacedAddress(node: InlineNode): boolean {
-	return (
-		node.kind === "unresolved" && /^\[[\s\S]*\]\((?=\s*[^\s)])[\s\S]*\s[\s\S]*\)$/u.test(node.raw)
-	);
 }
 function linkSubject(value: string, raw = value): boolean {
 	const nodes = tokenizeInline(raw).children;

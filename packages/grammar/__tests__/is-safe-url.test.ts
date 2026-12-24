@@ -152,6 +152,10 @@ describe("URLs in lesson source", () => {
 		expect(JSON.stringify(found[0].message)).not.toContain("my page");
 	});
 
+	it("doesn't report a space when the link has no closing parenthesis", () => {
+		expect(codes("- See [a](https://example.org/a and [b](https://example.org/b)")).toEqual([]);
+	});
+
 	it.each([
 		"[Go](/assets/my%20guide.pdf) and [on](page) and [up](#top)",
 		"![Plan](/assets/my plan.png)",
@@ -161,6 +165,7 @@ describe("URLs in lesson source", () => {
 		"```md\n[Go](/page)\n[Go](my page)\n```",
 		"\\[Go](my page)",
 		"Text @source{/r/ethics on Reddit}",
+		"Text @source{Privacy Act [Canada](s. 4)}",
 		"A [term]{see [Go](/page)}",
 		selfCheck("[Go](/page)"),
 	])("accepts the addresses and code in %j", (source) => {
