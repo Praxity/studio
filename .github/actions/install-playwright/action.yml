@@ -54,6 +54,8 @@ runs:
           if ((status == 0)); then break; fi
           echo "Attempt $attempt of 2 to install Playwright's $PLAYWRIGHT_BROWSER failed (exit $status; 124 means it took over 3 minutes)."
           sudo pkill -x apt-get || true
+          sleep 5
+          sudo dpkg --configure -a || true
         done
         if ((status)); then
           echo "::error::Could not install Playwright's $PLAYWRIGHT_BROWSER and its system packages in two attempts. If they timed out, the download server is slow: rerun this job."

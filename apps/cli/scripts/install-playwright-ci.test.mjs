@@ -126,7 +126,11 @@ for (const [succeedsOn, attempts, status] of [
 		const root = retentionFixture(t, { commands: "" });
 		const commands = fileURLToPath(new URL("commands", root)).replaceAll("\\", "/");
 		const run = `
-sudo() { echo "sudo $*" >> "${commands}"; }
+sudo() {
+  echo "sudo $*" >> "${commands}"
+  return 1
+}
+sleep() { echo "sleep $*" >> "${commands}"; }
 timeout() {
   echo "$*" >> "${commands}"
   test "$(grep -c '^-k' "${commands}")" -ge ${succeedsOn} || return 124
@@ -136,7 +140,7 @@ ${install.run}`;
 		stepArguments({}, { run, env }, status, root);
 		const attempt =
 			"-k 10 180 pnpm --filter @praxity/cli exec playwright install --with-deps webkit\n";
-		const stop = "sudo pkill -x apt-get\n";
+		const stop = "sudo pkill -x apt-get\nsleep 5\nsudo dpkg --configure -a\n";
 		assert.equal(
 			readFileSync(new URL("commands", root), "utf8"),
 			status ? (attempt + stop).repeat(attempts) : (attempt + stop).repeat(attempts - 1) + attempt,
@@ -200,7 +204,9 @@ for (const cached of [false, true]) {
 			assert.ok(!script.includes("/etc/apt/") && !script.includes("/var/cache/apt/"));
 			const run = `${sandboxSudo}
 timeout() { shift 3; "$@"; }
-pkill() { :; }
+pkill() { return 1; }
+sleep() { :; }
+dpkg() { return 1; }
 pnpm() {
   printf '%s\\n' "$@" > "$RUNNER_TEMP/arguments"
   test ! -e "${path("apt-config/docker-clean")}" || return 41
