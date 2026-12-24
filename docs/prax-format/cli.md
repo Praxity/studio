@@ -860,10 +860,15 @@ block and each branch's changes in English and French. A conflict writes nothing
 
 If a branch deleted a lesson, the merge keeps that lesson's identity record, so its
 IDs are never used again. A new lesson can use the deleted lesson's file name.
+If one branch deleted a page or lesson that the other branch moved or renamed, and
+the merged sources still have it, the command reports a conflict. It never gives
+that content new IDs without saying so.
 
 Git can leave conflict markers in the files in `.praxity/identity/`. Don't fix them
-by hand. This command rewrites those files from both branches. Until it runs, other
-commands refuse the course and name this command.
+by hand. This command rewrites those files from both branches. Until it runs,
+commands that read those files refuse the course. If both branches ran `identity init`
+for the first time, they have different course IDs and can't be merged. Keep the
+complete `.praxity/identity/` folder of one branch, the published one if there is one.
 
 A successful merge installs snapshots, their complete ancestry, and lesson heads
 in one durable file transaction, with heads installed last. Source bytes and line

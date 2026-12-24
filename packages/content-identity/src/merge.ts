@@ -82,6 +82,7 @@ export function mergeIdentity(
 		return before;
 	};
 	const selected = new Map<string, IdentityNode>();
+	const movedAndDeleted: string[] = [];
 	for (const id of new Set([...b.nodes.keys(), ...o.nodes.keys(), ...t.nodes.keys()])) {
 		const before = b.nodes.get(id);
 		const left = o.nodes.get(id);
@@ -105,6 +106,20 @@ export function mergeIdentity(
 		}
 		if (before.status === "retired" && (left.status !== "retired" || right.status !== "retired"))
 			conflicts.push({ reason: "retired-id", ids: [id] });
+		if (left.status === "retired" && right.status === "retired") {
+			const node = structuredClone(left);
+			node.lineage = union(left.lineage, right.lineage);
+			if (node.kind === "page") node.aliases = union(left.aliases ?? [], right.aliases ?? []);
+			selected.set(id, node);
+			continue;
+		}
+		if (left.status === "retired" || right.status === "retired") {
+			const kept = left.status === "retired" ? right : left;
+			const path = (left.status === "retired" ? t : o).paths.get(id);
+			if (kept.parent !== before.parent) movedAndDeleted.push(id);
+			if (path !== b.paths.get(id) && documents.some((document) => document.path === path))
+				conflicts.push({ reason: "divergent-change", ids: [id], field: "delete-rename" });
+		}
 		const picked = choose(id, "content", content(before), content(left), content(right));
 		const node = structuredClone(equal(picked, content(left)) ? left : right);
 		if (
@@ -133,9 +148,13 @@ export function mergeIdentity(
 		const path = choose(id, "lesson-path", b.paths.get(id), o.paths.get(id), t.paths.get(id));
 		if (path) paths.set(id, path);
 	}
-	const taken = new Set(documents.map(({ path }) => path));
-	for (const [id, path] of paths) {
-		if (!["retired", "cut"].includes(selected.get(id)?.status ?? "missing")) continue;
+	const deleted = [...paths].filter(([id]) =>
+		["retired", "cut"].includes(selected.get(id)?.status ?? "missing"),
+	);
+	const live = new Map(paths);
+	for (const [id] of deleted) live.delete(id);
+	const taken = new Set([...documents.map(({ path }) => path), ...live.values()]);
+	for (const [id, path] of deleted) {
 		if (taken.has(path)) paths.set(id, `retired-${id}.prax`);
 		taken.add(path);
 	}
@@ -194,6 +213,17 @@ export function mergeIdentity(
 		const resolved = resolvedNodes.get(id);
 		if (!mappedIds.has(id) || !resolved || !equal(content(node), content(resolved)))
 			conflicts.push({ reason: "documents-mismatch", ids: [id], field: "content" });
+	}
+	for (const id of movedAndDeleted) {
+		const node = selected.get(id) as IdentityNode;
+		if (
+			resolution.sourceMappings.some(
+				(m) =>
+					!selected.has(m.id) &&
+					equal(content(node), content(resolvedNodes.get(m.id) as IdentityNode)),
+			)
+		)
+			conflicts.push({ reason: "divergent-change", ids: [id], field: "delete-move" });
 	}
 	for (const unresolved of resolution.unresolved) {
 		conflicts.push({

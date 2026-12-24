@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
@@ -17,7 +17,7 @@ afterEach(async () => {
 	await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
-async function course() {
+async function course(start: Changes = {}) {
 	const root = await mkdtemp(join(tmpdir(), "identity-merge-deleted-"));
 	roots.push(root);
 	const git = (...args: string[]) =>
@@ -31,11 +31,14 @@ async function course() {
 			appVersion: "test",
 			exportAssetsDir: "unused",
 		});
-	const save = async (changes: Changes) => {
+	const write = async (changes: Changes) => {
 		for (const [path, source] of Object.entries(changes)) {
-			if (source === null) await rm(join(root, path));
+			if (source === null) await rm(join(root, path), { force: true });
 			else await writeFile(join(root, path), source);
 		}
+	};
+	const save = async (changes: Changes) => {
+		await write(changes);
 		const result = await identity("init", "--rederive", "--confirm-unpublished");
 		expect(result.exitCode, result.stderr).toBe(0);
 	};
@@ -58,7 +61,7 @@ async function course() {
 	git("config", "core.autocrlf", "false");
 	git("config", "core.hooksPath", "/dev/null");
 	await writeFile(join(root, "course.yaml"), "title: Safety\n");
-	await save(base);
+	await save({ ...base, ...start });
 	commit();
 	const original = await ids();
 	const branch = async (name: string, ...steps: Changes[]) => {
@@ -76,6 +79,13 @@ async function course() {
 		}
 		return [];
 	};
+	const identityFiles = async () => {
+		const folder = join(root, ".praxity/identity");
+		const names = (await readdir(folder, { recursive: true })).filter((name) =>
+			name.endsWith(".json"),
+		);
+		return Promise.all(names.sort().map((name) => readFile(join(folder, name), "utf8")));
+	};
 	const deletedLesson = async (id: string) => {
 		const store = await loadIdentityStore(root);
 		const snapshot = store.snapshots.find(({ lessonId }) => lessonId === id);
@@ -85,7 +95,7 @@ async function course() {
 			ids: Object.keys(snapshot?.nodes ?? {}).sort(),
 		};
 	};
-	return { root, identity, original, branch, merge, ids, deletedLesson };
+	return { root, write, identityFiles, identity, original, branch, merge, ids, deletedLesson };
 }
 
 it.each([
@@ -179,4 +189,98 @@ it("names identity merge when git left conflict markers in the identity files", 
 	const result = await f.identity("merge");
 	expect(result.exitCode, result.stderr).toBe(0);
 	expect(Object.keys(await f.ids())).toEqual(["01.prax", "03.prax"]);
+}, 30_000);
+
+const boxes = page("boxes");
+const ladders = page("ladders");
+const twoPages = { "02.prax": `${boxes}\n${ladders}` };
+const moved = { "03.prax": `${cranes}\n${ladders}` };
+
+it.each<[string, Changes, Changes, Changes, Changes]>([
+	["page the other branch moved", twoPages, { ...moved, "02.prax": boxes }, moved, {}],
+	[
+		"page the other branch moved before deleting its lesson",
+		twoPages,
+		{ ...moved, "02.prax": null },
+		moved,
+		{},
+	],
+	[
+		"lesson the other branch renamed",
+		{},
+		{ "02.prax": null, "05.prax": boxes },
+		{},
+		{ "05.prax": boxes },
+	],
+])(
+	"refuses to give new IDs to a %s when the merged course still has it",
+	async (_, start, ours, kept, renamed) => {
+		const f = await course(start);
+		await f.branch("ours", ours);
+		await f.branch("theirs", { "02.prax": null });
+		f.merge();
+		await rm(join(f.root, "02.prax"), { force: true });
+		await f.write({ ...kept, ...renamed });
+		const before = await f.identityFiles();
+		const result = await f.identity("merge");
+		expect(result.exitCode, result.stderr).toBe(3);
+		expect(result.stderr).toContain("Both branches changed the same entity.");
+		expect(await f.identityFiles()).toEqual(before);
+	},
+	30_000,
+);
+
+it.each<[string, Changes, Changes, Changes]>([
+	["moved page", twoPages, { ...moved, "02.prax": boxes }, { "03.prax": cranes }],
+	["renamed lesson", {}, { "02.prax": null, "05.prax": boxes }, { "05.prax": null }],
+])(
+	"retires a %s when the author accepts the other branch's deletion",
+	async (_, start, ours, accepted) => {
+		const f = await course(start);
+		await f.branch("ours", ours);
+		await f.branch("theirs", { "02.prax": null });
+		f.merge();
+		await rm(join(f.root, "02.prax"), { force: true });
+		await f.write(accepted);
+		const result = await f.identity("merge");
+		expect(result.exitCode, result.stderr).toBe(0);
+		expect(await f.ids()).toEqual({
+			"01.prax": f.original["01.prax"],
+			"03.prax": f.original["03.prax"],
+		});
+	},
+	30_000,
+);
+
+it("merges a lesson both branches deleted after one had edited it", async () => {
+	const f = await course();
+	await f.branch("ours", { "02.prax": boxes.replace("Words", "Many words") }, { "02.prax": null });
+	const theirs = await f.branch("theirs", { "02.prax": null });
+	f.merge();
+	const result = await f.identity("merge");
+	expect(result.exitCode, result.stderr).toBe(0);
+	expect(await f.ids()).toEqual(theirs);
+}, 30_000);
+
+it("merges a used and deleted file name when the author renames the other branch's lesson", async () => {
+	const f = await course();
+	await f.branch("ours", { "04.prax": page("drums") }, { "04.prax": null });
+	const theirs = await f.branch("theirs", { "04.prax": page("masks") });
+	f.merge();
+	await f.write({ "04.prax": null, "05.prax": page("masks") });
+	const result = await f.identity("merge");
+	expect(result.exitCode, result.stderr).toBe(0);
+	const { "04.prax": masks, ...others } = theirs;
+	expect(await f.ids()).toEqual({ ...others, "05.prax": masks });
+}, 30_000);
+
+it("does not offer identity merge when the branches have different course IDs", async () => {
+	const f = await course();
+	await f.write({
+		".praxity/identity/course.json": "<<<<<<< HEAD\n{}\n=======\n{}\n>>>>>>> theirs\n",
+	});
+	const init = await f.identity("init");
+	expect(init.exitCode).toBe(1);
+	expect(init.stderr).toContain("different course IDs");
+	expect(init.stderr).not.toContain("identity merge");
 }, 30_000);
