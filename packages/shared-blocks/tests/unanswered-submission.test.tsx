@@ -293,14 +293,14 @@ describe("a corrected answer after an early press of Next", () => {
 	it("leaves a right blank unmarked", async () => {
 		open(parse("::: fill-blank Sky {name=check scored attempts=3}\nThe sky is {blue}.\n:::\n"));
 		fireEvent.change(screen.getByRole("textbox"), { target: { value: "red" } });
-		fireEvent.click(screen.getByRole("button", { name: "Check" }));
+		fireEvent.click(screen.getByRole("button", { name: "Submit" }));
 		await waitFor(() =>
 			expect(screen.getByRole("textbox")).toHaveAttribute("aria-invalid", "true"),
 		);
 		expect(showRequiredValidation()).toBe(true);
 		fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 		fireEvent.change(screen.getByRole("textbox"), { target: { value: "blue" } });
-		fireEvent.click(screen.getByRole("button", { name: "Check" }));
+		fireEvent.click(screen.getByRole("button", { name: "Submit" }));
 		await messageGone();
 		expect(screen.getByRole("textbox")).not.toHaveAttribute("aria-invalid", "true");
 	});
