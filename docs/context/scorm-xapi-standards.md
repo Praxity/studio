@@ -456,10 +456,11 @@ group result. These are the same checks the knowledge-check rule collects, so hi
 conditional and private required checks fail export for the same reason. A pass mark with
 no such question also fails export.
 
-Export also refuses a pass mark when a `hide` rule can remove a scored question before the
-learner answers it, because the course could then end without a pass or fail. For a group,
-the rules that share one condition must hide every scored question. Rules that hide a
-question only once it is answered, or only until an activity is done, are accepted.
+Export also refuses a pass mark when a `hide` rule can keep a counted question from a
+learner, because the course could then end without a pass or fail. For a group, the rules that
+share one condition must hide every scored question. Rules that hide a question only once it
+is answered, or only until an activity is done, are accepted, and so are rules that read a
+variable, because export can't tell when it changes. Studio still opens a refused course.
 
 The result is decided only once every counted question has a submitted answer. Until then
 the SCO reports no score, so neither Praxity nor an LMS applying the manifest mastery value

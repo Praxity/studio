@@ -399,6 +399,10 @@ const messages = {
 		en: 'Practice activities keep no result that a course can use. Remove the rule, condition, "required" or "deckGate" that depends on this activity or on a block that contains it.',
 		fr: "Les activités de pratique ne gardent aucun résultat que le cours peut utiliser. Retirez la règle, la condition, « required » ou « deckGate » qui dépend de cette activité ou d’un bloc qui la contient.",
 	},
+	"hidden-scored-question": {
+		en: "This rule can hide the question at {targetPath}:{targetLine} before the learner answers it. The pass mark needs that question, so learners could finish the course without a pass or fail. Change the rule, add required=false to the question, or remove export.passingScore from praxity.json.",
+		fr: "Cette règle peut masquer la question à {targetPath}:{targetLine} avant que l’apprenant y réponde. Le seuil de réussite a besoin de cette question, donc des apprenants pourraient terminer le cours sans réussite ni échec. Changez la règle, ajoutez required=false à la question, ou retirez export.passingScore de praxity.json.",
+	},
 	"require-not-completable": {
 		en: "Learners can’t complete @{name} ({type}, {targetPath}:{targetLine}), so a rule can’t require it. Require a question, a group of questions, a self-check, a checklist, a signature or cards with a back, or a block that contains one of these.",
 		fr: "Les apprenants ne peuvent pas terminer @{name} ({type}, {targetPath}:{targetLine}). Une règle ne peut donc pas l’exiger. Exigez une question, un groupe de questions, une autoévaluation, une liste de vérification, une signature ou des cartes avec un verso, ou un bloc qui contient l’un de ces éléments.",

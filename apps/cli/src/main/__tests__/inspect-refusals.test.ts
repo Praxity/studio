@@ -436,11 +436,8 @@ const publication: {
 		name: "a rule that can hide the question the pass mark needs",
 		body: "::: rating Sure? {name=sure}\n1. Low\n2. High\n:::\n::: choice Question? {name=quiz scored}\n(x) Yes\n( ) No\n:::\n::: rule\nif: @sure.value is 1\nthen: hide @quiz\n:::",
 		config: '{"export":{"passingScore":0.8}}',
-		expected: [
-			{ code: "project_invalid", line: 10 },
-			{ code: "project_invalid", line: 14 },
-		],
-		message: "so the course could end without a pass or fail",
+		expected: [{ code: "hidden-scored-question", line: 14 }],
+		message: "This rule can hide the question at lesson.prax:10 before the learner answers it.",
 	},
 	{
 		name: "a pass mark without a scored question",

@@ -125,9 +125,12 @@ export class PassMarkQuestionError extends Error {
 }
 
 export class HiddenPassMarkQuestionError extends Error {
-	constructor({ ruleId, questionId }: { ruleId: string; questionId: string }) {
+	constructor(
+		readonly ruleId: string,
+		readonly questionId: string,
+	) {
 		super(
-			`The rule "${ruleId}" can hide the scored question "${questionId}", so the course could end without a pass or fail. Make it optional or remove the course passing score.`,
+			`The rule "${ruleId}" can hide the scored question "${questionId}" before it is answered, so the course could end without a pass or fail.`,
 		);
 	}
 }
@@ -684,7 +687,7 @@ function passMarkProblem({ normalizedCourse, pages }: CourseContext): Error | un
 	const countedIds = collectRequiredAssessmentIds(pages, "passingScore");
 	if (countedIds.length === 0) return new PassMarkQuestionError();
 	const hidden = findRuleHidingCountedQuestion(pages, countedIds);
-	return hidden && new HiddenPassMarkQuestionError(hidden);
+	return hidden && new HiddenPassMarkQuestionError(hidden.ruleId, hidden.questionId);
 }
 
 export async function assertCoursePublication(course: CourseExportInput | DesktopExportInput) {

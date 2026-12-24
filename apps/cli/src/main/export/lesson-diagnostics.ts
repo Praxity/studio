@@ -1,6 +1,7 @@
 import {
 	assertCoursePublication,
 	EmptyCourseError,
+	HiddenPassMarkQuestionError,
 	MissingAssetError,
 	PassMarkQuestionError,
 	PracticeAdmissionError,
@@ -55,6 +56,31 @@ export class LessonDiagnosticsError extends Error {
 		);
 		this.name = "LessonDiagnosticsError";
 	}
+}
+
+export function hiddenQuestionRefusal(
+	error: HiddenPassMarkQuestionError,
+	lessons: ReadonlyMap<string, ReadLessonResult>,
+	locale = "en",
+): Error {
+	const places = [error.ruleId, error.questionId].flatMap((id) =>
+		[...lessons].flatMap(([file, read]) => {
+			const span = read.spans.get(id);
+			return span ? [{ file, line: span.startLine + 1, read }] : [];
+		}),
+	);
+	if (places.length !== 2) return error;
+	const [{ file, line, read }, question] = places;
+	const code = "hidden-scored-question";
+	const message = lessonErrorMessage(code, locale, {
+		targetPath: question.file,
+		targetLine: question.line,
+	});
+	return new LessonDiagnosticsError(
+		"project_invalid",
+		[{ code, message, file, line, column: 1, block: lessonBlockAtLine(read, line) }],
+		error,
+	);
 }
 
 const refusedSource = (
@@ -218,6 +244,8 @@ export async function preparationWarnings(
 		}
 	} catch (error) {
 		if (!(error instanceof Error)) throw error;
+		if (error instanceof HiddenPassMarkQuestionError)
+			throw hiddenQuestionRefusal(error, identity.lessons, adviceLocale);
 		const { code, message } = publicationRefusal(error, adviceLocale);
 		const diagnostics = [...identity.lessons].flatMap(([file, read]) =>
 			refusedLines(read, error).map((line) => ({

@@ -1037,11 +1037,10 @@ With a pass mark, SCORM and xAPI exports report passed or failed from the learne
 on required questions marked `scored: true`, once every one has been answered. An HTML
 export shows the result to the learner. You can set the pass mark before you write the
 questions: Studio opens the course, and the export stops until the course has at least one
-such question. The export also stops when a rule with `then: hide` can hide such a question
-before the learner answers it, because the course could then end without a pass or fail. Make
-the question optional, or remove the pass mark. In a group, the export stops only if the rule
-hides every scored question. A rule may hide a question once it is answered, or until an
-activity such as a checklist is done.
+such question. The export also stops when a rule with `then: hide` can keep such a question
+from a learner, for example after a low rating, because the learner could then finish without a
+pass or fail. In a group, it stops only if the rule hides every scored question. A rule may
+hide a question once it is answered, or until the learner finishes an activity on the page.
 
 If `praxity.json` isn't valid JSON, or one of these fields has an unusable value, HTML and
 SCORM exports stop and Studio doesn't open the course. The message names each field and

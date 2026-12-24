@@ -1,29 +1,48 @@
-import { readLesson } from "@praxity/grammar";
+import { readLesson, readSelfCheckContent } from "@praxity/grammar";
+import { flattenLogicBlocks } from "@praxity/shared-blocks/logic/flatten-blocks";
 import { describe, expect, it } from "vitest";
-import { collectRequiredAssessmentIds } from "../html-gen";
+import {
+	assertCoursePublication,
+	type CourseExportInput,
+	HiddenPassMarkQuestionError,
+	preparePublicationContext,
+	selfCheckContentInput,
+} from "../build";
 
 const rating = "::: rating Sure? {name=sure}\n1. Low\n2. High\n:::\n";
+const list = "::: checklist {name=list}\n- [ ] Read it\n- [ ] Sign it\n:::\n";
+const selfCheck =
+	"::: self-check Explain why. {name=why}\nmodel: It is safer.\n:: Reason\nmissed: Give the reason.\n:::\n";
+const cards =
+	"::: cards {name=deck layout=grid}\n:: One\nFront.\n::: back\nBack.\n:::\n:: Two\nFront.\n::: back\nBack.\n:::\n:::\n";
 const question = (name: string, settings = "scored") =>
 	`::: choice ${name}? {name=${name} ${settings}}\n(x) Yes\n( ) No\n:::\n`;
 const group = (...questions: string[]) =>
 	`::: group Check {name=check}\n${questions.join("")}:::\n`;
-const rule = (condition: string, action: string) =>
+const rule = (condition: string, action = "hide @quiz") =>
 	`::: rule\nif: ${condition}\nthen: ${action}\n:::\n`;
-const low = "block:sure.value is 1";
+const low = "@sure.value is 1";
 
-function lesson(source: string) {
-	const read = readLesson(`# Page\n\n${source}`);
+function course(source: string): CourseExportInput {
+	const read = readLesson(
+		`---\nvariables:\n  ready: false\n---\n${source.startsWith("# ") ? "" : "# Page\n\n"}${source}`,
+	);
 	expect(read.errors).toEqual([]);
-	const id = (type: string, name?: string) =>
-		read.pages[0].blocks.find(
-			(block) => block.type === type && (!name || block.name === name || block.data.name === name),
-		)?.id;
-	return { pages: read.pages, id };
+	return {
+		id: "course",
+		title: "Course",
+		sourceLocale: "en",
+		passingScore: 0.8,
+		content: read.pages,
+		selfCheckContents: flattenLogicBlocks(read.blocks)
+			.filter((block) => block.type === "selfCheck")
+			.map((block) => selfCheckContentInput(block.id, readSelfCheckContent(read, block.id))),
+	};
 }
 
 describe("a pass mark and a rule that hides scored questions", () => {
 	it.each([
-		["a question", rating + question("quiz") + rule(low, "hide @quiz")],
+		["a question", rating + question("quiz") + rule(low)],
 		["one of its targets", rating + question("quiz") + rule(low, "hide @sure, @quiz")],
 		[
 			"its section",
@@ -49,27 +68,29 @@ describe("a pass mark and a rule that hides scored questions", () => {
 				rule(low, "hide @second"),
 		],
 		[
-			"a question after another question's answer",
-			question("first", "") +
-				question("second") +
-				rule("block:first.isCorrect is true", "hide @second"),
+			"a question after a right answer to another",
+			question("first", "") + question("quiz") + rule("@first.isCorrect is true"),
+		],
+		[
+			"a question after a wrong answer to another that allows one try",
+			question("first") + question("quiz") + rule('@first.result isNot "correct"'),
 		],
 		[
 			"a question until its own answer, which it never gets",
-			question("quiz") + rule("block:quiz.isCompleted is false", "hide @quiz"),
+			question("quiz") + rule("@quiz.isCompleted is false"),
 		],
 		[
 			"a question on either of two conditions",
-			rating +
-				question("quiz") +
-				`::: rule\nif: block:quiz.isCompleted is true\nor: ${low}\nthen: hide @quiz\n:::\n`,
+			`${rating}${question("quiz")}::: rule\nif: @quiz.isCompleted is true\nor: ${low}\nthen: hide @quiz\n:::\n`,
 		],
-	])("refuses when it hides %s", (_name, source) => {
-		const { pages } = lesson(source);
-		const refused = () => collectRequiredAssessmentIds(pages, "passingScore");
-		expect(refused).toThrow("so the course could end without a pass or fail");
-		const rules = pages[0].blocks.filter((block) => block.type === "logic").map(({ id }) => id);
-		expect(refused).toThrow(new RegExp(`rule "(${rules.join("|")})"`));
+		[
+			"a question until something on another page, which rules can't read",
+			`# One\n\n${question("first")}\n# Two\n\n${question("quiz")}${rule("@first.isCompleted isNot true")}`,
+		],
+	])("refuses to publish when it hides %s", async (_name, source) => {
+		const input = course(source);
+		await expect(assertCoursePublication(input)).rejects.toThrow(HiddenPassMarkQuestionError);
+		await expect(preparePublicationContext(input)).resolves.toBeDefined();
 	});
 
 	it.each([
@@ -82,27 +103,43 @@ describe("a pass mark and a rule that hides scored questions", () => {
 			rating +
 				group(question("first"), question("second")) +
 				rule(low, "hide @first") +
-				rule("block:sure.value is 2", "hide @second"),
+				rule("@sure.value is 2", "hide @second"),
 		],
-		[
-			"the question goes once it is answered",
-			question("quiz") + rule("block:quiz.isCorrect is true", "hide @quiz"),
-		],
+		["the question goes once it is answered", question("quiz") + rule("@quiz.isCorrect is true")],
 		[
 			"the question goes after a wrong answer",
-			question("quiz") + rule('block:quiz.result is "incorrect"', "hide @quiz"),
-		],
-		[
-			"the question waits for an activity",
-			"::: checklist {name=list}\n- [ ] Read it\n:::\n" +
-				question("quiz") +
-				rule("block:list.isCompleted is false", "hide @quiz"),
+			question("quiz") + rule('@quiz.result is "incorrect"'),
 		],
 		[
 			"the rule also needs the question answered",
-			rating +
+			`${rating}${question("quiz")}::: rule\nif: @quiz.isCompleted is true\nand: ${low}\nthen: hide @quiz\n:::\n`,
+		],
+		["it waits for a checklist", list + question("quiz") + rule("@list.isCompleted is false")],
+		["it waits for a number of ticks", list + question("quiz") + rule("@list.completedCount < 2")],
+		["it waits for a rating", rating + question("quiz") + rule("@sure.value is 0")],
+		["it waits for cards", cards + question("quiz") + rule("@deck.flippedPercentage < 100")],
+		[
+			"it waits for an answer to another question",
+			question("first") + question("quiz") + rule("@first.result isEmpty"),
+		],
+		[
+			"it waits for a right answer with no limit on tries",
+			question("first", "") + question("quiz") + rule('@first.result isNot "correct"'),
+		],
+		[
+			"it waits for a self-check on another page",
+			`# One\n\n${selfCheck}\n# Two\n\n${question("quiz")}${rule("@why.isCompleted isNot true")}`,
+		],
+		[
+			"it waits for a variable that another rule sets",
+			list +
 				question("quiz") +
-				`::: rule\nif: block:quiz.isCompleted is true\nand: ${low}\nthen: hide @quiz\n:::\n`,
+				rule("@list.isCompleted is true", "set ready = true") +
+				rule("ready is false"),
+		],
+		[
+			"the rule reads a question on another page, so it never runs",
+			`# One\n\n${question("first")}\n# Two\n\n${question("quiz")}${rule("@first.isCorrect is true")}`,
 		],
 		[
 			"the group's questions stay on the page",
@@ -120,12 +157,12 @@ describe("a pass mark and a rule that hides scored questions", () => {
 			rating + question("quiz") + question("poll", "") + rule(low, "hide @poll"),
 		],
 		["the rule only shows", rating + question("quiz") + rule(low, "show @quiz")],
-	])("accepts when %s", (_name, source) => {
-		expect(collectRequiredAssessmentIds(lesson(source).pages, "passingScore")).toHaveLength(1);
+	])("publishes when %s", async (_name, source) => {
+		await expect(assertCoursePublication(course(source))).resolves.toBeUndefined();
 	});
 
-	it("leaves courses without a pass mark alone", () => {
-		const { pages, id } = lesson(rating + question("quiz") + rule(low, "hide @quiz"));
-		expect(collectRequiredAssessmentIds(pages)).toEqual([id("assessment", "quiz")]);
+	it("publishes a course without a pass mark", async () => {
+		const input = { ...course(rating + question("quiz") + rule(low)), passingScore: undefined };
+		await expect(assertCoursePublication(input)).resolves.toBeUndefined();
 	});
 });

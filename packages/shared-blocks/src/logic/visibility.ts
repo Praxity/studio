@@ -121,7 +121,10 @@ function finishedStates(block: VisibilityBlock | undefined): Record<string, unkn
 		case "assessment": {
 			const right = { ...done, isCorrect: true, passed: true, score: 100, result: "correct" };
 			const wrong = { ...unanswered, ...done, result: "incorrect" };
-			return assessmentStatePolicy(data, true).maxAttempts === Infinity ? [right] : [right, wrong];
+			const policy = data as Parameters<typeof assessmentStatePolicy>[0];
+			return assessmentStatePolicy(policy, true).maxAttempts === Infinity
+				? [right]
+				: [right, wrong];
 		}
 		default:
 			return [{}];

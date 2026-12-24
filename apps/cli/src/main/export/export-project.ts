@@ -4,6 +4,7 @@ import {
 	type CoursePackageDeploymentTarget,
 	EmptyCourseError,
 	type ExportResult,
+	HiddenPassMarkQuestionError,
 	PassMarkQuestionError,
 	preparePublicationContext,
 } from "@praxity/export-pipeline";
@@ -44,7 +45,11 @@ import {
 	type ProjectExportInput,
 } from "./build-export-input-from-project";
 import { missingAssetWarnings } from "./export-warnings";
-import { LessonDiagnosticsError, resolvePublishableLessons } from "./lesson-diagnostics";
+import {
+	hiddenQuestionRefusal,
+	LessonDiagnosticsError,
+	resolvePublishableLessons,
+} from "./lesson-diagnostics";
 import { resolvePdfAssets } from "./resolve-pdf-assets";
 import { resolveTypstExecutable } from "./resolve-typst-executable";
 
@@ -432,6 +437,8 @@ export async function exportProject(
 		}
 	} catch (error) {
 		if (error instanceof EmptyCourseError) throw error;
+		if (error instanceof HiddenPassMarkQuestionError)
+			throw hiddenQuestionRefusal(error, lessons, options.adviceLocale);
 		if (error instanceof PassMarkQuestionError)
 			throw new ProjectExportError("export_failed", passMarkQuestionMessage(options.adviceLocale), {
 				cause: error,
