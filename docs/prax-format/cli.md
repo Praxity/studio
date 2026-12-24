@@ -1175,6 +1175,7 @@ Lesson titles, block settings and rules that need attention have `code`, `severi
 `message` and `hint`. For rules, `unknown-logic-name`
 means a rule names a block that isn't published or a jump finds no other page to open.
 `logic-block-other-page` means a condition reads a block on another page.
+A rule that requires a block learners can't complete makes `inspect` fail with the error `require-not-completable`. `--design` and `--blocks` still work.
 
 Schema `praxity-inspect/0` is experimental. Block `data` mirrors the parsed grammar
 ([block reference](reference/blocks.json)) and may change between Studio versions.

@@ -2,7 +2,11 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { serializeIdentity } from "@praxity/content-identity";
 import { collectGlossaryTerms } from "@praxity/export-pipeline/glossary-page";
-import { formatDialogueWarning, normalizeLineEndings } from "@praxity/grammar";
+import {
+	assertCourseRequirements,
+	formatDialogueWarning,
+	normalizeLineEndings,
+} from "@praxity/grammar";
 import {
 	adaptGrammarPreviewBlocks,
 	decodeEscapes,
@@ -661,6 +665,10 @@ async function inspectProjectSnapshot(
 	const { manifest, orderedLessons } = data;
 	const narrationSource = await optionalSource(projectDir, "narration.yaml");
 	const identity = await resolveLessonSources(projectDir);
+	assertCourseRequirements(
+		[...identity.lessons].map(([path, read]) => ({ path, read })),
+		adviceLocale,
+	);
 	const storedIdentity = await loadIdentityStore(projectDir);
 	const identitySource = serializeIdentity(storedIdentity);
 	const sidecar =
