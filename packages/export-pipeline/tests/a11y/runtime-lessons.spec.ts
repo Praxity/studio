@@ -1,12 +1,12 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { readLesson } from "@praxity/grammar";
+import { readLesson, readSelfCheckContent } from "@praxity/grammar";
 import AdmZip from "adm-zip";
-import { compileCourse, deployCourse } from "../../src/build";
+import { compileCourse, deployCourse, selfCheckContentInput } from "../../src/build";
 
 const types: Record<string, string> = {
 	".html": "text/html; charset=utf-8",
@@ -31,25 +31,50 @@ const skipping = [
 		source: "# Lights\n\n::: note Keys {name=keys}\nHand them in.\n:::\n",
 	},
 ];
-type Layout = "pages" | "slides" | "skipping";
+const written = [
+	lessons[0],
+	{
+		id: "leave",
+		title: "Leave",
+		source:
+			"# Lights\n\nTurn them off.\n\n# Keys\n\nHand them in.\n\n# Alarm\n\n::: self-check Explain how you set the alarm. {required private=false}\nmodel: I enter the code, then close the door.\n\n:: Code\nmissed: Name the code.\n:::\n",
+	},
+	{ id: "after", title: "After", source: "# Bus\n\nWait outside.\n" },
+];
+const sources = { pages: lessons, slides: lessons, skipping, written };
+type Layout = keyof typeof sources;
 const slugs = {} as Record<Layout, string[]>;
+const slideFiles: Record<string, string> = {};
 let directory: string, url: string, server: ReturnType<typeof createServer>;
 
 test.beforeAll(async () => {
 	directory = await mkdtemp(join(tmpdir(), "runtime-lessons-"));
-	for (const layout of ["pages", "slides", "skipping"] as const) {
+	for (const layout of Object.keys(sources) as Layout[]) {
+		const read = sources[layout].map((source) => ({
+			...source,
+			lesson: readLesson(source.source),
+		}));
 		const artifact = await compileCourse({
 			id: `runtime-lessons-${layout}`,
 			title: "Opening hours",
 			sourceLocale: "en",
-			content: (layout === "skipping" ? skipping : lessons).flatMap(({ id, title, source }) =>
-				readLesson(source).pages.map((page) => ({
+			selfCheckContents: read.flatMap(({ lesson }) =>
+				lesson.blocks
+					.filter((block) => block.type === "selfCheck")
+					.map((block) => selfCheckContentInput(block.id, readSelfCheckContent(lesson, block.id))),
+			),
+			content: read.flatMap(({ id, title, lesson }) =>
+				lesson.pages.map((page, index) => ({
 					...page,
+					id: `${id}-${index + 1}`,
+					isFirstPageOfLesson: index === 0,
 					lessonId: id,
 					lessonTitle: title,
 				})),
 			),
-			...(layout === "slides" ? { navigationStyle: "slides" as const, moduleDeck: {} } : {}),
+			...(layout === "slides" || layout === "written"
+				? { navigationStyle: "slides" as const, moduleDeck: {} }
+				: {}),
 		});
 		try {
 			new AdmZip((await deployCourse(artifact, { format: "runtime" })).zip).extractAllTo(
@@ -59,6 +84,11 @@ test.beforeAll(async () => {
 		} finally {
 			await artifact.dispose();
 		}
+	}
+	const site = join(directory, "written/site");
+	for (const name of (await readdir(site)).filter((file) => file.endsWith(".html"))) {
+		const html = await readFile(join(site, name), "utf8");
+		for (const [, id] of html.matchAll(/data-deck-slide="([^"]+)"/g)) slideFiles[id] ??= name;
 	}
 	server = createServer(async (request, response) => {
 		const { pathname } = new URL(request.url ?? "/", "http://localhost");
@@ -88,14 +118,18 @@ test.afterAll(async () => {
 	await rm(directory, { recursive: true, force: true });
 });
 
-async function open(page: Page, layout: Layout): Promise<string[]> {
+async function open(
+	page: Page,
+	layout: Layout,
+	path = `${slugs[layout][0]}.html`,
+): Promise<string[]> {
 	const sent: string[] = [];
 	await page.route("**/api/course-events", async (route) => {
 		const { kind, lessonId } = route.request().postDataJSON();
 		sent.push(`${kind} ${lessonId}`);
 		await route.fulfill({ status: 204 });
 	});
-	await page.goto(`${url}/${layout}/site/${slugs[layout][0]}.html`);
+	await page.goto(`${url}/${layout}/site/${path}`);
 	return sent;
 }
 const heading = (page: Page, name: string) => page.getByRole("heading", { name, level: 1 });
@@ -164,4 +198,62 @@ test("Guided slides finish a lesson when the learner selects Finish", async ({ p
 	await page.locator("#deck-next").click();
 	await expect(page.locator("#deck-completion")).toBeVisible();
 	await expect.poll(() => sent).toEqual(["lesson-opened arrive", "lesson-finished arrive"]);
+});
+
+test.describe("Guided slides with an unanswered required self-check", () => {
+	const address = (slide: string) => `${slideFiles[slide]}#${slide}`;
+	const showsOnly = async (page: Page, name: string) => {
+		await expect(page.locator("[data-deck-slide]:visible")).toHaveCount(1);
+		await expect(heading(page, name)).toBeVisible();
+	};
+	const refusesToLeaveAlarm = async (page: Page) => {
+		await showsOnly(page, "Alarm");
+		await page.locator("#deck-next").click();
+		await expect(page.locator(".praxity-required-message")).toHaveText(
+			"Write an answer, check its parts, then show feedback to complete this activity.",
+		);
+		await showsOnly(page, "Alarm");
+		await expect(page.locator(".praxity-required-message")).toBeInViewport();
+		await page.getByRole("textbox").fill("I enter the code.");
+	};
+
+	test("a link to a later slide shows that slide, and Next leads to the self-check", async ({
+		page,
+	}) => {
+		const sent = await open(page, "written", address("leave-2"));
+		await showsOnly(page, "Keys");
+		await expect.poll(() => sent).toEqual(["lesson-opened leave"]);
+		await page.locator("#deck-next").click();
+		await refusesToLeaveAlarm(page);
+	});
+
+	test("a returning learner sees the slide where they stopped", async ({ page }) => {
+		const sent = await open(page, "written", address("leave-1"));
+		await showsOnly(page, "Lights");
+		await page.locator("#deck-next").click();
+		await showsOnly(page, "Keys");
+		await page.goto(`${url}/written/site/index.html`);
+		await showsOnly(page, "Keys");
+		await page.locator("#deck-next").click();
+		await refusesToLeaveAlarm(page);
+		expect(new Set(sent)).toEqual(new Set(["lesson-opened leave"]));
+	});
+
+	test("a locked lesson sends the learner to the self-check that opens it", async ({ page }) => {
+		const sent = await open(page, "written", address("after-1"));
+		await showsOnly(page, "Alarm");
+		await expect(page.locator("#deck-status")).toHaveText(
+			"Complete the required activity to continue.",
+		);
+		await expect.poll(() => sent).toEqual(["lesson-opened leave"]);
+		await refusesToLeaveAlarm(page);
+	});
+});
+
+test("a lesson counts as opened when its slides can't start", async ({ page }) => {
+	await page.route("**/island-deck-*.js", (route) => route.abort("failed"));
+	const sent = await open(page, "slides");
+	await expect(heading(page, "Doors")).toBeVisible();
+	await expect(heading(page, "Coats")).toBeVisible();
+	await expect.poll(() => sent).toEqual(["lesson-opened arrive"]);
 });
