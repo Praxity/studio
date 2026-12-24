@@ -85,6 +85,7 @@ type LogicWindow = Window & {
 		getJumpTarget: () => string | null;
 		isCompletionBlocked: () => boolean;
 		getCompletionReasons: () => string[];
+		isHidden: (blockId: string) => boolean;
 	};
 	__praxityPageIdMap?: Record<string, string>;
 };
@@ -121,6 +122,7 @@ export function initDomLogicRuntime(rawConfig: unknown): DomLogicRuntime | null 
 	let pendingOrigins = new Set<string>();
 	let pendingRequiredBlock: HTMLElement | null | undefined;
 	let interactionEpoch = 0;
+	let waiting = false;
 	const cancelInteraction = () => {
 		++interactionEpoch;
 		if (pendingFrame !== undefined) cancelAnimationFrame(pendingFrame);
@@ -154,7 +156,9 @@ export function initDomLogicRuntime(rawConfig: unknown): DomLogicRuntime | null 
 			);
 		if (!owned()) return;
 		applying.mentions.resolve();
-		if (owned()) syncVisibility(blockElements, applying.engine.getVisibleBlockIds());
+		if (!owned()) return;
+		syncVisibility(blockElements, applying.engine.getVisibleBlockIds());
+		waiting = false;
 	};
 	const evaluate = () => {
 		if (hasDependencies) return;
@@ -165,6 +169,8 @@ export function initDomLogicRuntime(rawConfig: unknown): DomLogicRuntime | null 
 		getJumpTarget: () => (current() ? (state?.engine.getJumpTarget() ?? null) : null),
 		isCompletionBlocked: () => !current() || state?.engine.isCompletionBlocked() === true,
 		getCompletionReasons: () => state?.engine.getCompletionReasons() ?? [],
+		isHidden: (blockId: string) =>
+			!waiting && current() && state?.engine.isHidden(blockId) === true,
 	};
 	const onInteraction = (event: Event) => {
 		const received = selfCheckEpochTicket(document, event);
@@ -173,6 +179,7 @@ export function initDomLogicRuntime(rawConfig: unknown): DomLogicRuntime | null 
 		const blockId = (event as CustomEvent).detail?.blockId;
 		if (typeof blockId === "string" && blockId) pendingOrigins.add(blockId);
 		pendingRequiredBlock = getActiveRequiredValidationBlock();
+		waiting = true;
 		if (pendingFrame !== undefined) return;
 		const scheduledTicket = ticket;
 		const scheduledEpoch = interactionEpoch;
