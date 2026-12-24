@@ -12,6 +12,7 @@ describe("write-distractors baseline", () => {
 			);
 			expect(html).toContain("&lt;script&gt;Question &amp; &quot;text&quot;&lt;/script&gt;");
 			expect(html).toContain('for="one&quot;-answer"');
+			expect(html).toContain('name="one&quot;-answer"');
 			expect(html).toContain("<textarea");
 			expect(html).toContain(lang === "fr" ? "nécessite JavaScript" : "needs JavaScript");
 			expect(html).not.toMatch(/maxlength|authorOptions|misconceptions|type="hidden"/);
