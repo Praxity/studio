@@ -1,22 +1,7 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
-import type { ReadLessonResult } from "@praxity/grammar";
 import { assessmentShuffle } from "@praxity/shared-blocks/assessment-choice";
 import { createProjectAssetAdmission } from "../project-assets";
-
-export function refuseUnsupportedDescriptions(read: ReadLessonResult, file: string): void {
-	const error = read.errors.find(
-		(error) =>
-			error.level === "error" &&
-			error.messageRef.key === "grammar.v4.disallowed-child" &&
-			error.messageRef.args.type === "free-response",
-	);
-	if (error)
-		throw Object.assign(
-			new Error(`${file}:${error.line}:${error.column}: ${error.messageRef.key}`),
-			{ code: "EASSESSMENTDESCRIPTION" },
-		);
-}
 
 export function record(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === "object" && !Array.isArray(value);

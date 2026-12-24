@@ -110,6 +110,40 @@ export class ExportAccessibilityError extends Error {
 	}
 }
 
+export async function findExportBlockingIssues(
+	page: PraxityPage,
+	sources: readonly ReadLessonResult[],
+	readAsset: (relativePath: string) => Promise<Uint8Array>,
+	options: {
+		checkFlashing?: boolean;
+		resolveAssetPath?: (reference: string) => string | undefined;
+	} = {},
+): Promise<{ issues: A11yIssue[]; blocking: A11yIssue[] }> {
+	const uncheckedSources = new Map<string, GifSkipReason>();
+	const flashingGifSources =
+		options.checkFlashing === false
+			? new Set<string>()
+			: await findFlashingGifSources([page], readAsset, undefined, {
+					resolveAssetPath: options.resolveAssetPath,
+					uncheckedSources,
+				});
+	const { issues } = checkCourseAccessibility([page], {
+		flashingGifSources,
+		uncheckedGifSources: uncheckedSources,
+	});
+	const blocking = [
+		...issues,
+		...sources.flatMap((read) =>
+			read.pages.flatMap((sourcePage) =>
+				checkWriteDistractorsAccessibility(sourcePage.id, collectAllBlocksDeep(sourcePage.blocks), {
+					read,
+				}),
+			),
+		),
+	].filter(isExportBlockingIssue);
+	return { issues, blocking };
+}
+
 export async function assertExportAccessibility(
 	input: DesktopExportInput,
 	enforcementEnabled = true,
@@ -122,14 +156,8 @@ export async function assertExportAccessibility(
 	options: { locale?: string; authorWarnings?: AuthorWarning[]; checkFlashing?: boolean } = {},
 ): Promise<A11yIssue[]> {
 	const rawTitle = input.frontmatter?.title;
-	const page: PraxityPage = {
-		id: "export",
-		title:
-			typeof rawTitle === "string" && rawTitle.trim().length > 0
-				? rawTitle.trim()
-				: "Course export",
-		blocks: Array.isArray(input.blocks) ? input.blocks : [],
-	};
+	const title =
+		typeof rawTitle === "string" && rawTitle.trim().length > 0 ? rawTitle.trim() : "Course export";
 	const locale = options.locale ?? input.locale;
 	const t = createTranslator({
 		locale,
@@ -137,19 +165,16 @@ export async function assertExportAccessibility(
 		namespace: "a11yAudit",
 	});
 	const assetPaths = new Set(input.resolvedAssets.keys());
-	const uncheckedSources = new Map<string, GifSkipReason>();
-	const flashingGifSources =
-		options.checkFlashing === false
-			? new Set<string>()
-			: await findFlashingGifSources([page], readAsset, undefined, {
-					resolveAssetPath: (reference) => matchingDesktopAssetPath(reference, assetPaths),
-					uncheckedSources,
-				});
-	const report = checkCourseAccessibility([page], {
-		flashingGifSources,
-		uncheckedGifSources: uncheckedSources,
-	});
-	for (const issue of report.issues.filter((issue) => issue.rule === "gif-flash-unchecked"))
+	const { issues, blocking } = await findExportBlockingIssues(
+		{ id: "export", title, blocks: Array.isArray(input.blocks) ? input.blocks : [] },
+		sources,
+		readAsset,
+		{
+			checkFlashing: options.checkFlashing,
+			resolveAssetPath: (reference) => matchingDesktopAssetPath(reference, assetPaths),
+		},
+	);
+	for (const issue of issues.filter((issue) => issue.rule === "gif-flash-unchecked"))
 		options.authorWarnings?.push({
 			code: issue.rule,
 			severity: "warning",
@@ -158,25 +183,14 @@ export async function assertExportAccessibility(
 			hint: t("rules.gif-flash-unchecked.guidance.bullet1"),
 		});
 
-	const criticalIssues = [
-		...report.issues,
-		...sources.flatMap((read) =>
-			read.pages.flatMap((sourcePage) =>
-				checkWriteDistractorsAccessibility(sourcePage.id, collectAllBlocksDeep(sourcePage.blocks), {
-					read,
-				}),
-			),
-		),
-	]
-		.filter(isExportBlockingIssue)
-		.map((issue) =>
-			issue.rule === "gif-flash-threshold"
-				? {
-						...issue,
-						message: `${issue.sourceLocation}: ${t("rules.gif-flash-threshold.description")}`,
-					}
-				: issue,
-		);
+	const criticalIssues = blocking.map((issue) =>
+		issue.rule === "gif-flash-threshold"
+			? {
+					...issue,
+					message: `${issue.sourceLocation}: ${t("rules.gif-flash-threshold.description")}`,
+				}
+			: issue,
+	);
 
 	if (enforcementEnabled && criticalIssues.length > 0) {
 		throw new ExportAccessibilityError(criticalIssues);
