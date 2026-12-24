@@ -1,39 +1,114 @@
 # Studio release notes
 
-Studio 0.3.0 was the last standalone desktop release; Studio continues inside Rubato.
-The desktop workflow no longer publishes.
+Studio 0.3.0 was the last desktop release. Its workflow no longer publishes.
 
-## Unreleased
+## 0.4.0
 
-Pages courses with no layout set in `course.yaml` now preview and export with one page per step (`steps`). The same default applies to an unrecognised modern layout or Custom without a recognised base if the course has no nonblank `navLayout`. Steps applies to the whole course, so it can override lesson layout settings. Set `navLayout: sidebar` under `design` in `course.yaml` to restore the previous course and lesson layouts. Keep your existing lesson settings.
+Published courses keep the old player until you export them again and replace the copy in your LMS.
 
-Courses that set `colorText` under `design` look different when you preview or export them again. Hints, option letters and other secondary text, and the borders of fields and cards, now take a tint of that colour. Until now they kept the palette's slate grey. A tint is used only where text keeps at least 4.5:1 contrast and borders at least 3:1; otherwise the palette's own colour stays. Courses that don't set `colorText` keep their colours. Courses you exported earlier don't change until you export them again.
+Studio is now a command-line tool, `praxity`. The desktop app and its text editor are gone. You read and review the course in your browser with `praxity studio <course>`, and change the text in the lesson files or with `praxity edit`. [The command reference](../prax-format/cli.md) covers both, and `praxity export`, which makes the HTML, SCORM and PDF files.
 
-In Pages layouts, Previous, the page number and Next now share one row. On wider screens a long page or lesson name is cut short with an ellipsis, and the full name appears when the pointer rests on it. On narrow screens the bar no longer shows the names. Screen readers announce the full name at every width. The highlight activity and the retrieval sheet now sit in a card, like the other practice activities. They still print without one. In the highlight activity, Check now asks the learner to mark a passage first and keeps the answers hidden until they do. In Scroll layouts, the line that shows the current section is no longer faded, so it is slightly darker in every course.
+### Before you upgrade
 
-`praxity studio` opens the local Read preview. Browser text editing is removed. Use `praxity edit`, including `--rendered`, for guarded source changes. The legacy browser editor and Electron application are removed, including desktop IPC sharing, auto-update and desktop packaging. Existing course and identity files stay in place. Previous desktop workflows remain at `v0.3.0`; converter tags are unchanged. CLI export, `inspect --schema 1`, identity and narration commands remain supported.
+- **Courses written in the 0.3.0 desktop app don't open in this version.** They use an older lesson format. Studio names each lesson it can't read and changes nothing. Keep the 0.3.0 app to edit and export those courses. The rest of these notes apply to courses in the current format, which the command-line version of 0.3.0 already opened.
+- **Install Node, and Typst for PDFs.** Studio needs Node 24.22.1 or a later version 24, or Node 26. PDF export also needs Typst 0.15.1.
+- **Replace a course in the same LMS activity.** If your LMS keeps learners' progress when you do that, as Moodle does, learners carry on where they were in the new copy.
+- **Don't go back to an older SCORM 1.2 copy after learners have used the new one.** A copy exported before 0.4.0 may not be able to use progress that the new one saved. Learners may see no progress there, and what they do may not be saved. Their progress opens again when you restore the 0.4.0 copy.
+- **Check your pass mark if the course has a `praxity.json` file.** This file in the course folder holds export settings. Studio used to ignore the whole file if it left some settings out. Now its pass mark applies, so the course may start to report passed or failed.
+- **Look for unsaved drafts.** If you used the text editor that opened in the browser, `praxity recovery list <course>` lists drafts it kept, and `praxity recovery export-drafts <course> <new-folder>` copies each one to a text file. Copy the text you want into the lesson yourself.
 
-Question text now shows everything the author wrote. Code fences and `$$` math were missing from choice, match, order, categorize, rating, matrix and hotspot questions. So were images in choice, match, order and categorize questions, bulleted lists in order questions, and all text between a rating question and its scale. Export the course again to show them. Saved answers stay.
+### What looks different
 
-A rating question's text and an order question's bulleted lists now also reach the PDF, so the PDF's existing checks apply to them. A link to a missing page stops the PDF export. In a rating question, so does `$$` math without an authored text alternative in a French course, or a code line too long for the page. If the PDF can't draw the math, it leaves that rating question out and reports a warning.
+- Courses in the Pages layout that don't set a layout in `course.yaml` now show a bar at the bottom with Previous, the page number and Next, and a course outline beside the page. To keep the previous layout, set `navLayout: sidebar` under `design` in `course.yaml`.
+- The course outline ticks a page only when the learner has finished it, not when they open it, and shows how many pages of the course are done.
+- The button at the end of a lesson names the next lesson instead of saying "Next Module".
+- The last page says "Course complete" only when the course is complete. Until then it says "End of course".
+- If your course sets `colorText`, then hints, option letters and borders take a tint of that colour where contrast allows.
+- The highlight activity and the retrieval sheet sit in a card, like the other practice activities.
+- A checked question says Correct or Incorrect even when you wrote no feedback. To hide the result and the marks on the answers, write `feedback: never` before the first option. "Incorrect" replaces "Not quite".
+- Spacing and tick boxes grow with the text when a learner enlarges it.
 
-Save open edits before upgrading. Durable drafts from the retired editor remain in `.praxity/local/drafts/`; `v0.3.0` predates that storage. Use `praxity recovery list <course-directory>` to list them and `praxity recovery export-drafts <course-directory> <new-directory>` to copy every draft into a separate plain text file. The destination must be new. Recovery preserves saved source and stored drafts; it does not apply draft text to the course. Studio prints the retained count and recovery command at startup. Add `--lang fr` for French notices.
+### Fixes for learners
 
-Long lines of code inside list items, notes and quotes now wrap, and code blocks in cards scroll in their own box, so the page no longer scrolls sideways on phones or at high zoom. Screen readers and voice control now use the words shown on the Previous and Next buttons. Export a published course again to get both fixes.
+A rule, in this list, is a condition you write in a lesson, such as one that hides a block or requires it.
 
-Submitting a question group no longer takes focus away from a control the learner moves to right after submitting. Screen readers still hear the result or the missing-answer message. Export a published course again to get the fix.
+Answers and progress:
 
-In a SCORM 1.2 course, a learner's progress is now stored compressed once it no longer fits as plain text. Before, only courses with choice questions did this. Other courses could stop recording pages and results after a few long written answers. Learners' existing progress stays, and scores and completion are reported as before. When the storage does fill up, the learner sees a notice on the answer that wasn't saved and can shorten it. Export a published course again to get this.
+- Long written answers no longer stop a SCORM 1.2 course from saving progress and completing.
+- A learner who types or ticks before a page has finished loading no longer loses that work, or a saved answer.
+- When the LMS refuses to start or save, the learner is told to close the course and open it again.
+- When part of a page doesn't load, a message above the activity says that answers may not be saved.
+- A failed save or a failed read no longer erases saved progress.
+- When a learner opens the last page they still had to see, a course without a pass mark is reported complete at once. Before, closing the browser on a phone could lose the completion.
+- Pages you removed from a course no longer count toward completion.
+- A finished SCORM 2004 course without a pass mark reopens for viewing only, so the finished record in the LMS stays as it was.
 
-Don't put an older copy of a SCORM 1.2 course back in the LMS once learners have used the new one. A copy exported before 24 October 2026 can't read compressed progress: learners see a course with no progress, and what they do there isn't saved. Their earlier progress isn't lost. It opens again when you restore the newer copy. A copy exported between 24 October 2026 and this version shows the progress, but if the course has no choice question, it can't save anything more for a learner whose progress is compressed.
+Questions:
 
-Tick boxes in questions and checklists, and the boxes around answer letters, now sit level with the middle of the first line of text. They also grow when the learner enlarges the text. Tick boxes in questions used to sit too high. Export a published course again to get this.
+- The page now shows code, equations, images and lists that you put between a question and its answers.
+- An option's feedback appears only when the learner chose that option.
+- Fill-in-the-blank answers are right whichever style of apostrophe or quotation mark the learner types.
+- A hotspot question with several right spots can now be answered correctly.
+- A learner can't use up a try by submitting an empty answer, and a question group says which question still needs an answer.
+- A question group gives its result even when a rule keeps one of its required questions hidden.
+- A question group with a pass mark but no scored questions now passes at that mark. It used to pass only when every answer was right.
 
-Learners now read an option's feedback only when they chose that option. In a choice question with feedback on some options, choosing one without any used to show another option's feedback. So did "I don't know". Those answers now show just the result, or the question's own `feedback:` or `incorrect:` text if there is one. In a question with no right answer, each chosen option now shows its own feedback; before, learners could see only the first option's. Answers, scores and progress already saved don't change. Export a published course again to get the fix.
+Moving through the course:
 
-After Check, screen readers now get the feedback for every option a learner ticked in a choice question that allows several answers. Try again or Continue is described with each ticked option's name, whether it is right, and its feedback. Before, the description covered only the first ticked option and didn't name it, so a learner with a wrong answer could hear "Correct". When no button follows, focus now goes to the chosen option's feedback instead of the number of attempts used. Export a published course again to get the fix.
+- Next no longer waits for an activity that a rule hides, or for a question group the learner has already completed.
+- When Next can't open the next page, it leads the learner to the activity that is still to do, including one on another slide of a card set or on the back of a card.
+- Arrow keys stay inside a question on a card, and scroll a wide table on a slide.
+- A link to a later slide opens that slide alone, not the whole lesson on one page.
+- A rule that adds or subtracts points counts once each time its condition becomes true. It could count the same answer more than once.
+- A rule that jumps to a block now opens the page that holds it.
+- Links in checklist items work.
 
-A phone link, or a link to a course file or another page, no longer stops the PDF export. Phone links work in the PDF, and a link to a course page goes to that page. A link to a file prints as its label, with a footnote saying that the file is available in the interactive course. In checklists, that note is now a footnote too. If a link still stops the export, the message names the lesson and the link, in English or French.
+Screen readers, voice control and small screens:
+
+- After Check, a screen reader reads the result and feedback for every option the learner ticked.
+- Voice control users can say the words shown on Previous and Next.
+- Pages in languages such as `fr-ca` are read with the right voice.
+- Long lines of code wrap or scroll in their own box, so the page no longer scrolls sideways on a phone.
+- A written answer downloaded as a Word file has a real heading.
+
+### Changes in LMS reports
+
+- Teachers can now read learners' answers to match, order, categorize, matrix, hotspot and fill-blank questions in the LMS report, and Moodle now records the SCORM 2004 answers it used to refuse. Answers already in the LMS don't change.
+- The LMS now receives learners' ratings, as answers that are neither right nor wrong.
+
+### Changes for authors
+
+Before you export:
+
+- `praxity studio <course>` lists every lesson error before it opens the preview. You can fix them and choose "Check again", or open the preview anyway.
+- `praxity inspect <course>` and a refused export list the same errors, each with its file, its line and what to change, in English or French. If a script runs `inspect`, note that it now exits with status 1 for all of them. It used to exit with 0 for many.
+- The export warns you about a missing file, a recording that may no longer match its text, a style setting that has no effect, and a rule that can hide a question the pass mark needs.
+- `praxity studio <course> --review` opens the course with a comments panel, a way to show the right answers, and a list of problems on each page, such as an image without alt text.
+- `praxity edit` says how to correct its arguments.
+- Studio keeps an ID for each page and question, so that learners' saved answers stay with the right one. When an edit would lose an ID, `praxity identity init` now explains how to keep it.
+
+A course that exported with an earlier version stops now if it has:
+
+- a lesson listed in `course.yaml` whose file is missing
+- a `praxity.json` file with a value Studio can't use
+- a link address with a space in it, or one that starts with `/` and isn't in `/assets/`
+- a glossary term that no lesson defines, or that has two different definitions
+- a rule that requires a block learners can't complete, such as a note
+- a block placed inside another where it isn't allowed. Studio used to leave it out of the course without telling you
+- a GIF that flashes quickly
+
+Other changes:
+
+- A glossary definition appears wherever the course mentions the term, not only on the page that defines it.
+- A text link to a file in `/assets/` works in HTML and SCORM exports, and HTML code shown as text no longer stops the export.
+- Phone links, and links to course files and pages, no longer stop the PDF export. A link to a file prints as its label with a footnote.
+- The PDF now includes a rating question's text and an order question's lists.
+- A lesson can show its own time, such as `time: About 12 minutes`.
+- `praxity studio` opens each course at a new address on your computer. Comments you typed but never sent in an earlier version stay at the old address. [Open Studio](../prax-format/cli.md#open-studio) says how to reach them.
+- Generated narration no longer runs a heading into the text after it, once you record the lesson again.
+- If two authors each add a page with the same name and merge their work with Git, Studio still opens the course.
+- `praxity --version` also prints the commit it was built from.
+- Studio and the exported course player are under the MIT licence.
 
 ## Owner steps before the first public release
 
