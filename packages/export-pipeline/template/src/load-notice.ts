@@ -1,6 +1,6 @@
 import { loadNoticeStrings } from "@praxity/shared-blocks/i18n/load-notice-strings";
 import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
-import { scrollElementIntoView } from "@praxity/shared-blocks/viewer/scroll-into-view";
+import { NOTICE, PAGE_NAV_SKIP } from "./components/page-end-notice";
 import { PAGE_SCRIPT, SCRIPT_WAIT_MS } from "./page-scripts";
 import { showTabsText } from "./tabs-text";
 
@@ -8,26 +8,12 @@ const ANSWERS = ["assessment", "assessmentGroup", "rating", "checklist", "signat
 	.map((name) => `[data-island="${name}"]`)
 	.join();
 const SELF_CHECKS = "[data-self-check],[data-write-distractors]";
-const NOTICE = "[data-load-notice]";
 const WAITS_FOR_SELF_CHECK = "data-self-check-dependencies";
-const PAGE_NAV_SKIP = ".praxity-page-nav-skip,.praxity-embed-nav-skip";
 const UNOPENED_TABS =
 	'[data-island="tabs"]:not([data-hydrated]) > .praxity-tabs-static > .praxity-tabs-list';
 const PAGE_SCRIPTS = ["loader", "host", "logic", "lifetime"];
 
 export type IslandScriptReport = { name: string; status: "asked" | "arrived" | "failed" };
-
-export function focusPageEndNotice(doc: Document): void {
-	const notice = doc.querySelector(PAGE_NAV_SKIP)?.previousElementSibling as
-		| HTMLElement
-		| null
-		| undefined;
-	if (!notice?.matches(NOTICE)) return;
-	notice.tabIndex = -1;
-	notice.blur();
-	notice.focus({ preventScroll: true });
-	scrollElementIntoView(notice, { block: "center" });
-}
 
 export function installLoadNotice(doc: Document, view: Window & typeof globalThis): void {
 	const missing = new Set<string>();

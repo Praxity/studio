@@ -13,7 +13,7 @@ import { resetScormSessions } from "../../src/scorm/api/session";
 import { keepsArrowKeys } from "./components/arrow-keys";
 import type { ScormResumeCueOptions } from "./components/scorm-resume-focus";
 import type { CourseHostConfig } from "./hosts/course-host";
-import { focusPageEndNotice, installLoadNotice } from "./load-notice";
+import { installLoadNotice } from "./load-notice";
 
 type PageShellConfig = {
 	version: 1;
@@ -314,12 +314,16 @@ function installBlockDeeplink(): void {
 }
 
 function installKeyboardNavigation(config: PageShellConfig): void {
-	document.addEventListener("click", (event) => {
-		if (!event.defaultPrevented || !(event.target instanceof Element)) return;
-		const link = event.target.closest<HTMLElement>("a[data-page-number]");
-		if (Number(link?.dataset.pageNumber) > config.currentPage && isSelfCheckForwardBlocked())
-			focusPageEndNotice(document);
-	});
+	if (document.documentElement.hasAttribute("data-self-check-dependencies"))
+		for (const link of document.querySelectorAll<HTMLElement>("a[data-page-number]"))
+			link.addEventListener(
+				"click",
+				(event) => {
+					if (Number(link.dataset.pageNumber) > config.currentPage && isSelfCheckForwardBlocked())
+						event.preventDefault();
+				},
+				true,
+			);
 	if (!config.keyboardArrows) return;
 	document.addEventListener("keydown", (event) => {
 		if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;

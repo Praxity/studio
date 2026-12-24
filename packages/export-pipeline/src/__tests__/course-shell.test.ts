@@ -467,38 +467,6 @@ it("blocks keyboard fallback through the shared authored gate and allows backwar
 	delete window.__praxityLogicEngine;
 });
 
-it.each([
-	["moves focus to the page's notice each time", true, "", true],
-	["leaves focus alone when no script stops the link", false, "", false],
-	["leaves focus alone without the page's notice", true, "data-self-check", false],
-])("a press on Next %s", (_name, stopped, selfCheck, focuses) => {
-	document.documentElement.setAttribute("data-self-check-dependencies", "check");
-	document.head.innerHTML =
-		'<script id="praxity-shell-config" type="application/json">{"version":1,"kind":"page","currentPage":2,"slugs":["page-1","page-2","page-3"]}</script><script src="host-standalone-A.js"></script>';
-	const focused = vi.fn();
-	document.addEventListener("focusin", focused);
-	try {
-		initializeCourseShell();
-		document.body.innerHTML = `<main><p ${selfCheck}>Text</p><a id="end" class="praxity-page-nav-skip" href="#praxity-page-nav"></a></main><nav id="praxity-page-nav"><a data-page-number="1" href="#one">Previous</a><a data-page-number="3" href="#three"><span>Next</span></a></nav>`;
-		if (stopped)
-			document.querySelector("nav")?.addEventListener("click", (event) => event.preventDefault());
-		document.querySelector("script[src]")?.dispatchEvent(new Event("error"));
-		const notice = document.querySelector("[data-load-notice]");
-		expect(notice === null).toBe(selfCheck !== "");
-		document.querySelector<HTMLElement>("nav a")?.click();
-		expect(focused).not.toHaveBeenCalled();
-		for (const presses of [1, 2]) {
-			document.querySelector<HTMLElement>("nav a span")?.click();
-			expect(focused).toHaveBeenCalledTimes(focuses ? presses : 0);
-			expect(document.activeElement).toBe(focuses ? notice : document.body);
-			expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(focuses ? presses : 0);
-		}
-	} finally {
-		document.removeEventListener("focusin", focused);
-		document.documentElement.removeAttribute("data-self-check-dependencies");
-	}
-});
-
 it("restores a configured fallback destination and host decoration after the gate releases", () => {
 	document.head.innerHTML =
 		'<script id="praxity-shell-config" type="application/json">{"version":1,"kind":"page","keyboardArrows":true,"nextHref":"../next.html?mode=embed","currentPage":1,"slugs":["page-1","next"]}</script>';

@@ -290,6 +290,46 @@ describe("native navigation island", () => {
 		},
 	);
 
+	it.each([
+		["moves focus to the page's message each time", true],
+		["leaves focus alone on a page without the message", false],
+	])("a press on a Next that waits for a self-check %s", async (_name, waits) => {
+		const mouse = ["click", "mousedown", "mouseup"];
+		const containers = [window, document, document.documentElement, document.body].map((target) =>
+			vi.spyOn(target, "addEventListener"),
+		);
+		const scroll = vi.fn();
+		Element.prototype.scrollIntoView = scroll;
+		document.documentElement.setAttribute("data-self-check-dependencies", "check");
+		document
+			.querySelector("main")
+			?.insertAdjacentHTML(
+				"beforeend",
+				`${waits ? "<p data-load-notice>Part of this page didn't load.</p>" : "<p>Text</p>"}<a class="praxity-page-nav-skip" href="#praxity-page-nav"></a>`,
+			);
+		document.body.insertAdjacentHTML(
+			"beforeend",
+			'<nav id="praxity-page-nav"><a data-page-slug="three" data-page-number="3" href="three.html"><span>Next</span></a></nav>',
+		);
+		const message = document.querySelector("[data-load-notice]");
+		const focused = vi.fn();
+		message?.addEventListener("focus", focused);
+		try {
+			await import("../../template/src/islands/island-nav");
+			expect(focused).not.toHaveBeenCalled();
+			for (const presses of [1, 2]) {
+				document.querySelector<HTMLElement>("#praxity-page-nav span")?.click();
+				expect(focused).toHaveBeenCalledTimes(waits ? presses : 0);
+				expect(document.activeElement).toBe(message ?? document.body);
+				expect(scroll).toHaveBeenCalledTimes(waits ? presses : 0);
+			}
+			for (const container of containers)
+				expect(container.mock.calls.filter(([type]) => mouse.includes(type))).toEqual([]);
+		} finally {
+			document.documentElement.removeAttribute("data-self-check-dependencies");
+		}
+	});
+
 	it("focuses the content heading on ordinary arrival without a live message", async () => {
 		sessionStorage.setItem("praxity:focus-page-content", "true");
 		await import("../../template/src/islands/island-nav");

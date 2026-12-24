@@ -4,6 +4,7 @@ import {
 	createSelfCheckIntersectionObserver,
 	createSelfCheckResizeObserver,
 	dispatchSelfCheckEvent,
+	isSelfCheckForwardBlocked,
 	observeSelfCheckLifetime,
 	requestSelfCheckFrame,
 	selfCheckEpochTicket,
@@ -27,6 +28,7 @@ import {
 	renderCourseCompletionResult,
 } from "../components/course-completion-result";
 import { focusNavigationContent, resumeFocusTarget } from "../components/navigation-content-focus";
+import { focusPageEndNotice } from "../components/page-end-notice";
 import { initializeFloatingToc } from "./floating-toc";
 
 interface ViewerConfigLike {
@@ -121,7 +123,7 @@ function initializeLinks(): void {
 				return;
 			}
 			const targetPage = Number(link.dataset.pageNumber ?? currentPage);
-			navigatePage({
+			const moved = navigatePage({
 				targetSlug,
 				direction: targetPage > currentPage ? "forward" : "backward",
 				currentSlug: config.currentSlug,
@@ -129,6 +131,7 @@ function initializeLinks(): void {
 				pageIdMap: config.pageIdMap,
 				trigger: link.hasAttribute("data-module-pages") ? "module" : "linear",
 			});
+			if (!moved && isSelfCheckForwardBlocked()) focusPageEndNotice(document);
 		});
 	});
 
