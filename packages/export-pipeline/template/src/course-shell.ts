@@ -314,18 +314,12 @@ function installBlockDeeplink(): void {
 }
 
 function installKeyboardNavigation(config: PageShellConfig): void {
-	if (document.documentElement.hasAttribute("data-self-check-dependencies"))
-		for (const link of document.querySelectorAll<HTMLElement>("a[data-page-number]"))
-			link.addEventListener(
-				"click",
-				(event) => {
-					if (Number(link.dataset.pageNumber) <= config.currentPage || !isSelfCheckForwardBlocked())
-						return;
-					event.preventDefault();
-					focusPageEndNotice(document);
-				},
-				true,
-			);
+	document.addEventListener("click", (event) => {
+		if (!event.defaultPrevented || !(event.target instanceof Element)) return;
+		const link = event.target.closest<HTMLElement>("a[data-page-number]");
+		if (Number(link?.dataset.pageNumber) > config.currentPage && isSelfCheckForwardBlocked())
+			focusPageEndNotice(document);
+	});
 	if (!config.keyboardArrows) return;
 	document.addEventListener("keydown", (event) => {
 		if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
