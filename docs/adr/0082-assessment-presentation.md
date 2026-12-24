@@ -146,9 +146,9 @@ Assessment controls must preserve native semantics, question descriptions and de
   group names the question as its picker does. A partly answered question isn't called unanswered,
   but one whose answer was cleared is; if nothing else would be said, the group repeats its progress
   line. Written answers in a group with nothing to check keep only "Responses saved". A question
-  hidden by course logic is never asked for, because the learner can't reach it. A required question that is hidden
-  and unanswered when the learner submits doesn't hold back the group result either; see
-  `groupNeedsNow` in ADR 0084.
+  hidden by course logic is never asked for, because the learner can't reach it. A required question
+  that a rule still hides after the learner submits doesn't hold back the group result either; see
+  `leftOutNow` in ADR 0084.
 
   Evidence: `packages/shared-blocks/tests/unanswered-submission.test.tsx`, "a group submitted with an
   unanswered question".

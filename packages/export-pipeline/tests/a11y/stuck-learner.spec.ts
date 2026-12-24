@@ -226,39 +226,69 @@ test("a rule that requires an accordion lets the learner go on once the self-che
 	await expect(page.getByText("The end.")).toBeVisible();
 });
 
-for (const [pick, summary, revealed] of [
-	["Yes", "1 of 1 correct · Score: 100% - Passed", true],
-	["No", "0 of 1 correct · Score: 0% - Not passed", false],
-] as const)
-	test(`a group gives its result without the question that was hidden, and keeps it after a reload, after ${pick}`, async ({
+const groupPage = (page: Page) => ({
+	submit: page.getByRole("button", { name: "Submit all" }),
+	results: page.locator("[data-assessment-group-results]"),
+	later: page.locator(".praxity-block", { hasText: "Second" }).last(),
+	pick: (name: string) => page.getByRole("radio", { name, exact: true }).check(),
+});
+
+test("a group gives its result without the question that stays hidden, and keeps it after a reload", async ({
+	page,
+}) => {
+	await open(page, "group");
+	const { submit, results, later, pick } = groupPage(page);
+	await expect(submit).toBeEnabled();
+	await expect(later).toBeHidden();
+	await pick("No");
+	await submit.click();
+	for (const visit of ["submitted", "reopened"]) {
+		await expect(results, visit).toContainText("0 of 1 correct · Score: 0% - Not passed");
+		await expect(results, visit).not.toContainText("Second");
+		await expect(later, visit).toBeHidden();
+		if (visit === "submitted") await page.reload();
+	}
+	await next(page).click();
+	await expect(page.getByText("The end.")).toBeVisible();
+});
+
+for (const slow of [false, true])
+	test(`a group counts the question its own answers reveal${slow ? " when the rules script is slow" : ""}`, async ({
 		page,
 	}) => {
+		let release = () => {};
+		if (slow) {
+			const held = new Promise<void>((resolve) => {
+				release = resolve;
+			});
+			await page.route("**/island-logic-*.js", async (route) => {
+				await held;
+				await route.fallback();
+			});
+		}
 		await open(page, "group");
-		const submit = page.getByRole("button", { name: "Submit all" });
-		const results = page.locator("[data-assessment-group-results]");
-		const later = page.locator(".praxity-block", { hasText: "Second" }).last();
+		const { submit, results, later, pick } = groupPage(page);
 		await expect(submit).toBeEnabled();
-		await expect(later).toBeHidden();
-		await page.getByRole("radio", { name: pick, exact: true }).check();
+		await pick("Yes");
 		await submit.click();
-		for (const visit of ["submitted", "reopened"]) {
-			await expect(results, visit).toContainText(summary);
-			await expect(results, visit).not.toContainText("Second");
-			await expect(later, visit).toBeVisible({ visible: revealed });
-			await expect(submit, visit).toBeVisible({ visible: revealed });
-			if (visit === "submitted") await page.reload();
+		if (slow) {
+			await expect(page.locator('[data-result="correct"]').first()).toBeVisible();
+			await page.waitForTimeout(300);
+			await expect(later).toBeHidden();
+			await expect(results).toBeEmpty();
+			release();
+		} else {
+			await expect(
+				page.getByText("Answer all required questions before submitting.").first(),
+			).toBeVisible();
 		}
-		if (revealed) {
-			await page.getByRole("radio", { name: "Down", exact: true }).check();
-			await submit.click();
-			await expect(later.locator("[data-assessment-display]").first()).toHaveAttribute(
-				"data-result",
-				"incorrect",
-			);
-			await expect(results).toContainText(summary);
-		}
-		await next(page).click();
-		await expect(page.getByText("The end.")).toBeVisible();
+		await expect(later).toBeVisible();
+		await expect(results).not.toContainText("correct");
+		await pick("Down");
+		await submit.click();
+		await expect(results).toContainText("1 of 2 correct · Score: 50% - Not passed");
+		await page.reload();
+		await expect(results).toContainText("1 of 2 correct · Score: 50% - Not passed");
 	});
 
 for (const width of [320, 1280])
