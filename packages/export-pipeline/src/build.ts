@@ -1433,7 +1433,11 @@ async function applyDeploymentTarget(
 	);
 }
 
-async function versionRuntimeSite(siteDir: string, contentDocuments: number): Promise<string> {
+async function versionRuntimeSite(
+	siteDir: string,
+	contentDocuments: number,
+	lessons: { id: string; pageIds: string[] }[],
+): Promise<string> {
 	const names = await enumerateFiles(siteDir);
 	const files: CourseArtifactFile[] = [];
 	for (const name of names)
@@ -1441,12 +1445,13 @@ async function versionRuntimeSite(siteDir: string, contentDocuments: number): Pr
 	const version = filesRevision(files);
 	const config =
 		'<script id="praxity-deployment-config" type="application/json">{"format":"runtime"';
+	const added = `,"version":"${version}","lessons":${escapeJsonForScript(JSON.stringify(lessons.map(({ id, pageIds }) => ({ id, pageIds }))))}}`;
 	let versioned = 0;
 	for (const name of names.filter((name) => name.endsWith(".html"))) {
 		const file = path.join(siteDir, name);
 		const html = await readFile(file, "utf8");
 		if (!html.includes(`${config}}`)) continue;
-		await fs.writeFile(file, html.replace(`${config}}`, `${config},"version":"${version}"}`));
+		await fs.writeFile(file, html.replace(`${config}}`, config + added));
 		versioned++;
 	}
 	if (versioned < contentDocuments)
@@ -1505,10 +1510,15 @@ async function deployCourseArtifact(
 			schemaFiles.push({ name: "tincan.xml", content: Buffer.from(tincanXml, "utf-8") });
 		}
 		if (target.format === "runtime") {
-			const version = await versionRuntimeSite(distDir, contentDocumentCount(artifact));
+			const content = runtimeCourse(course, artifact.content);
+			const version = await versionRuntimeSite(
+				distDir,
+				contentDocumentCount(artifact),
+				content.lessons,
+			);
 			schemaFiles.push({
 				name: "course.json",
-				content: Buffer.from(JSON.stringify(runtimeCourse(course, version, artifact.content))),
+				content: Buffer.from(JSON.stringify({ ...content, version })),
 			});
 		}
 		const zip = await createZip(packageDir, manifestXml, schemaFiles);

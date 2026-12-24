@@ -254,6 +254,19 @@ sends the event again if the learner checks another answer or comes back and che
 same one. No reply opens a sign-in message for this event, because those messages are about
 answers sent to the host.
 
+The page also reports each lesson to the same address, once in each browser tab. The
+body has `attemptId`, `contentVersion`, `age`, the lesson's `id` as `lessonId`, and
+one of these as `kind`:
+
+- `lesson-opened` when the learner first opens a page in the lesson.
+- `lesson-finished` when they select Next on the lesson's last page, select Finish in
+  Guided slides, or finish the course in that lesson. Going to the next lesson from the
+  course menu doesn't count, and neither does opening the last page.
+
+A learner who comes back later is reported again, so the host should use the earliest
+of each. This way a host that doesn't store reports until the learner agrees gets the
+lesson once they have. No reply opens a sign-in message for these events either.
+
 The host identifies the learner from its own sign-in and works out right or wrong from
 `course.json`. It returns 401 when nobody is signed in, and 412 when the
 `Praxity-Learner` header is missing or names anyone but the signed-in learner.

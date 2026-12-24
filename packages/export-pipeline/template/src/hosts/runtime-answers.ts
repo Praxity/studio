@@ -2,10 +2,12 @@ import { getSignInNotices } from "@praxity/shared-blocks/i18n/sign-in-notices";
 import { selfCheckEpochTicket } from "@praxity/shared-blocks/self-check-consumers";
 import { runtimeUuid } from "../../../src/scorm/api/runtime-uuid";
 import { isRecord, parseJsonRecord } from "./host-json";
+import type { LessonEvent } from "./runtime-lessons";
 
 const FIRST_RETRY_DELAY = 30_000;
 const LONGEST_RETRY_DELAY = 600_000;
 const EXPIRY_TOLERANCE = 60_000;
+const ANSWER = "choice-attempt";
 const WRITTEN = "written-answer-exists";
 
 interface Waiting {
@@ -20,7 +22,11 @@ export interface RuntimePage {
 	signedInUntil: number;
 }
 
-export function sendRuntimeAnswers(win: Window & typeof globalThis, page: RuntimePage): void {
+export function sendRuntimeEvents(
+	win: Window & typeof globalThis,
+	page: RuntimePage,
+): (kind: LessonEvent, lessonId: string) => void {
+	const recorded = `praxity-lesson:${page.learner}:`;
 	const store = waitingAnswers(win, `praxity-answer:${page.learner}:`);
 	const notice = signInNotice(win);
 	const sending = new Set<string>();
@@ -28,7 +34,7 @@ export function sendRuntimeAnswers(win: Window & typeof globalThis, page: Runtim
 	let delay = FIRST_RETRY_DELAY;
 
 	const show = (reason: "expired" | "ended", { kind }: Record<string, unknown>) => {
-		if (kind !== WRITTEN) notice.show(reason);
+		if (kind === ANSWER) notice.show(reason);
 	};
 	const send = async (id: string, { answer, answeredAt }: Waiting, justGiven = false) => {
 		if (sending.has(id)) return;
@@ -47,6 +53,7 @@ export function sendRuntimeAnswers(win: Window & typeof globalThis, page: Runtim
 		sending.delete(id);
 		const signedOut = status === 401 || status === 412;
 		if (status !== 0 && status !== 429 && status < 500 && !signedOut) {
+			if (answer.lessonId) remember(win, `${recorded}${answer.kind}:${answer.lessonId}`);
 			store.remove(id);
 			delay = FIRST_RETRY_DELAY;
 			if (status < 400) {
@@ -78,13 +85,11 @@ export function sendRuntimeAnswers(win: Window & typeof globalThis, page: Runtim
 	win.document.addEventListener("visibilitychange", () => {
 		if (win.document.visibilityState === "visible") resend();
 	});
-	const record = (answer: Record<string, unknown>) => {
-		if (!page.isCurrent()) return show("ended", answer);
+	const record = (event: Record<string, unknown>) => {
 		const id = runtimeUuid();
-		const waiting = {
-			answer: { attemptId: id, kind: "choice-attempt", contentVersion: page.version, ...answer },
-			answeredAt: Date.now(),
-		};
+		const answer = { attemptId: id, kind: ANSWER, contentVersion: page.version, ...event };
+		if (!page.isCurrent()) return show("ended", answer);
+		const waiting = { answer, answeredAt: Date.now() };
 		store.add(id, waiting);
 		void send(id, waiting, true);
 	};
@@ -112,6 +117,26 @@ export function sendRuntimeAnswers(win: Window & typeof globalThis, page: Runtim
 	win.document.addEventListener("praxity:block-interaction", recordWritten);
 	win.document.addEventListener("praxity:distractor-answer-checked", recordWritten);
 	resend();
+	return (kind, lessonId) => {
+		if (isRemembered(win, `${recorded}${kind}:${lessonId}`)) return;
+		for (const { answer } of store.all().values())
+			if (answer.kind === kind && answer.lessonId === lessonId) return;
+		record({ kind, lessonId });
+	};
+}
+
+function remember(win: Window, key: string): void {
+	try {
+		win.sessionStorage.setItem(key, "1");
+	} catch {}
+}
+
+function isRemembered(win: Window, key: string): boolean {
+	try {
+		return win.sessionStorage.getItem(key) !== null;
+	} catch {
+		return false;
+	}
 }
 
 function waitingAnswers(win: Window, prefix: string) {
