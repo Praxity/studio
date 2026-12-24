@@ -387,6 +387,10 @@ const messages = {
 				? "Studio ne peut pas utiliser le contenu de cette autoévaluation. Vérifiez la consigne, la réponse modèle et les critères."
 				: `Limitez ${selfCheckField(field, "fr")} à ${max} caractères.`,
 	},
+	"blank-answer-glossary-term": {
+		en: "A blank’s answer can’t contain a glossary term. Write the plain term in the answer, such as PPE instead of [PPE]{}, and put the glossary term elsewhere in the sentence.",
+		fr: "La réponse d’un blanc à remplir ne peut pas contenir un terme du glossaire. Écrivez le terme simple dans la réponse, par exemple EPI au lieu de [EPI]{}, et placez le terme du glossaire ailleurs dans la phrase.",
+	},
 	"private-choice-practice-only": {
 		en: "A private choice must be optional, unscored, outside assessment groups and without a gate.",
 		fr: "Un choix privé doit être facultatif, sans score, hors des groupes d’évaluations et sans condition de progression.",
