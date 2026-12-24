@@ -40,7 +40,7 @@ Conditions accept is, isNot, >, <, >=, <=, contains, isEmpty, isNotEmpty and isA
 
 A card set named in `require` holds Next until the learner has turned every card that has a back, in any layout. A set with no backs never holds Next.
 
-`require` accepts blocks that learners can complete: a question or rating, a group of questions, a self-check, a checklist, a signature or a card set. It also accepts a block that contains one of these, such as an accordion with a checklist in it. Next is held until every self-check in that block is done or, if it has none, until one of its activities is done. Learners can't complete a note, a heading or an accordion that holds only text, so a rule that required one could block Next for good. Export and `praxity inspect` refuse that rule with `require-not-completable`, whatever its condition. The message gives the block's name and line. A card set inside another block counts only if one of its cards has a back.
+`require` accepts blocks that learners can complete: a question or rating, a group of questions, a self-check, a checklist, a signature or a card set. It also accepts a block that contains one of these, such as an accordion with a checklist in it. Next is held until every self-check in that block is done or, if it has none, until one of its activities is done. While rules hide every activity in the block, it doesn't hold Next. When a rule shows one again, it does. Learners can't complete a note, a heading or an accordion that holds only text, so a rule that required one could block Next for good. Export and `praxity inspect` refuse that rule with `require-not-completable`, whatever its condition. The message gives the block's name and line. A card set inside another block counts only if one of its cards has a back.
 
 To calculate a total from the current answers instead, put a rule that sets the variable above the rules that add to it. Each time `set` runs, the `add` and `subtract` rules below it whose conditions are true apply again to the new value.
 
@@ -49,5 +49,7 @@ While its rule is true, `jump @name` makes Next open the page that holds the blo
 The optional because clause is a JSON double-quoted string. Escape quotes, backslashes and control characters with JSON escapes. The reason explains the unavailable Continue control. Without a reason, a localized fallback cannot describe your prerequisite.
 
 Conditional visibility uses braces, as in `::: note Hint {visible="attempts >= 3"}`. Put learner text in the body. Use hide for initially hidden content shown by rules.
+
+In a course with a pass mark, make sure every learner can answer the questions it needs. If a learner finishes while a rule hides one they haven't answered, the LMS gets no pass or fail. Export and `praxity inspect` [warn about such a rule](../cli.md#export-settings).
 
 Course validation checks referenced variables, block names and fields. Unknown actions fail visibly. Export and `praxity inspect` still succeed, with a warning, when a rule names a block that isn't published, a jump finds no other page to open, or a condition reads a block on another page. Use the [Continue gate pattern](../examples/patterns/continue-gate.prax) and [scenario feedback pattern](../examples/patterns/scenario-feedback.prax) for complete examples. Guided module decks and static PDF workbooks refuse unsupported dynamic logic.

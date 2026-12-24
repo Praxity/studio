@@ -233,7 +233,7 @@ function renderNodes(
 				case "link": {
 					const label = renderNodes(node.children, options, false);
 					return interactive
-						? `<a href="${escapeHtml(node.destination.value)}">${label}</a>`
+						? `<a href="${escapeHtml(node.destination.value.replace(/^\/assets\//, "assets/"))}">${label}</a>`
 						: label;
 				}
 				case "term": {

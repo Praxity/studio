@@ -36,11 +36,25 @@ A mention shows its definition where the learner can open it: page text, heading
 
 Set design.glossaryPage to false to keep tooltips without publishing the aggregated glossary page.
 
+To link to a file, put it in the course's `assets/` folder and write its path:
+`[Guide](/assets/guide.pdf)` or `[Guide](assets/guide.pdf)`. Both work the same way.
+Write a space in the file name as `%20`: `[Guide](/assets/my%20guide.pdf)`.
+
 Inline Markdown links open in the current tab. To author a new-tab link, use a
 [button block](blocks-content.md#button) with `{newTab}`. Published new-tab links,
 including links inside glossary popovers and media fallbacks, carry a decorative
 external-link icon and a visually hidden warning, "(opens in a new tab)" in English
 or "(s’ouvre dans un nouvel onglet)" in French.
+
+Write a web address in full, starting with `https://`. Start the address of a file in the course's
+`assets/` folder with `/assets/`. Studio refuses any other address that starts with `/`, such as `/guide`, because it
+wouldn't lead anywhere once the course is in an LMS. The same rule covers images, video, audio,
+buttons and bookmarks, except that those blocks also accept `//example.com/page` and publish it as
+`https://example.com/page`.
+
+Studio also refuses a space, a line break or a title inside the parentheses of a link. Write a
+space in an address as `%20`. In a source note, a link with a space appears as plain text. To show
+link syntax as text, put it in inline code or write `\[`.
 
 Doodles accept nested inline formatting. Modifiers include wavy, thick, thin and dashed. Keep the marked text readable without the decoration.
 

@@ -24,8 +24,9 @@ runs:
       uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: ${{ runner.temp }}/playwright-debs
-        key: playwright-debs-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.image.outputs.os }}-${{ inputs.playwright-version }}-${{ inputs.browser }}-${{ steps.image.outputs.version }}
+        key: playwright-debs-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.image.outputs.os }}-${{ inputs.playwright-version }}-${{ inputs.browser }}-${{ steps.image.outputs.version }}-
         restore-keys: |
+          playwright-debs-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.image.outputs.os }}-${{ inputs.playwright-version }}-${{ inputs.browser }}-${{ steps.image.outputs.version }}-
           playwright-debs-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.image.outputs.os }}-${{ inputs.playwright-version }}-${{ inputs.browser }}-
     - name: Prepare apt archive reuse
       shell: bash
@@ -35,7 +36,7 @@ runs:
         sudo install -d -o _apt -g root -m 0700 /var/cache/apt/archives/partial
         # Docker's cleanup hook otherwise deletes the downloads before we can save them.
         sudo rm -f /etc/apt/apt.conf.d/docker-clean
-        echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99playwright-cache >/dev/null
+        printf '%s\n' 'APT::Keep-Downloaded-Packages "true";' 'DPkg::Lock::Timeout "30";' | sudo tee /etc/apt/apt.conf.d/99playwright-cache >/dev/null
         shopt -s nullglob
         debs=("$RUNNER_TEMP/playwright-debs/"*.deb)
         # Completed archives bypass apt's hashes; partial files take its verified resume path.
@@ -47,7 +48,20 @@ runs:
       env:
         PLAYWRIGHT_PACKAGE: ${{ inputs.package }}
         PLAYWRIGHT_BROWSER: ${{ inputs.browser }}
-      run: pnpm --filter "$PLAYWRIGHT_PACKAGE" exec playwright install --with-deps "$PLAYWRIGHT_BROWSER"
+      run: |
+        for minutes in 3 8; do
+          status=0
+          timeout -k 10 "${minutes}m" pnpm --filter "$PLAYWRIGHT_PACKAGE" exec playwright install --with-deps "$PLAYWRIGHT_BROWSER" || status=$?
+          if ((status == 0)); then break; fi
+          echo "Installing Playwright's $PLAYWRIGHT_BROWSER failed (exit $status; 124 means it took over $minutes minutes)."
+          sudo pkill -x apt-get || true
+          sleep 5
+          sudo dpkg --configure -a || true
+        done
+        if ((status)); then
+          echo "::error::Could not install Playwright's $PLAYWRIGHT_BROWSER and its system packages in two attempts. If they timed out, the download server is slow: rerun this job."
+          exit "$status"
+        fi
     - name: Install hyphenation dictionaries for WebKit
       if: inputs.browser == 'webkit'
       shell: bash
@@ -64,6 +78,7 @@ runs:
           fi
         done
     - name: Collect current dependency archives
+      id: collect
       shell: bash
       run: |
         set -euo pipefail
@@ -74,10 +89,11 @@ runs:
         if ((${#old[@]})); then rm "${old[@]}"; fi
         debs=(/var/cache/apt/archives/*.deb)
         if ((${#debs[@]})); then cp "${debs[@]}" "$RUNNER_TEMP/playwright-debs/"; fi
+        echo "packages=$(cd "$RUNNER_TEMP/playwright-debs" && printf '%s\n' *.deb | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
         echo "Playwright dependency archive bytes: $(du -sb "$RUNNER_TEMP/playwright-debs" | cut -f1)" | tee -a "$GITHUB_STEP_SUMMARY"
     - name: Save Playwright dependency archives
-      if: steps.debs.outputs.cache-hit != 'true'
+      if: github.ref == 'refs/heads/main' && steps.debs.outputs.cache-matched-key != format('{0}{1}', steps.debs.outputs.cache-primary-key, steps.collect.outputs.packages)
       uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: ${{ runner.temp }}/playwright-debs
-        key: ${{ steps.debs.outputs.cache-primary-key }}
+        key: ${{ steps.debs.outputs.cache-primary-key }}${{ steps.collect.outputs.packages }}

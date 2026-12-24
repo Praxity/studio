@@ -81,6 +81,7 @@ Authored values, rendered HTML, answer keys and durable identities have differen
 - `accessibleNameText`: Names read by screen readers leave out glossary definitions, for a mention and for a term defined in place. The question and group text sent to an LMS keeps them. `nameText` does the same for the scripts in an exported page, which read names from the page itself. Take a name through one of the two: `glossary-names.test.ts` fails when a definition appears in an exported page outside its popover markup.
 - `InlineNode.mention`: `[term]{}` stays unresolved here, so answer signatures keep counting the braces they always counted.
 - `renderInlineTree`: Render parsed semantics without scanning source. Sanitize at the existing HTML sink.
+- `renderInlineTree`: A link to `/assets/` becomes relative here, because every page, activity and printed copy gets its lesson links from this function and an LMS serves the course from a subfolder.
 
 ### `packages/content-model/src/narration-display.ts`
 

@@ -81,12 +81,13 @@ test("a failed cached-archive restore fails preparation before installation can 
 	assert.equal(existsSync(new URL("temp/install-started", root)), false);
 });
 
-test("dependency keys isolate OS, architecture, browser and version; only image revision falls back", () => {
+test("dependency keys isolate OS, architecture, browser and version, and follow the packages", () => {
 	const restore = steps.find((step) => step.id === "debs");
 	const key =
 		"playwright-debs-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.image.outputs.os }}-${{ inputs.playwright-version }}-${{ inputs.browser }}-";
-	assert.equal(restore.with.key, `${key}\${{ steps.image.outputs.version }}`);
-	assert.equal(restore.with["restore-keys"].trim(), key);
+	const image = `${key}\${{ steps.image.outputs.version }}-`;
+	assert.equal(restore.with.key, image);
+	assert.deepEqual(restore.with["restore-keys"].trim().split("\n"), [image, key]);
 	assert.equal(restore.with.path, "${{ runner.temp }}/playwright-debs");
 	assert.deepEqual(steps[0].run.trim().split("\n"), [
 		'echo "os=${ImageOS:?}" >> "$GITHUB_OUTPUT"',
@@ -94,8 +95,15 @@ test("dependency keys isolate OS, architecture, browser and version; only image 
 	]);
 	const save = steps.at(-1);
 	assert.equal(save.uses, "actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830");
-	assert.equal(save.if, "steps.debs.outputs.cache-hit != 'true'");
-	assert.equal(save.with.key, "${{ steps.debs.outputs.cache-primary-key }}");
+	assert.equal(
+		save.if,
+		"github.ref == 'refs/heads/main' && steps.debs.outputs.cache-matched-key != format('{0}{1}', steps.debs.outputs.cache-primary-key, steps.collect.outputs.packages)",
+	);
+	assert.equal(
+		save.with.key,
+		"${{ steps.debs.outputs.cache-primary-key }}${{ steps.collect.outputs.packages }}",
+	);
+	assert.equal(collect.id, "collect");
 	assert.equal(save.with.path, restore.with.path);
 	assert.ok(steps.indexOf(prepare) < steps.indexOf(install));
 	assert.ok(steps.indexOf(install) < steps.indexOf(collect));
@@ -116,6 +124,37 @@ test("only WebKit gets the English and French hyphenation dictionaries, after ap
 	assert.ok(steps.indexOf(install) < steps.indexOf(step));
 	assert.ok(steps.indexOf(step) < steps.indexOf(collect));
 });
+
+for (const [succeedsOn, attempts, status] of [
+	[1, 1, 0],
+	[2, 2, 0],
+	[3, 2, 124],
+])
+	test(`browser install that would succeed on attempt ${succeedsOn} exits ${status}`, (t) => {
+		const root = retentionFixture(t, { commands: "" });
+		const commands = fileURLToPath(new URL("commands", root)).replaceAll("\\", "/");
+		const run = `
+sudo() {
+  echo "sudo $*" >> "${commands}"
+  return 1
+}
+sleep() { echo "sleep $*" >> "${commands}"; }
+timeout() {
+  echo "$*" >> "${commands}"
+  test "$(grep -c '^-k' "${commands}")" -ge ${succeedsOn} || return 124
+}
+${install.run}`;
+		const env = { PLAYWRIGHT_PACKAGE: "@praxity/cli", PLAYWRIGHT_BROWSER: "webkit" };
+		stepArguments({}, { run, env }, status, root);
+		const attempt = (limit) =>
+			`-k 10 ${limit} pnpm --filter @praxity/cli exec playwright install --with-deps webkit\n`;
+		const stop = "sudo pkill -x apt-get\nsleep 5\nsudo dpkg --configure -a\n";
+		const commandsRun = ["3m", "8m"].slice(0, attempts).map(attempt).join(stop);
+		assert.equal(
+			readFileSync(new URL("commands", root), "utf8"),
+			status ? commandsRun + stop : commandsRun,
+		);
+	});
 
 for (const [succeedsOn, attempts, status] of [
 	[1, 1, 0],
@@ -153,6 +192,25 @@ test("runner image identity comes from the runner environment and refuses missin
 		stepArguments({}, { ...steps[0], env: { ...env, [field]: "" } }, 1, root);
 });
 
+test("the saved archives get a new key when a package's version changes, and only then", (t) => {
+	const keyFor = (archives) => {
+		const root = retentionFixture(t, {
+			output: "",
+			"temp/playwright-debs/old_1_amd64.deb": "old",
+			...Object.fromEntries(archives.map((name) => [`archives/${name}`, name])),
+		});
+		const path = (name) => fileURLToPath(new URL(name, root)).replaceAll("\\", "/");
+		const script = collect.run.replaceAll("/var/cache/apt/archives", path("archives"));
+		const env = { RUNNER_TEMP: path("temp"), GITHUB_OUTPUT: path("output") };
+		stepArguments({}, { run: script, env }, 0, root, "sudo");
+		return readFileSync(new URL("output", root), "utf8");
+	};
+	const key = keyFor(["gcc_14.2-1_amd64.deb", "icu_74_amd64.deb"]);
+	assert.match(key, /^packages=[0-9a-f]{16}\n$/);
+	assert.equal(keyFor(["icu_74_amd64.deb", "gcc_14.2-1_amd64.deb"]), key);
+	assert.notEqual(keyFor(["gcc_14.2-2_amd64.deb", "icu_74_amd64.deb"]), key);
+});
+
 for (const cached of [false, true]) {
 	for (const [failure, downloads] of [
 		[0, true],
@@ -163,6 +221,7 @@ for (const cached of [false, true]) {
 			const root = retentionFixture(t, {
 				"apt-config/docker-clean": "delete downloaded debs\n",
 				summary: "",
+				output: "",
 				...(cached ? { "temp/playwright-debs/existing.deb": "cached package bytes" } : {}),
 			});
 			mkdirSync(new URL("temp/", root), { recursive: true });
@@ -173,6 +232,10 @@ for (const cached of [false, true]) {
 				.replaceAll("/var/cache/apt/archives", path("archives"));
 			assert.ok(!script.includes("/etc/apt/") && !script.includes("/var/cache/apt/"));
 			const run = `${sandboxSudo}
+timeout() { shift 3; "$@"; }
+pkill() { return 1; }
+sleep() { :; }
+dpkg() { return 1; }
 pnpm() {
   printf '%s\\n' "$@" > "$RUNNER_TEMP/arguments"
   test ! -e "${path("apt-config/docker-clean")}" || return 41
@@ -193,6 +256,7 @@ ${script}`;
 					env: {
 						RUNNER_TEMP: path("temp"),
 						GITHUB_STEP_SUMMARY: path("summary"),
+						GITHUB_OUTPUT: path("output"),
 						PLAYWRIGHT_PACKAGE: "@praxity/export-pipeline",
 						PLAYWRIGHT_BROWSER: "webkit",
 						TEST_INSTALL_EXIT: String(failure),
@@ -232,7 +296,11 @@ ${script}`;
 					{},
 					{
 						run: collect.run.replaceAll("/var/cache/apt/archives", path("archives")),
-						env: { RUNNER_TEMP: path("temp"), GITHUB_STEP_SUMMARY: path("summary") },
+						env: {
+							RUNNER_TEMP: path("temp"),
+							GITHUB_STEP_SUMMARY: path("summary"),
+							GITHUB_OUTPUT: path("output"),
+						},
 					},
 					0,
 					root,

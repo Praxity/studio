@@ -739,7 +739,9 @@ as other routes.
 `GET /launch` redirects to `/launch?canvas=read#` with no-store and no-referrer
 headers. Read compilation requires a one-use admission and local Fetch Metadata.
 The final redirect uses an explicit empty fragment before crossing to the separate
-learner listener. Generic browser RPC, session snapshot, event-stream and identity
+learner listener. When a lesson has an error that stops export, a browser navigation gets a page
+that lists the errors, with a link to the built course; other requests keep the redirect or the
+JSON refusal. Generic browser RPC, session snapshot, event-stream and identity
 confirmation routes are removed. Review comments use their own learner-origin
 routes and capability.
 
