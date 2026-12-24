@@ -1746,9 +1746,15 @@ export function identityWriteRetirements(
 			Object.entries(snapshot.nodes),
 		),
 	);
-	const { ambiguous } = identityInitialization(result);
+	const { durable } = identityInitialization(result);
+	const extraCopies = new Set(
+		result.identity.unresolved
+			.filter(({ candidates }) => candidates.filter((id) => durable.has(id)).length === 1)
+			.flatMap(({ id, candidates }) => [id, ...candidates]),
+	);
 	return identityRetirements(result).filter((node) => {
-		if (ambiguous.has(node.id) || baseline.options.removedPaths?.includes(node.file)) return false;
+		if (extraCopies.has(node.id) || baseline.options.removedPaths?.includes(node.file))
+			return false;
 		let owner: string | undefined = node.id;
 		while (owner) {
 			if (recorded.has(owner) && (owner === node.id || liveBefore.has(node.id))) return false;
