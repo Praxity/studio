@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { readLesson } from "../src/index.ts";
+import { lessonErrorMessage, readLesson } from "../src/index.ts";
 import { isSafeMediaUrl, isSafeUrl } from "../src/utils.ts";
 
 describe("isSafeUrl", () => {
@@ -95,17 +94,6 @@ describe("isSafeMediaUrl", () => {
 });
 
 describe("URLs in lesson source", () => {
-	const catalogs = Object.fromEntries(
-		["en", "fr"].map((locale) => [
-			locale,
-			JSON.parse(
-				readFileSync(
-					new URL(`../../../apps/cli/src/shared/messages/${locale}.json`, import.meta.url),
-					"utf8",
-				),
-			).op.diagnostic as Record<string, string>,
-		]),
-	);
 	const read = (source: string) => readLesson(`# T\n\n${source}\n`).diagnostics;
 	const codes = (source: string) => read(source).map((d) => `${d.code}/${d.severity}`);
 
@@ -126,25 +114,25 @@ describe("URLs in lesson source", () => {
 	});
 
 	it("explains a refused SVG data: image in English and French", () => {
-		expect(catalogs.en["svg-data-url"]).toBe(
+		expect(lessonErrorMessage("svg-data-url", "en")).toBe(
 			"SVG can’t be embedded as a data: URL because it can carry scripts. Use an image file in the project’s assets folder, or a PNG or JPEG data: URL.",
 		);
-		expect(catalogs.fr["svg-data-url"]).toBe(
+		expect(lessonErrorMessage("svg-data-url", "fr")).toBe(
 			"Une image SVG ne peut pas être intégrée comme URL data:, car elle peut contenir des scripts. Utilisez un fichier image du dossier assets du projet, ou une URL data: PNG ou JPEG.",
 		);
 	});
 
 	it("names the allowed forms for a refused javascript: image and link in English and French", () => {
-		expect(catalogs.en["unsafe-media-url"]).toBe(
+		expect(lessonErrorMessage("unsafe-media-url", "en")).toBe(
 			"This media address isn’t allowed. Use a project file path, or an https: or http: address.",
 		);
-		expect(catalogs.fr["unsafe-media-url"]).toBe(
+		expect(lessonErrorMessage("unsafe-media-url", "fr")).toBe(
 			"Cette adresse de média n’est pas autorisée. Utilisez le chemin d’un fichier du projet, ou une adresse https: ou http:.",
 		);
-		expect(catalogs.en["unsafe-link-url"]).toBe(
+		expect(lessonErrorMessage("unsafe-link-url", "en")).toBe(
 			"This link address isn’t allowed. Use a project file path, or an https:, http:, mailto: or tel: address.",
 		);
-		expect(catalogs.fr["unsafe-link-url"]).toBe(
+		expect(lessonErrorMessage("unsafe-link-url", "fr")).toBe(
 			"Cette adresse de lien n’est pas autorisée. Utilisez le chemin d’un fichier du projet, ou une adresse https:, http:, mailto: ou tel:.",
 		);
 	});

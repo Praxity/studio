@@ -53,6 +53,7 @@ export class LogicEngine {
 	private visibleBlockIds: Set<string>;
 	private requiredEffects = new Map<HTMLElement, RequiredEffect>();
 	private completionBlocked = false;
+	private settled = false;
 	private completionReasons: string[] = [];
 	private returning: boolean;
 
@@ -97,6 +98,7 @@ export class LogicEngine {
 		const { counted } = this.variableStore;
 		const assigned = new Set<string>();
 		let changed = false;
+		let settled = true;
 
 		for (const logic of this.logicBlocks) {
 			if (!current()) return;
@@ -110,6 +112,7 @@ export class LogicEngine {
 					)
 				)
 					this.completionBlocked = true;
+				settled = false;
 				continue;
 			}
 			const key = countedRuleKey(logic.blockId);
@@ -117,20 +120,15 @@ export class LogicEngine {
 				changed ||= counted[key] !== value;
 				counted[key] = value;
 			};
+			const waiting = logic.conditions.rules
+				.map(({ source }) => resolveBlockRef(this.pageBlocks, source.replace("block:", "")))
+				.filter((id) => findBlockElement(id)?.closest("[data-island]:not([data-hydrated])"));
+			const answered = waiting.some((id) => readLearnerBlockState(id) !== undefined);
+			if (answered) settled = false;
 			const counts = isCountingRule(logic.actions);
-			const waiting = counts
-				? logic.conditions.rules.flatMap(({ source }) => {
-						const id = resolveBlockRef(this.pageBlocks, source.replace("block:", ""));
-						const island = findBlockElement(id)?.closest<HTMLElement>(
-							"[data-island]:not([data-hydrated])",
-						);
-						return island ? [id, island.dataset.blockId ?? id] : [];
-					})
-				: [];
-			const countable = counts && !waiting.length;
-			const untouched =
-				!this.returning && waiting.every((id) => readLearnerBlockState(id) === undefined);
-			if (waiting.length && untouched && counted[key] === undefined) mark(0);
+			const countable = counts && waiting.length === 0;
+			const untouched = waiting.length > 0 && !answered && !this.returning;
+			if (counts && untouched && counted[key] === undefined) mark(0);
 			if (!evaluateConditions(logic.conditions, this.provider)) {
 				if (countable) mark(0);
 				continue;
@@ -163,7 +161,9 @@ export class LogicEngine {
 			);
 		}
 		if (changed && current()) this.variableStore.persist();
-		if (!retry && current()) this.restoreInactiveDomEffects();
+		if (retry || !current()) return;
+		this.settled = settled;
+		this.restoreInactiveDomEffects();
 	}
 
 	refreshVisibility(current: () => boolean = () => true): void {
@@ -191,6 +191,10 @@ export class LogicEngine {
 
 	getCompletionReasons(): string[] {
 		return [...this.completionReasons];
+	}
+
+	isHidden(blockId: string): boolean {
+		return this.settled && !this.visibleBlockIds.has(blockId);
 	}
 
 	getVisibleBlockIds(): Set<string> {

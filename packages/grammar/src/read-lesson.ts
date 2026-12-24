@@ -15,18 +15,13 @@ import {
 	type Content as WriteDistractorsContent,
 } from "learning-patterns/patterns/write-distractors/logic.js";
 import { parseFrontmatter } from "./frontmatter.ts";
-import {
-	lessonRuntimeRefusalMessage,
-	practiceDiagnosticMessage,
-	practiceFieldDiagnosticMessage,
-	retrievalSheetDiagnosticMessage,
-	writeDistractorsDiagnosticMessage,
-} from "./practice-diagnostics.ts";
+import { lessonErrorMessage } from "./lesson-error-messages.ts";
 import type { GrammarFrontmatter } from "./types.ts";
 import { lineColumn, tokenizeLesson } from "./v4/lex/index.ts";
 import {
 	getDefinition,
 	highlightContent,
+	isSettingName,
 	readTreeFrontmatter,
 	retrievalSheetContent,
 	selfCheckContent,
@@ -302,6 +297,7 @@ export function readLesson(source: string, options: ReadLessonOptions = {}) {
 	const tree = analyzeLessonTree(tokenizeLesson(source), {
 		definition: getDefinition,
 		suggestType,
+		isSettingName,
 	});
 	const parsedFrontmatter = parseFrontmatter(source);
 	const metadata = readTreeFrontmatter(tree);
@@ -317,7 +313,7 @@ export function readLesson(source: string, options: ReadLessonOptions = {}) {
 			span,
 			line: (parsedFrontmatter.errorLine ?? 0) + 1,
 			column: 1,
-			message: { key: "grammar.v4.invalid-course-metadata", args: { reason: metadata.error } },
+			message: { key: "grammar.v4.invalid-course-metadata", args: metadata.error },
 		});
 		tree.root.status = "unresolved";
 	}
@@ -402,19 +398,8 @@ function projectLesson(
 			level: diagnostic.severity,
 			message:
 				options.formatMessage?.(diagnostic.message) ??
-				(practiceType === "write-distractors"
-					? writeDistractorsDiagnosticMessage(diagnostic.code, diagnostic.message.args)
-					: practiceType === "highlight"
-						? practiceFieldDiagnosticMessage(diagnostic.code, diagnostic.message.args)
-						: practiceType === "retrieval-sheet"
-							? retrievalSheetDiagnosticMessage(diagnostic.code, diagnostic.message.args)
-							: undefined) ??
-				(diagnostic.code === "grammar-3"
-					? `Grammar 3 is no longer supported. Run: ${diagnostic.message.args.command}. Prepare the converter checkout from tag converter-v3-to-v4; see docs/context/converter-archive.md.`
-					: diagnostic.code === "private-choice-practice-only" ||
-							diagnostic.code === "unsupported-runtime"
-						? practiceDiagnosticMessage(diagnostic.code)
-						: diagnostic.message.key),
+				lessonErrorMessage(diagnostic.code, "en", diagnostic.message.args) ??
+				diagnostic.message.key,
 			messageRef: diagnostic.message,
 			blockId: owner?.id ?? "",
 			blockType: owner
@@ -488,7 +473,17 @@ export class LessonRuntimeError extends Error {
 		this.message = this.formatMessage();
 	}
 	formatMessage(locale = "en"): string {
-		return lessonRuntimeRefusalMessage(this.diagnostic, this.path, this.page, locale);
+		const { blockType, line, column } = this.diagnostic;
+		const reason = lessonErrorMessage(
+			blockType === "write-distractors"
+				? "write-distractors-unsupported-runtime"
+				: "unsupported-runtime",
+			locale,
+		);
+		const location = `${this.path}:${line}:${column}: page ${JSON.stringify(this.page)}`;
+		return locale.toLowerCase().split(/[-_]/)[0] === "fr"
+			? `${location}, bloc ${blockType}: ${reason} Le moteur d’exécution ne prend pas en charge ce bloc.`
+			: `${location}, block ${blockType}: ${reason} Runtime support is not available.`;
 	}
 }
 
