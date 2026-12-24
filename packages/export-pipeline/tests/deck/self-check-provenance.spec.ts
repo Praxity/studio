@@ -245,6 +245,12 @@ async function restoreFrames(page: Page) {
 		window.requestAnimationFrame = (window as unknown as ProbeWindow).provenanceRequest;
 	});
 }
+async function deliver(page: Page) {
+	await page.evaluate(() => {
+		for (const frame of [...(window as unknown as ProbeWindow).provenanceFrames])
+			frame(performance.now());
+	});
+}
 async function flush(page: Page, restore = true) {
 	await page.evaluate((restore) => {
 		const view = window as unknown as ProbeWindow;
@@ -547,10 +553,14 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 				}
 			}, boundary);
 			if (boundary !== "dispose") await ready(page);
+			const message = page.locator(".praxity-required-message");
+			await deliver(page);
+			await expect(message).toHaveCount(1);
 			await page
 				.locator('[data-island="rating"]')
 				.nth(2)
 				.evaluate((root) => root.setAttribute("data-completed", "true"));
+			await expect(message).toHaveCount(1);
 			await flush(page);
 			expect(await values(page)).toEqual({
 				firstCount: 0,
@@ -560,7 +570,8 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 				forbidden: 0,
 			});
 			expect(await page.evaluate(() => window.__praxityLogicEngine?.getJumpTarget())).toBeNull();
-			await expect(page.locator(".praxity-required-message")).toHaveCount(1);
+			const samePage = ["retry", "start-over", "ready"].includes(boundary);
+			await expect(message).toHaveCount(samePage ? 0 : 1);
 			if (boundary !== "dispose" && boundary !== "start-over") {
 				await queue(page, [
 					[1, 1],
