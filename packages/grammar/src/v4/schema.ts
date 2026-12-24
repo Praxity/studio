@@ -5,7 +5,7 @@ import {
 	splitUnescaped,
 } from "@praxity/content-model";
 import { SECTION_PALETTES } from "@praxity/content-model/constants";
-import type { InlineNode } from "@praxity/content-model/inline-tree";
+import type { InlineNode, InlineTerm } from "@praxity/content-model/inline-tree";
 import {
 	type CardBlockData,
 	type HighlightContent,
@@ -1822,6 +1822,7 @@ export interface GlossaryDefinition extends CourseOccurrence {
 	term: string;
 	definition: string;
 }
+export type CourseGlossary = ReadonlyMap<string, string>;
 export interface CourseValidationResult {
 	diagnostics: CourseDiagnostic[];
 	glossary: ReadonlyMap<string, GlossaryDefinition>;
@@ -1872,6 +1873,10 @@ export function inlineText(nodes: readonly InlineNode[]): string {
 						: n.raw,
 		)
 		.join("");
+}
+export const collapseSpace = (text: string) => text.replace(/\s+/gu, " ").trim();
+export function glossaryTerm(term: InlineTerm): string {
+	return collapseSpace(inlineText(term.children));
 }
 export function learnerInline(lesson: CourseLesson): InlineNode[] {
 	const { stream, root } = lesson.tree;
@@ -1962,7 +1967,7 @@ export function validateCourse(
 	const selfCheckNames = new Set<string>();
 	const practiceNames = new Set<string>();
 	const practiceContainerNames = new Set<string>();
-	const mentions: { lesson: CourseLesson; node: Extract<InlineNode, { kind: "term" }> }[] = [];
+	const mentions: { lesson: CourseLesson; node: InlineTerm }[] = [];
 	const nodes = new Map<CourseLesson, TreeNode[]>();
 	const pageOf = new Map<TreeNode, TreeNode>();
 	const namePages = new Map<string, Map<TreeNode, CourseLesson>>();
@@ -2067,10 +2072,11 @@ export function validateCourse(
 				seen.add(child.start);
 				leaves.push(child);
 				if (child.kind === "term") {
-					const term = inlineText(child.children);
-					if (child.definition.value) {
+					const term = glossaryTerm(child);
+					const definition = child.definition.value;
+					if (definition.trim()) {
 						const first = glossary.get(term);
-						if (first && first.definition !== child.definition.value)
+						if (first && collapseSpace(first.definition) !== collapseSpace(definition))
 							report(lesson, "conflicting-glossary-definitions", child.start, {
 								term,
 								firstPath: first.path,
@@ -2082,7 +2088,7 @@ export function validateCourse(
 							glossary.set(term, {
 								...occurrence(lesson, child.start),
 								term,
-								definition: child.definition.value,
+								definition,
 							});
 					} else mentions.push({ lesson, node: child });
 				}
@@ -2109,7 +2115,7 @@ export function validateCourse(
 		});
 	};
 	for (const { lesson, node } of mentions) {
-		const term = inlineText(node.children);
+		const term = glossaryTerm(node);
 		if (!glossary.has(term)) report(lesson, "undefined-glossary-term", node.start, { term });
 	}
 	for (const lesson of lessons) {

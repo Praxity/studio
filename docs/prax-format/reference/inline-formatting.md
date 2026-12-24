@@ -28,7 +28,13 @@ Read the annual review @source{Safety team, Annual review, 2025.}
 @sources
 ```
 
-Glossary labels can contain emphasis, as in `[**PPE**]{Protective equipment}`. Repeated mentions share a course definition. Conflicting definitions and missing definitions are course errors. Set design.glossaryPage to false to keep tooltips without publishing the aggregated glossary page.
+Glossary labels can contain emphasis, as in `[**PPE**]{Protective equipment}`. Define a term once, anywhere in the course, and write `[PPE]{}` for every other mention. Each mention shows that definition, whichever lesson it is in. The mention must match the defined term exactly, including capital letters. Draft lessons left out of `course.yaml` don't count.
+
+Export, `praxity inspect` and the preview refuse a mention that no listed lesson defines (`undefined-glossary-term`) and a term with two different definitions (`conflicting-glossary-definitions`). The message gives the lesson, line and term.
+
+Where a control can't open a popover, such as answer options, match answers, tab and accordion labels, buttons and text around blanks, the definition follows the term in parentheses.
+
+Set design.glossaryPage to false to keep tooltips without publishing the aggregated glossary page.
 
 Inline Markdown links open in the current tab. To author a new-tab link, use a
 [button block](blocks-content.md#button) with `{newTab}`. Published new-tab links,

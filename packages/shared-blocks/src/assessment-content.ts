@@ -148,6 +148,17 @@ export function optionLabelHtml(option: Record<string, unknown>): string {
 		: inlineMarkdown(text, { interactive: false });
 }
 
+export function optionReport(option: ChoiceResponse["options"][number]) {
+	const owner = option as unknown as Record<string, unknown>;
+	const label = htmlToPlainText(optionLabelHtml(owner));
+	const reportLabel = (owner._inline as Record<string, unknown> | undefined)?.reportLabel;
+	return {
+		id: option.id,
+		label,
+		identifierText: typeof reportLabel === "string" ? htmlToPlainText(reportLabel) : label,
+	};
+}
+
 export function prepareAssessmentOptionHtml(option: Record<string, unknown>): string {
 	return sanitizeHtml(optionLabelHtml(option), { interactive: false });
 }

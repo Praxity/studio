@@ -395,6 +395,8 @@ async function errorExecution(
 		(error.code === "unsupported-runtime" ||
 			error.code === "choice-invalid-attempts" ||
 			error.code === "require-not-completable" ||
+			error.code === "undefined-glossary-term" ||
+			error.code === "conflicting-glossary-definitions" ||
 			error.code.startsWith("highlight-"))
 	)
 		return jsonExecution(

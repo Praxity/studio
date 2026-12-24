@@ -8,6 +8,7 @@ import {
 } from "@praxity/export-pipeline";
 import {
 	assertCoursePracticeAdmission,
+	CoursePracticeAdmissionError,
 	lessonSourceText,
 	lineColumn,
 	readLesson as parseLesson,
@@ -201,7 +202,12 @@ export async function createStudioProjectSession(
 					await previewInput(identity, practice.length ? allFiles : undefined),
 				);
 			} catch (error) {
-				if (!(error instanceof PracticeAdmissionError)) throw error;
+				if (
+					!(
+						error instanceof PracticeAdmissionError || error instanceof CoursePracticeAdmissionError
+					)
+				)
+					throw error;
 				await createCourseContext(await previewInput(identity, allFiles));
 			}
 		},

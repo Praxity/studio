@@ -5,6 +5,7 @@ import {
 	type DesignSettingWarning,
 	formatDialogueWarning,
 	type GrammarFrontmatter,
+	readCourseGlossary,
 	type TypographyWarning,
 } from "@praxity/grammar";
 import { withoutInlineProjectionMetadata } from "@praxity/shared-blocks/inline-markdown";
@@ -92,6 +93,13 @@ async function inspectProjectSnapshot(
 	const identity = await resolveLessonSources(projectDir);
 	assertCourseRequirements(
 		[...identity.lessons].map(([path, read]) => ({ path, read })),
+		adviceLocale,
+	);
+	readCourseGlossary(
+		orderedLessons.flatMap((path) => {
+			const read = identity.lessons.get(path);
+			return read ? [{ path, read }] : [];
+		}),
 		adviceLocale,
 	);
 	const sidecar = await readNarrationSidecar(projectDir, identity.identity.course.courseId);

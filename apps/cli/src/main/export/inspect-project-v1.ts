@@ -6,6 +6,7 @@ import {
 	assertCourseRequirements,
 	formatDialogueWarning,
 	normalizeLineEndings,
+	readCourseGlossary,
 } from "@praxity/grammar";
 import { questionFeedback } from "@praxity/shared-blocks/assessment-content";
 import {
@@ -672,6 +673,13 @@ async function inspectProjectSnapshot(
 	const identity = await resolveLessonSources(projectDir);
 	assertCourseRequirements(
 		[...identity.lessons].map(([path, read]) => ({ path, read })),
+		adviceLocale,
+	);
+	readCourseGlossary(
+		orderedLessons.flatMap((path) => {
+			const read = identity.lessons.get(path);
+			return read ? [{ path, read }] : [];
+		}),
 		adviceLocale,
 	);
 	const storedIdentity = await loadIdentityStore(projectDir);

@@ -145,6 +145,7 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 ### `packages/grammar/src/practice-admission.ts`
 
 - `practiceAdmissionDiagnostics`: Selective publication admission. Existing course diagnostics remain advisory to these hosts; never turn validateCourse's entire result into a build gate.
+- `readCourseGlossary`: Covers only the lessons `course.yaml` lists, so a draft lesson can neither define a term nor stop an export. When a lesson has source errors it reports nothing, because a broken lesson can hide a definition; the source errors stop the export instead.
 - `practiceAdmissionDiagnostics`: Rejected settings disappear from the renderer projection. Carry their source refusal through the same located error path as the other admission codes.
 - `practiceAdmissionDiagnostics`: Native PDF admission is separate from grammar validity. Retain lossless source locations even when a malformed ancestor has no projection.
 
@@ -290,7 +291,7 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 - `analyzeLessonTree.legacy`: Lexical classifications shield code, math, quotes, escaped lines and frontmatter.
 - `analyzeLessonTree.tree.isPart`: After the first option, feedback belongs to the body interpreter. It enforces adjacency instead of treating detached lines as question parts.
 - `analyzeLessonTree`: Name the allowed link forms; never echo the refused URL.
-- `analyzeLessonTree.glossaryDefinitions`: Inline/course owners can supply definitions; the local fallback recognizes literal terms only.
+- `analyzeLessonTree`: Reports conflicting definitions within one lesson, from literal terms only. `readCourseGlossary` checks the whole course.
 - `analyzeLessonTree.finalNodes`: Errors invalidate their smallest containing node, then propagate through ancestors.
 - `analyzeLessonTree`: Valid practice declarations still have durable authoring identities while publication waits for its runtime. All structural errors propagate.
 - `localDefinitions.start`: The inline compiler replaces this fallback with its inline tree for formatted/nested terms.

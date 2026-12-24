@@ -91,12 +91,6 @@ export interface DefinitionIssue {
 export interface AnalysisOptions {
 	definition: (type: string) => BodyDefinition | undefined;
 	suggestType?: (type: string) => string | undefined;
-	glossaryDefinitions?: readonly {
-		term: string;
-		definition: string;
-		start: number;
-		line: number;
-	}[];
 }
 export interface MessageRef {
 	key: `grammar.v4.${string}`;

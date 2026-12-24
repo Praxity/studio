@@ -110,6 +110,22 @@ it("refreshes a retained reader after a variable definition changes in another l
 	expect(compilePage(retainedContext, reader.id).html).toBe(freshHtml);
 });
 
+it("refreshes a retained mention after its definition changes in another lesson", async () => {
+	await writeFile(path.join(root, "one.prax"), "# First\n\nWear [PPE]{Safety gear}.\n");
+	await writeFile(path.join(root, "two.prax"), "# Second\n\nCheck your [PPE]{}.\n");
+	await persistFixtureIdentity(root);
+	const mention = async () => {
+		const context = await createCourseContext(await buildCourseExportInput(options));
+		return compilePage(context, context.pages[1].id).html;
+	};
+	expect(await mention()).toContain('data-tooltip-content="Safety gear"');
+	await writeFile(path.join(root, "one.prax"), "# First\n\nWear [PPE]{Protective gear}.\n");
+	await persistFixtureIdentity(root);
+	const html = await mention();
+	expect(html).toContain('data-tooltip-content="Protective gear"');
+	expect(html).not.toContain("Safety gear");
+});
+
 it("reads settings, workspace defaults and option changes before consulting retention", async () => {
 	await buildCourseExportInput(options);
 	await writeFile(

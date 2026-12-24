@@ -32,6 +32,7 @@ import {
 	blocksToText,
 	optionFeedbackHtml,
 	optionLabelHtml,
+	optionReport,
 	prepareAssessmentContent,
 	prepareAssessmentDescriptionHtml,
 	prepareAssessmentOptionHtml,
@@ -78,6 +79,7 @@ import { assessmentAttemptsLabel, assessmentPointsLabel } from "../i18n/assessme
 import { useLocale } from "../i18n/locale-context";
 import { getChoiceRecoveryStrings, interpolate } from "../i18n/strings";
 import { useStrings } from "../i18n/use-strings";
+import { getInlineField } from "../inline-markdown";
 import { isJournal, journalSavedDate, readJournalSavedAt } from "../journal";
 import {
 	readLearnerBlockSaveResult,
@@ -523,6 +525,31 @@ function ChoicePreview({
 	);
 }
 
+function preparedInline(owner: unknown, path: string | readonly (string | number)[]) {
+	return getInlineField({ _inline: (owner as { _inline?: unknown })._inline }, path) || undefined;
+}
+
+function QuestionText({
+	owner,
+	path,
+	text,
+}: {
+	owner: unknown;
+	path: string | readonly (string | number)[];
+	text: string;
+}) {
+	return preparedInline(owner, path) ? <InlineContent owner={owner} field={path} /> : text;
+}
+
+function questionPlainText(
+	owner: unknown,
+	path: string | readonly (string | number)[],
+	text: string,
+) {
+	const html = preparedInline(owner, path);
+	return html ? htmlToPlainText(html) : text;
+}
+
 function matchingOptions(
 	pairs: MatchingResponse["pairs"],
 	distractors: MatchingResponse["distractors"],
@@ -585,6 +612,14 @@ function MatchingPreview({
 		const ordered = shuffle ? shuffleArray(deduped) : deduped;
 		return ordered;
 	}, [shuffle, rawPairs.length, response.distractors?.length]);
+	const matchLabel = (value: string | null | undefined) =>
+		value == null
+			? undefined
+			: questionPlainText(
+					rawPairs.find((pair) => pair.correctMatch === value) ?? {},
+					"correctMatch",
+					value,
+				);
 	const placeholder =
 		typeof response.placeholder === "string" && response.placeholder.trim()
 			? response.placeholder
@@ -606,7 +641,9 @@ function MatchingPreview({
 								<InlineContent owner={pair} field="prompt" />
 							</Text>
 							<label htmlFor={selectId} className="praxity-sr-only">
-								{interpolate(s.matchFor, { prompt: pair.prompt })}
+								{interpolate(s.matchFor, {
+									prompt: questionPlainText(pair, "prompt", pair.prompt),
+								})}
 							</label>
 							<div
 								className="praxity-matching-answer"
@@ -614,14 +651,17 @@ function MatchingPreview({
 							>
 								<div className="praxity-matching-control">
 									<span className="praxity-matching-value" aria-hidden="true">
-										{selections[pair.id] ?? placeholder}
+										{matchLabel(selections[pair.id]) ?? placeholder}
 									</span>
 									<MantineThemeProvider
 										theme={{ components: { ComboboxOptions: { defaultProps: { id: optionsId } } } }}
 									>
 										<Select
 											id={selectId}
-											data={matchOptions}
+											data={matchOptions.map((value) => ({
+												value,
+												label: matchLabel(value) ?? value,
+											}))}
 											placeholder={placeholder}
 											aria-required={required || undefined}
 											disabled={checked}
@@ -814,7 +854,9 @@ function SequencePreview({
 								size={actionButtonSize}
 								onClick={(event) => moveItem(index, "up", event.currentTarget)}
 								disabled={disabled}
-								aria-label={interpolate(s.moveUp, { label: item.label })}
+								aria-label={interpolate(s.moveUp, {
+									label: questionPlainText(item, "label", item.label),
+								})}
 								style={{
 									color: "var(--praxity-color-accent-text, var(--praxity-color-accent, #228be6))",
 									"--ai-hover": "var(--praxity-color-background-alt, #f5f5f5)",
@@ -833,7 +875,9 @@ function SequencePreview({
 								size={actionButtonSize}
 								onClick={(event) => moveItem(index, "down", event.currentTarget)}
 								disabled={disabled}
-								aria-label={interpolate(s.moveDown, { label: item.label })}
+								aria-label={interpolate(s.moveDown, {
+									label: questionPlainText(item, "label", item.label),
+								})}
 								style={{
 									color: "var(--praxity-color-accent-text, var(--praxity-color-accent, #228be6))",
 									"--ai-hover": "var(--praxity-color-background-alt, #f5f5f5)",
@@ -1234,7 +1278,11 @@ function CategorizePreview({
 						{items.map((item) => (
 							<Table.Tr key={item.key} data-node-id={item.nodeId}>
 								<Table.Th scope="row" id={assessmentElementId(blockId, "cat", item.index)}>
-									{item.text}
+									<QuestionText
+										owner={item.category}
+										path={["items", item.itemIndex]}
+										text={item.text}
+									/>
 									{showMarks && (
 										<AssessmentRowResult
 											correct={assignments[item.key] === item.correctCategoryId}
@@ -1255,7 +1303,11 @@ function CategorizePreview({
 										>
 											<Radio
 												aria-label={interpolate(s.categoryChoiceFor, {
-													item: item.text,
+													item: questionPlainText(
+														item.category,
+														["items", item.itemIndex],
+														item.text,
+													),
 													category: category.name,
 												})}
 												value={category.id}
@@ -1564,7 +1616,7 @@ function MatrixPreview({
 					{statements.map((statement) => (
 						<Table.Tr key={statement.id} data-node-id={statement.id}>
 							<Table.Th scope="row">
-								{statement.text}
+								<QuestionText owner={statement} path="text" text={statement.text} />
 								{showMarks && matrixRowCorrect(statement, selections[statement.id]) !== null && (
 									<AssessmentRowResult
 										correct={matrixRowCorrect(statement, selections[statement.id]) === true}
@@ -1586,7 +1638,10 @@ function MatrixPreview({
 									>
 										{isMultiple ? (
 											<Checkbox
-												aria-label={controlLabel(statement.text, point.label)}
+												aria-label={controlLabel(
+													questionPlainText(statement, "text", statement.text),
+													point.label,
+												)}
 												disabled={disabled}
 												checked={selections[statement.id]?.includes(point.value) ?? false}
 												onChange={(event) => {
@@ -1602,7 +1657,10 @@ function MatrixPreview({
 											/>
 										) : (
 											<Radio
-												aria-label={controlLabel(statement.text, point.label)}
+												aria-label={controlLabel(
+													questionPlainText(statement, "text", statement.text),
+													point.label,
+												)}
 												disabled={disabled}
 												value={String(point.value)}
 												name={`${radioGroupScope}-${statement.id}`}
@@ -2000,10 +2058,7 @@ export function PreviewAssessmentBlock({
 	function choiceReport() {
 		if (response?.type !== "choice") return null;
 		return choiceInteractionReport(
-			response.options.map((option) => ({
-				id: option.id,
-				label: htmlToPlainText(optionLabelHtml(option as unknown as Record<string, unknown>)),
-			})),
+			response.options.map(optionReport),
 			response.selectionMode === "multiple"
 				? choiceSelectedIds
 				: new Set(selectedOption ? [selectedOption] : []),
@@ -2721,7 +2776,9 @@ export function PreviewAssessmentBlock({
 		if (!revealAnswers || !isChecked || isCorrectAnswer || !response) return [];
 		switch (response.type) {
 			case "choice":
-				return response.options.filter((option) => option.isCorrect).map((option) => option.label);
+				return response.options
+					.filter((option) => option.isCorrect)
+					.map((option) => optionLabelHtml(option as unknown as Record<string, unknown>));
 			case "matching":
 				return response.pairs
 					.filter((pair) => matchingSelections[pair.id] !== pair.correctMatch)
@@ -2953,7 +3010,13 @@ export function PreviewAssessmentBlock({
 											<AnswerList>
 												{revealedAnswerLabels.map((label, index) => (
 													// biome-ignore lint/suspicious/noArrayIndexKey: answer order is fixed after submission
-													<li key={index}>{resolveOptionLabel({ label })}</li>
+													<li key={index}>
+														{resolveOptionLabel(
+															response?.type === "choice"
+																? { label, _inline: { label } }
+																: { label },
+														)}
+													</li>
 												))}
 											</AnswerList>
 										</div>

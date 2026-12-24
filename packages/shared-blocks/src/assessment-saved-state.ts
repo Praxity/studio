@@ -26,6 +26,8 @@ export interface CategorizeItem {
 	key: string;
 	nodeId?: string;
 	index: number;
+	category: CategorizeResponse["categories"][number];
+	itemIndex: number;
 	text: string;
 	correctCategoryId: string;
 }
@@ -41,6 +43,8 @@ export function categorizeItems(categories: CategorizeResponse["categories"]): C
 				key: JSON.stringify([text, occurrence]),
 				nodeId: (category as { itemIds?: string[] }).itemIds?.[itemIndex],
 				index: index++,
+				category,
+				itemIndex,
 				text,
 				correctCategoryId: category.id,
 			};

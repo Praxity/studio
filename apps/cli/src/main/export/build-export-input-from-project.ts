@@ -11,11 +11,17 @@ import {
 	writeDistractorsContentInput,
 } from "@praxity/export-pipeline";
 import type { CoursePdfLesson } from "@praxity/format-renderers/pipelines/course-pdf";
-import type { DesignVariants, GrammarFrontmatter, ReadLessonResult } from "@praxity/grammar";
+import type {
+	CourseGlossary,
+	DesignVariants,
+	GrammarFrontmatter,
+	ReadLessonResult,
+} from "@praxity/grammar";
 import {
 	assertCoursePracticeAdmission,
 	lessonSourceText,
 	partitionLessonPages,
+	readCourseGlossary,
 	readLesson,
 	readSelfCheckContent,
 	readWriteDistractorsContent,
@@ -474,6 +480,20 @@ async function prepareIdentity(
 	return { identity: durable, savedSources };
 }
 
+function courseGlossary(
+	options: BuildExportInputFromProjectOptions,
+	orderedLessons: readonly string[],
+	identity: ResolvedCourseIdentity,
+): CourseGlossary {
+	return readCourseGlossary(
+		orderedLessons.flatMap((path) => {
+			const read = identity.lessons.get(path);
+			return read ? [{ path, read }] : [];
+		}),
+		options.adviceLocale,
+	);
+}
+
 async function buildLessonInputFromProject(
 	options: BuildExportInputFromProjectOptions,
 	admitted?: ResolvedCourseIdentity,
@@ -506,6 +526,7 @@ async function buildLessonInputFromProject(
 	if (lessonSource === undefined) throw new Error(`Lesson file not found: ${targetLesson}`);
 	const parsedLesson = await parseLessonSource(options.projectDir, targetLesson, lessonSource, {
 		cast: manifest.cast,
+		glossary: courseGlossary(options, orderedLessons, identity),
 		identity,
 	});
 	const workspace = await readWorkspaceConfig(
@@ -521,6 +542,7 @@ async function buildLessonInputFromProject(
 	const sidecar = await readNarrationSidecar(options.projectDir, identity.identity.course.courseId);
 	const narration = resolveLessonNarration({
 		read: parsedLesson,
+		displayBlocks: parsedLesson.displayBlocks,
 		courseId: parsedLesson.courseId,
 		lessonId: parsedLesson.lessonId,
 		sidecar,
@@ -661,6 +683,7 @@ interface CourseLessonPreparationInput {
 	lessonSource: string;
 	manifest: Awaited<ReturnType<typeof readExportManifest>>["manifest"];
 	workspace: WorkspaceConfig | null;
+	glossary: CourseGlossary;
 	identity: ResolvedCourseIdentity;
 	sidecar: NarrationSidecarV2;
 }
@@ -672,6 +695,7 @@ async function prepareCourseLesson({
 	lessonSource,
 	manifest,
 	workspace,
+	glossary,
 	identity,
 	sidecar,
 }: CourseLessonPreparationInput) {
@@ -680,6 +704,7 @@ async function prepareCourseLesson({
 	const pageStyles: Record<string, SlideStyleDef> = {};
 	const parsedLesson = await parseLessonSource(options.projectDir, filename, lessonSource, {
 		cast: manifest.cast,
+		glossary,
 		identity,
 	});
 	const resolved = resolveDesignSettings(
@@ -689,6 +714,7 @@ async function prepareCourseLesson({
 	);
 	const narration = resolveLessonNarration({
 		read: parsedLesson,
+		displayBlocks: parsedLesson.displayBlocks,
 		courseId: parsedLesson.courseId,
 		lessonId: parsedLesson.lessonId,
 		sidecar: sidecar,
@@ -803,6 +829,7 @@ async function retainedCourseLesson(input: CourseLessonPreparationInput) {
 		input.identity.identity.course.courseId,
 		input.identity.identity.heads.find((head) => head.path === input.filename),
 		input.manifest,
+		input.glossary,
 		input.workspace,
 		input.sidecar,
 		input.options.mode ?? "export",
@@ -883,6 +910,7 @@ async function buildCourseInputSnapshot(
 		undefined,
 		options.preparePdf ? "native-pdf" : "runtime",
 	);
+	const glossary = courseGlossary(options, orderedLessons, identity);
 	const narrationSidecar = await readNarrationSidecar(
 		options.projectDir,
 		identity.identity.course.courseId,
@@ -913,6 +941,7 @@ async function buildCourseInputSnapshot(
 			lessonSource,
 			manifest,
 			workspace,
+			glossary,
 			identity,
 			sidecar: narrationSidecar,
 		});

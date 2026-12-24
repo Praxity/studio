@@ -90,6 +90,7 @@ export {
 	CoursePracticeAdmissionError,
 	type PracticeSourceDiagnostic,
 	practiceAdmissionDiagnostics,
+	readCourseGlossary,
 } from "./practice-admission.ts";
 export {
 	practiceDiagnosticMessage,
@@ -101,6 +102,7 @@ export {
 	HighlightContentError,
 	type LessonReadError,
 	LessonRuntimeError,
+	lessonDisplayBlocks,
 	lessonPageBodyBlocks,
 	lessonSourceText,
 	type ParseWarning,
@@ -153,7 +155,12 @@ export {
 	isSafeUrl,
 } from "./utils.ts";
 export { lineColumn } from "./v4/lex/index.ts";
-export { type CourseDiagnostic, type CourseLesson, validateCourse } from "./v4/schema.ts";
+export {
+	type CourseDiagnostic,
+	type CourseGlossary,
+	type CourseLesson,
+	validateCourse,
+} from "./v4/schema.ts";
 export { type SettingWithoutEffect, settingsWithoutEffect } from "./v4/settings-without-effect.ts";
 export {
 	createTransientIdAllocator,

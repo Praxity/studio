@@ -15,6 +15,10 @@ const messages = {
 			"Highlight is not supported in native PDF export. Use your browser's Print or Save as PDF.",
 		"unsupported-runtime":
 			"A private choice needs explicit single-answer selection and device-only storage.",
+		"undefined-glossary-term":
+			"No lesson in this course defines “{term}”. Define it once as [{term}]{its definition}, or remove the braces after it. Spelling and capital letters must match.",
+		"conflicting-glossary-definitions":
+			"“{term}” already has a different definition at {firstPath}:{firstLine}. Keep one definition and write [{term}]{} everywhere else.",
 	},
 	fr: {
 		"highlight-invalid":
@@ -33,6 +37,10 @@ const messages = {
 			"Le surlignage n'est pas pris en charge dans l'export PDF natif. Utilisez Imprimer ou Enregistrer au format PDF dans votre navigateur.",
 		"unsupported-runtime":
 			"Un choix privé nécessite une sélection explicite à réponse unique et un stockage sur l’appareil uniquement.",
+		"undefined-glossary-term":
+			"Aucune leçon de ce cours ne définit « {term} ». Définissez ce terme une fois avec [{term}]{sa définition}, ou retirez les accolades qui le suivent. L’orthographe et les majuscules doivent correspondre.",
+		"conflicting-glossary-definitions":
+			"« {term} » a déjà une définition différente à {firstPath}:{firstLine}. Gardez une seule définition et écrivez [{term}]{} partout ailleurs.",
 	},
 } as const;
 

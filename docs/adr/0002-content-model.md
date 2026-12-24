@@ -63,6 +63,7 @@ Authored values, rendered HTML, answer keys and durable identities have differen
 - `getInlineField`: Display HTML only. Never use this result as an answer value or accessible name.
 - `prepareInlineBlocks`: Prepare display fields before collectors and runtime planning inspect them. Raw labels and answer values stay intact; render-only HTML lives beside them. Existing content/stem child blocks already hold HTML from the grammar parser.
 - `prepareInlineBlocks.visit`: Matching/categorization values also serve as answer keys. Keep them raw.
+- `_inline` for glossary mentions: Match answers, categorize items and option labels keep the text they had before the mention was resolved, because saved answers, answer signatures and LMS response names are built from it. The definition goes only in the `_inline` display copy. `_inline.reportLabel` holds the option label that names the answer in LMS reports.
 
 ### `packages/content-model/src/inline-tree.ts`
 
@@ -75,7 +76,7 @@ Authored values, rendered HTML, answer keys and durable identities have differen
 - `ownInlineTrivia.sequence.flatten`: Nested annotations keep local trivia; the parent stays one ancillary boundary.
 - `ownInlineTrivia.sequence.retained`: Between material siblings the last existing gap remains a word separator.
 - `inlineParagraph`: Mark the generated paragraph while its source constructs are still available.
-- `InlineTreeRenderOptions.resolveTerm`: The semantic schema supplies course definitions; this renderer never builds a glossary.
+- `InlineTreeRenderOptions.resolveTerm`: `toBlocks` supplies course definitions from `readCourseGlossary`; this renderer never builds a glossary.
 - `renderInlineTree`: Render parsed semantics without scanning source. Sanitize at the existing HTML sink.
 
 ### `packages/content-model/src/narration-display.ts`

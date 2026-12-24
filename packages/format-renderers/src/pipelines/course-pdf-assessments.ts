@@ -243,7 +243,14 @@ export function renderPdfAssessment(
 					),
 					escapeTypst(strings.answers),
 					...bank.map(
-						(value, i) => `${letter(i)}. ${rich(getInlineField({ value }, "value", false))}`,
+						(value, i) =>
+							`${letter(i)}. ${rich(
+								getInlineField(
+									pairs.find((pair) => pair.correctMatch === value) ?? { correctMatch: value },
+									"correctMatch",
+									false,
+								),
+							)}`,
 					),
 				);
 				if (includeAnswers)
@@ -284,14 +291,24 @@ export function renderPdfAssessment(
 			case "categorize": {
 				known(r, ["type", "categories"]);
 				const categories = records(r.categories);
-				const items: Array<{ value: string; category: Data; occurrence: number }> = [];
+				const items: Array<{
+					value: string;
+					html: string;
+					category: Data;
+					occurrence: number;
+				}> = [];
 				for (const category of categories) {
 					known(category, ["id", "name", "image", "imageAlt", "items", "itemIds"]);
 					prompt.push(display(category, "name"));
 					if (category.image)
 						prompt.push(ctx.image(text(category.image), requiredAlt(category.imageAlt)));
-					for (const value of values(category.items))
-						items.push({ value, category, occurrence: items.length });
+					for (const [index, value] of values(category.items).entries())
+						items.push({
+							value,
+							html: getInlineField(category, ["items", index], false),
+							category,
+							occurrence: items.length,
+						});
 				}
 				if (!items.length) fail("Categorize needs at least one item.");
 				const printed = rotate(
@@ -301,13 +318,10 @@ export function renderPdfAssessment(
 				);
 				prompt.push(strings.categories);
 				for (const [i, item] of printed.entries()) {
-					const label = `${i + 1}. ${rich(getInlineField(item, "value", false))}`;
+					const label = `${i + 1}. ${rich(item.html)}`;
 					prompt.push(`${label} #h(1em) #box(width: 3cm)[#line(length: 100%)]`);
 					if (includeAnswers)
-						key.push(
-							() =>
-								`${i + 1}. ${rich(getInlineField(item, "value", false))} → ${display(item.category, "name")}`,
-						);
+						key.push(() => `${i + 1}. ${rich(item.html)} → ${display(item.category, "name")}`);
 				}
 				break;
 			}
