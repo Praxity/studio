@@ -218,6 +218,23 @@ describe("a question whose answer was cleared", () => {
 		expect(member("q")).toHaveAttribute("data-result", "incorrect");
 	});
 
+	it("shows no hint before the learner answers, or when they reopen a question they cleared", () => {
+		const values = installState();
+		const [block] = parse(clearable[1][1]);
+		const first = render(<Page blocks={[block]} />);
+		expect(submitHint()).toBeNull();
+		clearable[1][2]();
+		clearable[1][3]();
+		expect(submitHint()).toHaveTextContent("Enter a response before submitting");
+		const saved = values.get(block.id);
+		first.unmount();
+		render(<Page blocks={[block]} />);
+		expect(submitHint()).toBeNull();
+		expect(values.get(block.id)).toEqual(saved);
+		clearable[1][2]();
+		expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled();
+	});
+
 	it("restores an empty answer submitted before empty answers were refused", () => {
 		const [block] = parse(clearable[1][1]);
 		const saved = {

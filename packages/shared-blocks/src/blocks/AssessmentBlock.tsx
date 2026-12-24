@@ -346,6 +346,15 @@ function isWrongOnlyByQuoteStyle(
 	);
 }
 
+function isEmptyAnswer(answer: LearnerStateValue): boolean {
+	return (
+		answer !== null &&
+		Object.values(answer).every((part) =>
+			Array.isArray(part) ? part.length === 0 : String(part).trim() === "",
+		)
+	);
+}
+
 function resolveOptionLabel(option: Record<string, unknown>) {
 	return (
 		<span
@@ -1847,7 +1856,9 @@ export function PreviewAssessmentBlock({
 			? (restoredRecord as Record<string, number[]>)
 			: {},
 	);
-	const [hasInteracted, setHasInteracted] = useState(restored?.interacted ?? false);
+	const [hasInteracted, setHasInteracted] = useState(
+		restored ? restored.interacted && !isEmptyAnswer(restored.answer) : false,
+	);
 	const hidesResult = data.feedbackEnabled === false && !revealAnswers;
 	const showsVerdict = canAutoScore && !hidesResult;
 	const [isChecked, setIsChecked] = useState(restored?.checked ?? false);
@@ -2540,11 +2551,7 @@ export function PreviewAssessmentBlock({
 			maxLength: (response as TextResponseConfig).maxLength,
 			numericRange: (response as TextResponseConfig).numericRange,
 		});
-	const answerIsEmpty =
-		savedAnswer !== null &&
-		Object.values(savedAnswer).every((part) =>
-			Array.isArray(part) ? part.length === 0 : String(part).trim() === "",
-		);
+	const answerIsEmpty = isEmptyAnswer(savedAnswer);
 	const isSubmitDisabled = isTextResponseSubmitDisabled || answerIsEmpty;
 	const textResponseHasDownloads =
 		assessmentType === "textResponse" &&

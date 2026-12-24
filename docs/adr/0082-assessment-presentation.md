@@ -105,9 +105,11 @@ Assessment controls must preserve native semantics, question descriptions and de
   learner clears it, so an empty answer never uses an attempt. The button stays in place and the
   "Enter a response" hint appears beside it and is announced politely; on a narrow page the hint
   wraps below the button. The hint isn't a second `status` region, because that one carries save
-  notices. `answerIsEmpty` decides what counts as no answer: nothing selected, matched, sorted or
+  notices. `isEmptyAnswer` decides what counts as no answer: nothing selected, matched, sorted or
   rated, or only blank text. An ordering question always holds an order, so it counts as unanswered
-  until the learner moves an item. A partly answered question can still be submitted.
+  until the learner moves an item. A partly answered question can still be submitted. A cleared
+  question that is reopened looks untouched, with no Submit button or hint, so a page never opens
+  with the message.
 
   Evidence: `packages/shared-blocks/tests/unanswered-submission.test.tsx`, "a question whose answer
   was cleared".
