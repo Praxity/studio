@@ -430,3 +430,124 @@ it.each([
 		expect(scrolled).toEqual([scrolls, { top, behavior: "instant" }]);
 	},
 );
+
+const tabs = (lines = "") => {
+	const read = readLesson(
+		`# Practice\n\n::: tabs\n:: Before *you* start\nTurn it off.\n:: After\nTurn it on.\n${lines}:::\n`,
+	);
+	expect(read.errors).toEqual([]);
+	const [page] = read.pages;
+	return renderPageContent(
+		{ id: "tabs", title: "Tabs", sourceLocale: "en", totalPages: 1, pages: [page] },
+		page,
+		new Set(["tabs"]),
+	);
+};
+const readable = (doc: Document) =>
+	[...doc.querySelectorAll(".praxity-tabs-panel:not([hidden])")].map((panel) => [
+		panel.querySelector(":scope > h3")?.textContent,
+		panel.querySelector("p")?.textContent,
+	]);
+const allText = [
+	["Before you start", "Turn it off."],
+	["After", "Turn it on."],
+];
+const firstTab = [[undefined, "Turn it off."]];
+
+it.each([
+	["fails", (f: Awaited<ReturnType<typeof open>>) => f.script("tabs", "fail")],
+	["takes more than 20 seconds", (f: Awaited<ReturnType<typeof open>>) => f.tick(20_000)],
+])("shows each tab's text under its label when their script %s", async (_, loses) => {
+	const f = await open(["tabs"], { body: tabs() });
+	f.hostReady();
+	await f.loader();
+	expect(readable(f.doc)).toEqual(firstTab);
+	await loses(f);
+	expect(readable(f.doc)).toEqual(allText);
+	expect(f.doc.querySelector("[role=tablist],[role=tab],[role=tabpanel],[tabindex]")).toBeNull();
+	expect(f.doc.querySelector("h3 em")?.textContent).toBe("you");
+	expect(f.noticed()).toEqual([]);
+	expect(f.announced).toEqual([]);
+	await f.script("tabs", "arrive");
+	expect(readable(f.doc)).toEqual(allText);
+});
+
+it("shows the text of tabs when the loader fails, and leaves tabs that work alone", async () => {
+	const f = await open(["tabs"], { body: tabs() });
+	f.scriptFails("island-loader");
+	expect(readable(f.doc)).toEqual(allText);
+
+	const working = await open(["tabs"], { body: tabs() });
+	working.doc.querySelector("[data-island=tabs]")?.setAttribute("data-hydrated", "");
+	working.scriptFails("island-loader");
+	expect(readable(working.doc)).toEqual(firstTab);
+});
+
+it.each([
+	{ waits: true, sessionOpen: true, shown: allText },
+	{ waits: true, sessionOpen: false, shown: allText },
+	{ waits: false, sessionOpen: true, shown: firstTab },
+])(
+	"after a host failure, shows the text of tabs only where the loader waits for the host: $waits",
+	async ({ waits, sessionOpen, shown }) => {
+		const f = await open(["tabs"], { body: tabs() });
+		vi.stubGlobal("__PRAXITY_SELF_CHECK_BUILD__", "test");
+		if (waits) selfCheckDocument(f.doc, true);
+		f.hostFails(sessionOpen);
+		expect(readable(f.doc)).toEqual(shown);
+	},
+);
+
+it("shows the text of tabs when the host doesn't load on a page that waits for private answers", async () => {
+	const f = await open(["tabs"], { body: tabs() });
+	f.doc.documentElement.dataset.praxityLearnerState = "pending";
+	f.scriptFails("host-standalone");
+	expect(readable(f.doc)).toEqual(allText);
+});
+
+it.each([
+	{ other: "selfCheck", shown: allText },
+	{ other: "writeDistractors", shown: firstTab },
+])(
+	"without the lifetime script, shows the text of tabs only beside a self-check, which stops them starting: $other",
+	async ({ other, shown }) => {
+		const f = await open(["tabs", other], {
+			body: `${tabs()}${other === "selfCheck" ? selfCheck : "<div data-write-distractors></div>"}`,
+			head: '<script src="self-check-lifetime-A.classic.js"></script>',
+		});
+		expect(readable(f.doc)).toEqual(shown);
+	},
+);
+
+it("moves focus from a tab to its label, and marks the tabs as done so that rules count answers in them", async () => {
+	const f = await open(["tabs"], { body: tabs() });
+	const [, after] = f.doc.querySelectorAll<HTMLElement>("[role=tab]");
+	after.focus();
+	f.scriptFails("island-loader");
+	expect(f.doc.activeElement?.outerHTML).toMatch(/^<h3 .*After.*<\/h3>$/);
+	expect(f.doc.querySelector("[tabindex='0']")).toBeNull();
+	expect(f.doc.querySelector("[data-island]:not([data-hydrated])")).toBeNull();
+});
+
+it.each([
+	{ script: "rating", shown: firstTab, announced: [text.en] },
+	{ script: "island-loader", shown: allText, announced: [] },
+])(
+	"a saved-answer message inside a tab silences the notice only once the tab's text is shown: $script",
+	async ({ script, shown, announced }) => {
+		const f = await open(["tabs", "rating"], { body: `${tabs()}${island("rating")}` });
+		f.doc
+			.querySelectorAll(".praxity-tabs-panel")[1]
+			.insertAdjacentHTML("beforeend", '<p data-saved-answer="unavailable">Its own message</p>');
+		f.hostReady();
+		if (script === "rating") {
+			await f.loader();
+			await f.script("tabs", "arrive");
+			await f.script("rating", "fail");
+		} else f.scriptFails(script);
+		await f.tick();
+		expect(readable(f.doc)).toEqual(shown);
+		expect(f.noticed()).toEqual([["rating", text.en]]);
+		expect(f.announced).toEqual(announced);
+	},
+);
