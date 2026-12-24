@@ -18,6 +18,7 @@ import {
 	setSelfCheckTimeout,
 } from "../self-check-consumers";
 import type { AssessmentGroupBlockData, BlockLayoutMode, PraxityBlock } from "../types";
+import { nameText } from "./name-text";
 import type {} from "./navigate-page";
 import { scrollElementIntoView } from "./scroll-into-view";
 
@@ -236,16 +237,6 @@ export function resolveAssessmentGroupLayout(
 		(["full", "breakout", "wide"] as const).find((layout) => layouts.includes(layout)) ??
 		(layouts.length > 0 && layouts.every((layout) => layout === "narrow") ? "narrow" : null)
 	);
-}
-
-function nameText(element: Element | null): string {
-	const name = element?.cloneNode(true) as HTMLElement | undefined;
-	name
-		?.querySelectorAll(
-			".praxity-required-indicator, .inline-tooltip-fallback, .praxity-definition-cue",
-		)
-		.forEach((extra) => extra.remove());
-	return name?.textContent?.trim() ?? "";
 }
 
 function getGroupName(group: AssessmentGroupMeta, root: HTMLElement, fallback: string): string {

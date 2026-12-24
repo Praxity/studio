@@ -9,6 +9,7 @@ import {
 	setSelfCheckTimeout,
 	shouldAttachIslandAutomatically,
 } from "@praxity/shared-blocks/self-check-consumers";
+import { nameText } from "@praxity/shared-blocks/viewer/name-text";
 import { bindDeckControls } from "../components/deck-control-activation";
 
 type RatingBlockState = { value: number };
@@ -107,8 +108,7 @@ function enhanceRatingRoot(root: HTMLElement): () => void {
 	};
 	const settle = (value: number, current: () => boolean) => {
 		clearTimeout(reportTimer);
-		const title = fieldset.querySelector("legend")?.cloneNode(true) as HTMLElement | undefined;
-		title?.querySelector(".praxity-required-indicator")?.remove();
+		const title = nameText(fieldset.querySelector("legend"));
 		pendingReport = () => {
 			if (value === reportedValue || !current()) return;
 			reportedValue = value;
@@ -116,7 +116,7 @@ function enhanceRatingRoot(root: HTMLElement): () => void {
 				blockId,
 				assessmentType: "rating",
 				responseText: String(value),
-				questionText: `${title?.textContent?.trim() ?? ""} (1–${options.length})`.trim(),
+				questionText: `${title} (1–${options.length})`.trim(),
 				language: root.ownerDocument.documentElement.lang,
 			});
 		};

@@ -185,7 +185,10 @@ test("guided slides define the term on the slide and only name it in the Transcr
 	await opensDefinition(page.locator("p .inline-tooltip-trigger", { hasText: "PPE" }).first());
 	const panel = page.locator("#deck-script");
 	const toggle = page.locator("#deck-script-toggle");
-	if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+	if ((await toggle.getAttribute("aria-expanded")) !== "true") {
+		if (!(await toggle.isVisible())) await page.locator("#deck-more-toggle").click();
+		await toggle.click();
+	}
 	await expect(panel).toBeVisible();
 	await expect(panel).toContainText("Check your PPE first.");
 	await expect(panel.getByText("Before PPE", { exact: true })).toHaveCount(1);
