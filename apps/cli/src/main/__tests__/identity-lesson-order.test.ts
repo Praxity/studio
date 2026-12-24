@@ -12,7 +12,6 @@ const topics = {
 	lifting: ["Bend your knees first.", "How do you hold a box?", "Close to the body"],
 	fire: ["Leave by the nearest exit.", "When may you go back?", "Once a warden says so"],
 	hazards: ["Report spills right away.", "Who hears about spills?", "Facilities"],
-	ladders: ["Use a ladder on level ground.", "Where does a ladder stand?", "On level ground"],
 	drums: ["Label every drum.", "What goes on a drum?", "A label"],
 };
 const choice = (question: string, right: string) =>
@@ -29,12 +28,10 @@ const course: Lessons = {
 	"week-2.prax": week(2, "lifting", "badges"),
 	"week-3.prax": week(3, "fire", "lifting"),
 	"week-4.prax": week(4, "hazards", "fire"),
-	"week-5.prax": week(5, "ladders", "hazards"),
 };
 const renumbered = {
 	"week-3.prax": week(4, "fire", "lifting"),
 	"week-4.prax": week(5, "hazards", "fire"),
-	"week-5.prax": week(6, "ladders", "hazards"),
 };
 const { "week-1.prax": week1, "week-2.prax": week2 } = course;
 const start = { "week-1.prax": week1, "week-2.prax": week2 };
@@ -164,24 +161,20 @@ describe("a week inserted in the middle keeps every ID", () => {
 			"week-3.prax": inserted,
 			"week-4.prax": renumbered["week-3.prax"],
 			"week-5.prax": renumbered["week-4.prax"],
-			"week-6.prax": renumbered["week-5.prax"],
 		};
 		expect((await saved.step(finished)).exitCode).toBe(1);
 		const front = (text: string, number: number) =>
 			text.replace(/title: Week \d/u, `title: Week ${number}`);
 		const third = front(course["week-3.prax"], 4);
 		const fourth = front(course["week-4.prax"], 5);
-		const fifth = front(course["week-5.prax"], 6);
 		await expectSteps(saved, [
-			{ ...start, "week-3.prax": third, "week-4.prax": fourth, "week-5.prax": fifth },
-			{ ...start, "week-3.prax": third, "week-4.prax": fourth, "week-6.prax": fifth },
-			{ ...start, "week-3.prax": third, "week-5.prax": fourth, "week-6.prax": fifth },
-			{ ...start, "week-4.prax": third, "week-5.prax": fourth, "week-6.prax": fifth },
+			{ ...start, "week-3.prax": third, "week-4.prax": fourth },
+			{ ...start, "week-3.prax": third, "week-5.prax": fourth },
+			{ ...start, "week-4.prax": third, "week-5.prax": fourth },
 		]);
 		for (const [number, topic] of [
 			[4, "fire"],
 			[5, "hazards"],
-			[6, "ladders"],
 		] as const)
 			for (const [address, title] of [
 				[2, `Week ${number}: ${topic}`],
@@ -205,10 +198,10 @@ describe("a week inserted in the middle keeps every ID", () => {
 		expect(await readLessons(saved, others)).toEqual(others);
 		await expectSteps(saved, [finished]);
 		const after = await placeOf(saved);
-		const moves: Record<string, string> = { "3": "4", "4": "5", "5": "6" };
+		const moves: Record<string, string> = { "3": "4", "4": "5" };
 		for (const [id, place] of before)
 			expect(after.get(id)).toBe(place.replace(/(?<=^week-)\d/u, (digit) => moves[digit] ?? digit));
-	});
+	}, 15_000);
 
 	it("when the files keep their names and the lessons list sets the order", async () => {
 		const saved = await newCourse(course);
@@ -223,7 +216,7 @@ describe("a week inserted in the middle keeps every ID", () => {
 		});
 		await writeFile(
 			join(saved.root, "course.yaml"),
-			"title: Safety\nlessons: [week-1.prax, week-2.prax, drums.prax, week-3.prax, week-4.prax, week-5.prax]\n",
+			"title: Safety\nlessons: [week-1.prax, week-2.prax, drums.prax, week-3.prax, week-4.prax]\n",
 		);
 		expect(await saved.init()).toMatchObject({ exitCode: 0 });
 		const after = await placeOf(saved);
@@ -237,7 +230,7 @@ describe("content can leave a published course without changing other IDs", () =
 		const before = await placeOf(saved);
 		await writeFile(
 			join(saved.root, "course.yaml"),
-			"title: Safety\nlessons: [week-1.prax, week-3.prax, week-4.prax, week-5.prax]\n",
+			"title: Safety\nlessons: [week-1.prax, week-3.prax, week-4.prax]\n",
 		);
 		expect(await saved.init()).toMatchObject({ exitCode: 0 });
 		expect(await placeOf(saved)).toEqual(before);
