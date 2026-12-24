@@ -250,8 +250,8 @@ and `age`. The page sends it when the learner chooses "Show feedback" in a self-
 "Check my answer" in write the wrong options, with an answer in the box. The answer's text, the
 learner's rating of it and the wrong options they write stay in the browser. The page
 sends the event again if the learner checks another answer or comes back and checks the
-same one. The page shows no sign-in message for this event, because the words are saved in
-the browser either way.
+same one. No reply opens a sign-in message for this event, because those messages are about
+answers sent to the host.
 
 The host identifies the learner from its own sign-in and works out right or wrong from
 `course.json`. It returns 401 when nobody is signed in, and 412 when the
@@ -266,8 +266,8 @@ the tab and when another answer gets through. What a reply does:
 | Status | What the page does |
 |---|---|
 | No reply, 429 or 5xx | Keeps the answer and sends it again. |
-| 401 once the sign-in time has run out | Keeps the answer and asks the learner to sign in again with the same email address. |
-| 401 before then, or 412 | Drops the answer just given, tells the learner it wasn't saved, and accepts nothing more until the page is opened again. Earlier waiting answers stay for the learner who gave them. |
+| 401 once the sign-in time has run out | Keeps the answer and asks the learner to sign in again with the same email address. For a written answer, it keeps the event and asks nothing. |
+| 401 before then, or 412 | Drops the answer just given, tells the learner it wasn't saved, and accepts nothing more until the page is opened again. For a written answer, it drops the event and the learner sees no message. Earlier waiting answers stay for the learner who gave them. |
 | Any other status | Removes the answer. |
 
 When a different learner opens the course in the same browser, pages left open by the

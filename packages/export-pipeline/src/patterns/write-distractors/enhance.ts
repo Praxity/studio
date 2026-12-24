@@ -172,11 +172,13 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 			const destination = doc.createElement("p");
 			destination.className = "praxity-text-dimmed";
 			destination.dataset.distractorDestination = "";
-			const deviceMode = withWrittenAnswerNotice(host.practiceDeviceMode, root.lang, doc);
+			const describeDestination = (text: string) => {
+				destination.textContent = withWrittenAnswerNotice(text, root.lang, doc);
+				if (destination.textContent !== text)
+					check.setAttribute("aria-describedby", destination.id);
+			};
 			destination.id = `${answer.id}-destination`;
-			destination.textContent = deviceMode;
-			if (deviceMode !== host.practiceDeviceMode)
-				check.setAttribute("aria-describedby", destination.id);
+			describeDestination(host.practiceDeviceMode);
 			const recovery = doc.createElement("div"),
 				notSaved = doc.createElement("p");
 			recovery.dataset.distractorRecovery = "";
@@ -205,9 +207,11 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 				const { pending, identified, viewOnly } = privatePracticeState(captured?.provider, blockId);
 				if (!activeLifetime(captured)) return false;
 				destination.hidden = viewOnly;
-				destination.textContent = pending
-					? deviceMode
-					: `${deviceMode} ${identified ? host.practiceIdentifiedScope : host.practiceSharedDeviceScope}`;
+				describeDestination(
+					pending
+						? host.practiceDeviceMode
+						: `${host.practiceDeviceMode} ${identified ? host.practiceIdentifiedScope : host.practiceSharedDeviceScope}`,
+				);
 				return true;
 			};
 			let announcement = 0;

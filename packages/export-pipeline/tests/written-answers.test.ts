@@ -51,7 +51,12 @@ afterEach(() => {
 });
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
-async function openPage(lang: "en" | "fr", served = true, signedInFor = 3_600_000) {
+async function openPage(
+	lang: "en" | "fr",
+	served = true,
+	signedInFor = 3_600_000,
+	isCurrent = () => true,
+) {
 	const dom = new JSDOM(
 		`<html lang="${lang}"><head>${served ? '<meta name="praxity-learner" content="robin">' : ""}</head><body><div data-self-check data-self-check-id="reason" data-self-check-revision="${scRevision}" data-self-check-src="check.json" lang="${lang}"><textarea id="reason-answer"></textarea><p id="help"></p><p data-self-check-error hidden></p></div>${renderWriteDistractors(
 			{ question: "Question", count: 1, items: [{ id: "one" }] },
@@ -133,7 +138,7 @@ async function openPage(lang: "en" | "fr", served = true, signedInFor = 3_600_00
 	sendRuntimeAnswers(win, {
 		version: "version-1",
 		learner: "robin",
-		isCurrent: () => true,
+		isCurrent,
 		signedInUntil: Date.now() + signedInFor,
 	});
 	const owner = selfCheckDocument(doc, true);
@@ -234,6 +239,16 @@ it.each([
 	expect(page.signInNotice()).toBe(0);
 });
 
+it("sends nothing and shows no message once the page belongs to another learner", async () => {
+	const page = await openPage("en", true, 3_600_000, () => false);
+	await page.selfCheck("My private words");
+	await page.distractors("My private words");
+	expect(page.requests).toEqual([]);
+	expect(page.waiting()).toEqual([]);
+	expect(page.signInNotice()).toBe(0);
+	for (const id of ["reason", "options"]) expect(page.saved(id)).toContain("My private words");
+});
+
 it("sends nothing when the learner uses another kind of block", async () => {
 	const { win, sent } = await openPage("en");
 	dispatchSelfCheckEvent(
@@ -251,13 +266,13 @@ it.each([
 	[
 		"en",
 		"Your answer stays in this browser on this device. It is not sent to the LMS.",
-		"Your answers stay in this browser and aren’t sent to the LMS.",
+		"Your answers stay in this browser and aren’t sent to the LMS. Anyone using this browser may see them.",
 		" If this course records answers, the course team may see that you wrote an answer, but not what you wrote.",
 	],
 	[
 		"fr",
 		"Votre réponse reste dans ce navigateur sur cet appareil. Elle n'est pas envoyée au LMS.",
-		"Vos réponses restent dans ce navigateur et ne sont pas envoyées au LMS.",
+		"Vos réponses restent dans ce navigateur et ne sont pas envoyées au LMS. Toute personne qui utilise ce navigateur peut les voir.",
 		" Si ce cours enregistre les réponses, l’équipe du cours pourrait voir que vous avez écrit une réponse, mais pas ce que vous avez écrit.",
 	],
 ] as const)(
@@ -265,12 +280,11 @@ it.each([
 	async (lang, selfCheck, distractors, notice) => {
 		const served = await openPage(lang);
 		expect(served.selfCheckNotice()).toBe(selfCheck + notice);
-		expect(served.distractorsNotice()).toContain(distractors + notice);
+		expect(served.distractorsNotice()).toBe(distractors + notice);
 		expect(served.checkDescription()).toBe(served.distractorsNotice());
 		const other = await openPage(lang, false);
 		expect(other.selfCheckNotice()).toBe(selfCheck);
-		expect(other.distractorsNotice()).toContain(distractors);
-		expect(other.distractorsNotice()).not.toContain(notice);
+		expect(other.distractorsNotice()).toBe(distractors);
 		expect(other.checkDescription()).toBeUndefined();
 	},
 );
