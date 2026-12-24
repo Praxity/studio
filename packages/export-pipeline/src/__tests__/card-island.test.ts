@@ -91,6 +91,63 @@ describe("card island", () => {
 		}
 	});
 
+	it("turns and counts only its own cards when a card's front holds another set", () => {
+		const text = (id: string) => ({ id, type: "text", data: { content: id } });
+		const inner = (id: string) => ({
+			id,
+			type: "card",
+			data: { items: [{ id: `${id}-card`, front: [text(`${id}-q`)], back: [text(`${id}-a`)] }] },
+		});
+		const saved: Record<string, unknown> = {
+			outer: { currentId: "plain", flippedIds: [], completedIds: ["viewed"] },
+		};
+		window.__praxityBlockState = {
+			get: (id) => saved[id] as never,
+			set: (id, state) => {
+				saved[id] = state;
+			},
+		};
+		document.body.innerHTML = renderBlockHtml(
+			{
+				id: "outer",
+				type: "card",
+				data: {
+					layout: "single",
+					items: [
+						{ id: "plain", front: [inner("one")] },
+						{ id: "both", front: [inner("two")], back: [text("both-a")] },
+						{ id: "viewed", front: [text("viewed-q")], back: [text("viewed-a")] },
+					],
+				},
+			} as unknown as PraxityBlock,
+			{ enabledIslands: new Set(["card"]) },
+		);
+		const cleanup = initCardEnhancements();
+		try {
+			const root = document.querySelector<HTMLElement>('[data-card-root][data-block-id="outer"]');
+			const card = (id: string) =>
+				document.querySelector<HTMLElement>(`[data-card-id="${id}"]`) as HTMLElement;
+			const turn = (id: string) => {
+				const button = document.querySelector<HTMLElement>(`[aria-controls$="-answer-${id}"]`);
+				expect(button?.hidden).toBe(false);
+				button?.click();
+				return card(id).dataset.flipped;
+			};
+			expect(root?.dataset.flippedCount).toBe("1");
+			expect(turn("one-card")).toBe("true");
+			expect(turn("two-card")).toBe("true");
+			expect(card("both").dataset.flipped).toBe("false");
+			expect(root?.dataset.flippedCount).toBe("1");
+			expect(root?.dataset.completed).toBe("false");
+			expect(turn("both")).toBe("true");
+			expect(card("two-card").dataset.flipped).toBe("true");
+			expect(root?.dataset.flippedCount).toBe("2");
+			expect(root?.dataset.completed).toBe("true");
+			expect(saved.outer).toMatchObject({ completedIds: ["both", "viewed"] });
+		} finally {
+			cleanup();
+		}
+	});
 	it("keeps a playthrough's control and position outside nested card decks", () => {
 		vi.useFakeTimers();
 		const deck = (id: string): PraxityBlock => ({
