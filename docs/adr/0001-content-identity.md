@@ -111,8 +111,6 @@ Identity resolution must preserve history when identical source, moved content a
 - `resolve.contested`: Unique exact text took a saved ID wherever it was, so a copy took the ID of an original that had since changed, and learners' saved answers followed it. A saved node under another owner now keeps its ID only when its saved place is vacant. Otherwise the ID stays unmatched, and every writer refuses. The rule is narrow on purpose: refusing every moved block whose old page had anything new also refused moving a paragraph and writing another. A block that stays on its page is exempt, because putting a saved question in an accordion beside a new one is an ordinary edit. A copied container whose original wrapper is gone, and a page duplicated inside its lesson, still take the saved IDs. Verification: `packages/content-identity/__tests__/contested-identity.test.ts` and `apps/cli/src/main/__tests__/identity-contested-copy.test.ts`.
 - `resolve.MIN_REWORDED_LEXICAL`: Moving a paragraph and writing another is an everyday edit, so plain text competes only when it still resembles the saved text. No existing threshold means this: `.80` and `.90` decide reuse of an ID, while `.50` decides whether two texts may share an origin. A copied paragraph whose original is reworded further still takes the ID.
 - `resolve.vacatedLesson`: Renumbering puts another lesson's pages at a saved path. Pages may leave when nothing saved there remains, exactly or at the reuse threshold.
-- `resolve.retitled`: A page whose title changed is the same page when every saved block of it is still on it, in the same lesson. A lesson with more unplaced new pages than unplaced saved pages is skipped, because one of the new pages may be a copy. A page that kept its title is left to the same-title rules. Verification: `packages/content-identity/__tests__/page-titles.test.ts`.
-- `resolve.TITLE_PART`: A page or block has one title part, so the part follows its owner whatever the new title says.
 - `resolve.pendingDescriptors`: Pending descendants invalidate their export owner, even if that owner's parse was valid.
 - `resolve.savedOrders`: Keep one complete saved order through a copy-count change, rather than mixing absent donors' old ordinals with their unchanged siblings' shifted positions.
 - `resolve`: Retain records absent from current source. Invalid parses cannot prove deletion.
@@ -122,6 +120,10 @@ Identity resolution must preserve history when identical source, moved content a
 ### `apps/cli/src/main/identity-store.ts`, deleted lessons
 
 - `resolveAdmittedCourseIdentity.headLessons`: The store keeps a deleted lesson's record so that its IDs are never used again, and every record needs a file name of its own. When another lesson takes the deleted lesson's file name, the old record's name becomes `retired-<lesson ID>.prax`. No such file exists, and the format does not change. Verification: `apps/cli/src/main/__tests__/identity-reused-lesson-name.test.ts`.
+
+### `apps/cli/src/main/identity-store.ts`, page titles edited by hand
+
+- `retitledPages`: Matching a retitled page by its content gave learners' answers to a retitled copy, and shifted them between pages that hold the same question. The refusal prints `praxity edit setPageTitle` commands instead, and the author decides. It prints them only when every unmatched ID is on a page that kept its place and its saved blocks. Verification: `apps/cli/src/main/__tests__/identity-lesson-order.test.ts`.
 
 ### `packages/content-identity/src/types.ts`
 

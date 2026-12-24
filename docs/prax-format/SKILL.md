@@ -95,10 +95,11 @@ French versions: [self-check](examples/self-check/fr.prax), [retrieval-sheet](ex
 
 Run `praxity identity init <course>` before every export and before opening Studio. It records IDs for new or hand-written blocks and keeps existing ones. A rerun with nothing new changes nothing.
 
-To insert or reorder lessons, change the `lessons` list in `course.yaml` and leave the file names alone. Renaming or renumbering lesson files can make init refuse. To remove a lesson from a published course, take it off the list and keep its file. If page titles contain the lesson number, change them one lesson at a time, last lesson first, and run init after each. See [the CLI reference](cli.md#insert-reorder-or-remove-lessons).
+To insert or reorder lessons, change the `lessons` list in `course.yaml` and leave the file names alone. Renaming or renumbering lesson files can make init refuse. To remove a lesson from a published course, take it off the list and keep its file. Change page titles with `praxity edit <course> setPageTitle --at <lesson.prax#page address> --arg 'title=<new title>'`, one command per title, not in the file. See [the CLI reference](cli.md#insert-reorder-or-remove-lessons).
 
 - `ok: true`: continue.
 - A source error names a lesson file and line. Fix it and run init again.
+- A refusal that prints old page titles and `praxity edit` commands: put the old titles back, run the commands as printed, then run init again.
 - Any other refusal, including pending identity: stop. Don't export or open Studio. Show the person what init reported and ask how to proceed. Never edit or delete `.praxity/` to get past it.
 
 Only when init requires rederivation and the person has confirmed in this conversation that no version of the course was ever published, run `praxity identity init <course> --rederive --confirm-unpublished`. This replaces unmatched IDs, so earlier learner records will not map to the new blocks. It cannot bypass corrupt or missing established identity. See [content identity](reference/content-identity.md).

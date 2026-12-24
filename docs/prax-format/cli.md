@@ -96,22 +96,29 @@ To remove a lesson from a published course, take it off the list and keep its
 file. Exports leave it out, and its saved IDs don't change. If you delete the file,
 `identity init` refuses, because the lesson's IDs would be retired.
 
-If page titles contain the lesson number, change them one lesson at a time, last
-lesson first, and run `praxity identity init <course>` after each lesson. Changing
-them in several lessons at once is refused, because one lesson's new title is
-another lesson's old one. Do this before you add the new lesson.
-
 ### Change titles, wording and questions
 
-A page keeps its ID when you edit its title by hand. If Praxity can't tell that it
-is the same page, for example because the page has no content, it refuses. Then use
-`praxity edit setPageTitle`.
+Change a page title with `praxity edit setPageTitle`. The page and its title keep
+their IDs. Each command changes one title:
+
+```sh
+praxity edit my-course setPageTitle --at week-4.prax#3 --arg 'title=Quick recall from week 3'
+```
+
+`praxity inspect my-course --blocks` lists each page's address, such as
+`week-4.prax#3`. When you renumber a course, run one command for each page title
+that has a number. You don't need `identity init` between them.
+
+If you edited page titles in the files, `identity init` and export often refuse.
+When titles are the only problem, the message prints the old titles and one
+command for each new title. Put all the old titles back first, because
+`praxity edit` refuses until you do. Then run the commands. Your other edits can
+stay.
 
 When `identity init` can't match changed text, undo the change in the file, then
 make it with `praxity edit`:
 
 - `setText` for wording;
-- `setPageTitle` for a page title;
 - `deleteBlocks` to remove a block or an answer option;
 - `deletePage` to remove a page.
 
@@ -162,17 +169,17 @@ If you moved the text:
    `praxity identity init <course>`.
 2. Put the new text back and run `praxity identity init <course>` again.
 
-If you renamed or renumbered lesson files, your edits can stay, except page titles
-that contain a lesson number. Run `praxity identity init <course>` after each of
-these steps, and keep the `lessons` list in `course.yaml` in line with the file
-names:
+If you renamed or renumbered lesson files, follow these steps, and keep the
+`lessons` list in `course.yaml` in line with the file names. Your edits can stay,
+except page titles:
 
 1. Take new lessons out of the folder, give each file its old name back, and put
-   the old numbered page titles back.
-2. Rename one file at a time, last file first. If a name is already taken, for
-   example when you swap two lessons, use a temporary name first.
-3. Change the numbered page titles one lesson at a time, last lesson first.
-4. Put the new lessons back.
+   back any page title you changed. Run `praxity identity init <course>`.
+2. Rename one file at a time, last file first, and run
+   `praxity identity init <course>` after each rename. If a name is already taken,
+   for example when you swap two lessons, use a temporary name first.
+3. Change the page titles with `praxity edit setPageTitle`.
+4. Put the new lessons back and run `praxity identity init <course>`.
 
 If a step still refuses, undo your change to the saved text and make it with
 `praxity edit`, as described above.

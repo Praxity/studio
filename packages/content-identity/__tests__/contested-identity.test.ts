@@ -1,7 +1,15 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { type IdentityOperation, type IdentityResolution, lexicalScore } from "../src/index";
-import { digest, idsOf, lost, nodes, type Sources, session } from "./identity-session";
+import { readLesson } from "../../grammar/src/read-lesson";
+import {
+	type IdentityOperation,
+	type IdentityResolution,
+	lexicalScore,
+	resolveIdentity,
+} from "../src/index";
 
+type Sources = Record<string, string>;
+const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 const question =
 	"::: choice How should you hold a heavy box?\n(x) Close to the body\n( ) At arm's length\n:::\n";
 const otherQuestion =
@@ -10,6 +18,42 @@ const lifting = `# Lifting safely\n\nBend your knees first.\n\n# Try a lift\n\n$
 const fire = "# Fire drills\n\nLeave by the nearest marked exit.\n";
 const saved = { "01.prax": lifting, "02.prax": fire };
 
+function session(sources: Sources) {
+	let sequence = 0;
+	const dependencies = {
+		digest,
+		allocateId: () => `00000000-0000-4000-8000-${(++sequence).toString(16).padStart(12, "0")}`,
+	};
+	const parse = (files: Sources) =>
+		Object.entries(files).map(([path, source]) => ({ path, tree: readLesson(source).tree }));
+	const before = resolveIdentity(
+		{ parsedDocuments: parse(sources), priorSnapshots: [], readerRoles: true },
+		dependencies,
+	);
+	const activeHistoryIds = new Set(before.sourceMappings.map(({ id }) => id));
+	const apply = (files: Sources, state = before, operation?: IdentityOperation) =>
+		resolveIdentity(
+			{
+				course: state.course,
+				parsedDocuments: parse(files),
+				priorSnapshots: state.snapshots,
+				priorHeads: state.heads,
+				activeHistoryIds,
+				readerRoles: true,
+				operations: operation ? [operation] : [],
+			},
+			dependencies,
+		);
+	return { before, apply };
+}
+const nodes = (state: IdentityResolution) =>
+	Object.assign({}, ...state.snapshots.map((snapshot) => snapshot.nodes));
+const idsOf = (state: IdentityResolution, file: string) =>
+	state.sourceMappings.filter((mapping) => mapping.file === file).map(({ id }) => id);
+const lost = (before: IdentityResolution, after: IdentityResolution) => {
+	const placed = new Set(after.sourceMappings.map(({ id }) => id));
+	return before.sourceMappings.filter(({ id }) => !placed.has(id));
+};
 const questionId = (state: IdentityResolution) =>
 	state.sourceMappings.find(({ id }) => nodes(state)[id].type === "choice")?.id;
 

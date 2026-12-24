@@ -201,25 +201,7 @@ it.each(["recorded", "outside", "outside before a recorded heading edit"])(
 	},
 );
 
-const question = "# Page\n\n::: choice Where is your badge?\n(x) Reception\n( ) Payroll\n:::\n";
-it.each([
-	[
-		"a page title, which keeps its reader title",
-		source,
-		"# Page",
-		"# A wholly different title",
-		"0",
-		"active",
-	],
-	[
-		"a question, which retires its reader stem",
-		question,
-		"Where is your badge?",
-		"Who may drive the forklift?",
-		"0,0",
-		"retired",
-	],
-])("I4 records a change to %s", async (_, source, from, to, path, status) => {
+it("I4 recorded page title changes cover their live reader title retirement", async () => {
 	const root = await mkdtemp(join(tmpdir(), "identity-write-retirements-"));
 	roots.push(root);
 	await writeFile(join(root, "course.yaml"), "title: Test\nlessons: [lesson.prax]\n");
@@ -229,13 +211,13 @@ it.each([
 		root,
 		async () => {
 			const base = await resolveCourseIdentity(root, { lessonPaths: ["lesson.prax"] });
-			const owner = base.identity.sourceMappings.find((node) => node.path.join() === path);
-			if (!owner) throw new Error("Missing owner");
-			const part = base.identity.snapshots
+			const page = base.identity.sourceMappings.find((node) => node.path.join() === "0");
+			if (!page) throw new Error("Missing page");
+			const title = base.identity.snapshots
 				.flatMap((snapshot) => Object.entries(snapshot.nodes))
-				.find(([, node]) => node.type.startsWith("reader-role:") && node.parent === owner.id);
-			if (!part) throw new Error("Missing reader part");
-			const after = source.replace(from, to);
+				.find(([, node]) => node.kind === "part" && node.parent === page.id);
+			if (!title) throw new Error("Missing reader title");
+			const after = source.replace("# Page", "# A wholly different title");
 			const candidate = await resolveCourseIdentity(root, {
 				lessonPaths: ["lesson.prax"],
 				operationBase: base,
@@ -251,16 +233,16 @@ it.each([
 								fromSnapshot: base.identity.heads[0].head,
 							},
 						],
-						mapping: [{ oldId: owner.id, newId: owner.id, fate: "kept" }],
-						placements: [{ mappingIndex: 0, file: "lesson.prax", path: owner.path }],
+						mapping: [{ oldId: page.id, newId: page.id, fate: "kept" }],
+						placements: [{ mappingIndex: 0, file: "lesson.prax", path: [0] }],
 					},
 				],
 			});
 			expect(
 				candidate.identity.snapshots
 					.flatMap((snapshot) => Object.entries(snapshot.nodes))
-					.find(([id]) => id === part[0])?.[1].status,
-			).toBe(status);
+					.find(([id]) => id === title[0])?.[1].status,
+			).toBe("retired");
 			await persistCourseIdentity(root, candidate);
 			expect(await readFile(join(root, "lesson.prax"), "utf8")).toBe(after);
 		},

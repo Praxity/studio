@@ -38,7 +38,6 @@ import type {
 } from "./types.ts";
 
 const PLAIN_TEXT_TYPES = new Set(["body", "heading", "list", "list-entry"]);
-const TITLE_PART = "reader-role:title";
 const MIN_REWORDED_LEXICAL = 0.5;
 
 function fail(message: string): never {
@@ -1146,37 +1145,6 @@ function resolve(
 			for (const [descriptor, id] of matches) bind(descriptor, id);
 			if (matches.length) matchExact();
 		}
-	}
-	const unplacedOld = new Map(eligibleOld().map(([id, { node }]) => [id, node]));
-	for (const lesson of descriptors.filter((d) => d.kind === "lesson" && bindings.has(d))) {
-		const pages = eligibleNew().filter((d) => d.kind === "page" && d.file === lesson.file);
-		const savedPages = [...unplacedOld].filter(
-			([, node]) => node.kind === "page" && node.parent === bindings.get(lesson),
-		);
-		if (pages.length > savedPages.length) continue;
-		for (const d of pages) {
-			const content = new Set(
-				descriptors.filter((child) => isBelow(child, d)).map((child) => bindings.get(child)),
-			);
-			const retitled = savedPages.find(([id, node]) => {
-				const saved = matchableOld().filter(
-					([, child]) => child.node.parent === id && child.node.type !== TITLE_PART,
-				);
-				return (
-					exactKey(node) !== exactKey(d) &&
-					saved.length > 0 &&
-					saved.every(([child]) => content.has(child))
-				);
-			});
-			if (retitled) bind(d, retitled[0]);
-		}
-	}
-	for (const d of eligibleNew().filter((d) => d.type === TITLE_PART)) {
-		const owner = byLocation.get(location(d.file, d.parentPath ?? [])) as CanonicalDescriptor;
-		const titles = [...unplacedOld].filter(
-			([, node]) => node.type === TITLE_PART && node.parent === bindings.get(owner),
-		);
-		if (titles.length === 1) bind(d, titles[0][0]);
 	}
 	const conservedRenames = new Map<CanonicalDescriptor, string[]>();
 	for (const root of descriptors.filter(

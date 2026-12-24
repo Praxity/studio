@@ -18,6 +18,7 @@ import {
 	IdentityStoreError,
 	initializeCourseIdentity,
 	previewCourseIdentityInitialization,
+	type RetitledPage,
 } from "./identity-store";
 import { withProjectFileTransaction } from "./project-file-transactions";
 import { sourceErrorRepair } from "./studio/identity-review";
@@ -39,6 +40,34 @@ export function formatIdentityBlockLocation(
 
 export function formatIdentityCourseArgument(course: string): string {
 	return `'${course.replaceAll("'", process.platform === "win32" ? "''" : "'\"'\"'")}'`;
+}
+
+function titleArgument(title: string): string {
+	try {
+		JSON.parse(title);
+		return JSON.stringify(title);
+	} catch {
+		return title;
+	}
+}
+
+export function formatRetitledAdvice(
+	template: string,
+	course: string | undefined,
+	pages: readonly RetitledPage[],
+): string {
+	const courseArgument = course ? formatIdentityCourseArgument(course) : "<course>";
+	const values: Record<string, string> = {
+		"{course}": courseArgument,
+		"{titles}": pages.map(({ file, line, oldLine }) => `${file}:${line}: ${oldLine}`).join("\n"),
+		"{commands}": pages
+			.map(
+				({ address, title }) =>
+					`praxity edit ${courseArgument} setPageTitle --at ${formatIdentityCourseArgument(address)} --arg ${formatIdentityCourseArgument(`title=${titleArgument(title)}`)}`,
+			)
+			.join("\n"),
+	};
+	return template.replace(/\{(?:course|titles|commands)\}/g, (key) => values[key]);
 }
 
 export function formatIdentityAdvice(
@@ -178,6 +207,9 @@ export async function runIdentityInitCli(
 			(error instanceof IdentityStoreError &&
 			error.messageRef.key === "desktop.identity.invalidFile"
 				? projectIdentityRecoveryMessage(locale)
+				: undefined) ??
+			(error instanceof IdentityStoreError && error.initialization?.retitled?.length
+				? formatRetitledAdvice(messages.retitled, args[2], error.initialization.retitled)
 				: undefined) ??
 			(error instanceof IdentityStoreError && error.initialization?.rederive
 				? formatIdentityAdvice(

@@ -364,6 +364,13 @@ interface ContestedIdentityLocation {
 	rivalFile: string;
 	rivalLine: number;
 }
+export interface RetitledPage {
+	file: string;
+	line: number;
+	address: string;
+	oldLine: string;
+	title: string;
+}
 interface IdentityInitializationChanges {
 	added: IdentityBlockLocation[];
 	retired: IdentityRetiredLocation[];
@@ -378,6 +385,7 @@ export class IdentityStoreError extends Error {
 			rederive: boolean;
 			contested?: ContestedIdentityLocation;
 			pending?: { file: string; line: number; copyCountDropped: boolean; sameTitlePages?: boolean };
+			retitled?: RetitledPage[];
 		},
 	) {
 		super(fallback, { cause });
@@ -1658,6 +1666,63 @@ function identityInitialization(result: ResolvedCourseIdentity) {
 	};
 }
 
+function retitledPages(result: ResolvedCourseIdentity): RetitledPage[] {
+	const baseline = required(baselines.get(result), "initialization admission");
+	const input = baseline.retirementInput ?? baseline.readInput;
+	const { durable, kept } = identityInitialization(result);
+	const current = new Map(
+		result.identity.snapshots.flatMap((snapshot) => Object.entries(snapshot.nodes)),
+	);
+	const placed = new Set(result.identity.sourceMappings.map(({ id }) => id));
+	const childrenOf = (
+		nodes: Iterable<[string, IdentityNode]>,
+		parent: string,
+		kind: IdentityNode["kind"],
+	) =>
+		[...nodes]
+			.filter(([, node]) => node.parent === parent && node.kind === kind)
+			.sort(([, a], [, b]) => a.order - b.order);
+	const samePages = new Set<string>();
+	const pages = input.priorSnapshots.flatMap((snapshot) => {
+		const hash = baseline.retirementRecords.get(snapshot.lessonId)?.hash;
+		const file = input.priorHeads?.find((head) => head.head === hash)?.path ?? "";
+		const lesson = result.identity.sourceMappings.find(
+			(mapping) => mapping.file === file && !mapping.path.length,
+		);
+		if (!lesson) return [];
+		const saved = Object.entries(snapshot.nodes).filter(([id]) => durable.has(id));
+		const live = [...current].filter(([id]) => placed.has(id));
+		const savedPages = childrenOf(saved, snapshot.lessonId, "page");
+		const livePages = childrenOf(live, lesson.id, "page");
+		if (savedPages.length !== livePages.length) return [];
+		return savedPages.flatMap(([id, before], index) => {
+			const [liveId, after] = livePages[index];
+			const content = childrenOf(live, liveId, "block").map(([, node]) => node.canonical);
+			const savedContent = childrenOf(saved, id, "block").map(([, node]) => node.canonical);
+			if (!savedContent.length && content.length) return [];
+			if (!savedContent.every((canonical) => content.includes(canonical))) return [];
+			samePages.add(id);
+			if (before.label === after.label) return [];
+			const source = required(result.lessons.get(file), "retitled lesson").tree.stream.source;
+			const line = lineColumn(source, after.span.start).line;
+			return [
+				{
+					file,
+					line,
+					address: `${file}#${before.order + 1}`,
+					oldLine: source.split(/\r?\n/u)[line - 1].replace(after.label, () => before.label),
+					title: after.label,
+				},
+			];
+		});
+	});
+	const onSamePage = (id: string): boolean => {
+		const parent = durable.get(id)?.parent;
+		return samePages.has(id) || (!!parent && onSamePage(parent));
+	};
+	return [...durable.keys()].every((id) => kept.has(id) || onSamePage(id)) ? pages : [];
+}
+
 export function identityRetirements(result: ResolvedCourseIdentity): IdentityRetiredLocation[] {
 	const baseline = required(baselines.get(result), "initialization admission");
 	const input = baseline.retirementInput ?? baseline.readInput;
@@ -1852,6 +1917,7 @@ export async function initializeCourseIdentity(
 						rederive: true,
 						...(contested ? { contested } : {}),
 						...(pending ? { pending } : {}),
+						retitled: retitledPages(result),
 						added: newIdentityBlocks(result, initialization.prior),
 						retired: identityRetirements(result),
 					},
@@ -3209,6 +3275,7 @@ export function assertIdentityExportable(
 				retired: identityRetirements(result),
 				...(initialization.contested ? { contested: initialization.contested } : {}),
 				...(initialization.pending ? { pending: initialization.pending } : {}),
+				retitled: retitledPages(result),
 			},
 		);
 	}
