@@ -71,6 +71,7 @@ export interface CourseHostAdapter {
 		win: Window,
 	) => SCORMRuntime;
 	isFallback?: (runtime: SCORMRuntime) => boolean;
+	startRefused?: (runtime: SCORMRuntime, environment: CourseHostEnvironment) => boolean;
 	canStartGlossary?: (environment: CourseHostEnvironment) => boolean;
 	installLifecycle?: (
 		runtime: SCORMRuntime,
@@ -103,6 +104,16 @@ type CourseHostWindow = {
 export interface ConfirmedCourseResume {
 	pageId: string;
 }
+
+const saveRefused = { status: "not-saved", code: "commit-refused" } as const;
+const refusedBlockState: LearnerBlockStateRuntime = {
+	get: () => undefined,
+	set: () => saveRefused,
+	getSaveResult: () => saveRefused,
+};
+
+const reportSaveRefused = (view: Window) =>
+	view.dispatchEvent(new (view as Window & typeof globalThis).Event("praxity:scorm-session-ended"));
 
 declare global {
 	interface Window {
@@ -323,12 +334,15 @@ export function initializeCourseHost(
 			}
 		} catch (error) {
 			const root = environment.doc.documentElement;
+			const refused = !sessionOpen && adapter.startRefused?.(runtime, environment) === true;
+			if (refused && !owner) hostWindow.__praxityBlockState = refusedBlockState;
 			if (!owner && root.dataset.praxityLearnerState === "pending")
 				hostView.dispatchEvent(new hostView.CustomEvent("praxity:runtime-ready", { detail: page }));
 			root.dataset.praxityLearnerState = "failed";
 			hostView.dispatchEvent(
 				new hostView.CustomEvent("praxity:host-failed", { detail: { sessionOpen } }),
 			);
+			if (refused) reportSaveRefused(hostView);
 			throw error;
 		} finally {
 			preparing = false;
@@ -437,7 +451,7 @@ export function initializeCourseHost(
 			}
 			throw error;
 		}
-		if (owned() && hostWindow.__praxityRuntime === runtime) runtime?.commit();
+		if (owned() && hostWindow.__praxityRuntime === runtime) runtime?.commit(blockId);
 	};
 
 	const reportAssessmentGroup = (event: Event) => {
@@ -481,7 +495,7 @@ export function initializeCourseHost(
 			}
 			throw error;
 		}
-		if (owned() && hostWindow.__praxityRuntime === runtime) runtime?.commit();
+		if (owned() && hostWindow.__praxityRuntime === runtime) runtime?.commit(groupId);
 	};
 	environment.doc.addEventListener("praxity:assessment-response", reportAssessmentResponse);
 	environment.doc.addEventListener("praxity:assessment-group-complete", reportAssessmentGroup);
@@ -503,6 +517,12 @@ export function initializeScormCourseHost(
 						| null,
 					environment.win,
 				),
+			startRefused: (runtime, environment) =>
+				!adapter.isFallback?.(runtime) &&
+				!getSessionState(
+					findScormApi(environment.win, adapter.format === "scorm12" ? "1.2" : "2004")?.api,
+					environment.win,
+				)?.closed,
 			installLifecycle: (runtime, page, environment) => {
 				if (adapter.isFallback?.(runtime)) return false;
 				installScormLifecycle(runtime, page, adapter.format, environment);
@@ -524,6 +544,7 @@ function installScormLifecycle(
 		| object
 		| null;
 	const session = getSessionState(api, environment.win);
+	if (session?.commitRefused) reportSaveRefused(environment.win);
 	const finishTracker = new CourseTracker(runtime, page);
 	let finished = false;
 	const commit = () => {

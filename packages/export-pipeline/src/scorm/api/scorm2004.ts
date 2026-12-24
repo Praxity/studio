@@ -218,14 +218,14 @@ export class Scorm2004Runtime implements SCORMRuntime {
 		if (this.session) this.session.prepareCommit = prepare;
 	}
 
-	commit(): boolean {
+	commit(answeredId?: string): boolean {
 		if (!this.initialized || !this.canCallLms()) return false;
 		this.loadSuspendDataObject();
 		this.session?.prepareCommit?.();
-		return this.commitToLms();
+		return this.commitToLms(answeredId);
 	}
 
-	private commitToLms(): boolean {
+	private commitToLms(answeredId?: string): boolean {
 		if (
 			!this.session ||
 			this.session.closed ||
@@ -235,7 +235,7 @@ export class Scorm2004Runtime implements SCORMRuntime {
 		)
 			return false;
 		if (this.getViewOnlyMemory()) return true;
-		return commitScormSession(this.session, () => this.api?.Commit(""), this.win);
+		return commitScormSession(this.session, () => this.api?.Commit(""), this.win, answeredId);
 	}
 
 	private flushCompletion(): boolean {

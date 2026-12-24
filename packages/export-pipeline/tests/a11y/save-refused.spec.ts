@@ -1,0 +1,315 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, type FrameLocator, type Page, test } from "@playwright/test";
+import { readLesson, readSelfCheckContent } from "@praxity/grammar";
+import AdmZip from "adm-zip";
+import { compileCourse, deployCourse, selfCheckContentInput } from "../../src/build";
+
+const refused = {
+	en: "Your progress could not be saved. To continue, close this course and open it again.",
+	fr: "Votre progression n’a pas pu être enregistrée. Pour continuer, fermez ce cours et ouvrez-le de nouveau.",
+};
+const answerRefused = "This answer could not be saved. Your previously saved progress is kept.";
+const pages = "# First page\n\nText.\n\n# Second page\n\nMore text.\n\n# Third page\n\nThe end.\n";
+const choice =
+	"::: choice Choose safely {scored points=10 attempts=1}\n(x) Stop\n( ) Continue\n:::\n";
+const question = `# First page\n\n${choice}\n# Second page\n\nText.\n`;
+const slides = `# First page\n\nText.\n\n# Second page\n\n${choice.replace("points=10 attempts=1", "required=false")}\n# Third page\n\nThe end.\n`;
+const steps = (from: number, to: number) =>
+	Array.from({ length: to - from }, (_, n) => `## Step ${from + n}\n\nCheck the machine.\n`).join(
+		"\n",
+	);
+const long = `---\nvariables:\n  ready: false\n---\n\n# First page\n\n${steps(1, 20)}\n::: checklist {name=checks}\n- [ ] Turn it off\n:::\n\n${steps(20, 40)}\n::: rule\nif: block:checks.isCompleted is true\nthen: set ready = true\n:::\n\n# Second page\n\n${steps(1, 20)}`;
+const waiting =
+	'# First page\n\n::: self-check Explain why. {name=why}\nmodel: It is safer.\n:: Reason\nmissed: Give the reason.\n:::\n\n# Waiting page\n\nText.\n\n::: rule\nif: block:why.isCompleted is false\nthen: disableCompletion because "Finish the first page."\n:::\n\n# Third page\n\nThe end.\n';
+const courses = {
+	scorm12: { source: pages, format: "scorm12", lang: "en" },
+	scorm2004: { source: pages, format: "scorm2004", lang: "fr" },
+	deck: { source: slides, format: "scorm12", lang: "en" },
+	question12: { source: question, format: "scorm12", lang: "en" },
+	question2004: { source: question, format: "scorm2004", lang: "en" },
+	long: { source: long, format: "scorm2004", lang: "en" },
+	waiting: { source: waiting, format: "scorm2004", lang: "en" },
+} as const;
+type Course = keyof typeof courses;
+type Refusal = "Initialize" | "Commit";
+
+let directory: string;
+const slugs = {} as Record<Course, string[]>;
+
+test.beforeAll(async () => {
+	directory = await mkdtemp(join(tmpdir(), "save-refused-"));
+	await Promise.all(
+		Object.entries(courses).map(async ([name, { source, format, lang }]) => {
+			const read = readLesson(source);
+			expect(read.errors).toEqual([]);
+			const artifact = await compileCourse({
+				id: `save-refused-${name}`,
+				title: "Practice",
+				sourceLocale: lang,
+				content: read.pages.map((page) => ({
+					...page,
+					lessonId: "practice",
+					lessonTitle: "Practice",
+				})),
+				selfCheckContents: read.blocks
+					.filter((block) => block.type === "selfCheck")
+					.map((block) => selfCheckContentInput(block.id, readSelfCheckContent(read, block.id))),
+				...(name === "deck" ? { navigationStyle: "slides" as const, moduleDeck: {} } : {}),
+			});
+			try {
+				new AdmZip((await deployCourse(artifact, { format })).zip).extractAllTo(
+					join(directory, name),
+				);
+				slugs[name as Course] = artifact.manifest.pages.map((page) => page.slug);
+			} finally {
+				await artifact.dispose();
+			}
+		}),
+	);
+});
+test.afterAll(() => rm(directory, { recursive: true, force: true }));
+
+async function launch(page: Page, course: Course, refuses?: Refusal): Promise<FrameLocator> {
+	await page.route("https://lms.example/**", async (route) => {
+		const { pathname } = new URL(route.request().url());
+		if (pathname === "/launch") {
+			await route.fulfill({
+				contentType: "text/html; charset=utf-8",
+				body: `<!doctype html><title>LMS</title><style>body{margin:0}iframe{border:0;width:100vw;height:100vh}</style><script>
+const values = {};
+const lms = { refuses: ${JSON.stringify(refuses ?? "")}, calls: [] };
+let error = "0";
+let started = false;
+const call = (name, result) => {
+	lms.calls.push(name);
+	const refused = lms.refuses === name;
+	if (name === "Initialize") started = !refused;
+	error = refused ? "101" : started ? "0" : "301";
+	return error === "0" ? result() : name === "GetValue" ? "" : "false";
+};
+const api = {
+	Initialize: () => call("Initialize", () => "true"),
+	Commit: () => call("Commit", () => "true"),
+	GetValue: (key) => call("GetValue", () => values[key] ?? ""),
+	SetValue: (key, value) => call("SetValue", () => ((values[key] = value), "true")),
+	GetLastError: () => error,
+	GetErrorString: () => "",
+	GetDiagnostic: () => "",
+};
+api.Terminate = () => call("Terminate", () => "true");
+window.API_1484_11 = api;
+window.API = Object.fromEntries(Object.entries(api).map(([name, run]) => ["LMS" + (name === "Terminate" ? "Finish" : name), run]));
+</script><iframe src="/${course}/${slugs[course][0]}.html"></iframe>`,
+			});
+			return;
+		}
+		const body = await readFile(join(directory, pathname)).catch(() => undefined);
+		const type = pathname.match(/\.(\w+)$/)?.[1] ?? "";
+		await route.fulfill(
+			body
+				? {
+						body,
+						contentType:
+							{ html: "text/html; charset=utf-8", js: "text/javascript", css: "text/css" }[type] ??
+							"application/octet-stream",
+					}
+				: { status: 404 },
+		);
+	});
+	await page.goto("https://lms.example/launch");
+	return page.frameLocator("iframe");
+}
+
+const lms = (page: Page) =>
+	page.evaluate(() => {
+		const { calls } = Function("return lms")() as { calls: string[] };
+		return [...calls];
+	});
+const refuse = (page: Page, name: Refusal) =>
+	page.evaluate((name) => {
+		(Function("return lms")() as { refuses: string }).refuses = name;
+	}, name);
+const next = (course: FrameLocator, pageNumber: number) =>
+	course.locator(`#praxity-page-nav [data-page-number="${pageNumber}"]`).first();
+const notice = (course: FrameLocator) => course.locator("[data-save-notice]");
+
+for (const name of ["scorm12", "scorm2004"] as const) {
+	const text = refused[courses[name].lang];
+
+	test(`${name}: every page after a refused save says so, and the LMS gets no more calls`, async ({
+		page,
+	}) => {
+		const course = await launch(page, name);
+		await expect.poll(() => lms(page)).toContain("Initialize");
+		await expect(notice(course)).toHaveCount(0);
+		await refuse(page, "Commit");
+		await next(course, 2).click();
+		await expect(course.getByText("More text.")).toBeVisible();
+		await expect(notice(course)).toHaveText(text);
+		await expect(notice(course)).toBeInViewport({ ratio: 1 });
+		await expect(notice(course)).toHaveRole("status");
+		const calls = await lms(page);
+		expect(calls.at(-1)).toBe("Commit");
+		await next(course, 3).click();
+		await expect(course.getByText("The end.")).toBeVisible();
+		await expect(notice(course)).toHaveText(text);
+		expect(await lms(page)).toEqual(calls);
+	});
+
+	test(`${name}: the page says so when the LMS refuses to start`, async ({ page }) => {
+		const course = await launch(page, name, "Initialize");
+		await expect(notice(course)).toHaveText(text);
+		expect(await lms(page)).not.toContain("SetValue");
+		if (process.env.NOTICE_SHOTS)
+			await page.screenshot({ path: `${process.env.NOTICE_SHOTS}/${name}-start.png` });
+	});
+}
+
+for (const name of ["question12", "question2004"] as const)
+	test(`${name}: a refused start stops the question and the page says so`, async ({ page }) => {
+		const course = await launch(page, name, "Initialize");
+		const activity = course.locator('[data-island="assessment"]');
+		await expect(activity).toContainText(answerRefused);
+		await activity.getByRole("radio", { name: /Stop/ }).check();
+		await expect(activity.getByRole("button", { name: "Submit", exact: true })).toBeDisabled();
+		await expect(notice(course)).toHaveText(refused.en);
+		expect(await lms(page)).not.toContain("SetValue");
+	});
+
+test("a refusal while the learner answers leaves the question's message alone", async ({
+	page,
+}) => {
+	const course = await launch(page, "question2004");
+	const activity = course.locator('[data-island="assessment"]');
+	await activity.getByRole("radio", { name: /Stop/ }).check();
+	await refuse(page, "Commit");
+	await activity.getByRole("button", { name: "Submit", exact: true }).click();
+	await expect(activity).toContainText(answerRefused);
+	await expect(notice(course)).toHaveCount(0);
+	await next(course, 2).click();
+	await expect(notice(course)).toHaveText(refused.en);
+});
+
+test("in a deck, the page message follows a refused answer on the next slide", async ({ page }) => {
+	const course = await launch(page, "deck");
+	await course.locator("#deck-next").click();
+	const activity = course.locator('[data-island="assessment"]');
+	await activity.getByRole("radio", { name: /Stop/ }).check();
+	await refuse(page, "Commit");
+	await activity.getByRole("button", { name: "Submit", exact: true }).click();
+	await expect(activity).toContainText(answerRefused);
+	await expect(notice(course)).toHaveCount(0);
+	await course.locator("#deck-previous").click();
+	await expect(notice(course)).toHaveText(refused.en);
+	await expect(course.locator("#deck-status")).toBeEmpty();
+});
+
+test("a deck says so above its slides, once, on a slide with a question too", async ({ page }) => {
+	const course = await launch(page, "deck");
+	await expect(course.locator(".praxity-deck[data-ready='true']")).toBeVisible();
+	await expect(notice(course)).toHaveCount(0);
+	await refuse(page, "Commit");
+	await course.locator("#deck-next").click();
+	await expect(course.locator('[data-island="assessment"]')).toContainText(answerRefused);
+	await expect(notice(course)).toHaveText(refused.en);
+	await expect(notice(course)).toBeInViewport({ ratio: 1 });
+	await course.locator("#deck-next").click();
+	await expect(
+		course.locator("[data-deck-slide]:not([hidden])").getByText("The end."),
+	).toBeVisible();
+	await expect(notice(course)).toHaveCount(1);
+	await expect(course.locator("#deck-status")).toBeEmpty();
+	if (process.env.NOTICE_SHOTS)
+		await page.screenshot({ path: `${process.env.NOTICE_SHOTS}/deck.png` });
+});
+
+test("the message fits a 320-pixel window at 200% text", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 568 });
+	for (const name of ["scorm2004", "deck"] as const) {
+		const course = await launch(page, name, "Initialize");
+		await expect(notice(course)).toBeVisible();
+		await course.locator("html").evaluate((root) => {
+			root.style.fontSize = "200%";
+		});
+		const box = await notice(course).boundingBox();
+		if (!box) throw new Error("Nothing to measure");
+		expect(box.x).toBeGreaterThanOrEqual(0);
+		expect(box.x + box.width).toBeLessThanOrEqual(320);
+		await page.unroute("https://lms.example/**");
+	}
+});
+
+for (const width of [320, 1280])
+	test(`when a rule's save is refused far down a long page, nothing the learner uses moves (${width} px)`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 720 });
+		const course = await launch(page, "long");
+		await expect.poll(() => lms(page)).toContain("Commit");
+		const task = course.getByRole("checkbox", { name: "Turn it off" });
+		await expect(task).toBeEnabled();
+		await task.evaluate((box) => box.scrollIntoView({ block: "center", behavior: "instant" }));
+		await task.focus();
+		const before = await task.boundingBox();
+		await refuse(page, "Commit");
+		await page.keyboard.press("Space");
+		await expect(notice(course)).toHaveText(refused.en);
+		await expect(task).toBeFocused();
+		await expect(task).toBeChecked();
+		await page.waitForTimeout(300);
+		const after = await task.boundingBox();
+		expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0))).toBeLessThanOrEqual(1);
+	});
+
+for (const width of [320, 1280])
+	test(`the message is in view on arrival at a long page after a refused save (${width} px)`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 720 });
+		const course = await launch(page, "long");
+		await expect.poll(() => lms(page)).toContain("Commit");
+		await refuse(page, "Commit");
+		await next(course, 2).click();
+		await expect(course.getByRole("heading", { name: "Second page" })).toBeVisible();
+		await expect(notice(course)).toHaveText(refused.en);
+		await expect(notice(course)).toBeInViewport({ ratio: 1 });
+		const covered = await notice(course).evaluate((element) => {
+			const { left, top, width, height } = element.getBoundingClientRect();
+			return document.elementFromPoint(left + width / 2, top + height / 2) !== element;
+		});
+		expect(covered).toBe(false);
+		if (process.env.NOTICE_SHOTS)
+			await page.screenshot({ path: `${process.env.NOTICE_SHOTS}/long-${width}.png` });
+	});
+
+for (const refusal of ["Initialize", "Commit"] as const)
+	test(`Next on a page that waits for an earlier self-check ${refusal === "Initialize" ? "goes on" : "gives a reason"} after a refused ${refusal}`, async ({
+		page,
+	}) => {
+		const course = await launch(page, "waiting");
+		await expect(course.locator("[data-self-check] textarea")).toBeEditable();
+		await refuse(page, "Commit");
+		if (refusal === "Initialize")
+			await page.evaluate((src) => {
+				const { API_1484_11: api } = window as unknown as {
+					API_1484_11: Record<string, unknown>;
+				};
+				delete api.__praxityScormSession;
+				(Function("return lms")() as { refuses: string }).refuses = "Initialize";
+				const frame = document.querySelector("iframe");
+				if (frame) frame.src = src;
+			}, `/waiting/${slugs.waiting[1]}.html`);
+		else await next(course, 2).click();
+		await expect(course.getByText("Text.", { exact: true })).toBeVisible();
+		await expect(notice(course)).toHaveText(refused.en);
+		if (refusal === "Initialize") {
+			await next(course, 3).click();
+			await expect(course.getByText("The end.")).toBeVisible();
+		} else {
+			await expect(next(course, 3)).toHaveAttribute("aria-disabled", "true");
+			await expect(next(course, 3)).toHaveAccessibleDescription(/Finish the first page\./);
+			await expect(course.locator("[data-completion-reason]")).toBeVisible();
+		}
+	});
