@@ -366,6 +366,45 @@ it("lists code and math under a question, and a regional locale as its language"
 	}
 });
 
+it("lists a highlight's mark limit only when the learner can't mark every key passage", async () => {
+	const highlight = (title: string, setting: string) =>
+		`::: highlight ${title}${setting}\n:: One. {key}\n:: Two. {key}\n:: Three. {key}\n:: Four.\n:::\n`;
+	const limited = await compileCourse(
+		course({
+			en: `# Practice\n${[
+				["No limit", ""],
+				["Limit below", " {maxMarks=2}"],
+				["Limit equal", " {maxMarks=3}"],
+				["Limit above", " {maxMarks=4}"],
+				["One mark", " {maxMarks=1}"],
+			]
+				.map(([title, setting]) => highlight(title, setting))
+				.join("")}`,
+		}),
+	);
+	try {
+		const { zip } = await deployCourse(limited, { format: "runtime" });
+		const { lessons } = JSON.parse(files(zip).get("course.json") as string);
+		expect(
+			lessons[0].questions.map(
+				({ wording, multiple, limit }: { wording: string; multiple: boolean; limit?: number }) => [
+					wording,
+					multiple,
+					limit,
+				],
+			),
+		).toEqual([
+			["No limit", true, undefined],
+			["Limit below", true, 2],
+			["Limit equal", true, undefined],
+			["Limit above", true, undefined],
+			["One mark", false, undefined],
+		]);
+	} finally {
+		await limited.dispose();
+	}
+});
+
 it("refuses a highlight with more passages than the host stores", async () => {
 	const passages = Array.from({ length: 257 }, (_, index) => `:: Passage ${index}.`).join("\n");
 	const long = await compileCourse(
