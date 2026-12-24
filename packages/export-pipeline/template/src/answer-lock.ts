@@ -1,13 +1,13 @@
 import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
 import { savedAnswerStrings } from "@praxity/shared-blocks/i18n/self-check-host-strings";
+import { PAGE_SCRIPT, SCRIPT_WAIT_MS } from "./page-scripts";
 
 export const LOADING_NOTICE_MS = 1_200;
-const UNLOCK_MS = 20_000;
 const ROOTS = {
 	selfCheck: "[data-self-check]",
 	writeDistractors: "[data-write-distractors]",
 } as const;
-const SHARED_SCRIPTS = /(?:^|\/)(?:privacy-bootstrap|scorm-support|host-|island-loader)[^/]*$/;
+const PRIVACY_SCRIPT = /(?:^|\/)privacy-bootstrap[^/]*$/;
 export type AnswerActivity = keyof typeof ROOTS;
 const ACTIVITIES = Object.keys(ROOTS) as AnswerActivity[];
 
@@ -123,7 +123,7 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 		for (const activity of ACTIVITIES) detach(activity);
 	};
 	const limit = () => {
-		if (locked.size) unlockTimer = view.setTimeout(detachAll, UNLOCK_MS);
+		if (locked.size) unlockTimer = view.setTimeout(detachAll, SCRIPT_WAIT_MS);
 	};
 	const lock = () => {
 		const idle = !locked.size;
@@ -154,7 +154,10 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 		doc.addEventListener("readystatechange", parsed);
 	}
 	const scriptFailed = (event: Event) => {
-		if (event.target instanceof view.HTMLScriptElement && SHARED_SCRIPTS.test(event.target.src))
+		if (
+			event.target instanceof view.HTMLScriptElement &&
+			(PAGE_SCRIPT.test(event.target.src) || PRIVACY_SCRIPT.test(event.target.src))
+		)
 			detachAll();
 	};
 	doc.addEventListener("error", scriptFailed, true);

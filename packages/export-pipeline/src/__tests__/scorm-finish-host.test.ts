@@ -31,6 +31,7 @@ function launch(
 	documents.push(storage);
 	let lastError = "0";
 	let commitSucceeds = true;
+	let refusesStart = false;
 	const record = (name: string, ...args: string[]) => {
 		calls.push([name, ...args]);
 		return "true";
@@ -58,19 +59,19 @@ function launch(
 	const api =
 		format === "scorm12"
 			? {
-					LMSInitialize: () => record("initialize"),
+					LMSInitialize: () => (refusesStart ? "false" : record("initialize")),
 					LMSFinish: () => record("terminate"),
 					LMSGetValue: get,
 					LMSSetValue: set,
 					LMSCommit: commit,
-					LMSGetLastError: () => "0",
+					LMSGetLastError: () => (refusesStart ? "101" : "0"),
 					LMSGetErrorString: () => "",
 					LMSGetDiagnostic: () => "",
 				}
 			: {
 					Initialize: () => {
-						lastError = "0";
-						return record("initialize");
+						lastError = refusesStart ? "102" : "0";
+						return refusesStart ? "false" : record("initialize");
 					},
 					Terminate: () => record("terminate"),
 					GetValue: get,
@@ -81,7 +82,12 @@ function launch(
 					GetDiagnostic: () => "",
 				};
 	const lms = { [format === "scorm12" ? "API" : "API_1484_11"]: api };
-	const page = (role = "content", slug = "one", ready?: () => void) => {
+	const page = (
+		role = "content",
+		slug = "one",
+		ready?: () => void,
+		prepare?: (view: Window) => void,
+	) => {
 		const config = {
 			version: 1,
 			courseId: "finish",
@@ -109,6 +115,7 @@ function launch(
 		vi.stubGlobal("document", dom.window.document);
 		vi.stubGlobal("sessionStorage", dom.window.sessionStorage);
 		if (ready) dom.window.addEventListener("praxity:runtime-ready", ready);
+		prepare?.(dom.window as unknown as Window);
 		const started = format === "scorm12" ? initializeScorm12Host() : initializeScorm2004Host();
 		const runtime = (dom.window as unknown as { __praxityRuntime: SCORMRuntime }).__praxityRuntime;
 		const state = (dom.window as unknown as { __praxityBlockState: LearnerBlockStateRuntime })
@@ -122,6 +129,9 @@ function launch(
 		storage: storage.window.localStorage,
 		endLaunch: () => {
 			lastError = "122";
+		},
+		refuseStart: () => {
+			refusesStart = true;
 		},
 		failCommit: () => {
 			commitSucceeds = false;
@@ -192,6 +202,32 @@ describe.each(["scorm12", "scorm2004"] as const)("%s explicit finish host", (for
 		allowCommit();
 		expect(navigatePageAction("__end_lesson__", actionConfig)).toBe(false);
 		expect(calls).toEqual(endedCalls);
+	});
+
+	it.each([
+		{ cause: "the course has ended", sessionOpen: false },
+		{ cause: "the LMS refuses to start", sessionOpen: false },
+		{ cause: "the page breaks after the session opens", sessionOpen: true },
+	])("tells the page whether the session was open when $cause", ({ cause, sessionOpen }) => {
+		const course = launch(format);
+		if (cause === "the course has ended") {
+			course.page("content", "two");
+			expect(navigatePageAction("__end_lesson__", actionConfig)).toBe(true);
+		}
+		if (cause === "the LMS refuses to start") course.refuseStart();
+		const failures: unknown[] = [];
+		expect(() =>
+			course.page("content", "one", undefined, (view) => {
+				view.addEventListener("praxity:host-failed", (event) =>
+					failures.push((event as CustomEvent).detail),
+				);
+				if (sessionOpen)
+					view.__praxityPrivacyBootstrap = () => {
+						throw new Error("broken");
+					};
+			}),
+		).toThrow();
+		expect(failures).toEqual([{ sessionOpen }]);
 	});
 
 	it("commits every pagehide and beforeunload without terminating", () => {

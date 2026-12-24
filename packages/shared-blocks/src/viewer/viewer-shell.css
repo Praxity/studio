@@ -3391,7 +3391,7 @@ html.praxity-shell-ready [data-a11y-toolbar] {
 	box-shadow: none;
 }
 
-.praxity-layout-slides .praxity-slide[data-slide-style] > .praxity-block,
+.praxity-layout-slides .praxity-slide[data-slide-style] > :is(.praxity-block, .praxity-load-notice),
 .praxity-layout-slides .praxity-slide[data-slide-style] > .praxity-block-slot > .praxity-block {
 	grid-column: var(--slide-text-column);
 }

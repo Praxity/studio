@@ -1,0 +1,185 @@
+import { loadNoticeStrings } from "@praxity/shared-blocks/i18n/load-notice-strings";
+import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
+import { PAGE_SCRIPT, SCRIPT_WAIT_MS } from "./page-scripts";
+
+const ANSWERS = ["assessment", "assessmentGroup", "rating", "checklist", "signature"]
+	.map((name) => `[data-island="${name}"]`)
+	.join();
+const SELF_CHECKS = "[data-self-check],[data-write-distractors]";
+const NOTICE = "[data-load-notice]";
+const PAGE_SCRIPTS = ["loader", "host", "logic", "lifetime"];
+
+export type IslandScriptReport = { name: string; status: "asked" | "arrived" | "failed" };
+
+export function installLoadNotice(doc: Document, view: Window & typeof globalThis): void {
+	const missing = new Set<string>();
+	const timers = new Map<string, number>();
+	let announced = "";
+	let watching = false;
+
+	const hasScript = (name: string) => doc.querySelector(`script[src*="${name}"]`) !== null;
+	const block = (node: Element) => node.closest<HTMLElement>("[data-block-id]") ?? node;
+
+	const affected = () => {
+		const everywhere = PAGE_SCRIPTS.some((script) => missing.has(script));
+		const roots = new Set<Element>();
+		for (const activity of doc.querySelectorAll<HTMLElement>(ANSWERS)) {
+			const { island = "", assessmentGroup } = activity.dataset;
+			if (!everywhere && !missing.has(island)) continue;
+			const group = assessmentGroup ? doc.getElementById(`block-${assessmentGroup}`) : null;
+			roots.add(group ?? activity);
+		}
+		if (missing.has("lifetime"))
+			for (const activity of doc.querySelectorAll(SELF_CHECKS)) roots.add(block(activity));
+		return roots;
+	};
+	const textFor = (root: Element) => {
+		const locale = resolveLocale(root.closest<HTMLElement>("[lang]")?.lang ?? "en");
+		return { locale, text: loadNoticeStrings[locale] };
+	};
+
+	const region = () =>
+		doc.getElementById("praxity-live-region") ?? doc.getElementById("deck-announcement");
+	const announce = (text: string) => {
+		view.setTimeout(() => {
+			const live = region();
+			if (announced || !live || !missing.size) return;
+			announced = text;
+			const ownMessage =
+				doc.activeElement?.closest(SELF_CHECKS)?.querySelector("[data-saved-answer]") ??
+				[...doc.querySelectorAll('[data-saved-answer="unavailable"]')].find(
+					(line) => !line.closest("[hidden]"),
+				);
+			if (!ownMessage) live.textContent = text;
+		});
+	};
+
+	const update = () => {
+		if (doc.readyState === "loading") return;
+		const roots = affected();
+		const changes: Array<() => void> = [];
+		for (const notice of doc.querySelectorAll(NOTICE))
+			if (!notice.nextElementSibling || !roots.has(notice.nextElementSibling))
+				changes.push(() => notice.remove());
+		for (const root of roots) {
+			if (root.previousElementSibling?.matches(NOTICE)) continue;
+			const { locale, text } = textFor(root);
+			changes.push(() => {
+				const notice = doc.createElement("p");
+				notice.id = `${root.id}-load-notice`;
+				notice.className = "praxity-load-notice praxity-text-error";
+				notice.dataset.loadNotice = "";
+				notice.lang = locale;
+				notice.textContent = text;
+				root.before(notice);
+				if (!missing.has("lifetime") || !root.querySelector(SELF_CHECKS)) return;
+				for (const answer of root.querySelectorAll("textarea[aria-describedby]")) {
+					const needsScript = doc.getElementById(answer.getAttribute("aria-describedby") ?? "");
+					if (needsScript) needsScript.hidden = true;
+					answer.setAttribute("aria-describedby", notice.id);
+				}
+			});
+		}
+		if (changes.length) keepPlace(doc, view, () => changes.forEach((change) => change()));
+		const visible = announced ? undefined : [...roots].find((root) => !root.closest("[hidden]"));
+		if (visible) announce(textFor(visible).text);
+		if (!roots.size) {
+			const live = region();
+			if (announced && live?.textContent === announced) live.textContent = "";
+			return;
+		}
+		if (watching) return;
+		watching = true;
+		new view.MutationObserver(update).observe(doc.body, {
+			childList: true,
+			subtree: true,
+			attributeFilter: ["hidden"],
+		});
+	};
+
+	const settle = (script: string, lost: boolean) => {
+		view.clearTimeout(timers.get(script));
+		timers.delete(script);
+		if (lost ? missing.has(script) : !missing.delete(script)) return;
+		if (lost) missing.add(script);
+		update();
+	};
+	const wait = (script: string, arrived: () => boolean = () => false) =>
+		timers.set(
+			script,
+			view.setTimeout(() => {
+				if (!arrived()) settle(script, true);
+			}, SCRIPT_WAIT_MS),
+		);
+
+	view.addEventListener(
+		"error",
+		(event) => {
+			if (!(event.target instanceof view.HTMLScriptElement)) return;
+			const [, script] = PAGE_SCRIPT.exec(event.target.src) ?? [];
+			if (script) settle(script === "island-loader" ? "loader" : "host", true);
+		},
+		true,
+	);
+	view.addEventListener("praxity:host-failed", (event) => {
+		if ((event as CustomEvent<{ sessionOpen: boolean }>).detail.sessionOpen) settle("host", true);
+		else view.clearTimeout(timers.get("host"));
+	});
+	view.addEventListener("praxity:runtime-ready", () => settle("host", false));
+	view.addEventListener("praxity:island-script", (event) => {
+		const { name, status } = (event as CustomEvent<IslandScriptReport>).detail;
+		settle("loader", false);
+		if (status === "asked") wait(name);
+		else settle(name, status === "failed");
+	});
+
+	const parsed = () => {
+		if (doc.readyState === "loading") return;
+		doc.removeEventListener("readystatechange", parsed);
+		if (
+			hasScript("self-check-lifetime") &&
+			!view.__praxitySelfCheckDocument &&
+			doc.querySelector(SELF_CHECKS)
+		)
+			missing.add("lifetime");
+		if (hasScript("island-loader"))
+			wait("loader", () => doc.documentElement.classList.contains("praxity-js-loaded"));
+		if (hasScript("host-")) wait("host");
+		update();
+	};
+	doc.addEventListener("readystatechange", parsed);
+	parsed();
+}
+
+function keepPlace(doc: Document, view: Window & typeof globalThis, change: () => void): void {
+	if (view.CSS?.supports?.("overflow-anchor", "auto")) {
+		change();
+		return;
+	}
+	const inView = (node: Element) => {
+		const { top, bottom } = node.getBoundingClientRect();
+		return bottom > 0 && top < view.innerHeight;
+	};
+	const focused = doc.activeElement?.closest("[data-block-id]");
+	const place =
+		focused && inView(focused)
+			? focused
+			: [...doc.querySelectorAll("[data-block-id]")].find(
+					(block) => !block.querySelector("[data-block-id]") && inView(block),
+				);
+	const before = place?.getBoundingClientRect().top ?? 0;
+	change();
+	const moved = (place?.getBoundingClientRect().top ?? 0) - before;
+	if (!moved) return;
+	let scroller = place?.parentElement;
+	while (
+		scroller &&
+		scroller !== doc.body &&
+		!/auto|scroll/.test(view.getComputedStyle(scroller).overflowY)
+	)
+		scroller = scroller.parentElement;
+	(scroller === doc.body ? doc.scrollingElement : scroller)?.scrollBy({
+		top: moved,
+		behavior: "instant",
+	});
+}

@@ -2,6 +2,7 @@ import { installEntranceMotionGlobal } from "@praxity/shared-blocks/motion";
 import { loadBrowserModule } from "./island-loader";
 import type {} from "./islands/island-highlight";
 import type {} from "./islands/island-logic";
+import type { IslandScriptReport } from "./load-notice";
 import type {} from "./self-check-runtime";
 
 let owner = window.__praxitySelfCheckDocument;
@@ -48,6 +49,10 @@ installEntranceMotionGlobal();
 		);
 	}
 
+	const report = (name: string, status: IslandScriptReport["status"]) =>
+		window.dispatchEvent(
+			new CustomEvent<IslandScriptReport>("praxity:island-script", { detail: { name, status } }),
+		);
 	var loaded = new Map<string, Promise<unknown>>();
 	const attached = new Map<string, (() => void) | undefined>();
 	const restoresState = new Set([
@@ -64,8 +69,13 @@ installEntranceMotionGlobal();
 			document.documentElement.getAttribute(`data-island-${kebab}`) || `island-${kebab}.js`;
 		let resource = loaded.get(name);
 		if (!resource) {
+			report(name, "asked");
 			resource = loadScript(chunkSrc, name);
 			loaded.set(name, resource);
+			resource.then(
+				() => report(name, "arrived"),
+				() => report(name, "failed"),
+			);
 		}
 		const loading =
 			owner && !attached.has(name) && (name === "selfCheck" || name === "writeDistractors")
@@ -110,6 +120,7 @@ installEntranceMotionGlobal();
 			})
 			.catch((error) => {
 				if (!owned()) return;
+				report(name, "failed");
 				if (name === "selfCheck" || name === "writeDistractors") owner?.answers.detach(name);
 				if (name === "retrievalSheet" || name === "highlight") {
 					const pattern = name === "retrievalSheet" ? "retrieval" : name;

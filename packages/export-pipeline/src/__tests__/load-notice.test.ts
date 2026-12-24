@@ -1,0 +1,432 @@
+import { readLesson } from "@praxity/grammar";
+import { JSDOM } from "jsdom";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { installLoadNotice } from "../../template/src/load-notice";
+import { selfCheckDocument } from "../../template/src/self-check-document";
+import { renderPageContent } from "../html-gen";
+
+const { loadBrowserModule } = vi.hoisted(() => ({ loadBrowserModule: vi.fn() }));
+vi.mock("../../template/src/island-loader", () => ({ loadBrowserModule }));
+vi.mock("@praxity/shared-blocks/motion", () => ({ installEntranceMotionGlobal: vi.fn() }));
+
+const text = {
+	en: "Part of this page didn't load. Your answers here may not be saved, and you may not be able to continue. Copy any text you want to keep, then reload the page.",
+	fr: "Une partie de cette page ne s’est pas chargée. Vos réponses pourraient ne pas être enregistrées, et vous ne pourrez peut-être pas continuer. Copiez le texte que vous voulez garder, puis rechargez la page.",
+};
+const ANSWERS = ["assessment", "rating", "checklist", "signature"];
+const island = (name: string, inner = "") =>
+	`<div id="block-${name}" data-block-id="${name}" data-island="${name}">${inner}</div>`;
+const doms: JSDOM[] = [];
+
+beforeEach(() => {
+	vi.resetModules();
+	loadBrowserModule.mockReset();
+});
+afterEach(() => {
+	for (const dom of doms.splice(0)) dom.window.close();
+	vi.useRealTimers();
+	vi.unstubAllGlobals();
+});
+
+async function open(
+	islands: string[],
+	{ lang = "en", body = islands.map((name) => island(name)).join(""), head = "" } = {},
+) {
+	const dom = new JSDOM(
+		`<html lang="${lang}" data-praxity-islands="${islands}"><head>${head}<script src="host-standalone-A.js"></script></head><body><div id="praxity-live-region"></div><main>${body}</main><script src="island-loader-A.js"></script></body></html>`,
+		{ url: "https://course.example/page.html" },
+	);
+	doms.push(dom);
+	const win = dom.window as unknown as Window & typeof globalThis;
+	const doc = win.document;
+	if (doc.readyState !== "complete")
+		await new Promise((done) => win.addEventListener("load", done, { once: true }));
+	vi.useFakeTimers();
+	Object.assign(win, {
+		setTimeout: (...args: Parameters<typeof setTimeout>) => setTimeout(...args),
+		clearTimeout: (...args: Parameters<typeof clearTimeout>) => clearTimeout(...args),
+	});
+	const loads = new Map<string, { arrive(): void; breaks(): void; fail(): void }>();
+	loadBrowserModule.mockImplementation(
+		(url: string) =>
+			new Promise((resolve, reject) =>
+				loads.set(url.match(/island-([\w-]+)\.js/)?.[1] ?? url, {
+					arrive: () => resolve({ attachIsland: () => undefined }),
+					breaks: () =>
+						resolve({
+							attachIsland: () => {
+								throw new Error("broken");
+							},
+						}),
+					fail: () => reject(new Error("offline")),
+				}),
+			),
+	);
+	for (const [name, value] of Object.entries({
+		window: win,
+		document: doc,
+		location: win.location,
+		Event: win.Event,
+		CustomEvent: win.CustomEvent,
+		requestAnimationFrame: (effect: () => void) => setTimeout(effect),
+	}))
+		vi.stubGlobal(name, value);
+	const tick = (ms = 1) => vi.advanceTimersByTimeAsync(ms);
+	const announced: string[] = [];
+	const region = doc.getElementById("praxity-live-region") as HTMLElement;
+	new win.MutationObserver(() => {
+		if (region.textContent) announced.push(region.textContent);
+	}).observe(region, { childList: true });
+	installLoadNotice(doc, win);
+	return {
+		win,
+		doc,
+		tick,
+		announced,
+		loader: () => import("../../template/src/island-bootstrap"),
+		hostReady: () => win.dispatchEvent(new win.CustomEvent("praxity:runtime-ready")),
+		hostFails: (sessionOpen: boolean) =>
+			win.dispatchEvent(new win.CustomEvent("praxity:host-failed", { detail: { sessionOpen } })),
+		scriptFails: (name: string) => {
+			const script = doc.querySelector(`script[src^="${name}"]`) ?? doc.createElement("script");
+			if (!script.isConnected) {
+				script.setAttribute("src", `${name}-A.js`);
+				doc.head.append(script);
+			}
+			script.dispatchEvent(new win.Event("error"));
+		},
+		script: async (name: string, result: "arrive" | "breaks" | "fail") => {
+			loads.get(name)?.[result]();
+			await tick();
+		},
+		noticed: () =>
+			[...doc.querySelectorAll("[data-load-notice]")].map((notice) => [
+				notice.nextElementSibling?.id.replace("block-", ""),
+				notice.textContent,
+			]),
+	};
+}
+
+it.each(["en", "fr"] as const)(
+	"stands above only the activity whose script failed (%s)",
+	async (lang) => {
+		const f = await open(ANSWERS, { lang });
+		f.hostReady();
+		await f.loader();
+		for (const name of ["assessment", "checklist", "signature"]) await f.script(name, "arrive");
+		expect(f.noticed()).toEqual([]);
+		await f.script("rating", "fail");
+		expect(f.noticed()).toEqual([["rating", text[lang]]]);
+		expect(f.announced).toEqual([text[lang]]);
+		await f.tick(60_000);
+		expect(f.noticed()).toEqual([["rating", text[lang]]]);
+		expect(f.doc.activeElement).toBe(f.doc.body);
+	},
+);
+
+it.each(["island-loader", "host-standalone", "scorm-support"])(
+	"stands above every answer activity when %s fails, and is announced once",
+	async (name) => {
+		const f = await open([...ANSWERS, "tabs"]);
+		f.scriptFails(name);
+		await f.tick();
+		expect(f.noticed()).toEqual(ANSWERS.map((name) => [name, text.en]));
+		expect(f.announced).toEqual([text.en]);
+	},
+);
+
+it("stands above every answer activity when the rules script fails", async () => {
+	const f = await open(["checklist", "logic"], { body: island("checklist") });
+	f.hostReady();
+	await f.loader();
+	await f.script("checklist", "arrive");
+	await f.script("logic", "fail");
+	expect(f.noticed()).toEqual([["checklist", text.en]]);
+});
+
+it("stands above every answer activity when the host reports a failure", async () => {
+	const f = await open(["rating"]);
+	f.hostReady();
+	f.hostFails(true);
+	expect(f.noticed()).toEqual([["rating", text.en]]);
+});
+
+it("shows nothing when the LMS session is closed or refused and every script arrived", async () => {
+	const f = await open(["rating"]);
+	await f.loader();
+	await f.script("rating", "arrive");
+	f.hostFails(false);
+	await f.tick(60_000);
+	expect(f.noticed()).toEqual([]);
+});
+
+it.each(["rating", "scorm-support"])(
+	"still shows that %s failed when the LMS session is closed or refused",
+	async (name) => {
+		const f = await open(["rating"]);
+		await f.loader();
+		await f.script("rating", name === "rating" ? "fail" : "arrive");
+		if (name !== "rating") f.scriptFails(name);
+		f.hostFails(false);
+		await f.tick(60_000);
+		expect(f.noticed()).toEqual([["rating", text.en]]);
+	},
+);
+
+it.each(["tabs", "narration", "nav", "highlight", "code", "media"])(
+	"never shows for the %s script",
+	async (name) => {
+		const f = await open([name, "rating"]);
+		f.hostReady();
+		await f.loader();
+		await f.script("rating", "arrive");
+		await f.script(name, "fail");
+		await f.tick(60_000);
+		expect(f.noticed()).toEqual([]);
+	},
+);
+
+it("ignores a failed script of the page that activities don't need", async () => {
+	const f = await open(["rating"]);
+	f.hostReady();
+	await f.loader();
+	await f.script("rating", "arrive");
+	f.scriptFails("course-review");
+	await f.tick(60_000);
+	expect(f.noticed()).toEqual([]);
+});
+
+it("shows after 20 seconds when a script hangs, and goes away silently when it arrives", async () => {
+	const f = await open(["rating"]);
+	f.hostReady();
+	await f.loader();
+	await f.tick(19_900);
+	expect(f.noticed()).toEqual([]);
+	await f.tick(200);
+	expect(f.noticed()).toEqual([["rating", text.en]]);
+	await f.script("rating", "arrive");
+	expect(f.noticed()).toEqual([]);
+	await f.tick(60_000);
+	expect(f.announced).toEqual([text.en]);
+	expect(f.doc.getElementById("praxity-live-region")?.textContent).toBe("");
+});
+
+it("shows after 20 seconds without the host, until the host is ready", async () => {
+	const f = await open(["rating"]);
+	await f.loader();
+	await f.script("rating", "arrive");
+	await f.tick(20_100);
+	expect(f.noticed()).toEqual([["rating", text.en]]);
+	f.hostReady();
+	expect(f.noticed()).toEqual([]);
+});
+
+it("shows after 20 seconds without the loader, until the loader arrives", async () => {
+	const f = await open(["rating"]);
+	f.hostReady();
+	await f.tick(20_100);
+	expect(f.noticed()).toEqual([["rating", text.en]]);
+	await f.loader();
+	expect(f.noticed()).toEqual([]);
+	await f.script("rating", "arrive");
+	await f.tick(60_000);
+	expect(f.noticed()).toEqual([]);
+});
+
+it("shows nothing while an activity further down the page hasn't been asked for", async () => {
+	const f = await open(["rating"]);
+	vi.stubGlobal(
+		"IntersectionObserver",
+		class {
+			observe() {}
+			disconnect() {}
+		},
+	);
+	f.hostReady();
+	await f.loader();
+	await f.tick(60_000);
+	expect(f.noticed()).toEqual([]);
+});
+
+it("stands above an activity whose script arrives but can't start", async () => {
+	const f = await open(["rating"]);
+	vi.stubGlobal("__PRAXITY_SELF_CHECK_BUILD__", "load-notice-test");
+	const owner = selfCheckDocument(f.doc);
+	const provider = { get: () => undefined, set: () => {} };
+	f.win.__praxityBlockState = provider as never;
+	const lifetime = owner.lifetime();
+	if (lifetime) owner.admit(lifetime);
+	await f.loader();
+	f.hostReady();
+	await f.script("rating", "breaks");
+	expect(f.noticed()).toEqual([["rating", text.en]]);
+});
+
+it("shows nothing when every script arrives", async () => {
+	const f = await open(ANSWERS);
+	const before = f.doc.querySelector("main")?.innerHTML;
+	f.hostReady();
+	await f.loader();
+	for (const name of ANSWERS) await f.script(name, "arrive");
+	await f.tick(60_000);
+	expect(f.doc.querySelector("main")?.innerHTML.replaceAll(' data-hydrated=""', "")).toBe(before);
+	expect(f.announced).toEqual([]);
+});
+
+it.each(["all", "oneOf"])(
+	"stands once above a question group (%s), not above each of its questions",
+	async (mode) => {
+		const read = readLesson(
+			`# Practice\n\n::: group Check {mode=${mode}}\n::: choice One\n(x) Yes\n( ) No\n:::\n\n::: choice Two\n(x) Yes\n( ) No\n:::\n:::\n`,
+		);
+		expect(read.errors).toEqual([]);
+		const [page] = read.pages;
+		const f = await open(["assessmentGroup", "assessment"], {
+			body: renderPageContent(
+				{ id: "group", title: "Group", sourceLocale: "en", totalPages: 1, pages: [page] },
+				page,
+				new Set(["assessment", "assessmentGroup"]),
+			),
+		});
+		const group = f.doc.querySelector('[data-island="assessmentGroup"]');
+		expect(f.doc.querySelectorAll('[data-island="assessment"]')).toHaveLength(2);
+		f.hostReady();
+		await f.loader();
+		await f.script("assessment-group", "arrive");
+		await f.script("assessment", "fail");
+		f.scriptFails("island-loader");
+		expect(f.noticed()).toEqual([[group?.id.replace("block-", ""), text.en]]);
+	},
+);
+
+it("isn't announced for an activity a rule hides, and is announced once when the rule shows it", async () => {
+	const f = await open(["rating"]);
+	const rating = f.doc.getElementById("block-rating") as HTMLElement;
+	rating.hidden = true;
+	f.hostReady();
+	await f.loader();
+	await f.script("rating", "fail");
+	expect(f.noticed()).toEqual([["rating", text.en]]);
+	expect(f.announced).toEqual([]);
+	for (const hidden of [false, true, false]) {
+		rating.hidden = hidden;
+		await f.tick();
+	}
+	expect(f.announced).toEqual([text.en]);
+});
+
+it("isn't announced when the script arrives at the same moment", async () => {
+	const f = await open(["rating"]);
+	f.hostFails(true);
+	f.hostReady();
+	await f.tick();
+	expect(f.noticed()).toEqual([]);
+	expect(f.announced).toEqual([]);
+});
+
+it("uses the language of the part of the page it stands in", async () => {
+	const f = await open(["rating"], { body: `<div lang="fr">${island("rating")}</div>` });
+	f.scriptFails("host-standalone");
+	expect(f.noticed()).toEqual([["rating", text.fr]]);
+	expect(f.doc.querySelector<HTMLElement>("[data-load-notice]")?.lang).toBe("fr");
+});
+
+const selfCheck = `<div id="block-selfCheck" data-block-id="selfCheck" data-island="selfCheck"><div data-self-check><textarea aria-describedby="needs"></textarea><p id="needs">Needs JavaScript.</p></div></div>`;
+
+it("leaves a self-check to its own message when the host fails", async () => {
+	const f = await open(["selfCheck", "rating"], {
+		body: `${selfCheck}${island("rating")}`,
+	});
+	const answer = f.doc.querySelector("textarea") as HTMLTextAreaElement;
+	answer.insertAdjacentHTML("afterend", "<p data-saved-answer>Its own message</p>");
+	answer.focus();
+	f.scriptFails("host-standalone");
+	await f.tick();
+	expect(f.noticed()).toEqual([["rating", text.en]]);
+	expect(f.announced).toEqual([]);
+	expect(f.doc.getElementById("needs")?.hidden).toBe(false);
+});
+
+it.each([
+	{ line: "unavailable", hidden: false, announced: "The box's own message" },
+	{ line: "unavailable", hidden: true, announced: text.en },
+	{ line: "loading", hidden: false, announced: text.en },
+])(
+	"after a saved-answer message ($line, hidden: $hidden) the region says: $announced",
+	async ({ line, hidden, announced }) => {
+		const f = await open(["selfCheck", "rating"], { body: `${selfCheck}${island("rating")}` });
+		const box = f.doc.getElementById("block-selfCheck") as HTMLElement;
+		const live = f.doc.getElementById("praxity-live-region") as HTMLElement;
+		box.hidden = hidden;
+		f.win.addEventListener(
+			"error",
+			() => {
+				f.doc
+					.querySelector("textarea")
+					?.insertAdjacentHTML("afterend", `<p data-saved-answer="${line}"></p>`);
+				live.textContent = "The box's own message";
+			},
+			true,
+		);
+		f.scriptFails("host-standalone");
+		await f.tick();
+		expect(f.noticed()).toEqual([["rating", text.en]]);
+		expect(live.textContent).toBe(announced);
+		f.hostReady();
+		expect(live.textContent).toBe(announced === text.en ? "" : announced);
+	},
+);
+
+it.each([
+	{ body: `${selfCheck}${island("rating")}`, above: ["rating", "selfCheck"] },
+	{ body: island("rating"), above: [] },
+])(
+	"stands above self-checks too when the script they share is missing: $above",
+	async ({ body, above }) => {
+		const f = await open(["rating"], {
+			body,
+			head: '<script src="self-check-lifetime-A.classic.js"></script>',
+		});
+		await f.tick();
+		expect(f.noticed().map(([id]) => id)).toEqual(expect.arrayContaining(above));
+		expect(f.noticed()).toHaveLength(above.length);
+		if (!above.length) return;
+		expect(f.doc.getElementById("needs")?.hidden).toBe(true);
+		expect(f.doc.querySelector("textarea")?.getAttribute("aria-describedby")).toBe(
+			"block-selfCheck-load-notice",
+		);
+	},
+);
+
+it.each([
+	{ body: "auto", inner: false, focus: "", scrolls: "HTML", top: 80 },
+	{ body: "visible", inner: false, focus: "", scrolls: "HTML", top: 80 },
+	{ body: "auto", inner: true, focus: "", scrolls: "SECTION", top: 80 },
+	{ body: "auto", inner: false, focus: "later", scrolls: "HTML", top: 90 },
+])(
+	"keeps the learner's place in a browser that doesn't hold it itself: body $body, $scrolls by $top",
+	async ({ body, inner, focus, scrolls, top }) => {
+		const reading = `<div id="reading" data-block-id="reading">Text</div><div id="later" data-block-id="later"><button>More</button></div>`;
+		const f = await open(["rating"], {
+			head: `<style>body { overflow-y: ${body} }</style>`,
+			body: `<section${inner ? ' style="overflow-y: auto"' : ""}>${island("rating")}${reading}</section>`,
+		});
+		const rect = (top: number) => ({ top, bottom: top + 100 }) as DOMRect;
+		const place = (id: string, before: number, after: number) => {
+			(f.doc.getElementById(id) as HTMLElement).getBoundingClientRect = () =>
+				rect(f.doc.querySelector("[data-load-notice]") ? after : before);
+		};
+		place("block-rating", -300, -300);
+		place("reading", 100, 180);
+		place("later", 300, 390);
+		f.doc.querySelector<HTMLElement>(`#${focus || "none"} button`)?.focus();
+		Object.assign(f.win, { CSS: { supports: () => false } });
+		const scrolled: unknown[] = [];
+		f.win.Element.prototype.scrollBy = function (this: Element, options: unknown) {
+			scrolled.push(this.tagName, options);
+		} as never;
+		Object.defineProperty(f.doc, "scrollingElement", { value: f.doc.documentElement });
+		f.scriptFails("host-standalone");
+		expect(scrolled).toEqual([scrolls, { top, behavior: "instant" }]);
+	},
+);

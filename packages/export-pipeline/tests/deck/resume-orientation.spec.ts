@@ -1359,6 +1359,7 @@ test("standalone Guided denied cross-module bookmark uses SCORM gate orientation
 
 test("standalone Guided file denied bookmark keeps the allowed slide and has no script error", async ({
 	page,
+	browserName,
 }, testInfo) => {
 	await observeMessages(page);
 	const errors: string[] = [];
@@ -1387,6 +1388,19 @@ test("standalone Guided file denied bookmark keeps the allowed slide and has no 
 	await expect(heading).toBeFocused();
 	await expect(heading).toHaveText("Resumed at slide 2 of 3: Place 2");
 	await expect(page.locator(".deck-gate-notice")).toBeVisible();
-	expect(await messages(page.mainFrame())).toEqual([]);
+	const question = page.locator('[data-deck-slide="place-2"] [data-island="assessment"]');
+	const notice = page.locator('[data-deck-slide="place-2"] [data-load-notice]');
+	await expect(question.and(page.locator("[data-hydrated]")).or(notice)).toBeVisible();
+	const refused = (await question.getAttribute("data-hydrated")) === null;
+	if (browserName === "chromium") expect(refused).toBe(true);
+	await expect
+		.poll(() => messages(page.mainFrame()))
+		.toEqual(
+			refused
+				? [
+						"Part of this page didn't load. Your answers here may not be saved, and you may not be able to continue. Copy any text you want to keep, then reload the page.",
+					]
+				: [],
+		);
 	expect(errors).toEqual([]);
 });
