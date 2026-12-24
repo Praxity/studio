@@ -400,25 +400,59 @@ export function toBlocks(
 				part(node, "feedback");
 			return field ? [textBlock(field, paragraphs(text), name)] : undefined;
 		};
-		const feedback = { correct: resultFeedback("correct"), incorrect: resultFeedback("incorrect") };
+		const results = {
+			correct: resultFeedback("correct"),
+			incorrect: resultFeedback("incorrect"),
+		};
+		const copied = (name: "correct" | "incorrect") => {
+			const option = optionFor(name === "correct");
+			return option && results[name] && !partText(node, name) ? option : undefined;
+		};
+		const correctCopy = copied("correct");
+		const incorrectCopy = copied("incorrect");
+		const generic = assessmentFeedbackText({ feedback: partText(node, "feedback") }).correct;
+		const genericPart = part(node, "feedback");
+		const genericHidden =
+			!incorrectCopy ||
+			(partText(node, "correct") && !choiceOptions.some((option) => option.correct === true));
+		const genericSlot =
+			!generic || genericHidden
+				? undefined
+				: results.correct && !partText(node, "correct") && !correctCopy
+					? "correct"
+					: "fallback";
+		if (genericSlot === "fallback" && genericPart) optionFeedback.push(genericPart);
+		const feedback = {
+			...results,
+			...(generic && genericSlot === "fallback"
+				? {
+						fallback: [
+							{
+								id: `${results.incorrect?.[0].id}:fallback`,
+								type: "text" as const,
+								data: { content: paragraphs(generic) },
+							},
+						],
+					}
+				: {}),
+		};
 		const common = {
 			stem,
 			...(correctOption || incorrectOption
 				? {
 						_feedbackOptionIds: {
-							...(!partText(node, "correct") && correctOption
-								? { correct: id(correctOption) }
-								: {}),
-							...(!partText(node, "incorrect") && incorrectOption
-								? { incorrect: id(incorrectOption) }
-								: {}),
+							...(correctCopy ? { correct: id(correctCopy) } : {}),
+							...(incorrectCopy ? { incorrect: id(incorrectCopy) } : {}),
 						},
 					}
 				: {}),
+			...(genericSlot ? { _genericFeedback: genericSlot } : {}),
 			...(type !== "hotspot" ? { stemLevel: node.headingLevel } : {}),
 			...(proseChildren(node).length ? { description: proseChildren(node) } : {}),
 			feedback,
-			...(feedback.correct || feedback.incorrect ? { feedbackEnabled: true } : {}),
+			...(feedback.correct || feedback.incorrect || correctOption || incorrectOption
+				? { feedbackEnabled: true }
+				: {}),
 			...(partText(node, "feedback") === "never" && !feedback.correct && !feedback.incorrect
 				? { feedbackEnabled: false }
 				: {}),

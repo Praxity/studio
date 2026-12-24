@@ -141,6 +141,7 @@ export function collectAllBlocksDeep(blocks: PraxityBlock[]): PraxityBlock[] {
 		const feedback = data.feedback as {
 			correct?: PraxityBlock[];
 			incorrect?: PraxityBlock[];
+			fallback?: PraxityBlock[];
 		} | null;
 		if (feedback) {
 			if (Array.isArray(feedback.correct)) {
@@ -148,6 +149,9 @@ export function collectAllBlocksDeep(blocks: PraxityBlock[]): PraxityBlock[] {
 			}
 			if (Array.isArray(feedback.incorrect)) {
 				result.push(...collectAllBlocksDeep(feedback.incorrect));
+			}
+			if (Array.isArray(feedback.fallback)) {
+				result.push(...collectAllBlocksDeep(feedback.fallback));
 			}
 		}
 	}

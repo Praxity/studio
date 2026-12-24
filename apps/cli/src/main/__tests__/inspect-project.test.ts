@@ -779,6 +779,29 @@ describe("expanded schema 1 evidence", () => {
 		},
 	);
 
+	it.each([
+		["", []],
+		["feedback: See the guide.\n", ["<p>See the guide.</p>"]],
+		["incorrect: Look again.\n", ["<p>Look again.</p>"]],
+	])(
+		"reports option feedback once and whole-question feedback after it (%j)",
+		async (parts, whole) => {
+			const dir = await typedProject(
+				`# Checkpoint {hideTitle}\n\n::: choice Safe?\n${parts}(x) Yes\nfeedback: Yes because.\n( ) No\nfeedback: No because.\n( ) Maybe\n:::\n`,
+			);
+			const block = (await inspectV1(dir)).lessons[0].pages
+				.flatMap((page) => page.blocks)
+				.find((block) => block.assessment);
+			const feedback = (block?.texts ?? []).filter((text) => text.role === "feedback");
+			expect(
+				feedback.filter((text) => text.format === "markdown").map((text) => text.value),
+			).toEqual(["Yes because.", "No because."]);
+			expect([
+				...new Set(feedback.filter((text) => text.format === "html").map((text) => text.value)),
+			]).toEqual(whole);
+		},
+	);
+
 	it("projects response families and scoring without counting answer keys or feedback as visible prose", async () => {
 		const dir = await typedProject(
 			'# Checkpoint {hideTitle}\n\n::: group Checkpoint {mode=oneOf passingScore=80 requireAll}\n::: choice Choose {scored points=3}\n[x] First\n[ ] Second\nfeedback: Response feedback only.\n:::\n::: match Match\n- Left -> Right\n- Other -> Alternative\n:::\n::: order Order\n1. Start\n2. Finish\n:::\n::: categorize Sort\n:: Tools\n- Hammer\n:: Clothes\n- Coat\n:::\n::: fill-blank Blank {scored}\nSecret {answerkey} then ____.\n:::\n::: fill-blank Open blank {scored}\nWrite ____.\n:::\n::: fill-blank Dropdown {style=dropdown}\nSelect {red|*blue}.\n:::\n::: fill-blank Bank {style=word-bank}\nChoose {blue}.\nbank: red | blue | blue\n:::\n::: free-response Reflect {scored}\nThink carefully.\n:::\n::: matrix Survey\n1. Low\n2. High\n- Confidence\n:::\n:::\n\n::: hotspot Find the pin\n![Map](/assets/map.png)\n- Pin {shape=rect x=10 y=20 w=30 h=15 correct}\n- Other {shape=polygon points="30 40, 50 40, 50 60"}\n:::\n',

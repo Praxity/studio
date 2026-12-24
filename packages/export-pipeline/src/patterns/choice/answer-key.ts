@@ -1,8 +1,7 @@
 import { choiceAnswerResult, choiceStatePolicy } from "@praxity/shared-blocks/assessment-choice";
 import {
-	blocksToText,
 	optionFeedbackHtml,
-	optionFeedbackRepeats,
+	questionFeedbackHtml,
 } from "@praxity/shared-blocks/assessment-content";
 import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
 import { processMathSpans } from "@praxity/shared-blocks/math";
@@ -42,9 +41,7 @@ export function renderAnswerKey(
 	locale: string,
 	fallbackLabel: (index: number) => string,
 ): string {
-	const data = block.data as unknown as AssessmentBlockData & {
-		_feedbackOptionIds?: { correct?: string; incorrect?: string };
-	};
+	const data = block.data as unknown as AssessmentBlockData;
 	if (data.assessmentType !== "choice" || data.response?.type !== "choice") return "";
 	const t = STRINGS[resolveLocale(locale)];
 	const response = data.response;
@@ -68,22 +65,17 @@ export function renderAnswerKey(
 					)
 					.join(" ")}</ul>`,
 				...(["correct", "incorrect"] as const)
-					.map((result) => [result, blocksToText(data.feedback?.[result])] as const)
-					.filter(
-						([result, html]) =>
-							html &&
-							submissions.some(
-								(ids) =>
-									choiceAnswerResult(response, ids) === result &&
-									!optionFeedbackRepeats(
-										data._feedbackOptionIds,
-										options,
-										result,
-										html,
-										new Set(ids),
-									),
-							),
+					.map(
+						(result) =>
+							[
+								result,
+								submissions
+									.filter((ids) => choiceAnswerResult(response, ids) === result)
+									.map((ids) => questionFeedbackHtml(data, result, new Set(ids)))
+									.find(Boolean) ?? "",
+							] as const,
 					)
+					.filter(([, html]) => html)
 					.map(
 						([result, html]) =>
 							`<div class="prx-answer-key-overall">${verdict(result === "correct")}${escapeHtml(t.labelSeparator)}${feedbackHtml(html)}</div>`,
