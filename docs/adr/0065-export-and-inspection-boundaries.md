@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted. Records existing behaviour; no executable code change.
+Accepted. Records existing behaviour, except `lesson-diagnostics.ts`, which records the decision to
+make inspect report what export refuses.
 
 ## Context
 

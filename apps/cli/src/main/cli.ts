@@ -857,14 +857,14 @@ export async function runPraxityCli(args: string[], runtime: CliRuntime): Promis
 				runtime.appVersion,
 				adviceLocale,
 			);
+			const { stopsExport } = await import("./export/publication-warnings");
 			return jsonExecution(
 				0,
 				{ ok: true, ...inspected },
 				[
 					...inspected.warnings
 						.filter(
-							(warning): warning is AuthorWarning =>
-								"hint" in warning && warning.code === "lesson-missing",
+							(warning): warning is AuthorWarning => "hint" in warning && stopsExport(warning.code),
 						)
 						.map(authorAdvice),
 					...inspected.warnings

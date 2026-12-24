@@ -4,10 +4,19 @@ import { createTranslator } from "use-intl/core";
 import en from "../../shared/messages/en.json" with { type: "json" };
 import fr from "../../shared/messages/fr.json" with { type: "json" };
 import type { resolveLessonNarration } from "../../shared/narration-sidecar";
+import { type A11yRule, RULE_METADATA } from "../accessibility/rule-metadata";
 import cliEn from "../cli-messages/en.json" with { type: "json" };
 import cliFr from "../cli-messages/fr.json" with { type: "json" };
 import { readFileWithin } from "../path-security";
 import { type AuthorWarning, findExportBlockingIssues } from "./accessibility-enforcement";
+
+export const stopsExport = (code: string | undefined): boolean =>
+	code === "lesson-missing" ||
+	code === "required-asset-missing" ||
+	code === "ENARRATIONUNLINKED" ||
+	(code !== undefined &&
+		code in RULE_METADATA &&
+		RULE_METADATA[code as A11yRule].exportPolicy === "block");
 
 export async function publicationWarnings(
 	projectDir: string,

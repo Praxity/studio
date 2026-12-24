@@ -1290,12 +1290,16 @@ without a scored question, has no `diagnostics`.
 These warnings leave the exit status at 0, but export stops until you deal with them:
 
 - `lesson-missing`: a lesson in `course.yaml` isn't in the folder.
-- `required-asset-missing`: a caption, narration, avatar or logo file isn't in the project.
+- `required-asset-missing`: a caption, narration, avatar or logo file isn't in the `assets` folder
+  under the exact path that the course uses.
 - `ENARRATIONUNLINKED`: a saved narration script has lost its block.
 - `empty-link` and `gif-flash-threshold`: accessibility problems. Only these can be overridden, with
   `--allow-critical-a11y-issues`.
 
-`inspect` doesn't know which format you will export. PDF export also refuses highlight activities.
+`inspect` checks what HTML and SCORM exports check, and doesn't know which format you will export.
+PDF export refuses some blocks that `inspect` accepts, such as highlight activities. It also
+ignores the pass mark and required questions in `praxity.json`, so a course with a problem there
+can still export as PDF when `inspect` exits with status 1.
 `inspect --blocks`, `--text-fields`, `--reporting` and `--design` still read a course with lesson
 errors, so you can use them while you repair it.
 

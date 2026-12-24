@@ -317,6 +317,7 @@ export async function exportProject(
 	} catch (caught) {
 		const oldFormat =
 			caught instanceof LessonDiagnosticsError &&
+			!(caught.cause instanceof CoursePracticeAdmissionError) &&
 			caught.diagnostics.find(({ code }) => code === "grammar-3");
 		if (oldFormat)
 			throw new ProjectExportError("project_invalid", oldFormat.message, { cause: caught });

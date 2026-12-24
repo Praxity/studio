@@ -1,7 +1,6 @@
-import { stat } from "node:fs/promises";
-import { join } from "node:path";
 import {
 	assertCoursePublication,
+	EmptyCourseError,
 	MissingAssetError,
 	PassMarkQuestionError,
 	PracticeAdmissionError,
@@ -21,13 +20,10 @@ import {
 	type ResolvedCourseIdentity,
 } from "../identity-store";
 import { resolveLessonSources } from "../lesson-source";
-import { resolveExistingPathWithin } from "../path-security";
+import { listProjectAssets } from "../project-assets";
 import { passMarkQuestionMessage, resolveCompletionSettings } from "../project-config";
 import type { AuthorWarning } from "./accessibility-enforcement";
-import {
-	buildAdmittedCoursePreviewInput,
-	type ProjectExportInput,
-} from "./build-export-input-from-project";
+import { buildAdmittedCoursePreviewInput } from "./build-export-input-from-project";
 import { requiredAssetWarnings } from "./export-warnings";
 
 export interface LessonDiagnostic
@@ -145,6 +141,7 @@ export async function resolvePublishableLessons(
 export async function preparationWarnings(
 	projectDir: string,
 	identity: ResolvedCourseIdentity,
+	missingLessons: boolean,
 	adviceLocale?: "en" | "fr",
 ): Promise<AuthorWarning[]> {
 	const settings = await resolveCompletionSettings({
@@ -153,31 +150,53 @@ export async function preparationWarnings(
 		adviceLocale,
 	});
 	try {
-		const input = await buildAdmittedCoursePreviewInput(
+		let input = await buildAdmittedCoursePreviewInput(
 			{
 				projectDir,
 				scope: "course",
 				...settings,
 				loadAssets: false,
 				allowMissingLessons: true,
+				inheritWorkspaceSettings: false,
 				viewerVersionPath: "",
 			},
 			identity,
 		);
+		const assets = await listProjectAssets(projectDir).catch(() => undefined);
+		for (const asset of assets ?? []) input.resolvedAssets.set(asset, new Uint8Array());
 		const warnings: AuthorWarning[] = [];
 		for (;;) {
-			const missing = await missingRequiredAssets(input);
-			if (!missing) return warnings;
-			const known = new Set(input.resolvedAssets.keys());
-			const absent: string[] = [];
-			for (const asset of missing.paths) {
-				const name = normalizeDesktopAssetPath(asset.split(/[?#]/, 1)[0]);
-				if (known.has(name)) throw missing;
-				if (input.resolvedAssets.has(name)) continue;
-				input.resolvedAssets.set(name, new Uint8Array());
-				if (!(await isProjectFile(projectDir, name))) absent.push(name);
+			try {
+				await assertCoursePublication(input);
+				return warnings;
+			} catch (error) {
+				if (
+					missingLessons &&
+					(error instanceof PassMarkQuestionError || error instanceof EmptyCourseError)
+				)
+					return warnings;
+				if (!(error instanceof MissingAssetError)) throw error;
+				const names = [
+					...new Set(
+						error.paths.map((asset) => normalizeDesktopAssetPath(asset.split(/[?#]/, 1)[0])),
+					),
+				];
+				if (assets)
+					warnings.push(
+						...requiredAssetWarnings(error.kind, names, identity.lessons, adviceLocale),
+					);
+				const { design } = input.frontmatter;
+				if (error.kind === "local brand logo")
+					input = {
+						...input,
+						frontmatter: {
+							...input.frontmatter,
+							...(design && { design: { ...design, brand: undefined } }),
+						},
+					};
+				else if (names.every((name) => input.resolvedAssets.has(name))) throw error;
+				else for (const name of names) input.resolvedAssets.set(name, new Uint8Array());
 			}
-			warnings.push(...requiredAssetWarnings(missing.kind, absent, identity.lessons, adviceLocale));
 		}
 	} catch (error) {
 		if (!(error instanceof Error)) throw error;
@@ -195,23 +214,6 @@ export async function preparationWarnings(
 		if (diagnostics.length) throw new LessonDiagnosticsError(code, diagnostics, error);
 		throw new Error(message, { cause: error });
 	}
-}
-
-async function missingRequiredAssets(input: ProjectExportInput) {
-	try {
-		await assertCoursePublication(input);
-	} catch (error) {
-		if (error instanceof MissingAssetError) return error;
-		throw error;
-	}
-}
-
-async function isProjectFile(projectDir: string, name: string): Promise<boolean> {
-	const isFile = async (candidate: string) =>
-		(await stat(await resolveExistingPathWithin(projectDir, join(projectDir, candidate)))).isFile();
-	return isFile(name)
-		.catch(() => isFile(decodeURIComponent(name)))
-		.catch(() => false);
 }
 
 function publicationRefusal(error: Error, adviceLocale?: "en" | "fr") {

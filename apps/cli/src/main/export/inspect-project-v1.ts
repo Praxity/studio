@@ -668,7 +668,7 @@ async function inspectProjectSnapshot(
 	const narrationSource = await optionalSource(projectDir, "narration.yaml");
 	const identity = await resolvePublishableLessons(projectDir, adviceLocale);
 	const preparation = orderedLessons.length
-		? await preparationWarnings(projectDir, identity, adviceLocale)
+		? await preparationWarnings(projectDir, identity, data.missingLessons.length > 0, adviceLocale)
 		: [];
 	const storedIdentity = await loadIdentityStore(projectDir);
 	const identitySource = serializeIdentity(storedIdentity);

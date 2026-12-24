@@ -441,6 +441,58 @@ describe("other reasons export refuses a lesson", () => {
 			}
 	});
 
+	it.each([
+		["avatar", "cast:\n  ana:\n    name: Ana\n    avatar: images/ana.png\n", "images/ana.png"],
+		["logo", "design:\n  brand:\n    logoUrl: images/logo.png\n", "images/logo.png"],
+		["encoded logo", "design:\n  brand:\n    logoUrl: /assets/my%20logo.png\n", "my%20logo.png"],
+		[
+			"remote logo",
+			"design:\n  brand:\n    logoUrl: https://example.org/logo.png\n",
+			"https://example.org/logo.png",
+		],
+	])("inspect warns about a file export can't use: %s", async (_name, manifest, asset) => {
+		const root = await course({ "lesson.prax": page("::: dialogue\n- Ana: Hello\n:::") }, manifest);
+		for (const folder of ["images", "assets"]) await mkdir(join(root, folder));
+		for (const file of ["images/ana.png", "images/logo.png", "assets/my logo.png"])
+			await writeFile(join(root, file), "image");
+		await persistFixtureIdentity(root);
+		expect((await exported(root)).output.error.message).toContain(asset);
+		for (const { exitCode, output, stderr } of await inspected(root)) {
+			expect(exitCode).toBe(0);
+			expect(output.warnings).toContainEqual(
+				expect.objectContaining({
+					code: "required-asset-missing",
+					file: "course.yaml",
+					message: expect.stringContaining(asset),
+				}),
+			);
+			expect(stderr).toContain(asset);
+		}
+	});
+
+	it("inspect names a missing lesson instead of blaming the pass mark", async () => {
+		const root = await course({ "lesson.prax": page("Text") });
+		await writeFile(
+			join(root, "course.yaml"),
+			"title: Course\nlessons: [lesson.prax, quiz.prax]\n",
+		);
+		await writeFile(join(root, "praxity.json"), '{"export":{"passingScore":0.8}}');
+		for (const { exitCode, output } of await inspected(root)) {
+			expect(exitCode).toBe(0);
+			expect(output.warnings).toMatchObject([
+				{ code: "lesson-missing", message: expect.stringContaining("quiz.prax") },
+			]);
+		}
+	});
+
+	it("export keeps the practice code when another lesson uses the old format", async () => {
+		const root = await course({
+			"old.prax": "# Old lesson\n\n## Question\nas: choice\n\n(x) Yes\n( ) No\n",
+			"lesson.prax": page("::: choice Question? {attempts=-1}\n(x) Yes\n( ) No\n:::"),
+		});
+		expect((await exported(root)).output.error.code).toBe("choice-invalid-attempts");
+	});
+
 	it("inspect reports narration on a highlight activity, and warns about narration without a block", async () => {
 		const root = await course(
 			{
