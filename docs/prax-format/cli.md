@@ -101,14 +101,20 @@ name both places. These edits are refused when made in one go:
 - moving a question, image, note or other block to another page, and putting a
   new one of the same type on the old page;
 - moving a page to another lesson, and writing a new page in the old lesson;
-- renumbering lessons that share a page title, such as "Knowledge check", or have
-  nearly identical text, and editing them.
+- moving an accordion item, answer option or list item to another container, even
+  on the same page, and putting a new one in its place;
+- rewording an answer option such as "Yes", and writing a new question elsewhere
+  with the old wording as an option;
+- renumbering lessons and also editing them or adding a page or lesson, when the
+  lessons share a page title such as "Knowledge check", or repeat any block, such
+  as a divider, logo or closing line.
 
 If you copied the text:
 
-1. Take the copy out and run `praxity identity init <course>`. If it refuses
-   because you reworded the original, undo the rewording and redo it with
-   `praxity edit setText`.
+1. Take the copy out and run `praxity identity init <course>`. If it refuses,
+   undo your change to the original and redo it with `praxity edit`: `setText`
+   for wording, `editSource` on an answer option to add its feedback, and
+   `deleteBlocks` to remove an option.
 2. Put the copy back and run `praxity identity init <course>` again.
 
 If you moved the text or renumbered lessons:
@@ -116,7 +122,8 @@ If you moved the text or renumbered lessons:
 1. Put the files back as they were.
 2. Make only the move, then run `praxity identity init <course>`. Rename lesson
    files one at a time, last file first, and run the command after each rename.
-   To swap two lessons, first give one a temporary name.
+   If a name is already taken, for example when you swap two lessons, use a
+   temporary name first.
 3. Add the new text and run `praxity identity init <course>` again. If you also
    reworded saved text, redo that with `praxity edit setText`.
 

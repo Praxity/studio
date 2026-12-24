@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { readLesson } from "../../grammar/src/read-lesson";
-import { type IdentityResolution, lexicalScore, resolveIdentity } from "../src/index";
+import {
+	type IdentityOperation,
+	type IdentityResolution,
+	lexicalScore,
+	resolveIdentity,
+} from "../src/index";
 
 type Sources = Record<string, string>;
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -26,7 +31,7 @@ function session(sources: Sources) {
 		dependencies,
 	);
 	const activeHistoryIds = new Set(before.sourceMappings.map(({ id }) => id));
-	const apply = (files: Sources, state = before) =>
+	const apply = (files: Sources, state = before, operation?: IdentityOperation) =>
 		resolveIdentity(
 			{
 				course: state.course,
@@ -35,6 +40,7 @@ function session(sources: Sources) {
 				priorHeads: state.heads,
 				activeHistoryIds,
 				readerRoles: true,
+				operations: operation ? [operation] : [],
 			},
 			dependencies,
 		);
@@ -175,6 +181,59 @@ describe("a move into a vacant place keeps every ID", () => {
 		const after = apply(files);
 		expect(lost(before, after)).toEqual([]);
 		expect(after.contested).toEqual([]);
+	});
+});
+
+it("a recorded move keeps its ID when a new question takes the old place", () => {
+	const { before, apply } = session(saved);
+	const files = {
+		"01.prax": lifting.replace(question, otherQuestion),
+		"02.prax": `${fire}\n${question}`,
+	};
+	expect(apply(files).contested).toHaveLength(1);
+	const kept = before.sourceMappings;
+	const choice = kept.find(({ id }) => id === questionId(before));
+	const placements = kept.map(({ id, file, path }, mappingIndex) => {
+		if (file === "01.prax" && choice?.path.every((part, index) => part === path[index]))
+			return { mappingIndex, file: "02.prax", path: [0, 1, ...path.slice(2)] };
+		const titleBelowQuestion = file === "02.prax" && nodes(before)[id].type === "reader-role:title";
+		return { mappingIndex, file, path: titleBelowQuestion ? [0, 2] : path };
+	});
+	const after = apply(files, before, {
+		intent: "modify",
+		files: before.heads.map(({ path, head }) => ({
+			path,
+			fromRevision: digest(saved[path as keyof typeof saved]),
+			toRevision: digest(files[path as keyof typeof files]),
+			fromSnapshot: head,
+		})),
+		mapping: kept.map(({ id }) => ({ oldId: id, newId: id, fate: "kept" })),
+		placements,
+	});
+	expect(after.contested).toEqual([]);
+	expect(after.sourceMappings.find(({ id }) => id === choice?.id)?.file).toBe("02.prax");
+});
+
+describe("a page moves out only when nothing like the saved lesson is left", () => {
+	const page = "# Lifting safely\n\nBend your knees first.\n";
+	const title = "# How to store a heavy box safely without blocking the exit";
+	const shelf = "Put the box on the lowest shelf and keep the corridor in front of the exit clear.";
+	const added = "# Reporting hazards\n\nTell facilities about spills.\n";
+	it.each([
+		[
+			"a lightly edited page is left",
+			title.replace("safely", "safley"),
+			shelf.replace("box", "bax"),
+			1,
+		],
+		["only new text is left", "# Parking", "Leave your badge visible on the dashboard.", 0],
+	])("%s", (_, newTitle, newShelf, contested) => {
+		const { apply } = session({ "01.prax": `${page}\n${title}\n\n${shelf}\n`, "02.prax": fire });
+		const after = apply({
+			"01.prax": `${added}\n${newTitle}\n\n${newShelf}\n`,
+			"02.prax": `${fire}\n${page}`,
+		});
+		expect(after.contested).toHaveLength(contested);
 	});
 });
 
