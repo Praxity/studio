@@ -49,6 +49,9 @@ function readNumericAttr(el: HTMLElement, attr: string): number {
 }
 
 export function isRequiredBlockComplete(el: HTMLElement): boolean {
+	const cards =
+		el.dataset.blockType === "card" ? el.querySelector<HTMLElement>("[data-card-root]") : null;
+	if (cards) return cards.dataset.completed === "true";
 	if (el.dataset.blockType === "selfCheck" || el.querySelector("[data-self-check]")) {
 		const id =
 			el.dataset.blockId ??
@@ -168,9 +171,9 @@ export function showRequiredValidation(): boolean {
 	const turnButton = showActivity(result.firstIncomplete);
 
 	const message =
+		REQUIRED_MESSAGES[result.blockType ?? ""] ??
 		result.firstIncomplete.querySelector<HTMLElement>("[data-self-check]")?.dataset
 			.selfCheckIncomplete ??
-		REQUIRED_MESSAGES[result.blockType ?? ""] ??
 		"Please complete this activity";
 	const msgEl = document.createElement("div");
 	msgEl.className = "praxity-required-message";
