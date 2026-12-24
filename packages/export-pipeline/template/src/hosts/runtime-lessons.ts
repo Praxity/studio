@@ -41,6 +41,9 @@ export function followLessons(
 		finishLeftLesson();
 		const deckEnd = win.document.getElementById("deck-completion");
 		if (!deckEnd) return arrive(pageId);
+		win.addEventListener("praxity:islands-failed", () => {
+			if (!deckEnd.closest("[data-ready]")) arrive(pageId);
+		});
 		new MutationObserver(() => {
 			const lesson = lessonOf(pageId);
 			if (!deckEnd.hidden && lesson) report("lesson-finished", lesson.id);

@@ -577,6 +577,24 @@ it("keeps ordinary stored-panel focus for a deep link that differs from the resu
 	expect(document.getElementById("deck-announcement")?.textContent).toBe("");
 });
 
+it("opens one slide when a required self-check is unanswered, wherever the learner arrives", () => {
+	const visible = () =>
+		[...document.querySelectorAll<HTMLElement>("[data-deck-slide]")]
+			.filter((slide) => !slide.hidden)
+			.map((slide) => slide.dataset.deckSlide);
+	const message = "Write an answer, check its parts, then show feedback to complete this activity.";
+	const required = `<div data-block-type="selfCheck" data-required="true"><div data-self-check data-self-check-id="practice" data-self-check-incomplete="${message}"></div></div>`;
+	const { runtime } = setup(false);
+	runtime.getInteractions.mockReturnValue([{ id: "check", correct: true }]);
+	document.querySelector('[data-deck-slide="slide-2"]')?.insertAdjacentHTML("beforeend", required);
+	history.replaceState(null, "", "/#slide-2");
+	cleanup = initDeck();
+	expect(visible()).toEqual(["slide-2"]);
+	document.getElementById("deck-next")?.click();
+	expect(visible()).toEqual(["slide-2"]);
+	expect(document.querySelector(".praxity-required-message")?.textContent).toBe(message);
+});
+
 it("keeps an unrelated cross-module gate redirect outside resume orientation", () => {
 	setup(false);
 	document.querySelector('[data-deck-slide="slide-1"]')?.remove();
