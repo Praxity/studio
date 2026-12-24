@@ -146,14 +146,13 @@ function checkCourseGlossary(
 	const { diagnostics, glossary } = validateCourse(
 		lessons.map(({ path, read }) => ({ path, tree: read.tree })),
 	);
-	const refusals = lessons.some(({ read }) => read.hasErrors)
-		? []
-		: diagnostics.flatMap((diagnostic) =>
-				diagnostic.code === "undefined-glossary-term" ||
-				diagnostic.code === "conflicting-glossary-definitions"
-					? [sourceDiagnostic(diagnostic, diagnostic.code, locale)]
-					: [],
-			);
+	const everyLessonReads = !lessons.some(({ read }) => read.hasErrors);
+	const refusals = diagnostics.flatMap((diagnostic) =>
+		diagnostic.code === "conflicting-glossary-definitions" ||
+		(diagnostic.code === "undefined-glossary-term" && everyLessonReads)
+			? [sourceDiagnostic(diagnostic, diagnostic.code, locale)]
+			: [],
+	);
 	return { refusals, glossary };
 }
 

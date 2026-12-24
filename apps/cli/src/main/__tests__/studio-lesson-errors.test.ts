@@ -170,6 +170,22 @@ it("lists an error that only the build finds", async () => {
 	expect(links(document)).toEqual([["Check again", "/"]]);
 });
 
+it("lists a glossary term that no listed lesson defines", async () => {
+	const { open, save } = await studio({
+		"a.prax": lesson("Wear [PPE]{}."),
+		"b.prax": lesson("Text"),
+	});
+	await save("draft.prax", lesson("[PPE]{Protective gear}."));
+	const { response, document } = await open();
+	expect(response.status).toBe(200);
+	expect(texts(document, "li")).toEqual([
+		expect.stringMatching(/^Line 8 No lesson in this course defines "PPE"\./),
+	]);
+	expect(links(document)).toEqual([["Check again", "/"]]);
+	await save("b.prax", lesson("[PPE]{Protective gear}."));
+	expect((await open()).text).toContain("Opening.");
+});
+
 it("shows lesson text in a message as text", async () => {
 	const { open } = await studio({
 		"a.prax": lesson(
@@ -181,5 +197,5 @@ it("shows lesson text in a message as text", async () => {
 	expect(text).not.toContain("<script");
 	const [block, term] = texts(document, "li");
 	expect(block).toContain('There is no "<script>" block.');
-	expect(term).toContain('"<img src=x>" has two different definitions');
+	expect(term).toContain('"<img src=x>" already has a different definition');
 });

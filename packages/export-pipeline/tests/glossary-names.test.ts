@@ -4,6 +4,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { choiceInteractionReport } from "@praxity/shared-blocks/assessment-choice";
 import { optionReport } from "@praxity/shared-blocks/assessment-content";
+import { assessmentAnswerText } from "@praxity/shared-blocks/assessment-response";
+import { categorizeItems } from "@praxity/shared-blocks/assessment-saved-state";
+import { getStrings } from "@praxity/shared-blocks/i18n/strings";
 import type { AssessmentBlockData } from "@praxity/shared-blocks/types";
 import AdmZip from "adm-zip";
 import { JSDOM } from "jsdom";
@@ -94,15 +97,15 @@ afterEach(async () => {
 	await rm(root, { recursive: true, force: true });
 });
 
-async function courseInput(moduleDeck: boolean, preparePdf = false) {
+async function courseInput(moduleDeck: boolean, preparePdf = false, lesson = practice) {
 	await writeFile(
 		path.join(root, "course.yaml"),
 		`title: Course\nmoduleDeck: ${moduleDeck}\nlessons: [practice.prax, typed.prax, rules.prax]\n`,
 	);
 	await mkdir(path.join(root, "assets"), { recursive: true });
 	await writeFile(path.join(root, "assets/a.mp3"), "Synthetic audio");
-	await writeFile(path.join(root, "practice.prax"), practice);
-	await writeFile(path.join(root, "typed.prax"), practice.replaceAll("[PPE]{} [mask]", "[mask]"));
+	await writeFile(path.join(root, "practice.prax"), lesson);
+	await writeFile(path.join(root, "typed.prax"), lesson.replaceAll("[PPE]{} [mask]", "[mask]"));
 	await writeFile(path.join(root, "rules.prax"), "# Rules\n\nWear [PPE]{Protective gear}.\n");
 	await persistFixtureIdentity(root);
 	return buildCourseExportInput({
@@ -283,6 +286,76 @@ it.each(["scorm12", "scorm2004", "xapi"] as const)("names no definition in %s", 
 	);
 	expect(JSON.stringify(report)).toContain("Option PPE");
 	expect(JSON.stringify(report)).not.toMatch(DEFINITION);
+});
+
+it("names no definition in the answers an LMS receives", async () => {
+	const terms = "[PPE]{} [mask]{Face shield}s";
+	const input = await courseInput(
+		false,
+		false,
+		`# Questions
+
+::: match Match
+- Hat ${terms} -> Uses ${terms}
+- Tools -> Hands
+:::
+
+::: order Order
+1. Wear ${terms}
+2. Start
+:::
+
+::: categorize Sort
+:: Safe [PPE]{}
+- Clean ${terms}
+:: Unsafe
+- Run
+:::
+
+::: matrix Rate
+1. Low [PPE]{}
+2. High
+- Check ${terms}
+:::
+
+::: hotspot Find
+![Room](https://example.org/room.png)
+- Door [PPE]{} {x=50 y=50 correct}
+:::
+`,
+	);
+	const { normalizedCourse } = await createCourseContext(input);
+	const answers = normalizedCourse.content[0].blocks
+		.filter(({ type }) => type === "assessment")
+		.map(({ data }) => {
+			const { response } = data as unknown as AssessmentBlockData;
+			const answer = () => {
+				switch (response.type) {
+					case "matching":
+						return { [response.pairs[0].id]: response.pairs[0].correctMatch };
+					case "sequence":
+						return response.items.map(({ id }) => id);
+					case "categorize":
+						return {
+							[categorizeItems(response.categories)[0].key]: response.categories[0].id,
+						};
+					case "matrix":
+						return { [response.statements[0].id]: [response.scalePoints[0].value] };
+					case "hotspot":
+						return [response.hotspots[0].id];
+					default:
+						throw new Error(`Unexpected question: ${response.type}`);
+				}
+			};
+			return assessmentAnswerText(response, answer(), getStrings("en"));
+		});
+	expect(answers).toEqual([
+		"Hat PPE masks: Uses PPE masks",
+		"1. Wear PPE masks | 2. Start",
+		"Clean PPE masks: Safe PPE",
+		"Check PPE masks: Low PPE",
+		"Door PPE",
+	]);
 });
 
 it("names no definition in PDF bookmarks, contents and chart descriptions", async () => {

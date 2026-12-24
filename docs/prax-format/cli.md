@@ -1362,7 +1362,8 @@ specific code when a question or activity can't be published as written, such as
 `require-not-completable` for a rule that requires a block learners can't complete. A glossary
 mention without a definition is `undefined-glossary-term`, and a term with two different
 definitions is `conflicting-glossary-definitions`. Studio checks these two only in lessons that
-`course.yaml` lists, and only when none of those has another reading error. An error that
+`course.yaml` lists. It reports a missing definition only when none of those lessons has a
+reading error, because the lesson that can't be read may hold the definition. An error that
 belongs to the course and not to a lesson, such as a pass mark in a course without a scored
 question, has no `diagnostics`.
 
