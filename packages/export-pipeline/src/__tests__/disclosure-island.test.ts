@@ -2,7 +2,11 @@
 
 import { getStrings } from "@praxity/shared-blocks/i18n/strings";
 import type { PraxityBlock } from "@praxity/shared-blocks/types";
-import { checkRequiredBlocks } from "@praxity/shared-blocks/viewer/required-blocks";
+import {
+	checkRequiredBlocks,
+	clearRequiredValidation,
+	showRequiredValidation,
+} from "@praxity/shared-blocks/viewer/required-blocks";
 import { afterEach, expect, it, vi } from "vitest";
 import { initNarrationIsland } from "../../template/src/islands/island-narration";
 import { renderBlockHtml } from "../render-block-html";
@@ -120,6 +124,34 @@ it("retains one authored label anchor before and after enhancement", async () =>
 	expect(document.getElementById("authored-label")?.closest("button")?.id).toBe(
 		"accordion-summary-one",
 	);
+});
+
+it("opens the closed sections around a required activity before saying what is missing", async () => {
+	Element.prototype.scrollIntoView = vi.fn();
+	const block = accordion(false);
+	const [, second] = (block.data as { items: { children: PraxityBlock[] }[] }).items;
+	(second.children[0].data as { items: { children: unknown[] }[] }).items[0].children = [
+		{
+			id: "tasks",
+			type: "checklist",
+			data: { required: true, items: [{ id: "a", text: "Task" }] },
+		},
+	];
+	document.body.innerHTML = renderBlockHtml(block, { enabledIslands: new Set(["accordion"]) });
+	const activity = document.querySelector<HTMLElement>('[data-block-id="tasks"]');
+	if (!activity) throw new Error("Missing activity");
+	activity.dataset.required = "true";
+	activity.append(document.createElement("button"));
+	await import("../../template/src/islands/island-accordion");
+	expect(activity.closest('[aria-hidden="true"]')).not.toBeNull();
+	expect(showRequiredValidation()).toBe(true);
+	for (const id of ["accordion-summary-two", "nested-summary-child"])
+		expect(document.getElementById(id)?.getAttribute("aria-expanded")).toBe("true");
+	const message = document.querySelector(".praxity-required-message");
+	expect(message).not.toBeNull();
+	expect(message?.closest('[aria-hidden="true"]')).toBeNull();
+	expect(activity.contains(document.activeElement)).toBe(true);
+	clearRequiredValidation();
 });
 
 it("keeps required activities eligible while collapsed and recovers focus on collapse", async () => {

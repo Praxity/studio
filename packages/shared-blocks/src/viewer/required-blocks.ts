@@ -140,10 +140,20 @@ function findFirstInvalidTarget(root: HTMLElement): HTMLElement | null {
 	);
 }
 
+function openClosedSections(block: HTMLElement): void {
+	let section = block.closest<HTMLElement>("[data-narration-reveal]");
+	if (!section) return;
+	for (; section; section = section.parentElement?.closest("[data-narration-reveal]") ?? null)
+		section.dispatchEvent(new CustomEvent("praxity:narration-reveal", { bubbles: true }));
+	for (const reveal of document.querySelectorAll("[data-content-reveal]"))
+		for (const animation of reveal.getAnimations?.() ?? []) animation.finish();
+}
+
 export function showRequiredValidation(): boolean {
 	clearRequiredValidation();
 	const result = checkRequiredBlocks();
 	if (result.valid || !result.firstIncomplete) return false;
+	openClosedSections(result.firstIncomplete);
 
 	const message =
 		result.firstIncomplete.querySelector<HTMLElement>("[data-self-check]")?.dataset

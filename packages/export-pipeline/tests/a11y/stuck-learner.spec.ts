@@ -1,0 +1,150 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { expect, type Page, test } from "@playwright/test";
+import { readLesson, readSelfCheckContent } from "@praxity/grammar";
+import AdmZip from "adm-zip";
+import { compileCourse, deployCourse, selfCheckContentInput } from "../../src/build";
+
+const partFailed =
+	"Part of this page didn't load. Your answers here may not be saved, and you may not be able to continue. Copy any text you want to keep, then reload the page.";
+const selfCheck =
+	"::: self-check Explain why. {required=true}\nmodel: It is safer.\n:: Reason\nmissed: Give the reason.\n:::\n";
+const tabs = "::: tabs\n:: Before\nTurn it off.\n:: After\nTurn it on.\n:::\n";
+const rule =
+	'::: rule\nif: block:sure.value is 2\nthen: disableCompletion because "Pick another."\n:::\n';
+const rating = "::: rating Rate it {name=sure}\n1. Low\n2. High\n:::\n";
+const lines = Array.from({ length: 40 }, (_, index) => `Line ${index + 1}.`).join("\n\n");
+const second = "\n# Second page\n\nThe end.\n";
+const courses = {
+	tabs: `# Practice\n\n${selfCheck}\n${tabs}${second}`,
+	rules: `# Practice\n\n${selfCheck}\n${tabs}\n${rating}\n${rule}${second}`,
+	accordion: `# Practice\n\n::: accordion\n:: First\n${lines}\n:: Second\n${lines}\n\n::: checklist {required=true}\n- [ ] Only task\n:::\n:::\n${second}`,
+} as const;
+type Course = keyof typeof courses;
+
+let directory: string;
+const paths = {} as Record<Course, string>;
+
+test.beforeAll(async () => {
+	directory = await mkdtemp(join(tmpdir(), "stuck-learner-"));
+	for (const [name, source] of Object.entries(courses)) {
+		const read = readLesson(source);
+		expect(read.errors).toEqual([]);
+		const artifact = await compileCourse({
+			id: `stuck-learner-${name}`,
+			title: "Practice",
+			sourceLocale: "en",
+			content: read.pages.map((page) => ({
+				...page,
+				lessonId: "practice",
+				lessonTitle: "Practice",
+			})),
+			selfCheckContents: read.blocks
+				.filter((block) => block.type === "selfCheck")
+				.map((block) => selfCheckContentInput(block.id, readSelfCheckContent(read, block.id))),
+		});
+		try {
+			new AdmZip((await deployCourse(artifact, { format: "html" })).zip).extractAllTo(
+				join(directory, name),
+			);
+			paths[name as Course] = `${name}/${artifact.manifest.pages[0].slug}.html`;
+		} finally {
+			await artifact.dispose();
+		}
+	}
+});
+test.afterAll(() => rm(directory, { recursive: true, force: true }));
+
+test.beforeEach(({ page }) =>
+	page.route("https://course.example/**", async (route) => {
+		const { pathname } = new URL(route.request().url());
+		const body = await readFile(join(directory, pathname)).catch(() => undefined);
+		const type = pathname.match(/\.(\w+)$/)?.[1] ?? "";
+		await route.fulfill(
+			body
+				? {
+						body,
+						contentType:
+							{ html: "text/html; charset=utf-8", js: "text/javascript", css: "text/css" }[type] ??
+							"application/octet-stream",
+					}
+				: { status: 404 },
+		);
+	}),
+);
+
+const open = (page: Page, course: Course) => page.goto(`https://course.example/${paths[course]}`);
+const fail = (page: Page, script: string) =>
+	page.route(`**/${script}-*.js`, (route) => route.abort("failed"));
+const next = (page: Page) => page.locator("#praxity-page-nav [data-page-number='2']").first();
+const answer = (page: Page) => page.locator("[data-self-check] textarea");
+const complete = async (page: Page) => {
+	await answer(page).fill("It is safer.");
+	await page.locator('[data-self-check-action="check"]').click();
+	await page.locator('[data-self-check-action="show-feedback"]').click();
+};
+
+for (const course of ["tabs", "rules"] as const)
+	test(`${course}: the learner finishes the self-check and goes on when the tabs file fails`, async ({
+		page,
+	}) => {
+		await fail(page, "island-tabs");
+		await open(page, course);
+		await expect(answer(page)).toBeEditable();
+		await complete(page);
+		await expect(page.locator("[data-completion-reason]")).toHaveCount(0);
+		await next(page).click();
+		await expect(page.getByText("The end.")).toBeVisible();
+	});
+
+test("a course with rules opened as a file can be finished", async ({ page }) => {
+	await page.goto(pathToFileURL(join(directory, paths.rules)).href);
+	await expect(answer(page)).toBeEditable();
+	await complete(page);
+	await expect(page.locator("[data-completion-reason]")).toHaveCount(0);
+	await next(page).click();
+	await expect(page.getByText("The end.")).toBeVisible();
+});
+
+test("when the rules file fails, Next says so and Retry brings the page back", async ({ page }) => {
+	await fail(page, "island-logic");
+	await open(page, "rules");
+	const reason = page.locator("[data-completion-reason]");
+	await expect(reason).toContainText(partFailed);
+	await expect(next(page)).toHaveAttribute("aria-disabled", "true");
+	await page.unroute("**/island-logic-*.js");
+	await reason.getByRole("button", { name: "Retry", exact: true }).click();
+	await expect(answer(page)).toBeEditable();
+	await expect(reason).toHaveCount(0);
+	await expect(next(page)).not.toHaveAttribute("aria-disabled", "true");
+});
+
+test("Check keeps text the browser puts back after a reload", async ({ page }) => {
+	await fail(page, "island-self-check");
+	await open(page, "tabs");
+	await expect(answer(page)).toBeEditable();
+	await answer(page).pressSequentially("It is safer.");
+	await page.unroute("**/island-self-check-*.js");
+	await page.reload();
+	await expect(answer(page)).toBeEditable();
+	await expect(answer(page)).toHaveValue("It is safer.");
+	await page.locator('[data-self-check-action="check"]').click();
+	await expect(page.locator("[data-self-check-parts]")).toBeVisible();
+	await expect(answer(page)).toHaveValue("It is safer.");
+});
+
+test("Next opens the closed section that holds a required activity and shows the message", async ({
+	page,
+}) => {
+	await open(page, "accordion");
+	const sections = page.locator('[data-island="accordion"] [data-disclosure-trigger]');
+	await sections.first().click();
+	await expect(sections.first()).toHaveAttribute("aria-expanded", "true");
+	await next(page).click();
+	await expect(sections.last()).toHaveAttribute("aria-expanded", "true");
+	await expect(sections.first()).toHaveAttribute("aria-expanded", "false");
+	await expect(page.locator(".praxity-required-message")).toBeInViewport({ ratio: 1 });
+	await expect(page.locator('[data-block-type="checklist"] :focus')).toBeInViewport();
+});

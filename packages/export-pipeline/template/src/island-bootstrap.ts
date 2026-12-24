@@ -213,7 +213,7 @@ installEntranceMotionGlobal();
 			observers.add(observer);
 			mounts.forEach((mount) => observer.observe(mount));
 		});
-		return Promise.all(loading);
+		return loading;
 	}
 
 	let starting: ReturnType<NonNullable<typeof owner>["lifetime"]>;
@@ -224,20 +224,23 @@ installEntranceMotionGlobal();
 			if (owner && (!lifetime?.current() || starting === lifetime)) return;
 			starting = lifetime;
 			const owned = owner?.loadTicket() ?? (() => true);
-			loadNeeded(true).then(
+			const loading = loadNeeded(true);
+			Promise.all(loading).then(
 				() => {
 					if (!owned()) return;
 					document.documentElement.dataset.praxityIslandsReady = "true";
 					owner?.consumers.finalize();
 					if (owned()) window.dispatchEvent(new CustomEvent("praxity:islands-ready"));
 				},
-				() => {
+				async () => {
 					if (!owned()) return;
-					if (location.protocol === "file:" && needed.has("selfCheck") && !needed.has("logic")) {
-						document.documentElement.dataset.praxityIslandsReady = "true";
-						owner?.consumers.finalize();
-					}
-					if (owned()) window.dispatchEvent(new CustomEvent("praxity:islands-failed"));
+					window.dispatchEvent(new CustomEvent("praxity:islands-failed"));
+					if (!needed.has("selfCheck")) return;
+					await Promise.allSettled(loading);
+					if (!owned()) return;
+					const rulesFailed = needed.has("logic") && !attached.has("logic");
+					if (!rulesFailed) document.documentElement.dataset.praxityIslandsReady = "true";
+					owner?.consumers.finalize(rulesFailed);
 				},
 			);
 		};
@@ -245,7 +248,7 @@ installEntranceMotionGlobal();
 		if (owner?.isAdmitted()) ready();
 	} else {
 		const owned = () => true;
-		void loadNeeded(false).then(() => {
+		void Promise.all(loadNeeded(false)).then(() => {
 			if (owned()) window.__praxitySelfCheckDocument?.consumers.finalize();
 		});
 	}
