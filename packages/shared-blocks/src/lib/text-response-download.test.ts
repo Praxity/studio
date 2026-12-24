@@ -1,6 +1,10 @@
 import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, it, vi } from "vitest";
-import { createTextResponsesDocx, downloadTextResponses } from "./text-response-download";
+import {
+	createTextResponsesDocx,
+	downloadAssessmentGroup,
+	downloadTextResponses,
+} from "./text-response-download";
 
 describe("createTextResponsesDocx", () => {
 	it("creates a valid OOXML archive containing escaped question and response text", () => {
@@ -122,6 +126,24 @@ it("downloads journal prompts and answers in authored order in TXT and DOCX", as
 	const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 	downloadTextResponses("txt", "Journal", entries);
 	expect(await blob?.text()).toBe("Reflection\n\nThink today\n\nAction plan\n\nAct tomorrow\n");
+	create.mockRestore();
+	click.mockRestore();
+});
+
+it.each([
+	["Say which training is required", "Required"],
+	["Dites quelle formation est obligatoire", "Obligatoire"],
+])("keeps the last word of the required question %j", async (question, marker) => {
+	const member = document.createElement("div");
+	member.innerHTML = `<p class="praxity-assessment-stem">${question}<span class="praxity-required-indicator"><span class="praxity-sr-only">${marker}</span></span></p><textarea>Answer</textarea>`;
+	let blob: Blob | undefined;
+	const create = vi.spyOn(URL, "createObjectURL").mockImplementation((value) => {
+		blob = value as Blob;
+		return "blob:journal";
+	});
+	const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+	downloadAssessmentGroup("txt", "Journal", [member], "Question {index}");
+	expect(await blob?.text()).toBe(`${question}\n\nAnswer\n`);
 	create.mockRestore();
 	click.mockRestore();
 });

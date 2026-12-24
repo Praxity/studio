@@ -91,12 +91,6 @@ export interface AnalysisOptions {
 	definition: (type: string) => BodyDefinition | undefined;
 	suggestType?: (type: string) => string | undefined;
 	isSettingName?: (name: string) => boolean;
-	glossaryDefinitions?: readonly {
-		term: string;
-		definition: string;
-		start: number;
-		line: number;
-	}[];
 }
 export interface MessageRef {
 	key: `grammar.v4.${string}`;
@@ -148,7 +142,6 @@ export type AnalysisDiagnosticCode =
 	| "bad-setting-value"
 	| "item-before-close"
 	| "mixed-option-markers"
-	| "conflicting-glossary-definitions"
 	| "grammar-3"
 	| "detached-option-feedback"
 	| "duplicate-option-feedback"
@@ -195,6 +188,7 @@ export type AnalysisDiagnosticCode =
 	| "response-invariant"
 	| "blank-answer-glossary-term"
 	| "undefined-glossary-term"
+	| "conflicting-glossary-definitions"
 	| "unknown-cast-speaker"
 	| "unknown-logic-name"
 	| "duplicate-logic-name"

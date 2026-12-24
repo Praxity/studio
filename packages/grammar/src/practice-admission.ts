@@ -1,7 +1,13 @@
 import { lessonErrorMessage } from "./lesson-error-messages.ts";
 import type { ReadLessonResult } from "./read-lesson.ts";
 import { lineColumn } from "./v4/lex/index.ts";
-import { type CourseLesson, validateCourse } from "./v4/schema.ts";
+import {
+	type CourseDiagnostic,
+	type CourseGlossary,
+	type CourseLesson,
+	collapseSpace,
+	validateCourse,
+} from "./v4/schema.ts";
 import type { MessageRef, TreeNode } from "./v4/tree/types.ts";
 
 export interface PracticeSourceDiagnostic {
@@ -12,7 +18,9 @@ export interface PracticeSourceDiagnostic {
 		| "choice-invalid-attempts"
 		| "private-choice-practice-only"
 		| "unsupported-runtime"
-		| "highlight-native-pdf-unsupported";
+		| "highlight-native-pdf-unsupported"
+		| "undefined-glossary-term"
+		| "conflicting-glossary-definitions";
 	message: string;
 	messageRef: MessageRef;
 	file: string;
@@ -22,6 +30,22 @@ export interface PracticeSourceDiagnostic {
 }
 
 export type PracticeAdmissionLesson = CourseLesson | { path: string; read: ReadLessonResult };
+
+function sourceDiagnostic(
+	diagnostic: CourseDiagnostic,
+	code: PracticeSourceDiagnostic["code"],
+	locale: string,
+): PracticeSourceDiagnostic {
+	return {
+		code,
+		message: lessonErrorMessage(code, locale, diagnostic.message.args),
+		messageRef: diagnostic.message,
+		file: diagnostic.path,
+		line: diagnostic.line,
+		column: diagnostic.column,
+		span: { start: diagnostic.span.start, end: diagnostic.span.end },
+	};
+}
 
 export function practiceAdmissionDiagnostics(
 	lessons: readonly PracticeAdmissionLesson[],
@@ -41,17 +65,7 @@ export function practiceAdmissionDiagnostics(
 			diagnostic.code !== "private-choice-practice-only"
 		)
 			return [];
-		return [
-			{
-				code: diagnostic.code,
-				message: lessonErrorMessage(diagnostic.code, locale, diagnostic.message.args),
-				messageRef: diagnostic.message,
-				file: diagnostic.path,
-				line: diagnostic.line,
-				column: diagnostic.column,
-				span: { start: diagnostic.span.start, end: diagnostic.span.end },
-			},
-		];
+		return [sourceDiagnostic(diagnostic, diagnostic.code, locale)];
 	});
 	for (const lesson of lessons) {
 		if (!("read" in lesson)) continue;
@@ -120,4 +134,44 @@ export function assertCoursePracticeAdmission(
 ): void {
 	const diagnostics = practiceAdmissionDiagnostics(lessons, locale, format);
 	if (diagnostics.length) throw new CoursePracticeAdmissionError(diagnostics);
+}
+
+function checkCourseGlossary(
+	paths: readonly string[],
+	reads: ReadonlyMap<string, ReadLessonResult>,
+	locale: string,
+) {
+	const lessons = paths.flatMap((path) => {
+		const read = reads.get(path);
+		return read ? [{ path, read }] : [];
+	});
+	const { diagnostics, glossary } = validateCourse(
+		lessons.map(({ path, read }) => ({ path, tree: read.tree })),
+	);
+	const everyLessonReads = paths.every((path) => reads.get(path)?.hasErrors === false);
+	const refusals = diagnostics.flatMap((diagnostic) =>
+		diagnostic.code === "conflicting-glossary-definitions" ||
+		(diagnostic.code === "undefined-glossary-term" && everyLessonReads)
+			? [sourceDiagnostic(diagnostic, diagnostic.code, locale)]
+			: [],
+	);
+	return { refusals, glossary };
+}
+
+export function courseGlossaryDiagnostics(
+	paths: readonly string[],
+	reads: ReadonlyMap<string, ReadLessonResult>,
+	locale = "en",
+): PracticeSourceDiagnostic[] {
+	return checkCourseGlossary(paths, reads, locale).refusals;
+}
+
+export function readCourseGlossary(
+	paths: readonly string[],
+	reads: ReadonlyMap<string, ReadLessonResult>,
+	locale = "en",
+): CourseGlossary {
+	const { refusals, glossary } = checkCourseGlossary(paths, reads, locale);
+	if (refusals.length) throw new CoursePracticeAdmissionError(refusals);
+	return new Map([...glossary].map(([term, { definition }]) => [term, collapseSpace(definition)]));
 }

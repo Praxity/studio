@@ -1359,9 +1359,13 @@ doesn't list, as export does.
 both. `line` and `column` start at 1. `block` is the closest block that Studio could read
 around that line, or `null` when there is none. `error.code` is `project_invalid`, or a more
 specific code when a question or activity can't be published as written, such as
-`require-not-completable` for a rule that requires a block learners can't complete. An error
-that belongs to the course and not to a lesson, such as a pass mark in a course without a
-scored question, has no `diagnostics`.
+`require-not-completable` for a rule that requires a block learners can't complete. A glossary
+mention without a definition is `undefined-glossary-term`, and a term with two different
+definitions is `conflicting-glossary-definitions`. Studio checks these two only in lessons that
+`course.yaml` lists. It reports a missing definition only when none of those lessons is
+missing or has a reading error, because that lesson may hold the definition. An error that
+belongs to the course and not to a lesson, such as a pass mark in a course without a scored
+question, has no `diagnostics`.
 
 | Status | Meaning |
 |---|---|
