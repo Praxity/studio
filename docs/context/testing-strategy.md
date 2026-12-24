@@ -382,14 +382,14 @@ Rustici-backed suites test compatibility, not conformance claims:
 
 `pnpm --filter @praxity/cli e2e:browser-editor --workers=2` runs headless Read and review journeys in Chromium, Firefox and WebKit. They cover Read navigation, review comments and recovery. CLI tests cover source edits, including `praxity edit --rendered`, narration, identity and export. The legacy shell, prerequisite UI and Electron-only cases are removed. Mixed filesystem, identity and inspection suites retain their browser/service assertions.
 
-CI's `browser-editor` job runs Chromium and WebKit on Ubuntu four-CPU runners,
+CI's `browser-editor` job runs Chromium, Firefox and WebKit on Ubuntu four-CPU runners,
 with three shards per engine and two workers per shard; PRs run Chromium only. The Electron binary-install step and Xvfb wrapper are removed.
 PRs run it for desktop source, E2E fixtures, scripts, resources, browser Vite
 configuration, package or TypeScript configuration; any package or course test
 fixture; workspace dependencies, patches, root TypeScript configuration; or
 `ci.yml`. Docs and legal changes alone skip it. Each shard prepares export assets
 and Typst before testing. The candidate's three-engine run took 27.9 minutes with one worker;
-the six CI jobs target under 10 minutes of tests each, plus setup. Failure traces
+the nine CI jobs target under 10 minutes of tests each, plus setup. Failure traces
 remain for three days. The candidate's release check remains unchanged.
 
 ## Accessibility suites
