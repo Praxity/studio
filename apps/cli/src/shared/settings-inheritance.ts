@@ -7,6 +7,7 @@ import {
 	normalizeTypography,
 	resolveDesignNavArchetype,
 } from "@praxity/grammar";
+import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
 import { createTranslator } from "use-intl/core";
 import type { CourseManifest } from "./course-manifest";
 import en from "./messages/en.json" with { type: "json" };
@@ -41,7 +42,7 @@ export function resolveDesignSettings(
 ): ResolvedSettings {
 	const lessonLocale =
 		typeof lessonFrontmatter.lang === "string" ? lessonFrontmatter.lang.trim() : "";
-	const locale = lessonLocale || (course.locale ?? workspace?.defaultLocale ?? "en");
+	const locale = lessonLocale || course.locale || workspace?.defaultLocale || "en";
 	const localeSource = lessonLocale
 		? "lesson"
 		: course.locale != null
@@ -103,7 +104,7 @@ export function resolveDesignSettings(
 		].map((warning) => ({
 			...warning,
 			source,
-			message: designWarningMessage(warning, locale === "fr" ? "fr" : "en"),
+			message: designWarningMessage(warning, resolveLocale(locale)),
 		})),
 	);
 	return { locale, localeSource, theme, design, designWarnings };

@@ -27,6 +27,34 @@ describe("grammar 4 reader", () => {
 		}
 	});
 	it.each([
+		["FR", "fr"],
+		["fr-ca", "fr-CA"],
+		["fra", "fr"],
+		["es-419", "es-419"],
+		['" fr-ca "', "fr-CA"],
+	])("reads the lesson language %s as %s", (written, language) => {
+		const read = readLesson(`---\nlang: ${written}\n---\n# First\nBody\n`);
+		expect(read.hasErrors).toBe(false);
+		expect(read.frontmatter.lang).toBe(language);
+		expect(read.pages[0].locale).toBe(language);
+	});
+	it.each(["fr_CA", "French", "5", "[fr]"])(
+		"refuses the lesson language %s at its line",
+		(lang) => {
+			const read = readLesson(`---\ntitle: T\nlang: ${lang}\n---\n# First\nBody\n`);
+			expect(read.errors).toContainEqual(
+				expect.objectContaining({
+					message: "grammar.v4.invalid-language",
+					level: "error",
+					line: 3,
+				}),
+			);
+		},
+	);
+	it.each(["", '""'])("leaves a blank lesson language %j to the course", (lang) => {
+		expect(readLesson(`---\nlang: ${lang}\n---\n# First\nBody\n`).errors).toEqual([]);
+	});
+	it.each([
 		"# P\nBody\n",
 		"\uFEFF---\r\ntitle: Example\r\n---\r\n# P\rBody\nLast",
 		"# P\n::: unknown Invalid draft\nBody\n:::\n",

@@ -19,6 +19,7 @@ import {
 	previewCourseIdentityInitialization,
 } from "./identity-store";
 import { withProjectFileTransaction } from "./project-file-transactions";
+import { sourceErrorRepair } from "./studio/identity-review";
 
 export function formatIdentityBlockLocation(
 	block: IdentityBlockLocation | IdentityRetiredLocation,
@@ -185,17 +186,22 @@ export async function runIdentityInitCli(
 					)
 				: undefined) ??
 			(error instanceof IdentitySourceError
-				? formatIdentityAdvice(
-						error.sameTitlePages
-							? messages.sameTitlePages
-							: error.pending
-								? error.copyCountDropped
-									? messages.copyCountDropped
-									: messages.pendingError
-								: messages.sourceError,
-						args[2],
-						error,
-					)
+				? [
+						formatIdentityAdvice(
+							error.sameTitlePages
+								? messages.sameTitlePages
+								: error.pending
+									? error.copyCountDropped
+										? messages.copyCountDropped
+										: messages.pendingError
+									: messages.sourceError,
+							args[2],
+							error,
+						),
+						sourceErrorRepair(locale, error),
+					]
+						.filter(Boolean)
+						.join(" ")
 				: messages.failed.replace("{reason}", () =>
 						error instanceof Error ? error.message : String(error),
 					));

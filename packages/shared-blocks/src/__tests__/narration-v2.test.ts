@@ -168,6 +168,18 @@ describe("N1 role revisions and identity", () => {
 		expect(result.pages[0].segments[0].audioUrl).toBe("title.mp3");
 		expect(Object.values(edited.lessons).flatMap((l) => l.segments)).toHaveLength(3);
 	});
+	it("keeps a recording made when the lesson language was written in another case", () => {
+		const sidecar = recorded();
+		const lesson = sidecar.lessons[lessonId];
+		lesson.defaults = { voice: "Maya", speed: 1 };
+		for (const segment of lesson.segments)
+			if (segment.audioFor) segment.audioFor.language = "fr-ca";
+		const status = (locale: string) =>
+			resolveNarrationV2({ courseId, lessonId, pages: pages(), sidecar, locale, digest }).pages[0]
+				.segments[0].status;
+		expect(status("fr-CA")).toBe("ready");
+		expect(status("fr")).toBe("stale");
+	});
 	it.each([{ script: "New script" }, { voice: "Other" }, { speed: 1.1 }, { language: "fr" }])(
 		"changed inputs invalidate audioFor and keep audio: %j",
 		(patch) => {

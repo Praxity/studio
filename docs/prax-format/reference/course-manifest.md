@@ -69,7 +69,9 @@ Dialogue turns use these keys and match them without regard to case. Local speak
 
 ## Settings inheritance
 
-Lesson lang overrides course locale, then workspace defaultLocale. The fallback is en. Each published lesson uses its resolved language for learner controls.
+Lesson lang overrides course locale, then workspace defaultLocale. The fallback is en. Upper and lower case mean the same: `fr-ca` is read as `fr-CA`. Export refuses a value that isn't a language code, such as `French` or `fr_CA`.
+
+Each published lesson is marked with its resolved language, so screen readers read it in that language. Learner controls are in French for French lessons and in English for every other language.
 
 `praxity inspect <course> --schema 1` preserves this distinction in its
 [language provenance](../cli.md#language-provenance). `course.locale` retains its

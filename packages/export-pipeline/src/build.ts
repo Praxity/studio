@@ -15,6 +15,7 @@ import type {
 } from "@praxity/grammar";
 import { compileBlockStatePolicy } from "@praxity/shared-blocks/block-state-policy";
 import { normalizeDesktopAssetPath } from "@praxity/shared-blocks/desktop-asset-path";
+import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
 import { getPreviewStrings } from "@praxity/shared-blocks/i18n/strings";
 import { LEARNER_STATE_SCHEMA_VERSION } from "@praxity/shared-blocks/learner-state";
 import { flattenLogicBlocks } from "@praxity/shared-blocks/logic/flatten-blocks";
@@ -1376,7 +1377,7 @@ async function applyDeploymentTarget(
 					.slice(0, 12),
 			),
 		);
-		const locale = artifact.course.sourceLocale === "fr" ? "fr" : "en";
+		const locale = resolveLocale(artifact.course.sourceLocale);
 		const expiresAt = target.reviewExpiresAt ?? "";
 		const pageIds = new Map<string, string>(
 			artifact.manifest.pages.map((page) => [`${page.slug}.html`, page.id] as const),

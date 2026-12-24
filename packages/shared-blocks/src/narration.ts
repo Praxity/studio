@@ -289,7 +289,7 @@ export function resolveNarrationV2(input: {
 			const isCurrent = (recorded: NarrationAudioFor | undefined) =>
 				!!recorded &&
 				normalizeNarrationScript(recorded.script) === currentInputs.script &&
-				recorded.language === currentInputs.language &&
+				recorded.language.toLowerCase() === currentInputs.language.toLowerCase() &&
 				recorded.voice === currentInputs.voice &&
 				recorded.speed === currentInputs.speed;
 			const audioForCurrent = isCurrent(entry?.audioFor);

@@ -140,7 +140,7 @@ export function expandPronunciation(
 	const script = narrationScriptText(originalScript);
 	const fullStops = narrationFullStopOffsets(originalScript);
 	const candidates = validLexemes(lexemes)
-		.filter((entry) => entry.lang === language)
+		.filter((entry) => entry.lang.toLowerCase() === language.toLowerCase())
 		.map((entry, index) => ({ entry, index }))
 		.sort((a, b) => b.entry.grapheme.length - a.entry.grapheme.length || a.index - b.index);
 	const offsetMap = new Array<number>(script.length + 1).fill(0);

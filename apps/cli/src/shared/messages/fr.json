@@ -660,6 +660,7 @@
 			"logic-block-other-page": "La condition lit un bloc d’une autre page",
 			"unknown-page-style": "Le style de la page est inconnu",
 			"invalid-course-metadata": "Les réglages du cours sont invalides",
+			"invalid-language": "Le code de langue n’est pas valide. Utilisez un code comme en, fr ou fr-CA.",
 			"spaces-around-equals": "Retirez les espaces autour du signe égal du réglage",
 			"missing-settings-close": "Fermez les accolades des réglages",
 			"unclosed-setting-quote": "Fermez les guillemets de la valeur du réglage",

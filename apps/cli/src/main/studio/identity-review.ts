@@ -13,13 +13,27 @@ export const identityReviewMessages = {
 	},
 };
 
-const URL_REFUSALS = ["svg-data-url", "unsafe-media-url", "unsafe-link-url"] as const;
+const EXPLAINED_REFUSALS = [
+	"svg-data-url",
+	"unsafe-media-url",
+	"unsafe-link-url",
+	"invalid-language",
+] as const;
+
+export function sourceErrorRepair(
+	locale: "en" | "fr",
+	error: { diagnostic?: string },
+): string | undefined {
+	const refusal = EXPLAINED_REFUSALS.find((code) => code === error.diagnostic);
+	return refusal && (locale === "fr" ? editorFr : editorEn).op.diagnostic[refusal];
+}
 
 export function sourceErrorMessage(
 	locale: "en" | "fr",
 	error: { code: "bad_yaml" | "source_invalid"; diagnostic?: string },
 ): string {
-	const refusal = URL_REFUSALS.find((code) => code === error.diagnostic);
-	if (refusal) return (locale === "fr" ? editorFr : editorEn).op.diagnostic[refusal];
-	return identityReviewMessages[locale][error.code === "bad_yaml" ? "badYaml" : "invalidSource"];
+	return (
+		sourceErrorRepair(locale, error) ??
+		identityReviewMessages[locale][error.code === "bad_yaml" ? "badYaml" : "invalidSource"]
+	);
 }

@@ -1,4 +1,5 @@
 import { isInlineProjectionMetadataKey } from "@praxity/content-model/inline-fields";
+import { languageTag } from "@praxity/content-model/language-tag";
 import type { HighlightContent, PraxityBlock } from "@praxity/content-model/types";
 import { validateContent as validateHighlightContent } from "learning-patterns/patterns/highlight/logic.js";
 import {
@@ -319,6 +320,27 @@ export function readLesson(source: string, options: ReadLessonOptions = {}) {
 			message: { key: "grammar.v4.invalid-course-metadata", args: { reason: metadata.error } },
 		});
 		tree.root.status = "unresolved";
+	}
+	const authoredLanguage: unknown = frontmatter.lang;
+	if (authoredLanguage != null && authoredLanguage !== "") {
+		const language = languageTag(authoredLanguage);
+		if (language) frontmatter.lang = language;
+		else {
+			const { lines, source: text } = tree.stream;
+			const index = Math.max(
+				0,
+				lines.findIndex((line) => /^lang[ \t]*:/u.test(text.slice(line.start, line.end))),
+			);
+			const { start, end, tokenStart, tokenEnd } = lines[index];
+			tree.diagnostics.push({
+				code: "invalid-language",
+				severity: "error",
+				span: { start, end, tokenStart, tokenEnd },
+				line: index + 1,
+				column: 1,
+				message: { key: "grammar.v4.invalid-language", args: {} },
+			});
+		}
 	}
 	return projectLesson(tree, frontmatter, options);
 }

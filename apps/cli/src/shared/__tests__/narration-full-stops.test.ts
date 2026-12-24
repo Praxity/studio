@@ -25,6 +25,12 @@ describe("full stops in the text sent to the voice", () => {
 		expect(spoken(script)).toBe(expected);
 	});
 
+	it("applies a pronunciation whose language is written in another case", () => {
+		const lexemes = [{ grapheme: "SST", alias: "santé", lang: "fr-ca" }];
+		expect(expandPronunciation("SST", lexemes, "fr-CA").synthesisText).toBe("santé.");
+		expect(expandPronunciation("SST", lexemes, "en").synthesisText).toBe("SST.");
+	});
+
 	it.each([
 		"Ready?",
 		"Stop!",

@@ -93,6 +93,7 @@ import {
 	escapeJsonForHtml,
 	escapeJsonForScript,
 } from "@praxity/content-model/constants";
+import { languageTag } from "@praxity/content-model/language-tag";
 import {
 	assessmentGroupRequirements,
 	assessmentGroupSubmitLabel,
@@ -322,10 +323,6 @@ function narrationSeekLabel(script: string): string {
 
 function camelToKebab(str: string): string {
 	return str.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
-}
-
-function sanitizeLanguage(lang: string): string {
-	return /^[a-z]{2}(-[A-Z]{2})?$/.test(lang) ? lang : "en";
 }
 
 function accentTint(hex: string, pct: number): string {
@@ -1422,7 +1419,7 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		),
 	};
 
-	const lang = sanitizeLanguage(config.sourceLocale);
+	const lang = languageTag(config.sourceLocale) ?? "en";
 	const baseLang = lang.split("-")[0].toLowerCase();
 	const dir = RTL_LANGS.includes(baseLang) ? "rtl" : "ltr";
 	const totalPages = config.totalPages;
