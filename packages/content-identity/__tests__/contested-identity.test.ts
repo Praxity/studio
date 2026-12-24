@@ -361,6 +361,15 @@ describe("a file name never decides alone which lesson is which", () => {
 		["one file renamed", saved, { "02.prax": fire, "03.prax": lifting }],
 		["every file renamed to a free name", saved, { "03.prax": lifting, "04.prax": fire }],
 		["a lesson copied", saved, { ...saved, "03.prax": lifting }],
+		[
+			"a lesson edited and another written with the same page titles",
+			saved,
+			{
+				...saved,
+				"01.prax": `${lifting}\nAsk for help.\n`,
+				"03.prax": "# Lifting safely\n\nUse the hoist.\n\n# Try a lift\n\nAsk for the key.\n",
+			},
+		],
 		["a lesson written after the others", saved, { ...saved, "03.prax": spills }],
 		["a lesson edited where it is", saved, { ...saved, "01.prax": `${lifting}\nAsk for help.\n` }],
 		[
@@ -385,6 +394,37 @@ describe("a file name never decides alone which lesson is which", () => {
 		const after = apply(files);
 		expect(lost(before, after)).not.toEqual([]);
 		expect(after.contested).toEqual([]);
+	});
+	it("does not count text without words as a lesson's own", () => {
+		const untitled = (text: string) => `${text}\n\n---\n\nThat is all.\n`;
+		const { before, apply } = session({ "01.prax": "Bend your knees.\n\n---\n\nLift.\n" });
+		const after = apply({ "01.prax": untitled("Report spills."), "02.prax": untitled("Go.") });
+		expect(lost(before, after)).not.toEqual([]);
+		expect(after.contested).toEqual([]);
+	});
+	it("does not count text that was removed earlier", () => {
+		const { apply } = session(saved);
+		const shorter = "# Lifting safely\n\nBend your knees first.\n";
+		const removed = apply({ ...saved, "01.prax": shorter });
+		const after = apply(
+			{
+				...saved,
+				"01.prax": `${shorter}\nAsk for help.\n`,
+				"03.prax": `# Try a lift\n\n${question}`,
+			},
+			removed,
+		);
+		expect(after.contested).toEqual([]);
+		expect(lessonIn(after, "01.prax")).toBe(lessonIn(removed, "01.prax"));
+	});
+	it("names the file that holds most of the text", () => {
+		const shared = (text: string) => `${text}\n# Knowledge check\n\n${otherQuestion}`;
+		const [a, b, c] = [lifting, fire, spills].map(shared);
+		const { before, apply } = session({ "01.prax": a, "02.prax": b, "03.prax": c });
+		const after = apply({ "01.prax": b, "02.prax": c, "03.prax": a });
+		expect(after.contested.find(({ id }) => id === lessonIn(before, "01.prax"))?.found.file).toBe(
+			"03.prax",
+		);
 	});
 	it("follows a recorded swap", () => {
 		const { before, apply } = session(saved);

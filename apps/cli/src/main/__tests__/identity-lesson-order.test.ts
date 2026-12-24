@@ -263,6 +263,7 @@ describe("renumbered lesson files", () => {
 		"02.prax": lesson("lifting"),
 		"03.prax": lesson("fire"),
 	};
+	const titled = (title: string) => `---\ntitle: ${title}\n---\n${lesson("lifting")}`;
 	const swapped = { ...saved, "02.prax": saved["03.prax"], "03.prax": saved["02.prax"] };
 	const inserted = {
 		"01.prax": saved["01.prax"],
@@ -317,6 +318,57 @@ describe("renumbered lesson files", () => {
 		expect(message).not.toContain("saved in 03.prax");
 	});
 
+	it("are refused with the renaming steps when one is renamed and edited beside a new one", async () => {
+		const long = `${lesson("fire")}\n${Object.values(topics)
+			.map(([text]) => `Read this twice. ${text}\n`)
+			.join("\n")}`;
+		const others = { "01.prax": saved["01.prax"], "02.prax": saved["02.prax"] };
+		const current = await newCourse({ ...others, "03.prax": long });
+		const refused = await current.step({
+			...others,
+			"05.prax": `${long}\nAsk a warden.\n`,
+			"06.prax": lesson("hazards"),
+		});
+		expect(refused.exitCode).toBe(1);
+		const { message } = JSON.parse(refused.stdout).error;
+		expect(message).toContain("If you renamed or renumbered lesson files: ");
+		expect(message).not.toContain("repeats a block that already has an ID");
+	});
+
+	it.each<[string, Lessons, Lessons, Lessons]>([
+		[
+			"two lessons with the same pages get new titles",
+			{ "01.prax": titled("Boxes"), "02.prax": titled("Barrels") },
+			{ "01.prax": titled("Small boxes"), "02.prax": titled("Barrels") },
+			{ "01.prax": titled("Small boxes"), "02.prax": titled("Large barrels") },
+		],
+		[
+			"two lessons exchange a page",
+			{
+				"01.prax": `${lesson("badges")}\n${lesson("lifting")}`,
+				"02.prax": `${lesson("fire")}\n${lesson("drums")}`,
+			},
+			{
+				"01.prax": lesson("badges"),
+				"02.prax": `${lesson("lifting")}\n${lesson("fire")}\n${lesson("drums")}`,
+			},
+			{
+				"01.prax": `${lesson("badges")}\n${lesson("fire")}`,
+				"02.prax": `${lesson("lifting")}\n${lesson("drums")}`,
+			},
+		],
+	])("keep every ID when %s one change at a time", async (_, old, first, both) => {
+		const current = await newCourse(old);
+		const before = await current.records();
+		const refused = await current.step(both);
+		expect(refused.exitCode).toBe(1);
+		expect(refused.stderr).toContain("undo your changes, make them again one at a time");
+		await expectSteps(current, [old, first, both]);
+		const after = new Map((await current.records()).map((node) => [node.id, node]));
+		for (const { id, type, text } of before)
+			if (type !== "lesson") expect(after.get(id)).toMatchObject({ type, text });
+	});
+
 	it("keep every ID when they are renamed one at a time", async () => {
 		const current = await newCourse(saved);
 		const before = await placeOf(current);
@@ -337,13 +389,13 @@ describe("renumbered lesson files", () => {
 		const whole = `${page("lifting")}${page("fire")}${page("drums")}`;
 		const current = await newCourse({ "01.prax": saved["01.prax"], "02.prax": whole });
 		const before = await placeOf(current);
-		const moved = `${page("ladders")}${page("fire")}${page("drums")}`;
+		const moved = `${page("hazards")}${page("fire")}${page("drums")}`;
 		const split = { "01.prax": saved["01.prax"], "02.prax": page("lifting"), "03.prax": moved };
 		const refused = await current.step(split);
 		expect(refused.exitCode).toBe(1);
 		expect(refused.stderr).toContain("If you moved pages into a new lesson file: put them back");
 		await expectSteps(current, [
-			{ "01.prax": saved["01.prax"], "02.prax": whole, "03.prax": page("ladders") },
+			{ "01.prax": saved["01.prax"], "02.prax": whole, "03.prax": page("hazards") },
 			split,
 		]);
 		const after = await placeOf(current);

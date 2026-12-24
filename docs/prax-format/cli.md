@@ -161,10 +161,12 @@ name both places. These edits are refused when made in one go:
   after it;
 - moving half or more of a lesson's pages and blocks into a new lesson file;
 - copying a lesson, leaving the copy as it is, and adding text to the original;
-- giving two lessons with the same pages new front matter titles.
+- giving two lessons with the same pages new front matter titles or settings;
+- exchanging pages between two short lessons, or moving half or more of a lesson
+  to one that also lost or changed saved text.
 
-Renaming a lesson file without changing its text is safe when the new name is
-free. Renaming it and editing it in the same step is refused, with a message that
+Renaming a lesson file without changing anything in it is safe when the new name
+is free and no other lesson has exactly the same content. Renaming it and editing it in the same step is refused, with a message that
 doesn't name the two files.
 
 If you copied the text:
@@ -186,10 +188,12 @@ If you moved pages into a new lesson file:
 1. Put the pages back, give the new file one new page of its own, and run
    `praxity identity init <course>`.
 2. Move the pages into the new file and run `praxity identity init <course>`
-   again.
+   again. If you don't need the page you added in step 1, remove it with
+   `praxity edit deletePage`.
 
-If you gave two lessons with the same pages new titles, put one old title back,
-run `praxity identity init <course>`, then change that title and run it again.
+For anything else, undo your changes, make them again one at a time, and run
+`praxity identity init <course>` after each one. For example, move one page at a
+time, or change the front matter of one lesson at a time.
 
 If you renamed or renumbered lesson files, follow these steps, and keep the
 `lessons` list in `course.yaml` in line with the file names. Added text can stay:

@@ -136,7 +136,7 @@ function unclearLessons(
 	const lessons = [...saved]
 		.map(([file, { nodes, lessonId, sourceHash }]) => {
 			const live = Object.values(nodes).filter(({ status }) => /^(active|pending)$/u.test(status));
-			return { file, lessonId, sourceHash, keys: [...new Set(textKeys(live))] };
+			return { file, lessonId, sourceHash, keys: textKeys(live) };
 		})
 		.sort((a, b) => (a.file < b.file ? -1 : 1));
 	const byFile = bucket(descriptors, ({ file }) => file);
@@ -151,7 +151,9 @@ function unclearLessons(
 		const renamed = !hashes.has(file) && [...hashes.values()].includes(sourceHash);
 		if (renamed || hashes.get(file) === sourceHash) return [];
 		const count = (path: string) => keys.filter((key) => held.get(path)?.has(key)).length;
-		const other = rivals.find((path) => path !== file && count(path) >= Math.max(count(file), 1));
+		const [other] = rivals
+			.filter((path) => path !== file && count(path) >= Math.max(count(file), 1))
+			.sort((a, b) => count(b) - count(a));
 		return other ? [{ lessonId, file, other }] : [];
 	});
 }
@@ -1341,7 +1343,6 @@ function resolve(
 			if (hashes.has(lesson.file)) contested.push({ id: lesson.lessonId, found, rival });
 			const place = boundAt.get(lesson.lessonId);
 			if (place) bindings.delete(place);
-			consumed.delete(lesson.lessonId);
 		}
 	}
 	const placeKey = (d: CanonicalDescriptor, place: readonly number[]) =>

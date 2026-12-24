@@ -140,7 +140,7 @@ at least `.80` with it. The result lists these IDs in `contested`, with both
 places. Recorded operations are exempt.
 
 A file name alone doesn't decide which lesson is which. For each saved lesson,
-count its front matter, page titles and blocks that appear unchanged in its own
+count its front matter, page titles and blocks with text that appear unchanged in its own
 file, and in every other file that is new or has lost some of its own saved
 content. If another file holds as many or more, and at least one, the lesson ID
 counts as unmatched and is listed in `contested` when its own file still exists.
