@@ -625,7 +625,7 @@ it.each(["en", "fr"] as const)(
 );
 
 it.each(["assessment", "assessmentGroup"])(
-	"leaves a refused save to the %s the learner can see",
+	"leaves a save refused during the page to the %s the learner can see",
 	async (name) => {
 		const f = await open([name], {
 			body: `<section>${island(name)}</section><section hidden><p>Text</p></section>`,
@@ -633,8 +633,11 @@ it.each(["assessment", "assessmentGroup"])(
 		const [question, text] = f.doc.querySelectorAll("section");
 		f.hostReady();
 		await f.loader();
-		await f.script(name, "arrive");
+		await f.script(name.replace("G", "-g"), "arrive");
 		f.refuses();
+		await f.tick(1_000);
+		expect(f.saveNotices()).toEqual([]);
+		(f.doc.getElementById("main-content") as HTMLElement).setAttribute("inert", "");
 		await f.tick(1_000);
 		expect(f.saveNotices()).toEqual([]);
 		question.hidden = true;
@@ -642,9 +645,28 @@ it.each(["assessment", "assessmentGroup"])(
 		await f.tick(1_000);
 		expect(f.saveNotices()).toEqual([refused.en]);
 		question.hidden = false;
+		question.setAttribute("inert", "");
+		await f.tick(1_000);
+		expect(f.saveNotices()).toEqual([refused.en]);
+		question.removeAttribute("inert");
 		await f.tick(1_000);
 		expect(f.saveNotices()).toEqual([]);
 		question.hidden = true;
+		await f.tick(1_000);
+		expect(f.saveNotices()).toEqual([refused.en]);
+		expect(f.announced).toEqual([refused.en]);
+	},
+);
+
+it.each(["save", "start"])(
+	"tells a learner who arrives after a refused %s, above a page with a question",
+	async (what) => {
+		const f = await open(["assessment"]);
+		if (what === "start") f.hostFails(false);
+		f.refuses();
+		if (what === "save") f.hostReady();
+		await f.loader();
+		await f.script("assessment", "arrive");
 		await f.tick(1_000);
 		expect(f.saveNotices()).toEqual([refused.en]);
 		expect(f.announced).toEqual([refused.en]);
@@ -656,15 +678,6 @@ it("speaks for a question whose script failed", async () => {
 	f.hostReady();
 	await f.loader();
 	await f.script("assessment", "fail");
-	f.refuses();
-	await f.tick(1_000);
-	expect(f.saveNotices()).toEqual([refused.en]);
-});
-
-it("speaks for a question that waits for a host the LMS refused to start", async () => {
-	const f = await open(["assessment"]);
-	Object.assign(f.win, { __praxitySelfCheckDocument: {} });
-	f.hostFails(false);
 	f.refuses();
 	await f.tick(1_000);
 	expect(f.saveNotices()).toEqual([refused.en]);

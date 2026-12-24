@@ -24,15 +24,16 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 	let announced = "";
 	let watching = false;
 	let hostStopped = false;
+	let hostReady = false;
 	let saveRefused = false;
+	let refusedOnArrival = false;
 	let refusalAnnounced = false;
 
 	const hasScript = (name: string) => doc.querySelector(`script[src*="${name}"]`) !== null;
 	const block = (node: Element) => node.closest<HTMLElement>("[data-block-id]") ?? node;
 
-	const missesPageScript = () => PAGE_SCRIPTS.some((script) => missing.has(script));
 	const affected = () => {
-		const everywhere = missesPageScript();
+		const everywhere = PAGE_SCRIPTS.some((script) => missing.has(script));
 		const roots = new Set<Element>();
 		for (const activity of doc.querySelectorAll<HTMLElement>(ANSWERS)) {
 			const { island = "", assessmentGroup } = activity.dataset;
@@ -85,11 +86,11 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 	};
 
 	const questionTellsRefusal = () =>
-		!missesPageScript() &&
-		!(hostStopped && view.__praxitySelfCheckDocument) &&
-		[...doc.querySelectorAll<HTMLElement>(QUESTIONS)].some(
+		!refusedOnArrival &&
+		[...doc.querySelectorAll(QUESTIONS)].some(
 			(question) =>
-				!missing.has(question.dataset.island ?? "") && !question.closest("[hidden],[inert]"),
+				question.hasAttribute("data-hydrated") &&
+				!question.closest("[hidden],[inert]:not(#main-content)"),
 		);
 	const showRefusal = () => {
 		const locale = resolveLocale(doc.documentElement.lang);
@@ -154,7 +155,7 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 		new view.MutationObserver(update).observe(doc.body, {
 			childList: true,
 			subtree: true,
-			attributeFilter: ["hidden"],
+			attributeFilter: ["hidden", "inert"],
 		});
 	};
 
@@ -191,10 +192,14 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 		}
 	});
 	view.addEventListener("praxity:scorm-session-ended", () => {
+		refusedOnArrival ||= hostStopped || !hostReady;
 		saveRefused = true;
 		update();
 	});
-	view.addEventListener("praxity:runtime-ready", () => settle("host", false));
+	view.addEventListener("praxity:runtime-ready", () => {
+		hostReady = true;
+		settle("host", false);
+	});
 	view.addEventListener("praxity:island-script", (event) => {
 		const { name, status } = (event as CustomEvent<IslandScriptReport>).detail;
 		settle("loader", false);

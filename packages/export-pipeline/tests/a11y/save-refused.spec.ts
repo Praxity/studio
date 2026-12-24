@@ -159,17 +159,29 @@ for (const name of ["scorm12", "scorm2004"] as const) {
 }
 
 for (const name of ["question12", "question2004"] as const)
-	test(`${name}: a refused start stops the question, which gives the only message`, async ({
-		page,
-	}) => {
+	test(`${name}: a refused start stops the question and the page says so`, async ({ page }) => {
 		const course = await launch(page, name, "Initialize");
 		const activity = course.locator('[data-island="assessment"]');
 		await expect(activity).toContainText(answerRefused);
 		await activity.getByRole("radio", { name: /Stop/ }).check();
 		await expect(activity.getByRole("button", { name: "Submit", exact: true })).toBeDisabled();
-		await expect(notice(course)).toHaveCount(0);
+		await expect(notice(course)).toHaveText(refused.en);
+		await expect(live(course)).toHaveText(refused.en);
 		expect(await lms(page)).not.toContain("SetValue");
 	});
+
+test("a refusal while the learner answers leaves the question's message alone", async ({
+	page,
+}) => {
+	const course = await launch(page, "question2004");
+	const activity = course.locator('[data-island="assessment"]');
+	await activity.getByRole("radio", { name: /Stop/ }).check();
+	await refuse(page, "Commit");
+	await activity.getByRole("button", { name: "Submit", exact: true }).click();
+	await expect(activity).toContainText(answerRefused);
+	await expect(notice(course)).toHaveCount(0);
+	await expect(live(course)).toBeEmpty();
+});
 
 test("a deck says so above its slides, once", async ({ page }) => {
 	const course = await launch(page, "deck");
@@ -206,7 +218,7 @@ test("the message fits a 320-pixel window at 200% text", async ({ page }) => {
 });
 
 for (const refusal of ["Initialize", "Commit"] as const)
-	test(`Next on a page that waits for an earlier self-check goes on or gives a reason after a refused ${refusal}`, async ({
+	test(`Next on a page that waits for an earlier self-check ${refusal === "Initialize" ? "goes on" : "gives a reason"} after a refused ${refusal}`, async ({
 		page,
 	}) => {
 		const course = await launch(page, "waiting");
@@ -227,6 +239,8 @@ for (const refusal of ["Initialize", "Commit"] as const)
 		await expect(notice(course)).toHaveText(refused.en);
 		await next(course, 3).click();
 		await expect(
-			course.getByText("The end.").or(course.locator("[data-completion-reason]")).first(),
+			refusal === "Initialize"
+				? course.getByText("The end.")
+				: course.locator("[data-completion-reason]"),
 		).toBeVisible();
 	});
