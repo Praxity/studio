@@ -1,3 +1,4 @@
+import { getRequiredMessage } from "../i18n/required-message-strings";
 import {
 	selfCheckConsumers,
 	selfCheckEpochTicket,
@@ -16,14 +17,6 @@ let _ownedAria:
 			required: string | null;
 	  }
 	| undefined;
-
-const REQUIRED_MESSAGES: Record<string, string> = {
-	assessment: "Please attempt this question",
-	checklist: "Please complete this checklist",
-	rating: "Please provide a rating",
-	signature: "Please sign above",
-	card: "Please review these cards",
-};
 
 export interface RequiredBlocksResult {
 	valid: boolean;
@@ -158,9 +151,7 @@ export function showRequiredValidation(): boolean {
 
 	const message =
 		result.firstIncomplete.querySelector<HTMLElement>("[data-self-check]")?.dataset
-			.selfCheckIncomplete ??
-		REQUIRED_MESSAGES[result.blockType ?? ""] ??
-		"Please complete this activity";
+			.selfCheckIncomplete ?? getRequiredMessage(result.blockType, document.documentElement.lang);
 	const msgEl = document.createElement("div");
 	msgEl.className = "praxity-required-message";
 	msgEl.setAttribute("role", "alert");

@@ -116,7 +116,7 @@ const HOST_GZIP_BUDGETS: Record<ViewerHostName, number> = {
 };
 
 const LOGIC_INITIAL_RAW_CEILING = 32_768;
-const NAV_INITIAL_GZIP_CEILING = 13.25 * 1024;
+const NAV_INITIAL_GZIP_CEILING = 15.5 * 1024;
 
 afterEach(async () => {
 	await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
