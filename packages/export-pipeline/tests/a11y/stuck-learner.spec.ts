@@ -25,6 +25,7 @@ const courses = {
 	cards: `# Practice\n\n::: cards {layout=slides}\n:: One\nFront one.\n::: back\nBack one.\n:::\n:: Two\n${lines}\n::: back\n::: checklist {required=true}\n- [ ] Only task\n:::\n:::\n:::\n${second}`,
 	grid: `# Practice\n\n${rating}\n::: cards {name=supplies layout=grid}\n:: One\nFront one.\n::: back\nBack one.\n:::\n:: Two\nFront two.\n::: back\nBack two.\n:::\n:::\n\n::: rule\nif: block:sure.value isNot 2\nthen: require @supplies\n:::\n${second}`,
 	holder: `# Practice\n\n${rating}\n::: accordion {name=reasons}\n:: First\n${selfCheck.replace(" {required=true}", "")}:::\n\n::: rule\nif: block:sure.value isNot 2\nthen: require @reasons\n:::\n${second}`,
+	group: `# Practice\n\n::: group Check {passingScore=80}\n::: choice First {name=first scored attempts=1}\n(x) Yes\n( ) No\n:::\n::: choice Second {scored attempts=1 visible="block:first.isCorrect is true"}\n(x) Up\n( ) Down\n:::\n:::\n${second}`,
 	earlier: `# First page\n\n${selfCheck.replace("required=true", "name=why")}\n# Waiting page\n\n${lines}\n\n::: rule\nif: block:why.isCompleted is false\nthen: disableCompletion because "Finish the first page."\n:::\n${second}`,
 } as const;
 type Course = keyof typeof courses;
@@ -224,6 +225,41 @@ test("a rule that requires an accordion lets the learner go on once the self-che
 	await next(page).click();
 	await expect(page.getByText("The end.")).toBeVisible();
 });
+
+for (const [pick, summary, revealed] of [
+	["Yes", "1 of 1 correct · Score: 100% - Passed", true],
+	["No", "0 of 1 correct · Score: 0% - Not passed", false],
+] as const)
+	test(`a group gives its result without the question that was hidden, and keeps it after a reload, after ${pick}`, async ({
+		page,
+	}) => {
+		await open(page, "group");
+		const submit = page.getByRole("button", { name: "Submit all" });
+		const results = page.locator("[data-assessment-group-results]");
+		const later = page.locator(".praxity-block", { hasText: "Second" }).last();
+		await expect(submit).toBeEnabled();
+		await expect(later).toBeHidden();
+		await page.getByRole("radio", { name: pick, exact: true }).check();
+		await submit.click();
+		for (const visit of ["submitted", "reopened"]) {
+			await expect(results, visit).toContainText(summary);
+			await expect(results, visit).not.toContainText("Second");
+			await expect(later, visit).toBeVisible({ visible: revealed });
+			await expect(submit, visit).toBeVisible({ visible: revealed });
+			if (visit === "submitted") await page.reload();
+		}
+		if (revealed) {
+			await page.getByRole("radio", { name: "Down", exact: true }).check();
+			await submit.click();
+			await expect(later.locator("[data-assessment-display]").first()).toHaveAttribute(
+				"data-result",
+				"incorrect",
+			);
+			await expect(results).toContainText(summary);
+		}
+		await next(page).click();
+		await expect(page.getByText("The end.")).toBeVisible();
+	});
 
 for (const width of [320, 1280])
 	test(`a page that waits for an earlier self-check says when its script fails, at ${width} px`, async ({
