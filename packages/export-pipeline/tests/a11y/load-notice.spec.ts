@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 import { readLesson, readSelfCheckContent } from "@praxity/grammar";
 import AdmZip from "adm-zip";
@@ -335,6 +336,23 @@ test("a notice above the learner's place leaves the text they are reading where 
 	expect(await place()).toBeLessThanOrEqual(before + 2);
 });
 
+async function expectAllTabsReadable(page: Page) {
+	await expect(page.getByRole("tab")).toHaveCount(0);
+	for (const [label, text] of [
+		["Before you start", "Turn the machine off."],
+		["After", "Turn the machine on."],
+	]) {
+		const heading = page.getByRole("heading", { name: label, exact: true });
+		await expect(heading).toBeVisible();
+		const paragraph = block(page, "tabs").getByText(text, { exact: true });
+		await expect(paragraph).toBeVisible();
+		const above = await heading.boundingBox();
+		const below = await paragraph.boundingBox();
+		if (!above || !below) throw new Error("Nothing to measure");
+		expect(above.y + above.height).toBeLessThanOrEqual(below.y);
+	}
+}
+
 for (const [course, script] of [
 	["tabs", "island-tabs"],
 	["tabs", "island-loader"],
@@ -345,20 +363,7 @@ for (const [course, script] of [
 	test(`${course}: every tab's text can be read when ${script} fails`, async ({ page }) => {
 		await fail(page, script);
 		await open(page, course);
-		await expect(page.getByRole("tab")).toHaveCount(0);
-		for (const [label, text] of [
-			["Before you start", "Turn the machine off."],
-			["After", "Turn the machine on."],
-		]) {
-			const heading = page.getByRole("heading", { name: label, exact: true });
-			await expect(heading).toBeVisible();
-			const paragraph = block(page, "tabs").getByText(text, { exact: true });
-			await expect(paragraph).toBeVisible();
-			const above = await heading.boundingBox();
-			const below = await paragraph.boundingBox();
-			if (!above || !below) throw new Error("Nothing to measure");
-			expect(above.y + above.height).toBeLessThanOrEqual(below.y);
-		}
+		await expectAllTabsReadable(page);
 		await expect(page.locator("[data-load-notice]")).toHaveCount(
 			script === "self-check-lifetime" ? 1 : 0,
 		);
@@ -368,6 +373,16 @@ for (const [course, script] of [
 				path: `${process.env.NOTICE_SHOTS}/${course}-${script}.png`,
 			});
 	});
+
+test("every tab's text can be read in a course opened as a file, where Chromium refuses their script", async ({
+	page,
+	browserName,
+}) => {
+	test.skip(browserName !== "chromium");
+	await page.goto(pathToFileURL(join(directory, paths.tabs)).href);
+	await expectAllTabsReadable(page);
+	await expect(page.locator("[data-load-notice]")).toHaveCount(0);
+});
 
 test("tabs whose script arrives after 20 seconds stay readable", async ({ page }) => {
 	let release!: () => void;
