@@ -185,11 +185,18 @@ export function htmlToPlainText(html: string): string {
 	return memoized(`text:${html}`, () => plainText(html));
 }
 
-function plainText(html: string): string {
+export function accessibleNameText(html: string): string {
+	return memoized(`name:${html}`, () => plainText(html, false));
+}
+
+function plainText(html: string, definitions = true): string {
 	const sanitized = DOMPurify.sanitize(html, PLAIN_TEXT_POLICY);
 	if (sanitized.nodeType !== 1) throw new Error("Expected sanitized HTML element");
 	const root = sanitized as Element;
 	for (const element of descendants(root)) {
+		const { classList } = element;
+		if (!definitions && classList.contains("inline-tooltip-fallback")) element.remove();
+		if (!definitions && classList.contains("inline-tooltip-trigger")) continue;
 		element.before(" ");
 		element.after(" ");
 	}

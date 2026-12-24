@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { type IdentityOperation, serializeIdentity } from "@praxity/content-identity";
 import {
+	type CourseGlossary,
 	type DialogueCast,
+	lessonDisplayBlocks,
 	type ReadLessonResult,
 	readLesson,
 	resolveDialogueSpeakers,
@@ -93,6 +95,7 @@ export async function parseLessonSource(
 	source: string,
 	options: {
 		cast?: DialogueCast;
+		glossary?: CourseGlossary;
 		identity?: ResolvedCourseIdentity;
 	} = {},
 ) {
@@ -119,6 +122,9 @@ export async function parseLessonSource(
 	return {
 		...parsed,
 		blocks,
+		displayBlocks: options.glossary?.size
+			? resolveDialogueSpeakers(lessonDisplayBlocks(parsed, options.glossary), options.cast).blocks
+			: blocks,
 		dialogueWarnings,
 		lessonId: snapshot.lessonId,
 		courseId: resolved.identity.course.courseId,

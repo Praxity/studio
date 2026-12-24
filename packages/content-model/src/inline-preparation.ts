@@ -1,6 +1,6 @@
 import { inlineMarkdown, parseInlineMarkdown } from "./inline-markdown";
-import type { InlineInteractivity, InlineTree } from "./inline-tree";
-import { renderInlineTree } from "./inline-tree";
+import type { InlineInteractivity, InlineTerm, InlineTree } from "./inline-tree";
+import { renderInlineTree, replaceMentions } from "./inline-tree";
 import { narrationDisplayText } from "./narration-display";
 import { isLiteralTextBlockType, type PraxityBlock } from "./types";
 
@@ -68,9 +68,35 @@ export function getInlineField(
 			: "";
 }
 
-export function prepareInlineBlocks(blocks: PraxityBlock[]): PraxityBlock[] {
+export type TermResolver = (term: InlineTerm) => string | undefined;
+
+function mentionHtml(
+	source: string,
+	interactive: InlineInteractivity,
+	resolveTerm: TermResolver,
+): string | undefined {
+	const tree = parseInlineMarkdown(source);
+	const html = replaceMentions(tree, (mention) =>
+		resolveTerm(mention) === undefined
+			? undefined
+			: renderInlineTree({ ...tree, children: [mention] }, { interactive, resolveTerm }),
+	);
+	if (html === source) return undefined;
+	if (isInlineHtml(source)) return html;
+	return interactive === true ? renderInlineTree(tree, { interactive, resolveTerm }) : undefined;
+}
+
+export function prepareInlineBlocks(
+	blocks: PraxityBlock[],
+	resolveTerm?: TermResolver,
+): PraxityBlock[] {
 	const prepared = structuredClone(blocks);
 	let changed = false;
+	const render = (source: string, interactive: InlineInteractivity = true, dialogue = false) =>
+		resolveTerm
+			? (mentionHtml(dialogue ? narrationDisplayText(source) : source, interactive, resolveTerm) ??
+				source)
+			: formatInlineText(source, interactive, dialogue);
 	const field = (
 		owner: RecordData,
 		key: string,
@@ -79,10 +105,9 @@ export function prepareInlineBlocks(blocks: PraxityBlock[]): PraxityBlock[] {
 	) => {
 		const source = owner[key];
 		if (typeof source !== "string" || typeof record(owner._inline)?.[key] === "string") return;
-		const tree = keepTree ? inlineTextTree(source) : undefined;
-		const html = tree
-			? renderInlineTree(tree, { interactive })
-			: formatInlineText(source, interactive);
+		if (resolveTerm && Array.isArray(owner._htmlFields) && owner._htmlFields.includes(key)) return;
+		const tree = keepTree && !resolveTerm ? inlineTextTree(source) : undefined;
+		const html = tree ? renderInlineTree(tree, { interactive }) : render(source, interactive);
 		if (html !== source) {
 			owner._inline = { ...record(owner._inline), [key]: html };
 			if (tree)
@@ -97,7 +122,7 @@ export function prepareInlineBlocks(blocks: PraxityBlock[]): PraxityBlock[] {
 		const source = readPath(owner, [key, index]);
 		const cached = record(owner._inline) ?? {};
 		if (typeof source !== "string" || typeof readPath(cached, [key, index]) === "string") return;
-		const html = formatInlineText(source, true, true);
+		const html = render(source, true, true);
 		if (html !== source) {
 			const values = Array.isArray(cached[key]) ? [...cached[key]] : [];
 			values[index] = html;
@@ -168,19 +193,23 @@ export function prepareInlineBlocks(blocks: PraxityBlock[]): PraxityBlock[] {
 					break;
 				case "sequence":
 				case "card":
+				case "columns":
 					fallbackItems(data.items, ["label", "title"]);
 					break;
 				case "table": {
+					const cells = [data.headers, data.rows].flat(2).map(String);
+					if (resolveTerm && cells.every((cell) => render(cell) === cell)) break;
 					const cached = record(data._inline) ?? {};
+					const cellHtml = (cell: unknown) =>
+						(resolveTerm && mentionHtml(String(cell), true, resolveTerm)) ??
+						formatInlineText(String(cell));
 					if (!cached.headers && Array.isArray(data.headers)) {
 						changed = true;
-						cached.headers = data.headers.map((cell) => formatInlineText(String(cell)));
+						cached.headers = data.headers.map(cellHtml);
 					}
 					if (!cached.rows && Array.isArray(data.rows)) {
 						changed = true;
-						cached.rows = data.rows.map((row) =>
-							Array.isArray(row) ? row.map((cell) => formatInlineText(String(cell))) : [],
-						);
+						cached.rows = data.rows.map((row) => (Array.isArray(row) ? row.map(cellHtml) : []));
 					}
 					const { caption, ...beforeCaption } = cached;
 					data._inline = caption === undefined ? beforeCaption : { ...beforeCaption, caption };

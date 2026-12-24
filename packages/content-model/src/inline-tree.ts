@@ -27,7 +27,7 @@ export interface InlineTerm extends InlineSource, InlineReferenceTrivia {
 export type InlineNode = InlineSource &
 	(
 		| { kind: "text"; value: string }
-		| { kind: "unresolved"; status: "unresolved" }
+		| { kind: "unresolved"; status: "unresolved"; mention?: InlineTerm }
 		| { kind: "strong" | "emphasis" | "strike"; children: InlineNode[] }
 		| ({ kind: "highlight"; children: InlineNode[] } & InlineReferenceTrivia)
 		| { kind: "code"; content: InlineValue }
@@ -49,6 +49,29 @@ export interface InlineTree extends InlineRange {
 	children: InlineNode[];
 	envelope?: { kind: "paragraph"; generatedBy?: AncillaryInlineNode["kind"] };
 }
+
+export const isMention = (term: InlineTerm) => !term.definition.value.trim();
+
+export function replaceMentions(
+	tree: InlineTree,
+	write: (mention: InlineTerm) => string | undefined,
+): string {
+	const mentions = (nodes: readonly InlineNode[]): InlineTerm[] =>
+		nodes.flatMap((node) => {
+			if (node.kind === "unresolved") return node.mention ?? [];
+			if (node.kind === "term" && isMention(node)) return node;
+			return "children" in node ? mentions(node.children) : [];
+		});
+	return mentions(tree.children).reduceRight((text, mention) => {
+		const written = write(mention);
+		return written === undefined
+			? text
+			: text.slice(0, mention.start) + written + text.slice(mention.end);
+	}, tree.source);
+}
+
+export const mentionLabel = (mention: InlineTerm) =>
+	mention.children.map((child) => child.raw).join("");
 
 type AncillaryInlineNode = Extract<
 	InlineNode,
@@ -194,7 +217,9 @@ function renderNodes(
 				case "text":
 					return escapeHtml(node.value);
 				case "unresolved":
-					return escapeHtml(node.raw);
+					return node.mention && (interactive !== true || options.resolveTerm?.(node.mention))
+						? renderNodes([node.mention], options, interactive)
+						: escapeHtml(node.raw);
 				case "code":
 					return `<code>${escapeHtml(node.content.value)}</code>`;
 				case "strong":
@@ -213,7 +238,9 @@ function renderNodes(
 				}
 				case "term": {
 					const label = renderNodes(node.children, options, false);
-					const definition = node.definition.value || options.resolveTerm?.(node);
+					const definition = isMention(node)
+						? interactive === true && options.resolveTerm?.(node)
+						: node.definition.value;
 					if (!definition) return label;
 					return interactive === true
 						? `<span class="inline-tooltip-trigger" data-tooltip-content="${escapeHtml(definition)}">${label}</span>`

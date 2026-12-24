@@ -57,7 +57,10 @@ const lessons: Record<Code, Refused | Accepted | Unreachable> = {
 	"unknown-type": at(6, "::: nosuch Title\nText\n:::"),
 	"item-before-close": at(8, "::: accordion\n:: One\n::: note Title\nText\n:: Two\nText\n:::\n:::"),
 	"mixed-option-markers": at(8, "::: choice Question?\n(x) Yes\n[ ] No\n:::"),
-	"conflicting-glossary-definitions": at(6, "A [term]{one} and a [term]{two}."),
+	"conflicting-glossary-definitions": {
+		...at(6, "A [term]{one} and a [term]{two}."),
+		publicationOnly: true,
+	},
 	"grammar-3": {
 		line: 4,
 		source: "# Old lesson\n\n## Question\nas: choice\n\n(x) Yes\n( ) No\n",
@@ -162,7 +165,7 @@ const lessons: Record<Code, Refused | Accepted | Unreachable> = {
 	},
 	"unknown-page-style": { accepted: "---\ntitle: Lesson\n---\n# Page {style=nosuch}\n\nText\n" },
 	"unknown-cast-speaker": { accepted: page("::: dialogue\n- Sam: Hello\n- Ana: Hi\n:::") },
-	"undefined-glossary-term": { accepted: page("The [term]{} is here.") },
+	"undefined-glossary-term": { ...at(6, "The [term]{} is here."), publicationOnly: true },
 	"unknown-logic-name": {
 		accepted: page("::: rule\nif: @nosuch.isCompleted is true\nthen: show @other\n:::"),
 	},
@@ -802,6 +805,21 @@ describe("other reasons export refuses a lesson", () => {
 			expect(exitCode).toBe(0);
 			expect(output.warnings).toMatchObject([
 				{ code: "lesson-missing", message: expect.stringContaining("quiz.prax") },
+			]);
+		}
+	});
+
+	it("inspect names a missing lesson instead of calling its glossary term undefined", async () => {
+		const root = await course({ "lesson.prax": page("Wear [PPE]{}.") });
+		await writeFile(
+			join(root, "course.yaml"),
+			"title: Course\nlessons: [lesson.prax, rule.prax]\n",
+		);
+		await writeFile(join(root, "rules.prax"), page("[PPE]{Protective gear}."));
+		for (const { exitCode, output } of await inspected(root)) {
+			expect(exitCode).toBe(0);
+			expect(output.warnings).toMatchObject([
+				{ code: "lesson-missing", message: expect.stringContaining("rule.prax") },
 			]);
 		}
 	});
