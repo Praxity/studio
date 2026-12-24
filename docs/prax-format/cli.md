@@ -85,7 +85,10 @@ only if the course has never been published.
 You can rename, renumber or swap lesson files and edit them before one
 `identity init`. Praxity recognizes a lesson by the text that no other lesson
 has, so a page title, logo, divider or closing line that several lessons share
-doesn't matter. Reworded questions still need `praxity edit setText`.
+doesn't matter. When the text and the file name point to different lessons,
+Praxity refuses instead of guessing. Renaming doesn't change which edits are
+accepted: a reworded question still needs `praxity edit setText`, and
+`identity init` still refuses a paragraph rewritten beyond recognition.
 
 To copy a lesson or page safely, change the copy first and leave the original
 alone. Run `praxity identity init <course>`. Then change the original with
@@ -113,7 +116,10 @@ name both places. These edits are refused when made in one go:
 - renumbering lessons, and also moving text between them or deleting a page
   heading;
 - renumbering lessons, and giving a renumbered lesson's old file name to a new
-  lesson that repeats some of its text.
+  lesson that repeats or closely follows some of its text, for example a sentence
+  from your course template with only the topic changed;
+- renumbering a lesson that has no text of its own, because other lessons repeat
+  all of it.
 
 If you copied the text:
 
@@ -145,7 +151,7 @@ In these cases Praxity does not refuse, and the copy silently takes the saved ID
 - You copy a lesson and replace all the text of the original. The copy looks like
   the renamed lesson and takes its IDs.
 
-The safe order above avoids all four. A course where a copy already took a saved
+The safe order above avoids all of these. A course where a copy already took a saved
 ID can't be detected.
 
 Adding items inside a container, such as an accordion item, choice option or

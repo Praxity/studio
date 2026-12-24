@@ -39,6 +39,7 @@ import type {
 
 const PLAIN_TEXT_TYPES = new Set(["body", "heading", "list", "list-entry"]);
 const MIN_REWORDED_LEXICAL = 0.5;
+const AT_HOME_SHARE = 0.5;
 
 function fail(message: string): never {
 	throw new Error(`Identity: ${message}`);
@@ -896,81 +897,84 @@ function resolve(
 	const profile = memo(lexicalProfile);
 	const resembles = (a: string, b: string) =>
 		(profileScore(profile(a), profile(b), MIN_REUSE_LEXICAL) ?? 0) >= MIN_REUSE_LEXICAL;
-	const relocatedLessons = () => {
+	const isCurrent = ({ status }: IdentityNode) => status === "active" || status === "pending";
+	const isUnplaced = ({ nodes, lessonId }: IdentitySnapshot) =>
+		isCurrent(nodes[lessonId]) && !terminal.has(lessonId) && !consumed.has(lessonId);
+	const relocateLessons = () => {
+		const isPiece = (d: IdentityNode | CanonicalDescriptor) =>
+			d.kind === "lesson"
+				? JSON.parse(d.canonical).metadata.length > 0
+				: d.kind !== "part" && textOf(d) !== "";
+		const textOf = (d: IdentityNode | CanonicalDescriptor) =>
+			d.kind === "page" ? d.label : d.kind === "block" ? d.matchText : "";
 		const roots = new Map(
 			descriptors.filter((d) => d.kind === "lesson" && d.valid).map((d) => [d.file, d]),
 		);
-		const isText = (d: { kind: string; matchText: string }) =>
-			(d.kind === "page" || d.kind === "block") && d.matchText.trim() !== "";
-		const changed = [...priorByPath].filter(([file, s]) => {
+		const saved = new Map([...priorByPath].filter(([, lesson]) => isUnplaced(lesson)));
+		const changed = [...saved].filter(([file, { sourceHash }]) => {
 			const document = documents.get(file);
-			return (
-				["active", "pending"].includes(s.nodes[s.lessonId].status) &&
-				!terminal.has(s.lessonId) &&
-				!consumed.has(s.lessonId) &&
-				!unchanged.has(file) &&
-				(!document || (roots.has(file) && s.sourceHash !== hash(document.tree.stream.source)))
-			);
+			return !document || (roots.has(file) && sourceHash !== hash(document.tree.stream.source));
 		});
-		if (!changed.length) return [];
+		if (!changed.length) return { moves: [], disputes: [] };
+		const piecesOf = new Map<string, { key: string; text: string }[]>();
 		const lessonsWith = new Map<string, Set<string>>();
-		const ownText = new Map<string, IdentityNode[]>();
-		for (const [, { node, snapshot }] of old) {
-			if (!isText(node) || (node.status !== "active" && node.status !== "pending")) continue;
-			const key = exactKey(node);
-			lessonsWith.set(key, (lessonsWith.get(key) ?? new Set()).add(snapshot.lessonId));
-			ownText.set(snapshot.lessonId, [...(ownText.get(snapshot.lessonId) ?? []), node]);
+		for (const { node, snapshot } of old.values()) {
+			if (!isPiece(node) || !isCurrent(node)) continue;
+			const { lessonId } = snapshot;
+			const piece = { key: exactKey(node), text: textOf(node) };
+			piecesOf.set(lessonId, [...(piecesOf.get(lessonId) ?? []), piece]);
+			lessonsWith.set(piece.key, (lessonsWith.get(piece.key) ?? new Set()).add(lessonId));
 		}
-		for (const [lessonId, nodes] of ownText)
-			ownText.set(
-				lessonId,
-				nodes.filter((node) => lessonsWith.get(exactKey(node))?.size === 1),
-			);
-		const content = bucket(descriptors.filter(isText), (d) => d.file);
 		const filesWith = new Map<string, Set<string>>();
-		for (const [file, nodes] of content)
-			for (const d of nodes)
-				filesWith.set(exactKey(d), (filesWith.get(exactKey(d)) ?? new Set()).add(file));
-		const vacated = new Map(
-			changed.filter(([file, { lessonId }]) => {
-				const own = ownText.get(lessonId) ?? [];
-				return !content
-					.get(file)
-					?.some((d) =>
-						own.some(
-							(node) =>
-								node.kind === d.kind &&
-								node.type === d.type &&
-								(exactKey(node) === exactKey(d) ||
-									(!lessonsWith.has(exactKey(d)) && resembles(node.matchText, d.matchText))),
-						),
-					);
-			}),
-		);
-		const claims = [...vacated.values()].flatMap(({ lessonId }) => {
-			const files = new Set(
-				(ownText.get(lessonId) ?? []).flatMap((node) => [...(filesWith.get(exactKey(node)) ?? [])]),
-			);
-			const [file] = files;
-			const root = files.size === 1 ? roots.get(file) : undefined;
-			return root && !bindings.has(root) && (!priorByPath.has(file) || vacated.has(file))
-				? [[root, lessonId] as const]
-				: [];
+		const newTextIn = new Map<string, string[]>();
+		for (const d of descriptors.filter((d) => isPiece(d) && roots.has(d.file))) {
+			const key = exactKey(d);
+			filesWith.set(key, (filesWith.get(key) ?? new Set()).add(d.file));
+			if (!lessonsWith.has(key))
+				newTextIn.set(d.file, [...(newTextIn.get(d.file) ?? []), textOf(d)]);
+		}
+		const lessons = changed.map(([file, { lessonId }]) => {
+			const pieces = piecesOf.get(lessonId) ?? [];
+			const own = pieces.filter(({ key }) => lessonsWith.get(key)?.size === 1);
+			const kept = own.filter(
+				({ key, text }) =>
+					filesWith.get(key)?.has(file) ||
+					(text && newTextIn.get(file)?.some((other) => resembles(text, other))),
+			).length;
+			return { file, lessonId, pieces, own, kept, atHome: kept > AT_HOME_SHARE * own.length };
 		});
-		return claims.filter(([root]) => claims.filter(([other]) => other === root).length === 1);
+		const left = new Set(lessons.filter(({ atHome }) => !atHome).map(({ file }) => file));
+		const moves: { root: CanonicalDescriptor; file: string; lessonId: string }[] = [];
+		const disputes: typeof moves = [];
+		for (const { file, lessonId, pieces, own, kept, atHome } of lessons) {
+			const places = (from: typeof pieces) => from.flatMap(({ key }) => filesWith.get(key) ?? []);
+			const ownPlaces = places(own);
+			const present = ownPlaces.length ? ownPlaces : places(pieces);
+			const matches = [...new Set(present.flatMap((files) => [...files]))].filter(
+				(match) =>
+					match !== file &&
+					(!saved.has(match) || left.has(match)) &&
+					present.every((files) => files.has(match)),
+			);
+			if (!matches.length || (atHome && !matches.some((match) => saved.has(match)))) continue;
+			const root = roots.get(matches[0]) as CanonicalDescriptor;
+			const clear = ownPlaces.length && !kept && ownPlaces.every((files) => files.size === 1);
+			(clear ? moves : disputes).push({ root, file, lessonId });
+		}
+		const isShared = ({ root }: (typeof moves)[number]) =>
+			moves.filter((move) => move.root === root).length > 1;
+		return {
+			moves: moves.filter((move) => !isShared(move)),
+			disputes: [...disputes, ...moves.filter(isShared)].filter(({ file }) => documents.has(file)),
+		};
 	};
+	const { moves, disputes } = relocateLessons();
 	const savedOrder = (a: IdentityNode, b: IdentityNode) =>
 		a.span.start - b.span.start || a.order - b.order || a.span.end - b.span.end;
-	for (const [root, lessonId] of relocatedLessons()) bind(root, lessonId);
+	for (const { root, lessonId } of moves) bind(root, lessonId);
 	for (const d of descriptors.filter((d) => d.kind === "lesson" && !bindings.has(d))) {
 		const priorLesson = priorByPath.get(d.file);
-		if (
-			priorLesson &&
-			["active", "pending"].includes(priorLesson.nodes[priorLesson.lessonId].status) &&
-			!terminal.has(priorLesson.lessonId) &&
-			!consumed.has(priorLesson.lessonId)
-		)
-			bind(d, priorLesson.lessonId);
+		if (priorLesson && isUnplaced(priorLesson)) bind(d, priorLesson.lessonId);
 	}
 	for (const root of descriptors.filter(
 		(d) => d.kind === "lesson" && !bindings.has(d) && !priorByPath.has(d.file),
@@ -1345,6 +1349,23 @@ function resolve(
 	}
 	const contested: ContestedIdentity[] = [];
 	const boundAt = new Map([...bindings].map(([d, id]) => [id, d]));
+	const release = (root: CanonicalDescriptor) => {
+		for (const d of descriptors.filter((child) => child === root || isBelow(child, root))) {
+			const id = bindings.get(d);
+			if (!id || explicit.has(d)) continue;
+			bindings.delete(d);
+			consumed.delete(id);
+		}
+	};
+	for (const { root, file, lessonId } of disputes) {
+		contested.push({
+			id: lessonId,
+			found: { file: root.file, path: [] },
+			rival: { file, path: [] },
+		});
+		const bound = boundAt.get(lessonId);
+		if (bound) release(bound);
+	}
 	const vacatedLesson = memo((lessonId: string) => {
 		const file = boundAt.get(lessonId)?.file;
 		const current = descriptors.filter(
@@ -1386,12 +1407,7 @@ function resolve(
 			found: { file: d.file, path: [...d.path] },
 			rival: { file: rival.file, path: [...rival.path] },
 		});
-		for (const released of descriptors.filter((child) => child === d || isBelow(child, d))) {
-			const releasedId = bindings.get(released);
-			if (!releasedId || explicit.has(released)) continue;
-			bindings.delete(released);
-			consumed.delete(releasedId);
-		}
+		release(d);
 	}
 	const ambiguous = new Map<CanonicalDescriptor, string[]>();
 	const pendingOld = new Set<string>();

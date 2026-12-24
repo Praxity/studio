@@ -1,17 +1,12 @@
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { type Lessons, newCourse, removeCourses } from "../../test-utils/identity-course";
 import { projectDiskSnapshot } from "../../test-utils/interrupted-project-write";
 import { runPraxityCli } from "../cli";
-import { resolveLessonSources } from "../lesson-source";
 
-type Lessons = Record<string, string>;
 const runtime = { appVersion: "test", exportAssetsDir: "unused" };
-const roots: string[] = [];
-afterEach(async () => {
-	await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true })));
-});
+afterEach(removeCourses);
 
 const lesson = (title: string, body: string, question: string, right: string, wrong: string) =>
 	`# ${title}\n\n${body}\n\n# Knowledge check\n\n::: choice ${question}\n(x) ${right}\n( ) ${wrong}\n:::\n`;
@@ -47,37 +42,6 @@ const course: Lessons = { "01.prax": welcome, "02.prax": lifting, "03.prax": fir
 const questionOf = (source: string) => source.slice(source.indexOf("::: choice"));
 const firstPageOf = (source: string) => source.slice(0, source.indexOf("# Knowledge check"));
 
-async function newCourse(files: Lessons) {
-	const root = await mkdtemp(join(tmpdir(), "identity-contested-"));
-	roots.push(root);
-	const write = async (next: Lessons) => {
-		for (const name of await readdir(root)) if (name.endsWith(".prax")) await rm(join(root, name));
-		for (const [name, text] of Object.entries(next)) await writeFile(join(root, name), text);
-		await writeFile(
-			join(root, "course.yaml"),
-			`title: Safety\nlessons: [${Object.keys(next).sort().join(", ")}]\n`,
-		);
-	};
-	const init = (...flags: string[]) => runPraxityCli(["identity", "init", root, ...flags], runtime);
-	const step = async (next: Lessons) => {
-		await write(next);
-		return init();
-	};
-	const records = async () => {
-		const { identity } = await resolveLessonSources(root);
-		const nodes = Object.assign({}, ...identity.snapshots.map((snapshot) => snapshot.nodes));
-		return identity.sourceMappings.map(({ id, file }) => ({
-			id,
-			file,
-			kind: nodes[id].kind as string,
-			type: nodes[id].type as string,
-			text: nodes[id].matchText as string,
-			parent: nodes[id].parent as string | null,
-		}));
-	};
-	expect((await step(files)).exitCode).toBe(0);
-	return { root, write, init, step, records };
-}
 const without = (text: string, part: string) => text.replace(part, "");
 
 const copied = `${fire}\n${questionOf(lifting)}`;
@@ -350,40 +314,5 @@ describe("the way out for moved text and renumbered lessons keeps every ID", () 
 		const moved: Record<string, string> = { "02.prax": "03.prax", "03.prax": "02.prax" };
 		for (const { id, file, type } of original)
 			if (type !== "reader-role:stem") expect(after.get(id)?.file).toBe(moved[file] ?? file);
-	});
-});
-
-describe("lessons renamed or renumbered and edited before one identity init", () => {
-	const end = "\n![Example Co-op](/assets/logo.png)\n\n---\n\nPress Next to continue.\n";
-	const more = "\nAsk your supervisor if anything is unclear.\n";
-	const [one, two, three, added] = [welcome, lifting, fire, hazards].map((text) => text + end);
-	it.each<[string, Lessons, Record<string, string>]>([
-		[
-			"new lesson 2",
-			{ "01.prax": one, "02.prax": added, "03.prax": two + more, "04.prax": three + more },
-			{ "01.prax": "01.prax", "02.prax": "03.prax", "03.prax": "04.prax" },
-		],
-		[
-			"two swapped",
-			{ "01.prax": one, "02.prax": three + more, "03.prax": two },
-			{ "01.prax": "01.prax", "02.prax": "03.prax", "03.prax": "02.prax" },
-		],
-		[
-			"one renamed",
-			{ "01.prax": one, "lifting.prax": two + more, "03.prax": three },
-			{ "01.prax": "01.prax", "02.prax": "lifting.prax", "03.prax": "03.prax" },
-		],
-	])("%s: every saved ID follows its lesson", async (_, next, moves) => {
-		const { step, init, records } = await newCourse({
-			"01.prax": one,
-			"02.prax": two,
-			"03.prax": three,
-		});
-		const original = await records();
-		expect((await step(next)).exitCode).toBe(0);
-		const after = new Map((await records()).map((node) => [node.id, node]));
-		for (const { id, file, kind, type } of original)
-			expect(after.get(id)).toMatchObject({ kind, type, file: moves[file] });
-		expect((await init()).stdout).toContain('"changed":false');
 	});
 });

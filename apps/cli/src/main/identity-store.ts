@@ -2367,8 +2367,11 @@ async function resolveAdmittedCourseIdentity(
 						store.heads.find((head) => head.head === previousHash),
 						"prior lesson head",
 					);
-					identity.heads.push({ ...oldHead });
-					headLessons.set(oldHead.path, snapshot.lessonId);
+					const path = headLessons.has(oldHead.path)
+						? `retired/${snapshot.lessonId}.prax`
+						: oldHead.path;
+					identity.heads.push({ ...oldHead, path });
+					headLessons.set(path, snapshot.lessonId);
 				}
 			}
 			for (const head of identity.heads)

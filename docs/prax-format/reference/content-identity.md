@@ -204,13 +204,21 @@ unchanged metadata with a completely conserved descendant identity graph.
 Metadata alone does not identify an absent lesson.
 
 Lesson files can be renamed, renumbered or swapped and edited before one
-resolution. A page or block is evidence for a lesson when it has text and no other
-saved lesson has the same page or block. A saved lesson has left its path when the
-file is gone, or when the file changed and holds none of that evidence, exactly or
-at the .80 reuse threshold. The lesson then moves to the one file that holds all of
-the evidence still in the course. That file must be new, or the old path of another
-lesson that left. When the evidence is spread over several files, or two lessons
-point to one file, this rule moves neither.
+resolution. The text and the file name have to agree:
+
+1. A lesson's own pieces are its front matter, page titles and non-empty blocks,
+   without those that another saved lesson also has.
+2. A lesson is at home when its file still holds more than half of its own pieces,
+   exactly or, for titles and blocks, at the .80 reuse threshold.
+3. A match is another file, either new or left by a lesson that is not at home, that
+   holds all of the lesson's own pieces still in the course, or all of its shared
+   pieces if none of its own are left.
+4. A lesson keeps its file name when its file has not changed, when it has no match,
+   or when it is at home and every match is a new file.
+5. It moves to its match when its old file holds none of its own pieces, no other
+   file holds any, and no other lesson would move there.
+6. Otherwise resolution refuses and names both files. If the old file is gone, the
+   rename evidence above decides instead.
 
 If the old path still holds the lesson, a new file equal to its saved source gets
 fresh IDs throughout, including when the original is edited at the same time. Retired lesson IDs never return through

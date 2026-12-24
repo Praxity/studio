@@ -109,13 +109,26 @@ Identity resolution must preserve history when identical source, moved content a
 - `resolve.priorGroups`: Placement evidence preserves source locations, but cannot settle an earlier external duplicate. Its provisional IDs and displaced donor remain pending.
 - `resolve.contested`: Unique exact text took a saved ID wherever it was, so a copy took the ID of an original that had since changed, and learners' saved answers followed it. A saved node under another owner now keeps its ID only when its saved place is vacant. Otherwise the ID stays unmatched, and every writer refuses. The rule is narrow on purpose: refusing every moved block whose old page had anything new also refused moving a paragraph and writing another. A block that stays on its page is exempt, because putting a saved question in an accordion beside a new one is an ordinary edit. A copied container whose original wrapper is gone, and a page duplicated inside its lesson, still take the saved IDs. Verification: `packages/content-identity/__tests__/contested-identity.test.ts` and `apps/cli/src/main/__tests__/identity-contested-copy.test.ts`.
 - `resolve.MIN_REWORDED_LEXICAL`: Moving a paragraph and writing another is an everyday edit, so plain text competes only when it still resembles the saved text. No existing threshold means this: `.80` and `.90` decide reuse of an ID, while `.50` decides whether two texts may share an origin. A copied paragraph whose original is reworded further still takes the ID.
-- `resolve.relocatedLessons`: A path used to bind its saved lesson before any text was compared, so inserting a lesson and renumbering the rest gave IDs to the wrong lesson or refused. Lessons now move first, on text saved in only one lesson. Shared titles, logos, dividers and closing lines are common, so they are not evidence and do not block a move. An empty block such as a divider is never evidence, even when only one lesson had it. A copied lesson whose original is then replaced entirely looks the same as a renamed lesson with a new one in its place; the IDs follow the text. Verification: `packages/content-identity/__tests__/renamed-lessons.test.ts`.
+- `resolve.relocateLessons`: A file name used to decide which saved lesson a file was before any text was compared, so renumbering gave IDs to the wrong lesson or refused. Text and file name now have to agree. The whole rule:
+  1. A lesson's own pieces are its front matter, page titles and non-empty blocks, without those that another saved lesson also has.
+  2. A lesson is at home when its file still holds more than half of its own pieces, word for word or, for titles and blocks, lightly reworded.
+  3. A match is another file, either new or left by a lesson that is not at home, that holds all of the lesson's own pieces still in the course, or all of its shared pieces if none of its own are left.
+  4. A lesson keeps its file name when its file has not changed, when it has no match, or when it is at home and every match is a new file.
+  5. It moves to its match when its old file holds none of its own pieces, no other file holds any, and no other lesson would move there.
+  6. Otherwise Praxity refuses and names both files, unless the old file is gone; then the older rename rules decide.
+
+  Verification: `packages/content-identity/__tests__/renamed-lessons.test.ts` and `apps/cli/src/main/__tests__/identity-renamed-lessons.test.ts`.
+- `resolve.AT_HOME_SHARE`: The share of a lesson's own pieces that proves it is still in its file. It counts pieces. `MIN_REWORDED_LEXICAL` is also `.50` but compares the words of two texts, so the two can change separately.
 - `resolve.vacatedLesson`: Renumbering puts another lesson's pages at a saved path. Pages may leave when nothing saved there remains, exactly or at the reuse threshold.
 - `resolve.pendingDescriptors`: Pending descendants invalidate their export owner, even if that owner's parse was valid.
 - `resolve.savedOrders`: Keep one complete saved order through a copy-count change, rather than mixing absent donors' old ordinals with their unchanged siblings' shifted positions.
 - `resolve`: Retain records absent from current source. Invalid parses cannot prove deletion.
 - `resolve`: Without operation evidence, an absent lesson remains reviewable rather than disappearing.
 - `resolve`: Retained descendants of a moved parent belong to its new lesson, at every depth. The pass repeats until nothing moves, because records are visited in ID order and a part can come before its own parent.
+
+### `apps/cli/src/main/identity-store.ts`, deleted lessons
+
+- `resolveCourseIdentity.headLessons`: The store keeps a deleted lesson's record so that its IDs are never used again, and every record needs a file name of its own. When another lesson takes the deleted lesson's file name, the old record's name becomes `retired/<lesson ID>.prax`. No such file exists. The format does not change.
 
 ### `packages/content-identity/src/types.ts`
 

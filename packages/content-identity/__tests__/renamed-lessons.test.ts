@@ -147,6 +147,7 @@ describe("a file is not taken for a lesson it only resembles", () => {
 			"03.prax": fire,
 		});
 		expect(lost(before, after)).not.toEqual([]);
+		expect(after.contested).toEqual([]);
 	});
 	it("a new lesson that repeats one paragraph of a deleted one is refused", () => {
 		const after = apply({
@@ -159,5 +160,184 @@ describe("a file is not taken for a lesson it only resembles", () => {
 		});
 		expect(lost(before, after).length).toBeGreaterThan(1);
 		expect(after.exportable).toBe(false);
+	});
+});
+
+describe("the rule for lessons whose text and file name disagree", () => {
+	const page = (title: string, ...body: string[]) => `# ${title}\n\n${body.join("\n\n")}\n`;
+	const numbered = (...lessons: string[]): Sources =>
+		Object.fromEntries(lessons.map((text, index) => [`0${index + 1}.prax`, text]));
+	const own = [
+		"Bend your knees before you lift.",
+		"Ask a colleague to carry the other end.",
+		"Clear the route of cables and boxes.",
+		"Set the load down slowly and evenly.",
+	];
+	const other = [
+		"Ladders stand on level ground.",
+		"Three points of contact, always.",
+		"Tools travel up in a belt.",
+		"Nobody works above an open door.",
+	];
+	const team = page("Check", "Collect your badge at reception.");
+	const lift = page("Check", ...own);
+	const exits = page("Check", "Leave by the nearest marked exit.");
+	const start = numbered(team, lift, exits);
+	const settle = (before: Sources, after: Sources) => {
+		const { before: prior, apply } = session(before);
+		const result = apply(after);
+		return { prior, result, refused: lost(prior, result).length > 0 };
+	};
+	const expectRefused = (before: Sources, after: Sources, from: string, to: string) => {
+		const { prior, result, refused } = settle(before, after);
+		expect(refused).toBe(true);
+		expect(result.contested).toContainEqual({
+			id: idsOf(prior, from)[0],
+			found: { file: to, path: [] },
+			rival: { file: from, path: [] },
+		});
+	};
+	const outcome = (kept: number) => {
+		const edited = page("Check", ...own.slice(0, kept), ...other.slice(kept));
+		const { prior, result } = settle(start, { ...start, "02.prax": edited, "04.prax": lift });
+		const lesson = idsOf(prior, "02.prax")[0];
+		return {
+			atHome: idsOf(result, "02.prax")[0] === lesson,
+			disputed: result.contested.some(({ id }) => id === lesson),
+		};
+	};
+	it("half of a lesson's own pieces do not keep it at its file name", () => {
+		expect(outcome(2)).toEqual({ atHome: false, disputed: true });
+	});
+	it("more than half keep it there when the other file is new", () => {
+		expect(outcome(3)).toEqual({ atHome: true, disputed: false });
+	});
+	it("a new title over the same text does not count as the old title", () => {
+		const saved = page("Lifting", own[0], own[1], "Now practise.");
+		const edited = page("Moving house", own[0], own[1], "Ask Sam.");
+		expectRefused(
+			numbered(team, saved, exits),
+			{ ...numbered(team, edited, exits), "04.prax": saved },
+			"02.prax",
+			"04.prax",
+		);
+	});
+	it("a new lesson with one lightly reworded piece of the lesson it displaces is refused", () => {
+		const added = page("Check", own[0].replace("before", "when"), ...other);
+		expectRefused(start, numbered(team, added, lift, exits), "02.prax", "03.prax");
+	});
+	it("more than half does not keep it there when the other file is a renumbered lesson's", () => {
+		expectRefused(
+			start,
+			numbered(team, page("Check", ...own.slice(0, 3)), lift, exits),
+			"02.prax",
+			"03.prax",
+		);
+	});
+	it("an unchanged file keeps its lesson beside a copy, with the rest renumbered", () => {
+		follows(start, numbered(team, lift, lift, exits), {
+			"01.prax": "01.prax",
+			"02.prax": "02.prax",
+			"03.prax": "04.prax",
+		});
+	});
+	it("a lesson split over its file and a new one keeps its file name", () => {
+		const first = page("Before you lift", own[0]);
+		const rest = page("While you lift", ...own.slice(1));
+		const { prior, result } = settle(numbered(team, first + rest), numbered(team, first, rest));
+		expect(lost(prior, result)).toEqual([]);
+		expect(idsOf(result, "02.prax")[0]).toBe(idsOf(prior, "02.prax")[0]);
+	});
+	it("a lesson whose only own text is copied into another lesson keeps its file name", () => {
+		const { prior, result, refused } = settle(
+			start,
+			numbered(team + more, lift, `${exits}\nCollect your badge at reception.\n`),
+		);
+		expect(refused).toBe(false);
+		for (const file of Object.keys(start))
+			expect(idsOf(result, file)).toEqual(expect.arrayContaining(idsOf(prior, file)));
+	});
+	it("two lessons that differ in a few words can swap", () => {
+		const region = (name: string) =>
+			page(
+				"Returns",
+				`Customers in ${name} can return an unopened item within thirty days of buying it.`,
+			);
+		follows(
+			numbered(region("Ontario"), region("Quebec")),
+			numbered(region("Quebec"), region("Ontario")),
+			{
+				"01.prax": "02.prax",
+				"02.prax": "01.prax",
+			},
+		);
+	});
+	it("two lessons that differ only in their front matter can swap", () => {
+		const module = (title: string) => `---\ntitle: ${title}\n---\n${team}`;
+		follows(numbered(module("One"), module("Two")), numbered(module("Two"), module("One")), {
+			"01.prax": "02.prax",
+			"02.prax": "01.prax",
+		});
+	});
+	it("a renumbered and edited lesson beside an untouched copy of it is refused", () => {
+		const { refused } = settle(
+			start,
+			numbered(lift, team, page("Check", ...own.slice(0, 3), other[3]), exits),
+		);
+		expect(refused).toBe(true);
+	});
+	it("a lesson with no text of its own is refused when another file could be it", () => {
+		const both = `${team}\n${exits}`;
+		expectRefused(
+			numbered(both, team, exits),
+			numbered(both, page("Check", other[0]), team, exits + more),
+			"02.prax",
+			"03.prax",
+		);
+	});
+	it("a lesson with none of its own pieces left is refused when another file could be it", () => {
+		expectRefused(
+			start,
+			numbered(page("Check", other[0]), team.replace("badge", "visitor badge"), lift, exits),
+			"01.prax",
+			"02.prax",
+		);
+	});
+	it("a title that only one lesson had does not make another lesson its match", () => {
+		const titled = `# Lifting\n\n${lift}`;
+		follows(numbered(team, titled, exits), numbered(team, exits + more, titled + more), {
+			"02.prax": "03.prax",
+			"03.prax": "02.prax",
+		});
+	});
+	it("a lesson is recognized by its page titles alone", () => {
+		const text = "Read this first.";
+		const lesson = (title: string) => page(title, text);
+		follows(
+			numbered(lesson("Ladders"), lesson("Lifting")),
+			numbered(lesson("Lifting") + more, lesson("Ladders")),
+			{ "01.prax": "02.prax", "02.prax": "01.prax" },
+		);
+	});
+	it("having no front matter is not a piece", () => {
+		const titled = (title: string, text: string) => `---\ntitle: ${title}\n---\n${text}`;
+		follows(
+			numbered(titled("Team", team), lift, titled("Exits", exits)),
+			numbered(titled("Team", team), page("Check", other[0]), lift, titled("Exits", exits)),
+			{ "01.prax": "01.prax", "02.prax": "03.prax", "03.prax": "04.prax" },
+		);
+	});
+	it("two lessons merged into one new file, with new lessons in their places, are refused", () => {
+		const after = numbered(page("A", other[0]), page("B", other[1]), exits, `${team}\n${lift}`);
+		expectRefused(start, after, "01.prax", "04.prax");
+		expectRefused(start, after, "02.prax", "04.prax");
+	});
+	it("a file with a source error keeps its lesson", () => {
+		const { prior, result } = settle(start, {
+			...start,
+			"02.prax": "::: choice Half written\n",
+			"04.prax": lift,
+		});
+		expect(idsOf(result, "04.prax")).not.toContain(idsOf(prior, "02.prax")[0]);
 	});
 });
