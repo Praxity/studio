@@ -94,6 +94,7 @@ Identity resolution must preserve history when identical source, moved content a
 - `resolve`: Copy evidence authorizes the donor's ordered subtree. No external ordinal matching.
 - `resolve.resumesCut`: A mapped fresh subtree never steals an exact identity from its original.
 - `resolve`: Lesson head path is namespace evidence, not a positional content identity.
+- `resolve.currentByPath`: A deleted lesson's record does not occupy its file name. A copy saved under that name is still a copy, and another lesson may take the name.
 - `resolve.add`: Keeping the old path proves a whole-file copy, even when the original was edited concurrently. Its descendants cannot compete for the original IDs.
 - `resolve.renameDonors`: Whole-source evidence distinguishes simultaneous renames with identical metadata. A donor path still in the complete inventory is a copy, never a rename.
 - `resolve`: An unchanged, uniquely identified file proves its entire ordered tree, including repeated siblings. Pending records still require explicit resolution.
@@ -115,6 +116,10 @@ Identity resolution must preserve history when identical source, moved content a
 - `resolve`: Retain records absent from current source. Invalid parses cannot prove deletion.
 - `resolve`: Without operation evidence, an absent lesson remains reviewable rather than disappearing.
 - `resolve`: Retained descendants of a moved parent belong to its new lesson, at every depth. The pass repeats until nothing moves, because records are visited in ID order and a part can come before its own parent.
+
+### `apps/cli/src/main/identity-store.ts`, deleted lessons
+
+- `resolveAdmittedCourseIdentity.headLessons`: The store keeps a deleted lesson's record so that its IDs are never used again, and every record needs a file name of its own. When another lesson takes the deleted lesson's file name, the old record's name becomes `retired/<lesson ID>.prax`. No such file exists, and the format does not change. Verification: `apps/cli/src/main/__tests__/identity-reused-lesson-name.test.ts`.
 
 ### `packages/content-identity/src/types.ts`
 
