@@ -76,6 +76,7 @@ export interface BodyDefinition {
 	heading?: boolean;
 	itemHeading?: boolean;
 	parts?: readonly string[];
+	allowedChildren?: readonly TreeKind[];
 	settings?: Readonly<Record<string, SettingRule>>;
 	settingAliases?: Readonly<Record<string, string>>;
 	itemDefinition?: BodyDefinition;

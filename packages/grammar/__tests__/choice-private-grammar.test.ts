@@ -121,7 +121,9 @@ describe("private single-answer choices", () => {
 		expect(grammar(source).diagnostics).toContainEqual(
 			expect.objectContaining({ code: "private-choice-practice-only", line: 8, column: 1 }),
 		);
-		expect(grammar(source.replace("{private}", "{private=false}")).diagnostics).toEqual([]);
+		expect(
+			grammar(source.replace("{private}", "{private=false}")).diagnostics.map((d) => d.code),
+		).toEqual(["disallowed-child"]);
 		expect(
 			grammar(source.replace("{private}", "{private scored}")).diagnostics.filter(
 				(d) => d.code === "private-choice-practice-only",

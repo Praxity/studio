@@ -179,9 +179,7 @@ const lessons: Record<Code, Refused | Accepted | Unreachable> = {
 			`::: self-check Task {name=compare}\nmodel: Paris.\n${criterion}\n:::\n::: rule\nif: @compare.isCorrect is true\nthen: show @more\n:::\n::: note Title {name=more}\nText\n:::`,
 		),
 	},
-	"part-colon-spacing": {
-		unreachable: "always comes with the missing-part error for the part it misspells",
-	},
+	"part-colon-spacing": at(7, "::: stats\ncaption : Results\n| 3 | Sites |\n:::"),
 	"highlight-native-pdf-unsupported": {
 		unreachable: "depends on the PDF format, which inspect isn't told",
 	},
