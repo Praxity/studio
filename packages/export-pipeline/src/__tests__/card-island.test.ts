@@ -550,8 +550,24 @@ describe("card island", () => {
 			]);
 		});
 
-		it("doesn't hold Next when no card turns", () => {
+		it("doesn't hold Next when no card turns, even before its script loads", () => {
 			show([item("one", false), item("two", false)]);
+			expect(heldBy()).toBeUndefined();
+			cleanup();
+			document.querySelector("[data-card-root]")?.removeAttribute("data-completed");
+			expect(heldBy()).toBeUndefined();
+		});
+
+		it("doesn't finish a required block around it when no card turns", () => {
+			show([item("one", false)]);
+			const around = document.querySelector<HTMLElement>("[data-required]");
+			assert(around);
+			around.dataset.blockType = "accordion";
+			around.insertAdjacentHTML("beforeend", '<div data-block-type="checklist"></div>');
+			expect(heldBy()).toBe("Please complete this activity");
+			const checklist = around.querySelector<HTMLElement>('[data-block-type="checklist"]');
+			assert(checklist);
+			checklist.dataset.completed = "true";
 			expect(heldBy()).toBeUndefined();
 		});
 
