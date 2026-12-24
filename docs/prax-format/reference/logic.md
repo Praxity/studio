@@ -50,4 +50,6 @@ The optional because clause is a JSON double-quoted string. Escape quotes, backs
 
 Conditional visibility uses braces, as in `::: note Hint {visible="attempts >= 3"}`. Put learner text in the body. Use hide for initially hidden content shown by rules.
 
+In a course with a pass mark, make sure every learner can answer the questions it needs. If a learner finishes while a rule hides one they haven't answered, the LMS gets no pass or fail. Export and `praxity inspect` [warn about such a rule](../cli.md#export-settings).
+
 Course validation checks referenced variables, block names and fields. Unknown actions fail visibly. Export and `praxity inspect` still succeed, with a warning, when a rule names a block that isn't published, a jump finds no other page to open, or a condition reads a block on another page. Use the [Continue gate pattern](../examples/patterns/continue-gate.prax) and [scenario feedback pattern](../examples/patterns/scenario-feedback.prax) for complete examples. Guided module decks and static PDF workbooks refuse unsupported dynamic logic.

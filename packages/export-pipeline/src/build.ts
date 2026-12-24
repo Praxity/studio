@@ -50,6 +50,8 @@ import {
 	DEPLOYMENT_HEAD_MARKER,
 	escapeJsonForScript,
 	generateCourseCss,
+	type HiddenPassMarkQuestion,
+	rulesHidingPassMarkQuestions,
 	type UnresolvedNode,
 } from "./html-gen.ts";
 import { generateHtmlPages } from "./html-pages.ts";
@@ -375,6 +377,7 @@ export interface CourseArtifactPage {
 export interface CourseArtifact {
 	readonly manifest: CourseArtifactManifest;
 	readonly missingAssets: readonly MissingAsset[];
+	readonly hiddenPassMarkQuestions: readonly HiddenPassMarkQuestion[];
 	dispose(): Promise<void>;
 }
 
@@ -526,6 +529,7 @@ interface CompiledCourseArtifact {
 	>;
 	content: RuntimeCourseContent;
 	passMarkHasQuestion: boolean;
+	hiddenPassMarkQuestions: readonly HiddenPassMarkQuestion[];
 	missingAssets: readonly MissingAsset[];
 	pageCount: number;
 	options: CompileCourseOptions;
@@ -549,16 +553,27 @@ function artifactMediaType(filePath: string): string {
 function assertRevisionRelativeReferences(filePath: string, content: Buffer): void {
 	if (!filePath.endsWith(".html") && !filePath.endsWith(".css")) return;
 	const text = content.toString("utf8");
-	const rootRelativeReference = text.match(
-		filePath.endsWith(".html")
-			? /\b(?:action|href|poster|src|srcset)\s*=\s*["']\//iu
-			: /\burl\(\s*["']?\//iu,
-	);
+	const rootRelativeReference = filePath.endsWith(".html")
+		? rootRelativeAttribute(text)
+		: text.match(/\burl\(\s*["']?\//iu)?.[0];
 	if (rootRelativeReference) {
 		throw new Error(
-			`Course artifact reference must be revision-relative or an absolute HTTPS URL: ${filePath} (${rootRelativeReference[0]})`,
+			`Course artifact reference must be revision-relative or an absolute HTTPS URL: ${filePath} (${rootRelativeReference})`,
 		);
 	}
+}
+
+const COMMENT_OR_RAW_TEXT =
+	/<!--[\s\S]*?-->|(<(script|style)\b(?:"[^"]*"|'[^']*'|[^"'>])*>)[\s\S]*?<\/\2\s*>/giu;
+const START_TAG = /<[a-z](?:"[^"]*"|'[^']*'|[^"'>])*>/giu;
+const ATTRIBUTE = /([^\s"'<>/=]+)\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+)/gu;
+
+function rootRelativeAttribute(html: string): string | undefined {
+	for (const [tag] of html.replace(COMMENT_OR_RAW_TEXT, "$1").matchAll(START_TAG))
+		for (const [attribute, name, value] of tag.matchAll(ATTRIBUTE))
+			if (/^(?:action|href|poster|src|srcset)$/iu.test(name) && /^["']?\s*\//u.test(value))
+				return attribute;
+	return undefined;
 }
 
 async function createCourseArtifactManifest(
@@ -677,9 +692,18 @@ function passMarkHasQuestion({ normalizedCourse, pages }: CourseContext) {
 	);
 }
 
-export async function assertCoursePublication(course: CourseExportInput | DesktopExportInput) {
-	if (!passMarkHasQuestion(await preparePublicationContext(course)))
-		throw new PassMarkQuestionError();
+function hiddenPassMarkQuestions({ normalizedCourse, pages }: CourseContext) {
+	return normalizedCourse.passingScore === undefined
+		? []
+		: rulesHidingPassMarkQuestions(pages, collectRequiredAssessmentIds(pages, "passingScore"));
+}
+
+export async function assertCoursePublication(
+	course: CourseExportInput | DesktopExportInput,
+): Promise<readonly HiddenPassMarkQuestion[]> {
+	const context = await preparePublicationContext(course);
+	if (!passMarkHasQuestion(context)) throw new PassMarkQuestionError();
+	return hiddenPassMarkQuestions(context);
 }
 
 async function compileCourseArtifact(
@@ -1291,6 +1315,7 @@ async function compileCourseArtifact(
 			content: { pages: runtimeAssets.publishedPages, choiceFacts: runtimeAssets.choiceFacts },
 			missingAssets: context.missingAssets,
 			passMarkHasQuestion: passMarkHasQuestion(context),
+			hiddenPassMarkQuestions: hiddenPassMarkQuestions(context),
 			pageCount,
 			options: { ...options },
 			manifest: await createCourseArtifactManifest(
@@ -1713,6 +1738,7 @@ export async function compileCourse(
 	artifact = Object.freeze({
 		manifest: compiled.manifest,
 		missingAssets: compiled.missingAssets,
+		hiddenPassMarkQuestions: compiled.hiddenPassMarkQuestions,
 		dispose: async () => {
 			const retained = compiledArtifacts.get(artifact);
 			if (!retained) return;
@@ -1834,6 +1860,7 @@ function contentDocumentCount(artifact: CompiledCourseArtifact): number {
 		: artifact.pageCount;
 }
 
+export type { HiddenPassMarkQuestion } from "./html-gen.ts";
 export { type MissingAsset, MissingAssetError } from "./preview/asset-references.ts";
 export type { CompiledPage, Fragment } from "./preview/compile-page.ts";
 export {

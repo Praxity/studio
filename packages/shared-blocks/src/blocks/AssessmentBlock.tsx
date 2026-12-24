@@ -37,7 +37,12 @@ import {
 	prepareAssessmentOptionHtml,
 	questionFeedbackHtml,
 } from "../assessment-content";
-import { assessmentResponseDetail, assessmentSubmissionOutcome } from "../assessment-response";
+import {
+	assessmentAnswerText,
+	assessmentResponseDetail,
+	assessmentSubmissionOutcome,
+	matchingOptions,
+} from "../assessment-response";
 import {
 	admitSavedAssessmentState,
 	assessmentPartKeys,
@@ -521,17 +526,6 @@ function ChoicePreview({
 			</div>
 		</fieldset>
 	);
-}
-
-function matchingOptions(
-	pairs: MatchingResponse["pairs"],
-	distractors: MatchingResponse["distractors"],
-) {
-	const options = pairs.map((pair) => pair.correctMatch).filter(Boolean);
-	const extra = Array.isArray(distractors)
-		? distractors.filter((value): value is string => typeof value === "string")
-		: [];
-	return [...new Set([...options, ...extra])];
 }
 
 function MatchingPreview({
@@ -1668,6 +1662,7 @@ export function PreviewAssessmentBlock({
 	groupedDownloadSubmit = false,
 	reportTitle,
 	choiceResponseLimit,
+	answerTextLimit,
 	compiledChoiceFacts,
 	passGate = false,
 	privateAnswerOnDevice = false,
@@ -1676,6 +1671,7 @@ export function PreviewAssessmentBlock({
 	groupedDownloadSubmit?: boolean;
 	reportTitle?: string;
 	choiceResponseLimit?: number;
+	answerTextLimit?: number;
 	compiledChoiceFacts?: ChoiceAssessmentFacts;
 	passGate?: boolean;
 	privateAnswerOnDevice?: boolean;
@@ -2013,30 +2009,6 @@ export function PreviewAssessmentBlock({
 		);
 	}
 
-	function currentResponseText(): string | null {
-		switch (assessmentType) {
-			case "choice":
-				return choiceReport()?.responseText ?? "";
-			case "textResponse":
-				return textResponseValue;
-			case "hotspot":
-				return [...hotspotSelectedIds].sort().join("[,]");
-			case "matching":
-				return JSON.stringify(matchingSelections);
-			case "sequence":
-				return sequenceOrder.map((item) => item.id).join(",");
-			case "categorize":
-				return JSON.stringify(categorizeAssignments);
-			case "fillBlank":
-				return JSON.stringify(fillBlankValues);
-			case "matrix":
-			case "likert":
-				return JSON.stringify(matrixSelections);
-			default:
-				return null;
-		}
-	}
-
 	const completed = isChecked && (!canAutoScore || isCorrectAnswer || attemptCount >= maxAttempts);
 	const savedAnswer: LearnerStateValue = (() => {
 		switch (assessmentType) {
@@ -2073,6 +2045,13 @@ export function PreviewAssessmentBlock({
 				return null;
 		}
 	})();
+
+	function currentResponseText(): string | null {
+		if (assessmentType === "choice") return choiceReport()?.responseText ?? "";
+		if (assessmentType === "textResponse") return textResponseValue;
+		if (!response || savedAnswer === null) return null;
+		return assessmentAnswerText(response, savedAnswer, s, answerTextLimit);
+	}
 
 	const partCount = isChecked ? assessmentPartKeys(assessmentType, response).size : 0;
 	const serializedBlockState = JSON.stringify({
@@ -2312,13 +2291,6 @@ export function PreviewAssessmentBlock({
 			if (!current()) return;
 		}
 		if (responseText !== null && data.private !== true) {
-			let matchingTargets: number[] | undefined;
-			if (response?.type === "matching") {
-				const options = matchingOptions(response.pairs, response.distractors);
-				matchingTargets = response.pairs.map(
-					({ id }) => options.indexOf(matchingSelections[id] ?? "") + 1,
-				);
-			}
 			reportLearnerBlockResponse(
 				assessmentResponseDetail({
 					blockId,
@@ -2336,7 +2308,6 @@ export function PreviewAssessmentBlock({
 							: unknownAnswer
 								? []
 								: (savedAnswer as string[]),
-					matchingTargets,
 					correct: submittedCorrect,
 					score: submittedScore,
 					unknown: unknownAnswer,
