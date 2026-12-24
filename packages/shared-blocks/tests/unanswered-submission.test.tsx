@@ -11,6 +11,8 @@ import type { AssessmentBlockData, PraxityBlock } from "../src/types";
 import { initAssessmentGroups } from "../src/viewer/assessment-group-runtime";
 
 const requiredMessage = "Answer all required questions before submitting.";
+const missingMessage = (...names: string[]) =>
+	`${requiredMessage} Not answered: ${names.join("; ")}`;
 
 beforeEach(() => {
 	Element.prototype.scrollIntoView = vi.fn();
@@ -85,6 +87,10 @@ const member = (id: string) =>
 	) as HTMLElement;
 const memberIds = (blocks: PraxityBlock[]) =>
 	blocks.filter(({ type }) => type === "assessment").map(({ id }) => id);
+const submitHint = () =>
+	document.querySelector<HTMLElement>(
+		".praxity-assessment-actions [aria-live=polite]",
+	) as HTMLElement;
 const radio = (name: string) => screen.getByRole("radio", { name });
 const submitGroup = async (name: string) => {
 	fireEvent.click(await screen.findByRole("button", { name }));
@@ -123,15 +129,21 @@ describe("a question whose answer was cleared", () => {
 		render(<Page blocks={[block]} />);
 		answer();
 		expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled();
+		const hint = submitHint();
+		expect(hint).toBeEmptyDOMElement();
 		clear();
+		expect(submitHint()).toBe(hint);
 		const submit = screen.getByRole("button", { name: "Submit" });
 		expect(submit).toBeDisabled();
 		expect(submit).toHaveAccessibleDescription("Enter a response before submitting");
+		expect(submitHint()).toHaveTextContent("Enter a response before submitting");
+		expect(submitHint()).not.toHaveClass("praxity-sr-only");
 		fireEvent.click(submit);
 		expect(member(block.id)).not.toHaveAttribute("data-result");
 		expect(values.get(block.id)).toMatchObject({ attemptCount: 0, checked: false });
 		answer();
 		expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled();
+		expect(submitHint()).toBeEmptyDOMElement();
 	});
 
 	it.each([
@@ -237,9 +249,9 @@ describe("a group submitted with an unanswered question", () => {
 		);
 		render(<Page blocks={blocks} />);
 		await submitGroup("Submit selected");
-		expect(screen.getByRole("alert")).toHaveTextContent(requiredMessage);
+		expect(screen.getByRole("alert").textContent).toBe(missingMessage("First"));
 		expect(radio("First right")).toHaveFocus();
-		expect(radio("First right")).toHaveAccessibleDescription(requiredMessage);
+		expect(radio("First right")).toHaveAccessibleDescription(missingMessage("First"));
 		const second = within(screen.getByRole("group", { name: "Choose one" })).getByRole("radio", {
 			name: /Second/,
 		});
@@ -267,7 +279,9 @@ describe("a group submitted with an unanswered question", () => {
 			/>,
 		);
 		await submitGroup("Submit all");
-		expect(screen.getByRole("alert")).toHaveTextContent(requiredMessage);
+		expect(screen.getByRole("alert").textContent).toBe(
+			missingMessage("Question 1: First", "Question 2: Second"),
+		);
 		expect(radio("First right")).toHaveFocus();
 	});
 
@@ -287,9 +301,9 @@ describe("a group submitted with an unanswered question", () => {
 		expect(member(first)).toHaveAttribute("data-result", "correct");
 		expect(member(third)).toHaveAttribute("data-result", "correct");
 		expect(member(second)).not.toHaveAttribute("data-result");
-		expect(screen.getByRole("alert")).toHaveTextContent(requiredMessage);
+		expect(screen.getByRole("alert").textContent).toBe(missingMessage("Question 2: Second"));
 		expect(member(third)).toContainElement(document.activeElement as HTMLElement);
-		expect(radio("Second right")).toHaveAccessibleDescription(requiredMessage);
+		expect(radio("Second right")).toHaveAccessibleDescription(missingMessage("Question 2: Second"));
 		expect(radio("Second right")).toHaveAttribute("aria-invalid", "true");
 		fireEvent.click(radio("Second right"));
 		await submitGroup("Submit all");
@@ -332,7 +346,9 @@ describe("a group submitted with an unanswered question", () => {
 			);
 			expect(await moveToNotesAfterSubmitting(button)).toHaveFocus();
 			expect(screen.getByRole("alert")).toHaveTextContent(requiredMessage);
-			expect(radio("First right")).toHaveAccessibleDescription(requiredMessage);
+			expect(radio("First right")).toHaveAccessibleDescription(
+				screen.getByRole("alert").textContent as string,
+			);
 		},
 	);
 
@@ -375,9 +391,9 @@ describe("a group submitted with an unanswered question", () => {
 		fireEvent.click(radio("Second right"));
 		await submitGroup("Submit all");
 		expect(member(first)).not.toHaveAttribute("data-result");
-		expect(screen.getByRole("alert")).toHaveTextContent(requiredMessage);
+		expect(screen.getByRole("alert").textContent).toBe(missingMessage("Question 1: First"));
 		expect(screen.getByRole("checkbox", { name: "Alpha" })).toHaveAccessibleDescription(
-			requiredMessage,
+			missingMessage("Question 1: First"),
 		);
 	});
 
@@ -400,6 +416,67 @@ describe("a group submitted with an unanswered question", () => {
 			expect(document.querySelector("[aria-invalid]")).toBeNull();
 		},
 	);
+
+	it("names an optional question whose answer was cleared", async () => {
+		installState();
+		const blocks = group(
+			"mode=all",
+			`::: choice First
+[x] Alpha
+[ ] Beta
+:::
+`,
+			choice("Second"),
+		);
+		render(<Page blocks={blocks} />);
+		fireEvent.click(screen.getByRole("checkbox", { name: "Alpha" }));
+		fireEvent.click(screen.getByRole("checkbox", { name: "Alpha" }));
+		fireEvent.click(radio("Second right"));
+		await submitGroup("Check all");
+		expect(document.querySelector("[data-assessment-group-status]")?.textContent).toBe(
+			"Responses saved · Not answered: Question 1: First",
+		);
+	});
+
+	it("names the missing questions in French", async () => {
+		document.documentElement.lang = "fr";
+		installState();
+		render(
+			<Page
+				blocks={group(
+					"mode=all requireAll",
+					choice("First", "scored dontKnow=false"),
+					choice("Second", "scored dontKnow=false"),
+				)}
+				locale="fr"
+			/>,
+		);
+		await submitGroup("Tout soumettre");
+		expect(screen.getByRole("alert").textContent).toBe(
+			"Répondez à toutes les questions obligatoires avant de soumettre. Sans réponse\u202f: Question 1\u00a0: First; Question 2\u00a0: Second",
+		);
+	});
+
+	it("does not call a partly answered required question unanswered", async () => {
+		installState();
+		render(
+			<Page
+				blocks={group(
+					"mode=all requireAll",
+					choice("First", "scored dontKnow=false"),
+					`::: match Second {scored}
+- One -> Uno
+- Two -> Dos
+:::
+`,
+				)}
+			/>,
+		);
+		fireEvent.click(screen.getAllByRole("combobox")[0]);
+		fireEvent.click(await screen.findByRole("option", { name: "Uno" }));
+		await submitGroup("Submit all");
+		expect(screen.getByRole("alert").textContent).toBe(missingMessage("Question 1: First"));
+	});
 
 	it("names every missing optional question", async () => {
 		installState();

@@ -141,7 +141,7 @@ it("saves one journal answer and restores it before the required plan is answere
 		"Answer all required questions before submitting.",
 	);
 	expect(screen.getByRole("textbox", { name: /plan/i })).toHaveAccessibleDescription(
-		"Answer all required questions before submitting.",
+		"Answer all required questions before submitting. Not answered: Question 2: plan",
 	);
 	first.unmount();
 	render(<JournalHarness />);

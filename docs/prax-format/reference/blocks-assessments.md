@@ -325,10 +325,12 @@ The subject is an optional group title. Nest assessment blocks, each with its ow
 
 The pass mark counts whether or not the questions are scored. If any question has `scored=true`, Studio compares the pass mark with the group's score. Otherwise it compares it with the share of right answers, rounded to the nearest whole percentage. "I don't know" counts as not right. Studio leaves out optional questions the learner didn't answer and written answers it can't check. Without a pass mark, the group passes when every checked answer is right. A group submitted before unscored groups used their pass mark keeps its earlier result until the learner submits it again.
 
+A question has no answer when the learner has selected, matched, sorted or rated nothing, has typed nothing but spaces, or has cleared what they entered. An `order` question has no answer until the learner moves a step. Submitting a question with no answer uses no attempt, records no result and reports nothing. A partly answered question can be submitted.
+
 When a learner submits a group with a question unanswered:
 
-- With `requireAll`, Studio marks nothing. It asks for the missing answers and moves focus to the first one.
-- Without it, Studio marks the answered questions. If a required question has no answer, it asks for it and outlines it. Focus stays on the feedback for the answered questions, or moves to the missing question when none was marked. If every question is optional, it lists the ones the learner hasn't started, by number and question text, and leaves focus alone.
+- With `requireAll`, Studio marks nothing. It asks for the missing answers, names the questions with no answer and moves focus to the first missing one. This includes optional questions and partly answered ones.
+- Without it, Studio marks the answered questions. If a required question has no answer, it asks for it by name and outlines it. Focus stays on the feedback for the answered questions, or moves to the missing question when none was marked. If every question is optional, it lists the ones with no answer, by number and question text, and leaves focus alone.
 - In a `oneOf` group, Studio asks for an answer to the chosen question. The learner can still choose another.
 
 Studio doesn't ask for an answer to a question that `visible` has hidden, but the group's results still wait for it if the group needs its answer. A question that uses up its attempts counts as submitted.

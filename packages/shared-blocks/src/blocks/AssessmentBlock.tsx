@@ -2852,7 +2852,7 @@ export function PreviewAssessmentBlock({
 				: {})}
 			data-selected-option={selectedOption}
 			data-assessment-answered={responseIsAnswered ? "true" : "false"}
-			data-assessment-started={hasInteracted ? "true" : undefined}
+			data-assessment-started={hasInteracted && !answerIsEmpty ? "true" : undefined}
 		>
 			<Stack gap="md" data-assessment-display={assessmentDisplay}>
 				{assessmentDisplay === "scenario" && descriptionMarkup}
@@ -3041,11 +3041,15 @@ export function PreviewAssessmentBlock({
 								>
 									{buttonLabel}
 								</Button>
-								{isSubmitDisabled && (
-									<span id={`${blockId}-submit-hint`} className="praxity-sr-only">
-										{s.assessmentEnterResponse}
-									</span>
-								)}
+								<Text
+									id={`${blockId}-submit-hint`}
+									size="sm"
+									aria-live="polite"
+									c="dimmed"
+									className={isSubmitDisabled ? undefined : "praxity-sr-only"}
+								>
+									{isSubmitDisabled && s.assessmentEnterResponse}
+								</Text>
 							</>
 						)}
 				</div>
