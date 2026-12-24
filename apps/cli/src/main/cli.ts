@@ -407,6 +407,7 @@ async function errorExecution(
 				"unsupported-runtime",
 				"choice-invalid-attempts",
 				"require-not-completable",
+				"unknown-block-field",
 			].includes(error.code) ||
 			error.code.startsWith("highlight-");
 		return jsonExecution(
