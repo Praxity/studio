@@ -61,8 +61,19 @@ describe("question and option feedback placement", () => {
 		]);
 		expect(lesson.blocks.find((b) => b.type === "assessment")?.data).toMatchObject({
 			_genericFeedback: "fallback",
-			feedback: { fallback: [{ id: "id-3:fallback", data: { content: "<p>Generic</p>" } }] },
+			feedback: { fallback: [{ id: "id-4:fallback", data: { content: "<p>Generic</p>" } }] },
 		});
+	});
+	it.each([
+		["(x) Yes\nfeedback: Option right\n( ) No\n", "incorrect"],
+		["( ) Tea\nfeedback: Own\n( ) Water\n", "correct"],
+	])("leaves out whole-question feedback that no answer can show (%j)", (options, result) => {
+		const lesson = readLesson(
+			`# Page\n::: choice Q\nfeedback: Generic\n${result}: Written\n${options}:::\n`,
+		);
+		const data = lesson.blocks.find((b) => b.type === "assessment")?.data;
+		expect(JSON.stringify(data)).toContain("Written");
+		expect(JSON.stringify(data)).not.toContain("Generic");
 	});
 	it("stores whole-question feedback once when one result already holds it", () => {
 		const lesson = readLesson(

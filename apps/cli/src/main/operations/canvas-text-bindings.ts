@@ -61,24 +61,17 @@ export function canvasTextBindings(current: ResolvedCourseIdentity) {
 							.get(block.id)
 							?.node.children.find((node) => node.kind === "part" && node.name === "feedback")
 					: undefined;
-			if (genericOwner) {
-				const copies = data._feedbackOptionIds;
+			if (genericOwner)
 				feedback.set(genericOwner, {
 					role: "option-feedback",
 					presentation: {
 						html: sanitizeHtml(blocksToText(data.feedback.fallback)),
 						place: {
 							block: block.id,
-							result:
-								copies?.correct && copies.incorrect
-									? "any"
-									: copies?.correct
-										? "correct"
-										: "incorrect",
+							result: choice?.options.some((option) => option.isCorrect) ? "incorrect" : "any",
 						},
 					},
 				});
-			}
 			for (const option of choice?.options ?? []) {
 				const owner = lesson.nodes
 					.get(option.id)

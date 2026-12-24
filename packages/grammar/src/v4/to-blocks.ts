@@ -404,24 +404,31 @@ export function toBlocks(
 			correct: resultFeedback("correct"),
 			incorrect: resultFeedback("incorrect"),
 		};
-		const unauthored = (["correct", "incorrect"] as const).filter(
-			(name) => results[name] && !partText(node, name),
-		);
-		const copy = unauthored.find((name) => optionFor(name === "correct"));
+		const copied = (name: "correct" | "incorrect") => {
+			const option = optionFor(name === "correct");
+			return option && results[name] && !partText(node, name) ? option : undefined;
+		};
+		const correctCopy = copied("correct");
+		const incorrectCopy = copied("incorrect");
 		const generic = assessmentFeedbackText({ feedback: partText(node, "feedback") }).correct;
 		const genericPart = part(node, "feedback");
+		const genericHidden =
+			!incorrectCopy ||
+			(partText(node, "correct") && !choiceOptions.some((option) => option.correct === true));
 		const genericSlot =
-			copy && generic
-				? (unauthored.find((name) => !optionFor(name === "correct")) ?? "fallback")
-				: undefined;
+			!generic || genericHidden
+				? undefined
+				: results.correct && !partText(node, "correct") && !correctCopy
+					? "correct"
+					: "fallback";
 		if (genericSlot === "fallback" && genericPart) optionFeedback.push(genericPart);
 		const feedback = {
 			...results,
-			...(copy && generic && genericSlot === "fallback"
+			...(generic && genericSlot === "fallback"
 				? {
 						fallback: [
 							{
-								id: `${results[copy]?.[0].id}:fallback`,
+								id: `${results.incorrect?.[0].id}:fallback`,
 								type: "text" as const,
 								data: { content: paragraphs(generic) },
 							},
@@ -434,12 +441,8 @@ export function toBlocks(
 			...(correctOption || incorrectOption
 				? {
 						_feedbackOptionIds: {
-							...(!partText(node, "correct") && correctOption
-								? { correct: id(correctOption) }
-								: {}),
-							...(!partText(node, "incorrect") && incorrectOption
-								? { incorrect: id(incorrectOption) }
-								: {}),
+							...(correctCopy ? { correct: id(correctCopy) } : {}),
+							...(incorrectCopy ? { incorrect: id(incorrectCopy) } : {}),
 						},
 					}
 				: {}),
@@ -447,7 +450,9 @@ export function toBlocks(
 			...(type !== "hotspot" ? { stemLevel: node.headingLevel } : {}),
 			...(proseChildren(node).length ? { description: proseChildren(node) } : {}),
 			feedback,
-			...(feedback.correct || feedback.incorrect ? { feedbackEnabled: true } : {}),
+			...(feedback.correct || feedback.incorrect || correctOption || incorrectOption
+				? { feedbackEnabled: true }
+				: {}),
 			...(partText(node, "feedback") === "never" && !feedback.correct && !feedback.incorrect
 				? { feedbackEnabled: false }
 				: {}),

@@ -1052,7 +1052,7 @@ it.each([
 		expected: [
 			["Mine.", "<p>Mine.</p>", undefined],
 			["Own.", "<p>Own.</p>", undefined],
-			["Shared.", "<p>Shared.</p>", "any"],
+			["Shared.", "<p>Shared.</p>", "incorrect"],
 		],
 	},
 	{
