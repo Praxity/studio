@@ -1,5 +1,6 @@
 import { loadNoticeStrings } from "@praxity/shared-blocks/i18n/load-notice-strings";
 import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
+import { NOTICE, PAGE_NAV_SKIP } from "./components/page-end-notice";
 import { PAGE_SCRIPT, SCRIPT_WAIT_MS } from "./page-scripts";
 import { showTabsText } from "./tabs-text";
 
@@ -7,7 +8,7 @@ const ANSWERS = ["assessment", "assessmentGroup", "rating", "checklist", "signat
 	.map((name) => `[data-island="${name}"]`)
 	.join();
 const SELF_CHECKS = "[data-self-check],[data-write-distractors]";
-const NOTICE = "[data-load-notice]";
+const WAITS_FOR_SELF_CHECK = "data-self-check-dependencies";
 const UNOPENED_TABS =
 	'[data-island="tabs"]:not([data-hydrated]) > .praxity-tabs-static > .praxity-tabs-list';
 const PAGE_SCRIPTS = ["loader", "host", "logic", "lifetime"];
@@ -35,6 +36,14 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 		}
 		if (missing.has("lifetime"))
 			for (const activity of doc.querySelectorAll(SELF_CHECKS)) roots.add(block(activity));
+		const pageEnd = doc.querySelector(PAGE_NAV_SKIP);
+		if (
+			pageEnd &&
+			["selfCheck", "loader", "host", "lifetime"].some((script) => missing.has(script)) &&
+			doc.documentElement.hasAttribute(WAITS_FOR_SELF_CHECK) &&
+			!doc.querySelector("[data-self-check]")
+		)
+			roots.add(pageEnd);
 		return roots;
 	};
 	const unopenedTabs = () => {
@@ -158,7 +167,7 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 		if (
 			hasScript("self-check-lifetime") &&
 			!view.__praxitySelfCheckDocument &&
-			doc.querySelector(SELF_CHECKS)
+			(doc.querySelector(SELF_CHECKS) || doc.documentElement.hasAttribute(WAITS_FOR_SELF_CHECK))
 		)
 			missing.add("lifetime");
 		if (hasScript("island-loader"))

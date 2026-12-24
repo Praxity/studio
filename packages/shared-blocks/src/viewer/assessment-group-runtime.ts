@@ -1026,13 +1026,34 @@ function initAssessmentGroupLifetime(
 				clearMemberValidation?.();
 				clearMemberValidation = undefined;
 			};
+			const nameUnanswered = (missing: GroupMember[]) => {
+				const names = missing
+					.filter((member) => memberResult(member, labels)?.result === "unanswered")
+					.map((member) =>
+						getQuestionLabel(
+							member.el,
+							members.indexOf(member),
+							labels.assessmentGroupQuestionFallback,
+							group.mode === "all" ? labels.assessmentGroupQuestionReview : undefined,
+						),
+					);
+				return names.length > 0
+					? labelWithSeparator(
+							labels.assessmentGroupNotAnswered,
+							root.ownerDocument.documentElement.lang,
+						) + names.join("; ")
+					: "";
+			};
 			const showMissing = (missing: GroupMember[], moveFocus = true) => {
 				clearMissing();
 				const error = root.ownerDocument.createElement("p");
-				error.id = requiredMessageId;
 				error.className = "praxity-ag-required-error";
 				error.setAttribute("role", "alert");
-				error.textContent = labels.assessmentGroupRequiredError;
+				const instruction = root.ownerDocument.createElement("span");
+				instruction.id = requiredMessageId;
+				instruction.textContent = labels.assessmentGroupRequiredError;
+				const names = nameUnanswered(missing);
+				error.append(instruction, names && ` ${names}`);
 				submitContainer.prepend(error);
 				for (const { el } of missing) el.classList.add("praxity-required-ring");
 				clearMemberValidation = markRequiredMember(missing[0].el, requiredMessageId, moveFocus);
@@ -1268,30 +1289,13 @@ function initAssessmentGroupLifetime(
 							const missing = members.filter(
 								(member) => requiredIds.has(member.id) && needsAnswer(member),
 							);
-							const notAnswered = missing.filter(
-								(member) => memberResult(member, labels)?.result === "unanswered",
-							);
+							const notAnswered = nameUnanswered(missing);
 							if (
-								notAnswered.length > 0 &&
+								notAnswered &&
 								scoreRequiredIds.size === 0 &&
 								(messages.length === 0 || assessmentGroupHasProgress(memberBlocks))
 							)
-								messages.push(
-									labelWithSeparator(
-										labels.assessmentGroupNotAnswered,
-										root.ownerDocument.documentElement.lang,
-									) +
-										notAnswered
-											.map((member) =>
-												getQuestionLabel(
-													member.el,
-													members.indexOf(member),
-													labels.assessmentGroupQuestionFallback,
-													labels.assessmentGroupQuestionReview,
-												),
-											)
-											.join("; "),
-								);
+								messages.push(notAnswered);
 							else if (
 								missing.length > 0 &&
 								scoreRequiredIds.size === 0 &&

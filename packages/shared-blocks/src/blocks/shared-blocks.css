@@ -3923,6 +3923,14 @@ html.praxity-assessment-group-ready [data-group-oneof-unselected] {
 	gap: var(--space-3);
 }
 
+.praxity-assessment-actions:has(> [aria-live]) {
+	flex-wrap: wrap;
+}
+
+.praxity-assessment-actions > [aria-live] {
+	align-self: center;
+}
+
 .praxity-assessment-actions:empty {
 	display: none;
 }

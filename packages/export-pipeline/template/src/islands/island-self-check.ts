@@ -158,6 +158,10 @@ function mount(root: HTMLElement, runtime: SelfCheckRuntime): () => void {
 			!pass.current()
 		)
 			return;
+		if (answer.value !== (runtime.session.draftAnswer(blockId) ?? "")) {
+			void runtime.session.dispatch({ type: "edit", blockId, answer: answer.value });
+			pass = ticket();
+		}
 		if (!state?.admitted || !runtime.results.has(blockId)) {
 			const pending = runtime.session.dispatch({ type: "retry", blockId });
 			const admitted = await pending;

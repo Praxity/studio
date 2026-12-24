@@ -1,9 +1,15 @@
 // @vitest-environment jsdom
 
+import { readLesson } from "@praxity/grammar";
 import { getStrings } from "@praxity/shared-blocks/i18n/strings";
 import type { PraxityBlock } from "@praxity/shared-blocks/types";
-import { checkRequiredBlocks } from "@praxity/shared-blocks/viewer/required-blocks";
+import {
+	checkRequiredBlocks,
+	clearRequiredValidation,
+	showRequiredValidation,
+} from "@praxity/shared-blocks/viewer/required-blocks";
 import { afterEach, expect, it, vi } from "vitest";
+import { initCardEnhancements } from "../../template/src/islands/island-card";
 import { initNarrationIsland } from "../../template/src/islands/island-narration";
 import { renderBlockHtml } from "../render-block-html";
 
@@ -120,6 +126,176 @@ it("retains one authored label anchor before and after enhancement", async () =>
 	expect(document.getElementById("authored-label")?.closest("button")?.id).toBe(
 		"accordion-summary-one",
 	);
+});
+
+it("opens the closed sections around a required activity before saying what is missing", async () => {
+	Element.prototype.scrollIntoView = vi.fn();
+	const block = accordion(false);
+	const [, second] = (block.data as { items: { children: PraxityBlock[] }[] }).items;
+	(second.children[0].data as { items: { children: unknown[] }[] }).items[0].children = [
+		{
+			id: "tasks",
+			type: "checklist",
+			data: { required: true, items: [{ id: "a", text: "Task" }] },
+		},
+	];
+	document.body.innerHTML = renderBlockHtml(block, { enabledIslands: new Set(["accordion"]) });
+	const activity = document.querySelector<HTMLElement>('[data-block-id="tasks"]');
+	if (!activity) throw new Error("Missing activity");
+	activity.dataset.required = "true";
+	activity.append(document.createElement("button"));
+	await import("../../template/src/islands/island-accordion");
+	expect(activity.closest('[aria-hidden="true"]')).not.toBeNull();
+	expect(showRequiredValidation()).toBe(true);
+	for (const id of ["accordion-summary-two", "nested-summary-child"])
+		expect(document.getElementById(id)?.getAttribute("aria-expanded")).toBe("true");
+	const message = document.querySelector(".praxity-required-message");
+	expect(message).not.toBeNull();
+	expect(message?.closest('[aria-hidden="true"]')).toBeNull();
+	expect(activity.contains(document.activeElement)).toBe(true);
+	clearRequiredValidation();
+});
+
+function showBlock(block: unknown, selector = '[data-block-id="tasks"]'): HTMLElement {
+	Element.prototype.scrollIntoView = vi.fn();
+	document.body.innerHTML = renderBlockHtml(block as PraxityBlock, {
+		enabledIslands: new Set(["accordion", "card", "tabs"]),
+	});
+	const activity = document.querySelector<HTMLElement>(selector);
+	if (!activity) throw new Error("Missing activity");
+	activity.dataset.required = "true";
+	activity.append(document.createElement("button"));
+	return activity;
+}
+const text = (id: string) => ({ id, type: "text", data: { content: id } });
+const required = {
+	id: "tasks",
+	type: "checklist",
+	data: { required: true, items: [{ id: "a", text: "Task" }] },
+};
+const hiddenAround = (node: Element | null) => node?.closest('[aria-hidden="true"]');
+
+it.each(["single", "grid"])("Next leaves a turned %s card open", (layout) => {
+	const activity = showBlock({
+		id: "cards",
+		type: "card",
+		data: {
+			layout,
+			items: [{ id: "only", front: [text("Front")], back: [required] }],
+		},
+	});
+	cleanupAudio = initCardEnhancements();
+	const turn = document.querySelector<HTMLElement>("[data-card-flip]");
+	turn?.click();
+	expect(showRequiredValidation()).toBe(true);
+	expect(turn?.getAttribute("aria-expanded")).toBe("true");
+	expect(hiddenAround(document.querySelector(".praxity-required-message"))).toBeNull();
+	expect(activity.contains(document.activeElement)).toBe(true);
+	clearRequiredValidation();
+});
+
+it("Next leaves every section open after Show all", async () => {
+	showBlock({
+		id: "accordion",
+		type: "accordion",
+		data: {
+			items: ["one", "two", "three"].map((id) => ({
+				id,
+				label: id,
+				children: [id === "two" ? required : text(id)],
+			})),
+		},
+	});
+	await import("../../template/src/islands/island-accordion");
+	document.querySelector<HTMLElement>("[data-accordion-show-all]")?.click();
+	expect(showRequiredValidation()).toBe(true);
+	for (const id of ["one", "two", "three"])
+		expect(document.getElementById(`accordion-summary-${id}`)?.getAttribute("aria-expanded")).toBe(
+			"true",
+		);
+	clearRequiredValidation();
+});
+
+it.each([
+	["opens for a required card set", true],
+	["stays closed for a required activity on a card", false],
+])("a closed section %s", async (_name, setIsRequired) => {
+	const activity = showBlock(
+		{
+			id: "accordion",
+			type: "accordion",
+			data: {
+				items: [
+					{
+						id: "one",
+						label: "One",
+						children: [
+							{
+								id: "cards",
+								type: "card",
+								data: { items: [{ id: "only", front: [required], back: [text("Back")] }] },
+							},
+						],
+					},
+				],
+			},
+		},
+		setIsRequired ? '[data-block-id="cards"][data-block-type]' : undefined,
+	);
+	expect(activity.dataset.blockType).toBe(setIsRequired ? "card" : "checklist");
+	cleanupAudio = initCardEnhancements();
+	await import("../../template/src/islands/island-accordion");
+	expect(showRequiredValidation()).toBe(true);
+	expect(document.getElementById("accordion-summary-one")?.getAttribute("aria-expanded")).toBe(
+		String(setIsRequired),
+	);
+	expect(document.querySelector("[data-card-flip]")?.getAttribute("aria-expanded")).toBe("false");
+	clearRequiredValidation();
+});
+
+const containers: Record<string, (child: string) => string> = {
+	accordion: (child) => `::: accordion\n:: One\nText.\n:: Two\n${child}\n:::`,
+	"narrow tabs": (child) => `::: tabs\n:: One\nText.\n:: Two\n${child}\n:::`,
+};
+const names = Object.keys(containers);
+const inside = (paths: string[][]) => paths.flatMap((path) => names.map((name) => [...path, name]));
+
+it.each(
+	[...inside([[]]), ...inside(inside([[]]))].map((path) => [path.join(" > "), path] as const),
+)("opens %s around a required activity", async (_name, path) => {
+	vi.stubGlobal(
+		"ResizeObserver",
+		class {
+			observe() {}
+			disconnect() {}
+		},
+	);
+	vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
+	vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(200);
+	Object.defineProperty(document, "fonts", {
+		configurable: true,
+		value: { ready: Promise.resolve() },
+	});
+	try {
+		const read = readLesson(
+			`# Page\n\n${path.reduceRight((child, name) => containers[name](child), "::: checklist {required=true}\n- [ ] Task\n:::")}\n`,
+		);
+		expect(read.errors).toEqual([]);
+		const block = read.blocks.find(({ type }) => ["accordion", "tabs"].includes(type));
+		const activity = showBlock(block, '[data-block-type="checklist"]');
+		await import("../../template/src/islands/island-accordion");
+		await import("../../template/src/islands/island-tabs");
+		expect(hiddenAround(activity)).not.toBeNull();
+		expect(showRequiredValidation()).toBe(true);
+		expect(hiddenAround(activity)).toBeNull();
+		expect(hiddenAround(document.querySelector(".praxity-required-message"))).toBeNull();
+		expect(activity.contains(document.activeElement)).toBe(true);
+		clearRequiredValidation();
+	} finally {
+		Reflect.deleteProperty(document, "fonts");
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+	}
 });
 
 it("keeps required activities eligible while collapsed and recovers focus on collapse", async () => {
