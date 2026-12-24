@@ -847,7 +847,9 @@ function checkBlockAccessibility(
 		}
 
 		case "assessment": {
-			const response = data.response as { blanks?: unknown[] } | undefined;
+			const response = data.response as
+				| { blanks?: unknown[]; pairs?: unknown[]; items?: unknown[] }
+				| undefined;
 			if (missingAlt.length)
 				addIssue(issues, {
 					severity: "critical",
@@ -860,10 +862,14 @@ function checkBlockAccessibility(
 				});
 
 			const assessmentType = data.assessmentType as string | undefined;
-			const asmtQuestion = data.question as string | undefined;
+			const stem = Array.isArray(data.stem) ? (data.stem as PraxityBlock[]) : [];
 
 			if (assessmentType) {
-				if (!asmtQuestion || asmtQuestion.trim() === "") {
+				if (
+					!stem.some(
+						({ type, data }) => type !== "text" || stripHtmlTags(String(data.content ?? "")).trim(),
+					)
+				) {
 					addIssue(issues, {
 						severity: "serious",
 						rule: "assessment-empty-stem",
@@ -912,7 +918,7 @@ function checkBlockAccessibility(
 				}
 
 				if (assessmentType === "matching") {
-					const pairs = data.pairs as { left?: string; right?: string }[] | undefined;
+					const pairs = (response?.pairs ?? data.pairs) as unknown[] | undefined;
 					if (!pairs || pairs.length < 2) {
 						addIssue(issues, {
 							severity: "serious",
@@ -934,7 +940,7 @@ function checkBlockAccessibility(
 				}
 
 				if (assessmentType === "sequence") {
-					const seqItems = data.items as { text?: string }[] | undefined;
+					const seqItems = (response?.items ?? data.items) as unknown[] | undefined;
 					if (!seqItems || seqItems.length < 2) {
 						addIssue(issues, {
 							severity: "serious",
@@ -1067,7 +1073,7 @@ function checkBlockAccessibility(
 		}
 
 		case "table": {
-			const highlightHeaderRow = data.highlightHeaderRow as boolean | undefined;
+			const highlightHeaderRow = data.highlightHeaderRow !== false;
 			const highlightHeaderCol = data.highlightHeaderCol as boolean | undefined;
 			const caption = data.caption as string | undefined;
 
@@ -1140,7 +1146,7 @@ function checkBlockAccessibility(
 		}
 
 		case "data-table": {
-			const highlightHeaderRow = data.highlightHeaderRow as boolean | undefined;
+			const highlightHeaderRow = data.highlightHeaderRow !== false;
 			const highlightHeaderCol = data.highlightHeaderCol as boolean | undefined;
 			const caption = data.caption as string | undefined;
 
@@ -1542,13 +1548,6 @@ function checkHeadingHierarchy(page: PraxityPage, issues: A11yIssue[]): void {
 			levels.push({ level, blockId: block.id, sourceLocation: "data.level" });
 		}
 
-		if ((block.type as string) === "assessment" && data.stemLevel !== undefined) {
-			levels.push({
-				level: Number(data.stemLevel) || 3,
-				blockId: block.id,
-				sourceLocation: "data.stemLevel",
-			});
-		}
 		if ((block.type as string) === "accordion" && Array.isArray(data.items)) {
 			const level = Math.min(6, Math.max(2, Number(data.headingLevel) || 3));
 			for (let index = 0; index < data.items.length; index++) {
