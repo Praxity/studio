@@ -8,10 +8,16 @@ Published courses keep the old player until you export them again and replace th
 
 Studio is now a command-line tool, `praxity`. The desktop app and its text editor are gone. You read and review the course in your browser with `praxity studio <course>`, and change the text in the lesson files or with `praxity edit`. [The command reference](../prax-format/cli.md) covers both, and `praxity export`, which makes the HTML, SCORM and PDF files.
 
+### Install
+
+1. Install Node 24.22.1 or a later version 24, or Node 26. `node --version` shows the version you have.
+2. In the folder that holds the Studio package, run `npm install -g ./praxity-studio-0.4.0.tgz`.
+3. Run `praxity --version`. It prints 0.4.0 and an identifier for the exact build.
+4. To export PDFs, also install Typst 0.15.1.
+
 ### Before you upgrade
 
-- **Courses written in the 0.3.0 desktop app don't open in this version.** They use an older lesson format. Studio names each lesson it can't read and changes nothing. Keep the 0.3.0 app to edit and export those courses. The rest of these notes apply to courses in the current format, which the command-line version of 0.3.0 already opened.
-- **Install Node, and Typst for PDFs.** Studio needs Node 24.22.1 or a later version 24, or Node 26. PDF export also needs Typst 0.15.1.
+- **Courses written in the 0.3.0 desktop app don't open in this version.** They use an older lesson format. Studio names each lesson it can't read and changes nothing. To edit or export one of those courses, use the version of Studio it was made with. The rest of these notes apply to courses in the current format, which the command-line version of 0.3.0 already opened.
 - **Replace a course in the same LMS activity.** If your LMS keeps learners' progress when you do that, as Moodle does, learners carry on where they were in the new copy.
 - **Don't go back to an older SCORM 1.2 copy after learners have used the new one.** A copy exported before 0.4.0 may not be able to use progress that the new one saved. Learners may see no progress there, and what they do may not be saved. Their progress opens again when you restore the 0.4.0 copy.
 - **Check your pass mark if the course has a `praxity.json` file.** This file in the course folder holds export settings. Studio used to ignore the whole file if it left out `version`, `format` or `completionThreshold`. Now its settings apply, so the course may start to report passed or failed. A course with a pass mark needs at least one required, scored question, or the export stops.
