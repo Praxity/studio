@@ -21,7 +21,7 @@ function groupBy<K, V>(values: Iterable<V>, key: (value: V) => K): Map<K, V[]> {
 	}
 	return groups;
 }
-function memo<K, V>(compute: (key: K) => V): (key: K) => V {
+export function memo<K, V>(compute: (key: K) => V): (key: K) => V {
 	const values = new Map<K, V>();
 	return (key) => {
 		let value = values.get(key);
@@ -34,6 +34,7 @@ function memo<K, V>(compute: (key: K) => V): (key: K) => V {
 }
 
 const RELEVANT_SCORE = 0.74;
+export const MIN_REUSE_LEXICAL = 0.8;
 
 function fragments<D, P>(
 	donors: readonly D[],
@@ -228,7 +229,12 @@ export function matchSimilar(
 		if (targets && !targets.has(b)) continue;
 		const ranked = (byNew.get(b) ?? []).sort((a, b) => b.score - a.score);
 		const best = ranked[0];
-		if (!best || best.score < 0.9 || best.lexical < 0.8 || (!best.owner && best.lexical < 0.96))
+		if (
+			!best ||
+			best.score < 0.9 ||
+			best.lexical < MIN_REUSE_LEXICAL ||
+			(!best.owner && best.lexical < 0.96)
+		)
 			continue;
 		const otherOld = ranked.slice(1).map((s) => s.score);
 		const otherNew = (byOld.get(best.a) ?? []).filter((s) => s.b !== b).map((s) => s.score);
