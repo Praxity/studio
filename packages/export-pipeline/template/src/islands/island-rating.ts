@@ -138,7 +138,6 @@ function enhanceRatingRoot(root: HTMLElement): () => void {
 	});
 
 	const choose = (input: HTMLInputElement, current: () => boolean) => {
-		window.__praxityEarlyAnswers?.answers.delete(root);
 		sync();
 		dispatchSelfCheckEvent(
 			new CustomEvent("praxity:block-interaction", {
@@ -168,7 +167,11 @@ function enhanceRatingRoot(root: HTMLElement): () => void {
 		slider.disabled = false;
 		const optionGroup = fieldset.querySelector<HTMLElement>(".praxity-rating-options");
 		if (optionGroup) optionGroup.hidden = true;
+		const dropEarly = () => window.__praxityEarlyAnswers?.answers.delete(root);
+		slider.addEventListener("pointerdown", dropEarly);
+		cleanups.push(() => slider.removeEventListener("pointerdown", dropEarly));
 		const choose = () => {
+			if (window.__praxityEarlyAnswers?.answers.has(root)) return;
 			const selected = options.find((option) => option.value === slider.value);
 			if (!selected) return;
 			selected.checked = true;
@@ -181,6 +184,7 @@ function enhanceRatingRoot(root: HTMLElement): () => void {
 		const keydown = (event: KeyboardEvent) => {
 			if (event.key === "Enter" || event.key === " ") {
 				event.preventDefault();
+				dropEarly();
 				choose();
 			}
 		};

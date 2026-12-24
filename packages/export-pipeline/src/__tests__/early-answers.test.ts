@@ -220,7 +220,7 @@ it("keeps what the learner does after the activity starts over the early answer"
 	expect(set).not.toHaveBeenCalled();
 });
 
-it.each(["pointerup", "Enter"])(
+it.each(["a click", "Enter"])(
 	"keeps a slider value confirmed with %s after the activity starts",
 	async (how) => {
 		const { slider, set, start } = setup({ slide: { value: 1 } });
@@ -229,14 +229,26 @@ it.each(["pointerup", "Enter"])(
 		slider.dispatchEvent(new Event("input", { bubbles: true }));
 		start();
 		expect(slider.value).toBe("1");
-		slider.dispatchEvent(
-			how === "Enter" ? new KeyboardEvent("keydown", { key: "Enter" }) : new Event(how),
-		);
+		if (how === "Enter") slider.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+		else for (const type of ["pointerdown", "pointerup"]) slider.dispatchEvent(new Event(type));
 		await enter();
 		expect(slider.value).toBe("1");
 		expect(set).toHaveBeenCalledExactlyOnceWith("slide", { value: 1 });
 	},
 );
+
+it("keeps the early value when the learner lets go of the slider after the activity starts", async () => {
+	const { slider, set, start } = setup({ slide: { value: 1 } });
+	slider.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+	slider.value = "3";
+	slider.dispatchEvent(new Event("input", { bubbles: true }));
+	start();
+	for (const type of ["pointerup", "change"]) slider.dispatchEvent(new Event(type));
+	expect(set).not.toHaveBeenCalled();
+	await enter();
+	expect(slider.value).toBe("3");
+	expect(set).toHaveBeenCalledExactlyOnceWith("slide", { value: 3 });
+});
 
 it("puts a slider back to its start when nothing was saved", () => {
 	const { slider, set, start } = setup({});
