@@ -148,7 +148,7 @@ Assessment controls must preserve native semantics, question descriptions and de
   line. Written answers in a group with nothing to check keep only "Responses saved". A question
   hidden by course logic is never asked for, because the learner can't reach it. A required question that is hidden
   and unanswered when the learner submits doesn't hold back the group result either; see
-  `groupNeedsAtSubmit` in ADR 0084.
+  `groupNeedsNow` in ADR 0084.
 
   Evidence: `packages/shared-blocks/tests/unanswered-submission.test.tsx`, "a group submitted with an
   unanswered question".

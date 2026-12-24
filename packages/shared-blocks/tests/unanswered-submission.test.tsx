@@ -775,4 +775,113 @@ describe("a group with a question that a rule keeps hidden", () => {
 		expect(reported.details).toEqual([]);
 		reported.stop();
 	});
+
+	it("gives the result at once when the submission itself hides a required question", async () => {
+		installState();
+		const blocks = group(
+			"mode=all",
+			choice("First", "scored dontKnow=false"),
+			choice("Second", "scored dontKnow=false"),
+		);
+		render(<Page blocks={blocks} />);
+		const [, second] = memberIds(blocks);
+		document.addEventListener("praxity:assessment-response", () => show(second, false), {
+			once: true,
+		});
+		const reported = completions();
+		fireEvent.click(radio("First right"));
+		await submitGroup("Submit all");
+		expect(results()).toHaveTextContent("1 of 1 correct · Score: 100% - Passed");
+		expect(reported.details).toHaveLength(1);
+		reported.stop();
+	});
+
+	it("compares the pass mark with the share of right answers when the only scored question is hidden", async () => {
+		installState();
+		const blocks = group(
+			"mode=all passingScore=50",
+			choice("First", "required dontKnow=false"),
+			choice("Second", "required dontKnow=false"),
+			choice("Third", "scored dontKnow=false"),
+		);
+		const page = render(<Page blocks={blocks} />);
+		const third = memberIds(blocks)[2];
+		show(third, false);
+		fireEvent.click(radio("First right"));
+		fireEvent.click(radio("Second wrong"));
+		const reported = completions();
+		await submitGroup("Submit all");
+		expect(results()).toHaveTextContent("1 of 2 correct · Passed");
+		expect(reported.details).toEqual([expect.objectContaining({ passed: true, correct: true })]);
+		reported.stop();
+		page.unmount();
+	});
+
+	it("keeps the result when the learner presses twice before the first press is marked", async () => {
+		const values = installState();
+		const blocks = group(
+			"mode=all",
+			choice("First", "required dontKnow=false"),
+			choice("Second", "required dontKnow=false"),
+		);
+		render(<Page blocks={blocks} />);
+		const second = memberIds(blocks)[1];
+		show(second, false);
+		document.addEventListener("praxity:assessment-response", () => show(second, true), {
+			once: true,
+		});
+		const reported = completions();
+		fireEvent.click(radio("First right"));
+		fireEvent.click(await screen.findByRole("button", { name: "Check all" }));
+		await submitGroup("Check all");
+		expect(reported.details.map(({ passed, completed }) => [passed, completed])).toEqual([
+			[true, true],
+			[true, true],
+		]);
+		expect(results()).toHaveTextContent("1 of 1 correct · Passed");
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(values.get(blocks[0].id)).toMatchObject({ completed: true });
+		reported.stop();
+	});
+
+	it("keeps focus on the button and says Completed when nothing else can take focus", async () => {
+		installState();
+		const blocks = group(
+			"mode=all showResultsSummary=false",
+			choice("First", "scored attempts=1 dontKnow=false"),
+			choice("Second", "scored attempts=1 dontKnow=false"),
+		);
+		render(<Page blocks={blocks} />);
+		const second = memberIds(blocks)[1];
+		fireEvent.click(radio("First right"));
+		await submitGroup("Submit all");
+		show(second, false);
+		const button = screen.getByRole("button", { name: "Submit all" });
+		button.focus();
+		await submitGroup("Submit all");
+		expect(button).toBeVisible();
+		expect(button).toHaveFocus();
+		expect(document.querySelector("[data-assessment-group-status]")).toHaveTextContent("Completed");
+	});
+
+	it("starts over when the author removed every question that counted", async () => {
+		const blocks = group("mode=all", choice("First", "scored dontKnow=false"));
+		const [first] = memberIds(blocks);
+		installState({
+			[blocks[0].id]: {
+				version: 1,
+				kind: "assessmentGroup",
+				mode: "all",
+				selectedMemberId: null,
+				completed: true,
+				skippedMemberIds: [first],
+			},
+		});
+		render(<Page blocks={blocks} />);
+		await screen.findByRole("button", { name: "Submit all" });
+		expect(results()).toBeEmptyDOMElement();
+		fireEvent.click(radio("First wrong"));
+		await submitGroup("Submit all");
+		expect(results()).toHaveTextContent("0 of 1 correct");
+	});
 });
