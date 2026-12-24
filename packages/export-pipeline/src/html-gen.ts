@@ -38,6 +38,7 @@ import {
 	isInlineProjectionMetadataKey,
 	prepareInlineBlocks,
 	renderInlineIcons,
+	visibleTerms,
 } from "@praxity/shared-blocks/inline-markdown";
 import { flattenLogicBlocks } from "@praxity/shared-blocks/logic/flatten-blocks";
 import { initiallyHiddenBlockIds, resolveBlockRef } from "@praxity/shared-blocks/logic/visibility";
@@ -130,14 +131,16 @@ function renderDeckReadingScript(
 		block?.type === "assessment" && Array.isArray(block.data.stem)
 			? block.data.stem.find((child) => child.type === "text" || child.type === "heading")
 			: undefined;
-	const title = plainNarrationText(
-		block?.type === "note"
-			? block.data.title
-			: block?.type === "assessmentGroup"
-				? block.data.groupName
-				: firstStem && typeof firstStem.data.content === "string"
-					? splitHeadingContent(firstStem.data.content).heading
-					: "",
+	const title = visibleTerms(
+		plainNarrationText(
+			block?.type === "note"
+				? block.data.title
+				: block?.type === "assessmentGroup"
+					? block.data.groupName
+					: firstStem && typeof firstStem.data.content === "string"
+						? splitHeadingContent(firstStem.data.content).heading
+						: "",
+		),
 	);
 	const readingTitle =
 		title &&

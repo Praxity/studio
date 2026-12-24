@@ -32,7 +32,7 @@ Glossary labels can contain emphasis, as in `[**PPE**]{Protective equipment}`. D
 
 Export, `praxity inspect` and the preview refuse a mention that no listed lesson defines (`undefined-glossary-term`) and a term with two different definitions (`conflicting-glossary-definitions`). The message gives the lesson, line and term.
 
-A mention shows its definition where the learner can open it: page text, headings, captions, table cells and question stems. In answer options, the other parts of an answer, labels, buttons, menus, page titles, text around blanks, feedback and transcripts, a mention shows only the term.
+A mention shows its definition where the learner can open it: page text, headings, captions, table cells and question stems. In answer options, the other parts of an answer, labels, buttons, menus, page titles, text around blanks, feedback and transcripts, a mention shows only the term. To show the brackets themselves, escape them: `\[PPE\]{}`.
 
 Set design.glossaryPage to false to keep tooltips without publishing the aggregated glossary page.
 

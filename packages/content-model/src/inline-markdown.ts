@@ -9,6 +9,8 @@ import {
 	type InlineValue,
 	ownInlineTrivia,
 	renderInlineTree,
+	replaceTerms,
+	termText,
 } from "./inline-tree";
 
 export interface InlineMarkdownOptions {
@@ -264,4 +266,10 @@ export function parseInlineMarkdown(text: string, options: InlineMarkdownOptions
 
 export function inlineMarkdown(text: string, options: InlineMarkdownOptions = {}): string {
 	return renderInlineTree(parseInlineMarkdown(text, options), options);
+}
+
+export function visibleTerms(text: string, applies = (_term: InlineTerm) => true): string {
+	return replaceTerms(parseInlineMarkdown(text), (term) =>
+		applies(term) ? termText(term) : undefined,
+	);
 }

@@ -3,7 +3,12 @@ import {
 	isInlineProjectionMetadataKey,
 	withoutInlineProjectionMetadata,
 } from "@praxity/content-model/inline-fields";
-import type { InlineNode } from "@praxity/content-model/inline-tree";
+import {
+	type InlineNode,
+	isMention,
+	replaceTerms,
+	termText,
+} from "@praxity/content-model/inline-tree";
 import { tokenizeInline } from "@praxity/grammar/src/v4/inline.ts";
 import {
 	getDefinition,
@@ -246,7 +251,10 @@ export function describeDocument(
 			if (owner.type === "fill-blank") {
 				const style = owner.settings.find((s) => s.name === "style")?.value.value;
 				let index = node.children.length;
-				for (const token of tokenizeInline(node.raw).children) {
+				const answers = replaceTerms(tokenizeInline(node.raw), (term) =>
+					isMention(term) ? termText(term).padEnd(term.end - term.start) : undefined,
+				);
+				for (const token of tokenizeInline(answers).children) {
 					if (token.kind !== "text") continue;
 					let offset = token.start;
 					for (const part of fillBlankParts(token.raw)) {

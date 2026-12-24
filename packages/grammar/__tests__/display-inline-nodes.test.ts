@@ -280,7 +280,7 @@ describe("display node compatibility", () => {
 		[
 			"[Empty]{} @footer{} @icon{bad name}",
 			"[Empty]{} @footer{} @icon{bad name}",
-			"Empty @footer{} @icon{bad name}",
+			"[Empty]{} @footer{} @icon{bad name}",
 		],
 		[
 			String.raw`\% \< \q \* \[ \{ \@`,

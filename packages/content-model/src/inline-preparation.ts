@@ -1,6 +1,6 @@
 import { inlineMarkdown, parseInlineMarkdown } from "./inline-markdown";
 import type { InlineInteractivity, InlineTerm, InlineTree } from "./inline-tree";
-import { renderInlineTree, replaceMentions } from "./inline-tree";
+import { isMention, renderInlineTree, replaceTerms } from "./inline-tree";
 import { narrationDisplayText } from "./narration-display";
 import { isLiteralTextBlockType, type PraxityBlock } from "./types";
 
@@ -76,14 +76,13 @@ function mentionHtml(
 	resolveTerm: TermResolver,
 ): string | undefined {
 	const tree = parseInlineMarkdown(source);
-	const html = replaceMentions(tree, (mention) =>
-		resolveTerm(mention) === undefined
-			? undefined
-			: renderInlineTree({ ...tree, children: [mention] }, { interactive, resolveTerm }),
+	const html = replaceTerms(tree, (term) =>
+		isMention(term) && resolveTerm(term) !== undefined
+			? renderInlineTree({ ...tree, children: [term] }, { interactive, resolveTerm })
+			: undefined,
 	);
 	if (html === source) return undefined;
-	if (isInlineHtml(source)) return html;
-	return interactive === true ? renderInlineTree(tree, { interactive, resolveTerm }) : undefined;
+	return isInlineHtml(source) ? html : renderInlineTree(tree, { interactive, resolveTerm });
 }
 
 export function prepareInlineBlocks(

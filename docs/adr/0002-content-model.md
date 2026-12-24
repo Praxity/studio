@@ -77,6 +77,7 @@ Authored values, rendered HTML, answer keys and durable identities have differen
 - `ownInlineTrivia.sequence.retained`: Between material siblings the last existing gap remains a word separator.
 - `inlineParagraph`: Mark the generated paragraph while its source constructs are still available.
 - `InlineTreeRenderOptions.resolveTerm`: `lessonDisplayBlocks` supplies course definitions from `readCourseGlossary`; this renderer never builds a glossary. It asks for a definition only where the popover can open (`interactive: true`). Everywhere else a mention is only its term: a definition would make an option or label long, become part of its accessible name and could give the answer away.
+- `visibleTerms`: The slides Transcript panel compares its script with the block's title to print the title once. Both sides use this function, so a term reads the same in each. The stored script keeps the authored text, because a recording is matched to it.
 - `InlineNode.mention`: `[term]{}` stays unresolved here, so answer signatures keep counting the braces they always counted.
 - `renderInlineTree`: Render parsed semantics without scanning source. Sanitize at the existing HTML sink.
 

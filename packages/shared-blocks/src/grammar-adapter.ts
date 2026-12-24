@@ -3,8 +3,8 @@ import {
 	assessmentGradingMode,
 	resolveAssessmentDontKnow,
 } from "@praxity/content-model";
-import { parseInlineMarkdown } from "@praxity/content-model/inline-markdown";
-import { mentionLabel, replaceMentions } from "@praxity/content-model/inline-tree";
+import { visibleTerms } from "@praxity/content-model/inline-markdown";
+import { isMention } from "@praxity/content-model/inline-tree";
 import {
 	canonicalComponentDefaults,
 	isSafeCaptionTrackUrl,
@@ -48,8 +48,6 @@ function getImageAlt(data: DataRecord): string {
 	return altText || alt;
 }
 
-const termsOnly = (text: string) => replaceMentions(parseInlineMarkdown(text), mentionLabel);
-
 function getComparisonLabel(block: PraxityBlock, index: number, fallback: string): string {
 	const data = (block.data ?? {}) as DataRecord;
 	const items = Array.isArray(data.items) ? (data.items as DataRecord[]) : [];
@@ -58,7 +56,7 @@ function getComparisonLabel(block: PraxityBlock, index: number, fallback: string
 	const heading = typeof item.heading === "string" ? item.heading : "";
 	const title = typeof item.title === "string" ? item.title : "";
 	const label = typeof item.label === "string" ? item.label : "";
-	return termsOnly(heading || title || label) || fallback;
+	return heading || title || label || fallback;
 }
 
 const ASSESSMENT_DEFAULT_KEYS: Record<string, string> = {
@@ -185,10 +183,10 @@ function adaptComparisonSequence(
 				data: {
 					display: "slider",
 					...(typeof beforeData.caption === "string"
-						? { beforeCaption: termsOnly(beforeData.caption) }
+						? { beforeCaption: visibleTerms(beforeData.caption, isMention) }
 						: {}),
 					...(typeof afterData.caption === "string"
-						? { afterCaption: termsOnly(afterData.caption) }
+						? { afterCaption: visibleTerms(afterData.caption, isMention) }
 						: {}),
 					beforeLabel: getComparisonLabel(block, 0, "Before"),
 					afterLabel: getComparisonLabel(block, 1, "After"),

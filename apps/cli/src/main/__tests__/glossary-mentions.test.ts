@@ -1,7 +1,7 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { compilePage, createCourseContext } from "@praxity/export-pipeline";
+import { compileDocument, compilePage, createCourseContext } from "@praxity/export-pipeline";
 import { collectGlossaryTerms } from "@praxity/export-pipeline/glossary-page";
 import { buildCoursePdfSource } from "@praxity/format-renderers/pipelines/course-pdf";
 import {
@@ -10,6 +10,7 @@ import {
 } from "@praxity/shared-blocks/assessment-choice";
 import { optionLabelHtml } from "@praxity/shared-blocks/assessment-content";
 import { categorizeItems } from "@praxity/shared-blocks/assessment-saved-state";
+import type { NarrationSegmentV2 } from "@praxity/shared-blocks/narration";
 import { preparePageFootnotes } from "@praxity/shared-blocks/page-footnotes";
 import { htmlToPlainText } from "@praxity/shared-blocks/sanitize";
 import type {
@@ -19,7 +20,9 @@ import type {
 } from "@praxity/shared-blocks/types";
 import { JSDOM } from "jsdom";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { serializeNarrationSidecarV2 } from "../../shared/narration-sidecar";
 import { persistFixtureIdentity } from "../../test-utils/identity-fixture";
+import { narrationFixture } from "../../test-utils/narration-fixture";
 import { runPraxityCli } from "../cli";
 import { buildCourseExportInput } from "../export/build-export-input-from-project";
 import { resolveLessonSources } from "../lesson-source";
@@ -431,6 +434,249 @@ it("resolves a mention beside an HTML tag, in page text and in an option", async
 	if (choice.response.type !== "choice") throw new Error("Expected a choice");
 	for (const [index, option] of choice.response.options.entries()) option.id = `option-${index}`;
 	expect(choiceContentSignature(choice, false)).toBe("s96:IOhYSOfrBySvwvJE");
+});
+
+it("keeps an escaped mention as typed, beside a real one", async () => {
+	const escaped = "Type \\[PPE\\]{} for [PPE]{}";
+	await course({
+		"practice.prax": `# Practice
+
+| ${escaped} cell | x |
+| --- | --- |
+| a | b |
+
+::: stats
+| 5 | ${escaped} stat |
+| --- | --- |
+| 6 | x |
+:::
+
+::: note ${escaped} note
+Text.
+:::
+
+::: cards ${escaped} deck
+:: ${escaped} card
+Text.
+:: Two
+Text.
+:::
+
+::: checklist ${escaped} tasks
+- [ ] ${escaped} task
+:::
+
+::: accordion
+:: ${escaped} panel
+Text.
+:::
+
+::: table {chart=bar}
+alt: Chart
+| x | ${escaped} series |
+| --- | --- |
+| ${escaped} bar | 5 |
+:::
+
+::: match ${escaped} stem
+- ${escaped} prompt -> ${escaped} answer
+- Tools -> Hands
+:::
+
+::: categorize Sort
+:: ${escaped} category
+- ${escaped} item
+:: Two
+- Run
+:::
+
+::: matrix Rate
+1. ${escaped} low
+2. High
+- ${escaped} row
+:::
+
+::: fill-blank Pick {style=word-bank}
+Wear {gloves}.
+bank: ${escaped} word | gloves
+:::
+`,
+		"rules.prax": definingLesson,
+	});
+	const definedPlaces = ["cell", "stat", "note", "deck", "card", "tasks", "stem"];
+	const termPlaces = [
+		...[
+			"task",
+			"panel",
+			"series",
+			"bar",
+			"prompt",
+			"answer",
+			"category",
+			"item",
+			"low",
+			"row",
+			"word",
+		],
+	];
+	const text = (await pageDocument(0)).body.textContent ?? "";
+	const missing = (shown: string) => [
+		...definedPlaces.filter(
+			(place) => !shown.includes(`Type [PPE]{} for PPE${definition} ${place}`),
+		),
+		...termPlaces.filter((place) => !shown.includes(`Type [PPE]{} for PPE ${place}`)),
+	];
+	expect(missing(text)).toEqual([]);
+	const { preparedLessons, locale } = await input({ preparePdf: true, loadAssets: false });
+	const { typstSource } = buildCoursePdfSource({
+		title: "Course",
+		locale,
+		lessons: preparedLessons ?? [],
+	});
+	expect(missing(typstSource.replaceAll(/\\/g, ""))).toEqual([]);
+});
+
+it("names a formatted term in plain text and keeps its typed stars", async () => {
+	await course({
+		"practice.prax": `# Practice
+
+![Photo [**Kit**]{}](https://example.com/a.png)
+
+::: accordion
+:: Use [A\\*]{} or [B\\*]{} now
+Text.
+:::
+
+::: fill-blank Type
+Bring the {[**Kit**]{}|Use [**Kit**]{}}.
+:::
+
+::: fill-blank Pick {style=word-bank}
+Bring {gloves}.
+bank: [**Kit**]{} | gloves
+:::
+`,
+		"rules.prax": "# Rules\n\n[**Kit**]{Own gear}, [A\\*]{First} and [B\\*]{Second}.\n",
+	});
+	const { body } = await pageDocument(0);
+	expect(body.querySelector("img")?.getAttribute("alt")).toBe("Photo Kit");
+	expect(body.textContent).toContain("Use A* or B* now");
+	const [typed, picked] = assessments((await input()).blocks);
+	expect(typed.response).toMatchObject({
+		blanks: [{ answer: "Kit", alternatives: ["Use Kit"] }],
+	});
+	expect(picked.response).toMatchObject({ wordBank: ["Kit", "gloves"] });
+});
+
+it.each(["{[gloves]{}}", "{Use [gloves]{}|hands}"])(
+	"refuses the undefined term in the blank answer %s",
+	async (blank) => {
+		await course({
+			"practice.prax": `# Practice\n\n::: fill-blank Complete it\nWear ${blank} and {boots}.\n:::\n`,
+		});
+		await expect(input()).rejects.toMatchObject({
+			code: "undefined-glossary-term",
+			message: expect.stringContaining("practice.prax:4:"),
+		});
+	},
+);
+
+const slides = `# Practice [PPE]{} {hideTitle}
+
+Body [PPE]{}.
+
+::: tabs
+:: Tab [PPE]{}
+Text.
+:: Other [Mask]{Face cover}
+Text.
+:::
+
+::: sequence
+:: Step [PPE]{}
+Text.
+:: Last
+Text.
+:::
+
+::: note Note [PPE]{}
+Text.
+:::
+
+::: note Second [Mask]{Face cover}
+Text.
+:::
+
+::: quote
+Words.
+speaker: Ann [PPE]{}
+:::
+
+::: choice Stem [PPE]{}
+(x) Use [PPE]{}
+( ) None
+:::
+
+::: cards Deck [PPE]{}
+:: Card [PPE]{}
+Text.
+:: Two
+Text.
+:::
+`;
+
+it("shows each term once in the slides Transcript panel and keeps every recording", async () => {
+	await course({ "practice.prax": slides, "rules.prax": definingLesson });
+	await writeFile(
+		path.join(root, "course.yaml"),
+		"title: Course\nmoduleDeck: true\nnarrationEnabled: true\nlessons: [practice.prax, rules.prax]\n",
+	);
+	const fixture = await narrationFixture(root, "practice.prax");
+	const recorded = fixture.items.map(({ segment }, index) => {
+		const audio = `assets/voice-${index}.mp3`;
+		fixture.update(segment.target, { audio, reviewedRevision: segment.revision });
+		return [audio, segment.script];
+	});
+	await writeFile(path.join(root, "narration.yaml"), serializeNarrationSidecarV2(fixture.sidecar));
+	await mkdir(path.join(root, "assets"));
+	for (const [audio] of recorded) await writeFile(path.join(root, audio), "Synthetic audio");
+	const exported = await input();
+	const narrated = exported.blocks
+		.flatMap((block) => (block.data._narrationSegments ?? []) as NarrationSegmentV2[])
+		.filter(({ audioUrl }) => audioUrl)
+		.map(({ audioUrl, script }) => [audioUrl, script]);
+	expect(narrated).toEqual(recorded);
+	expect(recorded.map(([, script]) => script)).toContainEqual(
+		expect.stringContaining("Tab [PPE]{}"),
+	);
+
+	const context = await createCourseContext(exported);
+	const { html } = compileDocument(context, context.documents[0].slug);
+	const { document } = new JSDOM(html).window;
+	const passages = [...document.querySelectorAll(".deck-script-content")].map((passage) =>
+		[...passage.querySelectorAll("p, li")].map((line) => line.textContent),
+	);
+	expect(passages).toEqual([
+		["Body PPE."],
+		["Tab PPE", "Text."],
+		["Other Mask", "Text."],
+		["Step PPE", "Text."],
+		["Last", "Text."],
+		["Note PPE", "Text."],
+		["Second Mask", "Text."],
+		["Words.", "Ann PPE"],
+		[
+			"Stem PPE",
+			"Use PPE",
+			"None",
+			"I don't know",
+			"Now review the options on the page and choose your answer.",
+		],
+		["Deck PPE"],
+		["Card PPE", "Text."],
+		["Two", "Text."],
+	]);
+	expect(html).toContain("assets/voice-0.mp3");
 });
 
 it("shows special characters in match and order questions as written", async () => {

@@ -52,26 +52,26 @@ export interface InlineTree extends InlineRange {
 
 export const isMention = (term: InlineTerm) => !term.definition.value.trim();
 
-export function replaceMentions(
+export function replaceTerms(
 	tree: InlineTree,
-	write: (mention: InlineTerm) => string | undefined,
+	write: (term: InlineTerm) => string | undefined,
 ): string {
-	const mentions = (nodes: readonly InlineNode[]): InlineTerm[] =>
+	const terms = (nodes: readonly InlineNode[]): InlineTerm[] =>
 		nodes.flatMap((node) => {
+			if (node.kind === "term") return node;
 			if (node.kind === "unresolved") return node.mention ?? [];
-			if (node.kind === "term" && isMention(node)) return node;
-			return "children" in node ? mentions(node.children) : [];
+			return "children" in node ? terms(node.children) : [];
 		});
-	return mentions(tree.children).reduceRight((text, mention) => {
-		const written = write(mention);
+	return terms(tree.children).reduceRight((text, term) => {
+		const written = write(term);
 		return written === undefined
 			? text
-			: text.slice(0, mention.start) + written + text.slice(mention.end);
+			: text.slice(0, term.start) + written + text.slice(term.end);
 	}, tree.source);
 }
 
-export const mentionLabel = (mention: InlineTerm) =>
-	mention.children.map((child) => child.raw).join("");
+export const termMarkdown = (term: InlineTerm) => term.children.map((child) => child.raw).join("");
+export const termText = (term: InlineTerm) => inlineMaterial({ ...term, source: term.raw }).text;
 
 type AncillaryInlineNode = Extract<
 	InlineNode,
@@ -217,7 +217,7 @@ function renderNodes(
 				case "text":
 					return escapeHtml(node.value);
 				case "unresolved":
-					return node.mention && (interactive !== true || options.resolveTerm?.(node.mention))
+					return node.mention && options.resolveTerm?.(node.mention)
 						? renderNodes([node.mention], options, interactive)
 						: escapeHtml(node.raw);
 				case "code":

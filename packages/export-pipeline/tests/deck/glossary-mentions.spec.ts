@@ -27,10 +27,8 @@ let slug: string;
 test.beforeAll(async () => {
 	const root = await mkdtemp(join(tmpdir(), "glossary-mentions-"));
 	try {
-		await writeFile(
-			join(root, "course.yaml"),
-			"title: Site safety\nlessons: [practice.prax, rules.prax]\n",
-		);
+		const manifest = "title: Site safety\nlessons: [practice.prax, rules.prax]\n";
+		await writeFile(join(root, "course.yaml"), manifest);
 		await writeFile(
 			join(root, "practice.prax"),
 			`# Practice
@@ -59,31 +57,45 @@ Check your [PPE]{} first.
 2. Always
 - I check [PPE]{}
 :::
+
+::: tabs
+:: Before [PPE]{}
+Check the straps.
+:: After
+Clean it.
+:::
 `,
 		);
 		await writeFile(join(root, "rules.prax"), "# Rules\n\nWear [PPE]{Protective gear} on site.\n");
 		await persistFixtureIdentity(root);
-		const artifact = await compileCourse(
-			await buildCourseExportInput({
-				projectDir: root,
-				scope: "course",
-				viewerVersionPath: join(root, "viewer.version.json"),
-				completionThreshold: 0.8,
-				manifestPolicy: "read-only",
-				inheritWorkspaceSettings: false,
-			}),
-			{ mode: "source" },
-		);
-		try {
-			slug = artifact.manifest.pages[0].slug;
-			for (const format of formats) {
-				const deployment = await deployCourse(artifact, { format });
-				if (!("zip" in deployment)) throw new Error("Expected a package");
-				for (const file of new AdmZip(deployment.zip).getEntries())
-					if (!file.isDirectory) files.set(`/${format}/${file.entryName}`, file.getData());
+		for (const [settings, packages] of [
+			["", formats],
+			["moduleDeck: true\n", ["html"]],
+		] as const) {
+			await writeFile(join(root, "course.yaml"), manifest + settings);
+			const artifact = await compileCourse(
+				await buildCourseExportInput({
+					projectDir: root,
+					scope: "course",
+					viewerVersionPath: join(root, "viewer.version.json"),
+					completionThreshold: 0.8,
+					manifestPolicy: "read-only",
+					inheritWorkspaceSettings: false,
+				}),
+				{ mode: "source" },
+			);
+			try {
+				slug = artifact.manifest.pages[0].slug;
+				for (const format of packages) {
+					const deployment = await deployCourse(artifact, { format });
+					if (!("zip" in deployment)) throw new Error("Expected a package");
+					for (const file of new AdmZip(deployment.zip).getEntries())
+						if (!file.isDirectory)
+							files.set(`/${settings ? "slides" : format}/${file.entryName}`, file.getData());
+				}
+			} finally {
+				await artifact.dispose();
 			}
-		} finally {
-			await artifact.dispose();
 		}
 	} finally {
 		await rm(root, { recursive: true, force: true });
@@ -149,4 +161,33 @@ test("live questions define the term in the stem and only name it in answers", a
 		.withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
 		.analyze();
 	expect(violations).toEqual([]);
+});
+
+test("a keyboard user opens the definition at phone width", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto(`${base}/html/${slug}.html`);
+	const term = page.locator("p .inline-tooltip-trigger", { hasText: "PPE" }).first();
+	await term.focus();
+	await term.press("Enter");
+	const popover = page.locator(".inline-tooltip-popover");
+	await expect(popover).toContainText("Protective gear");
+	await expect(popover).toBeInViewport({ ratio: 1 });
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+	await page.keyboard.press("Escape");
+	await expect(popover).toHaveCount(0);
+});
+
+test("guided slides define the term on the slide and only name it in the Transcript panel", async ({
+	page,
+}) => {
+	await page.goto(`${base}/slides/${slug}.html`);
+	await expect(page.locator(".praxity-deck")).toHaveAttribute("data-ready", "true");
+	await opensDefinition(page.locator("p .inline-tooltip-trigger", { hasText: "PPE" }).first());
+	const panel = page.locator("#deck-script");
+	const toggle = page.locator("#deck-script-toggle");
+	if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+	await expect(panel).toBeVisible();
+	await expect(panel).toContainText("Check your PPE first.");
+	await expect(panel.getByText("Before PPE", { exact: true })).toHaveCount(1);
+	await expect(panel).not.toContainText(/\[PPE|Protective gear/);
 });

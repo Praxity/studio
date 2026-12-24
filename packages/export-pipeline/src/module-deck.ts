@@ -3,6 +3,7 @@ import { deckPageGates, hasAutomaticAnswer } from "@praxity/shared-blocks/assess
 export { deckPageGates } from "@praxity/shared-blocks/assessment-choice";
 
 import { supportsDeckPassGate } from "@praxity/shared-blocks/constants";
+import { visibleTerms } from "@praxity/shared-blocks/inline-markdown";
 import { flattenLogicBlocks } from "@praxity/shared-blocks/logic/flatten-blocks";
 import {
 	extractNarrationSegments,
@@ -197,10 +198,10 @@ export function deckPageData(
 					? block.data.items[segment.itemIndex]
 					: undefined;
 			const itemTitle =
-				item && typeof item.label === "string" ? plainNarrationText(item.label) : "";
+				item && typeof item.label === "string" ? visibleTerms(plainNarrationText(item.label)) : "";
 			const quoteAttribution =
 				!segment.custom && block?.type === "quote"
-					? plainNarrationText(block.data.attribution ?? block.data.speaker)
+					? visibleTerms(plainNarrationText(block.data.attribution ?? block.data.speaker))
 					: "";
 			return {
 				id: `${page.id}:${segment.id}`,
@@ -211,7 +212,7 @@ export function deckPageData(
 					: {}),
 				...(segment.speaker ? { speaker: segment.speaker } : {}),
 				...(segment.cardTargets ? { cardTargets: segment.cardTargets } : {}),
-				script: segment.script,
+				script: visibleTerms(segment.script),
 				src: page.narrationEnabled === true ? segment.audioUrl : undefined,
 				timings: page.narrationEnabled === true ? segment.timingsUrl : undefined,
 				duration: page.narrationEnabled === true ? segment.duration : undefined,

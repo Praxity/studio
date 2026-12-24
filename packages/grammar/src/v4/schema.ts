@@ -5,7 +5,7 @@ import {
 	splitUnescaped,
 } from "@praxity/content-model";
 import { SECTION_PALETTES } from "@praxity/content-model/constants";
-import type { InlineNode, InlineTerm } from "@praxity/content-model/inline-tree";
+import { type InlineNode, type InlineTerm, isMention } from "@praxity/content-model/inline-tree";
 import {
 	type CardBlockData,
 	type HighlightContent,
@@ -1104,9 +1104,11 @@ function privateChoiceHasForbiddenSettings(node: TreeNode): boolean {
 	);
 }
 
-export function wordBankEntries(node: TreeNode): string[] {
+export function wordBankEntries(node: TreeNode, show = (word: string) => word): string[] {
 	const bank = node.children.find((n) => n.kind === "part" && n.name === "bank");
-	return splitUnescaped(bank?.value?.raw ?? "", "|").map((word) => decodeEscapes(word.trim()));
+	return splitUnescaped(bank?.value?.raw ?? "", "|").map((word) =>
+		decodeEscapes(show(word.trim())),
+	);
 }
 function descendants(node: TreeNode): TreeNode[] {
 	const result = [node];
@@ -1900,8 +1902,16 @@ export function learnerInline(lesson: CourseLesson): InlineNode[] {
 			}
 			const outsideAnswers = (nodes: InlineNode[]): InlineNode[] =>
 				nodes
-					.filter((n) => !answers.some((a) => a.start <= n.start && n.end <= a.end))
-					.map((n) => ("children" in n ? { ...n, children: outsideAnswers(n.children) } : n));
+					.filter(
+						(n) =>
+							(n.kind === "term" && isMention(n)) ||
+							!answers.some((a) => a.start <= n.start && n.end <= a.end),
+					)
+					.map((n) =>
+						"children" in n && n.kind !== "term"
+							? { ...n, children: outsideAnswers(n.children) }
+							: n,
+					);
 			result.push(...outsideAnswers(children));
 		};
 		let cursor = start;

@@ -38,7 +38,7 @@ Identity resolution must preserve history when identical source, moved content a
 - `serializeIdentity`: Field names recur across every node. Their escaped JSON tokens belong to this serialization only, so callers and later admissions cannot stale them.
 - `semantic.body`: Code and math remain literal. The lexer owns their shielding.
 - `describeDocument.visit.canonical`: Lessons/pages own metadata/title. Children have separate identities and revisions.
-- `describeDocument.visit`: The inline compiler shields code, variables, glossary and other inline syntax from blanks.
+- `describeDocument.visit`: The inline compiler shields code, variables, glossary and other inline syntax from blanks. A `[term]{}` mention inside a blank counts as its term, padded to the same length so offsets hold.
 - `describeDocument.type`: Offsets and fragment ordinals locate projections; their content matches identity.
 - `lexicalScore`: L uses multiset token counts and Unicode scalar trigrams.
 
