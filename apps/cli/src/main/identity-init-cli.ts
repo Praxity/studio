@@ -1,5 +1,6 @@
 import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
+import { CourseSettingError } from "../shared/course-manifest";
 import {
 	projectIdentityRecoveryAdvice,
 	projectIdentityRecoveryMessage,
@@ -203,7 +204,9 @@ export async function runIdentityInitCli(
 						.filter(Boolean)
 						.join(" ")
 				: messages.failed.replace("{reason}", () =>
-						error instanceof Error ? error.message : String(error),
+						error instanceof Error
+							? (CourseSettingError.in(locale, error) ?? error).message
+							: String(error),
 					));
 		return result(1, { ok: false, error: { code: "identity_init_failed", message } }, message);
 	}

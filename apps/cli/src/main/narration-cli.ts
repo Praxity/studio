@@ -1,9 +1,12 @@
 import { resolve } from "node:path";
 import { NARRATION_ROLES, type NarrationTarget } from "@praxity/shared-blocks/narration";
 import { isIdentityNodeId } from "@praxity/shared-blocks/types";
+import { CourseSettingError } from "../shared/course-manifest";
 import type { CliExecution } from "./cli";
 import en from "./cli-messages/en.json" with { type: "json" };
 import fr from "./cli-messages/fr.json" with { type: "json" };
+import { IdentitySourceError } from "./identity-store";
+import { sourceErrorRepair } from "./studio/identity-review";
 
 export const narrationHelp = `  praxity narration status [<project-dir>]
   praxity narration accept <uuid:role> [--project <project-dir>]
@@ -52,11 +55,17 @@ export async function runNarrationCli(args: string[]): Promise<CliExecution> {
 					);
 		return { exitCode: 0, stdout: `${JSON.stringify(result, null, 2)}\n`, stderr: "" };
 	} catch (error) {
-		const reason = error instanceof Error ? error.message : String(error);
+		const reasons = (["en", "fr"] as const).map((locale) =>
+			error instanceof IdentitySourceError
+				? [error.message, sourceErrorRepair(locale, error)].filter(Boolean).join(": ")
+				: error instanceof Error
+					? (CourseSettingError.in(locale, error) ?? error).message
+					: String(error),
+		);
 		return {
 			exitCode: 1,
 			stdout: "",
-			stderr: `${en.narration.failed}\n${fr.narration.failed}\n${reason}\n`,
+			stderr: `${en.narration.failed}\n${fr.narration.failed}\n${[...new Set(reasons)].join("\n")}\n`,
 		};
 	}
 }

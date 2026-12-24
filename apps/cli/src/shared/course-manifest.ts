@@ -1,4 +1,4 @@
-import { languageTag } from "@praxity/content-model/language-tag";
+import { intendedLanguageTag, languageTag } from "@praxity/content-model/language-tag";
 import {
 	type DialogueCast,
 	normalizeDialogueCast,
@@ -35,26 +35,49 @@ const courseSettingMessages = {
 		fr: "courseHomeUrl doit être une URL relative ou une URL HTTPS absolue.",
 	},
 	locale: {
-		en: "The language code in course.yaml (locale) isn’t valid. Use a code such as en, fr or fr-CA.",
-		fr: "Le code de langue dans course.yaml (locale) n’est pas valide. Utilisez un code comme en, fr ou fr-CA.",
+		en: "The language code in course.yaml (locale) isn’t valid. Use {code}.",
+		fr: "Le code de langue dans course.yaml (locale) n’est pas valide. Utilisez {code}.",
+	},
+	defaultLocale: {
+		en: "The language code in workspace.praxity.yaml (defaultLocale) isn’t valid. Use {code}.",
+		fr: "Le code de langue dans workspace.praxity.yaml (defaultLocale) n’est pas valide. Utilisez {code}.",
 	},
 };
+const codeExamples = { en: "a code such as en, fr or fr-CA", fr: "un code comme en, fr ou fr-CA" };
 
 export class CourseSettingError extends Error {
 	constructor(
 		readonly setting: keyof typeof courseSettingMessages,
 		locale = "en",
+		readonly value?: unknown,
 	) {
-		super(courseSettingMessages[setting][locale.startsWith("fr") ? "fr" : "en"]);
+		const language = locale.startsWith("fr") ? "fr" : "en";
+		super(
+			courseSettingMessages[setting][language].replace(
+				"{code}",
+				intendedLanguageTag(value) ?? codeExamples[language],
+			),
+		);
+	}
+
+	static in(locale: string, error: unknown): CourseSettingError | undefined {
+		const found = [error, error instanceof Error ? error.cause : undefined].find(
+			(candidate) => candidate instanceof CourseSettingError,
+		);
+		return found && new CourseSettingError(found.setting, locale, found.value);
 	}
 }
 
-function parseCourseLanguage(value: unknown, locale: string): string | undefined {
+export function parseLanguageSetting(
+	setting: "locale" | "defaultLocale",
+	value: unknown,
+	locale = "en",
+): string | undefined {
 	if (value == null) return undefined;
-	if (value === "") return value;
+	if (String(value).trim() === "") return "";
 	const language = languageTag(value);
 	if (language) return language;
-	throw new CourseSettingError("locale", locale);
+	throw new CourseSettingError(setting, locale, value);
 }
 
 function parseCourseHomeUrl(value: unknown, locale: string): string | undefined {
@@ -88,7 +111,7 @@ export function parseCourseManifest(yamlContent: string, locale = "en"): CourseM
 	if (raw.moduleDeck !== undefined && typeof raw.moduleDeck !== "boolean") {
 		throw new Error("moduleDeck must be a boolean");
 	}
-	const language = parseCourseLanguage(raw.locale, locale);
+	const language = parseLanguageSetting("locale", raw.locale, locale);
 	const { cast, warnings: castWarnings } = normalizeDialogueCast(raw.cast, language ?? "en");
 
 	return {

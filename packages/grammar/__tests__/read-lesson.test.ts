@@ -38,6 +38,16 @@ describe("grammar 4 reader", () => {
 		expect(read.frontmatter.lang).toBe(language);
 		expect(read.pages[0].locale).toBe(language);
 	});
+	it.each([
+		["fr_CA", "fr-CA"],
+		["French", "fr"],
+		["Anglais", "en"],
+		["Klingon", undefined],
+	])("offers the code meant by the lesson language %s", (lang, intended) => {
+		const [error] = readLesson(`---\n"lang": ${lang}\n---\n# First\nBody\n`).errors;
+		expect(error.line).toBe(2);
+		expect(error.messageRef.args.intended).toBe(intended);
+	});
 	it.each(["fr_CA", "French", "5", "[fr]"])(
 		"refuses the lesson language %s at its line",
 		(lang) => {
@@ -51,7 +61,7 @@ describe("grammar 4 reader", () => {
 			);
 		},
 	);
-	it.each(["", '""'])("leaves a blank lesson language %j to the course", (lang) => {
+	it.each(["", '""', '"  "'])("leaves a blank lesson language %j to the course", (lang) => {
 		expect(readLesson(`---\nlang: ${lang}\n---\n# First\nBody\n`).errors).toEqual([]);
 	});
 	it.each([

@@ -264,16 +264,10 @@ async function errorExecution(
 			command,
 			locale,
 		);
-	const refusedSetting = [error, error instanceof Error ? error.cause : undefined].find(
-		(candidate) => candidate instanceof CourseSettingError,
-	);
+	const refusedSetting = CourseSettingError.in(locale, error);
 	if (refusedSetting) {
 		return errorExecution(
-			new CliError(
-				"project_invalid",
-				new CourseSettingError(refusedSetting.setting, locale).message,
-				1,
-			),
+			new CliError("project_invalid", refusedSetting.message, 1),
 			command,
 			locale,
 		);
@@ -883,6 +877,8 @@ export async function runPraxityCli(args: string[], runtime: CliRuntime): Promis
 							projectIdentityRecoveryAdvice(error, adviceLocale) ??
 								(error instanceof Error ? error.message : String(error)),
 							1,
+							undefined,
+							error,
 						),
 				"inspect",
 				adviceLocale,

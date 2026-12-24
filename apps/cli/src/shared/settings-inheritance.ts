@@ -9,7 +9,7 @@ import {
 } from "@praxity/grammar";
 import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
 import { createTranslator } from "use-intl/core";
-import type { CourseManifest } from "./course-manifest";
+import { type CourseManifest, parseLanguageSetting } from "./course-manifest";
 import en from "./messages/en.json" with { type: "json" };
 import fr from "./messages/fr.json" with { type: "json" };
 import type { WorkspaceConfig } from "./types";
@@ -42,12 +42,16 @@ export function resolveDesignSettings(
 ): ResolvedSettings {
 	const lessonLocale =
 		typeof lessonFrontmatter.lang === "string" ? lessonFrontmatter.lang.trim() : "";
-	const locale = lessonLocale || course.locale || workspace?.defaultLocale || "en";
+	const workspaceLocale =
+		lessonLocale || course.locale
+			? undefined
+			: parseLanguageSetting("defaultLocale", workspace?.defaultLocale);
+	const locale = lessonLocale || course.locale || workspaceLocale || "en";
 	const localeSource = lessonLocale
 		? "lesson"
-		: course.locale != null
+		: course.locale
 			? "course"
-			: workspace?.defaultLocale != null
+			: workspaceLocale
 				? "workspace"
 				: "default";
 	const theme = course.theme ?? workspace?.defaultTheme;

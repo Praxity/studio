@@ -547,7 +547,7 @@ and printed by `praxity edit --help`.
 | 11 | Text would change block structure, `unsupported-syntax` |
 | 12 | Text would become a list item, `list-marker` |
 | 13 | Braces would become heading settings, `settings` |
-| 14 | Selected lesson has invalid source, `source-invalid` |
+| 14 | Selected lesson has invalid source, `source-invalid`. `details.reason` gives the file and line |
 | 15 | Selected lesson has malformed frontmatter, `bad-yaml` |
 | 16 | Saved content was removed without a recorded operation, `identity-retirement-pending` |
 

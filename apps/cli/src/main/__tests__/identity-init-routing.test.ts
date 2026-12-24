@@ -355,10 +355,34 @@ describe.each(["en", "fr"])("identity routing in %s", (locale) => {
 		expect(message).toContain("first.prax:3");
 		expect(message).toContain(
 			locale === "en"
-				? "The language code isn’t valid. Use a code such as en, fr or fr-CA."
-				: "Le code de langue n’est pas valide. Utilisez un code comme en, fr ou fr-CA.",
+				? "The language code isn’t valid. Use fr-CA."
+				: "Le code de langue n’est pas valide. Utilisez fr-CA.",
 		);
 	});
+	it.each(["init", "export", "inspect", "inspect --schema 1", "edit"])(
+		"explains an invalid course language on %s",
+		async (command) => {
+			const root = await fixture("first.prax");
+			await writeFile(
+				join(root, "course.yaml"),
+				"title: T\nlocale: fr_CA\nlessons: [first.prax]\n",
+			);
+			const [name, ...options] = command.split(" ");
+			const result = await (name === "init" || name === "export"
+				? run(root, name, locale)
+				: runPraxityCli(
+						name === "edit"
+							? [name, root, "setSetting", "--line", "first.prax:1", "--json", "--lang", locale]
+							: [name, root, ...options, "--lang", locale],
+						runtime,
+					));
+			expect(result.stdout).toContain(
+				locale === "en"
+					? "The language code in course.yaml (locale) isn’t valid. Use fr-CA."
+					: "Le code de langue dans course.yaml (locale) n’est pas valide. Utilisez fr-CA.",
+			);
+		},
+	);
 	it.each(["init", "export"])(
 		"keeps a recovery-shaped filename on %s's source-repair route",
 		async (command) => {
