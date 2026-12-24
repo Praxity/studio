@@ -88,6 +88,10 @@ An observation, a proposed write and a confirmed write carry different authority
 - `evaluate`: A condition that reads a question counts only after that question has restored its
   saved answer (`data-hydrated`). Before that, an answered question looks unanswered. On a page the
   learner visited before `r` existed, a condition that is already true is recorded without running.
+  On a learner's first visit, a condition that isn't met is recorded as not met even if a question
+  it reads hasn't started, unless that question has a saved answer. Otherwise an answer given on the
+  next visit before the question's script ran would look like one from before `r`, and the rule
+  would never run.
 
 - `evaluate`: Next runs an ordinary pass. `refreshVisibility` would lose a jump whose condition was
   restored with the page, and a gate that depends on a variable set in the same pass.

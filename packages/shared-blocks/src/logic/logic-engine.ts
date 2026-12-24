@@ -1,3 +1,4 @@
+import { readLearnerBlockState } from "../learner-block-state";
 import {
 	readSelfCheckField,
 	type SelfCheckConsumers,
@@ -116,16 +117,21 @@ export class LogicEngine {
 				changed ||= counted[key] !== value;
 				counted[key] = value;
 			};
-			const countable =
-				isCountingRule(logic.actions) &&
-				logic.conditions.rules.every(
-					({ source }) =>
-						!findBlockElement(
-							resolveBlockRef(this.pageBlocks, source.replace("block:", "")),
-						)?.closest("[data-island]:not([data-hydrated])"),
-				);
+			const counts = isCountingRule(logic.actions);
+			const waiting = counts
+				? logic.conditions.rules.flatMap(({ source }) => {
+						const id = resolveBlockRef(this.pageBlocks, source.replace("block:", ""));
+						const island = findBlockElement(id)?.closest<HTMLElement>(
+							"[data-island]:not([data-hydrated])",
+						);
+						return island ? [id, island.dataset.blockId ?? id] : [];
+					})
+				: [];
+			const countable = counts && !waiting.length;
+			const untouched =
+				!this.returning && waiting.every((id) => readLearnerBlockState(id) === undefined);
 			if (!evaluateConditions(logic.conditions, this.provider)) {
-				if (countable) mark(0);
+				if (countable || (counts && untouched)) mark(0);
 				continue;
 			}
 			if (retry) continue;
