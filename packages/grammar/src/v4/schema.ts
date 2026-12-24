@@ -599,12 +599,25 @@ function selfCheckIssues(node: TreeNode): DefinitionIssue[] {
 		return [];
 	} catch (error) {
 		const message = error instanceof Error ? error.message : "";
-		const [, field = "", index = "-1", partField] =
-			/^Invalid (\w+)(?:\[(\d+)\]\.(\w+))?/.exec(message) ?? [];
+		const [, field = "", index = "-1", partField, max] =
+			/^Invalid (\w+)(?:\[(\d+)\]\.(\w+))?(?:: maximum (\d+) characters)?/.exec(message) ?? [];
 		const part: Record<string, unknown> | undefined = content.parts[Number(index)];
 		const value = partField ? part?.[partField] : (content as Record<string, unknown>)[field];
 		const item = node.children.filter((child) => child.kind === "item")[Number(index)];
 		const evidence = item && namedPart(item, "evidence");
+		if (max) {
+			const part = item
+				? partField !== "label" && namedPart(item, partField ?? "")
+				: namedPart(node, field);
+			const owner = part || item || node;
+			return [
+				{
+					code: "self-check-invalid",
+					span: owner.header ?? owner.span,
+					args: { field: partField ?? field, max: Number(max) },
+				},
+			];
+		}
 		if (partField === "evidence" && value && evidence)
 			return [{ code: "evidence-not-once", span: evidence.header ?? evidence.span }];
 		if (value === "" || (Array.isArray(value) && value.length === 0)) return [];

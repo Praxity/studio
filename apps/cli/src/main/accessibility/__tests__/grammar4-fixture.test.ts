@@ -26,3 +26,39 @@ it("checks converted containers and assessments without losing the authored ques
 	const report = checkCourseAccessibility(lesson.pages);
 	expect(report.issues.filter((issue) => issue.rule === "image-alt")).toEqual([]);
 });
+
+it("finds nothing to report in a sound lesson", () => {
+	const lesson = readLesson(`---
+title: Safety
+---
+# Before you start
+
+Read the plan on the wall.
+
+## Find the exit
+
+::: choice Which action comes first? {level=5}
+(x) Stop work
+( ) Keep working
+:::
+
+::: accordion {level=3}
+:: Why it matters
+Stopping prevents injuries.
+:: Who decides
+Anyone can stop the work.
+:::
+
+::: table
+title: Exits by floor
+| Floor | Exit |
+| --- | --- |
+| One | North door |
+:::
+
+::: free-response What would you do next?
+:::
+`);
+	expect(lesson.errors).toEqual([]);
+	expect(checkCourseAccessibility(lesson.pages).issues).toEqual([]);
+});

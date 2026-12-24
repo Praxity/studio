@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
 import { validateContent } from "learning-patterns/patterns/self-check/logic.js";
 import { describe, expect, it } from "vitest";
 import { readLesson, readSelfCheckContent, withLessonIds } from "../src/index";
+import { lessonErrorMessage } from "../src/lesson-error-messages";
 import { lineColumn } from "../src/v4/lex";
 import { BLOCK_SCHEMA, TURN_INTO, validateCourse, WRAP_IN } from "../src/v4/schema";
 
@@ -12,22 +12,13 @@ const fr =
 const source = (body: string, settings = "", task = "Task") =>
 	`# P\n::: self-check ${task}${settings}\n${body}\n:::\n`;
 const validBody = "model: Model\n:: Criterion\nmissed: Hint";
-const copy = JSON.parse(
-	readFileSync(new URL("../../../apps/cli/src/shared/messages/en.json", import.meta.url), "utf8"),
-).op.diagnostic;
-const read = (text: string) =>
-	readLesson(text, {
-		formatMessage: (message) =>
-			String(copy[message.key.replace("grammar.v4.", "")]).replace(/\{(\w+)\}/g, (_, name) =>
-				String(message.args[name]),
-			),
-	});
 const errors = (text: string) =>
-	read(text)
-		.errors.map((error) => ({ message: error.message, line: error.line }))
-		.sort((a, b) => (a.line ?? 0) - (b.line ?? 0) || a.message.localeCompare(b.message));
-const byLine = (...expected: { message: string; line: number }[]) =>
-	expected.sort((a, b) => a.line - b.line || a.message.localeCompare(b.message));
+	readLesson(text)
+		.diagnostics.map(({ code, line, message }) => ({
+			code: "name" in message.args ? `${code} ${message.args.name}` : code,
+			line,
+		}))
+		.sort((a, b) => a.line - b.line);
 
 describe("self-check declaration through the public reader", () => {
 	it.each(["score", "passed", "isCorrect", "result"])(
@@ -78,20 +69,14 @@ describe("self-check declaration through the public reader", () => {
 		[
 			"en",
 			"Self-check has no correctness or score. Remove this condition.",
-			"A setting has an invalid value",
+			'The "deckGate" setting doesn’t accept this value. Use one of these: attempt.',
 		],
 		[
 			"fr",
 			"L'autoévaluation n'a ni résultat correct ni score. Retirez cette condition.",
-			"Un réglage contient une valeur invalide",
+			"Le réglage « deckGate » n’accepte pas cette valeur. Utilisez l’une de celles-ci : attempt.",
 		],
 	])("%s diagnostics are localized and content-free", (locale, correctness, pass) => {
-		const catalog = JSON.parse(
-			readFileSync(
-				new URL(`../../../apps/cli/src/shared/messages/${locale}.json`, import.meta.url),
-				"utf8",
-			),
-		).op.diagnostic;
 		const lesson = readLesson(
 			`${source(
 				"model: MODEL_SECRET\n:: LABEL_SECRET\nmissed: HINT_SECRET",
@@ -107,7 +92,7 @@ describe("self-check declaration through the public reader", () => {
 			diagnostics.map((d) => ({
 				code: d.code,
 				line: d.line,
-				message: catalog[d.message.key.replace("grammar.v4.", "")],
+				message: lessonErrorMessage(d.code, locale, d.message.args),
 			})),
 		).toEqual([
 			{ code: "bad-setting-value", line: 2, message: pass },
@@ -178,7 +163,7 @@ describe("self-check declaration through the public reader", () => {
 	] as const)(
 		"%s has the declared nodes, text and ranges",
 		(_, text, task, model, labels, hints, evidence, ranges) => {
-			const lesson = read(text);
+			const lesson = readLesson(text);
 			expect(lesson.hasErrors).toBe(false);
 			expect(errors(text)).toEqual([]);
 			const block = lesson.tree.root.children[0].children[0];
@@ -238,52 +223,36 @@ describe("self-check declaration through the public reader", () => {
 		expect(errors(source(validBody, settings))).toEqual([]);
 	});
 	it.each([
-		[source(validBody, "", ""), "The block needs a title or subject", 2],
-		[source(":: Criterion\nmissed: Hint"), "Add the required model: part", 2],
-		[source("model:\n:: Criterion\nmissed: Hint"), "The model: part must contain text", 3],
-		[source("model:   \n:: Criterion\nmissed: Hint"), "The model: part must contain text", 3],
-		[source("model: Model"), "The block has the wrong number of items", 2],
-		[source("model: Model\n:: Criterion"), "Add the required missed: part", 4],
-		[source("model: Model\n:: Criterion\nmissed:"), "The missed: part must contain text", 5],
-		[source(`${validBody}\nevidence:`), "The evidence: part must contain text", 6],
-		[source(`${validBody}\nevidence:   `), "The evidence: part must contain text", 6],
-		[source(validBody, " {unknown=true}"), "Unknown setting", 2],
-		[source(validBody, " {private private=false}"), "The setting is repeated", 2],
-		[source(validBody, " {deckGate=pass}"), "A setting has an invalid value", 2],
-		[source(validBody, " {private=maybe}"), "A setting has an invalid value", 2],
-		[source(validBody, " {required=maybe}"), "A setting has an invalid value", 2],
-		[
-			source("model: Model\nmodel: Again\n:: Criterion\nmissed: Hint"),
-			"Write the model: part only once",
-			4,
-		],
-		[source(`${validBody}\nmissed: Again`), "Write the missed: part only once", 6],
-		[
-			source(`${validBody}\nevidence: Model\nevidence: Again`),
-			"Write the evidence: part only once",
-			7,
-		],
-		[source(`${validBody}\nFree prose`), "This content is not allowed in its parent", 6],
-		[
-			source(`${validBody}\n::: note Nested\nText\n:::`),
-			"This content is not allowed in its parent",
-			6,
-		],
-		[source("model: Model\n::\nmissed: Hint"), "The block needs a title or subject", 4],
-		[source("model: Model\n:: Criterion {level=3}\nmissed: Hint"), "Unknown setting", 4],
-		[source("model: Model\n:: Criterion {private}\nmissed: Hint"), "Unknown setting", 4],
-		[source(`${validBody}\nmodel: Later`), "Put model: before the first criterion", 6],
-		[source(`${validBody}\ncontext: email`), "This content is not allowed in its parent", 6],
-		[
-			source("model: Model\nFree prose\n:: Criterion\nmissed: Hint"),
-			"This content is not allowed in its parent",
-			4,
-		],
-	])("rejects invalid source with its message and line: %s", (text, message, line) => {
-		const lesson = read(text);
+		[source(validBody, "", ""), "missing-subject", 2],
+		[source(":: Criterion\nmissed: Hint"), "missing-part model", 2],
+		[source("model:\n:: Criterion\nmissed: Hint"), "empty-part model", 3],
+		[source("model:   \n:: Criterion\nmissed: Hint"), "empty-part model", 3],
+		[source("model: Model"), "child-count", 2],
+		[source("model: Model\n:: Criterion"), "missing-part missed", 4],
+		[source("model: Model\n:: Criterion\nmissed:"), "empty-part missed", 5],
+		[source(`${validBody}\nevidence:`), "empty-part evidence", 6],
+		[source(`${validBody}\nevidence:   `), "empty-part evidence", 6],
+		[source(validBody, " {unknown=true}"), "unknown-setting unknown", 2],
+		[source(validBody, " {private private=false}"), "duplicate-setting private", 2],
+		[source(validBody, " {deckGate=pass}"), "bad-setting-value deckGate", 2],
+		[source(validBody, " {private=maybe}"), "bad-setting-value private", 2],
+		[source(validBody, " {required=maybe}"), "bad-setting-value required", 2],
+		[source("model: Model\nmodel: Again\n:: Criterion\nmissed: Hint"), "duplicate-part model", 4],
+		[source(`${validBody}\nmissed: Again`), "duplicate-part missed", 6],
+		[source(`${validBody}\nevidence: Model\nevidence: Again`), "duplicate-part evidence", 7],
+		[source(`${validBody}\nFree prose`), "disallowed-child", 6],
+		[source(`${validBody}\n::: note Nested\nText\n:::`), "disallowed-child", 6],
+		[source("model: Model\n::\nmissed: Hint"), "missing-subject", 4],
+		[source("model: Model\n:: Criterion {level=3}\nmissed: Hint"), "unknown-setting level", 4],
+		[source("model: Model\n:: Criterion {private}\nmissed: Hint"), "unknown-setting private", 4],
+		[source(`${validBody}\nmodel: Later`), "model-after-criterion", 6],
+		[source(`${validBody}\ncontext: email`), "disallowed-child", 6],
+		[source("model: Model\nFree prose\n:: Criterion\nmissed: Hint"), "disallowed-child", 4],
+	])("rejects invalid source with its code and line: %s", (text, code, line) => {
+		const lesson = readLesson(text);
 		expect(lesson.hasErrors).toBe(true);
 		expect(lesson.tree.root.status).toBe("unresolved");
-		expect(errors(text)).toEqual(byLine({ message, line }));
+		expect(errors(text)).toEqual([{ code, line }]);
 		expect(lesson.tree.root.raw).toBe(text);
 	});
 	it.each([
@@ -304,9 +273,9 @@ describe("self-check declaration through the public reader", () => {
 		"initials=AB",
 		"subject=Email",
 	])("rejects unsupported setting %s", (setting) => {
-		expect(errors(source(validBody, ` {${setting}}`))).toEqual(
-			byLine({ message: "Unknown setting", line: 2 }),
-		);
+		expect(errors(source(validBody, ` {${setting}}`))).toEqual([
+			{ code: `unknown-setting ${setting.split("=")[0]}`, line: 2 },
+		]);
 	});
 	it.each([
 		"correct: Yes",
@@ -319,16 +288,14 @@ describe("self-check declaration through the public reader", () => {
 		"initials: AB",
 		"subject: Email",
 	])("rejects unsupported named part %s", (part) => {
-		expect(errors(source(`${validBody}\n${part}`))).toEqual(
-			byLine({ message: "This content is not allowed in its parent", line: 6 }),
-		);
+		expect(errors(source(`${validBody}\n${part}`))).toEqual([
+			{ code: "disallowed-child", line: 6 },
+		]);
 	});
 	it("refuses assessment-group nesting at the self-check opener", () => {
 		const text =
 			"# P\n::: group Check\n::: choice Q\n(x) Yes\n( ) No\n:::\n::: self-check Task\nmodel: Model\n:: Criterion\nmissed: Hint\n:::\n:::\n";
-		expect(errors(text)).toEqual(
-			byLine({ message: "A self-check can’t go inside an assessment group", line: 7 }),
-		);
+		expect(errors(text)).toEqual([{ code: "self-check-in-group", line: 7 }]);
 	});
 	it("keeps inline-looking text literal in both lesson and course validation", () => {
 		const text = source(
@@ -336,7 +303,7 @@ describe("self-check declaration through the public reader", () => {
 			"",
 			"[unknown]{} **task**",
 		);
-		const lesson = read(text);
+		const lesson = readLesson(text);
 		expect(errors(text)).toEqual([]);
 		const course = validateCourse([{ path: "literal.prax", tree: lesson.tree }]);
 		expect(course.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([]);
@@ -345,11 +312,11 @@ describe("self-check declaration through the public reader", () => {
 	it.each([en, fr])("keeps CRLF and paragraph continuations lossless: %s", (text) => {
 		const crlf = text.replace("\n  ", "\n\n  ").replaceAll("\n", "\r\n");
 		expect(errors(crlf)).toEqual([]);
-		expect(read(crlf).tree.root.raw).toBe(crlf);
+		expect(readLesson(crlf).tree.root.raw).toBe(crlf);
 	});
 	it("keeps backslashes that escape nothing", () => {
 		const text = source(`${String.raw`model: \d+ and a\b \q \*`}\n:: Criterion\nmissed: Hint`);
-		expect(read(text).tree.root.children[0].children[0].children[0].value?.value).toBe(
+		expect(readLesson(text).tree.root.children[0].children[0].children[0].value?.value).toBe(
 			String.raw`\d+ and a\b \q *`,
 		);
 	});
@@ -460,12 +427,12 @@ evidence: \\* and
 		["overlapping itself", "model: aaa\n:: A\nmissed: H\nevidence: aa", 6],
 		["nowhere", "model: Model\n:: A\nmissed: H\nevidence: Missing", 6],
 	])("evidence found %s is refused at its line", (_, body, line) => {
-		expect(errors(source(body))).toEqual(
-			byLine({
-				message: "The evidence: text must appear exactly once in the model",
+		expect(errors(source(body))).toEqual([
+			{
+				code: "evidence-not-once",
 				line,
-			}),
-		);
+			},
+		]);
 	});
 	it("a read without host identity gives each criterion a transient ID", () => {
 		const lesson = readLesson(en);

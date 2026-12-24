@@ -24,8 +24,8 @@ describe("selective practice publication admission", () => {
 		]);
 		expect(diagnostics[0].message).toBe(
 			locale === "en"
-				? "This practice activity cannot be read by course logic, write course state, supply a score or progression condition, or be required directly or through a container."
-				: "Cette activité de pratique ne peut être lue par la logique du cours, modifier l’état du cours, fournir un score ou une condition de progression, ni être obligatoire directement ou par l’intermédiaire d’un conteneur.",
+				? 'Practice activities keep no result that a course can use. Remove the rule, condition, "required" or "deckGate" that depends on this activity or on a block that contains it.'
+				: "Les activités de pratique ne gardent aucun résultat que le cours peut utiliser. Retirez la règle, la condition, « required » ou « deckGate » qui dépend de cette activité ou d’un bloc qui la contient.",
 		);
 		expect(JSON.stringify(diagnostics)).not.toMatch(/SECRET|PRIVATE PROMPT|isCompleted|priv"/);
 		expect(() => assertCoursePracticeAdmission([{ path: "lesson.prax", read }], locale)).toThrow(
@@ -75,8 +75,8 @@ it.each([
 					code: "choice-invalid-attempts",
 					message:
 						locale === "en"
-							? 'Invalid choice fact for block "source-6": attempts'
-							: 'Donnée de choix invalide pour le bloc "source-6" : attempts',
+							? 'Set "attempts" to a whole number without quotes: 0 for no limit, or the number of tries allowed.'
+							: "Donnez à « attempts » un nombre entier sans guillemets : 0 pour ne pas limiter les essais, ou le nombre d’essais permis.",
 					messageRef: {
 						key: "grammar.v4.choice-invalid-attempts",
 						args: { blockId: "source-6", line: 3, column: 22 },

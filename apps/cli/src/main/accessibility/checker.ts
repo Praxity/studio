@@ -860,10 +860,14 @@ function checkBlockAccessibility(
 				});
 
 			const assessmentType = data.assessmentType as string | undefined;
-			const asmtQuestion = data.question as string | undefined;
+			const stem = Array.isArray(data.stem) ? (data.stem as PraxityBlock[]) : [];
 
 			if (assessmentType) {
-				if (!asmtQuestion || asmtQuestion.trim() === "") {
+				if (
+					!stem.some(
+						({ type, data }) => type !== "text" || stripHtmlTags(String(data.content ?? "")).trim(),
+					)
+				) {
 					addIssue(issues, {
 						severity: "serious",
 						rule: "assessment-empty-stem",
@@ -1067,7 +1071,7 @@ function checkBlockAccessibility(
 		}
 
 		case "table": {
-			const highlightHeaderRow = data.highlightHeaderRow as boolean | undefined;
+			const highlightHeaderRow = data.highlightHeaderRow !== false;
 			const highlightHeaderCol = data.highlightHeaderCol as boolean | undefined;
 			const caption = data.caption as string | undefined;
 
@@ -1140,7 +1144,7 @@ function checkBlockAccessibility(
 		}
 
 		case "data-table": {
-			const highlightHeaderRow = data.highlightHeaderRow as boolean | undefined;
+			const highlightHeaderRow = data.highlightHeaderRow !== false;
 			const highlightHeaderCol = data.highlightHeaderCol as boolean | undefined;
 			const caption = data.caption as string | undefined;
 
@@ -1542,13 +1546,6 @@ function checkHeadingHierarchy(page: PraxityPage, issues: A11yIssue[]): void {
 			levels.push({ level, blockId: block.id, sourceLocation: "data.level" });
 		}
 
-		if ((block.type as string) === "assessment" && data.stemLevel !== undefined) {
-			levels.push({
-				level: Number(data.stemLevel) || 3,
-				blockId: block.id,
-				sourceLocation: "data.stemLevel",
-			});
-		}
 		if ((block.type as string) === "accordion" && Array.isArray(data.items)) {
 			const level = Math.min(6, Math.max(2, Number(data.headingLevel) || 3));
 			for (let index = 0; index < data.items.length; index++) {

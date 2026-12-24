@@ -272,6 +272,7 @@ async function errorExecution(
 			locale,
 		);
 	}
+	const { LessonDiagnosticsError } = await import("./export/lesson-diagnostics");
 	const messages = (locale === "fr" ? cliFr : cliEn).identityInit;
 	const seen = new Set<unknown>();
 	let cause = error;
@@ -293,7 +294,11 @@ async function errorExecution(
 		(error.cause instanceof IdentityStoreError || error.cause instanceof IdentitySourceError)
 			? error.cause
 			: error;
-	if (command === "export" && identityError instanceof IdentitySourceError) {
+	if (
+		command === "export" &&
+		identityError instanceof IdentitySourceError &&
+		!(error instanceof LessonDiagnosticsError)
+	) {
 		const message = [
 			formatIdentityAdvice(messages.exportSourceError, course, identityError),
 			sourceErrorRepair(locale, identityError),
@@ -375,9 +380,13 @@ async function errorExecution(
 			},
 			(locale === "fr" ? cliFr : cliEn).commandFailed
 				.replace("{command}", command)
-				.replace(
-					"{reason}",
-					previewMessages[locale === "fr" ? "fr" : "en"].exportAccessibilityBlocked,
+				.replace("{reason}", () =>
+					[
+						previewMessages[locale === "fr" ? "fr" : "en"].exportAccessibilityBlocked,
+						...error.issues.map(({ file, line, message }) =>
+							file ? `${file}:${line}: ${message}` : message,
+						),
+					].join("\n"),
 				),
 		);
 	}
@@ -390,7 +399,6 @@ async function errorExecution(
 				.replace("{reason}", () => error.message),
 		);
 	}
-	const { LessonDiagnosticsError } = await import("./export/lesson-diagnostics");
 	if (
 		error instanceof LessonDiagnosticsError ||
 		(error instanceof CoursePracticeAdmissionError &&

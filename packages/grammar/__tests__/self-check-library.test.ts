@@ -1,7 +1,11 @@
-import { readFileSync } from "node:fs";
 import { validateContent } from "learning-patterns/patterns/self-check/logic.js";
 import { expect, it, vi } from "vitest";
-import { readLesson, readSelfCheckContent, SelfCheckContentError } from "../src/index";
+import {
+	lessonErrorMessage,
+	readLesson,
+	readSelfCheckContent,
+	SelfCheckContentError,
+} from "../src/index";
 
 vi.mock("learning-patterns/patterns/self-check/logic.js", async (importOriginal) => {
 	const library =
@@ -9,16 +13,10 @@ vi.mock("learning-patterns/patterns/self-check/logic.js", async (importOriginal)
 	return { ...library, validateContent: vi.fn(library.validateContent) };
 });
 
-const copy = (lang: "en" | "fr") =>
-	JSON.parse(
-		readFileSync(
-			new URL(`../../../apps/cli/src/shared/messages/${lang}.json`, import.meta.url),
-			"utf8",
-		),
-	).op.diagnostic;
 const errors = (text: string, lang: "en" | "fr" = "en") =>
 	readLesson(text, {
-		formatMessage: (message) => String(copy(lang)[message.key.replace("grammar.v4.", "")]),
+		formatMessage: ({ key, args }) =>
+			lessonErrorMessage(key.replace("grammar.v4.", ""), lang, args) ?? key,
 	}).errors.map((error) => ({ message: error.message, line: error.line }));
 const source = (evidence: string) =>
 	`# P\n::: self-check Task\nmodel: Model\n:: Criterion\nmissed: Hint\nevidence: ${evidence}\n:::\n`;
@@ -29,7 +27,8 @@ it("reports a library refusal no other diagnostic covers", () => {
 	});
 	expect(errors(source("Model"))).toEqual([
 		{
-			message: "The self-check library refuses this content. Check the task, model and criteria.",
+			message:
+				"Studio can’t use the content of this self-check. Check the task, the model answer and the criteria.",
 			line: 2,
 		},
 	]);
