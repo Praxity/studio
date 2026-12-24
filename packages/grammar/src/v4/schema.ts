@@ -44,6 +44,7 @@ import { displayText } from "../line-endings.ts";
 import { parseLogicConditionExpression, parseLogicScalarValue } from "../logic-condition.ts";
 import type { DesignVariants } from "../types.ts";
 import {
+	isRootRelativeAddress,
 	isSafeCaptionTrackUrl,
 	isSafeEmbedUrl,
 	isSafeMediaUrl,
@@ -52,7 +53,7 @@ import {
 	mediaUrlRefusal,
 	type UrlRefusal,
 } from "../utils.ts";
-import { tokenizeInline } from "./inline.ts";
+import { hasSpacedAddress, tokenizeInline } from "./inline.ts";
 import { lineColumn, tokenizeLesson } from "./lex/index.ts";
 import { expectedValue } from "./tree/analyze.ts";
 import { readHeaderSettings } from "./tree/build.ts";
@@ -403,11 +404,18 @@ function subjectUrlRefusal(
 	value: string,
 	raw = value,
 ): UrlRefusal | undefined {
-	if (kind === "source") return mediaUrlRefusal(value);
+	if (kind === "source") return mediaUrlRefusal(value) ?? rootRelativeRefusal(value);
 	if (kind !== "link") return undefined;
 	const nodes = tokenizeInline(raw).children;
-	return nodes.length === 1 && nodes[0].kind === "link"
-		? linkUrlRefusal(nodes[0].destination.value)
+	if (nodes.length !== 1) return undefined;
+	const [node] = nodes;
+	if (node.kind === "link")
+		return linkUrlRefusal(node.destination.value) ?? rootRelativeRefusal(node.destination.value);
+	return hasSpacedAddress(node) ? "link-address-space" : undefined;
+}
+function rootRelativeRefusal(value: string): UrlRefusal | undefined {
+	return isRootRelativeAddress(value) && !value.startsWith("//")
+		? "root-relative-address"
 		: undefined;
 }
 function linkSubject(value: string, raw = value): boolean {
@@ -434,16 +442,19 @@ function constraints(
 			span: location,
 			args: { type: node.type ?? node.kind, subject: definition.subject.kind },
 		});
-	else if (
-		value &&
-		(definition.subject.kind === "none" ||
-			(definition.subject.accepts && !definition.subject.accepts(value, node.subject?.raw)))
-	)
-		issues.push({
-			code: subjectUrlRefusal(definition.subject.kind, value, node.subject?.raw) ?? "bad-subject",
-			span: location,
-			args: { type: node.type ?? node.kind, subject: definition.subject.kind },
-		});
+	else if (value) {
+		const refusal = subjectUrlRefusal(definition.subject.kind, value, node.subject?.raw);
+		if (
+			refusal ||
+			definition.subject.kind === "none" ||
+			(definition.subject.accepts && !definition.subject.accepts(value, node.subject?.raw))
+		)
+			issues.push({
+				code: refusal ?? "bad-subject",
+				span: location,
+				args: { type: node.type ?? node.kind, subject: definition.subject.kind },
+			});
+	}
 	for (const child of node.children) {
 		if (!definition.allowedChildren.includes(child.kind))
 			issues.push(
@@ -502,7 +513,9 @@ function constraints(
 		if (!String(node.alt?.value ?? "").trim() && !decorative)
 			issues.push({ code: "missing-image-alt", span: location });
 		const source = String(node.source?.value ?? "");
-		const refusal = source.trim() ? mediaUrlRefusal(source) : undefined;
+		const refusal = source.trim()
+			? (mediaUrlRefusal(source) ?? rootRelativeRefusal(source))
+			: undefined;
 		if (!source.trim() || refusal)
 			issues.push({ code: refusal ?? "bad-subject", span: location, args: { subject: "source" } });
 	}
@@ -1951,7 +1964,45 @@ export function inlineText(nodes: readonly InlineNode[]): string {
 		)
 		.join("");
 }
-export function learnerInline(lesson: CourseLesson): InlineNode[] {
+export function inlineAddressErrors(
+	tree: AnalyzedLessonTree,
+): { code: UrlRefusal; start: number; end: number }[] {
+	const { source } = tree.stream;
+	if (!source.includes("](")) return [];
+	const lesson = { path: "", tree };
+	const reported = new Set(
+		descendants(tree.root).flatMap((node) =>
+			node.subject && getDefinition(node.type ?? "")?.subject.kind === "link"
+				? [node.subject.span.start]
+				: [],
+		),
+	);
+	const errors: { code: UrlRefusal; start: number; end: number }[] = [];
+	const report = (code: UrlRefusal, { start, end }: InlineNode) => {
+		if (reported.has(start)) return;
+		reported.add(start);
+		errors.push({ code, start, end });
+	};
+	const spaced = (nodes: readonly InlineNode[]) => {
+		for (const node of nodes) {
+			if (hasSpacedAddress(node)) report("link-address-space", node);
+			if ("children" in node) spaced(node.children);
+		}
+	};
+	const rootRelative = (nodes: readonly InlineNode[]) => {
+		for (const node of nodes) {
+			if (node.kind === "link") {
+				if (isRootRelativeAddress(node.destination.value)) report("root-relative-address", node);
+			} else if (node.kind === "source")
+				rootRelative(tokenizeInline(source, node.content).children);
+			else if (node.kind !== "term" && "children" in node) rootRelative(node.children);
+		}
+	};
+	spaced(learnerInline(lesson, true));
+	rootRelative(learnerInline(lesson));
+	return errors.sort((a, b) => a.start - b.start);
+}
+export function learnerInline(lesson: CourseLesson, everyText = false): InlineNode[] {
 	const { stream, root } = lesson.tree;
 	const result: InlineNode[] = [];
 	const seen = new Set<string>();
@@ -1961,7 +2012,7 @@ export function learnerInline(lesson: CourseLesson): InlineNode[] {
 		seen.add(key);
 		const append = (start: number, end: number) => {
 			const children = tokenizeInline(stream.source, { start, end }).children;
-			if (!blankAnswers) {
+			if (!blankAnswers || everyText) {
 				result.push(...children);
 				return;
 			}
@@ -1986,7 +2037,7 @@ export function learnerInline(lesson: CourseLesson): InlineNode[] {
 		if (cursor < end) append(cursor, end);
 	};
 	const visit = (node: TreeNode, covered = false, inBlanks = false) => {
-		if (getDefinition(node.type ?? "")?.literalText) return;
+		if (!everyText && getDefinition(node.type ?? "")?.literalText) return;
 		if (node.kind === "frontmatter" || node.type === "rule" || node.kind === "recovery") return;
 		for (const v of [node.subject, node.alt]) if (v) read(v.span.start, v.span.end);
 		if (node.value && !covered) read(node.value.span.start, node.value.span.end);

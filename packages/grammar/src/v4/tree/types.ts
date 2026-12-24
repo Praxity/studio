@@ -160,6 +160,8 @@ export type AnalysisDiagnosticCode =
 	| "svg-data-url"
 	| "unsafe-media-url"
 	| "unsafe-link-url"
+	| "root-relative-address"
+	| "link-address-space"
 	| "disallowed-child"
 	| "child-count"
 	| "missing-part"

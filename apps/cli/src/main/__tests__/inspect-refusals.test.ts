@@ -72,6 +72,8 @@ const lessons: Record<Code, Refused | Accepted | Unreachable> = {
 	"bad-subject": at(6, "::: button Go\n:::"),
 	"svg-data-url": at(6, "![Chart](data:image/svg+xml;base64,AAAA)"),
 	"unsafe-media-url": at(6, "![Chart](javascript:alert)"),
+	"root-relative-address": at(6, "Read the [guide](/other/page)."),
+	"link-address-space": at(6, "Read the [guide](/assets/my guide.pdf)."),
 	"unsafe-link-url": at(6, "::: button [Go](javascript:alert)\n:::"),
 	"disallowed-child": at(7, "::: free-response Question?\n::: note\nText\n:::\n:::"),
 	"child-count": at(6, "::: choice Question?\n(x) Yes\n:::"),
