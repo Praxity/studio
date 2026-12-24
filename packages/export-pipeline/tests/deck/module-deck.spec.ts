@@ -1122,12 +1122,13 @@ for (const locale of ["en", "fr"] as const) {
 			await page.addStyleTag({ content: `html { font-size: ${textSize} !important; }` });
 			const next = page.locator("#deck-next");
 			await next.click();
-			await page
-				.locator('[data-deck-slide]:not([hidden]) [data-block-id="practice-gate"]')
-				.locator(".praxity-assessment-stem-content")
-				.evaluate((element, text) => {
-					element.textContent = text;
-				}, title);
+			const question = page.locator(
+				'[data-deck-slide]:not([hidden]) [data-block-id="practice-gate"]',
+			);
+			await expect(question).toHaveAttribute("data-hydrated", "");
+			await question.locator(".praxity-assessment-stem-content").evaluate((element, text) => {
+				element.textContent = text;
+			}, title);
 			await next.click();
 			const notice = page.locator(".deck-gate-notice");
 			await expect(notice).toHaveText(
@@ -1163,6 +1164,12 @@ for (const locale of ["en", "fr"] as const) {
 			expect(layout.startsWithStatus).toBe(true);
 			expect(layout.height).toBeGreaterThanOrEqual(44);
 			expect(layout.bottom).toBeLessThanOrEqual(layout.statusTop + 1);
+			await notice.focus();
+			await page.keyboard.press("Shift+Tab");
+			await page.keyboard.press("Tab");
+			await expect(notice).toBeFocused();
+			await expectFocusRing(notice, 2, true);
+			await expectUnclippedRing(notice);
 		});
 	}
 }

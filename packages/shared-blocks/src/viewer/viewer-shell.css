@@ -3599,7 +3599,13 @@ body.praxity-layout-slides:has(.praxity-slide[data-slide-chrome="minimal"])
 }
 
 .praxity-deck
-	:is(.deck-panel-title, #main-content, #deck-more-below, #deck-script-scroll):focus-visible {
+	:is(
+		.deck-panel-title,
+		#main-content,
+		#deck-more-below,
+		#deck-script-scroll,
+		.deck-gate-notice
+	):focus-visible {
 	outline-offset: -3px !important;
 }
 
