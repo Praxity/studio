@@ -9,7 +9,7 @@ import {
 import { flattenLogicBlocks } from "@praxity/shared-blocks/logic/flatten-blocks";
 import type { AssessmentBlockData, PraxityBlock } from "@praxity/shared-blocks/types";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
-import { SCORM2004_RESPONSE_LIMIT } from "./api/scorm2004.ts";
+import { SCORM2004_RESPONSE_LIMIT } from "./interaction-response.ts";
 import {
 	RESULT_ROOM,
 	SCORM12_SUSPEND_DATA_LIMIT,

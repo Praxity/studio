@@ -1000,9 +1000,7 @@ describe("reveal answers across assessment types", () => {
 			{ once: true },
 		);
 		fireEvent.click(screen.getByRole("button", { name: "Submit" }));
-		expect(reports).toMatchObject([
-			{ responseText: '{"a":"Control","b":"Wrong"}', matchingTargets: [1, 3] },
-		]);
+		expect(reports).toMatchObject([{ responseText: "Hazard: Control | Risk: Wrong" }]);
 		expect(
 			Array.from(
 				container.querySelectorAll("[data-assessment-correct-answers] li"),
@@ -2121,9 +2119,6 @@ describe("PreviewAssessmentBlock — hotspot", () => {
 
 	it("accepts every correct spot, reports each one and restores the answer", () => {
 		const block = spots(true);
-		const ids = (block.data.response as { hotspots: { id: string }[] }).hotspots.map(
-			({ id }) => id,
-		);
 		const { values } = installLearnerBlockState();
 		const reports: Array<{ responseText: string }> = [];
 		const collect = (event: Event) => reports.push((event as CustomEvent).detail);
@@ -2139,9 +2134,7 @@ describe("PreviewAssessmentBlock — hotspot", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Submit" }));
 		document.removeEventListener("praxity:assessment-response", collect);
 		expect(first.container.querySelector("[data-score]")).toHaveAttribute("data-score", "10");
-		expect(reports.map(({ responseText }) => responseText)).toEqual([
-			[ids[0], ids[1]].sort().join("[,]"),
-		]);
+		expect(reports.map(({ responseText }) => responseText)).toEqual(["Valve | Gauge"]);
 		expect(values.get("spots")).toMatchObject({ correct: true, attemptCount: 1 });
 		first.unmount();
 		const second = showSpots(block);

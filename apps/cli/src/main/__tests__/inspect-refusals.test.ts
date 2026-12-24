@@ -506,6 +506,127 @@ const publication: {
 	},
 ];
 
+describe("rules that hide a question the pass mark needs", () => {
+	const rating = "::: rating Sure? {name=sure}\n1. Low\n2. High\n:::\n";
+	const question = (name: string, settings = "scored") =>
+		`::: choice Question? {name=${name} ${settings}}\n(x) Yes\n( ) No\n:::\n`;
+	const rule = (action: string) => `::: rule\nif: @sure.value is 1\nthen: ${action}\n:::\n`;
+	const group = `::: group Check {name=check}\n${question("first")}${question("second")}${question("third", "")}:::\n`;
+	const save = async (root: string, body: string, passingScore?: number) => {
+		await writeFile(join(root, "lesson.prax"), page(body));
+		await writeFile(join(root, "praxity.json"), JSON.stringify({ export: { passingScore } }));
+		await persistFixtureIdentity(root);
+	};
+	const hiding = async (root: string, ...options: string[]) => {
+		const results = [await exported(root, ...options), ...(await inspected(root))];
+		return results.map(({ exitCode, output }) => {
+			expect(exitCode).toBe(0);
+			return (output.warnings ?? []).filter(
+				({ code }: { code: string }) => code === "scored-question-hidden",
+			);
+		});
+	};
+
+	it.each([
+		["the question", rating + question("quiz") + rule("hide @quiz"), [1]],
+		[
+			"its section",
+			`${rating}## Part {name=part}\n\n${question("quiz")}${rule("hide @part")}`,
+			[1],
+		],
+		[
+			"the accordion around it",
+			`${rating}::: accordion {name=panels}\n:: Panel\n${question("quiz")}:::\n${rule("hide @panels")}`,
+			[1],
+		],
+		[
+			"two questions, in one rule",
+			rating + question("quiz") + question("other") + rule("hide @quiz, @other"),
+			[1],
+		],
+		[
+			"the question, in two rules",
+			rating + question("quiz") + rule("hide @quiz") + rule("hide @quiz"),
+			[1, 2],
+		],
+		["every scored question of a group", rating + group + rule("hide @first, @second"), [1]],
+		[
+			"every scored question of a group, in two rules",
+			rating + group + rule("hide @first") + rule("hide @second"),
+			[1],
+		],
+		["one scored question of a group", rating + group + rule("hide @first"), []],
+		["a group's heading, not its questions", rating + group + rule("hide @check"), []],
+		[
+			"an optional question and one without a score",
+			rating +
+				question("quiz") +
+				question("extra", "scored required=false") +
+				question("poll", "") +
+				rule("hide @extra, @poll"),
+			[],
+		],
+	])(
+		"export and inspect warn once per rule, and once per group, about %s",
+		async (_name, body, expected) => {
+			const root = await course({ "lesson.prax": "" });
+			await save(root, body, 0.8);
+			const rules = page(body)
+				.split("\n")
+				.flatMap((text, index) => (text === "::: rule" ? [index + 1] : []));
+			for (const warnings of await hiding(root))
+				expect(warnings.map(({ line }: { line: number }) => line)).toEqual(
+					expected.map((number) => rules[number - 1]),
+				);
+		},
+	);
+
+	it.each([
+		[
+			"question",
+			question("quiz"),
+			"hide @quiz",
+			"show @quiz",
+			"The rule on line 14 can hide the question at lesson.prax:10, which the pass mark needs",
+			"La règle de la ligne 14 peut masquer la question à lesson.prax:10, dont le seuil de réussite a besoin",
+		],
+		[
+			"question in an accordion",
+			`::: accordion {name=panels}\n:: Panel\n${question("quiz")}:::\n`,
+			"hide @panels",
+			"show @panels",
+			"The rule on line 17 can hide the question at lesson.prax:12, which the pass mark needs",
+			"La règle de la ligne 17 peut masquer la question à lesson.prax:12, dont le seuil de réussite a besoin",
+		],
+		[
+			"group",
+			group,
+			"hide @first, @second",
+			"show @first, @second",
+			"The rule on line 24, alone or with other rules on its page, can hide every scored question in the group at lesson.prax:10. The pass mark needs an answer to one of them",
+			"La règle de la ligne 24, seule ou avec d’autres règles de sa page, peut masquer toutes les questions notées du groupe à lesson.prax:10. Le seuil de réussite a besoin d’une réponse à l’une d’elles",
+		],
+	])(
+		"each way out in the warning about a %s clears it",
+		async (_name, body, hide, show, en, fr) => {
+			const root = await course({ "lesson.prax": "" });
+			const hidden = rating + body + rule(hide);
+			await save(root, hidden, 0.8);
+			for (const [language, message] of [
+				["en", en],
+				["fr", fr],
+			]) {
+				const [[warning]] = await hiding(root, "--lang", language);
+				expect(warning).toMatchObject({ severity: "warning", file: "lesson.prax", message });
+			}
+			await save(root, hidden + rule(show), 0.8);
+			expect(await hiding(root)).toEqual([[], [], []]);
+			await save(root, hidden);
+			expect(await hiding(root)).toEqual([[], [], []]);
+		},
+	);
+});
+
 describe("other reasons export refuses a lesson", () => {
 	it.each(publication)("inspect reports $name", async (sample) => {
 		const root = await course({ "lesson.prax": page(sample.body) }, sample.manifest);
