@@ -173,7 +173,10 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 			destination.className = "praxity-text-dimmed";
 			destination.dataset.distractorDestination = "";
 			const deviceMode = withWrittenAnswerNotice(host.practiceDeviceMode, root.lang, doc);
+			destination.id = `${answer.id}-destination`;
 			destination.textContent = deviceMode;
+			if (deviceMode !== host.practiceDeviceMode)
+				check.setAttribute("aria-describedby", destination.id);
 			const recovery = doc.createElement("div"),
 				notSaved = doc.createElement("p");
 			recovery.dataset.distractorRecovery = "";

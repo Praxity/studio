@@ -195,7 +195,8 @@ itself. Its ZIP holds two things:
 - `site/` is the HTML export, with pages that load the `runtime` host script. It
   names no server, customer or secret. When a learner checks a choice question
   or a highlight, the page sends the answer to `/api/course-events` on the address it
-  came from, as described below. Private choices and written answers are never sent.
+  came from, as described below. Private choices and the text of
+  written answers are never sent. For a written answer, the page sends only that one was written.
   Like every HTML export, its pages contain the answers they check.
 - `course.json` holds the answer key. Keep it private: the host reads it when the
   course is installed and must never serve it.
@@ -249,7 +250,8 @@ and `age`. The page sends it when the learner chooses "Show feedback" in a self-
 "Check my answer" in write the wrong options, with an answer in the box. The answer's text, the
 learner's rating of it and the wrong options they write stay in the browser. The page
 sends the event again if the learner checks another answer or comes back and checks the
-same one.
+same one. The page shows no sign-in message for this event, because the words are saved in
+the browser either way.
 
 The host identifies the learner from its own sign-in and works out right or wrong from
 `course.json`. It returns 401 when nobody is signed in, and 412 when the

@@ -36,7 +36,11 @@ const content = {
 };
 const scRevision = selfCheckContentRevision(content);
 const doms: JSDOM[] = [];
-beforeEach(() => vi.useFakeTimers());
+let reply: number;
+beforeEach(() => {
+	vi.useFakeTimers();
+	reply = 204;
+});
 afterEach(() => {
 	for (const dom of doms.splice(0)) {
 		disposeSelfCheckDocument(dom.window.document);
@@ -47,7 +51,7 @@ afterEach(() => {
 });
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
-async function openPage(lang: "en" | "fr", served = true) {
+async function openPage(lang: "en" | "fr", served = true, signedInFor = 3_600_000) {
 	const dom = new JSDOM(
 		`<html lang="${lang}"><head>${served ? '<meta name="praxity-learner" content="robin">' : ""}</head><body><div data-self-check data-self-check-id="reason" data-self-check-revision="${scRevision}" data-self-check-src="check.json" lang="${lang}"><textarea id="reason-answer"></textarea><p id="help"></p><p data-self-check-error hidden></p></div>${renderWriteDistractors(
 			{ question: "Question", count: 1, items: [{ id: "one" }] },
@@ -64,6 +68,7 @@ async function openPage(lang: "en" | "fr", served = true) {
 	const win = dom.window as unknown as Window & typeof globalThis;
 	const doc = win.document;
 	const sent: unknown[] = [];
+	const requests: string[] = [];
 	const page = {
 		courseId: "course",
 		strings: {},
@@ -77,9 +82,10 @@ async function openPage(lang: "en" | "fr", served = true) {
 	Object.assign(win, {
 		setTimeout: globalThis.setTimeout,
 		clearTimeout: globalThis.clearTimeout,
-		fetch: async (_url: string, init: RequestInit) => {
+		fetch: async (url: string, init: RequestInit) => {
 			sent.push(JSON.parse(init.body as string));
-			return new Response(null, { status: 204 });
+			requests.push(JSON.stringify([url, init]));
+			return new Response(null, { status: reply });
 		},
 		__praxityBlockState: provider,
 		__praxitySelfCheckCore: { implementation: async () => undefined },
@@ -128,7 +134,7 @@ async function openPage(lang: "en" | "fr", served = true) {
 		version: "version-1",
 		learner: "robin",
 		isCurrent: () => true,
-		signedInUntil: Date.now() + 3_600_000,
+		signedInUntil: Date.now() + signedInFor,
 	});
 	const owner = selfCheckDocument(doc, true);
 	selfCheckRuntime(doc);
@@ -148,12 +154,24 @@ async function openPage(lang: "en" | "fr", served = true) {
 	return {
 		win,
 		sent,
+		requests,
+		waiting: () =>
+			Object.entries({ ...win.localStorage })
+				.filter(([key]) => key.startsWith("praxity-answer:"))
+				.map(([, value]) => value as string),
+		saved: (blockId: string) => JSON.stringify(provider.get(blockId)),
+		signInNotice: () =>
+			doc.querySelector<HTMLDialogElement>("dialog[data-sign-in-notice]")?.childElementCount,
 		runtime,
 		selfCheckNotice() {
 			controls.saveStatus();
 			return root.querySelector("[data-self-check-mode]")?.textContent;
 		},
 		distractorsNotice: () => doc.querySelector("[data-distractor-destination]")?.textContent,
+		checkDescription() {
+			const check = doc.querySelector('[data-distractor-action="check"]');
+			return doc.getElementById(check?.getAttribute("aria-describedby") ?? "")?.textContent;
+		},
 		async selfCheck(answer: string) {
 			await runtime.session.dispatch({ type: "edit", blockId: "reason", answer });
 			await runtime.session.dispatch({ type: "retry", blockId: "reason" });
@@ -197,6 +215,25 @@ it("says an answer to write the wrong options was written, without its text", as
 	expect(page.sent).toHaveLength(1);
 });
 
+it.each([
+	["has expired", 0, 401, 2],
+	["ended early", 3_600_000, 401, 0],
+	["is now someone else's", 3_600_000, 412, 0],
+])("doesn't interrupt the comparison when the sign-in %s", async (_, signedInFor, status, kept) => {
+	reply = status;
+	const page = await openPage("en", true, signedInFor);
+	await page.selfCheck("My private words");
+	await page.distractors("My private words");
+	expect(page.requests).toHaveLength(2);
+	expect(page.signInNotice()).toBe(0);
+	expect(page.waiting()).toHaveLength(kept);
+	expect([...page.requests, ...page.waiting()].join()).not.toContain("private words");
+	for (const id of ["reason", "options"]) expect(page.saved(id)).toContain("My private words");
+	await vi.advanceTimersByTimeAsync(30_000);
+	expect(page.requests).toHaveLength(2 + kept);
+	expect(page.signInNotice()).toBe(0);
+});
+
 it("sends nothing when the learner uses another kind of block", async () => {
 	const { win, sent } = await openPage("en");
 	dispatchSelfCheckEvent(
@@ -229,9 +266,11 @@ it.each([
 		const served = await openPage(lang);
 		expect(served.selfCheckNotice()).toBe(selfCheck + notice);
 		expect(served.distractorsNotice()).toContain(distractors + notice);
+		expect(served.checkDescription()).toBe(served.distractorsNotice());
 		const other = await openPage(lang, false);
 		expect(other.selfCheckNotice()).toBe(selfCheck);
 		expect(other.distractorsNotice()).toContain(distractors);
 		expect(other.distractorsNotice()).not.toContain(notice);
+		expect(other.checkDescription()).toBeUndefined();
 	},
 );
