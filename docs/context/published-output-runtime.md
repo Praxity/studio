@@ -209,12 +209,14 @@ recorded answers as ordinary clicks and typing, one per animation frame, so the
 rules run between them. On a page without rules that happens as soon as the
 activity starts. On a page with rules, the loader first waits until every script it
 has asked for has arrived or failed and, where rules read a self-check, until the
-rules have run once. If the rules' or the self-check's own script failed, it doesn't
-wait for that run. Early ticks are added to the saved ones; an early rating replaces
+rules have run once. If the rules' or the self-check's own script failed, or the
+self-check's arrived after the page had given up on it, the rules can't run, so it
+doesn't wait for that run. Early ticks are added to the saved ones; an early rating replaces
 the saved one; an early name never replaces a saved signature. Anything the learner
 does in the started activity wins over the recorded answer, and an answer to an
 activity that a rule has hidden is dropped. A script that neither arrives nor fails
-keeps the answer waiting, and leaving the page during the wait loses it.
+keeps the answer waiting, and so does a hidden tab, because browsers draw no frames
+there. Leaving the page during the wait loses the answer.
 On a page with a document owner, recorded answers survive the first provider install
 from the initial, undefined provider. Reset, hide and later provider replacement
 discard them, and the loader enters nothing once its lifetime is revoked.

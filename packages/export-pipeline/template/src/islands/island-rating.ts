@@ -10,6 +10,7 @@ import {
 	shouldAttachIslandAutomatically,
 } from "@praxity/shared-blocks/self-check-consumers";
 import { bindDeckControls } from "../components/deck-control-activation";
+import type {} from "../early-answers";
 
 type RatingBlockState = { value: number };
 
@@ -137,6 +138,7 @@ function enhanceRatingRoot(root: HTMLElement): () => void {
 	});
 
 	const choose = (input: HTMLInputElement, current: () => boolean) => {
+		window.__praxityEarlyAnswers?.answers.delete(root);
 		sync();
 		dispatchSelfCheckEvent(
 			new CustomEvent("praxity:block-interaction", {
@@ -190,6 +192,7 @@ function enhanceRatingRoot(root: HTMLElement): () => void {
 	cleanups.push(() => fieldset.removeEventListener("pointerleave", resetPreview));
 
 	for (const option of options) option.checked = false;
+	if (slider) slider.value = slider.defaultValue;
 	const restoredValue = readRestoredRatingValue(blockId, options);
 	if (restoredValue !== undefined) {
 		const restored = options.find((option) => Number(option.value) === restoredValue);

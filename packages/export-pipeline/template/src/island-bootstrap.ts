@@ -73,7 +73,8 @@ installEntranceMotionGlobal();
 			asked = loaded.size;
 			await Promise.allSettled(loaded.values());
 		}
-		await Promise.all([loaded.get("logic"), loaded.get("selfCheck")]).then(
+		const refused = Promise.race([owner?.answers.detached("selfCheck"), undefined]);
+		await Promise.all([loaded.get("logic"), loaded.get("selfCheck"), refused]).then(
 			() => afterSelfCheckFinalization(document, enter, "settled"),
 			enter,
 		);

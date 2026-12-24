@@ -70,6 +70,8 @@ afterEach(() => {
 	loadBrowserModule.mockReset();
 });
 
+const score = () => JSON.parse(data).v?.score ?? 0;
+const eventually = <T>(read: () => T) => expect.poll(read, { timeout: 5000 });
 const settle = (ms = 60) => new Promise((done) => setTimeout(done, ms));
 
 async function visit({
@@ -79,15 +81,17 @@ async function visit({
 	fail = [] as Script[],
 	early = [] as string[],
 	name = "",
-	again = true,
 	observe = false,
+	elsewhere = false,
 	before = (_script: Script, _win: Window & typeof globalThis) => {},
 } = {}) {
 	vi.resetModules();
 	const withRules = rules.length > 0;
 	const wanted = [...page, ...(withRules ? ["logic"] : [])] as Script[];
 	const list = page.flatMap((type) =>
-		type === "tooltip" ? [] : [blocks[type as keyof typeof blocks]],
+		type === "tooltip" || (elsewhere && type === "self-check")
+			? []
+			: [blocks[type as keyof typeof blocks]],
 	);
 	const config = {
 		courseId: "course",
@@ -214,18 +218,9 @@ async function visit({
 		await settle();
 		shown.push(ticked());
 	}
-	if (again && arrive.length === wanted.length) {
-		for (const id of early) {
-			if (!box(id).checked) box(id).click();
-			await settle(40);
-		}
-		if (typed && name && typed.closest<HTMLElement>("[data-island]")?.dataset.signed !== "true")
-			write();
-	}
 	await settle(250);
 	return {
-		score: JSON.parse(data).v?.score ?? 0,
-		ticked: ticked(),
+		ticked,
 		shown,
 		saves,
 		box,
@@ -235,39 +230,55 @@ async function visit({
 
 const saved = (...checkedItemIds: string[]) => answers.set("checks", { checkedItemIds });
 
+const visitBeforeTheRule = async (options: { page?: Script[]; arrive?: Script[] }) => {
+	const rules = [add("old", "and", when("checks", "completedCount", 9))];
+	await visit({ ...options, rules });
+	await eventually(() => JSON.parse(data).r).toEqual({ old: 0 });
+};
+
 describe.each<[string, Script[]]>([
 	["the activity first", ["checklist", "logic"]],
 	["the rules first", ["logic", "checklist"]],
 ])("with %s", (_name, arrive) => {
 	it("counts the only missing tick once, and not again on the next visit", async () => {
 		saved("one", "two");
-		expect((await visit({ arrive, early: ["three"] })).score).toBe(1);
-		expect((await visit({ arrive })).score).toBe(1);
-		expect(answers.get("checks")).toEqual({ checkedItemIds: ["one", "two", "three"] });
+		await visit({ arrive, early: ["three"] });
+		await eventually(score).toBe(1);
+		await visit({ arrive });
+		await eventually(score).toBe(1);
+		await eventually(() => answers.get("checks")).toEqual({
+			checkedItemIds: ["one", "two", "three"],
+		});
 	});
 
 	it("counts a rule the author added after an earlier visit that left the list untouched", async () => {
-		await visit({ arrive, rules: [add("old", "and", when("checks", "completedCount", 9))] });
-		expect((await visit({ arrive, early: ["one", "two", "three"] })).score).toBe(1);
-		expect((await visit({ arrive })).score).toBe(1);
+		await visitBeforeTheRule({ arrive });
+		await visit({ arrive, early: ["one", "two", "three"] });
+		await eventually(score).toBe(1);
+		await visit({ arrive });
+		await eventually(score).toBe(1);
 	});
 
 	it("counts the last tick after a visit that never reached the activity", async () => {
 		saved("one", "two");
 		await visit({ arrive: ["logic"] });
-		expect((await visit({ arrive, early: ["three"] })).score).toBe(1);
-		expect((await visit({ arrive })).score).toBe(1);
+		await visit({ arrive, early: ["three"] });
+		await eventually(score).toBe(1);
+		await visit({ arrive });
+		await eventually(score).toBe(1);
 	});
 
 	it("does not count work finished before the rule existed", async () => {
-		await visit({ arrive, rules: [add("old", "and", when("checks", "completedCount", 9))] });
+		await visitBeforeTheRule({ arrive });
 		saved("one", "two", "three");
-		expect((await visit({ arrive })).score).toBe(0);
+		await visit({ arrive });
+		await eventually(score).toBe(0);
 	});
 
 	it.each([1, 2, 3])("lets the rules see %i of three early ticks", async (count) => {
 		const rules = [add("some", "and", when("checks", "completedCount", count))];
-		expect((await visit({ arrive, rules, early: ["one", "two", "three"] })).score).toBe(1);
+		await visit({ arrive, rules, early: ["one", "two", "three"] });
+		await eventually(score).toBe(1);
 	});
 });
 
@@ -279,14 +290,16 @@ it.each<[Script[]]>([
 	[["logic", "rating", "checklist"]],
 ])("counts a rule that reads two activities when scripts arrive as %j", async (arrive) => {
 	const page: Script[] = ["checklist", "rating"];
-	await visit({ page, rules: [add("old", "and", when("checks", "completedCount", 9))] });
+	await visitBeforeTheRule({ page });
 	answers.set("sure", { value: 2 });
 	const rules = [
 		add("both", "and", when("checks", "isCompleted", true), when("sure", "isCompleted", true)),
 	];
 	const early = ["one", "two", "three"];
-	expect((await visit({ page, rules, arrive, early })).score).toBe(1);
-	expect((await visit({ page, rules, arrive })).score).toBe(1);
+	await visit({ page, rules, arrive, early });
+	await eventually(score).toBe(1);
+	await visit({ page, rules, arrive });
+	await eventually(score).toBe(1);
 });
 
 it.each<[Script[]]>([
@@ -294,10 +307,10 @@ it.each<[Script[]]>([
 	[["self-check", "checklist", "logic"]],
 ])("counts on a page whose rules also read a self-check, as %j", async (arrive) => {
 	const page: Script[] = ["checklist", "self-check"];
-	const old = [add("old", "and", when("checks", "completedCount", 9))];
-	await visit({ page, rules: old });
+	await visitBeforeTheRule({ page });
 	const rules = [finished, { ...add("why", "and", when("why", "isCompleted", true)) }];
-	expect((await visit({ page, rules, arrive, early: ["one", "two", "three"] })).score).toBe(1);
+	await visit({ page, rules, arrive, early: ["one", "two", "three"] });
+	await eventually(score).toBe(1);
 });
 
 it("gives nothing for a tick in a list that a rule then hides", async () => {
@@ -310,15 +323,15 @@ it("gives nothing for a tick in a list that a rule then hides", async () => {
 		actions: [{ type: "hide", target: "checks" }],
 	};
 	const early = ["one", "two", "three"];
-	const { score, doc } = await visit({ rules: [hide, finished], early, again: false });
+	const { doc } = await visit({ rules: [hide, finished], early });
 	expect(doc.querySelector<HTMLElement>('[data-block-id="checks"]')?.hidden).toBe(true);
-	expect(score).toBe(0);
+	expect(score()).toBe(0);
 });
 
 it("saves the answer when the rules script fails", async () => {
-	const { ticked } = await visit({ early: ["one"], fail: ["logic"], again: false });
-	expect(ticked).toEqual(["one"]);
-	expect(answers.get("checks")).toEqual({ checkedItemIds: ["one"] });
+	const { ticked } = await visit({ early: ["one"], fail: ["logic"] });
+	await eventually(ticked).toEqual(["one"]);
+	await eventually(() => answers.get("checks")).toEqual({ checkedItemIds: ["one"] });
 });
 
 it("saves the answer on a self-check page when the rules script fails", async () => {
@@ -326,9 +339,8 @@ it("saves the answer on a self-check page when the rules script fails", async ()
 		page: ["checklist", "self-check"],
 		early: ["one"],
 		fail: ["logic"],
-		again: false,
 	});
-	expect(answers.get("checks")).toEqual({ checkedItemIds: ["one"] });
+	await eventually(() => answers.get("checks")).toEqual({ checkedItemIds: ["one"] });
 });
 
 it("shows the saved ticks while the rules script is still on its way", async () => {
@@ -340,21 +352,27 @@ it("shows the saved ticks while the rules script is still on its way", async () 
 
 it("waits for nothing on a page without rules", async () => {
 	const page: Script[] = ["checklist", "rating"];
-	const { shown } = await visit({ page, rules: [], arrive: ["checklist"], early: ["one"] });
-	expect(shown).toEqual([["one"]]);
+	const { ticked } = await visit({ page, rules: [], arrive: ["checklist"], early: ["one"] });
+	await eventually(ticked).toEqual(["one"]);
 });
 
 it("signs with the early name and counts it once", async () => {
 	const page: Script[] = ["signature"];
 	const rules = [add("signed", "and", when("sign", "isSigned", true))];
-	expect((await visit({ page, rules, name: "Ada" })).score).toBe(1);
-	expect((await visit({ page, rules })).score).toBe(1);
-	expect(answers.get("sign")).toEqual({ completed: true, method: "type", typedValue: "Ada" });
+	await visit({ page, rules, name: "Ada" });
+	await eventually(score).toBe(1);
+	await visit({ page, rules });
+	await eventually(score).toBe(1);
+	await eventually(() => answers.get("sign")).toEqual({
+		completed: true,
+		method: "type",
+		typedValue: "Ada",
+	});
 });
 
 it("gives the rules their first look on a self-check page when an unrelated script fails", async () => {
 	const page: Script[] = ["checklist", "self-check", "tooltip"];
-	await visit({ page, rules: [add("old", "and", when("checks", "completedCount", 9))] });
+	await visitBeforeTheRule({ page });
 	const answer = { answer: "A reason.", ticked: [] };
 	const contentRevision = selfCheckContentRevision(content);
 	answers.set("why", {
@@ -366,20 +384,35 @@ it("gives the rules their first look on a self-check page when an unrelated scri
 	const rules = [finished, add("why", "and", when("why", "isCompleted", true))];
 	const arrive: Script[] = ["checklist", "logic", "tooltip", "self-check"];
 	const early = ["one", "two", "three"];
-	expect((await visit({ page, rules, arrive, early, fail: ["tooltip"], again: false })).score).toBe(
-		1,
-	);
+	await visit({ page, rules, arrive, early, fail: ["tooltip"] });
+	await eventually(score).toBe(1);
 });
 
-it("saves the answer when the self-check's own script fails", async () => {
+it("saves the answer when the self-check's script comes after its box was given up on", async () => {
 	const page: Script[] = ["checklist", "self-check"];
-	await visit({ page, early: ["one"], fail: ["self-check"], again: false });
-	expect(answers.get("checks")).toEqual({ checkedItemIds: ["one"] });
+	await visit({
+		page,
+		arrive: ["checklist", "logic", "self-check"],
+		early: ["one"],
+		before(script, win) {
+			if (script === "self-check") win.__praxitySelfCheckDocument?.answers.detach("selfCheck");
+		},
+	});
+	await eventually(() => answers.get("checks")).toEqual({ checkedItemIds: ["one"] });
+});
+
+it.each([
+	["on this page", false],
+	["on another page", true],
+])("saves the answer when the script of a self-check %s fails", async (_name, elsewhere) => {
+	const page: Script[] = ["checklist", "self-check"];
+	await visit({ page, early: ["one"], fail: ["self-check"], elsewhere });
+	await eventually(() => answers.get("checks")).toEqual({ checkedItemIds: ["one"] });
 });
 
 it("also waits for a script asked for during the wait", async () => {
 	const page: Script[] = ["checklist", "signature"];
-	await visit({ page, rules: [add("old", "and", when("checks", "completedCount", 9))] });
+	await visitBeforeTheRule({ page });
 	answers.set("sign", { completed: true, method: "type", typedValue: "Ada" });
 	const both = add(
 		"both",
@@ -389,15 +422,14 @@ it("also waits for a script asked for during the wait", async () => {
 	);
 	const arrive: Script[] = ["checklist", "logic", "signature"];
 	const early = ["one", "two", "three"];
-	const { score } = await visit({
+	await visit({
 		page,
 		rules: [both],
 		arrive,
 		early,
 		observe: true,
-		again: false,
 	});
-	expect(score).toBe(1);
+	await eventually(score).toBe(1);
 });
 
 it("doesn't enter an answer once the learner record it was given for is replaced", async () => {
@@ -406,7 +438,6 @@ it("doesn't enter an answer once the learner record it was given for is replaced
 	const { saves, ticked } = await visit({
 		page,
 		early: ["one"],
-		again: false,
 		before(script, win) {
 			if (script === "logic")
 				Object.defineProperty(win, "__praxityBlockState", {
@@ -416,7 +447,7 @@ it("doesn't enter an answer once the learner record it was given for is replaced
 				});
 		},
 	});
-	expect(ticked).toEqual([]);
+	expect(ticked()).toEqual([]);
 	expect(saves).not.toHaveBeenCalled();
 	expect(replacement).not.toHaveBeenCalled();
 });
@@ -425,12 +456,15 @@ it("doesn't sign an early name once the learner turns to drawing", async () => {
 	const { doc } = await visit({
 		page: ["signature"],
 		name: "Ada",
-		again: false,
 		before(script, win) {
 			if (script === "logic")
 				win.document.querySelector<HTMLElement>('[data-block-id="sign"] [role="tab"]')?.click();
 		},
 	});
 	expect(doc.querySelector<HTMLElement>('[data-block-id="sign"]')?.dataset.signed).toBe("false");
-	expect(answers.get("sign")).toEqual({ completed: false, method: "draw", typedValue: "Ada" });
+	await eventually(() => answers.get("sign")).toEqual({
+		completed: false,
+		method: "draw",
+		typedValue: "Ada",
+	});
 });

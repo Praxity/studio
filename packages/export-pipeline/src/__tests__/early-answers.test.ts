@@ -220,6 +220,32 @@ it("keeps what the learner does after the activity starts over the early answer"
 	expect(set).not.toHaveBeenCalled();
 });
 
+it.each(["pointerup", "Enter"])(
+	"keeps a slider value confirmed with %s after the activity starts",
+	async (how) => {
+		const { slider, set, start } = setup({ slide: { value: 1 } });
+		slider.focus();
+		slider.value = "3";
+		slider.dispatchEvent(new Event("input", { bubbles: true }));
+		start();
+		expect(slider.value).toBe("1");
+		slider.dispatchEvent(
+			how === "Enter" ? new KeyboardEvent("keydown", { key: "Enter" }) : new Event(how),
+		);
+		await enter();
+		expect(slider.value).toBe("1");
+		expect(set).toHaveBeenCalledExactlyOnceWith("slide", { value: 1 });
+	},
+);
+
+it("puts a slider back to its start when nothing was saved", () => {
+	const { slider, set, start } = setup({});
+	slider.value = "3";
+	start();
+	expect(slider.value).toBe("1");
+	expect(set).not.toHaveBeenCalled();
+});
+
 it("doesn't replace a signature drawn after the activity starts", async () => {
 	const { name, set, start, type } = setup({});
 	type("Ada");
