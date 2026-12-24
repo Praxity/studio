@@ -4,6 +4,7 @@ import {
 	getSelfCheckActivationStrings,
 	getSelfCheckHostStrings,
 } from "@praxity/shared-blocks/i18n/self-check-host-strings";
+import { withWrittenAnswerNotice } from "@praxity/shared-blocks/i18n/written-answer-notice";
 import type { SelfCheckEffectTicket, SelfCheckRuntime } from "./self-check-runtime";
 export type SelfCheckControls = Omit<ReturnType<typeof installSelfCheckControls>, "projectReset">;
 export function installSelfCheckControls(
@@ -62,9 +63,11 @@ export function installSelfCheckControls(
 		mode.textContent =
 			destination === "lms"
 				? host.selfCheckLmsNotice
-				: saved?.status === "saved"
-					? host.selfCheckDeviceNotice
-					: ui.selfCheckDeviceMode;
+				: withWrittenAnswerNotice(
+						saved?.status === "saved" ? host.selfCheckDeviceNotice : ui.selfCheckDeviceMode,
+						locale,
+						doc,
+					);
 		saveNotice.textContent =
 			saved?.status === "saved"
 				? destination === "lms" && saved.destination === "device"
