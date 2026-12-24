@@ -13,7 +13,7 @@ Put question parts before the first option. Put an option's `feedback:` directly
 An option's feedback shows only under that option, and only when the learner chose it. If they chose an option without feedback, they see just the result. Feedback for the whole question shows below the options:
 
 - `correct:` or `incorrect:` shows for every answer with that result, along with the chosen options' own feedback. Text that repeats a chosen option's feedback shows once.
-- `feedback:` shows when the question has no `correct:` or `incorrect:` for that result and no chosen option with that result has its own feedback. In a question with no right answer, `feedback:` shows for every answer.
+- `feedback:` shows when the question has no `correct:` or `incorrect:` for that result and no chosen option with that result has its own feedback.
 
 After a learner checks an answer, Studio shows Correct or Incorrect whenever the question has a right answer, even if it is unscored and you wrote no feedback. Write `feedback: never` before the first option to hide the result; the question then says Completed. It has no effect if you also write `correct:`, `incorrect:` or option feedback, and `feedbackMode=reveal` still shows the result.
 

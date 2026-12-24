@@ -400,20 +400,28 @@ export function toBlocks(
 				part(node, "feedback");
 			return field ? [textBlock(field, paragraphs(text), name)] : undefined;
 		};
-		const correct = resultFeedback("correct");
-		const incorrect = resultFeedback("incorrect");
-		const copied =
-			(!partText(node, "correct") && correctOption ? correct : undefined) ??
-			(!partText(node, "incorrect") && incorrectOption ? incorrect : undefined);
+		const results = {
+			correct: resultFeedback("correct"),
+			incorrect: resultFeedback("incorrect"),
+		};
+		const unauthored = (["correct", "incorrect"] as const).filter(
+			(name) => results[name] && !partText(node, name),
+		);
+		const copy = unauthored.find((name) => optionFor(name === "correct"));
 		const generic = assessmentFeedbackText({ feedback: partText(node, "feedback") }).correct;
+		const genericPart = part(node, "feedback");
+		const genericSlot =
+			copy && generic
+				? (unauthored.find((name) => !optionFor(name === "correct")) ?? "fallback")
+				: undefined;
+		if (genericSlot === "fallback" && genericPart) optionFeedback.push(genericPart);
 		const feedback = {
-			correct,
-			incorrect,
-			...(copied && generic
+			...results,
+			...(copy && generic && genericSlot === "fallback"
 				? {
 						fallback: [
 							{
-								id: `${copied[0].id}:fallback`,
+								id: `${results[copy]?.[0].id}:fallback`,
 								type: "text" as const,
 								data: { content: paragraphs(generic) },
 							},
@@ -435,6 +443,7 @@ export function toBlocks(
 						},
 					}
 				: {}),
+			...(genericSlot ? { _genericFeedback: genericSlot } : {}),
 			...(type !== "hotspot" ? { stemLevel: node.headingLevel } : {}),
 			...(proseChildren(node).length ? { description: proseChildren(node) } : {}),
 			feedback,

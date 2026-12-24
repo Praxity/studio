@@ -642,6 +642,7 @@ export interface AssessmentBlockData {
 		};
 	};
 	_feedbackOptionIds?: { correct?: string; incorrect?: string };
+	_genericFeedback?: "correct" | "incorrect" | "fallback";
 	feedbackEnabled?: boolean;
 	feedbackMode?: "retry" | "reveal" | "unified" | "perOption";
 	shuffle?: boolean;

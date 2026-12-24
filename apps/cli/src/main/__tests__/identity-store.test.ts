@@ -404,7 +404,7 @@ it.each([
 	"C06c1 strict export of a store persisted without $roles reader records",
 	async ({ roles, exportable }) => {
 		const root = await project(
-			"# Page\n\n::: choice Q\n(x) A\nfeedback: First.\n( ) B\nfeedback: Second.\n( ) C\nfeedback: Third.\n:::\n\n::: video clip.mp4\ncaption: A caption.\n:::\n",
+			"# Page\n\n::: choice Q\nfeedback: Generic.\n(x) A\nfeedback: First.\n( ) B\nfeedback: Second.\n( ) C\nfeedback: Third.\n( ) D\n:::\n\n::: video clip.mp4\ncaption: A caption.\n:::\n",
 		);
 		await withProjectFileTransaction(
 			root,
@@ -438,7 +438,7 @@ it.each([
 			const lesson = present(result.lessons.get("lesson.prax"));
 			expect(
 				[...lesson.nodes.values()].filter((record) => record.role === "option-feedback"),
-			).toHaveLength(3);
+			).toHaveLength(4);
 			for (const id of Object.keys(snapshot.nodes))
 				expect(result.identity.snapshots[0].nodes[id]).toEqual(snapshot.nodes[id]);
 			const pageId = present(

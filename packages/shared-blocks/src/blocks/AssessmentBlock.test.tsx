@@ -754,6 +754,20 @@ describe("assessment review states", () => {
 		["the first poll answer's own", poll, ["Tea"], ["Tea note."], ""],
 		["none for a poll answer without any", poll, ["Water"], [], ""],
 		[
+			"only a poll answer's own over feedback:",
+			`feedback: Thank you.\n${poll}`,
+			["Tea"],
+			["Tea note."],
+			"",
+		],
+		[
+			"correct: with a poll answer's own",
+			`correct: Noted.\nfeedback: Thank you.\n${poll}`,
+			["Coffee"],
+			["Coffee note."],
+			"Noted.",
+		],
+		[
 			"feedback: for a poll answer without any",
 			`feedback: Thank you.\n${poll}`,
 			["Water"],

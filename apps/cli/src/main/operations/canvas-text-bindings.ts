@@ -47,10 +47,34 @@ export function canvasTextBindings(current: ResolvedCourseIdentity) {
 							block: block.id,
 							result:
 								resultOwner("correct") === resultOwner("incorrect") ||
-								(owner.name === "feedback" && data.feedback.fallback) ||
+								data._genericFeedback === result ||
 								(choice && !choice.options.some((option) => option.isCorrect))
 									? "any"
 									: result,
+						},
+					},
+				});
+			}
+			const genericOwner =
+				data._genericFeedback === "fallback"
+					? lesson.nodes
+							.get(block.id)
+							?.node.children.find((node) => node.kind === "part" && node.name === "feedback")
+					: undefined;
+			if (genericOwner) {
+				const copies = data._feedbackOptionIds;
+				feedback.set(genericOwner, {
+					role: "option-feedback",
+					presentation: {
+						html: sanitizeHtml(blocksToText(data.feedback.fallback)),
+						place: {
+							block: block.id,
+							result:
+								copies?.correct && copies.incorrect
+									? "any"
+									: copies?.correct
+										? "correct"
+										: "incorrect",
 						},
 					},
 				});

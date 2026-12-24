@@ -1044,13 +1044,34 @@ it.each([
 			["Own.", "<p>Own.</p>", undefined],
 		],
 	},
+	{
+		parts: "feedback: Shared.\n",
+		marker: "(x)",
+		rightFeedback: "feedback: Mine.\n",
+		wrongFeedback: "feedback: Own.\n",
+		expected: [
+			["Mine.", "<p>Mine.</p>", undefined],
+			["Own.", "<p>Own.</p>", undefined],
+			["Shared.", "<p>Shared.</p>", "any"],
+		],
+	},
+	{
+		parts: "correct: Right.\nfeedback: Shared.\n",
+		marker: "(x)",
+		wrongFeedback: "feedback: Own.\n",
+		expected: [
+			["Right.", "<p>Right.</p>", "correct"],
+			["Own.", "<p>Own.</p>", undefined],
+			["Shared.", "<p>Shared.</p>", "incorrect"],
+		],
+	},
 	{ parts: "feedback: never\ncorrect:\n", marker: "(x)", expected: [] },
 	{ parts: "", marker: "(x)", expected: [] },
 ])(
 	"C06c1 presents authored question feedback once per owner for $parts",
-	async ({ parts, marker, wrongFeedback = "", expected }) => {
+	async ({ parts, marker, rightFeedback = "", wrongFeedback = "", expected }) => {
 		const { root } = await fixture({
-			"lesson.prax": `# Page\n\n::: choice Q\n${parts}${marker} A\n( ) B\n${wrongFeedback}:::\n`,
+			"lesson.prax": `# Page\n\n::: choice Q\n${parts}${marker} A\n${rightFeedback}( ) B\n${wrongFeedback}:::\n`,
 		});
 		const rows = (await canvasTextFields(root)).filter((field) => field.feedback);
 		expect(
@@ -1068,7 +1089,7 @@ it.each([
 			.get("lesson.prax")
 			?.blocks.find((block) => block.type === "assessment");
 		for (const row of rows)
-			if (row.kind === "part" && row.text !== "Own.")
+			if (row.text !== "Own." && row.text !== "Mine.")
 				expect(row.feedback?.place).toMatchObject({ block: block?.id });
 	},
 );

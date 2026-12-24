@@ -24,15 +24,21 @@ export function optionFeedbackHtml(
 	return result ? blocksToText(data.feedback?.[result]) : inlineMarkdown(option.feedback ?? "");
 }
 
+type FeedbackData = Pick<
+	AssessmentBlockData,
+	"feedback" | "_feedbackOptionIds" | "_genericFeedback"
+>;
+
 export function questionFeedback(
-	data: Pick<AssessmentBlockData, "feedback" | "_feedbackOptionIds">,
+	data: FeedbackData,
 	result: "correct" | "incorrect",
 ): PraxityBlock[] | undefined {
-	return data._feedbackOptionIds?.[result] ? data.feedback?.fallback : data.feedback?.[result];
+	const slot = data._feedbackOptionIds?.[result] ? data._genericFeedback : result;
+	return slot && data.feedback?.[slot];
 }
 
 export function questionFeedbackHtml(
-	data: Pick<AssessmentBlockData, "feedback" | "_feedbackOptionIds" | "response">,
+	data: FeedbackData & Pick<AssessmentBlockData, "response">,
 	result: "correct" | "incorrect",
 	chosenIds: ReadonlySet<string>,
 ): string {

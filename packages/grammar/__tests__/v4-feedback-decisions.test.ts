@@ -57,11 +57,20 @@ describe("question and option feedback placement", () => {
 			["id-8", "block", null, 7],
 			["id-9", "part", "option-feedback", 46],
 			["id-10", "part", "option-feedback", 76],
+			["id-11", "part", "option-feedback", 20],
 		]);
-		const feedback = lesson.blocks.find((b) => b.type === "assessment")?.data.feedback;
-		expect(feedback).toMatchObject({
-			fallback: [{ id: "id-3:fallback", data: { content: "<p>Generic</p>" } }],
+		expect(lesson.blocks.find((b) => b.type === "assessment")?.data).toMatchObject({
+			_genericFeedback: "fallback",
+			feedback: { fallback: [{ id: "id-3:fallback", data: { content: "<p>Generic</p>" } }] },
 		});
+	});
+	it("stores whole-question feedback once when one result already holds it", () => {
+		const lesson = readLesson(
+			"# Page\n::: choice Q\nfeedback: Generic\n(x) Yes\n( ) No\nfeedback: Option wrong\n:::\n",
+		);
+		const data = lesson.blocks.find((b) => b.type === "assessment")?.data;
+		expect(data?._genericFeedback).toBe("correct");
+		expect(JSON.stringify(data).match(/Generic/g)).toHaveLength(1);
 	});
 	it.each(["immediate", "after-submit", "after-all", "never", "deferred"])(
 		"does not publish legacy timing %s as feedback",

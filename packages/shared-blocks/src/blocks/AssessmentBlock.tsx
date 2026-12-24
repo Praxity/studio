@@ -2606,7 +2606,7 @@ export function PreviewAssessmentBlock({
 	})();
 	const usesCorrectFeedback = canAutoScore
 		? isCorrectAnswer
-		: Boolean(blocksToText(data.feedback?.correct));
+		: data._genericFeedback !== "correct" && Boolean(blocksToText(data.feedback?.correct));
 	const feedbackHtml = questionFeedbackHtml(
 		data,
 		usesCorrectFeedback ? "correct" : "incorrect",
