@@ -23,6 +23,7 @@ interface RuntimeQuestion {
 	pattern: "choice" | "highlight" | "self-check" | "write-distractors";
 	wording: string;
 	multiple: boolean;
+	limit?: number;
 	dontKnow: boolean;
 	options: { id: string; label: string; correct: boolean | null }[];
 }
@@ -74,11 +75,13 @@ function runtimeQuestion(
 	if (block.type === "highlight") {
 		const content = block.data.content as HighlightContent;
 		const passages = content.paragraphs.flat();
+		const limit = markLimit(content);
 		return {
 			id: block.id,
 			pattern: "highlight",
 			wording: content.question ?? content.title,
-			multiple: Math.min(markLimit(content), passages.length) > 1,
+			multiple: Math.min(limit, passages.length) > 1,
+			...(limit > 1 && limit < passages.filter(({ key }) => key === true).length ? { limit } : {}),
 			dontKnow: false,
 			options: passages.map(({ id, text, key }) => ({ id, label: text, correct: key === true })),
 		};

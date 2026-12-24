@@ -211,6 +211,7 @@ never share one), `title` and `lessons`. Each lesson has `id`, `title`, `languag
 | `pattern` | `choice`, `highlight`, `self-check` or `write-distractors`. |
 | `wording` | The question as plain text, including any description, code or math source under it. A highlight without a `question:` uses its title. |
 | `multiple` | Whether the learner can select more than one option. |
+| `limit` | Only on a highlight that allows several marks but fewer than it has key passages: the most a learner can mark. The answer is right when they use every mark and each one is on a key passage. |
 | `dontKnow` | Whether the question offers "I don't know". |
 | `options` | Each option's `id`, plain-text `label` and `correct`. A highlight's options are its passages. Self-check and write-distractors have none. |
 
