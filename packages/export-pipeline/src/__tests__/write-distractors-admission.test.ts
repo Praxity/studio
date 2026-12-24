@@ -147,8 +147,8 @@ for (const locale of ["en", "fr"]) {
 				referencePath: "pages[0].blocks[1].data.memberBlockIds[1]",
 				message:
 					locale === "fr"
-						? "Cette activité de pratique ne peut être lue par la logique du cours, modifier l’état du cours, fournir un score ou une condition de progression, ni être obligatoire directement ou par l’intermédiaire d’un conteneur."
-						: "This practice activity cannot be read by course logic, write course state, supply a score or progression condition, or be required directly or through a container.",
+						? "Les activités de pratique ne gardent aucun résultat que le cours peut utiliser. Retirez la règle, la condition, «\u00a0required\u00a0» ou «\u00a0deckGate\u00a0» qui dépend de cette activité ou d’un bloc qui la contient."
+						: 'Practice activities keep no result that a course can use. Remove the rule, condition, "required" or "deckGate" that depends on this activity or on a block that contains it.',
 			}),
 		);
 	});

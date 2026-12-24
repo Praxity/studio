@@ -922,9 +922,8 @@ still receive prompt-only pages. The sidebar and course audit supply local sourc
 reads separately, retaining editor identities through source spans; model-only
 and hint-only edits refresh advice even when prompt blocks are reused.
 
-The EN/FR catalog covers task spoilers, placeholder hints, long model answers,
-long criterion labels and omitted overlap marks. The length guidance is 200 words
-and 120 characters respectively. These are review suggestions, not authored
+The EN/FR catalog covers task spoilers, placeholder hints, long model answers and
+omitted overlap marks. The length guidance is 200 words. These are review suggestions, not authored
 limits or WCAG failures. Advice carries no authored text and cannot block export.
 Narration leakage and reporting-mode suspend-size risk stay with their existing
 narration and Publish owners. Language mismatch is not inferred from plain text.

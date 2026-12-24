@@ -10,6 +10,7 @@ import {
 	courseGlossaryDiagnostics,
 	type DesignVariants,
 	lessonBlockAtLine,
+	lessonErrorMessage,
 	type PracticeSourceDiagnostic,
 	practiceAdmissionDiagnostics,
 	type ReadLessonResult,
@@ -48,9 +49,7 @@ export class LessonDiagnosticsError extends Error {
 		super(
 			diagnostics
 				.map(({ file, line, column, code, message }) =>
-					[`${file}:${line}:${column}`, ...(message.endsWith(`.${code}`) ? [] : [code]), message]
-						.filter(Boolean)
-						.join(": "),
+					[`${file}:${line}:${column}`, code, message].filter(Boolean).join(": "),
 				)
 				.join("\n"),
 			{ cause },
@@ -59,11 +58,15 @@ export class LessonDiagnosticsError extends Error {
 	}
 }
 
-const refusedSource = (error: IdentitySourceError, read: ReadLessonResult): LessonDiagnostic => {
+const refusedSource = (
+	error: IdentitySourceError,
+	read: ReadLessonResult,
+	locale: string,
+): LessonDiagnostic => {
 	const code = error.diagnostic ?? "invalid-course-metadata";
 	return {
 		code,
-		message: `grammar.v4.${code}`,
+		message: lessonErrorMessage(code, locale, error.args) ?? code,
 		file: error.file,
 		line: error.line,
 		column: 1,
@@ -74,12 +77,13 @@ const refusedSource = (error: IdentitySourceError, read: ReadLessonResult): Less
 function sourceDiagnostics(
 	identity: ResolvedCourseIdentity,
 	practice: readonly PracticeSourceDiagnostic[],
+	locale: string,
 ): LessonDiagnostic[] {
 	return [...identity.lessons].flatMap(([file, read]) => {
 		const refusal = identitySourceError(identity, [file]);
 		if (!refusal) return [];
 		const errors = read.errors.filter(({ level }) => level === "error" || level === "critical");
-		if (!errors.length) return [refusedSource(refusal, read)];
+		if (!errors.length) return [refusedSource(refusal, read, locale)];
 		return errors.flatMap((error) => {
 			const code = error.messageRef.key.replace(/^grammar\.v4\./, "");
 			const reported = practice.some(
@@ -94,7 +98,7 @@ function sourceDiagnostics(
 			return [
 				{
 					code,
-					message: error.message,
+					message: lessonErrorMessage(code, locale, error.messageRef.args) ?? error.message,
 					file,
 					line,
 					column: error.column,
@@ -125,7 +129,7 @@ function assertPublishableLessons(
 			const read = identity.lessons.get(diagnostic.file);
 			return { ...diagnostic, block: read ? lessonBlockAtLine(read, diagnostic.line) : null };
 		}),
-		...sourceDiagnostics(identity, practice),
+		...sourceDiagnostics(identity, practice, locale),
 	].sort((a, b) => files.indexOf(a.file) - files.indexOf(b.file) || a.line - b.line);
 	if (diagnostics.length)
 		throw new LessonDiagnosticsError(

@@ -87,7 +87,7 @@ const lessons: Record<Code, Refused | Accepted | Unreachable> = {
 		`::: group Quiz\n::: choice Question?\n(x) Yes\n( ) No\n:::\n${selfCheck(`model: Paris.\n${criterion}`)}\n:::`,
 	),
 	"evidence-not-once": at(10, selfCheck(`model: Rome.\n${criterion}`)),
-	"self-check-invalid": at(6, selfCheck(`model: Paris ${long(1500)}\n${criterion}`)),
+	"self-check-invalid": at(7, selfCheck(`model: Paris ${long(1500)}\n${criterion}`)),
 	"practice-title-too-long": at(
 		6,
 		`::: retrieval-sheet ${long(500)}\n:: One\nanswer: A\n:: Two\nanswer: B\n:::`,
@@ -207,8 +207,8 @@ async function run(...args: string[]) {
 	const result = await runPraxityCli(args, runtime);
 	return { ...result, output: JSON.parse(result.stdout) };
 }
-const exported = (root: string) =>
-	run("export", root, "--format", "html", "--output", join(root, "course.zip"));
+const exported = (root: string, ...options: string[]) =>
+	run("export", root, "--format", "html", "--output", join(root, "course.zip"), ...options);
 const inspected = (root: string) =>
 	Promise.all(["0", "1"].map((schema) => run("inspect", root, "--schema", schema)));
 const cases = <Kind>(field: string) =>
@@ -232,6 +232,54 @@ describe("lessons that export refuses", () => {
 			expect(stderr).toContain(`lesson.prax:${sample.line}:`);
 			expect(stderr).toContain(code);
 		}
+	});
+
+	it.each(cases<Refused>("source"))("explains %s in both languages", async (code, sample) => {
+		const root = await course({ "lesson.prax": sample.source });
+		const explanations = [];
+		for (const locale of ["en", "fr"]) {
+			const refusals = await Promise.all([
+				exported(root, "--lang", locale),
+				run("inspect", root, "--lang", locale),
+			]);
+			const [first, second] = refusals.map(
+				({ output }) =>
+					output.error.diagnostics.find((entry: { code: string }) => entry.code === code).message,
+			);
+			expect(first).toBe(second);
+			expect(first).toMatch(code === "grammar-3" ? /: pnpm .+/ : /^[A-ZÀÉ\d"«].* .*[.)]$/s);
+			expect(first).not.toMatch(/grammar\.v4|undefined|null|NaN|\[object|\{(?!decorative\})\w+\}/);
+			for (const { stderr } of refusals)
+				expect(stderr).toMatch(new RegExp(`lesson\\.prax:${sample.line}:\\d+: ${code}: `));
+			for (const { stderr } of refusals) expect(stderr).toContain(first);
+			explanations.push(first);
+		}
+		expect(explanations[0]).not.toBe(explanations[1]);
+	});
+
+	it.each([
+		{
+			body: "::: note Title {nosuch=1}\nText\n:::",
+			en: 'A "note" block has no "nosuch" setting. Check the spelling, or remove the setting.',
+			fr: "Un bloc «\u00a0note\u00a0» n’a pas de réglage «\u00a0nosuch\u00a0». Vérifiez l’orthographe ou retirez le réglage.",
+		},
+		{
+			body: "::: note Title\nText",
+			en: 'The "note" block that starts here is not closed. Add a line with ":::" at its end.',
+			fr: "Le bloc «\u00a0note\u00a0» qui commence ici n’est pas fermé. Ajoutez une ligne «\u00a0:::\u00a0» à la fin.",
+		},
+	])("says what to do about $en", async ({ body, ...expected }) => {
+		const root = await course({ "lesson.prax": page(body) });
+		for (const locale of ["en", "fr"] as const)
+			for (const { stderr, exitCode } of [
+				await exported(root, "--lang", locale),
+				await run("inspect", root, "--lang", locale),
+				await run("identity", "init", root, "--lang", locale),
+			]) {
+				expect(exitCode).toBe(1);
+				expect(stderr).toContain("lesson.prax:6");
+				expect(stderr).toContain(expected[locale]);
+			}
 	});
 
 	it.each(cases<Accepted>("accepted"))("inspect and export accept %s", async (_code, sample) => {
@@ -269,7 +317,9 @@ describe("lessons that export refuses", () => {
 				await run("inspect", root, "--lang", language),
 			];
 			for (const { output } of refusals) {
-				expect(output.error.code).toBe("blank-answer-glossary-term");
+				expect(output.error.diagnostics).toMatchObject([
+					{ code: "blank-answer-glossary-term", file: "lesson.prax", line: 7 },
+				]);
 				expect(output.error.message).toContain("lesson.prax:7:");
 				expect(output.error.message).toContain(message);
 			}
@@ -283,10 +333,9 @@ describe("lessons that export refuses", () => {
 			),
 		});
 		for (const { output } of [await exported(root), ...(await inspected(root))])
-			expect(output.error).toMatchObject({
-				code: "blank-answer-glossary-term",
-				message: expect.stringContaining("lesson.prax:11:"),
-			});
+			expect(output.error.diagnostics).toMatchObject([
+				{ code: "blank-answer-glossary-term", file: "lesson.prax", line: 11 },
+			]);
 	});
 
 	it("accepts a glossary term beside a blank or only in the word bank", async () => {
@@ -391,6 +440,21 @@ describe("lessons that export refuses", () => {
 		});
 		for (const { stdout, stderr } of await inspected(root))
 			expect(`${stdout}${stderr}`).not.toContain("SECRET");
+	});
+
+	it("keeps an answer written in the wrong braces out of every refusal", async () => {
+		const root = await course({
+			"lesson.prax": page("::: fill-blank The capital is {SECRET}\nIt is {x}.\n:::"),
+		});
+		for (const { exitCode, stdout, stderr } of [
+			await exported(root),
+			await run("identity", "init", root),
+			...(await inspected(root)),
+		]) {
+			expect(exitCode).toBe(1);
+			expect(`${stdout}${stderr}`).toContain("lesson.prax:6");
+			expect(`${stdout}${stderr}`).not.toContain("SECRET");
+		}
 	});
 });
 
@@ -699,6 +763,12 @@ describe("other reasons export refuses a lesson", () => {
 					"utf8",
 				),
 			).a11yAudit.rules[rule];
+			const stopped = await exported(root, "--lang", locale);
+			expect(stopped.output.error.details.issues).toMatchObject([
+				{ rule, file: "lesson.prax", line, message: expect.stringContaining(messages.description) },
+			]);
+			expect(stopped.stderr).toContain(`lesson.prax:${line}: `);
+			expect(stopped.stderr).toContain(messages.description);
 			for (const schema of ["0", "1"]) {
 				const { exitCode, output } = await run(
 					"inspect",

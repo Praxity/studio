@@ -219,11 +219,15 @@ it("opens and renders preview beside fresh invalid source without writing it or 
 
 const svgDataImage = "![Chart](data:image/svg+xml,%3Csvg%3E%3C/svg%3E)";
 it.each([
-	["en", "::: nosuch\n:::", "Fix the source errors before reviewing content changes."],
+	[
+		"en",
+		"::: nosuch\n:::",
+		'There is no "nosuch" block. Check the spelling of the name after ":::".',
+	],
 	[
 		"fr",
 		"::: nosuch\n:::",
-		"Corrigez les erreurs du texte source avant d'examiner les modifications du contenu.",
+		"Il n’existe pas de bloc «\u00a0nosuch\u00a0». Vérifiez l’orthographe du nom après «\u00a0:::\u00a0».",
 	],
 	[
 		"en",
@@ -282,7 +286,7 @@ it.each([
 		);
 		expect(problem).toMatchObject({ file: "second.prax", line: 3 });
 		if (!problem) throw new Error("Missing source problem");
-		expect(sourceErrorMessage(locale as "en" | "fr", problem)).toBe(repair);
+		expect(sourceErrorMessage(locale as "en" | "fr", problem)).toBe(`second.prax:3: ${repair}`);
 		expect(retirements.map((item) => item.label)).toContain("Alpha paragraph about safety.");
 		const preview = await fetch(`${server.origin}/launch?canvas=read`);
 		expect(preview.status).toBe(200);

@@ -138,6 +138,11 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 - `PAGE_NAV_AFFORDANCES`: The affordances a learner can actually use to change page. Progress dots and breadcrumbs are deliberately absent: dots render as `role="progressbar"` with `aria-hidden` children, and breadcrumbs render as text. Neither navigates. Swipe is absent because it is the failure mode this guards against, not a remedy for it.
 - `applyKeyboardNavFloor`: Keyboard arrows cannot be the last thing switched off. A page can turn every visible control off, `nav: minimal` does most of it, and the individual keys finish the job. With `navKeyboardArrows: false` on top, the only way left to leave the page is a swipe: unusable with a keyboard (2.1.1 Keyboard, Level A) and unusable with a mouse, since a swipe is a dragging movement with no single-pointer alternative (2.5.7 Dragging Movements, AA). The kitchen-sink fixture had exactly this page, and a learner on a desktop was stranded there. So when no visible affordance survives, arrow-key navigation comes back on. It is invisible chrome, so it cannot spoil the minimal look the author asked for, and it is the only repair that needs nothing from the author. Every other toggle is left exactly as written.
 
+### `packages/grammar/src/lesson-error-messages.ts`
+
+- `messages`: The only owner of what authors read about a lesson error, in English and French. The CLI, export, identity commands, Studio and the export pipeline all call `lessonErrorMessage`. Kept outside learner bundles. A missing code or language fails the type check.
+- `lessonErrorMessage`: Names settings, fields and limits. Never add learner answers, model answers or authored text to a message or to `messageRef.args`, because refusals print them. `lesson-error-messages.test.ts` and the refusal tests in the CLI check this.
+
 ### `packages/grammar/src/parameter-metadata.ts`
 
 - `canonicalComponentDefaults`: Defaults are authored source too: retain canonical names without mutating the input.
@@ -148,11 +153,6 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 - `readCourseGlossary`: Covers only the lessons `course.yaml` lists, so a draft lesson can neither define a term nor stop an export. Two definitions in the same lesson are refused the same way as two in different lessons. When a lesson has source errors it reports nothing, because a broken lesson can hide a definition; the source errors stop the export instead.
 - `practiceAdmissionDiagnostics`: Rejected settings disappear from the renderer projection. Carry their source refusal through the same located error path as the other admission codes.
 - `practiceAdmissionDiagnostics`: Native PDF admission is separate from grammar validity. Retain lossless source locations even when a malformed ancestor has no projection.
-
-### `packages/grammar/src/practice-diagnostics.ts`
-
-- `messages`: Compiler/reader diagnostic copy. Kept outside learner bundles and content-free. The `op.diagnostic` entries in `apps/cli/src/shared/messages/` use the same frozen EN/FR messages.
-- `practiceFieldMessages`: Default-English field diagnostics for grammar/CLI. Runtime refusal copy lives in the bilingual catalogue in this file; `op.diagnostic` holds the French copy.
 
 ### `packages/grammar/src/read-lesson.ts`
 

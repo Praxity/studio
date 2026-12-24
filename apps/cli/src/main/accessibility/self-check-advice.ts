@@ -14,7 +14,6 @@ export interface SelfCheckAuditSource {
 }
 
 const maxModelWords = 200;
-const maxCriterionCharacters = 120;
 const minimumSpoilerCharacters = 20;
 const placeholderHint =
 	/^(?:try again|check your answer|réessayez|essayez encore|vérifiez votre réponse)[.!]?$/iu;
@@ -94,12 +93,6 @@ export function checkSelfCheckAccessibility(
 			annotate(content.model, content.parts, []).map((segment) => segment.partIndex),
 		);
 		for (const [index, part] of content.parts.entries()) {
-			if (part.label.length > maxCriterionCharacters)
-				advice(
-					"self-check-criterion-length",
-					"A criterion exceeds 120 characters. Review whether a shorter label would be easier to scan.",
-					`parts[${index}].label`,
-				);
 			if (
 				placeholderHint.test(part.missed.trim()) ||
 				normalized(part.missed) === normalized(part.label)

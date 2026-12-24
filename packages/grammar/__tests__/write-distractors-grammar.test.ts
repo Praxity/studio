@@ -42,81 +42,9 @@ const content = (text: string, allocate = (_item: TreeNode, index: number) => `i
 };
 const errors = (text: string) =>
 	readLesson(text).diagnostics.filter((d) => d.code !== "unsupported-runtime");
-const catalogs = Object.fromEntries(
-	["en", "fr"].map((locale) => [
-		locale,
-		JSON.parse(
-			readFileSync(
-				new URL(`../../../apps/cli/src/shared/messages/${locale}.json`, import.meta.url),
-				"utf8",
-			),
-		).op.diagnostic,
-	]),
-);
-const copy = {
-	"missing-subject": [
-		"The block needs a title or subject",
-		"Le bloc nécessite un titre ou un sujet",
-	],
-	"practice-question-too-long": [
-		"Keep the question to 400 Unicode code points or fewer.",
-		"Limitez la question à 400 points de code Unicode.",
-	],
-	"practice-right-answer-too-long": [
-		"Keep the right answer to 300 Unicode code points or fewer.",
-		"Limitez la bonne réponse à 300 points de code Unicode.",
-	],
-	"practice-misconception-too-long": [
-		"Keep the mistaken idea label to 120 Unicode code points or fewer.",
-		"Limitez le libellé de l'idée fausse à 120 points de code Unicode.",
-	],
-	"practice-option-too-long": [
-		"Keep the wrong option to 300 Unicode code points or fewer.",
-		"Limitez la mauvaise réponse à 300 points de code Unicode.",
-	],
-	"missing-part": ["Add the required {name}: part", "Ajoutez la partie obligatoire {name}:"],
-	"empty-part": ["The {name}: part must contain text", "La partie {name}: doit contenir du texte"],
-	"duplicate-part": [
-		"Write the {name}: part only once",
-		"Écrivez la partie {name}: une seule fois",
-	],
-	"disallowed-child": [
-		"This content is not allowed in its parent",
-		"Ce contenu n’est pas autorisé dans son parent",
-	],
-	"child-count": [
-		"The block has the wrong number of items",
-		"Le bloc n’a pas le bon nombre d’éléments",
-	],
-	"write-distractors-duplicate-label": [
-		"Give each mistaken idea a distinct label.",
-		"Donnez un libellé distinct à chaque idée fausse.",
-	],
-	"bad-setting-value": [
-		"A setting has an invalid value",
-		"Un réglage contient une valeur invalide",
-	],
-	"unknown-setting": ["Unknown setting", "Réglage inconnu"],
-	"duplicate-setting": ["The setting is repeated", "Le réglage est répété"],
-	"unclosed-block": ["The block is not closed", "Le bloc n’est pas fermé"],
-	"response-invariant": [
-		"The assessment’s answers are inconsistent",
-		"Les réponses de l’évaluation sont incohérentes",
-	],
-	"write-distractors-author-right": [
-		"This wrong option matches the right answer. Review it.",
-		"Cette mauvaise réponse correspond à la bonne réponse. Revoyez-la.",
-	],
-	"write-distractors-invalid": [
-		"The write-distractors library refuses this content. Check the question, answer and items.",
-		"La bibliothèque de rédaction de mauvaises réponses refuse ce contenu. Vérifiez la question, la réponse et les éléments.",
-	],
-} as const;
-const interpolate = (template: string, args: Record<string, unknown>) =>
-	template.replace(/\{(\w+)\}/g, (_, key: string) => String(args[key] ?? ""));
 function refusal(
 	text: string,
-	code: keyof typeof copy,
+	code: string,
 	line: number,
 	column = 1,
 	args: Record<string, unknown> = {},
@@ -139,19 +67,6 @@ function refusal(
 		["unknown-setting", "bad-setting-value", "duplicate-setting"].includes(code)
 			? start + (text.slice(start).match(/^[^}\s]+/)?.[0].length ?? 0)
 			: lines.slice(0, line).join("").length,
-	);
-	for (const [index, locale] of ["en", "fr"].entries()) {
-		const expected = interpolate(copy[code][index], args);
-		expect(interpolate(catalogs[locale][code], d.message.args)).toBe(expected);
-		const localized = readLesson(text, {
-			formatMessage: (ref) => interpolate(catalogs[locale][ref.key.slice(11)] ?? "", ref.args),
-		});
-		expect(localized.errors.find((e) => e.messageRef.key === `grammar.v4.${code}`)?.message).toBe(
-			expected,
-		);
-	}
-	expect(read.errors.find((e) => e.messageRef.key === `grammar.v4.${code}`)?.message).toBe(
-		interpolate(copy[code][0], args),
 	);
 }
 

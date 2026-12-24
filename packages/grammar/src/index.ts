@@ -48,6 +48,7 @@ export {
 	parseFrontmatter,
 	serializeFrontmatter,
 } from "./frontmatter.ts";
+export { type LessonErrorCode, lessonErrorMessage } from "./lesson-error-messages.ts";
 export {
 	findLineEnding,
 	normalizeLineEndings,
@@ -92,10 +93,6 @@ export {
 	practiceAdmissionDiagnostics,
 	readCourseGlossary,
 } from "./practice-admission.ts";
-export {
-	practiceDiagnosticMessage,
-	writeDistractorsDiagnosticMessage,
-} from "./practice-diagnostics.ts";
 export {
 	type BlockSpan,
 	type ContainerSourceRange,

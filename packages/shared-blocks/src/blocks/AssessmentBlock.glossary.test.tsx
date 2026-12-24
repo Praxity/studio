@@ -66,8 +66,12 @@ it.each([
 	if (type === "categorize")
 		for (const radio of screen.getAllByRole("radio", { name: /Unsafe|Run: Safe/ }))
 			fireEvent.click(radio);
-	for (let move = 0; type === "order" && move < 2; move++)
+	if (type === "order")
 		fireEvent.click(screen.getAllByRole("button", { name: /^Move .* down$/ })[0]);
+	for (let move = 0; type === "order" && move < 2; move++) {
+		const down = screen.queryByRole("button", { name: "Move Wear PPE down" });
+		if (down) fireEvent.click(down);
+	}
 	fireEvent.click(screen.getByRole("button", { name: "Submit" }));
 	const revealed = container.querySelector("[data-assessment-correct-answers]");
 	expect(revealed?.textContent).toContain(answer);

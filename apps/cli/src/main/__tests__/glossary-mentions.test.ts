@@ -353,7 +353,7 @@ it.each([
 		"en",
 		"undefined-glossary-term",
 		"practice.prax:3:11",
-		"No lesson in this course defines “ppe”. Define it once as [ppe]{its definition}, or remove the braces after it. Spelling and capital letters must match.",
+		'No lesson in this course defines "ppe". Define it once as [ppe]{its definition}, or remove the braces after it. Spelling and capital letters must match.',
 		"Wear [PPE]{Protective gear}.",
 	],
 	[
@@ -367,7 +367,7 @@ it.each([
 		"en",
 		"conflicting-glossary-definitions",
 		"rules.prax:3:6",
-		"“ppe” already has a different definition at practice.prax:5. Keep one definition and write [ppe]{} everywhere else.",
+		'"ppe" already has a different definition at practice.prax:5. Keep one definition and write [ppe]{} everywhere else.',
 		"Wear [ppe]{Other gear}.",
 	],
 	[
@@ -411,7 +411,7 @@ it("refuses two definitions in one lesson, naming the line and term", async () =
 		"rules.prax": "# Rules\n\nWear [PPE]{Protective gear}.\n\nClean [PPE]{Other gear}.\n",
 	});
 	const message =
-		"rules.prax:5:7: conflicting-glossary-definitions: “PPE” already has a different definition at rules.prax:3. Keep one definition and write [PPE]{} everywhere else.";
+		'rules.prax:5:7: conflicting-glossary-definitions: "PPE" already has a different definition at rules.prax:3. Keep one definition and write [PPE]{} everywhere else.';
 	await expect(input()).rejects.toMatchObject({ message });
 	const result = await runPraxityCli(["inspect", root], runtime);
 	expect(result.exitCode).toBe(1);

@@ -1,8 +1,8 @@
 import { PracticeAdmissionError } from "@praxity/export-pipeline";
 import {
 	CoursePracticeAdmissionError,
+	lessonErrorMessage,
 	type PracticeSourceDiagnostic,
-	practiceDiagnosticMessage,
 } from "@praxity/grammar";
 import { previewMessages } from "../../shared/preview-messages";
 
@@ -10,7 +10,6 @@ export interface CanvasPracticeDiagnostic {
 	code:
 		| "practice-no-tracking"
 		| "private-choice-practice-only"
-		| "blank-answer-glossary-term"
 		| "require-not-completable"
 		| "undefined-glossary-term"
 		| "conflicting-glossary-definitions";
@@ -26,7 +25,6 @@ export function canvasPracticeDiagnostics(error: unknown): CanvasPracticeDiagnos
 		[
 			"practice-no-tracking",
 			"private-choice-practice-only",
-			"blank-answer-glossary-term",
 			"require-not-completable",
 			"undefined-glossary-term",
 			"conflicting-glossary-definitions",
@@ -54,7 +52,7 @@ export function canvasPracticeRefusalText(
 ): string {
 	return diagnostics
 		.map(({ code, args, file, line, column }) => {
-			const message = practiceDiagnosticMessage(code, locale, undefined, args);
+			const message = lessonErrorMessage(code, locale, args);
 			return canvasSourceLocation({ file, line, column }, message, locale);
 		})
 		.join("\n");
