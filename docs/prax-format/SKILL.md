@@ -99,7 +99,7 @@ To insert or reorder lessons, change the `lessons` list in `course.yaml` and lea
 
 - `ok: true`: continue.
 - A source error names a lesson file and line. Fix it and run init again.
-- A refusal that prints old page titles and `praxity edit` commands: put the old titles back, run the commands as printed, then run init again.
+- A refusal that prints old page titles and `praxity edit` commands: put the old titles back, run the commands as printed, then run init again. If a listed page is a new page that reuses the old page's content, follow the message's last paragraph instead.
 - Any other refusal, including pending identity: stop. Don't export or open Studio. Show the person what init reported and ask how to proceed. Never edit or delete `.praxity/` to get past it.
 
 Only when init requires rederivation and the person has confirmed in this conversation that no version of the course was ever published, run `praxity identity init <course> --rederive --confirm-unpublished`. This replaces unmatched IDs, so earlier learner records will not map to the new blocks. It cannot bypass corrupt or missing established identity. See [content identity](reference/content-identity.md).

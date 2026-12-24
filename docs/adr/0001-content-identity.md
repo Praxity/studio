@@ -123,7 +123,7 @@ Identity resolution must preserve history when identical source, moved content a
 
 ### `apps/cli/src/main/identity-store.ts`, page titles edited by hand
 
-- `retitledPages`: Matching a retitled page by its content gave learners' answers to a retitled copy, and shifted them between pages that hold the same question. The refusal prints `praxity edit setPageTitle` commands instead, and the author decides. It prints them only when every unmatched ID is on a page that kept its place and its saved blocks. Verification: `apps/cli/src/main/__tests__/identity-lesson-order.test.ts`.
+- `retitledPages`: Matching a retitled page by its content gave learners' answers to a retitled copy, and shifted them between pages that hold the same question. The refusal prints `praxity edit setPageTitle` commands instead, and the author decides. It prints them only when the content of each retitled page is on no other page, saved or current, its settings are unchanged, its lesson has as many pages as before, and every other page still has its saved title and blocks. Pages with the same content get none: deleting the first of three such pages and adding one at the end leaves the same files as renumbering all three. Verification: `apps/cli/src/main/__tests__/identity-lesson-order.test.ts`.
 
 ### `packages/content-identity/src/types.ts`
 

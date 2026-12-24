@@ -41,7 +41,12 @@ const start = { "week-1.prax": week1, "week-2.prax": week2 };
 
 type Course = Awaited<ReturnType<typeof newCourse>>;
 const placeOf = async (course: Course) =>
-	new Map((await course.records()).map(({ id, file, type }) => [id, `${file} ${type}`]));
+	new Map(
+		(await course.records()).map(({ id, file, type, kind, text, parent }) => [
+			id,
+			`${file} ${type} ${parent} ${kind === "block" ? text.slice(0, 20) : ""}`,
+		]),
+	);
 async function expectSteps(course: Course, steps: Lessons[]) {
 	for (const files of steps) expect(await course.step(files)).toMatchObject({ exitCode: 0 });
 }
@@ -83,12 +88,6 @@ describe("page titles edited by hand", () => {
 	it.each<[string, Lessons, Lessons, number]>([
 		["every numbered title in three lessons", course, { ...start, ...renumbered }, 6],
 		[
-			"pages that hold the same question",
-			{ "01.prax": days(1, 2, 3) },
-			{ "01.prax": days(2, 3, 4) },
-			3,
-		],
-		[
 			"a page without content, beside another edit",
 			{ "01.prax": `# Start\n\n${text}\n\n# Break\n` },
 			{ "01.prax": `# Start\n\n${text}\n\nAsk a warden.\n\n# Pause\n` },
@@ -108,9 +107,21 @@ describe("page titles edited by hand", () => {
 		],
 		[
 			"a year, quotes and an apostrophe",
-			{ "01.prax": `# Plan\n\n${text}\n\n# Goals\n\n${text}\n` },
-			{ "01.prax": `# 2027\n\n${text}\n\n# What's "done"?\n\n${text}\n` },
+			{ "01.prax": `# Plan\n\n${text}\n\n# Goals\n\n${topics.drums[0]}\n` },
+			{ "01.prax": `# 2027\n\n${text}\n\n# What's "done"?\n\n${topics.drums[0]}\n` },
 			2,
+		],
+		[
+			"no-break spaces, and an old title with replacement signs",
+			{ "01.prax": `# Semaine 1\u00a0: $& et $1\n\n${text}\n` },
+			{ "01.prax": `# Mardi\u00a0: gants\u202f!\n\n${text}\n` },
+			1,
+		],
+		[
+			"a retitled page that also moved",
+			{ "01.prax": `# Start\n\n${text}\n\n# Break\n\n${topics.drums[0]}\n` },
+			{ "01.prax": `# Pause\n\n${topics.drums[0]}\n\n# Start\n\n${text}\n` },
+			1,
 		],
 	])(
 		"%s: the printed steps set them and keep every ID",
@@ -165,10 +176,31 @@ describe("page titles edited by hand", () => {
 			{ "01.prax": page("At the dock", "A trained colleague") + page("Upstairs", "A colleague") },
 		],
 		[
-			"a page was added among retitled ones",
+			"one of two pages with the same question got another one",
 			{ "01.prax": days(1, 2) },
-			{ "01.prax": days(3, 4, 5) },
+			{ "01.prax": `${days(2)}\n${page("Day 3", "A colleague")}` },
 		],
+		[
+			"a page took its neighbour's old title and the neighbour isn't the only one of its kind",
+			{ "01.prax": `${days(1)}\n# Day 2\n\n${text}\n`, "02.prax": `# Start\n\n${text}\n` },
+			{ "01.prax": `${days(2)}\n# Day 3\n\n${text}\n`, "02.prax": `# Start\n\n${text}\n` },
+		],
+		[
+			"pages with the same question could be retitled or moved",
+			{ "01.prax": days(1, 2, 3) },
+			{ "01.prax": days(2, 3, 4) },
+		],
+		[
+			"one of two pages with the same question went to another lesson",
+			{ "01.prax": days(1), "02.prax": `# Tools\n\n${text}\n` },
+			{ "01.prax": days(2), "02.prax": `# Tools\n\n${text}\n\n${days(1)}` },
+		],
+		[
+			"a retitled page's settings changed too",
+			{ "01.prax": "# Break\n" },
+			{ "01.prax": "# Pause {hideTitle}\n" },
+		],
+		["a title has braces", { "01.prax": "# Break\n" }, { "01.prax": "# Pause \\{short\\}\n" }],
 		[
 			"an empty page made way for one with content",
 			{ "01.prax": "# Break\n" },

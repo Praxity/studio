@@ -86,11 +86,10 @@ only if the course has never been published.
 
 Leave the file names alone and change the `lessons` list in `course.yaml`. The
 list sets the order, so a new lesson can go anywhere in it under any unused file
-name. Then run `praxity identity init <course>`. The existing lessons keep their
-IDs, and you can edit them in the same step. If the command refuses because the
-new lesson shares a page title or other text with a lesson you edited, take the
-new lesson out, run the command, put the lesson back and run it again. If the new
-lesson is a copy, follow [Copy or move content](#copy-or-move-content).
+name. Then run `praxity identity init <course>` before you edit other lessons. The
+existing lessons keep their IDs. If you delete a page or question from another
+lesson in the same step, a new lesson with the same question can take its ID. If
+the new lesson is a copy, follow [Copy or move content](#copy-or-move-content).
 
 To remove a lesson from a published course, take it off the list and keep its
 file. Exports leave it out, and its saved IDs don't change. If you delete the file,
@@ -110,10 +109,17 @@ praxity edit my-course setPageTitle --at week-4.prax#3 --arg 'title=Quick recall
 that has a number. You don't need `identity init` between them.
 
 If you edited page titles in the files, `identity init` and export often refuse.
-When titles are the only problem, the message prints the old titles and one
-command for each new title. Put all the old titles back first, because
-`praxity edit` refuses until you do. Then run the commands. Your other edits can
-stay.
+When titles are the only problem and each page's content shows which page it is,
+the message prints the old titles and one command for each new title. Put all the
+old titles back first, because `praxity edit` refuses until you do. Then run the
+commands, and `identity init` again. Your other edits can stay. If a listed page is
+a new page that reuses the old page's content, put the old page back, remove it
+with `deletePage`, then add the new one.
+
+Pages with the same content, such as the same reflection question every week, get
+no commands. Praxity can't tell a new title from a moved page there, and a wrong
+guess would shift learners' answers. Undo the change in the file, then use
+`setPageTitle` for a title, `movePage` to move a page or `deletePage` to remove one.
 
 When `identity init` can't match changed text, undo the change in the file, then
 make it with `praxity edit`:
