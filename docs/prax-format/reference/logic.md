@@ -38,6 +38,10 @@ Conditions accept is, isNot, >, <, >=, <=, contains, isEmpty, isNotEmpty and isA
 
 `add` and `subtract` run once each time the rule's condition becomes true. While the condition stays true, other answers on the page, Next and reopening the page don't run them again. If the condition turns false and then true again, they run again. For example, with `if: block:safetyCheck.result is "incorrect"` and `then: add attempts + 1`, each wrong answer counts once, because Try again clears the result. The other actions apply for as long as the condition is true.
 
+A card set named in `require` holds Next until the learner has turned every card that has a back, in any layout. A set with no backs never holds Next.
+
+`require` accepts blocks that learners can complete: a question or rating, a group of questions, a self-check, a checklist, a signature or a card set. It also accepts a block that contains one of these, such as an accordion with a checklist in it. Next is held until every self-check in that block is done or, if it has none, until one of its activities is done. Learners can't complete a note, a heading or an accordion that holds only text, so a rule that required one could block Next for good. Export and `praxity inspect` refuse that rule with `require-not-completable`, whatever its condition. The message gives the block's name and line. A card set inside another block counts only if one of its cards has a back.
+
 To calculate a total from the current answers instead, put a rule that sets the variable above the rules that add to it. Each time `set` runs, the `add` and `subtract` rules below it whose conditions are true apply again to the new value.
 
 While its rule is true, `jump @name` makes Next open the page that holds the block or heading with that name. The target can be in another lesson of the exported course, but it must be on a different page from the rule, and that page must be published. Otherwise Next opens the following page.

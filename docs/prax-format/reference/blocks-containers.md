@@ -113,7 +113,7 @@ The subject is an optional group title. Item titles are optional. A bare `::` st
 
 For flip cards, follow [ask before revealing an answer](../skill/learners.md#ask-before-revealing-an-answer) and [keep required content visible](../skill/learners.md#keep-required-content-visible).
 
-Recall cards keep the prompt visible. "I have my answer" reveals the answer below it; "Hide answer" conceals it again. Revealing a card in the slides layout records its existing viewed completion credit; hiding the answer does not remove that credit. Without JavaScript and in print, all prompts and answers remain visible. Recall cards use the unboxed reading treatment.
+Recall cards keep the prompt visible. "I have my answer" reveals the answer below it; "Hide answer" conceals it again. Revealing a card counts it as viewed in every layout; hiding the answer does not undo that. The set is complete once every card that has a back has been viewed. Without JavaScript and in print, all prompts and answers remain visible. Recall cards use the unboxed reading treatment.
 
 [Shared block settings](blocks.md#shared-block-settings) apply.
 

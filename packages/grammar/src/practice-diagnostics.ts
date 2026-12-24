@@ -9,6 +9,8 @@ const messages = {
 			"A private choice must be optional, unscored, outside assessment groups and without a gate.",
 		"practice-no-tracking":
 			"This practice activity cannot be read by course logic, write course state, supply a score or progression condition, or be required directly or through a container.",
+		"require-not-completable":
+			"Learners can’t complete @{name} ({type}, {targetPath}:{targetLine}), so a rule can’t require it. Require a question, a group of questions, a self-check, a checklist, a signature or cards with a back, or a block that contains one of these.",
 		"highlight-native-pdf-unsupported":
 			"Highlight is not supported in native PDF export. Use your browser's Print or Save as PDF.",
 		"unsupported-runtime":
@@ -25,6 +27,8 @@ const messages = {
 			"Un choix privé doit être facultatif, sans score, hors des groupes d’évaluations et sans condition de progression.",
 		"practice-no-tracking":
 			"Cette activité de pratique ne peut être lue par la logique du cours, modifier l’état du cours, fournir un score ou une condition de progression, ni être obligatoire directement ou par l’intermédiaire d’un conteneur.",
+		"require-not-completable":
+			"Les apprenants ne peuvent pas terminer @{name} ({type}, {targetPath}:{targetLine}). Une règle ne peut donc pas l’exiger. Exigez une question, un groupe de questions, une autoévaluation, une liste de vérification, une signature ou des cartes avec un verso, ou un bloc qui contient l’un de ces éléments.",
 		"highlight-native-pdf-unsupported":
 			"Le surlignage n'est pas pris en charge dans l'export PDF natif. Utilisez Imprimer ou Enregistrer au format PDF dans votre navigateur.",
 		"unsupported-runtime":
@@ -36,17 +40,22 @@ export type PracticeDiagnosticCode = Exclude<
 	keyof typeof messages.en,
 	"write-distractors-unsupported-runtime"
 >;
+function withArgs(template: string, args: Readonly<Record<string, unknown>>): string {
+	return template.replace(/\{(\w+)\}/g, (_match, name: string) => String(args[name] ?? ""));
+}
+
 export function practiceDiagnosticMessage(
 	code: PracticeDiagnosticCode,
 	locale = "en",
 	blockType?: "write-distractors",
+	args: Readonly<Record<string, unknown>> = {},
 ): string {
 	const language = locale.toLowerCase().split(/[-_]/)[0] === "fr" ? "fr" : "en";
 	const key: keyof typeof messages.en =
 		code === "unsupported-runtime" && blockType === "write-distractors"
 			? "write-distractors-unsupported-runtime"
 			: code;
-	return messages[language][key];
+	return withArgs(messages[language][key], args);
 }
 
 export function lessonRuntimeRefusalMessage(
@@ -122,5 +131,5 @@ export function practiceFieldDiagnosticMessage(
 ): string | undefined {
 	if (code === "highlight-invalid") return practiceDiagnosticMessage(code);
 	const template = practiceFieldMessages[code as keyof typeof practiceFieldMessages];
-	return template?.replace(/\{(\w+)\}/g, (_match, name: string) => String(args[name] ?? ""));
+	return template && withArgs(template, args);
 }

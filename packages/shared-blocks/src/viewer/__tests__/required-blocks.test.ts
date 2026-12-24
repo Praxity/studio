@@ -115,13 +115,7 @@ describe("required block validation", () => {
 
 	it("shares completion rules for direct and descendant state", () => {
 		const block = document.createElement("div");
-		block.setAttribute("data-block-type", "card");
-		block.setAttribute("data-required-min", "2");
-		block.innerHTML = '<div data-flipped-count="2"></div>';
-		expect(isRequiredBlockComplete(block)).toBe(true);
-
 		block.setAttribute("data-block-type", "assessment");
-		block.removeAttribute("data-required-min");
 		block.innerHTML = '<div data-paid="true"></div>';
 		expect(isRequiredBlockComplete(block)).toBe(true);
 	});

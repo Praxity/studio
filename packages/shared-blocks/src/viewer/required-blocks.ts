@@ -37,26 +37,31 @@ export function getActiveRequiredValidationBlock(): HTMLElement | null {
 
 function hasAttrTrue(el: HTMLElement, attr: string): boolean {
 	if (el.getAttribute(attr) === "true") return true;
-	return el.querySelector(`[${attr}="true"]`) !== null;
+	return el.querySelector(`[${attr}="true"]:not([data-flipped-count="0"])`) !== null;
 }
 
-function readNumericAttr(el: HTMLElement, attr: string): number {
-	const val = el.getAttribute(attr);
-	if (val !== null) return Number(val);
-	const child = el.querySelector(`[${attr}]`);
-	if (child) return Number(child.getAttribute(attr) ?? 0);
-	return 0;
+function hasCardToTurn(cards: HTMLElement): boolean {
+	return [...cards.querySelectorAll('[data-card-item][data-flippable="true"]')].some(
+		(card) => card.closest("[data-card-root]") === cards,
+	);
 }
 
 export function isRequiredBlockComplete(el: HTMLElement): boolean {
-	if (el.dataset.blockType === "selfCheck" || el.querySelector("[data-self-check]")) {
-		const id =
-			el.dataset.blockId ??
-			el.querySelector<HTMLElement>("[data-self-check]")?.dataset.selfCheckId ??
-			"";
-		const activity = selfCheckConsumers(el.ownerDocument)?.read(id);
-		return activity?.ready === true && activity.available && activity.completed;
-	}
+	const cards =
+		el.dataset.blockType === "card" ? el.querySelector<HTMLElement>("[data-card-root]") : null;
+	if (cards) return cards.dataset.completed === "true" || !hasCardToTurn(cards);
+	const selfChecks = [...el.querySelectorAll<HTMLElement>("[data-self-check]")];
+	const selfCheckIds =
+		el.dataset.blockType === "selfCheck"
+			? [el.dataset.blockId ?? selfChecks[0]?.dataset.selfCheckId ?? ""]
+			: selfChecks
+					.filter((check) => !check.closest("[hidden]"))
+					.map((check) => check.dataset.selfCheckId ?? "");
+	if (selfCheckIds.length)
+		return selfCheckIds.every((id) => {
+			const activity = selfCheckConsumers(el.ownerDocument)?.read(id);
+			return activity?.ready === true && activity.available && activity.completed;
+		});
 	if (
 		hasAttrTrue(el, "data-completed") ||
 		hasAttrTrue(el, "data-signed") ||
@@ -71,7 +76,6 @@ export function isRequiredBlockComplete(el: HTMLElement): boolean {
 	if (blockType === "checklist") {
 		return el.querySelectorAll("[data-checklist-item][data-checked]").length >= min;
 	}
-	if (blockType === "card") return readNumericAttr(el, "data-flipped-count") >= min;
 	return false;
 }
 
@@ -168,9 +172,9 @@ export function showRequiredValidation(): boolean {
 	const turnButton = showActivity(result.firstIncomplete);
 
 	const message =
+		REQUIRED_MESSAGES[result.blockType ?? ""] ??
 		result.firstIncomplete.querySelector<HTMLElement>("[data-self-check]")?.dataset
 			.selfCheckIncomplete ??
-		REQUIRED_MESSAGES[result.blockType ?? ""] ??
 		"Please complete this activity";
 	const msgEl = document.createElement("div");
 	msgEl.className = "praxity-required-message";
