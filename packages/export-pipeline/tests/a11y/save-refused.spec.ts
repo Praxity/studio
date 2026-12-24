@@ -12,14 +12,16 @@ const refused = {
 };
 const answerRefused = "This answer could not be saved. Your previously saved progress is kept.";
 const pages = "# First page\n\nText.\n\n# Second page\n\nMore text.\n\n# Third page\n\nThe end.\n";
-const question =
-	"# First page\n\n::: choice Choose safely {scored points=10 attempts=1}\n(x) Stop\n( ) Continue\n:::\n\n# Second page\n\nText.\n";
+const choice =
+	"::: choice Choose safely {scored points=10 attempts=1}\n(x) Stop\n( ) Continue\n:::\n";
+const question = `# First page\n\n${choice}\n# Second page\n\nText.\n`;
+const slides = `# First page\n\nText.\n\n# Second page\n\n${choice}\n# Third page\n\nThe end.\n`;
 const waiting =
 	'# First page\n\n::: self-check Explain why. {name=why}\nmodel: It is safer.\n:: Reason\nmissed: Give the reason.\n:::\n\n# Waiting page\n\nText.\n\n::: rule\nif: block:why.isCompleted is false\nthen: disableCompletion because "Finish the first page."\n:::\n\n# Third page\n\nThe end.\n';
 const courses = {
 	scorm12: { source: pages, format: "scorm12", lang: "en" },
 	scorm2004: { source: pages, format: "scorm2004", lang: "fr" },
-	deck: { source: pages, format: "scorm12", lang: "en" },
+	deck: { source: slides, format: "scorm12", lang: "en" },
 	question12: { source: question, format: "scorm12", lang: "en" },
 	question2004: { source: question, format: "scorm2004", lang: "en" },
 	waiting: { source: waiting, format: "scorm2004", lang: "en" },
@@ -123,7 +125,6 @@ const refuse = (page: Page, name: Refusal) =>
 const next = (course: FrameLocator, pageNumber: number) =>
 	course.locator(`#praxity-page-nav [data-page-number="${pageNumber}"]`).first();
 const notice = (course: FrameLocator) => course.locator("[data-save-notice]");
-const live = (course: FrameLocator) => course.locator("#praxity-live-region");
 
 for (const name of ["scorm12", "scorm2004"] as const) {
 	const text = refused[courses[name].lang];
@@ -139,7 +140,7 @@ for (const name of ["scorm12", "scorm2004"] as const) {
 		await expect(course.getByText("More text.")).toBeVisible();
 		await expect(notice(course)).toHaveText(text);
 		await expect(notice(course)).toBeInViewport({ ratio: 1 });
-		await expect(live(course)).toHaveText(text);
+		await expect(notice(course)).toHaveRole("status");
 		const calls = await lms(page);
 		expect(calls.at(-1)).toBe("Commit");
 		await next(course, 3).click();
@@ -151,7 +152,6 @@ for (const name of ["scorm12", "scorm2004"] as const) {
 	test(`${name}: the page says so when the LMS refuses to start`, async ({ page }) => {
 		const course = await launch(page, name, "Initialize");
 		await expect(notice(course)).toHaveText(text);
-		await expect(live(course)).toHaveText(text);
 		expect(await lms(page)).not.toContain("SetValue");
 		if (process.env.NOTICE_SHOTS)
 			await page.screenshot({ path: `${process.env.NOTICE_SHOTS}/${name}-start.png` });
@@ -166,7 +166,6 @@ for (const name of ["question12", "question2004"] as const)
 		await activity.getByRole("radio", { name: /Stop/ }).check();
 		await expect(activity.getByRole("button", { name: "Submit", exact: true })).toBeDisabled();
 		await expect(notice(course)).toHaveText(refused.en);
-		await expect(live(course)).toHaveText(refused.en);
 		expect(await lms(page)).not.toContain("SetValue");
 	});
 
@@ -180,19 +179,33 @@ test("a refusal while the learner answers leaves the question's message alone", 
 	await activity.getByRole("button", { name: "Submit", exact: true }).click();
 	await expect(activity).toContainText(answerRefused);
 	await expect(notice(course)).toHaveCount(0);
-	await expect(live(course)).toBeEmpty();
+	await next(course, 2).click();
+	await expect(notice(course)).toHaveText(refused.en);
 });
 
-test("a deck says so above its slides, once", async ({ page }) => {
+test("in a deck, the page message follows a refused answer on the next slide", async ({ page }) => {
+	const course = await launch(page, "deck");
+	await course.locator("#deck-next").click();
+	const activity = course.locator('[data-island="assessment"]');
+	await activity.getByRole("radio", { name: /Stop/ }).check();
+	await refuse(page, "Commit");
+	await activity.getByRole("button", { name: "Submit", exact: true }).click();
+	await expect(activity).toContainText(answerRefused);
+	await expect(notice(course)).toHaveCount(0);
+	await course.locator("#deck-previous").click();
+	await expect(notice(course)).toHaveText(refused.en);
+	await expect(course.locator("#deck-status")).toBeEmpty();
+});
+
+test("a deck says so above its slides, once, on a slide with a question too", async ({ page }) => {
 	const course = await launch(page, "deck");
 	await expect(course.locator(".praxity-deck[data-ready='true']")).toBeVisible();
 	await expect(notice(course)).toHaveCount(0);
 	await refuse(page, "Commit");
 	await course.locator("#deck-next").click();
-	await expect(course.getByText("More text.")).toBeVisible();
+	await expect(course.locator('[data-island="assessment"]')).toContainText(answerRefused);
 	await expect(notice(course)).toHaveText(refused.en);
 	await expect(notice(course)).toBeInViewport({ ratio: 1 });
-	await expect(live(course)).toHaveText(refused.en);
 	await course.locator("#deck-next").click();
 	await expect(course.getByText("The end.")).toBeVisible();
 	await expect(notice(course)).toHaveCount(1);

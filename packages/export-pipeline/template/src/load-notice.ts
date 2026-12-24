@@ -1,6 +1,5 @@
 import { loadNoticeStrings } from "@praxity/shared-blocks/i18n/load-notice-strings";
 import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
-import { saveRefusedStrings } from "@praxity/shared-blocks/i18n/save-refused-strings";
 import { NOTICE, PAGE_NAV_SKIP } from "./components/page-end-notice";
 import { PAGE_SCRIPT, SCRIPT_WAIT_MS } from "./page-scripts";
 import { showTabsText } from "./tabs-text";
@@ -12,8 +11,6 @@ const SELF_CHECKS = "[data-self-check],[data-write-distractors]";
 const WAITS_FOR_SELF_CHECK = "data-self-check-dependencies";
 const UNOPENED_TABS =
 	'[data-island="tabs"]:not([data-hydrated]) > .praxity-tabs-static > .praxity-tabs-list';
-const QUESTIONS = '[data-island="assessment"],[data-island="assessmentGroup"]';
-const ANNOUNCE_AFTER_MS = 100;
 const PAGE_SCRIPTS = ["loader", "host", "logic", "lifetime"];
 
 export type IslandScriptReport = { name: string; status: "asked" | "arrived" | "failed" };
@@ -24,10 +21,6 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 	let announced = "";
 	let watching = false;
 	let hostStopped = false;
-	let hostReady = false;
-	let saveRefused = false;
-	let refusedOnArrival = false;
-	let refusalAnnounced = false;
 
 	const hasScript = (name: string) => doc.querySelector(`script[src*="${name}"]`) !== null;
 	const block = (node: Element) => node.closest<HTMLElement>("[data-block-id]") ?? node;
@@ -85,34 +78,6 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 		});
 	};
 
-	const questionTellsRefusal = () =>
-		!refusedOnArrival &&
-		[...doc.querySelectorAll(QUESTIONS)].some(
-			(question) =>
-				question.hasAttribute("data-hydrated") &&
-				!question.closest("[hidden],[inert]:not(#main-content)"),
-		);
-	const showRefusal = () => {
-		const locale = resolveLocale(doc.documentElement.lang);
-		const text = saveRefusedStrings[locale];
-		const slides = doc.querySelector(".deck-workspace");
-		const rating = doc.activeElement?.closest('[data-island="rating"]');
-		const notice = doc.createElement("p");
-		notice.className = `${!slides && rating ? "praxity-load-notice" : "praxity-resume-summary"} praxity-text-error`;
-		notice.dataset.saveNotice = "";
-		notice.lang = locale;
-		notice.textContent = text;
-		const place = slides ?? rating;
-		if (place) place.before(notice);
-		else doc.getElementById("main-content")?.prepend(notice);
-		if (refusalAnnounced) return;
-		refusalAnnounced = true;
-		view.setTimeout(() => {
-			const live = region();
-			if (live) live.textContent = text;
-		}, ANNOUNCE_AFTER_MS);
-	};
-
 	const update = () => {
 		if (doc.readyState === "loading") return;
 		const roots = affected();
@@ -139,23 +104,20 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 				}
 			});
 		}
-		const refusal = doc.querySelector("[data-save-notice]");
-		const tellsRefusal = saveRefused && !questionTellsRefusal();
-		if (refusal && !tellsRefusal) changes.push(() => refusal.remove());
-		if (!refusal && tellsRefusal) changes.push(showRefusal);
 		if (changes.length) keepPlace(doc, view, () => changes.forEach((change) => change()));
 		const visible = announced ? undefined : [...roots].find((root) => !root.closest("[hidden]"));
 		if (visible) announce(textFor(visible).text);
 		if (!roots.size) {
 			const live = region();
 			if (announced && live?.textContent === announced) live.textContent = "";
+			return;
 		}
-		if (watching || !(roots.size || saveRefused)) return;
+		if (watching) return;
 		watching = true;
 		new view.MutationObserver(update).observe(doc.body, {
 			childList: true,
 			subtree: true,
-			attributeFilter: ["hidden", "inert"],
+			attributeFilter: ["hidden"],
 		});
 	};
 
@@ -191,15 +153,7 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 			update();
 		}
 	});
-	view.addEventListener("praxity:scorm-session-ended", () => {
-		refusedOnArrival ||= hostStopped || !hostReady;
-		saveRefused = true;
-		update();
-	});
-	view.addEventListener("praxity:runtime-ready", () => {
-		hostReady = true;
-		settle("host", false);
-	});
+	view.addEventListener("praxity:runtime-ready", () => settle("host", false));
 	view.addEventListener("praxity:island-script", (event) => {
 		const { name, status } = (event as CustomEvent<IslandScriptReport>).detail;
 		settle("loader", false);
@@ -225,7 +179,7 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 	parsed();
 }
 
-function keepPlace(doc: Document, view: Window & typeof globalThis, change: () => void): void {
+export function keepPlace(doc: Document, view: Window & typeof globalThis, change: () => void) {
 	if (view.CSS?.supports?.("overflow-anchor", "auto")) {
 		change();
 		return;

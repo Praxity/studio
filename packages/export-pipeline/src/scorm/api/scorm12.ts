@@ -415,15 +415,15 @@ export class Scorm12Runtime implements SCORMRuntime {
 		if (this.session) this.session.prepareCommit = prepare;
 	}
 
-	commit(): boolean {
+	commit(answeredId?: string): boolean {
 		if (this.session?.closed) return false;
 		this.ensureInitialized();
 		this.loadSuspendPayload();
 		this.session?.prepareCommit?.();
-		return this.commitToLms();
+		return this.commitToLms(answeredId);
 	}
 
-	private commitToLms(): boolean {
+	private commitToLms(answeredId?: string): boolean {
 		if (
 			!this.session ||
 			this.session.closed ||
@@ -432,7 +432,7 @@ export class Scorm12Runtime implements SCORMRuntime {
 			!this.lmsSetValue("cmi.core.session_time", sessionTime(this.session, "1.2"))
 		)
 			return false;
-		return commitScormSession(this.session, () => this.api?.LMSCommit(""));
+		return commitScormSession(this.session, () => this.api?.LMSCommit(""), undefined, answeredId);
 	}
 
 	private flushCompletion(): boolean {

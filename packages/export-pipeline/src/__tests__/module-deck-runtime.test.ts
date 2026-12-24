@@ -2672,9 +2672,11 @@ it("does not replace unreadable suspend data with deck state or commit it", () =
 	expect(document.getElementById("deck-status")?.dataset.kind).toBe("error");
 });
 
-it("leaves a save the LMS refused to the page's own message", () => {
+it("reports a refused save when the learner moves on, not when they answer", () => {
 	const { runtime } = setup();
 	cleanup = initDeck();
+	const told = vi.fn();
+	window.addEventListener("praxity:scorm-session-ended", told);
 	runtime.commit.mockReturnValue(false);
 	window.__praxityBlockState = {
 		get: () => undefined,
@@ -2685,7 +2687,11 @@ it("leaves a save the LMS refused to the page's own message", () => {
 		new CustomEvent("praxity:assessment-response", { detail: { blockId: "check", correct: true } }),
 	);
 	expect(runtime.commit).toHaveBeenCalled();
+	expect(told).not.toHaveBeenCalled();
+	(document.getElementById("deck-next") as HTMLButtonElement).click();
+	expect(told).toHaveBeenCalledOnce();
 	expect(document.getElementById("deck-status")?.textContent).toBe("");
+	window.removeEventListener("praxity:scorm-session-ended", told);
 });
 
 it("reports a refused deck suspend write without committing it", () => {

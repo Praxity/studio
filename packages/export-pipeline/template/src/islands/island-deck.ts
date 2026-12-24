@@ -391,10 +391,15 @@ export function initDeck(): (() => void) | undefined {
 		heading.scrollIntoView({ block: "center", behavior: "instant" });
 	});
 
-	const showNotSaved = () => {
+	const saveRefused = () => {
 		const result = readLearnerBlockSaveResult(pages[current].id);
-		if (result?.status !== "not-saved" || result.code !== "commit-refused")
-			setStatus(t.saved, "error");
+		return result?.status === "not-saved" && result.code === "commit-refused";
+	};
+	const showNotSaved = () => {
+		if (!saveRefused()) setStatus(t.saved, "error");
+	};
+	const tellSaveRefused = () => {
+		if (saveRefused()) window.dispatchEvent(new CustomEvent("praxity:scorm-session-ended"));
 	};
 	const save = (current: () => boolean) => {
 		if (!current()) return;
@@ -674,6 +679,7 @@ export function initDeck(): (() => void) | undefined {
 				reason === MoveReason.Restore ? "" : `${slidePosition(target)}: ${target.title}`;
 		}
 		save(owned);
+		tellSaveRefused();
 		return true;
 	};
 	const move = (
@@ -1075,6 +1081,7 @@ export function initDeck(): (() => void) | undefined {
 			find("next").removeAttribute("aria-describedby");
 			removeScormResumeCue(root);
 			completing = true;
+			tellSaveRefused();
 			const viewOnly = !!(learnerRuntime(mount) as SCORMRuntime | undefined)?.getViewOnlyMemory?.();
 			document.title = lessonLabel(
 				config.sourceLocale,

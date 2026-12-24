@@ -284,6 +284,24 @@ describe.each(["scorm12", "scorm2004"] as const)("%s explicit finish host", (for
 		expect(course.calls).toEqual(calls);
 	});
 
+	it.each([
+		["an answer", "praxity:assessment-response", { blockId: "check", correct: true }, "check"],
+		["a group", "praxity:assessment-group-complete", { groupId: "all", passed: true }, "all"],
+		["leaving the page", undefined, {}, undefined],
+	])("names the answer a refused save was for: %s", (_name, type, detail, answeredId) => {
+		const course = launch(format);
+		const refusals: unknown[] = [];
+		const { dom } = course.page("content", "one", undefined, (win) =>
+			win.addEventListener("praxity:scorm-session-ended", (event) =>
+				refusals.push((event as CustomEvent).detail.answeredId),
+			),
+		);
+		course.failCommit();
+		if (type) dom.window.document.dispatchEvent(new dom.window.CustomEvent(type, { detail }));
+		else unload(dom);
+		expect(refusals).toEqual([answeredId]);
+	});
+
 	it("says nothing about saving on a page opened after the course has ended", () => {
 		const course = launch(format);
 		course.page("content", "two");

@@ -451,7 +451,7 @@ export function initializeCourseHost(
 			}
 			throw error;
 		}
-		if (owned() && hostWindow.__praxityRuntime === runtime) runtime?.commit();
+		if (owned() && hostWindow.__praxityRuntime === runtime) runtime?.commit(blockId);
 	};
 
 	const reportAssessmentGroup = (event: Event) => {
@@ -495,7 +495,7 @@ export function initializeCourseHost(
 			}
 			throw error;
 		}
-		if (owned() && hostWindow.__praxityRuntime === runtime) runtime?.commit();
+		if (owned() && hostWindow.__praxityRuntime === runtime) runtime?.commit(groupId);
 	};
 	environment.doc.addEventListener("praxity:assessment-response", reportAssessmentResponse);
 	environment.doc.addEventListener("praxity:assessment-group-complete", reportAssessmentGroup);
