@@ -1046,6 +1046,14 @@ export shows the result to the learner. You can set the pass mark before you wri
 questions: Studio opens the course, and the export stops until the course has at least one
 such question.
 
+With a pass mark, `praxity inspect` and HTML and SCORM exports add a `scored-question-hidden`
+warning at each rule whose `then: hide` names a question the pass mark needs, or a section or
+block that contains it. For a group, there is one warning, and only when the page's rules
+together can hide every scored question in it. The warning doesn't judge the rule's condition,
+so it also appears for a rule that only holds the question back for a while. If every learner
+gets to answer the question, no change is needed. There is no warning when another rule on the
+page shows again what the rule hides.
+
 If `praxity.json` isn't valid JSON, or one of these fields has an unusable value, HTML and
 SCORM exports stop and Studio doesn't open the course. The message names each field and
 what to write. PDF exports don't read the file.
@@ -1132,8 +1140,8 @@ uses tab storage for the same course, learner and damaged attempt, including
 self-check drafts whose comparison remains unavailable. Completion and
 score reporting are suppressed until a readable launch.
 
-The success JSON has a `warnings` array when the author should check something. `asset-missing`
-and `narration-outdated` warnings are
+The success JSON has a `warnings` array when the author should check something. `asset-missing`,
+`narration-outdated` and `scored-question-hidden` warnings are
 `{ "code", "severity": "warning", "file", "line", "message", "hint" }`, and their message and hint
 also go to stderr. `line` is present on `asset-missing` when Studio knows where the content
 that uses the file starts. Warnings don't change the exit status or `accessibility.status`.

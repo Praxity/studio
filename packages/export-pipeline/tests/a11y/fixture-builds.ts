@@ -20,9 +20,8 @@ export async function runFixtureBuilds(
 			}
 		}),
 	);
-	if (failures.length)
-		throw new AggregateError(
-			failures.sort((a, b) => a.index - b.index).map(({ error }) => error),
-			"Accessibility fixture builds failed",
-		);
+	if (failures.length) {
+		const errors = failures.sort((a, b) => a.index - b.index).map(({ error }) => error);
+		throw new AggregateError(errors, "Accessibility fixture builds failed", { cause: errors[0] });
+	}
 }
