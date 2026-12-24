@@ -4,12 +4,15 @@ import { practiceAdmissionDiagnostics, readLesson } from "../src/index";
 const question = "::: choice Ready? {name=quiz}\n(x) Yes\n( ) No\n:::\n";
 const rule = (condition: string, action = 'disableCompletion because "Finish first."') =>
 	`::: rule\nif: ${condition}\nthen: ${action}\n:::\n`;
-const refusals = (sources: string[], { locale = "en", wholeCourse = true } = {}) =>
+const refusals = (
+	sources: string[],
+	{ locale = "en", published = sources.map((_, index) => `0${index + 1}.prax`) } = {},
+) =>
 	practiceAdmissionDiagnostics(
 		sources.map((source, index) => ({ path: `0${index + 1}.prax`, read: readLesson(source) })),
 		locale,
 		"runtime",
-		wholeCourse,
+		published,
 	).map(({ code, file, line, message }) => ({ code, file, line, message }));
 const free = (settings: string) => `::: free-response Why? {name=why ${settings}}\n:::\n`;
 
@@ -39,7 +42,7 @@ it("refuses a gate that reads a question on another page or lesson", () => {
 			file: "01.prax",
 			line: 8,
 			message:
-				"The condition on line 8 can’t read @quiz, because that block is on another page (“One”, 01.prax:1), so this rule could block Next for good. On that page, add a rule that reads @quiz and sets a variable. Then test the variable in this condition.",
+				"The condition on line 8 can’t read @quiz, because that block is on another page (“One”, 01.prax:1), so this rule could block Next for good. Under “variables:” at the top of the lesson, add a variable, for example “ready: false”. On that other page, add a rule that reads @quiz and sets the variable. Then test the variable in this condition.",
 		},
 	]);
 	expect(refusals([`# One\n${question}`, gate], { locale: "fr" })).toEqual([
@@ -48,7 +51,7 @@ it("refuses a gate that reads a question on another page or lesson", () => {
 			file: "02.prax",
 			line: 3,
 			message:
-				"La condition de la ligne 3 ne peut pas lire @quiz, car ce bloc se trouve sur une autre page («\u00a0One\u00a0», 01.prax:1). Cette règle pourrait donc bloquer Suivant pour de bon. Sur cette autre page, ajoutez une règle qui lit @quiz et définit une variable. Testez ensuite la variable dans cette condition.",
+				"La condition de la ligne 3 ne peut pas lire @quiz, car ce bloc se trouve sur une autre page («\u00a0One\u00a0», 01.prax:1). Cette règle pourrait donc bloquer Suivant pour de bon. Sous «\u00a0variables:\u00a0», en haut de la leçon, ajoutez une variable, par exemple «\u00a0ready: false\u00a0». Sur cette autre page, ajoutez une règle qui lit @quiz et définit la variable. Testez ensuite la variable dans cette condition.",
 		},
 	]);
 });
@@ -65,14 +68,14 @@ it("accepts gates that work, other actions, hidden pages and part of a course", 
 		[`# One\nText.\n# Draft {hide}\n${rule(missing)}`],
 	])
 		expect(refusals(sources)).toEqual([]);
-	expect(refusals([`# One\n${rule(missing)}`], { wholeCourse: false })).toEqual([]);
+	expect(refusals([`# One\n${rule(missing)}`], { published: [] })).toEqual([]);
 });
 
 it.each(["download=docx", "download=txt", "download=both scored", "download=docx private scored"])(
 	"refuses to read or require a free-response with %s, which has no Submit button",
 	(settings) => {
 		const source = `# One\n${free(settings)}${rule("why.isCompleted isNot true")}${rule("why.isAttempted is true", "require @why")}`;
-		expect(refusals([source], { wholeCourse: false })).toMatchObject([
+		expect(refusals([source], { published: [] })).toMatchObject([
 			{ code: "unknown-block-field", line: 5 },
 			{ code: "unknown-block-field", line: 9 },
 			{ code: "require-not-completable", line: 10 },
@@ -105,4 +108,50 @@ it("accepts download questions that learners can complete", () => {
 	expect(refusals([`# One\n${box}${rule("quiz.isAttempted is true", "require @box")}`])).toEqual(
 		[],
 	);
+});
+
+const selfCheckNamedQuiz =
+	"::: self-check Explain why. {name=quiz}\nmodel: It is safer.\n:: Reason\nmissed: Give the reason.\n:::\n";
+const gateOnQuiz = `# Gate\n${rule("quiz.isCompleted isNot true")}`;
+
+it("checks the published lessons in course order, and no others", () => {
+	const old = `# Old\n${question}`;
+	const now = `# Now\n${selfCheckNamedQuiz}`;
+	const published = ["02.prax", "03.prax"];
+	expect(refusals([old, now, gateOnQuiz], { published })).toEqual([]);
+	expect(refusals([gateOnQuiz, `# Two\nText.`], { published: ["02.prax"] })).toEqual([]);
+	expect(refusals([now, `# Two\nText.`, gateOnQuiz], { published })).toMatchObject([
+		{ code: "unknown-logic-name", file: "03.prax" },
+	]);
+	const reordered = { published: ["02.prax", "01.prax", "03.prax"] };
+	expect(refusals([old, now, gateOnQuiz], reordered)).toEqual([]);
+	expect(refusals([old, now, gateOnQuiz])).toMatchObject([
+		{ code: "logic-block-other-page", file: "03.prax" },
+	]);
+});
+
+it.each(["hide", 'hide="true"'])("ignores a page with {%s}", (hide) => {
+	const draft = `# Draft {${hide}}\n`;
+	expect(refusals([`${draft}${question}# Now\n${selfCheckNamedQuiz}${gateOnQuiz}`])).toEqual([]);
+	expect(refusals([`# One\nText.\n${draft}${rule("quizz.isCompleted isNot true")}`])).toEqual([]);
+	expect(refusals([`${draft}${question}# Now\n${question}${gateOnQuiz}`])[0].message).toContain(
+		"on another page (“Now”, 01.prax:6)",
+	);
+});
+
+it("leaves a gate with a second condition to the warning", () => {
+	const gate = rule("quiz.isCompleted isNot true\nand: quizz.isCompleted isNot true");
+	expect(refusals([`# One\n${question}${gate}`])).toEqual([]);
+	expect(refusals([`# One\n${question}${gate.replace("and:", "or:")}`])).toMatchObject([
+		{ code: "unknown-logic-name", line: 8 },
+	]);
+});
+
+it.each(["accordion", "tabs"])("refuses a download question in a group inside %s", (type) => {
+	const inside = (settings: string) =>
+		`# One\n::: ${type}\n:: One\n::: group Check\n${free(settings)}:::\n:::\n${rule("why.isCompleted isNot true")}`;
+	expect(refusals([inside("download=docx")])).toMatchObject([
+		{ code: "unknown-block-field", line: 10 },
+	]);
+	expect(refusals([inside("download=docx private")])).toEqual([]);
 });

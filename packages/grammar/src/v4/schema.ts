@@ -2072,11 +2072,14 @@ function hasNoSubmit(node: TreeNode): boolean {
 		(isOn("scored") || !isOn("private"))
 	);
 }
-function disablesNext(rule: TreeNode): boolean {
-	return rule.children.some(
-		(part) =>
-			part.name === "then" &&
-			parseRuleAction(String(part.value?.value ?? ""))?.type === "disableCompletion",
+function oneConditionHoldsNext(rule: TreeNode): boolean {
+	return (
+		!rule.children.some((part) => part.name === "and") &&
+		rule.children.some(
+			(part) =>
+				part.name === "then" &&
+				parseRuleAction(String(part.value?.value ?? ""))?.type === "disableCompletion",
+		)
 	);
 }
 function conditionFields({ type = "" }: TreeNode): readonly string[] {
@@ -2112,10 +2115,11 @@ export function validateCourse(
 	const nodes = new Map<CourseLesson, TreeNode[]>();
 	const pageOf = new Map<TreeNode, TreeNode>();
 	const namePages = new Map<string, Map<TreeNode, CourseLesson>>();
-	const isHidden = (page: TreeNode) =>
-		page.settings.some((s) => s.name === "hide" && s.value.value === true);
+	const isHidden = (page: TreeNode) => [true, "true"].includes(settingValue(page, "hide") ?? false);
 	const practiceAncestors = new Map<CourseLesson, ReadonlySet<TreeNode>>();
 	const downloadOnly = new Set<TreeNode>();
+	const groupsInsideBlocks = new Set<TreeNode>();
+	const publishedNames = new Set<string>();
 	const inline = new Map<CourseLesson, InlineNode[]>();
 	const metadata = new Map<CourseLesson, Record<string, unknown>>();
 	const occurrence = (lesson: CourseLesson, start: number): CourseOccurrence => ({
@@ -2155,8 +2159,12 @@ export function validateCourse(
 		const all = descendants(lesson.tree.root);
 		nodes.set(lesson, all);
 		for (const owner of all)
-			if (owner.type !== "group")
-				for (const node of owner.children) if (hasNoSubmit(node)) downloadOnly.add(node);
+			for (const node of owner.children) {
+				if (node.type === "group" && ["item", "back"].includes(owner.kind))
+					groupsInsideBlocks.add(node);
+				if (hasNoSubmit(node) && (owner.type !== "group" || groupsInsideBlocks.has(owner)))
+					downloadOnly.add(node);
+			}
 		for (const page of lesson.tree.root.children)
 			if (page.kind === "page") for (const node of descendants(page)) pageOf.set(node, page);
 		const practiceOwners = new Set<TreeNode>();
@@ -2192,7 +2200,10 @@ export function validateCourse(
 			namedNodes.set(name, [...(namedNodes.get(name) ?? []), node]);
 			const page = pageOf.get(node);
 			if (page) namePages.set(name, (namePages.get(name) ?? new Map()).set(page, lesson));
-			if (!first && node.type === "self-check") selfCheckNames.add(name);
+			if (!page || !isHidden(page)) {
+				if (!publishedNames.has(name) && node.type === "self-check") selfCheckNames.add(name);
+				publishedNames.add(name);
+			}
 			if (
 				isPrivateChoice(node) ||
 				["retrieval-sheet", "write-distractors", "highlight"].includes(node.type ?? "")
@@ -2247,11 +2258,6 @@ export function validateCourse(
 			(lesson) =>
 				lesson.path === path && lesson.tree.diagnostics.some((d) => d.severity === "error"),
 		);
-	const isGroupInsideBlock = (target: TreeNode) =>
-		target.type === "group" &&
-		[...nodes.values()].some((all) =>
-			all.some((owner) => ["item", "back"].includes(owner.kind) && owner.children.includes(target)),
-		);
 	const checkRequire = (name: string, rule: TreeNode, lesson: CourseLesson, start: number) => {
 		const targets = namedNodes.get(name);
 		const first = names.get(name);
@@ -2261,7 +2267,7 @@ export function validateCourse(
 			.filter((target) => pageOf.get(target) === page)
 			.sort((a, b) => a.span.start - b.span.start);
 		const groupInsideBlock =
-			!!page && !isHidden(page) && !!firstOnPage && isGroupInsideBlock(firstOnPage);
+			!!page && !isHidden(page) && !!firstOnPage && groupsInsideBlocks.has(firstOnPage);
 		if (!groupInsideBlock && !targets.every((target) => canHoldNextForGood(target, downloadOnly)))
 			return;
 		report(lesson, "require-not-completable", start, {
@@ -2335,11 +2341,12 @@ export function validateCourse(
 			const holders = namePages.get(name);
 			if (!page || !holders || isHidden(page) || holders.has(page) || selfCheckNames.has(name))
 				return;
-			if ([...holders.keys()].every(isHidden)) {
+			const holder = [...holders].find(([candidate]) => !isHidden(candidate));
+			if (!holder) {
 				report(lesson, "unknown-logic-name", start, { name, kind: "block", holdsNext });
 				return;
 			}
-			const [[target, targetLesson]] = holders;
+			const [target, targetLesson] = holder;
 			report(lesson, "logic-block-other-page", start, {
 				name,
 				holdsNext,
@@ -2358,7 +2365,8 @@ export function validateCourse(
 				checkField(match[2], condition.field ?? "", owner, lesson, start, span);
 			if (match && universal.name.accepts(match[2])) {
 				const page = pageOf.get(owner);
-				const holdsNext = match[1] === "block" && !!page && !isHidden(page) && disablesNext(owner);
+				const holdsNext =
+					match[1] === "block" && !!page && !isHidden(page) && oneConditionHoldsNext(owner);
 				checkName(match[2], match[1] as "block" | "variable", start, holdsNext);
 				if (match[1] === "block") checkConditionPage(match[2], value, owner, start, holdsNext);
 			} else report(lesson, "response-invariant", start, { rule: "valid-condition-required" });

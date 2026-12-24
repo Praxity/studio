@@ -23,30 +23,39 @@ export interface PracticeSourceDiagnostic {
 	span: { start: number; end: number };
 }
 
+const gateCodes: readonly string[] = ["unknown-logic-name", "logic-block-other-page"];
+
 export type PracticeAdmissionLesson = CourseLesson | { path: string; read: ReadLessonResult };
 
 export function practiceAdmissionDiagnostics(
 	lessons: readonly PracticeAdmissionLesson[],
 	locale = "en",
 	format: "runtime" | "native-pdf" = "runtime",
-	wholeCourse = false,
+	publishedCourse: readonly string[] = [],
 ): PracticeSourceDiagnostic[] {
-	const diagnostics: PracticeSourceDiagnostic[] = validateCourse(
-		lessons.map((lesson) => ({
-			path: lesson.path,
-			tree: "read" in lesson ? lesson.read.tree : lesson.tree,
-		})),
-	).diagnostics.flatMap((diagnostic) => {
+	const check = (checked: readonly PracticeAdmissionLesson[]) =>
+		validateCourse(
+			checked.map((lesson) => ({
+				path: lesson.path,
+				tree: "read" in lesson ? lesson.read.tree : lesson.tree,
+			})),
+		).diagnostics;
+	const published = publishedCourse.flatMap(
+		(path) => lessons.find((lesson) => lesson.path === path) ?? [],
+	);
+	const diagnostics: PracticeSourceDiagnostic[] = [
+		...check(lessons).filter(({ code }) => !gateCodes.includes(code)),
+		...check(published).filter(
+			({ code, message }) => gateCodes.includes(code) && message.args.holdsNext,
+		),
+	].flatMap((diagnostic) => {
 		if (
 			diagnostic.code !== "practice-no-tracking" &&
 			diagnostic.code !== "require-not-completable" &&
 			diagnostic.code !== "unknown-block-field" &&
-			diagnostic.code !== "private-choice-practice-only" &&
-			!(
-				wholeCourse &&
-				diagnostic.message.args.holdsNext &&
-				(diagnostic.code === "unknown-logic-name" || diagnostic.code === "logic-block-other-page")
-			)
+			diagnostic.code !== "unknown-logic-name" &&
+			diagnostic.code !== "logic-block-other-page" &&
+			diagnostic.code !== "private-choice-practice-only"
 		)
 			return [];
 		return [

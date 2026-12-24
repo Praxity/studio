@@ -660,6 +660,16 @@ describe("gates that no answer can open", () => {
 		expect((await single).authorWarnings).toMatchObject([{ code: "unknown-logic-name" }]);
 	});
 
+	it("doesn't check gates in a lesson that course.yaml doesn't list", async () => {
+		const root = await course({
+			"first.prax": first,
+			"unlisted.prax": gate("@ready.isCompleted isNot true"),
+		});
+		expect((await run("identity", "init", root)).exitCode).toBe(0);
+		for (const { exitCode, stderr } of [await exported(root), ...(await inspected(root))])
+			expect(exitCode, stderr).toBe(0);
+	});
+
 	it("only warns about a missing name while a listed lesson is missing", async () => {
 		const root = await course({
 			"first.prax": first,

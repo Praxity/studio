@@ -93,7 +93,7 @@ async function inspectProjectSnapshot(
 		projectDir,
 		adviceLocale,
 		"runtime",
-		!data.missingLessons.length,
+		data.missingLessons.length ? [] : orderedLessons,
 	);
 	const preparation = orderedLessons.length
 		? await preparationWarnings(projectDir, identity, data, adviceLocale)
