@@ -21,6 +21,7 @@ import { lineColumn, tokenizeLesson } from "./v4/lex/index.ts";
 import {
 	getDefinition,
 	highlightContent,
+	inlineAddressErrors,
 	isSettingName,
 	readTreeFrontmatter,
 	retrievalSheetContent,
@@ -299,6 +300,18 @@ export function readLesson(source: string, options: ReadLessonOptions = {}) {
 		suggestType,
 		isSettingName,
 	});
+	for (const { code, start, end } of inlineAddressErrors(tree)) {
+		const { line, column } = lineColumn(tree.stream.source, start);
+		const { tokenStart, tokenEnd } = tree.stream.lines[line - 1];
+		tree.diagnostics.push({
+			code,
+			severity: "error",
+			span: { start, end, tokenStart, tokenEnd },
+			line,
+			column,
+			message: { key: `grammar.v4.${code}`, args: {} },
+		});
+	}
 	const parsedFrontmatter = parseFrontmatter(source);
 	const metadata = readTreeFrontmatter(tree);
 	const frontmatter = parsedFrontmatter.frontmatter;

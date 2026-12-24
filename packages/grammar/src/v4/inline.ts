@@ -237,6 +237,18 @@ function parse(source: string, start: number, end: number): InlineNode[] {
 	return nodes;
 }
 
+export function hasSpacedAddress({ kind, raw }: InlineNode): boolean {
+	if (kind !== "unresolved" || raw[0] !== "[") return false;
+	const open = balancedClose(raw, 0, raw.length, "[", "]") + 1;
+	const address = raw.slice(open + 1, -1);
+	return (
+		raw[open] === "(" &&
+		balancedClose(raw, open, raw.length, "(", ")", false) === raw.length - 1 &&
+		/\S/u.test(address) &&
+		/\s/u.test(address)
+	);
+}
+
 export function tokenizeInline(
 	source: string,
 	range: InlineRange = { start: 0, end: source.length },

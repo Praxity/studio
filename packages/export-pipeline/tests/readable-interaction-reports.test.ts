@@ -518,6 +518,31 @@ describe("readable interaction reports from a rendered course", () => {
 		},
 	);
 
+	it.each([
+		["scorm12", "student_response", 250],
+		["scorm2004", "learner_response", 3900],
+	])("shortens a long answer to what %s holds and marks the cut", async (format, field, limit) => {
+		const blank: PraxityBlock = {
+			id: "blank",
+			type: "assessment",
+			data: {
+				assessmentType: "fillBlank",
+				stem: [{ id: "stem", type: "text", data: { content: "Fill in" } }],
+				response: { type: "fillBlank", blanks: [{ id: "one", answer: "Paris" }] },
+			},
+		};
+		const { dom, data, answer } = await launch([blank], format);
+		try {
+			await answer("blank", "word ".repeat(900));
+			const reported = data.get(`cmi.interactions.0.${field}`) ?? "";
+			expect(reported.length).toBeGreaterThan(limit * 0.8);
+			expect(reported.length).toBeLessThanOrEqual(limit);
+			expect(reported).toMatch(/^1\. word .*…$/);
+		} finally {
+			dom.window.close();
+		}
+	});
+
 	it("writes the readable single choice while retaining the scored result and block ID", async () => {
 		const question = choice("graded", "Quel objectif?");
 		question.data.gradingMode = "exact";
