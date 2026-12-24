@@ -141,8 +141,9 @@ function findFirstInvalidTarget(root: HTMLElement): HTMLElement | null {
 }
 
 function openClosedSections(block: HTMLElement): void {
-	let section = block.closest<HTMLElement>("[data-narration-reveal]");
-	if (!section || block.parentElement?.closest("[data-card-root]")) return;
+	const container = block.parentElement;
+	if (!container?.closest('[aria-hidden="true"]') || container.closest("[data-card-root]")) return;
+	let section = container.closest<HTMLElement>("[data-narration-reveal]");
 	for (; section; section = section.parentElement?.closest("[data-narration-reveal]") ?? null)
 		section.dispatchEvent(new CustomEvent("praxity:narration-reveal", { bubbles: true }));
 	for (const reveal of document.querySelectorAll("[data-content-reveal]"))

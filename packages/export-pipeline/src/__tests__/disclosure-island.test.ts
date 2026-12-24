@@ -194,6 +194,65 @@ it.each(["single", "grid"])("Next leaves a turned %s card open", (layout) => {
 	clearRequiredValidation();
 });
 
+it("Next leaves every section open after Show all", async () => {
+	showBlock({
+		id: "accordion",
+		type: "accordion",
+		data: {
+			items: ["one", "two", "three"].map((id) => ({
+				id,
+				label: id,
+				children: [id === "two" ? required : text(id)],
+			})),
+		},
+	});
+	await import("../../template/src/islands/island-accordion");
+	document.querySelector<HTMLElement>("[data-accordion-show-all]")?.click();
+	expect(showRequiredValidation()).toBe(true);
+	for (const id of ["one", "two", "three"])
+		expect(document.getElementById(`accordion-summary-${id}`)?.getAttribute("aria-expanded")).toBe(
+			"true",
+		);
+	clearRequiredValidation();
+});
+
+it.each([
+	["opens for a required card set", true],
+	["stays closed for a required activity on a card", false],
+])("a closed section %s", async (_name, setIsRequired) => {
+	const activity = showBlock(
+		{
+			id: "accordion",
+			type: "accordion",
+			data: {
+				items: [
+					{
+						id: "one",
+						label: "One",
+						children: [
+							{
+								id: "cards",
+								type: "card",
+								data: { items: [{ id: "only", front: [required], back: [text("Back")] }] },
+							},
+						],
+					},
+				],
+			},
+		},
+		setIsRequired ? '[data-block-id="cards"][data-block-type]' : undefined,
+	);
+	expect(activity.dataset.blockType).toBe(setIsRequired ? "card" : "checklist");
+	cleanupAudio = initCardEnhancements();
+	await import("../../template/src/islands/island-accordion");
+	expect(showRequiredValidation()).toBe(true);
+	expect(document.getElementById("accordion-summary-one")?.getAttribute("aria-expanded")).toBe(
+		String(setIsRequired),
+	);
+	expect(document.querySelector("[data-card-flip]")?.getAttribute("aria-expanded")).toBe("false");
+	clearRequiredValidation();
+});
+
 const containers: Record<string, (child: string) => string> = {
 	accordion: (child) => `::: accordion\n:: One\nText.\n:: Two\n${child}\n:::`,
 	"narrow tabs": (child) => `::: tabs\n:: One\nText.\n:: Two\n${child}\n:::`,
