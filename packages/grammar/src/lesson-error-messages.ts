@@ -400,8 +400,14 @@ const messages = {
 		fr: "Les activités de pratique ne gardent aucun résultat que le cours peut utiliser. Retirez la règle, la condition, « required » ou « deckGate » qui dépend de cette activité ou d’un bloc qui la contient.",
 	},
 	"require-not-completable": {
-		en: "Learners can’t complete @{name} ({type}, {targetPath}:{targetLine}), so a rule can’t require it. Require a question, a group of questions, a self-check, a checklist, a signature or cards with a back, or a block that contains one of these.",
-		fr: "Les apprenants ne peuvent pas terminer @{name} ({type}, {targetPath}:{targetLine}). Une règle ne peut donc pas l’exiger. Exigez une question, un groupe de questions, une autoévaluation, une liste de vérification, une signature ou des cartes avec un verso, ou un bloc qui contient l’un de ces éléments.",
+		en: ({ groupInsideBlock, line, name, type, targetPath, targetLine }) =>
+			groupInsideBlock
+				? `The rule on line ${line} requires @${name}, a question group inside another block, so learners can’t go on. Require each question in the group instead, or move the group out of the block.`
+				: `Learners can’t complete @${name} (${type}, ${targetPath}:${targetLine}), so a rule can’t require it. Require a question, a group of questions, a self-check, a checklist, a signature or cards with a back, or a block that contains one of these.`,
+		fr: ({ groupInsideBlock, line, name, type, targetPath, targetLine }) =>
+			groupInsideBlock
+				? `La règle de la ligne ${line} rend obligatoire @${name}, un groupe de questions placé dans un autre bloc : les apprenants ne pourraient pas continuer. Rendez plutôt obligatoire chaque question du groupe, ou sortez le groupe de ce bloc.`
+				: `Les apprenants ne peuvent pas terminer @${name} (${type}, ${targetPath}:${targetLine}). Une règle ne peut donc pas l’exiger. Exigez une question, un groupe de questions, une autoévaluation, une liste de vérification, une signature ou des cartes avec un verso, ou un bloc qui contient l’un de ces éléments.`,
 	},
 	"unsupported-runtime": {
 		en: "A private choice needs explicit single-answer selection and device-only storage.",
