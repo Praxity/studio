@@ -390,14 +390,16 @@ async function errorExecution(
 				.replace("{reason}", () => error.message),
 		);
 	}
+	const { LessonDiagnosticsError } = await import("./export/lesson-diagnostics");
 	if (
-		error instanceof CoursePracticeAdmissionError &&
-		(error.code === "unsupported-runtime" ||
-			error.code === "choice-invalid-attempts" ||
-			error.code === "require-not-completable" ||
-			error.code === "undefined-glossary-term" ||
-			error.code === "conflicting-glossary-definitions" ||
-			error.code.startsWith("highlight-"))
+		error instanceof LessonDiagnosticsError ||
+		(error instanceof CoursePracticeAdmissionError &&
+			(error.code === "unsupported-runtime" ||
+				error.code === "choice-invalid-attempts" ||
+				error.code === "require-not-completable" ||
+				error.code === "undefined-glossary-term" ||
+				error.code === "conflicting-glossary-definitions" ||
+				error.code.startsWith("highlight-")))
 	)
 		return jsonExecution(
 			1,
@@ -857,14 +859,14 @@ export async function runPraxityCli(args: string[], runtime: CliRuntime): Promis
 				runtime.appVersion,
 				adviceLocale,
 			);
+			const { stopsExport } = await import("./export/publication-warnings");
 			return jsonExecution(
 				0,
 				{ ok: true, ...inspected },
 				[
 					...inspected.warnings
 						.filter(
-							(warning): warning is AuthorWarning =>
-								"hint" in warning && warning.code === "lesson-missing",
+							(warning): warning is AuthorWarning => "hint" in warning && stopsExport(warning.code),
 						)
 						.map(authorAdvice),
 					...inspected.warnings
@@ -876,8 +878,9 @@ export async function runPraxityCli(args: string[], runtime: CliRuntime): Promis
 				].join("\n"),
 			);
 		} catch (error) {
+			const { LessonDiagnosticsError } = await import("./export/lesson-diagnostics");
 			return errorExecution(
-				error instanceof CliError || error instanceof CoursePracticeAdmissionError
+				error instanceof CliError || error instanceof LessonDiagnosticsError
 					? error
 					: new CliError(
 							"project_invalid",

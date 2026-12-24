@@ -86,8 +86,8 @@ export {
 } from "./parameter-metadata.ts";
 export {
 	assertCoursePracticeAdmission,
-	assertCourseRequirements,
 	CoursePracticeAdmissionError,
+	courseGlossaryDiagnostics,
 	type PracticeSourceDiagnostic,
 	practiceAdmissionDiagnostics,
 	readCourseGlossary,
@@ -102,6 +102,7 @@ export {
 	HighlightContentError,
 	type LessonReadError,
 	LessonRuntimeError,
+	lessonBlockAtLine,
 	lessonDisplayBlocks,
 	lessonPageBodyBlocks,
 	lessonSourceText,
@@ -167,7 +168,7 @@ export {
 	type LessonIdAllocator,
 	type LessonNodeRecord,
 } from "./v4/to-blocks.ts";
-export type { MessageRef } from "./v4/tree/types.ts";
+export type { AnalysisDiagnosticCode, MessageRef } from "./v4/tree/types.ts";
 export {
 	clearRegisteredSchemas,
 	getSchemaForBlockType,

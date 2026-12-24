@@ -341,6 +341,10 @@
 		"checkField": "Vérifiez l’orthographe ou retirez ce champ.",
 		"passMarkQuestion": "praxity.json définit un seuil de réussite dans export.passingScore, mais le cours ne contient aucune question obligatoire notée automatiquement. Ajoutez une question notée, ou retirez export.passingScore."
 	},
+	"unlinkedNarration": {
+		"message": "narration.yaml contient {count, plural, one {# enregistrement ou script lié} other {# enregistrements ou scripts liés}} à des blocs que cette leçon n’a plus, et l’export est donc impossible",
+		"hint": "Remettez les blocs manquants, ou supprimez ces entrées de narration.yaml. Pour en voir la liste, exécutez praxity narration status."
+	},
 	"missingLesson": {
 		"absent": {
 			"message": "course.yaml mentionne {listed}, mais le dossier du cours ne contient aucun fichier de ce nom",
@@ -371,6 +375,9 @@
 		"assetMissing": "Le cours utilise {path}, mais aucun fichier du dossier assets n’a exactement ce chemin",
 		"assetMissingAtLine": "Le contenu qui commence à la ligne {line, number, ::group-off} utilise {path}, mais aucun fichier du dossier assets n’a exactement ce chemin",
 		"assetHint": "Ajoutez le fichier au dossier assets, ou corrigez son chemin dans la leçon, comme dans assets/guide.pdf. Les majuscules et les accents doivent correspondre.",
+		"requiredAssetHint": "L’exportation s’arrête tant que vous n’avez pas ajouté le fichier au dossier assets ou corrigé son chemin. Les majuscules et les accents doivent correspondre.",
+		"assetsUnreadable": "L’exportation s’arrête parce qu’elle ne peut pas lire tout le contenu du dossier assets",
+		"assetsUnreadableHint": "Cherchez un lien brisé, un lien qui mène hors du cours, un fichier de leçon ou un fichier que vous n’avez pas la permission d’ouvrir. Remplacez les liens par les fichiers eux-mêmes. Les fichiers manquants seront vérifiés une fois le dossier lisible.",
 		"recordingsOutdated": "{count, plural, one {# enregistrement ne correspond peut-être plus à son texte, et l’exportation l’utilise quand même} other {# enregistrements ne correspondent peut-être plus à leur texte, et l’exportation les utilise quand même}}",
 		"recordingsHint": "Exécutez praxity narration status sur le cours pour en voir la liste. Faites de nouveaux enregistrements, ou conservez les anciens avec praxity narration accept."
 	},

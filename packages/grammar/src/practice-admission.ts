@@ -135,21 +135,11 @@ export function assertCoursePracticeAdmission(
 	if (diagnostics.length) throw new CoursePracticeAdmissionError(diagnostics);
 }
 
-export function assertCourseRequirements(
-	lessons: readonly PracticeAdmissionLesson[],
-	locale = "en",
-): void {
-	const diagnostics = practiceAdmissionDiagnostics(lessons, locale).filter(
-		({ code }) => code === "require-not-completable",
-	);
-	if (diagnostics.length) throw new CoursePracticeAdmissionError(diagnostics);
-}
-
-export function readCourseGlossary(
+function checkCourseGlossary(
 	paths: readonly string[],
 	reads: ReadonlyMap<string, ReadLessonResult>,
-	locale = "en",
-): CourseGlossary {
+	locale: string,
+) {
 	const lessons = paths.flatMap((path) => {
 		const read = reads.get(path);
 		return read ? [{ path, read }] : [];
@@ -165,6 +155,23 @@ export function readCourseGlossary(
 					? [sourceDiagnostic(diagnostic, diagnostic.code, locale)]
 					: [],
 			);
+	return { refusals, glossary };
+}
+
+export function courseGlossaryDiagnostics(
+	paths: readonly string[],
+	reads: ReadonlyMap<string, ReadLessonResult>,
+	locale = "en",
+): PracticeSourceDiagnostic[] {
+	return checkCourseGlossary(paths, reads, locale).refusals;
+}
+
+export function readCourseGlossary(
+	paths: readonly string[],
+	reads: ReadonlyMap<string, ReadLessonResult>,
+	locale = "en",
+): CourseGlossary {
+	const { refusals, glossary } = checkCourseGlossary(paths, reads, locale);
 	if (refusals.length) throw new CoursePracticeAdmissionError(refusals);
 	return new Map([...glossary].map(([term, { definition }]) => [term, collapseSpace(definition)]));
 }

@@ -2,12 +2,7 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { serializeIdentity } from "@praxity/content-identity";
 import { collectGlossaryTerms } from "@praxity/export-pipeline/glossary-page";
-import {
-	assertCourseRequirements,
-	formatDialogueWarning,
-	normalizeLineEndings,
-	readCourseGlossary,
-} from "@praxity/grammar";
+import { formatDialogueWarning, normalizeLineEndings } from "@praxity/grammar";
 import { questionFeedback } from "@praxity/shared-blocks/assessment-content";
 import {
 	adaptGrammarPreviewBlocks,
@@ -28,7 +23,7 @@ import {
 import { type ResolvedSettings, resolveDesignSettings } from "../../shared/settings-inheritance";
 import { readCourseManifestData } from "../course-manifest-io";
 import { loadIdentityStore } from "../identity-store";
-import { parseLessonSource, resolveLessonSources } from "../lesson-source";
+import { parseLessonSource } from "../lesson-source";
 import { missingLessonWarnings } from "../missing-lessons";
 import { readFileWithin } from "../path-security";
 import { withProjectFileTransaction } from "../project-file-transactions";
@@ -40,9 +35,10 @@ import {
 	assetInspector,
 	type InspectionAsset,
 	records,
-	refuseUnsupportedDescriptions,
 	strings,
 } from "./inspection-evidence";
+import { preparationWarnings, resolvePublishableLessons } from "./lesson-diagnostics";
+import { publicationWarnings } from "./publication-warnings";
 
 export interface InspectionLocation {
 	file: string;
@@ -670,12 +666,10 @@ async function inspectProjectSnapshot(
 	const data = await readCourseManifestData(projectDir, { requireManifest: true });
 	const { manifest, orderedLessons } = data;
 	const narrationSource = await optionalSource(projectDir, "narration.yaml");
-	const identity = await resolveLessonSources(projectDir);
-	assertCourseRequirements(
-		[...identity.lessons].map(([path, read]) => ({ path, read })),
-		adviceLocale,
-	);
-	readCourseGlossary(orderedLessons, identity.lessons, adviceLocale);
+	const identity = await resolvePublishableLessons(projectDir, orderedLessons, adviceLocale);
+	const preparation = orderedLessons.length
+		? await preparationWarnings(projectDir, identity, data, adviceLocale)
+		: [];
 	const storedIdentity = await loadIdentityStore(projectDir);
 	const identitySource = serializeIdentity(storedIdentity);
 	const sidecar =
@@ -686,6 +680,7 @@ async function inspectProjectSnapshot(
 	const lessons: CourseInspectionV1["lessons"] = [];
 	const warnings: CourseInspectionV1["warnings"] = [
 		...(await missingLessonWarnings(projectDir, data, adviceLocale)),
+		...preparation,
 		...(manifest.castWarnings ?? []).map((message) => ({ blockId: "course.yaml", message })),
 	];
 	for (const file of orderedLessons) {
@@ -695,7 +690,6 @@ async function inspectProjectSnapshot(
 			cast: manifest.cast,
 			identity,
 		});
-		refuseUnsupportedDescriptions(parsed, file);
 		const original = parsed;
 		const snapshot = identity.identity.snapshots.find(
 			(snapshot) =>
@@ -818,6 +812,9 @@ async function inspectProjectSnapshot(
 			digest: (text) => createHash("sha256").update(text).digest("hex"),
 		});
 		warnings.push(...narration.warnings.map((warning) => ({ ...warning, file })));
+		warnings.push(
+			...(await publicationWarnings(projectDir, file, parsed, narration, adviceLocale)),
+		);
 		lessons.push({
 			file,
 			id: parsed.lessonId,
