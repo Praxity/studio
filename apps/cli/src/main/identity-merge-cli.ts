@@ -200,7 +200,10 @@ export async function runIdentityMergeCli(args: string[]): Promise<CliExecution>
 			return result(
 				3,
 				"identity_conflicts",
-				merged.conflicts.map((conflict) => describeConflict(conflict, states)).join("\n"),
+				[
+					...merged.conflicts.map((conflict) => describeConflict(conflict, states)),
+					bilingual("finish"),
+				].join("\n"),
 			);
 		return result(0, "", bilingual("success"), merged.writeResult);
 	} catch (error) {

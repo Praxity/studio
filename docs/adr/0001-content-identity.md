@@ -61,7 +61,7 @@ Identity resolution must preserve history when identical source, moved content a
 - `mergeIdentity.lineage`: Numeric offsets shift after disjoint insertions. The merged parse owns order and spans; neither is evidence of a competing entity or content edit.
 - `mergeIdentity.documentHashes`: This pool combines records from different source revisions. It cannot claim unchanged-file evidence from either branch, especially for duplicate siblings.
 - `mergeIdentity.taken`: Resolution returns heads for current documents only. A deleted lesson's record gets its head from the merged paths, renamed when a current lesson has its file name. Without that head the store fails validation and its IDs could be issued again.
-- `mergeIdentity.movedAndDeleted`: Retirement would win over a move, and the moved content would silently get new IDs. The merge refuses when the merged sources still have content that one side moved or renamed and the other deleted.
+- `mergeIdentity.changedAndDeleted`: Retirement on one side would win over any change on the other that leaves an entity's own content alone, such as a move, a rename or an edit to its children, and kept text would silently get new IDs. The merge refuses when the merged sources would give new IDs to text of an entity that one side deleted and the other changed, moved or renamed, directly or through its parent. Content the other side left unchanged still retires, and restoring it gives new IDs.
 - `mergeIdentity`: Merge commits point at both real branch heads, never at the synthetic reconciliation input.
 
 ### `packages/content-identity/src/reconcile.ts`

@@ -17,7 +17,7 @@ afterEach(async () => {
 	await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
-async function course(start: Changes = {}) {
+async function course(start: Changes = {}, initialized = true) {
 	const root = await mkdtemp(join(tmpdir(), "identity-merge-deleted-"));
 	roots.push(root);
 	const git = (...args: string[]) =>
@@ -61,9 +61,9 @@ async function course(start: Changes = {}) {
 	git("config", "core.autocrlf", "false");
 	git("config", "core.hooksPath", "/dev/null");
 	await writeFile(join(root, "course.yaml"), "title: Safety\n");
-	await save({ ...base, ...start });
+	await (initialized ? save : write)({ ...base, ...start });
 	commit();
-	const original = await ids();
+	const original = initialized ? await ids() : {};
 	const branch = async (name: string, ...steps: Changes[]) => {
 		git("checkout", "-b", name, "base");
 		for (const changes of steps) await save(changes);
@@ -95,7 +95,7 @@ async function course(start: Changes = {}) {
 			ids: Object.keys(snapshot?.nodes ?? {}).sort(),
 		};
 	};
-	return { root, write, identityFiles, identity, original, branch, merge, ids, deletedLesson };
+	return { root, git, write, identityFiles, identity, original, branch, merge, ids, deletedLesson };
 }
 
 it.each([
@@ -274,13 +274,109 @@ it("merges a used and deleted file name when the author renames the other branch
 	expect(await f.ids()).toEqual({ ...others, "05.prax": masks });
 }, 30_000);
 
-it("does not offer identity merge when the branches have different course IDs", async () => {
-	const f = await course();
+it.each<[string, Changes, Changes]>([
+	["added a paragraph", {}, { "02.prax": `${boxes}\nAdded.\n` }],
+	["removed a paragraph", { "02.prax": `${boxes}\nAdded.\n` }, { "02.prax": boxes }],
+	["added a page", {}, twoPages],
+	[
+		"moved a page into it",
+		{ "03.prax": `${cranes}\n${ladders}` },
+		{ "03.prax": cranes, ...twoPages },
+	],
+])(
+	"refuses to give new IDs to a kept lesson when the other branch %s",
+	async (_, start, theirs) => {
+		const f = await course(start);
+		await f.branch("ours", { "02.prax": null });
+		await f.branch("theirs", theirs);
+		f.merge();
+		await f.write(theirs);
+		const before = await f.identityFiles();
+		const result = await f.identity("merge");
+		expect(result.exitCode, result.stderr).toBe(3);
+		expect(await f.identityFiles()).toEqual(before);
+	},
+	30_000,
+);
+
+it("refuses new IDs for an unchanged block of a changed page the author keeps under a new title", async () => {
+	const f = await course(twoPages);
+	await f.branch("ours", { "02.prax": boxes });
+	await f.branch("theirs", { "02.prax": `${boxes}\n${ladders}\nAdded.\n` });
+	f.merge();
 	await f.write({
-		".praxity/identity/course.json": "<<<<<<< HEAD\n{}\n=======\n{}\n>>>>>>> theirs\n",
+		"02.prax": `${boxes}\n${ladders.replace("# ladders", "# Step ladders")}\nAdded.\n`,
 	});
-	const init = await f.identity("init");
-	expect(init.exitCode).toBe(1);
-	expect(init.stderr).toContain("different course IDs");
-	expect(init.stderr).not.toContain("identity merge");
+	const result = await f.identity("merge");
+	expect(result.exitCode, result.stderr).toBe(3);
+	expect(result.stderr).toContain('"Words about ladders."');
 }, 30_000);
+
+it("refuses new IDs for a block the other branch deleted from a moved page", async () => {
+	const f = await course({ "02.prax": `${boxes}\n${ladders}\nLast.\n` });
+	await f.branch("ours", { "02.prax": boxes, "03.prax": `${cranes}\n${ladders}\nLast.\n` });
+	await f.branch("theirs", twoPages);
+	f.merge();
+	await f.write({ "02.prax": boxes, "03.prax": `${cranes}\n${ladders}\nLast.\n` });
+	const result = await f.identity("merge");
+	expect(result.exitCode, result.stderr).toBe(3);
+	expect(result.stderr).toContain('"Last."');
+}, 30_000);
+
+it.each([
+	["Theirs, which has the lesson", "MERGE_HEAD"],
+	["Ours, which deleted the lesson", "HEAD"],
+])(
+	"finishes a refused merge by the steps in the message, taking %s",
+	async (_, source) => {
+		const f = await course();
+		const reworded = page("apples").replace("Words", "Many words");
+		const kept = { "02.prax": `${boxes}\nAdded.\n` };
+		const ours = await f.branch("ours", { "02.prax": null, "01.prax": reworded });
+		const theirs = await f.branch("theirs", kept);
+		f.merge();
+		await f.write({ ...kept, "notes.txt": "Not in git" });
+		const refused = await f.identity("merge");
+		expect(refused.exitCode, refused.stderr).toBe(3);
+		const commands = [...new Set(refused.stderr.match(/^ {3}git .+$/gmu))];
+		expect(commands).toHaveLength(3);
+		for (const command of commands)
+			f.git(...command.trim().replace("=HEAD", `=${source}`).split(" ").slice(1));
+		f.git("commit", "-m", "Merge");
+		expect(f.git("rev-list", "--merges", "--count", "HEAD").trim()).toBe("1");
+		expect(await readFile(join(f.root, "notes.txt"), "utf8")).toBe("Not in git");
+		const taken = source === "HEAD" ? ours : theirs;
+		expect(await f.ids()).toEqual(taken);
+		expect(JSON.parse((await f.identity("init")).stdout)).toMatchObject({ changed: false });
+		await f.write(source === "HEAD" ? kept : { "01.prax": reworded });
+		const init = await f.identity("init");
+		expect(init.exitCode, init.stderr).toBe(0);
+		expect(await f.ids()).toMatchObject(taken);
+	},
+	30_000,
+);
+
+it.each(["HEAD", "MERGE_HEAD"])(
+	"keeps the identities of %s by the steps in the message when the branches have different course IDs",
+	async (source) => {
+		const f = await course({}, false);
+		const branches = {
+			HEAD: await f.branch("ours", {}),
+			MERGE_HEAD: await f.branch("theirs", edited),
+		};
+		f.merge();
+		const refused = await f.identity("init");
+		expect(refused.exitCode).toBe(1);
+		expect(refused.stderr).toContain("different course IDs");
+		expect(refused.stderr).not.toContain("identity merge");
+		for (const command of refused.stderr.match(/git (?:add|restore) \S.*?identity(?=[,.])/gu) ?? [])
+			f.git(...command.replace("=HEAD", `=${source}`).split(" ").slice(1));
+		const init = await f.identity("init");
+		expect(init.exitCode, init.stderr).toBe(0);
+		expect(await f.ids()).toMatchObject({
+			...branches[source as keyof typeof branches],
+			"03.prax": expect.any(Array),
+		});
+	},
+	30_000,
+);

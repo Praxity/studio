@@ -82,6 +82,7 @@
 		"unexpectedEntry": "Unexpected identity entry {name}.",
 		"success": "Content identities merged. Git's index is unchanged. Review and stage the identity files to finish the merge.",
 		"conflict": "{lesson}: page \"{page}\", block {block}, UUID {ids}. {reason} Ours: {ours}. Theirs: {theirs}.",
+		"finish": "If changing the .prax files can't settle this, take the whole course from one branch, then make the other branch's changes again. Everything in the branch you take keeps its ID. Content that only the other branch has gets new IDs when you add it again, so take the branch with the content you need to keep.\n1. Copy any work in the course folder that you haven't committed to a folder outside the course. Step 2 replaces it.\n2. In the course folder, run the three commands below. They take your branch (Ours). To take the other branch (Theirs), write MERGE_HEAD in place of HEAD.\n   git add -u .\n   git add .praxity/identity\n   git restore --source=HEAD --staged --worktree .\n3. Resolve any conflicts in files outside the course folder, then run git commit. Do not run praxity identity merge again.\n4. Make the other branch's changes again in the .prax files, then run praxity identity init <course>.",
 		"divergent-change": "Both branches changed the same entity.",
 		"two-ids-for-entity": "Two UUIDs identify one entity.",
 		"id-claimed-by-entities": "One UUID identifies different entities.",

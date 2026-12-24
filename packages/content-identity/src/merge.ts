@@ -82,7 +82,7 @@ export function mergeIdentity(
 		return before;
 	};
 	const selected = new Map<string, IdentityNode>();
-	const movedAndDeleted: string[] = [];
+	const changedAndDeleted: string[] = [];
 	for (const id of new Set([...b.nodes.keys(), ...o.nodes.keys(), ...t.nodes.keys()])) {
 		const before = b.nodes.get(id);
 		const left = o.nodes.get(id);
@@ -114,11 +114,20 @@ export function mergeIdentity(
 			continue;
 		}
 		if (left.status === "retired" || right.status === "retired") {
-			const kept = left.status === "retired" ? right : left;
-			const path = (left.status === "retired" ? t : o).paths.get(id);
-			if (kept.parent !== before.parent) movedAndDeleted.push(id);
-			if (path !== b.paths.get(id) && documents.some((document) => document.path === path))
-				conflicts.push({ reason: "divergent-change", ids: [id], field: "delete-rename" });
+			const [gone, kept] = left.status === "retired" ? [o, t] : [t, o];
+			let changed = false;
+			for (
+				let at: string | null | undefined = id;
+				at && !changed;
+				at = kept.nodes.get(at)?.parent
+			) {
+				const [was, now] = [b.nodes.get(at), kept.nodes.get(at)];
+				changed =
+					now?.parent !== was?.parent ||
+					kept.paths.get(at) !== b.paths.get(at) ||
+					(gone.nodes.get(at)?.status === "retired" && now?.revision !== was?.revision);
+			}
+			if (changed) changedAndDeleted.push(id);
 		}
 		const picked = choose(id, "content", content(before), content(left), content(right));
 		const node = structuredClone(equal(picked, content(left)) ? left : right);
@@ -214,7 +223,7 @@ export function mergeIdentity(
 		if (!mappedIds.has(id) || !resolved || !equal(content(node), content(resolved)))
 			conflicts.push({ reason: "documents-mismatch", ids: [id], field: "content" });
 	}
-	for (const id of movedAndDeleted) {
+	for (const id of changedAndDeleted) {
 		const node = selected.get(id) as IdentityNode;
 		if (
 			resolution.sourceMappings.some(
@@ -223,7 +232,7 @@ export function mergeIdentity(
 					equal(content(node), content(resolvedNodes.get(m.id) as IdentityNode)),
 			)
 		)
-			conflicts.push({ reason: "divergent-change", ids: [id], field: "delete-move" });
+			conflicts.push({ reason: "divergent-change", ids: [id], field: "delete-change" });
 	}
 	for (const unresolved of resolution.unresolved) {
 		conflicts.push({
