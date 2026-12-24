@@ -176,9 +176,10 @@ An observation, a proposed write and a confirmed write carry different authority
   choice evidence leaves the same IDs out of the group's signature. Nothing else saved tells a
   question left out at Submit from one the author added later. A dropped list is removed at the
   next Submit, before any question gets a new attempt, because a grouped question can only be
-  submitted with its group. So a later opening can't accept the old list, and opening a course,
-  also to review it, writes nothing for this. The Submit button stays after a result that leaves
-  questions out, because a grouped question has no button of its own and may still appear.
+  submitted with its group. So a later opening can't accept the old list. A completed group loses
+  its dropped list on opening, through the write that already marks the group unfinished.
+  Reopening a course to review it writes nothing. The Submit button stays after a result that
+  leaves questions out, because a grouped question has no button of its own and may still appear.
 
 ### `packages/export-pipeline/src/runtime-plan.ts`
 

@@ -351,7 +351,7 @@ Studio doesn't ask for an answer to a question that `visible`, `hide` or a rule 
 - A hidden question the learner has already answered counts.
 - If every question is hidden, the group gets no result.
 
-Once the group has a result, a question left out this way still doesn't count if it appears later. The learner can answer and submit it, and Studio reports that answer by itself. If the author then changes a question that counted, or adds a required one, the group needs a new result and every visible question counts again. In a `oneOf` group, the learner's chosen question always counts.
+Once the group has a result, a question left out this way still doesn't count if it appears later. The learner can answer and submit it, and Studio reports that answer by itself. If the author then changes a question that counted so that the learner's saved answer no longer applies, or adds a required question, the group needs a new result and every visible question counts again. In a `oneOf` group, the learner's chosen question always counts.
 
 A question that uses up its attempts counts as submitted.
 
