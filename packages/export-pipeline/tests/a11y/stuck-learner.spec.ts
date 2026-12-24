@@ -125,10 +125,7 @@ test("when the rules file fails, Next says so and Retry brings the page back", a
 });
 
 test("Check keeps unsaved text the browser puts back after Back", async ({ page, browserName }) => {
-	test.skip(
-		browserName !== "firefox",
-		"Chromium leaves a read-only box empty after Back; WebKit not measured",
-	);
+	test.skip(browserName === "webkit", "Not measured in WebKit");
 	await fail(page, "island-self-check");
 	await open(page, "tabs");
 	await expect(answer(page)).toBeEditable();

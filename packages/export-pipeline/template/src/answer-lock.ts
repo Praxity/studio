@@ -34,6 +34,8 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 	const line = (root: HTMLElement) => root.querySelector<HTMLElement>("[data-saved-answer]");
 	let slow = false,
 		failed = false;
+	const [visit] = view.performance.getEntriesByType?.("navigation") ?? [];
+	let returning = (visit as PerformanceNavigationTiming | undefined)?.type === "back_forward";
 	let loadingTimer: number | undefined, unlockTimer: number | undefined;
 
 	const region = () =>
@@ -77,7 +79,7 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 		for (const activity of locked)
 			for (const root of closed(activity)) {
 				const answer = field(root);
-				if (answer) answer.readOnly = true;
+				if (answer && !returning) answer.readOnly = true;
 				if (slow) notify(root, "loading");
 			}
 	};
@@ -139,6 +141,10 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 		}, LOADING_NOTICE_MS);
 		if (doc.readyState !== "loading") limit();
 	};
+	const returned = () => {
+		returning = false;
+		sweep();
+	};
 	const parsing = new view.MutationObserver(sweep);
 	const parsed = () => {
 		if (doc.readyState === "loading") return;
@@ -160,6 +166,7 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 		)
 			detachAll();
 	};
+	view.addEventListener("pageshow", returned, { once: true });
 	doc.addEventListener("error", scriptFailed, true);
 	view.addEventListener("praxity:host-failed", detachAll);
 
@@ -175,7 +182,9 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 		enter(target: Element) {
 			for (const activity of locked)
 				for (const root of closed(activity)) {
-					if (target !== field(root)) continue;
+					const answer = field(root);
+					if (target !== answer) continue;
+					answer.readOnly = true;
 					const notice = line(root);
 					if (notice) notice.dataset.savedAnswer = "";
 					notify(root, "loading");
@@ -195,6 +204,7 @@ export function createAnswerLock(doc: Document, view: Window & typeof globalThis
 		dispose() {
 			for (const activity of [...locked]) open(activity);
 			parsing.disconnect();
+			view.removeEventListener("pageshow", returned);
 			doc.removeEventListener("readystatechange", parsed);
 			doc.removeEventListener("error", scriptFailed, true);
 			view.removeEventListener("praxity:host-failed", detachAll);
