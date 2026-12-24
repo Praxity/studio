@@ -48,7 +48,7 @@ export function lessonErrorPage({ locale, errors }: LessonErrorReport, courseUrl
 <p>${one ? text.exportOne : text.export}</p>
 ${lessons.join("\n")}
 <a href="/">${text.checkAgain}</a>
-${courseUrl ? `<a href="${escapeHtml(courseUrl)}">${text.openAnyway}</a>\n<p>${text.openNote}</p>` : ""}
+${courseUrl ? `<a href="${escapeHtml(courseUrl)}" aria-describedby="note">${text.openAnyway}</a>\n<p id="note">${text.openNote}</p>` : ""}
 </main>
 </body>
 </html>

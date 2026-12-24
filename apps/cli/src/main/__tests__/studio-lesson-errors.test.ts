@@ -142,6 +142,36 @@ it("gives both of two tabs opened at once the same errors", async () => {
 	]);
 });
 
+it("starts again when the tab that began the build has gone", async () => {
+	const { origin, open } = await studio({ "a.prax": lesson(brokenSetting) });
+	const launch = await fetch(`${origin}/launch?canvas=read`, { redirect: "manual" });
+	const abandoned = new AbortController();
+	const first = fetch(new URL(launch.headers.get("location") ?? "", origin), {
+		signal: abandoned.signal,
+	}).catch(() => undefined);
+	setTimeout(() => abandoned.abort(), 30);
+	await new Promise((resolve) => setTimeout(resolve, 10));
+	const second = await open();
+	await first;
+	expect(second.heading).toBe("Fix 1 error in this course");
+});
+
+it("lists an error that only the build finds", async () => {
+	const { open } = await studio(
+		{
+			"a.prax": lesson(
+				"::: text {name=extra hidden}\nWords\n:::\n\n::: rule\nif: @done is true\nthen: show @extra\n:::",
+				"variables:\n  done: false\n",
+			),
+		},
+		"en\nmoduleDeck: true",
+	);
+	const { response, document } = await open();
+	expect(response.status).toBe(200);
+	expect(texts(document, "li").length).toBeGreaterThan(0);
+	expect(links(document)).toEqual([["Check again", "/"]]);
+});
+
 it("shows lesson text in a message as text", async () => {
 	const { open } = await studio({
 		"a.prax": lesson(

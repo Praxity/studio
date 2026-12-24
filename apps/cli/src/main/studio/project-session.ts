@@ -29,7 +29,11 @@ import cliEn from "../cli-messages/en.json" with { type: "json" };
 import cliFr from "../cli-messages/fr.json" with { type: "json" };
 import { readCourseManifestData } from "../course-manifest-io";
 import { buildAdmittedCoursePreviewInput } from "../export/build-export-input-from-project";
-import { lessonDiagnostics } from "../export/lesson-diagnostics";
+import {
+	LessonDiagnosticsError,
+	lessonDiagnostics,
+	preparationWarnings,
+} from "../export/lesson-diagnostics";
 import { ProjectAssetInventory } from "../export/project-asset-inventory";
 import {
 	CourseIdentitySession,
@@ -62,6 +66,7 @@ import {
 } from "./preview-diagnostics";
 
 const emptyArgs = z.object({}).strict();
+const lessonErrorsArgs = z.object({ buildFailed: z.boolean() }).strict();
 export class StudioSessionError extends Error {
 	constructor(
 		readonly status: number,
@@ -230,14 +235,26 @@ export async function createStudioProjectSession(
 			}
 		});
 		methods.set("canvasLessonErrors", async (args): Promise<LessonErrorReport> => {
-			parseEditorInput(emptyArgs, args);
+			const { buildFailed } = parseEditorInput(lessonErrorsArgs, args);
 			return withProjectFileTransaction(
 				root,
 				async () => {
 					const { manifest, orderedLessons } = await manifestData();
 					const locale = manifest.locale?.startsWith("fr") ? "fr" : "en";
 					const identity = await resolveLessonSources(root, {}, { identitySession });
-					const { diagnostics } = lessonDiagnostics(identity, locale);
+					let { diagnostics } = lessonDiagnostics(identity, locale);
+					if (buildFailed && !diagnostics.length)
+						try {
+							await preparationWarnings(
+								root,
+								identity,
+								{ missingLessons: [], orderedLessons },
+								locale,
+							);
+						} catch (error) {
+							if (!(error instanceof LessonDiagnosticsError)) throw error;
+							diagnostics = error.diagnostics;
+						}
 					const inCourseOrder = [...new Set([...orderedLessons, ...identity.lessons.keys()])];
 					return {
 						locale,

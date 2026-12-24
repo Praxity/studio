@@ -385,8 +385,9 @@ Studio prints its ready URL and serves the learner page in Read mode. `--no-open
 prints the URL without opening a browser. `--port` accepts a loopback port from
 1 to 65535. An explicit `--port` always wins; a busy `--port` refuses startup.
 
-When a lesson has an error that stops the export, the ready URL first shows a page that lists
-every error by lesson and line, in the course's language, with the same text as `praxity inspect`.
+When a lesson has an error, the ready URL first shows a page that lists every error by lesson and
+line, in the course's language, with the same text as `praxity inspect`. Accessibility problems that
+stop the export aren't on this page. `praxity inspect` lists them as warnings.
 "Check again" reads the lessons again, and opens the course once nothing is left to fix. "Open the
 preview anyway" opens the course with its errors. That link is left out when Studio can't build the
 course. An open course page never changes to the error page, even when it is reloaded.

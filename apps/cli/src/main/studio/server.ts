@@ -284,10 +284,9 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
 		}
 
 		async function buildCanvas(signal: AbortSignal): Promise<CanvasBuild> {
-			const errorPage = async (courseUrl?: string) => {
-				const report = (await session.invoke("canvasLessonErrors", {})) as LessonErrorReport;
-				return report.errors.length ? lessonErrorPage(report, courseUrl) : undefined;
-			};
+			const lessonErrors = async (buildFailed: boolean) =>
+				(await session.invoke("canvasLessonErrors", { buildFailed })) as LessonErrorReport;
+			const report = await lessonErrors(false);
 			let entry: string;
 			try {
 				const built = (await session.invoke("canvasPreviewBuild", {})) as {
@@ -303,13 +302,18 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
 				entry = new URL(`${encodeURIComponent(page.slug)}.html`, built.entryUrl).pathname;
 			} catch (failure) {
 				if (signal.aborted || closing) throw failure;
-				const page = await errorPage().catch(() => undefined);
-				if (!page) throw failure;
-				if (!(failure instanceof StudioSessionError))
-					console.error("[studio] Project operation failed", failure);
-				return { failure, errorPage: page };
+				const found = report.errors.length
+					? report
+					: await lessonErrors(true).catch(() => undefined);
+				if (!found?.errors.length) throw failure;
+				return { failure, errorPage: lessonErrorPage(found) };
 			}
-			return { entry, errorPage: await errorPage(canvasDocumentUrl(entry)) };
+			return {
+				entry,
+				errorPage: report.errors.length
+					? lessonErrorPage(report, canvasDocumentUrl(entry))
+					: undefined,
+			};
 		}
 
 		function canvasDocumentUrl(entry: string) {
@@ -318,6 +322,8 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
 
 		function openCanvas(req: IncomingMessage, res: ServerResponse, built: CanvasBuild) {
 			if (built.errorPage && req.headers.accept?.includes("text/html")) {
+				if ("failure" in built && !(built.failure instanceof StudioSessionError))
+					console.error("[studio] Project operation failed", built.failure);
 				res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
 				res.end(built.errorPage);
 				return;
@@ -408,8 +414,13 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
 						if (req.headers["sec-fetch-dest"] !== "document")
 							reject(409, "canvas_busy", t("serverRefusals.compiling"));
 						const built = await canvasBuilding;
-						if (!built || signal.aborted || closing)
+						if (signal.aborted || closing)
 							reject(503, "session_closed", t("serverRefusals.cancelled"));
+						if (!built) {
+							res.writeHead(303, { Location: "/#" });
+							res.end();
+							return;
+						}
 						openCanvas(req, res, built);
 						return;
 					}

@@ -67,10 +67,10 @@ for (const locale of ["en", "fr"] as const) {
 				}
 			}
 
-			const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+			const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
 			await page.keyboard.press(tab);
 			await expect(page.getByRole("link", { name: text.again, exact: true })).toBeFocused();
-			await page.keyboard.press("Enter");
+			await Promise.all([page.waitForEvent("load"), page.keyboard.press("Enter")]);
 			await expect(heading).toBeVisible();
 			await page.keyboard.press(tab);
 			await page.keyboard.press(tab);

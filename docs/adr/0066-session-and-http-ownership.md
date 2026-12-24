@@ -378,7 +378,9 @@ The same-site document guard remains on Read launch and one-use admission.
 - `retryCanvasNavigation`: Stale document links restart admission after the active build settles.
 - `buildCanvas`: The lesson error page belongs to this launch only. Its link uses the course's own
   address, so reloading an open course page never returns to the errors. Tabs that open during one
-  build share its result.
+  build share its result, and start again if the first tab leaves. Errors are read before the build:
+  a file saved meanwhile can leave an error on the page that is already fixed, but can't hide one
+  that the course was built with.
 - `openCanvas`: Only a request that accepts HTML gets the error page. Programs keep the redirect
   and the JSON refusal.
 - `redirectCanvasDocument` (historical): Author fragments were issued only after compilation;
