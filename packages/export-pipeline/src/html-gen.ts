@@ -40,7 +40,11 @@ import {
 	renderInlineIcons,
 } from "@praxity/shared-blocks/inline-markdown";
 import { flattenLogicBlocks } from "@praxity/shared-blocks/logic/flatten-blocks";
-import { initiallyHiddenBlockIds, resolveBlockRef } from "@praxity/shared-blocks/logic/visibility";
+import {
+	findRuleHidingQuestions,
+	initiallyHiddenBlockIds,
+	resolveBlockRef,
+} from "@praxity/shared-blocks/logic/visibility";
 import {
 	narrationDisplayText,
 	narrationScriptText,
@@ -961,6 +965,7 @@ export function collectRequiredAssessmentIds(
 				throw new Error(`Required knowledge check "${block.id}" is ${reason}. ${repair}`);
 			}
 		}
+		const scoredMembers = new Map<string, string[]>();
 		for (const group of blocks) {
 			if (group.type !== "assessmentGroup" || !Array.isArray(group.data.memberBlockIds)) continue;
 			const members = group.data.memberBlockIds as string[];
@@ -976,12 +981,25 @@ export function collectRequiredAssessmentIds(
 				);
 			}
 			for (const id of members) requiredChecks.delete(id);
-			if (required) requiredChecks.add(group.id);
+			if (required) {
+				requiredChecks.add(group.id);
+				scoredMembers.set(
+					group.id,
+					members.filter((id) => blocks.some((block) => block.id === id && autoScored(block))),
+				);
+			}
 		}
 		for (const id of requiredChecks) {
 			if (hiddenIds.has(id)) {
 				throw new Error(`Required knowledge check "${id}" is hidden or conditional. ${repair}`);
 			}
+			const ruleId =
+				purpose === "passingScore" &&
+				findRuleHidingQuestions(blocks, scoredMembers.get(id) ?? [id]);
+			if (ruleId)
+				throw new Error(
+					`The rule "${ruleId}" can hide the scored question "${id}", so the course could end without a pass or fail. ${repair}`,
+				);
 			requiredIds.add(id);
 		}
 	}

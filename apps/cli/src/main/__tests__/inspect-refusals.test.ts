@@ -370,6 +370,16 @@ const publication: {
 		message: "is hidden or conditional",
 	},
 	{
+		name: "a rule that can hide the question the pass mark needs",
+		body: "::: rating Sure? {name=sure}\n1. Low\n2. High\n:::\n::: choice Question? {name=quiz scored}\n(x) Yes\n( ) No\n:::\n::: rule\nif: @sure.value is 1\nthen: hide @quiz\n:::",
+		config: '{"export":{"passingScore":0.8}}',
+		expected: [
+			{ code: "project_invalid", line: 10 },
+			{ code: "project_invalid", line: 14 },
+		],
+		message: "so the course could end without a pass or fail",
+	},
+	{
 		name: "a pass mark without a scored question",
 		body: "Text",
 		config: '{"export":{"passingScore":0.8}}',

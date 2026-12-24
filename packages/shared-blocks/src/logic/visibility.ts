@@ -1,6 +1,13 @@
 import { normalizeHeadingLevel } from "../heading-styles";
 import type { PraxityBlock } from "../types";
-import { flattenLogicBlocks } from "./flatten-blocks";
+import {
+	compareValues,
+	type LogicAction,
+	type LogicConditions,
+	type LogicRule,
+	normalizeAction,
+} from "./evaluate";
+import { flattenLogicBlocks, type ScopedLogicBlock } from "./flatten-blocks";
 
 export interface VisibilityBlock {
 	id: string;
@@ -79,4 +86,58 @@ export function resolveBlockTargetIds(blocks: readonly VisibilityBlock[], ref: s
 		ids.push(block.id);
 	}
 	return ids;
+}
+
+const unanswered: Record<string, unknown> = {
+	isAttempted: false,
+	isCompleted: false,
+	isCorrect: false,
+	passed: false,
+	score: 0,
+	result: "",
+	selectedOption: "",
+};
+const completed: Record<string, unknown> = {
+	isAttempted: true,
+	isCompleted: true,
+	allChecked: true,
+	isSigned: true,
+	signed: true,
+};
+
+export function findRuleHidingQuestions(
+	blocks: readonly ScopedLogicBlock[],
+	questionIds: readonly string[],
+): string | undefined {
+	const keepsResult = ({ source, field = "", comparison, value }: LogicRule) => {
+		if (!source.startsWith("block:")) return false;
+		const own = questionIds.includes(resolveBlockRef(blocks, source.slice(6)));
+		const fields = own ? unanswered : completed;
+		return field in fields && !compareValues(fields[field], comparison, value);
+	};
+	const hiddenBy = new Map<string, Set<string>>();
+	for (const block of blocks) {
+		if (block.type !== "logic") continue;
+		const { conditions, actions } = block.data as {
+			conditions?: LogicConditions;
+			actions?: LogicAction[];
+		};
+		const rules = conditions?.rules ?? [];
+		if (
+			!rules.length ||
+			(conditions?.operator === "or" ? rules.every(keepsResult) : rules.some(keepsResult))
+		)
+			continue;
+		const key = JSON.stringify(conditions);
+		const hidden = hiddenBy.get(key) ?? new Set();
+		hiddenBy.set(key, hidden);
+		const targets = (actions ?? [])
+			.map(normalizeAction)
+			.flatMap((action) => (action?.type === "hide" ? action.targets : []))
+			.flatMap((target) => resolveBlockTargetIds(blocks, target));
+		for (const child of flattenLogicBlocks(blocks.filter(({ id }) => targets.includes(id))))
+			hidden.add(child.id);
+		if (questionIds.every((id) => hidden.has(id))) return block.id;
+	}
+	return undefined;
 }

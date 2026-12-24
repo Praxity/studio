@@ -18,6 +18,7 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
 - The two runtime normalizers disagree on malformed target arrays. Conservatively inspect every string operand from either spelling. Governed code: `packages/export-pipeline/src/html-gen.ts`, `assertPracticeLogic`.
 
+- With a pass mark, refuse a `hide` rule that can take away a counted question for good, because the tracker waits for every counted result. A condition is harmless when it can hold only after the question is answered, or when finishing another activity ends it. In a group, one condition must hide every scored member, because the group reports without the hidden ones. Accept different conditions that could together hide them all: telling those from opposite branches, where one question always stays, would need to solve the conditions. Accept a rule that targets the group itself, because it hides the heading and leaves the questions. Governed code: `packages/shared-blocks/src/logic/visibility.ts`, `findRuleHidingQuestions`.
 - A oneOf group scores only the member the learner picks, so an unscored option would leave the course result undecided forever. Governed code: `packages/export-pipeline/src/html-gen.ts`, `collectRequiredAssessmentIds`.
 
 - Narration segments hold raw block source and the page runtime never reads those segments; the generated playlist is their only learner-facing output. Governed code: `packages/export-pipeline/src/html-gen.ts`, `generateHtmlPage`.
