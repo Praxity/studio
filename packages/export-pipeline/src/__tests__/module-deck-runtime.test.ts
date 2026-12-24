@@ -2199,6 +2199,18 @@ it("opens the authored panel without taking focus and initializes player prefere
 	expect(options.beforeSelect?.(1, "play")).toBe(true);
 });
 
+it("keeps the outline reachable for a link in it when the author turned the outline off", () => {
+	setup();
+	const raw = document.getElementById("praxity-config") as HTMLScriptElement;
+	const config = JSON.parse(raw.textContent ?? "{}");
+	raw.textContent = JSON.stringify({ ...config, deckDesign: { outline: false } });
+	document
+		.getElementById("deck-outline")
+		?.insertAdjacentHTML("beforeend", '<a class="deck-glossary-link" href="/start">Your page</a>');
+	cleanup = initDeck();
+	expect(document.getElementById("deck-outline-toggle")?.hidden).toBe(false);
+});
+
 it("remembers explicit panel choices across modules without replacing the authored default", () => {
 	const openModule = (courseId: string, second = false) => {
 		const { runtime } = setup(false);

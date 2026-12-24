@@ -187,11 +187,6 @@ it.each([
 	["no menu", { navToggles: { navOutline: false, navHamburgerMenu: false } }, "main-content"],
 	["slides", { navigationStyle: "slides" }, "course-nav-sidebar"],
 	["guided slides", { navigationStyle: "slides", moduleDeck: {} }, "deck-outline"],
-	[
-		"guided slides without an outline",
-		{ navigationStyle: "slides", moduleDeck: {}, deckDesign: { outline: false } },
-		"deck-outline",
-	],
 ] as const)(
 	"links every page to the learner's own page in a course with %s",
 	async (_, design, place) => {
