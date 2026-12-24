@@ -146,7 +146,8 @@ Display identities and caller-owned objects cannot authorize persisted identity 
 - `identityWriteRetirements`: When two or more saved IDs compete for the same text, the write is
   refused. It used to go ahead, and the pages or blocks lost their IDs even after the author undid
   the change. One saved block with an extra copy is still allowed, because removing the copy settles
-  it. Verification: `apps/cli/src/main/__tests__/identity-shared-text-edit.test.ts`.
+  it. IDs that an older version already saved as pending are allowed too, so `praxity edit` can still
+  repair those courses. Verification: `apps/cli/src/main/__tests__/identity-shared-text-edit.test.ts`.
 - `identityWriteRetirements`: A recorded owner edit covers its implicit reader parts, only while
   they are still live.
 - `previewCourseIdentityInitialization`: Inspect initialization without recovering a journal or
