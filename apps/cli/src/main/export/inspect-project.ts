@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 import {
-	assertCourseRequirements,
 	type DesignSettingWarning,
 	formatDialogueWarning,
 	type GrammarFrontmatter,
@@ -15,7 +14,7 @@ import {
 } from "../../shared/narration-sidecar";
 import { resolveDesignSettings } from "../../shared/settings-inheritance";
 import { readCourseManifestData } from "../course-manifest-io";
-import { parseLessonSource, resolveLessonSources } from "../lesson-source";
+import { parseLessonSource } from "../lesson-source";
 import { missingLessonWarnings } from "../missing-lessons";
 import { readFileWithin } from "../path-security";
 import { withProjectFileTransaction } from "../project-file-transactions";
@@ -25,7 +24,8 @@ import {
 	logicWarnings,
 } from "./accessibility-enforcement";
 import { readNarrationSidecar } from "./build-export-input-from-project";
-import { refuseUnsupportedDescriptions } from "./inspection-evidence";
+import { preparationWarnings, resolvePublishableLessons } from "./lesson-diagnostics";
+import { publicationWarnings } from "./publication-warnings";
 
 export const INSPECT_SCHEMA = "praxity-inspect/0";
 
@@ -89,15 +89,15 @@ async function inspectProjectSnapshot(
 ): Promise<CourseInspection> {
 	const data = await readCourseManifestData(projectDir, { requireManifest: true });
 	const { manifest, orderedLessons } = data;
-	const identity = await resolveLessonSources(projectDir);
-	assertCourseRequirements(
-		[...identity.lessons].map(([path, read]) => ({ path, read })),
-		adviceLocale,
-	);
+	const identity = await resolvePublishableLessons(projectDir, adviceLocale);
+	const preparation = orderedLessons.length
+		? await preparationWarnings(projectDir, identity, adviceLocale)
+		: [];
 	const sidecar = await readNarrationSidecar(projectDir, identity.identity.course.courseId);
 	const lessons: InspectedLesson[] = [];
 	const warnings: CourseInspection["warnings"] = [
 		...(await missingLessonWarnings(projectDir, data, adviceLocale)),
+		...preparation,
 		...(manifest.castWarnings ?? []).map((message) => ({ blockId: "course.yaml", message })),
 	];
 
@@ -111,7 +111,6 @@ async function inspectProjectSnapshot(
 			cast: manifest.cast,
 			identity,
 		});
-		refuseUnsupportedDescriptions(parsed, file);
 		const locale = resolveDesignSettings(
 			null,
 			manifest,
@@ -146,6 +145,7 @@ async function inspectProjectSnapshot(
 			digest: (text) => createHash("sha256").update(text).digest("hex"),
 		});
 		warnings.push(...narrated.warnings.map((warning) => ({ ...warning, file })));
+		warnings.push(...(await publicationWarnings(projectDir, file, parsed, narrated, adviceLocale)));
 		const title =
 			typeof narrated.frontmatter.title === "string" && narrated.frontmatter.title.trim()
 				? narrated.frontmatter.title.trim()

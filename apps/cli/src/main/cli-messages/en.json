@@ -341,6 +341,10 @@
 		"checkField": "Check the spelling, or remove the field.",
 		"passMarkQuestion": "praxity.json sets a pass mark in export.passingScore, but the course has no required question that is scored automatically. Add one marked as scored, or remove export.passingScore."
 	},
+	"unlinkedNarration": {
+		"message": "narration.yaml has {count, plural, one {# recording or script} other {# recordings or scripts}} for blocks this lesson no longer has, so it can't be exported",
+		"hint": "Put the missing blocks back, or delete those entries from narration.yaml. To list them, run praxity narration status."
+	},
 	"missingLesson": {
 		"absent": {
 			"message": "course.yaml lists {listed}, but the course folder has no file with that name",
@@ -371,6 +375,7 @@
 		"assetMissing": "The course uses {path}, but no file in the assets folder has that exact path",
 		"assetMissingAtLine": "The content starting on line {line, number, ::group-off} uses {path}, but no file in the assets folder has that exact path",
 		"assetHint": "Add the file to the assets folder, or correct its path in the lesson, as in assets/guide.pdf. Capital letters and accents must match.",
+		"requiredAssetHint": "Export stops until you add the file to the assets folder or correct its path. Capital letters and accents must match.",
 		"recordingsOutdated": "{count, plural, one {# recording may no longer match its text, and the export still uses it} other {# recordings may no longer match their text, and the export still uses them}}",
 		"recordingsHint": "Run praxity narration status on the course to list them. Make new recordings, or keep the old ones with praxity narration accept."
 	},

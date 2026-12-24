@@ -95,3 +95,13 @@ export function missingAssets(
 			: [];
 	});
 }
+
+export class MissingAssetError extends Error {
+	constructor(
+		readonly kind: "avatar" | "caption" | "local brand logo" | "narration",
+		readonly paths: readonly string[],
+	) {
+		super(`Missing ${kind} asset: ${paths.join(", ")}`);
+		this.name = "MissingAssetError";
+	}
+}

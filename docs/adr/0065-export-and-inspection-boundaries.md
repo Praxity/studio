@@ -113,6 +113,22 @@ Author inspection, preview and publication have different identity and content r
   sidecars; inspect uses preview identities instead, so a project that Studio has never saved gets
   fresh block IDs on each run while its line numbers stay stable.
 
+### src/main/export/lesson-diagnostics.ts
+
+- `resolvePublishableLessons`: Export and both inspect schemas decide here whether lessons are valid.
+  The source decision is `identitySourceError`, which `identity init` also uses. Rules that need the
+  whole course, such as `require-not-completable`, apply only to export and inspect, because
+  recording identity doesn't publish anything.
+- Inspect exits 1 for a lesson error that export refuses with no way to override it. It keeps exit
+  0 and warns when files are missing, when narration has lost its block and when accessibility
+  blocks export, because the lessons can still be read and other tools need that evidence.
+- `preparationWarnings`: Inspect runs the publication step that export runs before it renders, so a
+  refusal added to the pipeline reaches inspect without a second list. Assets aren't loaded. A
+  required file that is missing becomes a warning and the step runs again, so it can't hide a later
+  refusal.
+- `inspect-refusals.test.ts` maps every grammar and practice code to a sample. A new code fails the
+  type check until someone adds a sample that export and inspect treat alike.
+
 ### src/main/edit-cli.ts
 
 - `runInspectReportingCli`: The reporting example is built by
@@ -130,8 +146,6 @@ Author inspection, preview and publication have different identity and content r
 
 ### src/main/export/inspection-evidence.ts
 
-- `refuseUnsupportedDescriptions`: Both inspect schemas must refuse descriptions their projection
-  cannot preserve.
 - `assetInspector`: Only explicitly referenced project files are read. External URLs are never
   fetched.
 - `inspect`: Leading slash is Studio's project-root asset syntax, not a host absolute path.

@@ -49,7 +49,12 @@ import {
 	writeDistractorsAssetReferences,
 	writeDistractorsPageAssets,
 } from "../write-distractors.ts";
-import { assetReferences, type MissingAsset, missingAssets } from "./asset-references.ts";
+import {
+	assetReferences,
+	type MissingAsset,
+	MissingAssetError,
+	missingAssets,
+} from "./asset-references.ts";
 
 export type SliceKey =
 	| `lesson:${string}`
@@ -1005,7 +1010,7 @@ async function prepareCourse(
 				const rewritten = rewriteDesktopAssetUrl(url, resolvedAssetPaths);
 				const assetPath = rewritten?.split(/[?#]/, 1)[0];
 				if (!rewritten || !assetPath?.startsWith("assets/") || !resolvedAssetPaths.has(assetPath)) {
-					throw new Error(`Missing local brand logo asset: ${url}`);
+					throw new MissingAssetError("local brand logo", [url]);
 				}
 				referencedDesktopAssetPaths?.add(assetPath);
 				return rewritten;
@@ -1061,13 +1066,13 @@ async function prepareCourse(
 			{ assetFields: [...ASSET_FIELDS, "href"] },
 		);
 		if (missingNarrationAssets.size > 0) {
-			throw new Error(`Missing narration asset: ${[...missingNarrationAssets].join(", ")}`);
+			throw new MissingAssetError("narration", [...missingNarrationAssets]);
 		}
 		if (missingCaptionAssets.size > 0) {
-			throw new Error(`Missing caption asset: ${[...missingCaptionAssets].join(", ")}`);
+			throw new MissingAssetError("caption", [...missingCaptionAssets]);
 		}
 		if (missingAvatarAssets.size > 0) {
-			throw new Error(`Missing avatar asset: ${[...missingAvatarAssets].join(", ")}`);
+			throw new MissingAssetError("avatar", [...missingAvatarAssets]);
 		}
 		const references = [
 			...assetReferences(adaptedContent),
