@@ -1,5 +1,6 @@
 import { filterPrivateSuspendData } from "@praxity/shared-blocks/block-state-policy";
 import { declaredCourseActivityId, isAbsoluteIri } from "../activity-id.ts";
+import { isWordedAnswer } from "../interaction-response";
 import { applyXapiPrivatePolicy } from "../private-xapi-policy";
 import {
 	assessmentEvidenceMetadata,
@@ -65,7 +66,7 @@ export interface XapiObject {
 		name?: Record<string, string>;
 		description?: Record<string, string>;
 		type?: string;
-		interactionType?: "choice" | "long-fill-in";
+		interactionType?: "choice" | "long-fill-in" | "other";
 		choices?: Array<{ id: string; description: Record<string, string> }>;
 	};
 }
@@ -149,7 +150,10 @@ export function xapiInteractionStatement(input: {
 			description: { [language]: description },
 			type: "http://adlnet.gov/expapi/activities/cmi.interaction",
 			...options?.choiceDefinition,
-			...(reportingTextResponse ? { interactionType: "long-fill-in" as const } : {}),
+			...(reportingTextResponse || options?.assessmentType === "fillBlank"
+				? { interactionType: "long-fill-in" as const }
+				: {}),
+			...(isWordedAnswer(options?.assessmentType) ? { interactionType: "other" as const } : {}),
 		},
 	};
 	const result: XapiResult = { response: input.response };
