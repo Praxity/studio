@@ -14,7 +14,13 @@ let sent: string[];
 
 async function open(
 	pageId: string,
-	{ learner = "robin", deck = false, signedInFor = 3_600_000, visit = "navigate" } = {},
+	{
+		learner = "robin",
+		deck = false,
+		signedInFor = 3_600_000,
+		visit = "navigate",
+		query = "?praxity-resume=0",
+	} = {},
 ) {
 	const host = {
 		version: 1,
@@ -33,7 +39,7 @@ async function open(
 	};
 	const { window } = new JSDOM(
 		`<head><meta name="praxity-learner" content="${learner}" data-signed-in-for="${signedInFor}"></head><body><main></main><a id="next" data-page-direction="next" data-page-slug="next">Next</a><a id="previous" data-page-direction="previous" data-page-slug="previous">Previous</a><a id="menu" data-page-slug="menu">Lesson</a><a id="author">Read more</a>${deck ? '<section id="deck-completion" hidden></section><button id="deck-next"></button>' : ""}<script id="praxity-host-config" type="application/json">${JSON.stringify(host)}</script><script id="praxity-deployment-config" type="application/json">${JSON.stringify({ format: "runtime", version: "version-1", lessons })}</script></body>`,
-		{ url: `https://course.example.org/${pageId}.html?praxity-resume=0` },
+		{ url: `https://course.example.org/${pageId}.html${query}` },
 	);
 	Object.defineProperty(window, "localStorage", { value: local });
 	Object.defineProperty(window, "sessionStorage", { value: session });
@@ -77,7 +83,7 @@ it("reports a lesson once when it opens, and when the learner selects Next on it
 	await select("previous", "b1");
 	await select("next", "a2");
 	await open("b1");
-	expect(sent).toEqual(["opened arrive", "opened leave", "finished arrive"]);
+	expect(sent).toEqual(["opened arrive", "finished arrive", "opened leave"]);
 });
 
 it.each(["previous", "menu", "author"] as const)(
@@ -99,7 +105,7 @@ it("doesn't finish a lesson when Next leads on from an earlier page", async () =
 it("finishes a lesson when a rule makes Next skip the lesson after it", async () => {
 	await select("next", "a2");
 	await open("c1");
-	expect(sent).toEqual(["opened arrive", "opened after", "finished arrive"]);
+	expect(sent).toEqual(["opened arrive", "finished arrive", "opened after"]);
 });
 
 it("doesn't finish a lesson when the browser's Back or Forward leaves it", async () => {
@@ -129,7 +135,7 @@ it("finishes a lesson only for the learner who selected Next", async () => {
 	await open("b1", { learner: "alex" });
 	expect(sent).toEqual(["opened arrive", "opened leave"]);
 	await open("b1");
-	expect(sent).toEqual(["opened arrive", "opened leave", "opened leave", "finished arrive"]);
+	expect(sent).toEqual(["opened arrive", "opened leave", "finished arrive", "opened leave"]);
 });
 
 it("doesn't finish the last lesson because its pages were opened", async () => {
@@ -139,6 +145,7 @@ it("doesn't finish the last lesson because its pages were opened", async () => {
 
 it("follows slides, and finishes a lesson when its end screen shows", async () => {
 	const win = await open("b1", { deck: true });
+	expect(sent).toEqual([]);
 	const show = (pageId: string) =>
 		win.dispatchEvent(new win.CustomEvent("praxity:active-page-change", { detail: { pageId } }));
 	show("b1");
@@ -150,6 +157,13 @@ it("follows slides, and finishes a lesson when its end screen shows", async () =
 	if (end) end.hidden = false;
 	await settle();
 	expect(sent).toEqual(["opened leave", "finished leave"]);
+});
+
+it("doesn't open the first lesson when the course sends a returning learner to a later page", async () => {
+	await open("b1");
+	session.clear();
+	await open("a1", { query: "" });
+	expect(sent).toEqual(["opened leave"]);
 });
 
 it("reports a lesson again after a lost connection, and for each learner", async () => {

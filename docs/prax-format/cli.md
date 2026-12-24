@@ -264,12 +264,14 @@ one of these as `kind`:
   neither does leaving it by the course menu, a link in the page or the browser's Back
   and Forward.
 
-Two lessons are never reported as finished, even for a learner who read all of them:
+These lessons are never reported as finished, even for a learner who read all of them:
 
 - The last lesson of a course with pages, because its last page has no Next. In a course
   with an English half and a French half, the same is true of the last English lesson
   for a learner who reads only English.
 - A lesson whose rules take the learner past its last page.
+- Every lesson of a course with pages whose settings hide Next, unless the learner uses an
+  arrow key or a swipe.
 
 A learner who comes back later is reported again, so the host should use the earliest
 of each. This way a host that doesn't store reports until the learner agrees gets the
@@ -288,8 +290,8 @@ the tab and when another answer gets through. What a reply does:
 | Status | What the page does |
 |---|---|
 | No reply, 429 or 5xx | Keeps the answer and sends it again. |
-| 401 once the sign-in time has run out | Keeps the answer and asks the learner to sign in again with the same email address. For a written answer, it keeps the event and asks nothing. |
-| 401 before then, or 412 | Drops the answer just given, tells the learner it wasn't saved, and accepts nothing more until the page is opened again. For a written answer, it drops the event and the learner sees no message. Earlier waiting answers stay for the learner who gave them. |
+| 401 once the sign-in time has run out | Keeps the answer and asks the learner to sign in again with the same email address. For a written answer or a lesson, it keeps the event and asks nothing. |
+| 401 before then, or 412 | Drops the answer just given, tells the learner it wasn't saved, and accepts nothing more until the page is opened again. For a written answer or a lesson, it drops the event and the learner sees no message. The next page reports the lesson as opened again, but a dropped `lesson-finished` is sent again only if the learner finishes the lesson again. Earlier waiting answers stay for the learner who gave them. |
 | Any other status | Removes the answer. |
 
 When a different learner opens the course in the same browser, pages left open by the

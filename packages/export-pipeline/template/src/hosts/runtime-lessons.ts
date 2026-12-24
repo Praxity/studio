@@ -14,9 +14,7 @@ export function followLessons(
 ): void {
 	const nextFrom = `praxity-next-from:${learner}`;
 	const lessonOf = (page: string) => lessons.find((lesson) => lesson.pageIds.includes(page));
-	let current = pageId;
 	const arrive = (page: string) => {
-		current = page;
 		const lesson = lessonOf(page);
 		if (lesson) report("lesson-opened", lesson.id);
 	};
@@ -40,14 +38,13 @@ export function followLessons(
 		} catch {}
 	};
 	const start = () => {
-		arrive(pageId);
 		finishLeftLesson();
 		const deckEnd = win.document.getElementById("deck-completion");
-		if (deckEnd)
-			new MutationObserver(() => {
-				const lesson = lessonOf(current);
-				if (!deckEnd.hidden && lesson) report("lesson-finished", lesson.id);
-			}).observe(deckEnd, { attributeFilter: ["hidden"] });
+		if (!deckEnd) return arrive(pageId);
+		new MutationObserver(() => {
+			const lesson = lessonOf(pageId);
+			if (!deckEnd.hidden && lesson) report("lesson-finished", lesson.id);
+		}).observe(deckEnd, { attributeFilter: ["hidden"] });
 	};
 	win.document.addEventListener("click", followLink, true);
 	if (win.__praxityTracker) start();
