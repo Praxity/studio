@@ -645,3 +645,134 @@ Say {hello} and {goodbye}.
 		expect(screen.queryByRole("alert")).toBeNull();
 	});
 });
+
+describe("a group with a question that a rule keeps hidden", () => {
+	const wrapper = (id: string) => member(id).closest(".praxity-block") as HTMLElement;
+	const show = (id: string, visible: boolean) => {
+		wrapper(id).hidden = !visible;
+		document.dispatchEvent(new Event("praxity:visibility-change"));
+	};
+	const results = () => document.querySelector("[data-assessment-group-results]") as HTMLElement;
+	const completions = () => {
+		const details: Record<string, unknown>[] = [];
+		const listen = (event: Event) => details.push((event as CustomEvent).detail);
+		document.addEventListener("praxity:assessment-group-complete", listen);
+		return {
+			details,
+			stop: () => document.removeEventListener("praxity:assessment-group-complete", listen),
+		};
+	};
+
+	it("doesn't count a question that the submission itself reveals", async () => {
+		installState();
+		const blocks = group(
+			"mode=all requireAll",
+			choice("First", "scored dontKnow=false"),
+			choice("Second", "scored dontKnow=false"),
+		);
+		render(<Page blocks={blocks} />);
+		const [first, second] = memberIds(blocks);
+		show(second, false);
+		const reveal = () => show(second, true);
+		document.addEventListener("praxity:assessment-response", reveal, { once: true });
+		const reported = completions();
+		fireEvent.click(radio("First right"));
+		await submitGroup("Submit all");
+		expect(member(first)).toHaveAttribute("data-result", "correct");
+		expect(results()).toHaveTextContent("1 of 1 correct · Score: 100% - Passed");
+		expect(results()).not.toHaveTextContent("Second");
+		expect(document.querySelector("[data-assessment-group-progress]")).toHaveTextContent(
+			"Questions completed: 1 of 1",
+		);
+		expect(screen.queryByRole("alert")).toBeNull();
+
+		fireEvent.click(radio("Second wrong"));
+		await submitGroup("Submit all");
+		expect(member(second)).toHaveAttribute("data-result", "incorrect");
+		expect(results()).toHaveTextContent("1 of 1 correct · Score: 100% - Passed");
+		expect(reported.details.map(({ score, passed }) => [score, passed])).toEqual([
+			[100, true],
+			[100, true],
+		]);
+		reported.stop();
+	});
+
+	it("counts a question that appears before the group has a result", async () => {
+		installState();
+		const blocks = group(
+			"mode=all",
+			choice("First", "scored dontKnow=false"),
+			choice("Second", "scored dontKnow=false"),
+			choice("Third", "scored dontKnow=false"),
+		);
+		render(<Page blocks={blocks} />);
+		const [, second] = memberIds(blocks);
+		show(second, false);
+		fireEvent.click(radio("First right"));
+		await submitGroup("Submit all");
+		expect(results()).toBeEmptyDOMElement();
+		show(second, true);
+		fireEvent.click(radio("Third right"));
+		await submitGroup("Submit all");
+		expect(screen.getByRole("alert")).toHaveTextContent(missingMessage("Question 2: Second"));
+		fireEvent.click(radio("Second wrong"));
+		await submitGroup("Submit all");
+		expect(results()).toHaveTextContent("2 of 3 correct");
+	});
+
+	it("still leaves the question out after a reopen while another try remains", async () => {
+		const values = installState();
+		const blocks = group(
+			"mode=all",
+			choice("First", "scored attempts=2 dontKnow=false"),
+			choice("Second", "scored dontKnow=false"),
+		);
+		const page = render(<Page blocks={blocks} />);
+		const [, second] = memberIds(blocks);
+		show(second, false);
+		fireEvent.click(radio("First wrong"));
+		await submitGroup("Submit all");
+		expect(results()).toHaveTextContent("0 of 1 correct");
+		page.unmount();
+		expect(values.get(blocks[0].id)).toMatchObject({
+			completed: false,
+			skippedMemberIds: [second],
+		});
+		render(<Page blocks={blocks} />);
+		fireEvent.click(radio("First right"));
+		await submitGroup("Submit all");
+		expect(results()).toHaveTextContent("1 of 1 correct · Score: 100% - Passed");
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
+
+	it("still needs an answer to the visible questions when only a hidden one is required", async () => {
+		installState();
+		const blocks = group(
+			"mode=all",
+			choice("First"),
+			choice("Second", "required"),
+			choice("Third"),
+		);
+		render(<Page blocks={blocks} />);
+		const [, second, third] = memberIds(blocks);
+		show(second, false);
+		show(third, false);
+		await submitGroup("Check all");
+		expect(results()).toHaveTextContent("Not answered: Question 1: First");
+		fireEvent.click(radio("First right"));
+		await submitGroup("Check all");
+		expect(results()).toHaveTextContent("1 of 1 correct · Passed");
+	});
+
+	it("reports no result when every question is hidden", async () => {
+		installState();
+		const blocks = group("mode=all", choice("First", "scored dontKnow=false"));
+		render(<Page blocks={blocks} />);
+		await screen.findByRole("button", { name: "Submit all" });
+		show(memberIds(blocks)[0], false);
+		const reported = completions();
+		await submitGroup("Submit all");
+		expect(reported.details).toEqual([]);
+		reported.stop();
+	});
+});

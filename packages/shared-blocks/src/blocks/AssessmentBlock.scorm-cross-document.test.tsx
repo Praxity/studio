@@ -77,8 +77,11 @@ function moodle(format: "scorm12" | "scorm2004", stored: Record<string, string> 
 	const get = (key: string) => {
 		calls.push(`get:${key}`);
 		error = "0";
-		if (key === "cmi.interactions._count")
-			return String(Object.keys(values).filter((k) => /^cmi.interactions.\d+.id$/.test(k)).length);
+		const list = /^cmi\.(interactions|objectives)\._count$/.exec(key)?.[1];
+		if (list)
+			return String(
+				Object.keys(values).filter((k) => new RegExp(`^cmi\\.${list}\\.\\d+\\.id$`).test(k)).length,
+			);
 		return values[key] ?? "";
 	};
 	const set = (key: string, value: string) => {
@@ -523,4 +526,134 @@ for (const format of ["scorm12", "scorm2004"] as const) {
 					});
 					expect(lms.calls).toEqual(atRefusal);
 				});
+	for (const locale of ["en", "fr"] as const) {
+		const strings = getStrings(locale);
+		const facts = {
+			choiceStateQuestions: {
+				a: choiceStateQuestion(choice, false),
+				b: choiceStateQuestion(choice, false),
+			},
+			choiceStateSignatures: {
+				a: choiceContentSignature(choice, false),
+				b: choiceContentSignature(choice, false),
+			},
+			choiceStateGroups: {
+				group: { mode: "all", memberIds: ["a", "b"], requiredIds: ["a", "b"] },
+			},
+		};
+		const openGroup = (stored: Record<string, string>, hidden: boolean, grouped = true) => {
+			const lms = moodle(format, stored);
+			page(lms.player, format, false, facts);
+			document.documentElement.lang = locale;
+			const view = render(
+				<MantineProvider>
+					<LocaleContext.Provider value={locale}>
+						{["a", "b"].map((id) => (
+							<div className="praxity-block" data-block-id={id} key={id}>
+								<PreviewAssessmentBlock blockId={id} data={choice} />
+							</div>
+						))}
+					</LocaleContext.Provider>
+				</MantineProvider>,
+			);
+			const hide = (value: boolean) => {
+				(view.container.querySelector('[data-block-id="b"]') as HTMLElement).hidden = value;
+				document.dispatchEvent(new Event("praxity:visibility-change"));
+			};
+			hide(hidden);
+			if (grouped) {
+				disposals.push(
+					initAssessmentGroups({
+						blocks: [
+							{
+								id: "group",
+								type: "assessmentGroup",
+								data: { mode: "all", memberBlockIds: ["a", "b"], passingScore: 80 },
+							},
+							...["a", "b"].map((id) => ({
+								id,
+								type: "assessment" as const,
+								data: choice as unknown as Record<string, unknown>,
+							})),
+						],
+						root: view.container,
+						labels: strings,
+					}),
+				);
+				act(() => vi.advanceTimersByTime(20));
+			}
+			const submit = () => view.container.querySelector<HTMLElement>(".praxity-ag-submit-btn");
+			return {
+				...lms,
+				view,
+				hide,
+				submit,
+				answer: (index: number, name: RegExp) =>
+					fireEvent.click(view.getAllByRole("radio", { name, hidden: true })[index]),
+				press: () => {
+					fireEvent.click(submit() as HTMLElement);
+					act(() => vi.advanceTimersByTime(100));
+				},
+				results: () => view.container.querySelector("[data-assessment-group-results]"),
+				reported: () =>
+					Object.entries(lms.values).filter(
+						([key, value]) => /^cmi\.interactions\.\d+\.id$/.test(key) && value.includes("group"),
+					).length,
+				objective: () => [
+					lms.values["cmi.objectives.0.score.raw"],
+					lms.values[`cmi.objectives.0.${format === "scorm12" ? "status" : "success_status"}`],
+				],
+			};
+		};
+		const passed = `${strings.assessmentGroupCorrect
+			.replace("{correct}", "1")
+			.replace(
+				"{total}",
+				"1",
+			)} · ${strings.assessmentGroupScore.replace("{score}", "100")} - ${strings.assessmentGroupPassed}`;
+
+		it(`${format} ${locale} reports a group whose required question stays hidden, and keeps the result`, () => {
+			vi.useFakeTimers();
+			const first = openGroup({}, true);
+			first.answer(0, /Stop/);
+			first.press();
+			expect(first.results()).toHaveTextContent(passed);
+			expect(first.submit()).not.toBeVisible();
+			expect(first.reported()).toBe(1);
+			expect(first.objective()).toEqual(["100", "passed"]);
+			expect(runtime().commit()).toBe(true);
+
+			const hidden = openGroup(first.server, true);
+			expect(hidden.results()).toHaveTextContent(passed);
+			expect(hidden.submit()).not.toBeVisible();
+			hidden.hide(false);
+			expect(hidden.submit()).toBeVisible();
+
+			const shown = openGroup(first.server, false);
+			expect(shown.results()).toHaveTextContent(passed);
+			shown.answer(1, /Go/);
+			shown.press();
+			expect(shown.results()).toHaveTextContent(passed);
+			expect(
+				shown.view.container.querySelector('[data-block-id="b"] [data-assessment-display]'),
+			).toHaveAttribute("data-result", "incorrect");
+			expect(shown.objective()).toEqual(["100", "passed"]);
+		});
+
+		it(`${format} ${locale} gives a group left without a result one when the learner submits it again`, () => {
+			vi.useFakeTimers();
+			const older = openGroup({}, true, false);
+			older.answer(0, /Stop/);
+			fireEvent.click(older.view.getByRole("button", { name: strings.submit }));
+			expect(runtime().commit()).toBe(true);
+
+			const reopened = openGroup(older.server, true);
+			expect(reopened.results()).toBeEmptyDOMElement();
+			expect(reopened.reported()).toBe(0);
+			reopened.press();
+			expect(reopened.results()).toHaveTextContent(passed);
+			expect(reopened.reported()).toBe(1);
+			expect(reopened.objective()).toEqual(["100", "passed"]);
+		});
+	}
 }
