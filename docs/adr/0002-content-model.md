@@ -63,6 +63,7 @@ Authored values, rendered HTML, answer keys and durable identities have differen
 - `getInlineField`: Display HTML only. Never use this result as an answer value or accessible name.
 - `prepareInlineBlocks`: Prepare display fields before collectors and runtime planning inspect them. Raw labels and answer values stay intact; render-only HTML lives beside them. Existing content/stem child blocks already hold HTML from the grammar parser.
 - `prepareInlineBlocks.visit`: Matching/categorization values also serve as answer keys. Keep them raw.
+- `prepareInlineBlocks.resolveTerm`: Fills glossary mentions in the fields that are rendered later. A definition never goes into lesson text, because a later parser would read its brackets, stars or tags as markup. It only enters the finished HTML, as a tooltip. Saved answers, answer signatures and LMS response names come from the lesson text, so they don't change when a mention gains its definition.
 
 ### `packages/content-model/src/inline-tree.ts`
 
@@ -75,7 +76,10 @@ Authored values, rendered HTML, answer keys and durable identities have differen
 - `ownInlineTrivia.sequence.flatten`: Nested annotations keep local trivia; the parent stays one ancillary boundary.
 - `ownInlineTrivia.sequence.retained`: Between material siblings the last existing gap remains a word separator.
 - `inlineParagraph`: Mark the generated paragraph while its source constructs are still available.
-- `InlineTreeRenderOptions.resolveTerm`: The semantic schema supplies course definitions; this renderer never builds a glossary.
+- `InlineTreeRenderOptions.resolveTerm`: `lessonDisplayBlocks` supplies course definitions from `readCourseGlossary`; this renderer never builds a glossary. It asks for a definition only where the popover can open (`interactive: true`). Everywhere else a mention is only its term: a definition would make an option or label long, become part of its accessible name and could give the answer away.
+- `optionReport.identifierText`: LMS response identifiers keep the word break that a mention's braces used to make (`[SDS]{}s` gives `sds-s`), so a re-export doesn't list one answer under two identifiers.
+- `accessibleNameText`: Names read by screen readers leave out glossary definitions, for a mention and for a term defined in place. The question and group text sent to an LMS keeps them. `nameText` does the same for the scripts in an exported page, which read names from the page itself. Take a name through one of the two: `glossary-names.test.ts` fails when a definition appears in an exported page outside its popover markup.
+- `InlineNode.mention`: `[term]{}` stays unresolved here, so answer signatures keep counting the braces they always counted.
 - `renderInlineTree`: Render parsed semantics without scanning source. Sanitize at the existing HTML sink.
 - `renderInlineTree`: A link to `/assets/` becomes relative here, because every page, activity and printed copy gets its lesson links from this function and an LMS serves the course from a subfolder.
 

@@ -4,6 +4,7 @@ import {
 	type InlineInteractivity,
 	type InlineNode,
 	type InlineSource,
+	type InlineTerm,
 	type InlineTree,
 	type InlineValue,
 	ownInlineTrivia,
@@ -84,8 +85,13 @@ function parse(text: string, emphasisOnly = false, offset = 0): InlineNode[] {
 		index = node.end - offset;
 		plainStart = index;
 	};
-	const unresolved = (end: number) =>
-		append({ kind: "unresolved", ...span(index, end), status: "unresolved" });
+	const unresolved = (end: number, mention?: InlineTerm) =>
+		append({
+			kind: "unresolved",
+			...span(index, end),
+			status: "unresolved",
+			...(mention ? { mention } : {}),
+		});
 	const children = (start: number, end: number) =>
 		parse(text.slice(start, end), emphasisOnly, offset + start);
 
@@ -198,7 +204,17 @@ function parse(text: string, emphasisOnly = false, offset = 0): InlineNode[] {
 						continue;
 					}
 					const literalEnd = end === -1 ? text.length : end + 1;
-					unresolved(literalEnd);
+					unresolved(
+						literalEnd,
+						end === labelEnd + 2
+							? {
+									kind: "term",
+									...span(index, end + 1),
+									children: children(index + 1, labelEnd),
+									definition: value(end, end),
+								}
+							: undefined,
+					);
 					continue;
 				}
 			}

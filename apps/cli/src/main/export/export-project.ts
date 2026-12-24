@@ -260,6 +260,7 @@ export async function exportProject(
 				await assertListedLessons(options.projectDir, manifest, options.adviceLocale);
 				const admission = await resolvePublishableLessons(
 					options.projectDir,
+					manifest.orderedLessons,
 					options.adviceLocale,
 					options.format === "pdf" ? "native-pdf" : "runtime",
 				);

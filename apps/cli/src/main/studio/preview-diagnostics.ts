@@ -11,6 +11,8 @@ const SHOWN_CODES = [
 	"private-choice-practice-only",
 	"require-not-completable",
 	"unknown-block-field",
+	"undefined-glossary-term",
+	"conflicting-glossary-definitions",
 ] as const;
 
 export interface CanvasPracticeDiagnostic {
@@ -33,9 +35,9 @@ export function canvasPracticeDiagnostics(error: unknown): CanvasPracticeDiagnos
 					file,
 					line,
 					column,
-					...(["require-not-completable", "unknown-block-field"].includes(code)
-						? { args: messageRef.args }
-						: {}),
+					...(code === "practice-no-tracking" || code === "private-choice-practice-only"
+						? {}
+						: { args: messageRef.args }),
 				});
 	} else if (error instanceof PracticeAdmissionError && shown(error.code))
 		diagnostics.push({ code: error.code });

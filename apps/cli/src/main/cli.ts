@@ -411,6 +411,8 @@ async function errorExecution(
 				"choice-invalid-attempts",
 				"require-not-completable",
 				"unknown-block-field",
+				"undefined-glossary-term",
+				"conflicting-glossary-definitions",
 			].includes(error.code) ||
 			error.code.startsWith("highlight-");
 		return jsonExecution(

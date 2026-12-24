@@ -150,6 +150,7 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 ### `packages/grammar/src/practice-admission.ts`
 
 - `practiceAdmissionDiagnostics`: Selective publication admission. Existing course diagnostics remain advisory to these hosts; never turn validateCourse's entire result into a build gate.
+- `readCourseGlossary`: Covers only the lessons `course.yaml` lists, so a draft lesson can neither define a term nor stop an export. Two definitions in the same lesson are refused the same way as two in different lessons. When a lesson has source errors it reports nothing, because a broken lesson can hide a definition; the source errors stop the export instead.
 - `practiceAdmissionDiagnostics`: Rejected settings disappear from the renderer projection. Carry their source refusal through the same located error path as the other admission codes.
 - `practiceAdmissionDiagnostics`: Native PDF admission is separate from grammar validity. Retain lossless source locations even when a malformed ancestor has no projection.
 
@@ -257,7 +258,6 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 - `learnerInline`: Learner fields only. Never scan structural settings, URLs, frontmatter or rule expressions.
 - `learnerInline.read.cursor`: Split around protected block literals while preserving multiline inline ranges elsewhere.
 - `validateCourse`: Course-wide checks are pure and retain the first definition/name in supplied lesson order.
-- `validateCourse.push`: Replace the body interpreter's literal same-lesson glossary fallback with the inline compiler course check.
 - `validateCourse.practiceOwners`: Parents precede children in `all`; one reverse pass indexes subtree ownership and strict sheet ancestors without walking each subtree again.
 - `validateCourse`: Duplicate-name diagnostics are non-blocking in publication hosts. Any matching practice definition must still establish the privacy boundary.
 - `validateCourse`: Unknown gate spellings remain unknown-setting. The same authored token must also establish the course practice refusal before schema filtering removes it from the analyzed settings.
@@ -295,10 +295,8 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 - `analyzeLessonTree.legacy`: Lexical classifications shield code, math, quotes, escaped lines and frontmatter.
 - `analyzeLessonTree.tree.isPart`: After the first option, feedback belongs to the body interpreter. It enforces adjacency instead of treating detached lines as question parts.
 - `analyzeLessonTree`: Name the allowed link forms; never echo the refused URL.
-- `analyzeLessonTree.glossaryDefinitions`: Inline/course owners can supply definitions; the local fallback recognizes literal terms only.
 - `analyzeLessonTree.finalNodes`: Errors invalidate their smallest containing node, then propagate through ancestors.
 - `analyzeLessonTree`: Valid practice declarations still have durable authoring identities while publication waits for its runtime. All structural errors propagate.
-- `localDefinitions.start`: The inline compiler replaces this fallback with its inline tree for formatted/nested terms.
 
 ### `packages/grammar/src/v4/tree/body.ts`
 

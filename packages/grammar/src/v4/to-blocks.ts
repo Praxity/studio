@@ -9,8 +9,13 @@ import { escapeHtml } from "@praxity/content-model/constants";
 import { parseInlineMarkdown } from "@praxity/content-model/inline-markdown";
 import {
 	type InlineInteractivity,
+	type InlineTerm,
+	type InlineTree,
 	inlineParagraph,
+	isMention,
+	mentionLabel,
 	renderInlineTree,
+	replaceMentions,
 } from "@praxity/content-model/inline-tree";
 import type {
 	BlockType,
@@ -26,7 +31,9 @@ import { parseLogicConditionExpression } from "../logic-condition.ts";
 import { parseEffectsExpression } from "../utils.ts";
 import { tokenizeInline } from "./inline.ts";
 import {
+	type CourseGlossary,
 	getDefinition,
+	glossaryTerm,
 	highlightContent,
 	maskedBlankContent,
 	parseRuleAction,
@@ -103,8 +110,7 @@ const inlineTree = (raw: string) => {
 	placeholders(tree.children);
 	return tree;
 };
-const inline = (raw: string, interactive: InlineInteractivity = true) =>
-	renderInlineTree(inlineTree(raw), { interactive });
+const labelHtml = (raw: string) => renderInlineTree(inlineTree(raw));
 
 const inlineHtmlFields = (fields: Record<string, unknown>) => ({
 	...fields,
@@ -117,8 +123,20 @@ export function toBlocks(
 		ids: LessonIdAllocator;
 		variables?: Record<string, unknown>;
 		cast?: Record<string, unknown>;
+		glossary?: CourseGlossary;
 	},
 ): BlockAdapterResult {
+	const resolveTerm = (term: InlineTerm) => options.glossary?.get(glossaryTerm(term));
+	const render = (tree: InlineTree, interactive: InlineInteractivity = true) =>
+		renderInlineTree(tree, { interactive, resolveTerm });
+	const inline = (raw: string, interactive: InlineInteractivity = true) =>
+		render(inlineTree(raw), interactive);
+	const termOnly = (text: string) =>
+		options.glossary
+			? replaceMentions(parseInlineMarkdown(text), (mention) =>
+					resolveTerm(mention) === undefined ? undefined : mentionLabel(mention),
+				)
+			: text;
 	const nodes = new Map<string, LessonNodeRecord>();
 	const optionFeedback: TreeNode[] = [];
 	let keepInlineTrees = false;
@@ -206,10 +224,14 @@ export function toBlocks(
 		type: "text",
 		data: { content },
 	});
-	const prepared = (field: string, raw: string, decoded: string) =>
-		inline(raw, false) === inline(decoded, false)
-			? {}
-			: { _inline: { [field]: inline(raw, false) } };
+	const prepared = (field: string, raw: string, decoded: string, opensTerms = false) => {
+		if (inline(raw, false) === inline(decoded, false)) return {};
+		const tree = inlineTree(raw);
+		const html = tree.children.map((node) =>
+			render({ ...tree, children: [node] }, opensTerms && node.kind === "term" && isMention(node)),
+		);
+		return { _inline: { [field]: html.join("") } };
+	};
 	const checklistText = (raw: string, decoded: string) => {
 		const html = inline(raw, "links");
 		return raw === decoded && html === escapeHtml(decoded) ? {} : { _inline: { text: html } };
@@ -225,15 +247,19 @@ export function toBlocks(
 			.join("");
 	const paragraphField = (raw: string) => {
 		const trees = paragraphTrees(raw);
-		const content = trees.map((tree) => renderInlineTree(tree)).join("");
+		const content = trees.map((tree) => render(tree)).join("");
 		return {
 			content,
 			...(keepInlineTrees ? { _inlineTrees: { content: { trees, display: content } } } : {}),
 		};
 	};
-	const partText = (node: TreeNode, name: string) => {
+	const partMarkdown = (node: TreeNode, name: string) => {
 		const field = part(node, name);
 		return field ? displayText(field.value?.raw ?? "") : undefined;
+	};
+	const partText = (node: TreeNode, name: string) => {
+		const text = partMarkdown(node, name);
+		return text === undefined ? undefined : termOnly(text);
 	};
 	const boundInline = (node: TreeNode, raw: string, role?: string) =>
 		`<span data-node-id="${escapeHtml(id(node, role))}">${inline(displayText(raw))}</span>`;
@@ -357,7 +383,11 @@ export function toBlocks(
 			.filter((child) => child.kind === "list" && child.ordered)
 			.flatMap((list) => list.children);
 		return steps.length
-			? steps.map((step, index) => ({ id: id(step), value: index + 1, label: value(step) }))
+			? steps.map((step, index) => ({
+					id: id(step),
+					value: index + 1,
+					label: termOnly(value(step)),
+				}))
 			: Array.from({ length: Number(settings(node).scale ?? 0) }, (_, index) => ({
 					id: id(node, `level:${index + 1}`),
 					value: index + 1,
@@ -506,8 +536,8 @@ export function toBlocks(
 							id: id(pair),
 							matchId: id(pair, "answer"),
 							...inlineHtmlFields({
-								prompt: inline(text(pair)),
-								correctMatch: inline(pair.answer?.raw ?? ""),
+								prompt: labelHtml(text(pair)),
+								correctMatch: labelHtml(pair.answer?.raw ?? ""),
 							}),
 						})),
 				};
@@ -518,7 +548,7 @@ export function toBlocks(
 					inputMethod: "drag",
 					items: descendants(node, "step").map((step, index) => ({
 						id: id(step),
-						...inlineHtmlFields({ label: inline(text(step)) }),
+						...inlineHtmlFields({ label: labelHtml(text(step)) }),
 						correctPosition: index,
 					})),
 				};
@@ -532,19 +562,21 @@ export function toBlocks(
 							const entries = descendants(category, "list-entry");
 							return {
 								id: id(category),
-								name: subject(category),
-								...inlineHtmlFields({ items: entries.map((entry) => inline(text(entry))) }),
+								name: termOnly(subject(category)),
+								...inlineHtmlFields({ items: entries.map((entry) => labelHtml(text(entry))) }),
 								itemIds: entries.map((entry) => id(entry)),
 							};
 						}),
 				};
 				break;
 			case "fill-blank": {
-				const template = node.children
-					.filter((child) => child.kind === "body")
-					.map((child) => child.raw)
-					.join("\n")
-					.trim();
+				const template = termOnly(
+					node.children
+						.filter((child) => child.kind === "body")
+						.map((child) => child.raw)
+						.join("\n")
+						.trim(),
+				);
 				const masked = maskedBlankContent(template);
 				const safeTemplate = template
 					.split("")
@@ -561,7 +593,7 @@ export function toBlocks(
 						id: id(node, `blank:${index}`),
 						...blank,
 					})),
-					...(s.style === "word-bank" ? { wordBank: wordBankEntries(node) } : {}),
+					...(s.style === "word-bank" ? { wordBank: wordBankEntries(node).map(termOnly) } : {}),
 				};
 				delete common.description;
 				break;
@@ -579,7 +611,7 @@ export function toBlocks(
 						.flatMap((list) => descendants(list, "list-entry"))
 						.map((entry) => ({
 							id: id(entry),
-							...inlineHtmlFields({ text: inline(text(entry)) }),
+							...inlineHtmlFields({ text: labelHtml(text(entry)) }),
 						})),
 				};
 				break;
@@ -608,7 +640,7 @@ export function toBlocks(
 										: [geometry.x, geometry.y, 6];
 						return {
 							id: id(spot),
-							label: value(spot),
+							label: termOnly(value(spot)),
 							shape:
 								geometry.shape === "rect" || geometry.shape === "polygon"
 									? geometry.shape
@@ -621,7 +653,7 @@ export function toBlocks(
 				response = {
 					type: "hotspot",
 					image: String(image?.source?.value ?? ""),
-					imageAlt: String(image?.alt?.value ?? ""),
+					imageAlt: termOnly(String(image?.alt?.value ?? "")),
 					imageId,
 					mode: "select",
 					selectionMode:
@@ -647,19 +679,27 @@ export function toBlocks(
 	};
 	const table = (node: TreeNode, owner = node): PraxityBlock => {
 		const rows = (node.rows ?? []).map((row) => row.cells.map((cell) => cell.value));
+		const plainRows = rows.map((row) =>
+			row.map((cell) => (typeof cell === "string" ? termOnly(cell) : cell)),
+		);
 		const s = settings(owner);
 		const parts = Object.fromEntries(
 			owner.children
 				.filter((child) => child.kind === "part")
 				.map((child) => [
 					child.name === "alt" ? "altText" : child.name,
-					displayText(child.value?.raw ?? ""),
+					["title", "subtitle", "caption"].includes(child.name ?? "")
+						? displayText(child.value?.raw ?? "")
+						: termOnly(displayText(child.value?.raw ?? "")),
 				]),
 		);
 		if (owner.type === "stats")
 			return block(owner, "stats", {
 				...parts,
-				items: rows.map((row) => ({ value: row[0], label: row.slice(1).join(" ") })),
+				items: rows.map((row, index) => ({
+					value: plainRows[index][0],
+					label: row.slice(1).join(" "),
+				})),
 			});
 		if (s.chart)
 			return block(owner, "chart", {
@@ -669,8 +709,8 @@ export function toBlocks(
 				xAxisLabel: parts.xLabel,
 				yAxisLabel: parts.yLabel,
 				data: {
-					labels: rows.slice(1).map((row) => row[0]),
-					series: (rows[0] ?? []).slice(1).map((name, column) => ({
+					labels: plainRows.slice(1).map((row) => row[0]),
+					series: (plainRows[0] ?? []).slice(1).map((name, column) => ({
 						name,
 						values: rows.slice(1).map((row) => Number(row[column + 1])),
 					})),
@@ -739,7 +779,7 @@ export function toBlocks(
 			return [
 				block(node, "image", {
 					src: node.source?.value,
-					alt: node.alt?.value,
+					alt: node.alt && termOnly(String(node.alt.value)),
 					...(s.decorative !== undefined ? { decorative: s.decorative === true } : {}),
 					width: s.size,
 					effects: typeof s.effects === "string" ? parseEffectsExpression(s.effects) : undefined,
@@ -821,8 +861,8 @@ export function toBlocks(
 						src: title,
 						startTime: s.start,
 						endTime: s.end,
-						title: partText(node, "title"),
-						caption: partText(node, "caption"),
+						title: partMarkdown(node, "title"),
+						caption: partMarkdown(node, "caption"),
 						...(caption?.value?.raw.trim()
 							? { _inline: { caption: boundInline(caption, caption.value.raw, "caption") } }
 							: {}),
@@ -846,14 +886,14 @@ export function toBlocks(
 						node.type === "button" ? "button" : "embed",
 						node.type === "button"
 							? {
-									text: label,
+									text: termOnly(label),
 									href: link?.kind === "link" ? link.destination.value : "",
 									variant: s.style,
 									openInNewTab: s.newTab === true,
 									action: "link",
 								}
 							: {
-									title: label,
+									title: termOnly(label),
 									src: link?.kind === "link" ? link.destination.value : "",
 									display: "bookmark",
 								},
@@ -868,7 +908,7 @@ export function toBlocks(
 				);
 				return [
 					block(node, "dialogue", {
-						caption: partText(node, "caption"),
+						caption: partMarkdown(node, "caption"),
 						...(Object.keys(speakers).length ? { speakers } : {}),
 						turns: node.children
 							.filter((child) => child.kind === "turn")
@@ -898,9 +938,16 @@ export function toBlocks(
 						const backVisibility = back ? visibility(back, item) : {};
 						return {
 							id: id(item),
-							label: subject(item),
+							label: ["accordion", "tabs"].includes(node.type ?? "")
+								? termOnly(subject(item))
+								: subject(item),
 							...visibility(item, node),
-							...prepared("label", authoredSubject(item), subject(item)),
+							...prepared(
+								"label",
+								authoredSubject(item),
+								subject(item),
+								!["accordion", "tabs"].includes(node.type ?? ""),
+							),
 							...(node.type === "cards" && subject(item)
 								? { headingLevel: item.headingLevel }
 								: {}),
@@ -924,6 +971,9 @@ export function toBlocks(
 					node.type === "cards" ? "card" : node.type === "comparison" ? "columns" : node.type,
 					{
 						...(title && node.type === "cards" ? { title } : {}),
+						...(title && node.type === "cards" && termOnly(title) !== title
+							? { _inline: { title: render(parseInlineMarkdown(title)) } }
+							: {}),
 						items,
 						...(node.type === "accordion"
 							? {
@@ -1014,7 +1064,7 @@ export function toBlocks(
 			case "signature":
 				return [
 					block(node, "signature", {
-						label: title,
+						label: termOnly(title),
 						sublabel: partText(node, "sublabel"),
 						required: s.required ?? false,
 					}),
@@ -1092,11 +1142,11 @@ export function toBlocks(
 			if (foldedPageTitle) foldedPageTitles.add(foldedPageTitle);
 			return {
 				id: id(page),
-				title: partText(page, "nav") ?? subject(page),
+				title: partText(page, "nav") ?? termOnly(subject(page)),
 				data: {
 					...settings(page),
 					...(settings(page).style ? { pageStyle: settings(page).style } : {}),
-					title: subject(page),
+					title: termOnly(subject(page)),
 				},
 				blocks: [
 					...(page.headingLevel && !foldedPageTitle
