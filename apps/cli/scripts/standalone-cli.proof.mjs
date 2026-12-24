@@ -614,6 +614,10 @@ test("portable CLI exports and preserves identities outside the checkout", async
 			runNode([path.join(bundle, "praxity.mjs"), ...args], args.includes("pdf"));
 		const version = runRestricted("--version");
 		assert.equal(version.status, 0, version.stderr || version.stdout);
+		assert.equal(
+			version.stdout,
+			`${inventory.version} (${inventory.sourceRevision.slice(0, 8)}${inventory.sourceTreeDirty ? ", uncommitted changes" : ""})\n`,
+		);
 		const beforeInspect = await Promise.all(
 			(await filesIn(project)).map(async (file) => [
 				file,

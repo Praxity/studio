@@ -83,6 +83,7 @@ interface CliRuntime {
 	typstExecutablePath?: string;
 	pdfAssetsDir?: string;
 	appVersion: string;
+	sourceRevision?: string;
 	exportAssetsDir: string;
 	expectedAppVersion?: string;
 	expectedViewerSourceHash?: string;
@@ -456,7 +457,8 @@ export async function runPraxityCli(args: string[], runtime: CliRuntime): Promis
 		return { exitCode: 0, stdout: `${help(args)}\n`, stderr: "" };
 	}
 	if (args[0] === "--version" || args[0] === "-v") {
-		return { exitCode: 0, stdout: `${runtime.appVersion}\n`, stderr: "" };
+		const revision = runtime.sourceRevision ? ` (${runtime.sourceRevision})` : "";
+		return { exitCode: 0, stdout: `${runtime.appVersion}${revision}\n`, stderr: "" };
 	}
 	const writes =
 		["init", "studio"].includes(args[0]) ||
