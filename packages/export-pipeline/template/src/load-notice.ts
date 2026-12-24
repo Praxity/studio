@@ -45,8 +45,12 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 			const live = region();
 			if (announced || !live || !missing.size) return;
 			announced = text;
-			if (!doc.activeElement?.closest(SELF_CHECKS)?.querySelector("[data-saved-answer]"))
-				live.textContent = text;
+			const ownMessage =
+				doc.activeElement?.closest(SELF_CHECKS)?.querySelector("[data-saved-answer]") ??
+				[...doc.querySelectorAll('[data-saved-answer="unavailable"]')].find(
+					(line) => !line.closest("[hidden]"),
+				);
+			if (!ownMessage) live.textContent = text;
 		});
 	};
 

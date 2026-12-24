@@ -348,6 +348,36 @@ it("leaves a self-check to its own message when the host fails", async () => {
 });
 
 it.each([
+	{ line: "unavailable", hidden: false, announced: "The box's own message" },
+	{ line: "unavailable", hidden: true, announced: text.en },
+	{ line: "loading", hidden: false, announced: text.en },
+])(
+	"after a saved-answer message ($line, hidden: $hidden) the region says: $announced",
+	async ({ line, hidden, announced }) => {
+		const f = await open(["selfCheck", "rating"], { body: `${selfCheck}${island("rating")}` });
+		const box = f.doc.getElementById("block-selfCheck") as HTMLElement;
+		const live = f.doc.getElementById("praxity-live-region") as HTMLElement;
+		box.hidden = hidden;
+		f.win.addEventListener(
+			"error",
+			() => {
+				f.doc
+					.querySelector("textarea")
+					?.insertAdjacentHTML("afterend", `<p data-saved-answer="${line}"></p>`);
+				live.textContent = "The box's own message";
+			},
+			true,
+		);
+		f.scriptFails("host-standalone");
+		await f.tick();
+		expect(f.noticed()).toEqual([["rating", text.en]]);
+		expect(live.textContent).toBe(announced);
+		f.hostReady();
+		expect(live.textContent).toBe(announced === text.en ? "" : announced);
+	},
+);
+
+it.each([
 	{ body: `${selfCheck}${island("rating")}`, above: ["rating", "selfCheck"] },
 	{ body: island("rating"), above: [] },
 ])(
