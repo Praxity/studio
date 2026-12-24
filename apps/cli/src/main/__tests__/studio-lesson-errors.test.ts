@@ -157,18 +157,16 @@ it("starts again when the tab that began the build has gone", async () => {
 });
 
 it("lists an error that only the build finds", async () => {
-	const { open } = await studio(
-		{
-			"a.prax": lesson(
-				"::: text {name=extra hidden}\nWords\n:::\n\n::: rule\nif: @done is true\nthen: show @extra\n:::",
-				"variables:\n  done: false\n",
-			),
-		},
-		"en\nmoduleDeck: true",
+	const { open, save } = await studio({ "a.prax": lesson("Text") }, "en\nmoduleDeck: true");
+	await save(
+		"a.prax",
+		lesson('::: note Extra {visible="done is true"}\nWords\n:::', "variables:\n  done: false\n"),
 	);
 	const { response, document } = await open();
 	expect(response.status).toBe(200);
-	expect(texts(document, "li").length).toBeGreaterThan(0);
+	expect(texts(document, "li")).toEqual([
+		expect.stringMatching(/^Line 1 .*does not support branching/),
+	]);
 	expect(links(document)).toEqual([["Check again", "/"]]);
 });
 
