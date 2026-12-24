@@ -279,6 +279,28 @@ describe("lessons that export refuses", () => {
 			}
 	});
 
+	it.each(["note", "quote", "text"])(
+		"names a question in a %s, not the rule that waits for it",
+		async (parent) => {
+			const root = await course({
+				"lesson.prax": page(
+					`::: ${parent}\n::: choice Ready? {name=quiz}\n(x) Yes\n( ) No\n:::\n:::\n\n::: rule\nif: @quiz.isCompleted isNot true\nthen: disableCompletion because "Answer first."\n:::`,
+				),
+			});
+			for (const { exitCode, output } of [await exported(root), await run("inspect", root)]) {
+				expect(exitCode).toBe(1);
+				expect(output.error.diagnostics).toEqual([
+					expect.objectContaining({
+						code: "disallowed-child",
+						file: "lesson.prax",
+						line: 7,
+						message: `A "choice" block can’t go inside a "${parent}" block. Put it before or after the "${parent}" block.`,
+					}),
+				]);
+			}
+		},
+	);
+
 	it.each(cases<Accepted>("accepted"))("inspect and export accept %s", async (_code, sample) => {
 		const root = await course({ "lesson.prax": sample.accepted });
 		expect((await run("identity", "init", root)).exitCode).toBe(0);
