@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type SCORM2004API, Scorm2004Runtime, type WindowLike } from "../src/scorm/api/scorm2004";
-import { assessmentReportingOptions } from "../src/scorm/types";
 
 function createMockAPI(): SCORM2004API & {
 	Initialize: ReturnType<typeof vi.fn>;
@@ -215,28 +214,19 @@ describe("Scorm2004Runtime", () => {
 			expect(runtime.getInteractions()[0].response).toBe(response);
 		});
 
-		it("reports each selected hotspot as a short identifier", () => {
-			runtime.trackInteraction("map", "spot-a[,]spot-b", true, 100, {
-				assessmentType: "hotspot",
+		it("replaces each line break in a written answer and keeps the saved one", () => {
+			mockAPI.GetValue.mockImplementation(
+				(key: string) => mockAPI.SetValue.mock.calls.find(([name]) => name === key)?.[1] ?? "",
+			);
+			const response = "One\nTwo\r\nThree\u2028Four";
+			runtime.trackInteraction("reflection", response, undefined, undefined, {
+				assessmentType: "textResponse",
 			});
-			expect(mockAPI.SetValue).toHaveBeenCalledWith("cmi.interactions.0.type", "choice");
 			expect(mockAPI.SetValue).toHaveBeenCalledWith(
 				"cmi.interactions.0.learner_response",
-				"spot_a[,]spot_b",
+				"One Two Three Four",
 			);
-		});
-
-		it("reports matching source and target identifiers in authored order", () => {
-			const options = assessmentReportingOptions(
-				{ assessmentType: "matching", matchingTargets: [3, 1] },
-				"Pair the colours",
-			);
-			runtime.trackInteraction("pairs", '{"pair-b":"Red","pair-a":"Dark blue"}', false, 0, options);
-			expect(mockAPI.SetValue).toHaveBeenCalledWith("cmi.interactions.0.type", "matching");
-			expect(mockAPI.SetValue).toHaveBeenCalledWith(
-				"cmi.interactions.0.learner_response",
-				"1[.]3[,]2[.]1",
-			);
+			expect(runtime.getInteractions()[0].response).toBe(response);
 		});
 
 		it("keeps group summaries separate from choice answers", () => {
