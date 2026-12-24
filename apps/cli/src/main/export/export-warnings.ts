@@ -1,4 +1,8 @@
-import type { MissingAsset, MissingAssetError } from "@praxity/export-pipeline";
+import type {
+	HiddenPassMarkQuestion,
+	MissingAsset,
+	MissingAssetError,
+} from "@praxity/export-pipeline";
 import type { ReadLessonResult } from "@praxity/grammar";
 import { createTranslator } from "use-intl/core";
 import cliEn from "../cli-messages/en.json" with { type: "json" };
@@ -56,6 +60,31 @@ export function missingAssetWarnings(
 		});
 	}
 	return [...warnings.values()];
+}
+
+export function hiddenQuestionWarnings(
+	hidden: readonly HiddenPassMarkQuestion[],
+	lessons: ReadonlyMap<string, ReadLessonResult>,
+	locale?: "en" | "fr",
+): AuthorWarning[] {
+	const t = exportTranslator(locale);
+	return hidden.flatMap(({ ruleId, countedId, isGroup }) =>
+		[...lessons].flatMap(([file, { spans }]) => {
+			const rule = spans.get(ruleId);
+			const counted = spans.get(countedId);
+			if (!rule || !counted) return [];
+			const line = rule.startLine + 1;
+			const target = `${file}:${counted.startLine + 1}`;
+			return {
+				code: "scored-question-hidden",
+				severity: "warning" as const,
+				file,
+				line,
+				message: t(isGroup ? "groupHidden" : "questionHidden", { line, target }),
+				hint: t(isGroup ? "groupHiddenHint" : "questionHiddenHint"),
+			};
+		}),
+	);
 }
 
 export function requiredAssetWarnings(

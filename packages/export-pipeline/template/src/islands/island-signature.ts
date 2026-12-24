@@ -9,6 +9,7 @@ import {
 	setSelfCheckTimeout,
 	shouldAttachIslandAutomatically,
 } from "@praxity/shared-blocks/self-check-consumers";
+import type {} from "../early-answers";
 
 const MIN_WIDTH = 1.5;
 const MAX_WIDTH = 5;
@@ -22,7 +23,9 @@ type SignatureBlockState = {
 	typedValue: string;
 };
 
-function readRestoredSignatureState(blockId: string): SignatureBlockState | undefined {
+function readRestoredSignatureState(
+	blockId: string,
+): (SignatureBlockState & { recorded: boolean }) | undefined {
 	if (!blockId) return undefined;
 	const state = readLearnerBlockState(blockId);
 	if (!state || typeof state !== "object" || Array.isArray(state)) return undefined;
@@ -32,6 +35,7 @@ function readRestoredSignatureState(blockId: string): SignatureBlockState | unde
 	if (typeof typedValue !== "string") return undefined;
 	const completed = (state as { completed?: unknown }).completed;
 	return {
+		recorded: completed === true,
 		completed: completed === true && method === "type" && typedValue.length > 0,
 		method,
 		typedValue: method === "type" ? typedValue : "",
@@ -59,11 +63,13 @@ function enhanceSignatureRoot(root: HTMLElement): () => void {
 
 	const blockId = root.dataset.blockId?.trim() ?? "";
 	const restored = readRestoredSignatureState(blockId);
+	const typed = !restored?.recorded && window.__praxityEarlyAnswers?.answers.has(root);
 	let activeMethod: SignatureMethod =
-		restored?.method ?? (signature.dataset.initialMethod === "type" ? "type" : "draw");
+		(typed ? "type" : restored?.method) ??
+		(signature.dataset.initialMethod === "type" ? "type" : "draw");
 	let signed = restored?.completed ?? signature.dataset.signed === "true";
 	let focusMethod = activeMethod;
-	if (restored) input.value = restored.typedValue;
+	if (!typed && (restored || !signed)) input.value = restored?.typedValue ?? "";
 	let completedTimer: ReturnType<typeof setSelfCheckTimeout> | undefined;
 	let completionGeneration = 0;
 	let disposed = false;
@@ -164,6 +170,7 @@ function enhanceSignatureRoot(root: HTMLElement): () => void {
 	const selectMethod = (method: SignatureMethod, moveFocus = false, shouldPersist = false) => {
 		const current = selfCheckEpochTicket(root.ownerDocument);
 		if (signed) return;
+		if (method === "draw") window.__praxityEarlyAnswers?.answers.delete(root);
 		activeMethod = method;
 		focusMethod = method;
 		const panelId = panels.find((panel) => panel.dataset.signaturePanel === method)?.id;

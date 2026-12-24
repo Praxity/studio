@@ -34,6 +34,11 @@ for (const locale of ["en", "fr"] as const) {
 			stop = await startJourney(browser, { courseFixture: fixture });
 			const root = process.env.PRAXITY_BROWSER_PROJECT ?? "";
 			await page.goto(process.env.PRAXITY_BROWSER_READY_URL ?? "");
+			await page
+				.getByRole("link", {
+					name: locale === "fr" ? "Ouvrir l’aperçu quand même" : "Open the preview anyway",
+				})
+				.click();
 			await expect(
 				page.getByRole("heading", { name: "First course page", exact: true }),
 			).toBeVisible();

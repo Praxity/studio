@@ -156,6 +156,7 @@ describe("exportProject", () => {
 			mocks.compileCourse.mockResolvedValue({
 				manifest: { revision: "r" },
 				missingAssets: [],
+				hiddenPassMarkQuestions: [],
 				dispose: vi.fn(),
 			});
 			mocks.deployCourse.mockResolvedValue({
@@ -353,6 +354,7 @@ describe("exportProject", () => {
 		mocks.compileCourse.mockResolvedValue({
 			manifest: { revision: "r" },
 			missingAssets: [],
+			hiddenPassMarkQuestions: [],
 			dispose: vi.fn(),
 		});
 		mocks.deployCourse.mockResolvedValue({ zip: Buffer.from("zip"), pageCount: 1, format: "html" });
@@ -397,6 +399,7 @@ describe("exportProject", () => {
 		mocks.compileCourse.mockResolvedValue({
 			manifest: { revision: "r" },
 			missingAssets: [],
+			hiddenPassMarkQuestions: [],
 			dispose: vi.fn(),
 		});
 		mocks.deployCourse.mockResolvedValue({
