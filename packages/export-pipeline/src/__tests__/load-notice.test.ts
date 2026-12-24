@@ -30,10 +30,15 @@ afterEach(() => {
 
 async function open(
 	islands: string[],
-	{ lang = "en", body = islands.map((name) => island(name)).join(""), head = "" } = {},
+	{
+		lang = "en",
+		body = islands.map((name) => island(name)).join(""),
+		head = "",
+		dependsOn = "",
+	} = {},
 ) {
 	const dom = new JSDOM(
-		`<html lang="${lang}" data-praxity-islands="${islands}"><head>${head}<script src="host-standalone-A.js"></script></head><body><div id="praxity-live-region"></div><main>${body}</main><script src="island-loader-A.js"></script></body></html>`,
+		`<html lang="${lang}" data-praxity-islands="${islands}"${dependsOn && ` data-self-check-dependencies="${dependsOn}"`}><head>${head}<script src="host-standalone-A.js"></script></head><body><div id="praxity-live-region"></div><main>${body}</main><script src="island-loader-A.js"></script></body></html>`,
 		{ url: "https://course.example/page.html" },
 	);
 	doms.push(dom);
@@ -134,6 +139,34 @@ it.each(["island-loader", "host-standalone", "scorm-support"])(
 		expect(f.announced).toEqual([text.en]);
 	},
 );
+
+const pageEnd =
+	'<p data-block-id="intro"></p><a id="block-end" class="praxity-page-nav-skip" href="#praxity-page-nav"></a>';
+
+it.each(["en", "fr"] as const)(
+	"tells a page that waits for an earlier self-check that its script failed (%s)",
+	async (lang) => {
+		const f = await open(["selfCheck"], { lang, body: pageEnd, dependsOn: "check" });
+		f.hostReady();
+		await f.loader();
+		expect(f.noticed()).toEqual([]);
+		await f.script("self-check", "fail");
+		expect(f.noticed()).toEqual([["end", text[lang]]]);
+		expect(f.announced).toEqual([text[lang]]);
+	},
+);
+
+it.each([
+	["waits for no self-check", { body: pageEnd }],
+	["holds the self-check", { body: `<div data-self-check></div>${pageEnd}`, dependsOn: "check" }],
+])("adds nothing about the self-check script on a page that %s", async (_page, options) => {
+	const f = await open(["selfCheck"], options);
+	f.hostReady();
+	await f.loader();
+	await f.script("self-check", "fail");
+	expect(f.noticed()).toEqual([]);
+	expect(f.announced).toEqual([]);
+});
 
 it("stands above every answer activity when the rules script fails", async () => {
 	const f = await open(["checklist", "logic"], { body: island("checklist") });

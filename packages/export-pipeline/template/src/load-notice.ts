@@ -8,6 +8,7 @@ const ANSWERS = ["assessment", "assessmentGroup", "rating", "checklist", "signat
 	.join();
 const SELF_CHECKS = "[data-self-check],[data-write-distractors]";
 const NOTICE = "[data-load-notice]";
+const PAGE_NAV_SKIP = ".praxity-page-nav-skip,.praxity-embed-nav-skip";
 const UNOPENED_TABS =
 	'[data-island="tabs"]:not([data-hydrated]) > .praxity-tabs-static > .praxity-tabs-list';
 const PAGE_SCRIPTS = ["loader", "host", "logic", "lifetime"];
@@ -35,6 +36,14 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 		}
 		if (missing.has("lifetime"))
 			for (const activity of doc.querySelectorAll(SELF_CHECKS)) roots.add(block(activity));
+		const pageEnd = doc.querySelector(PAGE_NAV_SKIP);
+		if (
+			pageEnd &&
+			missing.has("selfCheck") &&
+			doc.documentElement.hasAttribute("data-self-check-dependencies") &&
+			!doc.querySelector("[data-self-check]")
+		)
+			roots.add(pageEnd);
 		return roots;
 	};
 	const unopenedTabs = () => {

@@ -21,10 +21,13 @@ const courses = {
 	tabs: `# Practice\n\n${selfCheck}\n${tabs}${second}`,
 	rules: `# Practice\n\n${selfCheck}\n${tabs}\n${rating}\n${rule}${second}`,
 	accordion: `# Practice\n\n::: accordion\n:: First\n${lines}\n:: Second\n${lines}\n\n::: checklist {required=true}\n- [ ] Only task\n:::\n:::\n${second}`,
+	card: `# Practice\n\n::: accordion\n:: First\n${lines}\n:: Second\n::: cards {layout=slides}\n:: One\nFront one.\n::: back\nBack one.\n:::\n:: Two\nFront two.\n::: back\n::: checklist {required=true}\n- [ ] Only task\n:::\n:::\n:::\n:::\n${second}`,
+	earlier: `# First page\n\n${selfCheck.replace("required=true", "name=why")}\n# Waiting page\n\n${lines}\n\n::: rule\nif: block:why.completed is false\nthen: disableCompletion because "Finish the first page."\n:::\n${second}`,
 } as const;
 type Course = keyof typeof courses;
 
 let directory: string;
+let waitingPage: string;
 const paths = {} as Record<Course, string>;
 
 test.beforeAll(async () => {
@@ -50,6 +53,7 @@ test.beforeAll(async () => {
 				join(directory, name),
 			);
 			paths[name as Course] = `${name}/${artifact.manifest.pages[0].slug}.html`;
+			if (name === "earlier") waitingPage = `${name}/${artifact.manifest.pages[1].slug}.html`;
 		} finally {
 			await artifact.dispose();
 		}
@@ -147,4 +151,54 @@ test("Next opens the closed section that holds a required activity and shows the
 	await expect(sections.first()).toHaveAttribute("aria-expanded", "false");
 	await expect(page.locator(".praxity-required-message")).toBeInViewport({ ratio: 1 });
 	await expect(page.locator('[data-block-type="checklist"] :focus')).toBeInViewport();
+});
+
+test("a keyboard learner is led to the card that holds a required activity", async ({ page }) => {
+	await open(page, "card");
+	const section = page.locator('[data-island="accordion"] [data-disclosure-trigger]').last();
+	const turn = page.locator('[data-card-index="1"] [data-card-flip]');
+	const message = page.locator(".praxity-required-message");
+	const goNext = async () => {
+		await next(page).focus();
+		await page.keyboard.press("Enter");
+	};
+	await goNext();
+	await expect(section).toHaveAttribute("aria-expanded", "true");
+	await expect(turn).toBeFocused();
+	await expect(turn).toHaveAttribute("aria-expanded", "false");
+	await expect(turn).toHaveAccessibleDescription("Please complete this checklist");
+	await expect(turn).toBeInViewport({ ratio: 1 });
+	await expect(message).toBeInViewport({ ratio: 1 });
+	await expect(message).toMatchAriaSnapshot("- alert: Please complete this checklist");
+
+	await page.keyboard.press("Enter");
+	await expect(turn).toHaveAttribute("aria-expanded", "true");
+	await goNext();
+	await expect(turn).toHaveAttribute("aria-expanded", "true");
+	const task = page.getByRole("checkbox", { name: "Only task" });
+	await expect(task).toBeFocused();
+	await expect(task).toHaveAccessibleDescription(/Please complete this checklist/);
+	await expect(message).toBeInViewport({ ratio: 1 });
+
+	await page.keyboard.press("Space");
+	await expect(message).toHaveCount(0);
+	await goNext();
+	await expect(page.getByText("The end.")).toBeVisible();
+});
+
+test("a page that waits for an earlier self-check says when its script fails", async ({ page }) => {
+	const notice = page.locator("[data-load-notice]");
+	const goOn = page.locator("#praxity-page-nav [data-page-number='3']").first();
+	await fail(page, "island-self-check");
+	await page.goto(`https://course.example/${waitingPage}`);
+	await expect(notice).toHaveText(partFailed);
+	await expect(page.locator("#praxity-live-region")).toHaveText(partFailed);
+	await goOn.click();
+	await expect(notice).toBeInViewport();
+	await expect(page).toHaveURL(`https://course.example/${waitingPage}`);
+
+	await page.unroute("**/island-self-check-*.js");
+	await page.reload();
+	await expect(page.locator("[data-completion-reason]")).toContainText("Finish the first page.");
+	await expect(notice).toHaveCount(0);
 });

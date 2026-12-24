@@ -88,6 +88,8 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
 - On a page with a required self-check, Next opens when the self-check and the page's rules are ready, even if another activity's file failed. A failed activity that is itself required still holds Next through its own check. If the rules file fails, Next stays closed, because opening it could skip a condition the author set. It then shows the page notice's sentence and a Retry that reloads the page, since a browser may not fetch a failed module again. Governed code: `packages/export-pipeline/template/src/island-bootstrap.ts`; `packages/export-pipeline/template/src/self-check-runtime.ts`, `syncGate`.
 
+- The code that explains a closed Next is in the self-check's own script. When that script fails, or takes more than 20 seconds, Next stays closed. On the self-check's page, its answer box asks the learner to reload. On a page that only waits for a self-check on an earlier page, the page notice's sentence stands at the end of the page's content, just before the page navigation, because the learner meets the closed Next there. It is announced once. Governed code: `packages/export-pipeline/template/src/load-notice.ts`, `installLoadNotice`.
+
 - Browsers put typed text back in a box after a reload. If nothing was saved for that self-check, the text stays in the box, and Check adopts and saves it. It isn't saved before that, because the learner now at the page may not be the one who typed it. A saved answer still replaces it. Governed code: `packages/export-pipeline/template/src/islands/island-self-check.ts`, `onCheck`.
 
 ## Consequences

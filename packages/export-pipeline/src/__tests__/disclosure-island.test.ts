@@ -8,6 +8,7 @@ import {
 	showRequiredValidation,
 } from "@praxity/shared-blocks/viewer/required-blocks";
 import { afterEach, expect, it, vi } from "vitest";
+import { initCardEnhancements } from "../../template/src/islands/island-card";
 import { initNarrationIsland } from "../../template/src/islands/island-narration";
 import { renderBlockHtml } from "../render-block-html";
 
@@ -152,6 +153,131 @@ it("opens the closed sections around a required activity before saying what is m
 	expect(message?.closest('[aria-hidden="true"]')).toBeNull();
 	expect(activity.contains(document.activeElement)).toBe(true);
 	clearRequiredValidation();
+});
+
+function showBlock(block: unknown): HTMLElement {
+	Element.prototype.scrollIntoView = vi.fn();
+	document.body.innerHTML = renderBlockHtml(block as PraxityBlock, {
+		enabledIslands: new Set(["accordion", "card", "tabs"]),
+	});
+	const activity = document.querySelector<HTMLElement>('[data-block-id="tasks"]');
+	if (!activity) throw new Error("Missing activity");
+	activity.dataset.required = "true";
+	activity.append(document.createElement("button"));
+	return activity;
+}
+const text = (id: string) => ({ id, type: "text", data: { content: id } });
+const required = {
+	id: "tasks",
+	type: "checklist",
+	data: { required: true, items: [{ id: "a", text: "Task" }] },
+};
+const inAccordion = (child: unknown) => ({
+	id: "accordion",
+	type: "accordion",
+	data: { items: [{ id: "one", label: "First", children: [child] }] },
+});
+const cards = (layout: string, back: unknown) => ({
+	id: "cards",
+	type: "card",
+	data: {
+		layout,
+		items: [
+			{ id: "first", front: [text("Front one")], back: [text("Back one")] },
+			{ id: "second", front: [text("Front two")], back: [back] },
+		],
+	},
+});
+const hiddenAround = (node: Element | null) => node?.closest('[aria-hidden="true"]');
+
+it.each(["single", "grid"])(
+	"keeps a turned %s card open and shows the message on it",
+	async (layout) => {
+		const activity = showBlock(cards(layout, inAccordion(required)));
+		cleanupAudio = initCardEnhancements();
+		await import("../../template/src/islands/island-accordion");
+		const card = activity.closest<HTMLElement>("[data-card-item]");
+		const turn = card?.querySelector<HTMLElement>("[data-card-flip]");
+		document.querySelector<HTMLElement>("[data-card-next]")?.click();
+		turn?.click();
+		for (const _press of [1, 2]) {
+			expect(showRequiredValidation()).toBe(true);
+			expect(turn?.getAttribute("aria-expanded")).toBe("true");
+			expect(hiddenAround(document.querySelector(".praxity-required-message"))).toBeNull();
+			expect(activity.contains(document.activeElement)).toBe(true);
+		}
+		clearRequiredValidation();
+	},
+);
+
+it.each(["single", "grid"])(
+	"opens the section around an unturned %s card and puts the message at its turn button",
+	async (layout) => {
+		const activity = showBlock(inAccordion(cards(layout, required)));
+		cleanupAudio = initCardEnhancements();
+		await import("../../template/src/islands/island-accordion");
+		expect(showRequiredValidation()).toBe(true);
+		const turn = activity
+			.closest("[data-card-item]")
+			?.querySelector<HTMLElement>("[data-card-flip]");
+		const message = document.querySelector(".praxity-required-message");
+		expect(document.getElementById("accordion-summary-one")?.getAttribute("aria-expanded")).toBe(
+			"true",
+		);
+		expect(turn?.getAttribute("aria-expanded")).toBe("false");
+		expect(document.activeElement).toBe(turn);
+		expect(hiddenAround(turn ?? null)).toBeNull();
+		expect(turn?.nextElementSibling).toBe(message);
+		expect(turn?.getAttribute("aria-describedby")).toBe(message?.id);
+		expect(turn?.hasAttribute("aria-invalid")).toBe(false);
+
+		turn?.click();
+		expect(hiddenAround(activity)).toBeNull();
+		activity.dataset.completed = "true";
+		document.dispatchEvent(new CustomEvent("praxity:block-interaction"));
+		await vi.waitFor(() => expect(document.querySelector(".praxity-required-message")).toBeNull());
+		expect(turn?.hasAttribute("aria-describedby")).toBe(false);
+	},
+);
+
+it("opens a narrow-layout tab around a nested section that holds a required activity", async () => {
+	vi.stubGlobal(
+		"ResizeObserver",
+		class {
+			observe() {}
+			disconnect() {}
+		},
+	);
+	vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
+	vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(200);
+	Object.defineProperty(document, "fonts", {
+		configurable: true,
+		value: { ready: Promise.resolve() },
+	});
+	try {
+		const activity = showBlock({
+			id: "tabs",
+			type: "tabs",
+			data: {
+				items: [
+					{ id: "before", label: "Before", children: [text("Before text")] },
+					{ id: "after", label: "After", children: [inAccordion(required)] },
+				],
+			},
+		});
+		await import("../../template/src/islands/island-accordion");
+		await import("../../template/src/islands/island-tabs");
+		expect(hiddenAround(activity)).not.toBeNull();
+		expect(showRequiredValidation()).toBe(true);
+		expect(document.getElementById("tabs-tab-after")?.getAttribute("aria-expanded")).toBe("true");
+		expect(hiddenAround(activity)).toBeNull();
+		expect(activity.contains(document.activeElement)).toBe(true);
+		clearRequiredValidation();
+	} finally {
+		Reflect.deleteProperty(document, "fonts");
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+	}
 });
 
 it("keeps required activities eligible while collapsed and recovers focus on collapse", async () => {
