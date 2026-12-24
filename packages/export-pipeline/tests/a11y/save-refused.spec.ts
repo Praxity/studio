@@ -23,6 +23,50 @@ const steps = (from: number, to: number) =>
 const long = `---\nvariables:\n  ready: false\n---\n\n# First page\n\n${steps(1, 20)}\n::: checklist {name=checks}\n- [ ] Turn it off\n:::\n\n${steps(20, 40)}\n::: rule\nif: block:checks.isCompleted is true\nthen: set ready = true\n:::\n\n# Second page\n\n${steps(1, 20)}`;
 const waiting =
 	'# First page\n\n::: self-check Explain why. {name=why}\nmodel: It is safer.\n:: Reason\nmissed: Give the reason.\n:::\n\n# Waiting page\n\nText.\n\n::: rule\nif: block:why.isCompleted is false\nthen: disableCompletion because "Finish the first page."\n:::\n\n# Third page\n\nThe end.\n';
+const early = `---
+variables:
+  done: 0
+---
+
+# First page
+
+::: checklist Before you start {name=checks}
+- [ ] Turn it off
+- [ ] Lock it
+:::
+
+::: rating How sure are you? {name=sure}
+1. Not sure
+2. Fairly sure
+3. Very sure
+:::
+
+::: rating How ready are you? {name=ready style=slider}
+1. Not ready
+2. Nearly ready
+3. Ready
+:::
+
+::: rule
+if: block:checks.isCompleted is true
+then: add done + 1
+:::
+
+Times finished: {{done}}.
+
+::: note Rated {name=rated hide}
+You rated it.
+:::
+
+::: rule
+if: block:sure.isCompleted is true
+then: show @rated
+:::
+
+# Second page
+
+More text.
+`;
 const courses = {
 	scorm12: { source: pages, format: "scorm12", lang: "en" },
 	scorm2004: { source: pages, format: "scorm2004", lang: "fr" },
@@ -31,6 +75,8 @@ const courses = {
 	question2004: { source: question, format: "scorm2004", lang: "en" },
 	long: { source: long, format: "scorm2004", lang: "en" },
 	waiting: { source: waiting, format: "scorm2004", lang: "en" },
+	early12: { source: early, format: "scorm12", lang: "en" },
+	early2004: { source: early, format: "scorm2004", lang: "en" },
 } as const;
 type Course = keyof typeof courses;
 type Refusal = "Initialize" | "Commit";
@@ -71,7 +117,30 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => rm(directory, { recursive: true, force: true }));
 
-async function launch(page: Page, course: Course, refuses?: Refusal): Promise<FrameLocator> {
+function activityScripts() {
+	let release = () => {};
+	const scripts = {
+		held: undefined as Promise<void> | undefined,
+		hold() {
+			scripts.held = new Promise((resolve) => {
+				release = resolve;
+			});
+		},
+		release() {
+			scripts.held = undefined;
+			release();
+		},
+	};
+	scripts.hold();
+	return scripts;
+}
+
+async function launch(
+	page: Page,
+	course: Course,
+	refuses?: Refusal,
+	scripts?: ReturnType<typeof activityScripts>,
+): Promise<FrameLocator> {
 	await page.route("https://lms.example/**", async (route) => {
 		const { pathname } = new URL(route.request().url());
 		if (pathname === "/launch") {
@@ -105,6 +174,7 @@ window.API = Object.fromEntries(Object.entries(api).map(([name, run]) => ["LMS" 
 			});
 			return;
 		}
+		if (/\/island-(?:checklist|rating)-/.test(pathname)) await scripts?.held;
 		const body = await readFile(join(directory, pathname)).catch(() => undefined);
 		const type = pathname.match(/\.(\w+)$/)?.[1] ?? "";
 		await route.fulfill(
@@ -118,7 +188,7 @@ window.API = Object.fromEntries(Object.entries(api).map(([name, run]) => ["LMS" 
 				: { status: 404 },
 		);
 	});
-	await page.goto("https://lms.example/launch");
+	await page.goto("https://lms.example/launch", { waitUntil: scripts ? "commit" : "load" });
 	return page.frameLocator("iframe");
 }
 
@@ -313,3 +383,111 @@ for (const refusal of ["Initialize", "Commit"] as const)
 			await expect(course.locator("[data-completion-reason]")).toBeVisible();
 		}
 	});
+
+const answers = (course: FrameLocator) => ({
+	off: course.getByRole("checkbox", { name: "Turn it off" }),
+	lock: course.getByRole("checkbox", { name: "Lock it" }),
+	sure: course.getByRole("radio", { name: "Very sure" }),
+	ready: course.getByRole("slider"),
+});
+
+for (const name of ["early12", "early2004"] as const) {
+	test(`${name}: ticks and ratings given before their scripts run are saved, and rules count them once`, async ({
+		page,
+	}) => {
+		const scripts = activityScripts();
+		const course = await launch(page, name, undefined, scripts);
+		const { off, lock, sure, ready } = answers(course);
+		await off.click();
+		await lock.focus();
+		await page.keyboard.press("Space");
+		await sure.focus();
+		await page.keyboard.press("Space");
+		await ready.focus();
+		await page.keyboard.press("End");
+		await expect.poll(() => lms(page)).toContain("Commit");
+		await expect(course.getByText("You rated it.")).toBeHidden();
+		scripts.release();
+		await expect(course.getByText("Times finished: 1.")).toBeVisible();
+		await expect(course.getByText("You rated it.")).toBeVisible();
+		const kept = async () => {
+			for (const input of [off, lock, sure]) await expect(input).toBeChecked();
+			await expect(ready).toHaveValue("3");
+		};
+		await kept();
+		await next(course, 2).click();
+		await expect(course.getByText("More text.")).toBeVisible();
+		await next(course, 1).click();
+		await expect(course.getByText("Times finished: 1.")).toBeVisible();
+		await kept();
+	});
+
+	test(`${name}: the page says so when the LMS refuses an early tick`, async ({ page }) => {
+		const scripts = activityScripts();
+		const course = await launch(page, name, undefined, scripts);
+		const { off, lock } = answers(course);
+		await expect.poll(() => lms(page)).toContain("Commit");
+		await off.click();
+		await lock.click();
+		await refuse(page, "Commit");
+		scripts.release();
+		await expect(notice(course)).toHaveText(refused.en);
+		await expect(off).toBeChecked();
+		await expect(lock).toBeChecked();
+	});
+}
+
+test("answers that only the browser put back are neither shown nor saved", async ({
+	page,
+	browserName,
+}) => {
+	const scripts = activityScripts();
+	const course = await launch(page, "early2004", undefined, scripts);
+	const { off, sure, ready } = answers(course);
+	await off.click();
+	await sure.focus();
+	await page.keyboard.press("Space");
+	await ready.focus();
+	await page.keyboard.press("End");
+	await next(course, 2).click();
+	await expect(course.getByText("More text.")).toBeVisible();
+	await page.goBack();
+	await expect(off).toBeVisible();
+	if (browserName === "firefox") {
+		await expect(off).toBeChecked();
+		await expect(sure).toBeChecked();
+		await expect(ready).toHaveValue("3");
+	}
+	scripts.release();
+	await expect(course.locator('[data-island="rating"][data-hydrated]')).toHaveCount(2);
+	await expect(course.locator('[data-island="checklist"][data-hydrated]')).toHaveCount(1);
+	await expect(off).not.toBeChecked();
+	await expect(sure).not.toBeChecked();
+	await expect(ready).toHaveValue("1");
+	await expect(course.getByText("You rated it.")).toBeHidden();
+});
+
+test("a view-only reopening shows the saved ticks, not an early one", async ({ page }) => {
+	const scripts = activityScripts();
+	const course = await launch(page, "early2004", undefined, scripts);
+	const { off, lock } = answers(course);
+	scripts.release();
+	await expect(course.locator('[data-island="checklist"][data-hydrated]')).toHaveCount(1);
+	await off.click();
+	await next(course, 2).click();
+	await expect(course.getByText("More text.")).toBeVisible();
+	scripts.hold();
+	await page.evaluate((src) => {
+		(Function("return values")() as Record<string, string>)["cmi.completion_status"] = "completed";
+		const { API_1484_11: api } = window as unknown as { API_1484_11: Record<string, unknown> };
+		delete api.__praxityScormSession;
+		const frame = document.querySelector("iframe");
+		if (frame) frame.src = src;
+	}, `/early2004/${slugs.early2004[0]}.html`);
+	await lock.click();
+	await expect(course.locator("[data-course-review-notice]")).not.toBeEmpty();
+	scripts.release();
+	await expect(off).toBeChecked();
+	await expect(lock).not.toBeChecked();
+	await expect(course.getByText("Times finished: 0.")).toBeVisible();
+});

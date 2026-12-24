@@ -2,6 +2,7 @@
 
 import { afterEach, expect, it, vi } from "vitest";
 import { showRequiredValidation } from "../../../shared-blocks/src/viewer/required-blocks";
+import { installEarlyAnswers } from "../../template/src/early-answers";
 import { initRatingEnhancements } from "../../template/src/islands/island-rating";
 import { selfCheckDocument } from "../../template/src/self-check-document";
 import { renderBlockHtml } from "../render-block-html";
@@ -25,6 +26,7 @@ function setup(style = "numeric", required = false) {
 		},
 		{ enabledIslands: new Set(["rating"]) },
 	);
+	installEarlyAnswers(document, window);
 	const owner = selfCheckDocument();
 	const options = Array.from(document.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
 	return { owner, options, set };
@@ -97,6 +99,7 @@ it.each(["numeric", "slider"])(
 		if (style === "slider") {
 			const slider = document.querySelector<HTMLInputElement>('input[type="range"]');
 			if (!slider) throw new Error("Missing visible slider");
+			slider.focus();
 			slider.value = "3";
 			slider.dispatchEvent(new Event("input", { bubbles: true }));
 		} else options[2].click();

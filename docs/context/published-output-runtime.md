@@ -197,18 +197,20 @@ cannot suppress later current subscribers or turn admission into failure.
 Passive restoration writes no state and reports no response.
 
 The lightweight document owner loads before privacy support and host discovery.
-Rating-bearing documents load that external classic script synchronously in the
-head, before the parser exposes native rating controls. Input capture covers
-radios and the visible range control. Click capture binds to controls already
-parsed. Focus entering a later control or pointer-down on it or its label binds
-its activation listener before the native click, including clicks that leave
-focus unchanged. Containers and document keep no click listener.
-Pending choices survive the first provider install from the initial, undefined
-provider. That admission gives only those choices a current ticket before
-publishing the provider lifetime; the initial ticket itself stays revoked.
-Reset, hide and later provider replacement discard pending choices. Attachment
-consumes a current choice once through the rating's normal interaction and save
-path, or restores the current provider when no choice remains.
+On a page with a rating it loads synchronously in the head. The course shell, also
+in the head of every page, records checklist ticks and ratings given before their
+scripts attach (`early-answers.ts`). It listens to `click` on the checkbox or radio
+itself, bound when focus enters it, when the pointer goes down on it or its label,
+and for the rest when the page is parsed. A slider counts only after focus or a
+pointer has reached it. Containers and document keep no click listener.
+Attachment consumes each recorded answer once through the activity's normal
+interaction and save path. Early ticks are added to the saved ones; an early rating
+replaces the saved one. A view-only reopening, a refused session or a page without
+a provider drops them and restores the saved state.
+On a page with a document owner, recorded answers survive the first provider install
+from the initial, undefined provider. That admission gives only those answers a
+current ticket before publishing the provider lifetime; the initial ticket itself
+stays revoked. Reset, hide and later provider replacement discard them.
 Every activation has a distinct revocable lifetime. Hide invalidates it before
 session cancellation; persisted return admits once, including held startup.
 Provider replacement and explicit same-provider reset use fresh admission.
@@ -768,10 +770,8 @@ Support remains deferred until saved-state admission or a learner Check.
 The catalog stays in JavaScript and canonical startup remains eager.
 
 Rating-only documents also start the lightweight document/provider owner before the
-host. Native radio input before rating attachment belongs to the captured lifetime;
-attachment consumes a current choice once through the normal save path. Reset or
-provider replacement discards the old gesture. Rating's asset closure includes the
-owner entry without the self-check implementation or support code.
+host. Rating's asset closure includes the owner entry without the self-check
+implementation or support code.
 
 `shared-blocks/src/self-check-session.ts` owns restore membership, admission,
 explicit edits, Show feedback, Start over and retry generations. Its injected lazy
