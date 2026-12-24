@@ -125,7 +125,8 @@ beforeAll(async () => {
 afterAll(() => artifact?.dispose());
 
 it("puts the HTML export in site/, changing only the host settings and the host script", () => {
-	const { version } = JSON.parse(runtime.get("course.json") as string);
+	const { version, lessons } = JSON.parse(runtime.get("course.json") as string);
+	const lessonPages = lessons.map(({ id, pageIds }: Record<string, unknown>) => ({ id, pageIds }));
 	expect(version).toMatch(/^[a-f0-9]{64}$/u);
 	const host = (all: Map<string, string>, prefix: string) => {
 		const names = [...all.keys()].filter((name) => name.startsWith(prefix));
@@ -144,7 +145,7 @@ it("puts the HTML export in site/, changing only the host settings and the host 
 				name.slice("site/".length),
 				text
 					.replace(
-						`type="application/json">{"format":"runtime","version":"${version}"}<`,
+						`type="application/json">{"format":"runtime","version":"${version}","lessons":${JSON.stringify(lessonPages)}}<`,
 						() => "FORMAT",
 					)
 					.replaceAll(runtimeHost, "HOST"),

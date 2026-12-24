@@ -254,6 +254,29 @@ sends the event again if the learner checks another answer or comes back and che
 same one. No reply opens a sign-in message for this event, because those messages are about
 answers sent to the host.
 
+The page also reports each lesson to the same address, once in each browser tab. The
+body has `attemptId`, `contentVersion`, `age`, the lesson's `id` as `lessonId`, and
+one of these as `kind`:
+
+- `lesson-opened` when the learner first opens a page in the lesson.
+- `lesson-finished` when they go on from the lesson's last page with Next, a swipe or an
+  arrow key, or select Finish in Guided slides. Opening the last page doesn't count, and
+  neither does leaving it by the course menu, a link in the page or the browser's Back
+  and Forward.
+
+These lessons are never reported as finished, even for a learner who read all of them:
+
+- The last lesson of a course with pages, because its last page has no Next. In a course
+  with an English half and a French half, the same is true of the last English lesson
+  for a learner who reads only English.
+- A lesson whose rules take the learner past its last page.
+- Every lesson of a course with pages whose settings hide Next, unless the learner uses an
+  arrow key or a swipe.
+
+A learner who comes back later is reported again, so the host should use the earliest
+of each. This way a host that doesn't store reports until the learner agrees gets the
+lesson once they have. No reply opens a sign-in message for these events either.
+
 The host identifies the learner from its own sign-in and works out right or wrong from
 `course.json`. It returns 401 when nobody is signed in, and 412 when the
 `Praxity-Learner` header is missing or names anyone but the signed-in learner.
@@ -267,8 +290,8 @@ the tab and when another answer gets through. What a reply does:
 | Status | What the page does |
 |---|---|
 | No reply, 429 or 5xx | Keeps the answer and sends it again. |
-| 401 once the sign-in time has run out | Keeps the answer and asks the learner to sign in again with the same email address. For a written answer, it keeps the event and asks nothing. |
-| 401 before then, or 412 | Drops the answer just given, tells the learner it wasn't saved, and accepts nothing more until the page is opened again. For a written answer, it drops the event and the learner sees no message. Earlier waiting answers stay for the learner who gave them. |
+| 401 once the sign-in time has run out | Keeps the answer and asks the learner to sign in again with the same email address. For a written answer or a lesson, it keeps the event and asks nothing. |
+| 401 before then, or 412 | Drops the answer just given, tells the learner it wasn't saved, and accepts nothing more until the page is opened again. For a written answer or a lesson, it drops the event and the learner sees no message. The next page reports the lesson as opened again, but a dropped `lesson-finished` is sent again only if the learner finishes the lesson again. Earlier waiting answers stay for the learner who gave them. |
 | Any other status | Removes the answer. |
 
 When a different learner opens the course in the same browser, pages left open by the

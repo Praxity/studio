@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { enhanceHighlight } from "../src/patterns/highlight/enhance";
 import { renderHighlight } from "../src/patterns/highlight/render";
 import { followPageLearner } from "../template/src/hosts/page-learner";
-import { sendRuntimeAnswers } from "../template/src/hosts/runtime-answers";
+import { sendRuntimeEvents } from "../template/src/hosts/runtime-answers";
 
 const HOUR = 3_600_000;
 type Reply = number | "offline" | "pending";
@@ -51,7 +51,7 @@ function openPage(learner = "robin", { signedInFor = HOUR, lang = "en", store = 
 			return new Response(null, { status: reply });
 		},
 	});
-	sendRuntimeAnswers(win, {
+	sendRuntimeEvents(win, {
 		version: "version-1",
 		learner,
 		isCurrent: followPageLearner(win, learner),
