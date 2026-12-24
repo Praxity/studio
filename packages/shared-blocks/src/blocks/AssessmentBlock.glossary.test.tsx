@@ -5,6 +5,7 @@ import { afterEach, expect, it } from "vitest";
 import { readBlockFixture } from "../../../grammar/__tests__/helpers/lesson-fixture.ts";
 import { adaptGrammarPreviewBlocks } from "../grammar-adapter";
 import { prepareInlineBlocks } from "../inline-markdown";
+import { sanitizeHtml } from "../sanitize";
 import type { AssessmentBlockData } from "../types";
 import { PreviewAssessmentBlock } from "./AssessmentBlock";
 
@@ -76,4 +77,17 @@ it.each([
 	const revealed = container.querySelector("[data-assessment-correct-answers]");
 	expect(revealed?.textContent).toContain(answer);
 	expect(revealed?.innerHTML).not.toMatch(/\[PPE\]|stars/);
+});
+
+it.each([
+	["order", "1. Wear\n2. Start\n"],
+	["match", "- Hat -> Head\n- Boot -> Foot\n"],
+])("names a %s question without the definition", (type, body) => {
+	const content = sanitizeHtml(
+		'<p>Why wear (<span class="inline-tooltip-trigger" data-tooltip-content="Gear">PPE</span>)?</p>',
+	);
+	question(`::: ${type} Stem\n${body}:::\n`, {
+		stem: [{ id: "stem", type: "text", data: { content } }],
+	});
+	expect(screen.getByRole("group", { name: "Why wear (PPE)?" })).toBeInTheDocument();
 });

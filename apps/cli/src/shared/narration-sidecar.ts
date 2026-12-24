@@ -215,7 +215,7 @@ export function resolveLessonNarration(input: {
 			(block) => block.type === "pageBreak" && block.data.id === page.id,
 		);
 		if (!boundary) throw new Error(`Narration page has no grammar 4 boundary: ${page.id}`);
-		if (displayTitles[index] !== page.title) boundary.data.title = page.title;
+		if (displayTitles[index] !== page.title) boundary.data._pageTitle = page.title;
 		boundary.data._narrationEnabled = resolved.pages[index].enabled;
 		boundary.data._narrationSegments = resolved.pages[index].segments;
 	}

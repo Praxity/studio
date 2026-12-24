@@ -249,7 +249,11 @@ function getQuestionLabel(
 		memberEl.querySelector(".praxity-assessment-stem-content") ??
 		memberEl.querySelector(".praxity-assessment-stem");
 	const label = stem?.cloneNode(true) as HTMLElement | undefined;
-	label?.querySelectorAll(".praxity-required-indicator").forEach((indicator) => indicator.remove());
+	label
+		?.querySelectorAll(
+			".praxity-required-indicator, .inline-tooltip-fallback, .praxity-definition-cue",
+		)
+		.forEach((extra) => extra.remove());
 	const stemText = label?.textContent?.trim() ?? "";
 	return stemText
 		? (reviewLabel?.replace("{index}", String(index + 1)).replace("{stem}", () => stemText) ??

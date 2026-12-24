@@ -454,6 +454,24 @@ it("keeps page names and LMS identifiers when text touches a mention", async () 
 	]);
 });
 
+it("prints the same contents list when text touches a mention in a page title", async () => {
+	await course({
+		"practice.prax":
+			"---\ntitle: Safety\n---\n# Welcome\n\nText.\n\n# What is [PPE]{}?\n\nText.\n\n# Next\nnav: More [PPE]{}s\n\nText.\n",
+		"rules.prax": definingLesson,
+	});
+	const { preparedLessons, locale } = await input({ preparePdf: true, loadAssets: false });
+	const { typstSource } = buildCoursePdfSource({
+		title: "Course",
+		locale,
+		lessons: preparedLessons ?? [],
+	});
+	const contents = [...typstSource.matchAll(/#px-toc\(<[^>]*>\)\[([^\]]*)\]/g)].map(
+		([, title]) => title,
+	);
+	expect(contents).toEqual(["Safety", "More PPEs", "Lesson 2"]);
+});
+
 it("keeps the definition out of the names that screen readers announce", async () => {
 	await course({
 		"practice.prax":

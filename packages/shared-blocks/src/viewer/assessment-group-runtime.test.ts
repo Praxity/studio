@@ -295,7 +295,7 @@ it.each([
 		document.body.innerHTML = ids.map((id) => assessmentMember(id, true)).join("");
 		const stems = document.querySelectorAll(".praxity-assessment-stem");
 		for (const [index, stem] of [...stems].entries()) {
-			stem.innerHTML = `${index === 1 ? question : `<span class="praxity-assessment-stem-content">${question}</span>`}<span class="praxity-required-indicator">${locale === "en" ? "Required" : "Obligatoire"}</span>`;
+			stem.innerHTML = `${index === 1 ? question : `<span class="praxity-assessment-stem-content">${question}<span class="inline-tooltip-fallback"> (Gear)</span><span class="praxity-definition-cue"> definition</span></span>`}<span class="praxity-required-indicator">${locale === "en" ? "Required" : "Obligatoire"}</span>`;
 		}
 		for (const [index, card] of [
 			...document.querySelectorAll<HTMLElement>("[data-assessment-display]"),
