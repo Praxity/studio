@@ -1122,9 +1122,9 @@ for (const locale of ["en", "fr"] as const) {
 			await page.addStyleTag({ content: `html { font-size: ${textSize} !important; }` });
 			const next = page.locator("#deck-next");
 			await next.click();
-			const question = page.locator(
-				'[data-deck-slide]:not([hidden]) [data-block-id="practice-gate"]',
-			);
+			const question = page
+				.locator('[data-deck-slide]:not([hidden]) [data-block-id="practice-gate"]')
+				.first();
 			await expect(question).toHaveAttribute("data-hydrated", "");
 			await question.locator(".praxity-assessment-stem-content").evaluate((element, text) => {
 				element.textContent = text;
