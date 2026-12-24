@@ -27,7 +27,11 @@ const REQUIRED_MESSAGES: Record<string, string> = {
 };
 
 const ACTIVITY_TYPES = ["assessment", "checklist", "rating", "selfCheck", "signature"];
-const RECHECK_EVENTS = ["praxity:block-interaction", "praxity:visibility-change"];
+const RECHECK_EVENTS = [
+	"praxity:assessment-group-complete",
+	"praxity:block-interaction",
+	"praxity:visibility-change",
+];
 
 export interface RequiredBlocksResult {
 	valid: boolean;
@@ -86,17 +90,23 @@ function isActivity(el: HTMLElement): boolean {
 	return cards !== null && hasCardToTurn(cards);
 }
 
+function hiddenByRule(el: Element, container: HTMLElement): boolean {
+	const block = el.closest<HTMLElement>("[data-block-type]");
+	if (!block || block === container) return false;
+	if (window.__praxityLogicEngine?.isHidden?.(String(block.dataset.blockId))) return true;
+	return block.parentElement !== null && hiddenByRule(block.parentElement, container);
+}
+
 function rulesHideEveryActivity(container: HTMLElement): boolean {
 	if (isActivity(container)) return false;
-	const hiddenByRule = (el: HTMLElement | null | undefined): boolean =>
-		!!el &&
-		el !== container &&
-		(window.__praxityLogicEngine?.isHidden?.(String(el.dataset.blockId)) === true ||
-			hiddenByRule(el.parentElement?.closest<HTMLElement>("[data-block-type]")));
-	const activities = [...container.querySelectorAll<HTMLElement>("[data-block-type]")].filter(
-		isActivity,
-	);
-	return activities.length > 0 && activities.every(hiddenByRule);
+	const blocks =
+		container.dataset.blockType === "assessmentGroup"
+			? document.querySelectorAll<HTMLElement>(
+					`[data-assessment-group="${CSS.escape(String(container.dataset.blockId))}"]`,
+				)
+			: container.querySelectorAll<HTMLElement>("[data-block-type]");
+	const activities = [...blocks].filter(isActivity);
+	return activities.length > 0 && activities.every((el) => hiddenByRule(el, container));
 }
 
 function holdsNext(el: HTMLElement): boolean {
@@ -168,7 +178,7 @@ export function clearRequiredValidation(): void {
 }
 
 function findFirstInvalidTarget(root: HTMLElement): HTMLElement | null {
-	return root.querySelector<HTMLElement>(
+	const controls = root.querySelectorAll<HTMLElement>(
 		[
 			'input:not([type="hidden"]):not([disabled])',
 			"select:not([disabled])",
@@ -180,6 +190,7 @@ function findFirstInvalidTarget(root: HTMLElement): HTMLElement | null {
 			'[tabindex]:not([tabindex="-1"])',
 		].join(", "),
 	);
+	return [...controls].find((control) => !hiddenByRule(control, root)) ?? null;
 }
 
 function showActivity(block: HTMLElement): HTMLElement | null {

@@ -410,6 +410,8 @@ async function errorExecution(
 				"unsupported-runtime",
 				"choice-invalid-attempts",
 				"require-not-completable",
+				"undefined-glossary-term",
+				"conflicting-glossary-definitions",
 			].includes(error.code) ||
 			error.code.startsWith("highlight-");
 		return jsonExecution(

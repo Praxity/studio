@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	assertCoursePracticeAdmission,
 	CoursePracticeAdmissionError,
+	courseGlossaryDiagnostics,
 	practiceAdmissionDiagnostics,
 	readLesson,
 	validateCourse,
@@ -128,4 +129,22 @@ it.each(
 			assertCoursePracticeAdmission([{ path: "lesson.prax", read }], "en", format),
 		).not.toThrow();
 	}
+});
+
+it("reports two definitions beside a reading error, but waits to call a term undefined", () => {
+	const found = (broken: string) =>
+		courseGlossaryDiagnostics(
+			["a.prax", "b.prax"],
+			new Map([
+				["a.prax", readLesson("# A\n\n[PPE]{Mask}. [PPE]{Gloves}. [Kit]{}.\n")],
+				["b.prax", readLesson(`# B\n\n${broken}\n`)],
+			]),
+		).map(({ code, file, line }) => [code, file, line]);
+	expect(found("::: nosuch Title\nWords\n:::")).toEqual([
+		["conflicting-glossary-definitions", "a.prax", 3],
+	]);
+	expect(found("Text")).toEqual([
+		["conflicting-glossary-definitions", "a.prax", 3],
+		["undefined-glossary-term", "a.prax", 3],
+	]);
 });

@@ -247,22 +247,6 @@ export function analyzeLessonTree(
 	for (const node of nodes)
 		for (const issue of definitions.get(node)?.validate?.(node, parents.get(node)) ?? [])
 			report(issue.code, issue.span ?? node.header ?? node.span, issue.args, issue.severity);
-	const glossaryDefinitions =
-		options.glossaryDefinitions ?? localDefinitions(stream, tree.root, definitions);
-	const first = new Map<string, (typeof glossaryDefinitions)[number]>();
-	for (const definition of glossaryDefinitions) {
-		const prior = first.get(definition.term);
-		if (prior && prior.definition !== definition.definition) {
-			const line = stream.lines.find(
-				(line) => line.start <= definition.start && definition.start < line.end,
-			);
-			report(
-				"conflicting-glossary-definitions",
-				line ? span(stream, line.tokenStart, line.tokenEnd) : tree.root.span,
-				{ term: definition.term, firstLine: prior.line, secondLine: definition.line },
-			);
-		} else if (!prior) first.set(definition.term, definition);
-	}
 	const finalNodes = [tree.root];
 	for (let index = 0; index < finalNodes.length; index++)
 		finalNodes.push(...finalNodes[index].children);
@@ -297,53 +281,4 @@ export function expectedValue({ type, values, min, max, exclusiveMin }: SettingR
 		...(min === undefined ? {} : exclusiveMin ? { above: min } : { min }),
 		...(max === undefined ? {} : { max }),
 	};
-}
-
-function localDefinitions(
-	stream: TokenStream,
-	root: TreeNode,
-	definitions: ReadonlyMap<TreeNode, BodyDefinition | undefined>,
-) {
-	const result: { term: string; definition: string; start: number; line: number }[] = [];
-	const literals = [...definitions]
-		.filter(([, definition]) => definition?.literalText)
-		.map(([node]) => node.span);
-	for (const line of stream.lines) {
-		if (literals.some((range) => range.start <= line.start && line.end <= range.end)) continue;
-		if (!["prose", "part", "list-item", "heading", "page", "opener", "item"].includes(line.kind))
-			continue;
-		const raw = stream.source.slice(line.start, line.contentEnd);
-		const codeRanges: { start: number; end: number }[] = [];
-		for (let index = 0; index < raw.length; index++) {
-			if (raw[index] === "\\") {
-				index++;
-				continue;
-			}
-			if (raw[index] !== "`") continue;
-			let width = 1;
-			while (raw[index + width] === "`") width++;
-			const close = raw.indexOf("`".repeat(width), index + width);
-			if (close >= 0) {
-				codeRanges.push({ start: index, end: close + width });
-				index = close + width - 1;
-			} else index += width - 1;
-		}
-		for (const match of raw.matchAll(/(?<![\\!])\[([^\]\r\n]+)\]\{([^{}\r\n]+)\}/g)) {
-			if (
-				codeRanges.some(
-					(range) => range.start <= (match.index ?? 0) && range.end > (match.index ?? 0),
-				)
-			)
-				continue;
-			const start = line.start + (match.index ?? 0);
-			if (start >= root.span.start)
-				result.push({
-					term: match[1],
-					definition: match[2],
-					start,
-					line: lineColumn(stream.source, start).line,
-				});
-		}
-	}
-	return result;
 }
