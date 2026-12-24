@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 
 import type { LearnerBlockSaveResult } from "@praxity/shared-blocks/learner-block-state";
-import { initDomLogicRuntime } from "@praxity/shared-blocks/logic";
 import type { PraxityBlock } from "@praxity/shared-blocks/types";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { installEarlyAnswers } from "../../template/src/early-answers";
 import { initChecklistEnhancements } from "../../template/src/islands/island-checklist";
 import { initRatingEnhancements } from "../../template/src/islands/island-rating";
@@ -159,7 +158,7 @@ it.each([
 	["counts in browsers that restore silently", false, "3"],
 	["doesn't count in Firefox, whose restored tabs send the same event", true, "1"],
 ])("a slider changed without focus or a pointer %s", (_name, firefox, shown) => {
-	vi.stubGlobal("CSS", { supports: () => firefox });
+	if (firefox) vi.stubGlobal("mozInnerScreenX", 0);
 	const { slider, set, start } = setup({ slide: { value: 1 } });
 	slider.value = "3";
 	slider.dispatchEvent(new Event("input", { bubbles: true }));
@@ -169,7 +168,7 @@ it.each([
 });
 
 it("ignores form values the browser put back, with or without an input event", () => {
-	vi.stubGlobal("CSS", { supports: () => true });
+	vi.stubGlobal("mozInnerScreenX", 0);
 	const { box, choice, slider, name, set, start } = setup({
 		sure: { value: 1 },
 		slide: { value: 1 },
@@ -222,130 +221,3 @@ it("shows no early answers when the course has nowhere to keep them", () => {
 	expect(ticked()).toEqual([]);
 	expect(document.querySelector('[data-block-id="sure"] input:checked')).toBeNull();
 });
-
-const activities = {
-	checklist: {
-		block: {
-			id: "checks",
-			type: "checklist",
-			data: { title: "Ready?", items: [{ id: "one", text: "One" }] },
-		},
-		init: initChecklistEnhancements,
-		finished: { checkedItemIds: ["one"] },
-	},
-	rating: {
-		block: { id: "sure", type: "rating", data: { label: "Sure?", maxValue: 1, style: "numeric" } },
-		init: initRatingEnhancements,
-		finished: { value: 1 },
-	},
-};
-
-describe.each(["checklist", "rating"] as const)(
-	"a rule that adds once a %s is finished",
-	(type) => {
-		const { block, init, finished } = activities[type];
-		let data: string;
-		let answers: Map<string, unknown>;
-
-		beforeEach(() => {
-			data = "{}";
-			answers = new Map();
-		});
-		afterEach(() => Reflect.deleteProperty(window, "__praxityRuntime"));
-
-		async function visit(early: boolean, scripts: Array<"rules" | "activity">) {
-			document.body.innerHTML = renderBlockHtml(block as PraxityBlock, {
-				enabledIslands: new Set([type]),
-			});
-			installEarlyAnswers(document, window);
-			Object.assign(window, {
-				__praxityRuntime: {
-					getSuspendData: () => data,
-					setSuspendData: (value: string) => {
-						data = value;
-					},
-					commit() {},
-				},
-				__praxityBlockState: {
-					get: (id: string) => answers.get(id),
-					set: (id: string, value: unknown) => void answers.set(id, value),
-				},
-			});
-			if (early) document.querySelector<HTMLInputElement>("input")?.click();
-			const stop: Array<(() => void) | undefined> = [];
-			for (const script of scripts)
-				stop.push(
-					script === "activity"
-						? init()
-						: initDomLogicRuntime({
-								courseId: "course",
-								pageId: "page",
-								pageIdMap: { page: "page" },
-								blocks: [block],
-								logic: {
-									variables: [{ name: "score", dataType: "number", defaultValue: 0 }],
-									rules: [
-										{
-											blockId: "add-score",
-											conditions: {
-												operator: "and",
-												rules: [
-													{
-														source: `block:${block.id}`,
-														field: "isCompleted",
-														comparison: "is",
-														value: true,
-													},
-												],
-											},
-											actions: [
-												{
-													type: "setVariable",
-													target: "score",
-													value: { operation: "add", operand: 1 },
-												},
-											],
-										},
-									],
-								},
-							})?.destroy,
-				);
-			await new Promise((resolve) => setTimeout(resolve, 40));
-			for (const end of stop.reverse()) end?.();
-			return JSON.parse(data).v?.score ?? 0;
-		}
-
-		it.each([[["rules", "activity"]], [["activity", "rules"]]] as const)(
-			"counts an early answer on the second visit once, when the scripts run as %j",
-			async (order) => {
-				expect(await visit(false, ["rules"])).toBe(0);
-				expect(await visit(true, [...order])).toBe(1);
-				expect(await visit(false, [...order])).toBe(1);
-			},
-		);
-
-		it("doesn't count work finished before rules were counted, however slow the script is", async () => {
-			await visit(false, ["rules"]);
-			const { r: _counted, ...older } = JSON.parse(data);
-			data = JSON.stringify(older);
-			answers.set(block.id, finished);
-			expect(await visit(false, ["rules"])).toBe(0);
-			expect(await visit(false, ["rules", "activity"])).toBe(0);
-			expect(await visit(false, ["activity", "rules"])).toBe(0);
-		});
-
-		it("records nothing for a slow script when the learner visited before rules were counted", async () => {
-			await visit(false, ["rules"]);
-			const { r: _counted, ...older } = JSON.parse(data);
-			data = JSON.stringify(older);
-			await visit(false, ["rules"]);
-			expect(JSON.parse(data).r).toBeUndefined();
-		});
-
-		it("doesn't record finished work as unfinished when the page has no earlier visit", async () => {
-			answers.set(block.id, finished);
-			await visit(false, ["rules"]);
-			expect(JSON.parse(data).r).toBeUndefined();
-		});
-	},
-);

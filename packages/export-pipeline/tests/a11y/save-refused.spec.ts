@@ -462,7 +462,8 @@ test("answers that only the browser put back are neither shown nor saved", async
 	await page.keyboard.type("Ada");
 	await next(course, 2).click();
 	await expect(course.getByText("More text.")).toBeVisible();
-	await page.goBack();
+	await page.evaluate(() => history.back());
+	await page.frames()[1].waitForURL(`**/${slugs.early2004[0]}.html`, { waitUntil: "commit" });
 	await expect(off).toBeVisible();
 	if (browserName === "firefox") {
 		await expect(off).toBeChecked();

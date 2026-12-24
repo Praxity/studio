@@ -130,8 +130,9 @@ export class LogicEngine {
 			const countable = counts && !waiting.length;
 			const untouched =
 				!this.returning && waiting.every((id) => readLearnerBlockState(id) === undefined);
+			if (waiting.length && untouched && counted[key] === undefined) mark(0);
 			if (!evaluateConditions(logic.conditions, this.provider)) {
-				if (countable || (counts && untouched)) mark(0);
+				if (countable) mark(0);
 				continue;
 			}
 			if (retry) continue;

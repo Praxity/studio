@@ -35,7 +35,7 @@ export function installEarlyAnswers(doc: Document, view: Window & typeof globalT
 		if (control instanceof view.HTMLInputElement) watch(control);
 	};
 	const parsed = () => {
-		const unproven = view.CSS?.supports?.("-moz-appearance", "none") ? TYPED : '[type="text"]';
+		const unproven = "mozInnerScreenX" in view ? TYPED : '[type="text"]';
 		for (const input of doc.querySelectorAll<HTMLInputElement>(
 			`${ACTIVITIES} input:not(${unproven})`,
 		))
