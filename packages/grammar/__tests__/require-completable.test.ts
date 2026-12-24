@@ -107,6 +107,18 @@ it("a rule can require a group under a heading, and does nothing to one on anoth
 	expect(refusals(lesson(items("tabs", group), `# Next\n${rule()}`))).toEqual([]);
 });
 
+it("refuses each copy of a lesson with a group inside a block, but not a hidden page", () => {
+	const copy = lesson(items("tabs", group));
+	expect(refusals(copy, copy).map(({ file }) => file)).toEqual(["01.prax", "02.prax"]);
+	expect(refusals(copy.replace("# Supplies", "# Supplies {hide}"))).toEqual([]);
+});
+
+it("checks the first block on the page when two have the name a rule requires", () => {
+	const named = checklist.replace("checklist", `checklist ${name}`);
+	expect(refusals(lesson(items("tabs", group) + named))).toHaveLength(1);
+	expect(refusals(lesson(named + items("tabs", group)))).toEqual([]);
+});
+
 it("names the rule's line and the group inside another block in English and French", () => {
 	const lessons = [{ path: "01.prax", read: readLesson(lesson(items("tabs", group))) }];
 	expect(practiceAdmissionDiagnostics(lessons, "en")).toMatchObject([

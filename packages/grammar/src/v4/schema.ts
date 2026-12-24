@@ -2151,9 +2151,12 @@ export function validateCourse(
 		const targets = namedNodes.get(name);
 		const first = names.get(name);
 		if (!targets || !first || hasSourceError(first.path)) return;
-		const groupInsideBlock = targets.every(
-			(target) => pageOf.get(target) === pageOf.get(rule) && isGroupInsideBlock(target),
-		);
+		const page = pageOf.get(rule);
+		const [firstOnPage] = targets
+			.filter((target) => pageOf.get(target) === page)
+			.sort((a, b) => a.span.start - b.span.start);
+		const groupInsideBlock =
+			!!page && !isHidden(page) && !!firstOnPage && isGroupInsideBlock(firstOnPage);
 		if (!groupInsideBlock && !targets.every(canHoldNextForGood)) return;
 		report(lesson, "require-not-completable", start, {
 			name,
