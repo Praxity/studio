@@ -297,7 +297,7 @@ const messages = {
 	},
 	"practice-misconception-too-long": {
 		en: "Keep the mistaken idea label to {max} characters or fewer.",
-		fr: "Limitez le libellé de l'idée fausse à {max} caractères.",
+		fr: "Limitez le libellé de l’idée fausse à {max} caractères.",
 	},
 	"practice-option-too-long": {
 		en: "Keep the wrong option to {max} characters or fewer.",
