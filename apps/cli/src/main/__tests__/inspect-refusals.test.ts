@@ -410,6 +410,14 @@ const accessibility: Record<string, { line: number; body: string } | string> = {
 	"practice-option-too-long": refusedAsSource,
 };
 
+const lowRating = "::: rating Sure? {name=sure}\n1. Low\n2. High\n:::\n";
+const scoredChoice = (name: string, settings = "") =>
+	`::: choice Question? {name=${name} scored${settings}}\n(x) Yes\n( ) No\n:::\n`;
+const hideWhenLow = (name: string) => `::: rule\nif: @sure.value is 1\nthen: hide @${name}\n:::\n`;
+const choiceGroup = `::: group Check\n${scoredChoice("first")}${scoredChoice("second")}:::\n`;
+const hiddenGroup = lowRating + choiceGroup + hideWhenLow("first") + hideWhenLow("second");
+const hiddenQuestion = lowRating + scoredChoice("quiz") + hideWhenLow("quiz");
+
 const publication: {
 	name: string;
 	body: string;
@@ -438,6 +446,14 @@ const publication: {
 		config: '{"export":{"passingScore":0.8}}',
 		expected: [{ code: "hidden-scored-question", line: 14 }],
 		message: "This rule can hide the question at lesson.prax:10 before the learner answers it.",
+	},
+	{
+		name: "rules that can hide every scored question of a group",
+		body: hiddenGroup,
+		config: '{"export":{"passingScore":0.8}}',
+		expected: [{ code: "hidden-scored-question", line: 24 }],
+		message:
+			"This rule can leave the group at lesson.prax:10 without a scored question before the learner answers one.",
 	},
 	{
 		name: "a pass mark without a scored question",
@@ -469,6 +485,41 @@ describe("other reasons export refuses a lesson", () => {
 			).toEqual(sample.expected);
 		}
 	});
+
+	it.each([
+		["a question that always stays", hiddenQuestion, lowRating + scoredChoice("quiz"), 0.8],
+		["no pass mark for a question", hiddenQuestion, hiddenQuestion, undefined],
+		[
+			"required=false when another question is scored",
+			hiddenQuestion + scoredChoice("other"),
+			lowRating +
+				scoredChoice("quiz", " required=false") +
+				hideWhenLow("quiz") +
+				scoredChoice("other"),
+			0.8,
+		],
+		[
+			"a scored question of the group that always stays",
+			hiddenGroup,
+			lowRating + choiceGroup + hideWhenLow("first"),
+			0.8,
+		],
+		["no pass mark for a group", hiddenGroup, hiddenGroup, undefined],
+	])(
+		"the advice for a hidden scored question clears the refusal: %s",
+		async (_name, refused, fixed, passingScore) => {
+			const root = await course({ "lesson.prax": page(refused) });
+			await writeFile(join(root, "praxity.json"), '{"export":{"passingScore":0.8}}');
+			await persistFixtureIdentity(root);
+			expect((await exported(root)).output.error.diagnostics[0].code).toBe(
+				"hidden-scored-question",
+			);
+			await writeFile(join(root, "lesson.prax"), page(fixed));
+			await writeFile(join(root, "praxity.json"), JSON.stringify({ export: { passingScore } }));
+			await persistFixtureIdentity(root);
+			expect((await exported(root)).exitCode).toBe(0);
+		},
+	);
 
 	it("inspect names each missing file and the file that asks for it", async () => {
 		const video = "::: video /assets/tour.mp4 {captions=/assets/tour.vtt}\ntranscript: Tour\n:::";

@@ -999,7 +999,7 @@ export function collectRequiredAssessmentIds(
 export function findRuleHidingCountedQuestion(
 	pages: readonly PraxityPage[],
 	countedIds: readonly string[],
-): { ruleId: string; questionId: string } | undefined {
+): { ruleId: string; countedId: string; isGroup: boolean } | undefined {
 	const all = pages.flatMap((page) => flattenLogicBlocks(page.blocks));
 	for (const page of pages) {
 		const blocks = flattenLogicBlocks(page.blocks);
@@ -1017,7 +1017,7 @@ export function findRuleHidingCountedQuestion(
 				readable,
 				questions.map((question) => question.id),
 			);
-			if (ruleId) return { ruleId, questionId: questions[0].id };
+			if (ruleId) return { ruleId, countedId: id, isGroup: members !== undefined };
 		}
 	}
 	return undefined;

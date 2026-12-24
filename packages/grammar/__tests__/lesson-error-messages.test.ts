@@ -207,4 +207,35 @@ describe("lesson error messages", () => {
 			nbsp(`Limitez ${fr} à ${max} caractères.`),
 		);
 	});
+
+	it.each([
+		[
+			false,
+			"This rule can hide the question at a.prax:10 before the learner answers it.",
+			"add required=false to this one instead.",
+			"Cette règle peut masquer la question à a.prax:10 avant que l’apprenant y réponde.",
+			"ajouter required=false à celle-ci.",
+		],
+		[
+			true,
+			"This rule can leave the group at a.prax:10 without a scored question before the learner answers one.",
+			"or remove export.passingScore from praxity.json.",
+			"Cette règle peut laisser le groupe à a.prax:10 sans question notée avant que l’apprenant réponde à l’une d’elles.",
+			"ou retirez export.passingScore de praxity.json.",
+		],
+	])(
+		"says what a rule hides and how to fix it, for a group: %s",
+		(isGroup, en, enFix, fr, frFix) => {
+			const text = (locale: string) =>
+				lessonErrorMessage("hidden-scored-question", locale, {
+					targetPath: "a.prax",
+					targetLine: 10,
+					isGroup,
+				});
+			expect(text("en")?.startsWith(en)).toBe(true);
+			expect(text("en")?.endsWith(enFix)).toBe(true);
+			expect(text("fr")?.startsWith(fr)).toBe(true);
+			expect(text("fr")?.endsWith(frFix)).toBe(true);
+		},
+	);
 });

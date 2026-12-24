@@ -25,7 +25,7 @@ then: disableCompletion because "Submit a correct answer before continuing."
 :::
 ```
 
-Conditions accept is, isNot, >, <, >=, <=, contains, isEmpty, isNotEmpty and isAnyOf. Block fields use `block:name.field`. A condition reads blocks on its own page, plus self-checks on any page. A rule with `add` or `subtract` that reads a self-check must be on the self-check's own page; on a later page it doesn't count. To use another question's result on a later page, add a rule on the question's page that sets a variable, then test that variable on the later page. Variable names start with an ASCII letter and continue with letters, digits or hyphens. Names are case-sensitive. Values can be strings, numbers or booleans.
+Conditions accept is, isNot, >, <, >=, <=, contains, isEmpty, isNotEmpty and isAnyOf. Block fields use `block:name.field`. A condition reads blocks on its own page, plus self-checks on any page. A rule with `add` or `subtract` that reads a self-check must be on the self-check's own page; on a later page it doesn't count. To use another question's result on a later page, add a rule on the question's page that sets a variable, then test that variable on the later page. In a course with a pass mark, don't let such a rule hide a question the pass mark needs: a learner who never sees the question gets no pass or fail, and export doesn't report it. Variable names start with an ASCII letter and continue with letters, digits or hyphens. Names are case-sensitive. Values can be strings, numbers or booleans.
 
 | Action | Form |
 |---|---|

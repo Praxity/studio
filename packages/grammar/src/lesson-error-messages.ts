@@ -400,8 +400,14 @@ const messages = {
 		fr: "Les activités de pratique ne gardent aucun résultat que le cours peut utiliser. Retirez la règle, la condition, « required » ou « deckGate » qui dépend de cette activité ou d’un bloc qui la contient.",
 	},
 	"hidden-scored-question": {
-		en: "This rule can hide the question at {targetPath}:{targetLine} before the learner answers it. The pass mark needs that question, so learners could finish the course without a pass or fail. Change the rule, add required=false to the question, or remove export.passingScore from praxity.json.",
-		fr: "Cette règle peut masquer la question à {targetPath}:{targetLine} avant que l’apprenant y réponde. Le seuil de réussite a besoin de cette question, donc des apprenants pourraient terminer le cours sans réussite ni échec. Changez la règle, ajoutez required=false à la question, ou retirez export.passingScore de praxity.json.",
+		en: ({ targetPath, targetLine, isGroup }) =>
+			isGroup
+				? `This rule can leave the group at ${targetPath}:${targetLine} without a scored question before the learner answers one. The pass mark needs a scored answer from that group, so learners could finish the course without a pass or fail. Change the rule so that one scored question in the group always stays, or remove export.passingScore from praxity.json.`
+				: `This rule can hide the question at ${targetPath}:${targetLine} before the learner answers it. The pass mark needs that question, so learners could finish the course without a pass or fail. Change the rule so that the question always stays, or remove export.passingScore from praxity.json. If the course has another scored question, you can add required=false to this one instead.`,
+		fr: ({ targetPath, targetLine, isGroup }) =>
+			isGroup
+				? `Cette règle peut laisser le groupe à ${targetPath}:${targetLine} sans question notée avant que l’apprenant réponde à l’une d’elles. Le seuil de réussite a besoin d’une réponse notée de ce groupe, donc des apprenants pourraient terminer le cours sans réussite ni échec. Changez la règle pour qu’une question notée du groupe reste toujours, ou retirez export.passingScore de praxity.json.`
+				: `Cette règle peut masquer la question à ${targetPath}:${targetLine} avant que l’apprenant y réponde. Le seuil de réussite a besoin de cette question, donc des apprenants pourraient terminer le cours sans réussite ni échec. Changez la règle pour que la question reste toujours, ou retirez export.passingScore de praxity.json. Si le cours a une autre question notée, vous pouvez plutôt ajouter required=false à celle-ci.`,
 	},
 	"require-not-completable": {
 		en: "Learners can’t complete @{name} ({type}, {targetPath}:{targetLine}), so a rule can’t require it. Require a question, a group of questions, a self-check, a checklist, a signature or cards with a back, or a block that contains one of these.",

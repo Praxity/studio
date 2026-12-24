@@ -63,18 +63,20 @@ export function hiddenQuestionRefusal(
 	lessons: ReadonlyMap<string, ReadLessonResult>,
 	locale = "en",
 ): Error {
-	const places = [error.ruleId, error.questionId].flatMap((id) =>
+	const { ruleId, countedId, isGroup } = error.hidden;
+	const places = [ruleId, countedId].flatMap((id) =>
 		[...lessons].flatMap(([file, read]) => {
 			const span = read.spans.get(id);
 			return span ? [{ file, line: span.startLine + 1, read }] : [];
 		}),
 	);
 	if (places.length !== 2) return error;
-	const [{ file, line, read }, question] = places;
+	const [{ file, line, read }, counted] = places;
 	const code = "hidden-scored-question";
 	const message = lessonErrorMessage(code, locale, {
-		targetPath: question.file,
-		targetLine: question.line,
+		targetPath: counted.file,
+		targetLine: counted.line,
+		isGroup,
 	});
 	return new LessonDiagnosticsError(
 		"project_invalid",
