@@ -3919,10 +3919,16 @@ html.praxity-assessment-group-ready [data-group-oneof-unselected] {
 
 .praxity-assessment-actions {
 	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
 	justify-content: flex-start;
 	gap: var(--space-3);
+}
+
+.praxity-assessment-actions:has(> [aria-live]) {
+	flex-wrap: wrap;
+}
+
+.praxity-assessment-actions > [aria-live] {
+	align-self: center;
 }
 
 .praxity-assessment-actions:empty {

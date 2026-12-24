@@ -376,6 +376,9 @@ describe("Assessment sequence progress", () => {
 			expect(container.querySelector('[aria-live="polite"]')).not.toHaveTextContent(
 				/score|correct/i,
 			);
+			expect(
+				container.querySelector(".praxity-assessment-actions [aria-live]"),
+			).toBeEmptyDOMElement();
 		},
 	);
 

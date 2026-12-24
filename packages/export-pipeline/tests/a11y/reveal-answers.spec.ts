@@ -275,6 +275,7 @@ test("ordering keeps keyboard focus on the moved item in published output", asyn
 	const order = page.locator(".praxity-block-assessment[data-assessment-display]").filter({
 		has: page.locator("p.praxity-assessment-stem", { hasText: "Order the steps" }),
 	});
+	const announcement = order.locator('[role="group"] > [aria-live="polite"]');
 	const rows = order.locator(".praxity-order-item");
 	const moveDown = rows.nth(0).getByRole("button", { name: /^Move .* down$/ });
 	const label = (await moveDown.getAttribute("aria-label"))?.replace(/^Move | down$/g, "");
@@ -285,10 +286,8 @@ test("ordering keeps keyboard focus on the moved item in published output", asyn
 	await expect(rows.nth(0)).not.toContainText(label);
 	await expect(order.getByRole("button", { name: `Move ${label} down` })).toHaveCount(0);
 	await expect(order.getByRole("button", { name: `Move ${label} up` })).toBeFocused();
-	await expect(order.locator('[aria-live="polite"]')).toHaveText(
-		`${label} moved to position 2 of 2`,
-	);
-	await expect(order.locator('[aria-live="polite"]')).not.toContainText(/score|correct/i);
+	await expect(announcement).toHaveText(`${label} moved to position 2 of 2`);
+	await expect(announcement).not.toContainText(/score|correct/i);
 	await page.keyboard.press(
 		browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab",
 	);
