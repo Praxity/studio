@@ -29,6 +29,8 @@ const samples: Record<string, string> = {
 	dialogue: "::: dialogue\ncaption: ~caption\n- alex: ~turn\n:::",
 	table:
 		"::: table\ntitle: ~title\ncaption: ~caption\n| ~heading | B |\n| --- | --- |\n| ~cell | 1 |\n:::",
+	"table block without a title":
+		"::: table {gridlines=rows}\n| ~heading | B |\n| --- | --- |\n| ~cell | 1 |\n:::",
 	stats: "::: stats\ncaption: ~caption\n| 3 | ~stat |\n:::",
 	accordion: "::: accordion ~group\n:: ~item\n~inner\n:::",
 	tabs: "::: tabs ~group\n:: ~item\n~inner\n:::",

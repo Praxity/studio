@@ -387,13 +387,18 @@ const prose: readonly TreeKind[] = [
 	"recovery",
 ];
 const proseBlocks: readonly string[] = ["text", "float"];
-export function allowsChild(
-	definition: BlockDefinition,
-	child: Pick<TreeNode, "kind" | "type">,
-): boolean {
+type ChildShape = Pick<TreeNode, "kind" | "type"> &
+	Partial<Pick<TreeNode, "children" | "settings">>;
+const onlyHoldsTable = ({ type, children, settings }: ChildShape) =>
+	type === "table" &&
+	children?.every(({ kind }) => kind === "table") &&
+	!settings?.some(({ name }) => name === "chart");
+export function allowsChild(definition: BlockDefinition, child: ChildShape): boolean {
 	return (
 		definition.allowedChildren.includes(child.kind) &&
-		(child.kind !== "block" || (definition.allowedBlocks?.includes(child.type ?? "") ?? true))
+		(child.kind !== "block" ||
+			(definition.allowedBlocks?.includes(child.type ?? "") ?? true) ||
+			(definition.allowedChildren.includes("table") && onlyHoldsTable(child) === true))
 	);
 }
 function refusedChildren(definition: BlockDefinition, owner: TreeNode): TreeNode[] {

@@ -177,7 +177,8 @@ and inverse as the move or deletion. Move evidence keeps the moved subtree; a
 separate `modify` evidence record retires the removed wrappers.
 
 `wrapIn` accepts only targets declared in the schema's `WRAP_IN` matrix and
-checks the target's child constraints. Item wrappers place each selected block
+checks the target's child constraints. A table with no title, caption, other
+named part or `chart` can also go in a note. Item wrappers place each selected block
 in its own item with a numbered title. A group needs at least one assessment.
 Members and their descendants keep their IDs; wrappers and items get new IDs.
 `unwrap: true` removes the wrapper and its item delimiters, retaining child order,

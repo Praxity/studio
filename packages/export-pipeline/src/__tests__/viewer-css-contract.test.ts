@@ -756,9 +756,7 @@ describe("viewer stylesheet ownership", () => {
 	});
 
 	it("keeps an image inside a note, text, quote or question within its column", () => {
-		expect(blocksCss).toMatch(
-			/:is\(\.praxity-note-body, \.praxity-text, \.praxity-quote, \.praxity-assessment-description\) img\s*\{\s*max-width: 100%;\s*height: auto;/,
-		);
+		expect(blocksCss).toMatch(/\nimg:not\(\[class\], \[style\]\)\s*\{\s*max-width: 100%;/);
 	});
 
 	it("scales learner badges and assessment results and styles required groups", () => {

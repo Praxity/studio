@@ -330,10 +330,17 @@ describe("O4 wrapping, merging and replacement", () => {
 		);
 	});
 	it("wraps a plain table in a note but refuses what a note would lose", () => {
-		const table = "| A | B |\n| - | - |\n| 1 | 2 |\n";
-		const f = fixture(`# Page\n${table}`);
-		const result = applied(f.run("wrapIn", [f.target("table")], { type: "note" }));
-		expect(verify(f, result)).toBe(`# Page\n::: note\n${table}:::\n`);
+		const rows = "| A | B |\n| - | - |\n| 1 | 2 |\n";
+		for (const table of [rows, `::: table\n${rows}:::\n`]) {
+			const f = fixture(`# Page\n${table}`);
+			const result = applied(f.run("wrapIn", [f.target("table")], { type: "note" }));
+			expect(verify(f, result)).toBe(`# Page\n::: note\n${table}:::\n`);
+		}
+		const titled = fixture(`# Page\n::: table\ntitle: Sites\n${rows}:::\n`);
+		expect(titled.run("wrapIn", [titled.target("table")], { type: "note" })).toMatchObject({
+			ok: false,
+			reason: { diagnostic: "disallowed-child", args: { type: "note", child: "table" } },
+		});
 		const d = fixture("# Page\n::: float\n![A](a.png)\n::: checklist\n- [ ] Task\n:::\n:::\n");
 		expect(d.run("wrapIn", [d.target("float")], { type: "note" })).toMatchObject({
 			ok: false,

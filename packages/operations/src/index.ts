@@ -978,7 +978,9 @@ function apply(
 						args: { type, child, childKind },
 					});
 				if (
-					!(childKind === "table" ? wraps : WRAP_IN[schemaType(target.entry)]?.includes(type)) ||
+					!(schemaType(target.entry) === "table"
+						? wraps
+						: WRAP_IN[schemaType(target.entry)]?.includes(type)) ||
 					target.entry.parent !== parent ||
 					!wrapper?.allowedChildren.includes(childKind) ||
 					(i > 0 &&

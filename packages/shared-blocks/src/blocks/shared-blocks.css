@@ -1734,7 +1734,7 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 .praxity-card-media[data-media="inset"] {
 	padding: var(--space-4);
 }
-.praxity-card-media[data-media="flush"] :is(figure, img) {
+.praxity-card-media[data-media="flush"] figure {
 	border-radius: 0;
 }
 .praxity-flashcard-face:has(> .praxity-card-media) {
@@ -2816,13 +2816,8 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 	margin-block-start: var(--space-3);
 }
 
-.praxity-block-image img {
-	border-radius: 0;
-}
-
-:is(.praxity-note-body, .praxity-text, .praxity-quote, .praxity-assessment-description) img {
+img:not([class], [style]) {
 	max-width: 100%;
-	height: auto;
 }
 
 .praxity-hero-cover {
