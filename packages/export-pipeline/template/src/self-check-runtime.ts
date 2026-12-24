@@ -1,3 +1,5 @@
+import { loadNoticeStrings } from "@praxity/shared-blocks/i18n/load-notice-strings";
+import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
 import { getSelfCheckActivationStrings } from "@praxity/shared-blocks/i18n/self-check-host-strings";
 import { reportLearnerBlockResponse } from "@praxity/shared-blocks/learner-block-response";
 import {
@@ -330,6 +332,7 @@ function createDocumentAttachment(doc: Document, owner: SelfCheckDocument): Self
 	const edits = new Set<string>();
 	const mounts = new Set<(runtime?: SelfCheckRuntime) => void>();
 	let islandsAttached = doc.documentElement.dataset.praxityIslandsReady === "true";
+	let rulesFailed = false;
 	let finalized: SelfCheckTicket | undefined;
 	const effects = new Set<Parameters<SelfCheckConsumers["subscribe"]>[0]>();
 	const tracking = new Set<Parameters<SelfCheckConsumers["subscribe"]>[0]>();
@@ -361,7 +364,11 @@ function createDocumentAttachment(doc: Document, owner: SelfCheckDocument): Self
 	let failedId: string | undefined;
 	let announcedFailure: string | undefined;
 	const recover = (type: "retry" | "start-over") => {
-		if (!failedId || !owner.active()) return;
+		if (!owner.active()) return;
+		if (!failedId) {
+			if (rulesFailed) view.location.reload();
+			return;
+		}
 		if (type === "retry" && current.session.startup() === "unavailable")
 			view.__praxitySelfCheckCore.retry(doc);
 		else void current.session.dispatch({ type, blockId: failedId });
@@ -382,7 +389,9 @@ function createDocumentAttachment(doc: Document, owner: SelfCheckDocument): Self
 					? ui.selfCheckInvalidState
 					: failure
 						? `${ui.selfCheckUnavailable} ${ui.selfCheckContact}`
-						: ui.selfCheckRestoring;
+						: rulesFailed
+							? loadNoticeStrings[resolveLocale(doc.documentElement.lang)]
+							: ui.selfCheckRestoring;
 		presentation.sync(blocked || logicBlocked, [...(blocked ? [reason] : []), ...logicReasons]);
 		if (failure && !doc.querySelector(`[data-self-check-id="${failure.blockId}"]`)) {
 			const key = `${epoch()}:${failure.blockId}:${failure.generation}:${failure.code}`;
@@ -393,15 +402,17 @@ function createDocumentAttachment(doc: Document, owner: SelfCheckDocument): Self
 				if (region) region.textContent = reason;
 			}
 		}
-		recovery.hidden = !(blocked && failure) && !recovery.contains(doc.activeElement);
-		if (blocked && failure) {
+		const recoverable = blocked && (failure || rulesFailed);
+		recovery.hidden = !recoverable && !recovery.contains(doc.activeElement);
+		if (recoverable) {
 			const reference = config.selfChecks?.references.find(
 				(reference: { blockId: string }) => reference.blockId === failedId,
 			);
 			returnLink.hidden =
 				!!doc.querySelector(`[data-self-check-id="${failedId}"]`) || !reference?.ownerHref;
 			if (reference?.ownerHref) returnLink.href = reference.ownerHref;
-			retry.hidden = failure.code !== "comparison-unavailable";
+			retry.hidden = !!failure && failure.code !== "comparison-unavailable";
+			reset.hidden = !failure;
 			presentation.description.append(recovery);
 		}
 	};
@@ -594,8 +605,9 @@ function createDocumentAttachment(doc: Document, owner: SelfCheckDocument): Self
 					set.delete(effect);
 				};
 			},
-			finalize() {
-				islandsAttached = true;
+			finalize(failed = false) {
+				rulesFailed = failed;
+				islandsAttached = !failed;
 				current.refresh();
 			},
 			presentLogicGate(blocked: boolean, reasons: string[]) {

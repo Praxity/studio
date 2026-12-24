@@ -2759,10 +2759,10 @@ export function PreviewAssessmentBlock({
 	const saveNotice =
 		typeof window !== "undefined" &&
 		saveResult?.status === "not-saved" &&
-		(window.__praxityBlockState?.stageSubmission || saveResult.code === "commit-refused") &&
 		(sessionEnded ||
 			saveResult.code === "unreadable-state" ||
-			(!isPrivateChoice &&
+			(window.__praxityBlockState?.stageSubmission &&
+				!isPrivateChoice &&
 				(assessmentType === "choice" || saveResult.code === "runtime-write-failed")))
 			? sessionEnded
 				? s.assessmentSessionEndedNotice
@@ -2872,6 +2872,7 @@ export function PreviewAssessmentBlock({
 				{assessmentDisplay !== "scenario" && descriptionMarkup}
 				{(saveNotice || !isPrivateChoice) && (
 					<Text
+						id={`${blockId}-save-notice`}
 						size="sm"
 						role="status"
 						c="dimmed"
@@ -3046,7 +3047,13 @@ export function PreviewAssessmentBlock({
 											: undefined
 									}
 									disabled={sessionEnded || isSubmitDisabled}
-									aria-describedby={isSubmitDisabled ? `${blockId}-submit-hint` : undefined}
+									aria-describedby={
+										isSubmitDisabled
+											? `${blockId}-submit-hint`
+											: saveNotice
+												? `${blockId}-save-notice`
+												: undefined
+									}
 								>
 									{buttonLabel}
 								</Button>

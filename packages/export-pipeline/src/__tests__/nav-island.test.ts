@@ -290,6 +290,85 @@ describe("native navigation island", () => {
 		},
 	);
 
+	it.each([
+		["moves focus to the page's message each time", true],
+		["leaves focus alone on a page without the message", false],
+	])("a press on a Next that waits for a self-check %s", async (_name, waits) => {
+		const mouse = ["click", "mousedown", "mouseup"];
+		const main = document.querySelector("main") as HTMLElement;
+		const containers = [window, document, document.documentElement, document.body, main].map(
+			(target) => vi.spyOn(target, "addEventListener"),
+		);
+		const scroll = vi.fn();
+		Element.prototype.scrollIntoView = scroll;
+		document.documentElement.setAttribute("data-self-check-dependencies", "check");
+		main.insertAdjacentHTML(
+			"beforeend",
+			`${waits ? "<p data-load-notice>Part of this page didn't load.</p>" : "<p>Text</p>"}<a class="praxity-page-nav-skip" href="#praxity-page-nav"></a>`,
+		);
+		document.body.insertAdjacentHTML(
+			"beforeend",
+			'<nav id="praxity-page-nav"><a data-page-slug="three" data-page-number="3" href="three.html"><span>Next</span></a></nav>',
+		);
+		const message = document.querySelector("[data-load-notice]");
+		const focused = vi.fn();
+		message?.addEventListener("focus", focused);
+		try {
+			await import("../../template/src/islands/island-nav");
+			expect(focused).not.toHaveBeenCalled();
+			for (const presses of [1, 2]) {
+				document.querySelector<HTMLElement>("#praxity-page-nav span")?.click();
+				expect(focused).toHaveBeenCalledTimes(waits ? presses : 0);
+				expect(document.activeElement).toBe(message ?? document.body);
+				expect(scroll).toHaveBeenCalledTimes(waits ? presses : 0);
+			}
+			for (const container of containers)
+				expect(container.mock.calls.filter(([type]) => mouse.includes(type))).toEqual([]);
+		} finally {
+			document.documentElement.removeAttribute("data-self-check-dependencies");
+		}
+	});
+
+	it("moves focus to the page's message after the outline has closed over it", async () => {
+		const frames: FrameRequestCallback[] = [];
+		Object.defineProperty(window, "requestAnimationFrame", {
+			configurable: true,
+			value: (callback: FrameRequestCallback) => frames.push(callback),
+		});
+		const flush = () => {
+			for (const frame of frames.splice(0)) frame(0);
+		};
+		Element.prototype.scrollIntoView = vi.fn();
+		Object.defineProperty(window, "matchMedia", { configurable: true, value: viewportWidth(400) });
+		document.documentElement.setAttribute("data-self-check-dependencies", "check");
+		const main = document.querySelector("main") as HTMLElement;
+		main.insertAdjacentHTML(
+			"beforeend",
+			'<p data-load-notice>Part of this page</p><a class="praxity-page-nav-skip" href="#praxity-page-nav"></a>',
+		);
+		document
+			.getElementById("course-nav-sidebar")
+			?.insertAdjacentHTML(
+				"beforeend",
+				'<a data-page-slug="three" data-page-number="3" href="three.html">Three</a>',
+			);
+		const message = main.querySelector("[data-load-notice]");
+		const inertAtFocus: boolean[] = [];
+		message?.addEventListener("focus", () => inertAtFocus.push(main.hasAttribute("inert")));
+		try {
+			await import("../../template/src/islands/island-nav");
+			document.querySelector<HTMLElement>("[data-nav-menu-toggle]")?.click();
+			flush();
+			expect(main.hasAttribute("inert")).toBe(true);
+			document.querySelector<HTMLElement>('[data-page-number="3"]')?.click();
+			flush();
+			expect(inertAtFocus).toEqual([false]);
+			expect(document.activeElement).toBe(message);
+		} finally {
+			document.documentElement.removeAttribute("data-self-check-dependencies");
+		}
+	});
+
 	it("focuses the content heading on ordinary arrival without a live message", async () => {
 		sessionStorage.setItem("praxity:focus-page-content", "true");
 		await import("../../template/src/islands/island-nav");

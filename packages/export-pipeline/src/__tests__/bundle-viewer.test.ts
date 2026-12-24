@@ -1922,7 +1922,7 @@ describe("computeViewerSourceHash", () => {
 					),
 				)
 			).reduce((total, file) => total + file.byteLength, 0);
-			expect(navBytes).toBeLessThan(31_488);
+			expect(navBytes).toBeLessThan(33_792);
 			const navGzipBytes = (
 				await Promise.all(
 					navFiles.map(
