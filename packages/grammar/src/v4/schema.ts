@@ -2221,12 +2221,25 @@ export function validateCourse(
 			(lesson) =>
 				lesson.path === path && lesson.tree.diagnostics.some((d) => d.severity === "error"),
 		);
-	const checkRequire = (name: string, lesson: CourseLesson, start: number) => {
+	const isGroupInsideBlock = (target: TreeNode) =>
+		target.type === "group" &&
+		[...nodes.values()].some((all) =>
+			all.some((owner) => ["item", "back"].includes(owner.kind) && owner.children.includes(target)),
+		);
+	const checkRequire = (name: string, rule: TreeNode, lesson: CourseLesson, start: number) => {
 		const targets = namedNodes.get(name);
 		const first = names.get(name);
-		if (!first || hasSourceError(first.path) || !targets?.every(canHoldNextForGood)) return;
+		if (!targets || !first || hasSourceError(first.path)) return;
+		const page = pageOf.get(rule);
+		const [firstOnPage] = targets
+			.filter((target) => pageOf.get(target) === page)
+			.sort((a, b) => a.span.start - b.span.start);
+		const groupInsideBlock =
+			!!page && !isHidden(page) && !!firstOnPage && isGroupInsideBlock(firstOnPage);
+		if (!groupInsideBlock && !targets.every(canHoldNextForGood)) return;
 		report(lesson, "require-not-completable", start, {
 			name,
+			groupInsideBlock,
 			type: targets[0].type ?? targets[0].kind,
 			targetPath: first.path,
 			targetLine: first.line,
@@ -2335,7 +2348,8 @@ export function validateCourse(
 						for (const target of action?.targets ?? []) {
 							if (action?.type === "require" && practiceContainerNames.has(target))
 								report(lesson, "practice-no-tracking", part.span.start);
-							else if (action?.type === "require") checkRequire(target, lesson, part.span.start);
+							else if (action?.type === "require")
+								checkRequire(target, node, lesson, part.span.start);
 							if (action?.type === "jumpToPage") checkJump(target, node, part.span.start);
 							else
 								checkName(

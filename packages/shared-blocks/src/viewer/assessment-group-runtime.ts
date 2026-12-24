@@ -479,11 +479,17 @@ function showResults(
 			.replace("{completed}", String(completedCount))
 			.replace("{total}", String(members.length));
 	}
-	const submitted = members.filter((member) => requiredIds.has(member.id)).every(isSubmitted);
+	const needed = members.filter((member) => requiredIds.has(member.id));
+	const submitted = needed.every(isSubmitted);
+	const completed =
+		submitted &&
+		needed.every(
+			(member) => getCommittedResult(member.el).getAttribute("data-completed") === "true",
+		);
+	root
+		.querySelector(`[data-block-id="${CSS.escape(group.id)}"]`)
+		?.setAttribute("data-completed", String(completed));
 	if (!submitted) return false;
-	const completed = members
-		.filter((member) => requiredIds.has(member.id))
-		.every((member) => getCommittedResult(member.el).getAttribute("data-completed") === "true");
 	const container = root.querySelector<HTMLElement>(
 		`[data-assessment-group-submit="${CSS.escape(group.id)}"]`,
 	);
