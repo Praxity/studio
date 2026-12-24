@@ -5,11 +5,10 @@ import {
 	selfCheckEventTicket,
 } from "@praxity/shared-blocks/self-check-consumers";
 import { createAnswerLock } from "./answer-lock";
+import type {} from "./early-answers";
 import type { SelfCheckRuntime } from "./self-check-runtime";
 
 declare const __PRAXITY_SELF_CHECK_BUILD__: string;
-
-type PendingRating = { value: string; current: () => boolean };
 
 export interface SelfCheckLifetime {
 	readonly reason: "initial" | "provider" | "reset" | "return";
@@ -46,11 +45,8 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 	let attachment: SelfCheckAttachment | undefined;
 	let admitted = false;
 	let revocationDone = true;
-	let pendingActivation:
-		| { reason: SelfCheckLifetime["reason"]; ratings: Array<[HTMLElement, PendingRating]> }
-		| undefined;
+	let pendingActivation: SelfCheckLifetime["reason"] | undefined;
 	const listeners = new Set<(lifetime?: SelfCheckLifetime) => void>();
-	const pendingRatings = new Map<HTMLElement, PendingRating>();
 	const clickControls = new Set<Element>();
 	const clickSelector = "input, textarea, button, select, a[href]";
 	let lifetime: SelfCheckLifetime | undefined;
@@ -70,23 +66,20 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 		revocationDone = false;
 		++epoch;
 		if (!disposed) answers.lock();
-		pendingRatings.clear();
+		if (reason !== "provider" || providerInstalled) view.__praxityEarlyAnswers?.answers.clear();
 		const drained = () => {
 			revocationDone = true;
 			complete?.();
-			if (pendingActivation) activate(pendingActivation.reason, pendingActivation.ratings);
+			if (pendingActivation) activate(pendingActivation);
 		};
 		if (attachment) attachment.revoke(reason, drained);
 		else drained();
 		notify();
 	};
-	const activate = (
-		reason: SelfCheckLifetime["reason"],
-		ratings: Array<[HTMLElement, PendingRating]> = [],
-	) => {
+	const activate = (reason: SelfCheckLifetime["reason"]) => {
 		if (disposed || suspended) return;
 		if (!revocationDone) {
-			pendingActivation = { reason, ratings };
+			pendingActivation = reason;
 			return;
 		}
 		pendingActivation = undefined;
@@ -101,8 +94,6 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 				view.__praxityBlockState === activation.provider,
 		};
 		lifetime = activation;
-		for (const [root, gesture] of ratings)
-			pendingRatings.set(root, { value: gesture.value, current: activation.current });
 		admitted = !waitForHost;
 		if (admitted) attachment?.activate();
 		notify();
@@ -113,10 +104,6 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 		writeThrough = false,
 	) => {
 		if (disposed || (!force && replacement === provider)) return;
-		const initialRatings =
-			!force && !providerInstalled && provider === undefined && replacement
-				? Array.from(pendingRatings).filter(([, gesture]) => gesture.current())
-				: [];
 		const transition = epoch + 1;
 		revoke(force ? "reset" : "provider");
 		if (epoch !== transition || disposed) return;
@@ -124,7 +111,7 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 		if (epoch !== transition || disposed) return;
 		provider = writeThrough && descriptor?.get ? descriptor.get.call(view) : replacement;
 		providerInstalled ||= provider !== undefined;
-		activate(force ? "reset" : "provider", initialRatings);
+		activate(force ? "reset" : "provider");
 	};
 	const installProvider = () =>
 		Object.defineProperty(view, "__praxityBlockState", {
@@ -164,16 +151,6 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 		}
 		if (event.type === "focusin" && answer instanceof view.Element) answers.enter(answer);
 		owner.sync();
-		if (
-			(event.type === "input" || event.type === "click") &&
-			answer instanceof view.HTMLInputElement &&
-			((answer.type === "radio" && answer.checked) ||
-				(answer.type === "range" && event.type === "input"))
-		) {
-			const rating = answer.closest<HTMLElement>('[data-island="rating"]');
-			if (rating && rating.dataset.ratingEnhanced !== "true")
-				pendingRatings.set(rating, { value: answer.value, current: owner.loadTicket() });
-		}
 	};
 	const bindClick = (control: Element) => {
 		if (!control.matches(clickSelector) || clickControls.has(control)) return;
@@ -212,11 +189,6 @@ function createSelfCheckDocument(doc: Document, build: string, waitForHost: bool
 		loadTicket() {
 			const captured = lifetime;
 			return () => captured?.current() === true;
-		},
-		takePendingRating(root: HTMLElement) {
-			const gesture = pendingRatings.get(root);
-			pendingRatings.delete(root);
-			return gesture?.current() ? gesture : undefined;
 		},
 		captureEvent: captureSelfCheckEvent,
 		eventTicket: selfCheckEventTicket,
