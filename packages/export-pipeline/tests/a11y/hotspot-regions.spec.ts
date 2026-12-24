@@ -170,6 +170,33 @@ test("hotspot retry returns focus to the first answer at 160 px", async ({ page 
 	await expect(rect).toBeInViewport();
 });
 
+for (const width of [160, 1280]) {
+	test(`clearing the only answer shows why Submit is unavailable at ${width} px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 700 });
+		const { rect } = await openHotspot(page);
+		await rect.focus();
+		await page.keyboard.press("Enter");
+		const submit = page.locator("[data-assessment-submit]");
+		await expect(submit).toBeEnabled();
+		await page.keyboard.press("Enter");
+		const hint = page.getByText("Enter a response before submitting", { exact: true });
+		await hint.scrollIntoViewIfNeeded();
+		await expect(hint).toBeInViewport({ ratio: 1 });
+		await expect(submit).toBeDisabled();
+		await expect(submit).toHaveAccessibleDescription("Enter a response before submitting");
+		await expect(rect).toBeFocused();
+		expect(
+			await submit.evaluate((button) => button.scrollWidth <= button.clientWidth),
+			"Submit keeps its whole label",
+		).toBe(true);
+		const [button, text] = await Promise.all([submit.boundingBox(), hint.boundingBox()]);
+		if (!button || !text) throw new Error("Missing Submit or its hint");
+		expect(text.x >= button.x + button.width || text.y >= button.y + button.height).toBe(true);
+	});
+}
+
 test("rect and polygon regions keep keyboard order and visible focus at 320 px", async ({
 	page,
 	browserName,
