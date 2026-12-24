@@ -169,7 +169,6 @@ test("a keyboard learner is led to a required activity on the back of another sl
 	};
 	await expect(turn).toHaveAttribute("aria-expanded", "false");
 	await expect(page.locator('[data-island="nav"]').first()).toHaveAttribute("data-hydrated", "");
-	await expect(page.locator('[data-island="checklist"]')).toHaveAttribute("data-hydrated", "");
 	await goNext();
 	await expect(turn).toBeFocused();
 	await expect(turn).toBeInViewport();
@@ -178,6 +177,7 @@ test("a keyboard learner is led to a required activity on the back of another sl
 	await expect(message).toBeInViewport({ ratio: 1 });
 	await page.keyboard.press("Enter");
 	await expect(turn).toHaveAttribute("aria-expanded", "true");
+	await expect(page.locator('[data-island="checklist"]')).toHaveAttribute("data-hydrated", "");
 	await goNext();
 	await expect(task).toBeFocused();
 	await expect(message).toBeInViewport({ ratio: 1 });
