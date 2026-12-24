@@ -136,7 +136,7 @@ it.each(["\n", "\r\n", "mixed"])(
 		}
 	},
 );
-it.each(["javascript:alert(1)", "vbscript:x", "blob:x", "data:text/html,x"])(
+it.each(["javascript:alert(1)", "vbscript:x", "blob:x", "data:text/html,x", "/page"])(
 	"E8 URL owner rejection returns its refusal code: %s",
 	(target) => {
 		const f = fixture("# A\n[Label](https://example.org)\n");

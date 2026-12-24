@@ -451,6 +451,14 @@ const messages = {
 		en: "This link address isn’t allowed. Use a project file path, or an https:, http:, mailto: or tel: address.",
 		fr: "Cette adresse de lien n’est pas autorisée. Utilisez le chemin d’un fichier du projet, ou une adresse https:, http:, mailto: ou tel:.",
 	},
+	"root-relative-address": {
+		en: "This address starts with a slash, so it won’t work in the exported course. Write the full https:// address. For a file in the course’s assets folder, start the address with /assets/.",
+		fr: "Cette adresse commence par une barre oblique et ne fonctionnera pas dans le cours exporté. Écrivez l’adresse https:// complète. Pour un fichier du dossier assets du cours, commencez l’adresse par /assets/.",
+	},
+	"link-address-space": {
+		en: "This link’s address has a space or a line break in it. Remove any space or title before or after the address, and write a space inside it as %20, for example /assets/my%20guide.pdf.",
+		fr: "L’adresse de ce lien contient un espace ou un saut de ligne. Retirez tout espace ou titre avant ou après l’adresse, et écrivez %20 pour un espace à l’intérieur, par exemple /assets/mon%20guide.pdf.",
+	},
 	"disallowed-child": {
 		en: ({ type, child, rule }) => {
 			if (rule === "image-first") return 'Start this "float" block with its image.';
