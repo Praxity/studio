@@ -5,6 +5,13 @@ import { followPageLearner } from "./page-learner";
 import { sendRuntimeEvents } from "./runtime-answers";
 import { followLessons, type RuntimeLessonPages } from "./runtime-lessons";
 
+function returnToSlide(event: Event): void {
+	const { pageId } = (event as CustomEvent<{ pageId: string }>).detail;
+	const link = document.querySelector<HTMLAnchorElement>('.deck-glossary-link[href^="/start?to="]');
+	const [page] = link?.getAttribute("href")?.split("%23") ?? [];
+	if (page) link?.setAttribute("href", `${page}%23${encodeURIComponent(pageId)}`);
+}
+
 export function initializeRuntimeHost(): boolean {
 	const served = document.querySelector<HTMLMetaElement>('meta[name="praxity-learner"]');
 	const learner = served?.content;
@@ -23,6 +30,7 @@ export function initializeRuntimeHost(): boolean {
 		if (isNonemptyString(pageId) && Array.isArray(deployment?.lessons))
 			followLessons(window, learner, pageId, deployment.lessons as RuntimeLessonPages[], report);
 	}
+	window.addEventListener("praxity:active-page-change", returnToSlide);
 	return true;
 }
 

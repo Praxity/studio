@@ -187,10 +187,16 @@ it.each([
 	["no menu", { navToggles: { navOutline: false, navHamburgerMenu: false } }, "main-content"],
 	["slides", { navigationStyle: "slides" }, "course-nav-sidebar"],
 	["guided slides", { navigationStyle: "slides", moduleDeck: {} }, "deck-outline"],
+	[
+		"guided slides without an outline",
+		{ navigationStyle: "slides", moduleDeck: {}, deckDesign: { outline: false } },
+		"deck-outline",
+	],
 ] as const)(
 	"links every page to the learner's own page in a course with %s",
 	async (_, design, place) => {
-		const lesson = "# Practice\nRead this.\n---\n# More\nAnd this.\n";
+		const lesson =
+			"# Practice\n\n::: self-check Expliquez. {required private=false}\nmodel: Oui.\n\n:: Exemple\nmissed: Ajoutez-en un.\n:::\n\n---\n\n# More\n\nAnd this.\n";
 		const compiled = await compileCourse({
 			...course({ fr: lesson }),
 			...design,
@@ -211,7 +217,7 @@ it.each([
 					],
 				]);
 			for (const text of (await deployed("html")).values())
-				expect(text).not.toContain("learner-page");
+				expect(text).not.toContain("/start?to=");
 		} finally {
 			await compiled.dispose();
 		}

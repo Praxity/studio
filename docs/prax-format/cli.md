@@ -236,8 +236,8 @@ Every page also links to `/start?to=<the page's address>` as "Your answers and s
 ("Vos réponses et déconnexion" on a French page). The link is at the end of the course
 menu, or at the end of the page when the course's settings leave out the menu. The host
 must serve that address. It is where learners find what the course records, their own
-answers and sign-out, so the pages themselves don't repeat it. Other formats don't have
-the link.
+answers and sign-out. On guided slides, the address includes the learner's slide, for
+example `/start?to=%2Flesson.html%23slide-2`. Other formats don't have the link.
 
 Each checked choice question or highlight, and each written answer the learner compares, is one `POST /api/course-events` with the learner's name
 in a `Praxity-Learner` header and a JSON body:

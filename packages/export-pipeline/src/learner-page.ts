@@ -13,7 +13,7 @@ const PLACES: readonly (readonly [RegExp, (link: string) => string])[] = [
 ];
 
 export function linkLearnerPage(html: string, filePath: string): string {
-	const label = LABELS[resolveLocale(/<html lang="([^"]*)"/.exec(html)?.[1] ?? "en")];
+	const label = LABELS[resolveLocale(/<html\b[^>]*\slang="([^"]*)"/.exec(html)?.[1] ?? "en")];
 	const link = `<a class="deck-glossary-link" href="/start?to=${encodeURIComponent(`/${filePath}`)}">${label}</a>`;
 	for (const [end, wrap] of PLACES)
 		if (end.test(html)) return html.replace(end, (closing) => wrap(link) + closing);
