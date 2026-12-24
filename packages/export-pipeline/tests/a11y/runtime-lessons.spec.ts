@@ -17,17 +17,32 @@ const lessons = [
 	{ id: "arrive", title: "Arrive", source: "# Doors\n\nOpen at nine.\n\n# Coats\n\nHang yours.\n" },
 	{ id: "leave", title: "Leave", source: "# Lights\n\nTurn them off.\n" },
 ];
-const slugs = {} as Record<"pages" | "slides", string[]>;
+const skipping = [
+	{
+		id: "arrive",
+		title: "Arrive",
+		source:
+			"---\nvariables:\n  visits: 1\n---\n# Coats\n\nHang yours.\n\n::: rule\nif: visits is 1\nthen: jump @keys\n:::\n",
+	},
+	{ id: "tour", title: "Tour", source: "# Rooms\n\nLook around.\n" },
+	{
+		id: "leave",
+		title: "Leave",
+		source: "# Lights\n\n::: note Keys {name=keys}\nHand them in.\n:::\n",
+	},
+];
+type Layout = "pages" | "slides" | "skipping";
+const slugs = {} as Record<Layout, string[]>;
 let directory: string, url: string, server: ReturnType<typeof createServer>;
 
 test.beforeAll(async () => {
 	directory = await mkdtemp(join(tmpdir(), "runtime-lessons-"));
-	for (const layout of ["pages", "slides"] as const) {
+	for (const layout of ["pages", "slides", "skipping"] as const) {
 		const artifact = await compileCourse({
 			id: `runtime-lessons-${layout}`,
 			title: "Opening hours",
 			sourceLocale: "en",
-			content: lessons.flatMap(({ id, title, source }) =>
+			content: (layout === "skipping" ? skipping : lessons).flatMap(({ id, title, source }) =>
 				readLesson(source).pages.map((page) => ({
 					...page,
 					lessonId: id,
@@ -73,7 +88,7 @@ test.afterAll(async () => {
 	await rm(directory, { recursive: true, force: true });
 });
 
-async function open(page: Page, layout: "pages" | "slides"): Promise<string[]> {
+async function open(page: Page, layout: Layout): Promise<string[]> {
 	const sent: string[] = [];
 	await page.route("**/api/course-events", async (route) => {
 		const { kind, lessonId } = route.request().postDataJSON();
@@ -110,6 +125,31 @@ test("the course menu opens a lesson without finishing the one before", async ({
 	await page.locator(`a[data-page-slug="${slugs.pages[2]}"]:visible`).first().click();
 	await expect(heading(page, "Lights")).toBeVisible();
 	await expect.poll(() => sent).toHaveLength(2);
+	await page.waitForLoadState("networkidle");
+	expect(sent).toEqual(["lesson-opened arrive", "lesson-opened leave"]);
+});
+
+test("Next finishes a lesson when a rule skips the lesson after it", async ({ page }) => {
+	const sent = await open(page, "skipping");
+	await expect(heading(page, "Coats")).toBeVisible();
+	await next(page).click();
+	await expect(heading(page, "Lights")).toBeVisible();
+	await expect.poll(() => sent).toHaveLength(3);
+	expect(new Set(sent)).toEqual(
+		new Set(["lesson-opened arrive", "lesson-opened leave", "lesson-finished arrive"]),
+	);
+});
+
+test("the browser's Back button doesn't finish a lesson", async ({ page }) => {
+	const sent = await open(page, "pages");
+	await page.locator(`a[data-page-slug="${slugs.pages[2]}"]:visible`).first().click();
+	await expect(heading(page, "Lights")).toBeVisible();
+	await page.locator('a[data-page-direction="previous"]').first().click();
+	await expect(heading(page, "Coats")).toBeVisible();
+	await page.goBack();
+	await expect(heading(page, "Lights")).toBeVisible();
+	await page.reload();
+	await expect(heading(page, "Lights")).toBeVisible();
 	await page.waitForLoadState("networkidle");
 	expect(sent).toEqual(["lesson-opened arrive", "lesson-opened leave"]);
 });

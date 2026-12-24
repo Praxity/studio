@@ -259,9 +259,17 @@ body has `attemptId`, `contentVersion`, `age`, the lesson's `id` as `lessonId`, 
 one of these as `kind`:
 
 - `lesson-opened` when the learner first opens a page in the lesson.
-- `lesson-finished` when they select Next on the lesson's last page, select Finish in
-  Guided slides, or finish the course in that lesson. Going to the next lesson from the
-  course menu doesn't count, and neither does opening the last page.
+- `lesson-finished` when they go on from the lesson's last page with Next, a swipe or an
+  arrow key, or select Finish in Guided slides. Opening the last page doesn't count, and
+  neither does leaving it by the course menu, a link in the page or the browser's Back
+  and Forward.
+
+Two lessons are never reported as finished, even for a learner who read all of them:
+
+- The last lesson of a course with pages, because its last page has no Next. In a course
+  with an English half and a French half, the same is true of the last English lesson
+  for a learner who reads only English.
+- A lesson whose rules take the learner past its last page.
 
 A learner who comes back later is reported again, so the host should use the earliest
 of each. This way a host that doesn't store reports until the learner agrees gets the

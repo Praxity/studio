@@ -12,58 +12,44 @@ export function followLessons(
 	lessons: readonly RuntimeLessonPages[],
 	report: (kind: LessonEvent, lessonId: string) => void,
 ): void {
-	const deck = win.document.getElementById("deck-next");
-	const coursePages = lessons.flatMap((lesson) => lesson.pageIds);
-	const lessonOf = (page: string | null) =>
-		lessons.find((lesson) => page !== null && lesson.pageIds.includes(page));
-	const finish = (page: string | null) => {
-		const lesson = lessonOf(page);
-		if (lesson) report("lesson-finished", lesson.id);
-	};
-	const previousPage = `praxity-page:${learner}`;
+	const nextFrom = `praxity-next-from:${learner}`;
+	const lessonOf = (page: string) => lessons.find((lesson) => lesson.pageIds.includes(page));
 	let current = pageId;
 	const arrive = (page: string) => {
 		current = page;
 		const lesson = lessonOf(page);
-		if (!lesson) return;
-		report("lesson-opened", lesson.id);
-		if (deck) return;
+		if (lesson) report("lesson-opened", lesson.id);
+	};
+	const finishLeftLesson = () => {
 		try {
-			const from = win.sessionStorage.getItem(previousPage);
-			win.sessionStorage.setItem(previousPage, page);
-			if (
-				from &&
-				coursePages.indexOf(from) + 1 === coursePages.indexOf(page) &&
-				lessonOf(from) !== lesson
-			)
-				finish(from);
+			const left = lessons.find(({ id }) => id === win.sessionStorage.getItem(nextFrom));
+			win.sessionStorage.removeItem(nextFrom);
+			const [visit] = win.performance.getEntriesByType?.("navigation") ?? [];
+			if ((visit as PerformanceNavigationTiming | undefined)?.type === "back_forward") return;
+			if (left && left !== lessonOf(pageId)) report("lesson-finished", left.id);
 		} catch {}
 	};
 	const followLink = (event: Event) => {
-		const link = (event.target as Element).closest<HTMLAnchorElement>(
-			"a[data-page-slug],a[data-page-direction]",
-		);
+		const link = (event.target as Element).closest<HTMLAnchorElement>("a");
 		if (!link) return;
+		const lesson = lessonOf(pageId);
 		try {
-			if (link.dataset.pageDirection === "next") win.sessionStorage.setItem(previousPage, current);
-			else win.sessionStorage.removeItem(previousPage);
+			if (link.dataset.pageDirection === "next" && lesson?.pageIds.at(-1) === pageId)
+				win.sessionStorage.setItem(nextFrom, lesson.id);
+			else win.sessionStorage.removeItem(nextFrom);
 		} catch {}
 	};
 	const start = () => {
-		if (!deck) arrive(pageId);
-		const finishCourse = win.__praxityFinishCourse;
-		win.__praxityFinishCourse = (owned) => {
-			const finished = finishCourse?.(owned) ?? false;
-			if (finished) finish(current);
-			return finished;
-		};
+		arrive(pageId);
+		finishLeftLesson();
 		const deckEnd = win.document.getElementById("deck-completion");
 		if (deckEnd)
 			new MutationObserver(() => {
-				if (!deckEnd.hidden) finish(current);
+				const lesson = lessonOf(current);
+				if (!deckEnd.hidden && lesson) report("lesson-finished", lesson.id);
 			}).observe(deckEnd, { attributeFilter: ["hidden"] });
 	};
-	if (!deck) win.document.addEventListener("click", followLink, true);
+	win.document.addEventListener("click", followLink, true);
 	if (win.__praxityTracker) start();
 	else win.addEventListener("praxity:runtime-ready", start, { once: true });
 	win.addEventListener("praxity:active-page-change", (event) =>

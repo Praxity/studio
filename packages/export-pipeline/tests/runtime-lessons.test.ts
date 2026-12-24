@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const lessons = [
 	{ id: "arrive", pageIds: ["a1", "a2"] },
 	{ id: "leave", pageIds: ["b1", "b2"] },
+	{ id: "after", pageIds: ["c1"] },
 ];
 const pageIds = lessons.flatMap((lesson) => lesson.pageIds);
 let local: Storage;
@@ -13,7 +14,7 @@ let sent: string[];
 
 async function open(
 	pageId: string,
-	{ learner = "robin", deck = false, signedInFor = 3_600_000 } = {},
+	{ learner = "robin", deck = false, signedInFor = 3_600_000, visit = "navigate" } = {},
 ) {
 	const host = {
 		version: 1,
@@ -31,12 +32,15 @@ async function open(
 		deck,
 	};
 	const { window } = new JSDOM(
-		`<head><meta name="praxity-learner" content="${learner}" data-signed-in-for="${signedInFor}"></head><body><main></main>${deck ? '<section id="deck-completion" hidden></section><button id="deck-next"></button>' : ""}<script id="praxity-host-config" type="application/json">${JSON.stringify(host)}</script><script id="praxity-deployment-config" type="application/json">${JSON.stringify({ format: "runtime", version: "version-1", lessons })}</script></body>`,
+		`<head><meta name="praxity-learner" content="${learner}" data-signed-in-for="${signedInFor}"></head><body><main></main><a id="next" data-page-direction="next" data-page-slug="next">Next</a><a id="previous" data-page-direction="previous" data-page-slug="previous">Previous</a><a id="menu" data-page-slug="menu">Lesson</a><a id="author">Read more</a>${deck ? '<section id="deck-completion" hidden></section><button id="deck-next"></button>' : ""}<script id="praxity-host-config" type="application/json">${JSON.stringify(host)}</script><script id="praxity-deployment-config" type="application/json">${JSON.stringify({ format: "runtime", version: "version-1", lessons })}</script></body>`,
 		{ url: `https://course.example.org/${pageId}.html?praxity-resume=0` },
 	);
 	Object.defineProperty(window, "localStorage", { value: local });
 	Object.defineProperty(window, "sessionStorage", { value: session });
 	Object.defineProperty(window.document, "readyState", { value: "complete" });
+	Object.defineProperty(window.performance, "getEntriesByType", {
+		value: () => [{ type: visit }],
+	});
 	Object.assign(window, {
 		fetch: async (_url: string, init: RequestInit) => {
 			const { kind, lessonId } = JSON.parse(init.body as string);
@@ -63,39 +67,74 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-it("reports each lesson once when it opens, and when the learner goes on from its last page", async () => {
-	for (const page of ["a1", "a2", "b1", "a2", "b1"]) await open(page);
+async function select(id: "next" | "previous" | "menu" | "author", from: string) {
+	(await open(from)).document.getElementById(id)?.click();
+}
+
+it("reports a lesson once when it opens, and when the learner selects Next on its last page", async () => {
+	await select("next", "a1");
+	await select("next", "a2");
+	await select("previous", "b1");
+	await select("next", "a2");
+	await open("b1");
 	expect(sent).toEqual(["opened arrive", "opened leave", "finished arrive"]);
 });
 
-it("doesn't count a lesson the learner leaves early", async () => {
-	for (const page of ["a1", "b1", "a2", "a1"]) await open(page);
-	expect(sent).toEqual(["opened arrive", "opened leave"]);
-});
-
-it("counts Next, and not a link in the course menu, as finishing a lesson", async () => {
-	const follow = async (link: string) => {
-		const { document } = await open("a2");
-		document.body.insertAdjacentHTML("beforeend", link);
-		(document.body.lastElementChild as HTMLElement).click();
+it.each(["previous", "menu", "author"] as const)(
+	"doesn't finish a lesson when the learner leaves its last page another way: %s",
+	async (link) => {
+		await select("next", "a1");
+		await select(link, "a2");
 		await open("b1");
-	};
-	await follow('<a data-page-slug="b1">Leave</a>');
+		expect(sent).toEqual(["opened arrive", "opened leave"]);
+	},
+);
+
+it("doesn't finish a lesson when Next leads on from an earlier page", async () => {
+	await select("next", "a1");
+	await open("b1");
 	expect(sent).toEqual(["opened arrive", "opened leave"]);
-	await follow('<a data-page-direction="next">Next</a>');
-	expect(sent).toEqual(["opened arrive", "opened leave", "finished arrive"]);
+});
+
+it("finishes a lesson when a rule makes Next skip the lesson after it", async () => {
+	await select("next", "a2");
+	await open("c1");
+	expect(sent).toEqual(["opened arrive", "opened after", "finished arrive"]);
+});
+
+it("doesn't finish a lesson when the browser's Back or Forward leaves it", async () => {
+	await select("menu", "a1");
+	await select("previous", "b1");
+	await open("a2");
+	await open("b1", { visit: "back_forward" });
+	await select("next", "a2");
+	await open("b1", { visit: "back_forward" });
+	await open("b1", { visit: "reload" });
+	expect(sent).toEqual(["opened arrive", "opened leave"]);
+});
+
+it("doesn't finish a lesson when Next kept the learner on its last page", async () => {
+	await select("next", "a2");
+	await open("a2", { visit: "reload" });
+	await open("b1");
+	const { document } = await open("a2");
+	document.getElementById("next")?.click();
+	document.getElementById("menu")?.click();
+	await open("b1");
+	expect(sent).toEqual(["opened arrive", "opened leave"]);
+});
+
+it("finishes a lesson only for the learner who selected Next", async () => {
+	await select("next", "a2");
+	await open("b1", { learner: "alex" });
+	expect(sent).toEqual(["opened arrive", "opened leave"]);
+	await open("b1");
+	expect(sent).toEqual(["opened arrive", "opened leave", "opened leave", "finished arrive"]);
 });
 
 it("doesn't finish the last lesson because its pages were opened", async () => {
-	for (const page of ["b1", "b2", "b1", "b2"]) await open(page);
-	expect(sent).toEqual(["opened leave"]);
-});
-
-it("finishes a lesson when the course ends there", async () => {
-	const win = await open("a1");
-	win.__praxityFinishCourse?.(() => true);
-	await settle();
-	expect(sent).toEqual(["opened arrive", "finished arrive"]);
+	for (const page of ["c1", "b2", "c1"]) await open(page);
+	expect(sent).toEqual(["opened after", "opened leave"]);
 });
 
 it("follows slides, and finishes a lesson when its end screen shows", async () => {
@@ -104,9 +143,10 @@ it("follows slides, and finishes a lesson when its end screen shows", async () =
 		win.dispatchEvent(new win.CustomEvent("praxity:active-page-change", { detail: { pageId } }));
 	show("b1");
 	show("b2");
+	const end = win.document.getElementById("deck-completion");
+	if (end) end.hidden = true;
 	await settle();
 	expect(sent).toEqual(["opened leave"]);
-	const end = win.document.getElementById("deck-completion");
 	if (end) end.hidden = false;
 	await settle();
 	expect(sent).toEqual(["opened leave", "finished leave"]);
