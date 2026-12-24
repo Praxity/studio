@@ -131,7 +131,8 @@ function initializeLinks(): void {
 				pageIdMap: config.pageIdMap,
 				trigger: link.hasAttribute("data-module-pages") ? "module" : "linear",
 			});
-			if (!moved && isSelfCheckForwardBlocked()) focusPageEndNotice(document);
+			if (!moved && isSelfCheckForwardBlocked())
+				scheduleNavigationFrame(() => focusPageEndNotice(document));
 		});
 	});
 
