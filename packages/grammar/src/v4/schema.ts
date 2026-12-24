@@ -1952,6 +1952,9 @@ export function inlineText(nodes: readonly InlineNode[]): string {
 		)
 		.join("");
 }
+function followsLatexCommand(source: string, index: number): boolean {
+	return /\\[A-Za-z]+$/.test(source.slice(source.lastIndexOf("\n", index) + 1, index));
+}
 export const collapseSpace = (text: string) => text.replace(/\s+/gu, " ").trim();
 export function glossaryTerm(term: InlineTerm): string {
 	return collapseSpace(inlineText(term.children));
@@ -2140,7 +2143,7 @@ export function validateCourse(
 				if (seen.has(child.start)) continue;
 				seen.add(child.start);
 				leaves.push(child);
-				if (child.kind === "term") {
+				if (child.kind === "term" && !followsLatexCommand(lesson.tree.stream.source, child.start)) {
 					const term = glossaryTerm(child);
 					const definition = child.definition.value;
 					if (definition.trim()) {

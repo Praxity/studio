@@ -497,6 +497,17 @@ it("does not count a definition in a lesson the course leaves out", async () => 
 	await expect(input()).rejects.toMatchObject({ code: "undefined-glossary-term" });
 });
 
+it("does not read the brackets of a LaTeX command as a definition", async () => {
+	await course({
+		"practice.prax":
+			"# Practice\n\nRoots $\\sqrt[3]{8}$ and $\\sqrt[3]{27}$, at $5 for [PPE]{} and $6.\n",
+		"rules.prax": `${definingLesson}\nAlso $$\\sqrt[3]{64}$$.\n`,
+	});
+	await expect(input()).resolves.toMatchObject({ locale: "en" });
+	const { body } = await pageDocument(0);
+	expect(body.textContent).toContain(`at $5 for PPE${definition} and $6`);
+});
+
 it("ignores an undefined mention in a lesson the course leaves out", async () => {
 	await course({ "rules.prax": definingLesson });
 	await writeFile(path.join(root, "draft.prax"), "# Draft\n\nBring [gloves]{}.\n");
