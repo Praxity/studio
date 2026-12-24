@@ -207,5 +207,5 @@ export function keepPlace(doc: Document, view: Window & typeof globalThis, chang
 	)
 		scroller = scroller.parentElement;
 	const scrolls = scroller === doc.body ? doc.scrollingElement : scroller;
-	if (scrolls?.scrollTop) scrolls.scrollBy({ top: moved, behavior: "instant" });
+	if (scrolls && scrolls.scrollTop > 0) scrolls.scrollBy({ top: moved, behavior: "instant" });
 }

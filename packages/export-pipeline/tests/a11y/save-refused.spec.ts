@@ -15,7 +15,7 @@ const pages = "# First page\n\nText.\n\n# Second page\n\nMore text.\n\n# Third p
 const choice =
 	"::: choice Choose safely {scored points=10 attempts=1}\n(x) Stop\n( ) Continue\n:::\n";
 const question = `# First page\n\n${choice}\n# Second page\n\nText.\n`;
-const slides = `# First page\n\nText.\n\n# Second page\n\n${choice}\n# Third page\n\nThe end.\n`;
+const slides = `# First page\n\nText.\n\n# Second page\n\n${choice.replace("points=10 attempts=1", "required=false")}\n# Third page\n\nThe end.\n`;
 const steps = (from: number, to: number) =>
 	Array.from({ length: to - from }, (_, n) => `## Step ${from + n}\n\nCheck the machine.\n`).join(
 		"\n",
@@ -81,10 +81,13 @@ async function launch(page: Page, course: Course, refuses?: Refusal): Promise<Fr
 const values = {};
 const lms = { refuses: ${JSON.stringify(refuses ?? "")}, calls: [] };
 let error = "0";
+let started = false;
 const call = (name, result) => {
 	lms.calls.push(name);
-	error = lms.refuses === name ? "101" : "0";
-	return lms.refuses === name ? "false" : result();
+	const refused = lms.refuses === name;
+	if (name === "Initialize") started = !refused;
+	error = refused ? "101" : started ? "0" : "301";
+	return error === "0" ? result() : name === "GetValue" ? "" : "false";
 };
 const api = {
 	Initialize: () => call("Initialize", () => "true"),
