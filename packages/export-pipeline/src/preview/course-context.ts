@@ -49,7 +49,12 @@ import {
 	writeDistractorsAssetReferences,
 	writeDistractorsPageAssets,
 } from "../write-distractors.ts";
-import { assetReferences, type MissingAsset, missingAssets } from "./asset-references.ts";
+import {
+	assetReferences,
+	type MissingAsset,
+	MissingAssetError,
+	missingAssets,
+} from "./asset-references.ts";
 
 export type SliceKey =
 	| `lesson:${string}`
@@ -1005,7 +1010,7 @@ async function prepareCourse(
 				const rewritten = rewriteDesktopAssetUrl(url, resolvedAssetPaths);
 				const assetPath = rewritten?.split(/[?#]/, 1)[0];
 				if (!rewritten || !assetPath?.startsWith("assets/") || !resolvedAssetPaths.has(assetPath)) {
-					throw new Error(`Missing local brand logo asset: ${url}`);
+					throw new MissingAssetError("local brand logo", [{ path: url, nodeIds: [] }]);
 				}
 				referencedDesktopAssetPaths?.add(assetPath);
 				return rewritten;
@@ -1022,23 +1027,25 @@ async function prepareCourse(
 			resolvedAssetPaths,
 		))
 			referencedDesktopAssetPaths.add(assetPath);
-		const missingNarrationAssets = new Set<string>();
-		const missingCaptionAssets = new Set<string>();
-		const missingAvatarAssets = new Set<string>();
+		const missingNarrationAssets = new Map<string, string[]>();
+		const missingCaptionAssets = new Map<string, string[]>();
+		const missingAvatarAssets = new Map<string, string[]>();
 		const rewritten = await traverseAssetGraph(
 			[...adaptedContent, styleCarrier],
 			{
-				onAsset: ({ key, path, value }) => {
+				onAsset: ({ key, path, value, block }) => {
+					const own = (assets: Map<string, string[]>, asset: string) =>
+						assets.set(asset, [...(assets.get(asset) ?? []), block.id]);
 					const normalized = normalizeDesktopAssetPath(value.split(/[?#]/, 1)[0]);
 					const matched = matchingDesktopAssetPath(value, resolvedAssetPaths);
 					if (matched) referencedDesktopAssetPaths?.add(matched);
-					if (key === "avatar" && !matched) missingAvatarAssets.add(value);
+					if (key === "avatar" && !matched) own(missingAvatarAssets, value);
 					if (
 						["narrationAudio", "narrationTimings", "audioUrl", "timingsUrl"].includes(key) &&
 						normalized.startsWith("assets/") &&
 						!matched
 					) {
-						missingNarrationAssets.add(normalized);
+						own(missingNarrationAssets, normalized);
 					}
 					if (
 						key === "src" &&
@@ -1046,7 +1053,7 @@ async function prepareCourse(
 						!/^https:\/\//i.test(value) &&
 						!matched
 					)
-						missingCaptionAssets.add(value);
+						own(missingCaptionAssets, value);
 				},
 				rewriteAsset: ({ value }) => {
 					const rewrittenUrl = rewriteDesktopAssetUrl(value, resolvedAssetPaths);
@@ -1060,14 +1067,16 @@ async function prepareCourse(
 			},
 			{ assetFields: [...ASSET_FIELDS, "href"] },
 		);
+		const ownedAssets = (assets: ReadonlyMap<string, string[]>) =>
+			[...assets].map(([path, nodeIds]) => ({ path, nodeIds }));
 		if (missingNarrationAssets.size > 0) {
-			throw new Error(`Missing narration asset: ${[...missingNarrationAssets].join(", ")}`);
+			throw new MissingAssetError("narration", ownedAssets(missingNarrationAssets));
 		}
 		if (missingCaptionAssets.size > 0) {
-			throw new Error(`Missing caption asset: ${[...missingCaptionAssets].join(", ")}`);
+			throw new MissingAssetError("caption", ownedAssets(missingCaptionAssets));
 		}
 		if (missingAvatarAssets.size > 0) {
-			throw new Error(`Missing avatar asset: ${[...missingAvatarAssets].join(", ")}`);
+			throw new MissingAssetError("avatar", ownedAssets(missingAvatarAssets));
 		}
 		const references = [
 			...assetReferences(adaptedContent),

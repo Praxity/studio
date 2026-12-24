@@ -78,10 +78,24 @@ describe("praxity inspect", () => {
 				"# Reflection\n::: free-response Reflect.\n::: note\nDESCRIPTIONMARK\n:::\n:::\n",
 			);
 			const result = await runPraxityCli(["inspect", projectDir, "--schema", schema], runtime);
+			const message = 'This can’t go inside a "free-response" block. Move it out, or remove it.';
 			expect(result.exitCode).toBe(1);
 			expect(JSON.parse(result.stdout)).toEqual({
 				ok: false,
-				error: { code: "project_invalid", message: "start.prax:3:1: grammar.v4.disallowed-child" },
+				error: {
+					code: "project_invalid",
+					message: `start.prax:3:1: disallowed-child: ${message}`,
+					diagnostics: [
+						{
+							code: "disallowed-child",
+							message,
+							file: "start.prax",
+							line: 3,
+							column: 1,
+							block: { type: "free-response", line: 2 },
+						},
+					],
+				},
 			});
 			expect(result.stdout).not.toContain("DESCRIPTIONMARK");
 		},
@@ -139,7 +153,7 @@ describe("praxity inspect", () => {
 	});
 	it("omits inline classification metadata from opaque schema 0 data", async () => {
 		const projectDir = await typedProject(
-			"# Practice\n\n::: match Match\n- Hazard -> Control\n:::\n\n::: rating Confidence\n1. Low\n2. High\n:::\n",
+			"# Practice\n\n::: match Match\n- Hazard -> Control\n- Risk -> Barrier\n:::\n\n::: rating Confidence\n1. Low\n2. High\n:::\n",
 		);
 		const execution = await runPraxityCli(["inspect", projectDir], runtime);
 		expect(execution.exitCode, execution.stderr).toBe(0);

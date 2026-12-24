@@ -14,7 +14,6 @@ import {
 } from "@praxity/export-pipeline/scorm12-storage";
 import { CoursePdfError } from "@praxity/format-renderers/pipelines/course-pdf";
 import {
-	assertCoursePracticeAdmission,
 	CoursePracticeAdmissionError,
 	LessonRuntimeError,
 	type ReadLessonResult,
@@ -29,7 +28,6 @@ import type { DesignWarning } from "../../shared/settings-inheritance";
 import type { ExportDiagnostic, Scorm2004Edition } from "../../shared/types";
 import type { A11yIssue } from "../accessibility/checker";
 import { readCourseManifestData } from "../course-manifest-io";
-import { resolveLessonSources } from "../lesson-source";
 import { assertListedLessons } from "../missing-lessons";
 import {
 	passMarkQuestionMessage,
@@ -46,6 +44,7 @@ import {
 	type ProjectExportInput,
 } from "./build-export-input-from-project";
 import { missingAssetWarnings } from "./export-warnings";
+import { LessonDiagnosticsError, resolvePublishableLessons } from "./lesson-diagnostics";
 import { resolvePdfAssets } from "./resolve-pdf-assets";
 import { resolveTypstExecutable } from "./resolve-typst-executable";
 
@@ -250,7 +249,7 @@ export async function exportProject(
 		});
 
 	let baseInput: ProjectExportInput;
-	let accessibilitySources: ReadLessonResult[] = [];
+	let accessibilitySources: ReadonlyMap<string, ReadLessonResult> = new Map();
 	let lessons: ReadonlyMap<string, ReadLessonResult> = new Map();
 	let pdfAssets: Map<string, Uint8Array> | undefined;
 	try {
@@ -259,18 +258,19 @@ export async function exportProject(
 			async () => {
 				const manifest = await readCourseManifestData(options.projectDir);
 				await assertListedLessons(options.projectDir, manifest, options.adviceLocale);
-				const admission = await resolveLessonSources(options.projectDir);
+				const admission = await resolvePublishableLessons(
+					options.projectDir,
+					options.adviceLocale,
+					options.format === "pdf" ? "native-pdf" : "runtime",
+				);
 				lessons = admission.lessons;
 				const selectedLesson =
 					options.lessonFilename ??
 					(options.scope === "lesson" ? manifest.orderedLessons[0] : undefined);
-				accessibilitySources = [...admission.lessons]
-					.filter(([filename]) => options.scope === "course" || filename === selectedLesson)
-					.map(([, read]) => read);
-				assertCoursePracticeAdmission(
-					[...admission.lessons].map(([path, read]) => ({ path, read })),
-					options.adviceLocale,
-					options.format === "pdf" ? "native-pdf" : "runtime",
+				accessibilitySources = new Map(
+					[...admission.lessons].filter(
+						([filename]) => options.scope === "course" || filename === selectedLesson,
+					),
 				);
 				const completionSettings =
 					options.format === "pdf"
@@ -317,6 +317,7 @@ export async function exportProject(
 			options.manifestPolicy === "write" ? "write" : "read",
 		);
 	} catch (error) {
+		if (error instanceof LessonDiagnosticsError) throw error;
 		if (error instanceof HighlightNarrationError)
 			throw new ProjectExportError(error.code, error.message, { cause: error });
 		if (error instanceof LessonRuntimeError)

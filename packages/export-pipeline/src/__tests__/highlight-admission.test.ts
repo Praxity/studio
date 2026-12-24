@@ -443,7 +443,7 @@ for (const api of ["prepareHtmlCourse", "overrideBodyHtml"] as const)
 			blockId: "malformed",
 			referencePath: "pages[0].blocks[0].data.items[0].blocks[0].data",
 			message:
-				"La bibliothèque de surlignage refuse ce contenu. Vérifiez les passages, les cibles et les explications.",
+				"Studio ne peut pas utiliser le contenu de cette activité. Vérifiez les passages et les explications.",
 			messageRef: { key: "grammar.v4.highlight-invalid" },
 		});
 		expect(String(error) + JSON.stringify(error)).not.toContain("PRIVATE-");

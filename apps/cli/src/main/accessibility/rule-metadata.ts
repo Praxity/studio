@@ -207,15 +207,6 @@ export const RULE_METADATA = {
 		[],
 		["More than 200 whitespace-separated words is comparison guidance, not a content limit."],
 	),
-	"self-check-criterion-length": metadata(
-		"assessmentInteraction",
-		"minor",
-		"content",
-		"contentQuality",
-		"low",
-		[],
-		["More than 120 characters is scanning guidance, not a content limit."],
-	),
 	"self-check-hint-actionable": metadata(
 		"assessmentInteraction",
 		"recommended",
