@@ -2806,6 +2806,7 @@ for (const width of [1280, 390]) {
 				'[data-deck-slide="group-slide-2"] .praxity-block[data-assessment-group] > .praxity-block-assessment',
 			)
 			.first();
+		await expect(card.locator("xpath=..")).toHaveAttribute("data-hydrated", "");
 		const introBox = await intro.boundingBox();
 		const cardBox = await card.boundingBox();
 		if (!introBox || !cardBox) throw new Error("Missing group introduction geometry");
