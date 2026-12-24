@@ -1707,11 +1707,6 @@ export function identityWriteRetirements(
 	result: ResolvedCourseIdentity,
 ): IdentityRetiredLocation[] {
 	const baseline = required(baselines.get(result), "write retirement admission");
-	const prior = new Map(
-		(baseline.retirementInput ?? baseline.readInput).priorSnapshots.flatMap((snapshot) =>
-			Object.entries(snapshot.nodes),
-		),
-	);
 	const recorded = new Set(
 		(baseline.options.operations ?? []).flatMap((operation) =>
 			operation.mapping.flatMap((mapping) =>
@@ -1741,13 +1736,15 @@ export function identityWriteRetirements(
 						if (source == null || digest(source) !== snapshot.sourceHash) return [];
 					}
 					return Object.entries(snapshot.nodes).flatMap(([id, node]) =>
-						node.status === "active" ||
-						(node.status === "pending" && prior.get(id)?.status === "pending")
-							? [id]
-							: [],
+						node.status === "active" || node.status === "pending" ? [id] : [],
 					);
 				})
 			: [],
+	);
+	const prior = new Map(
+		(baseline.retirementInput ?? baseline.readInput).priorSnapshots.flatMap((snapshot) =>
+			Object.entries(snapshot.nodes),
+		),
 	);
 	const { ambiguous } = identityInitialization(result);
 	const contenders = result.identity.unresolved
@@ -1755,8 +1752,8 @@ export function identityWriteRetirements(
 		.filter((ids) => ids.length > 1);
 	const competing = new Set(contenders.flat());
 	return identityRetirements(result).filter((node) => {
-		if (ambiguous.has(node.id) && !competing.has(node.id)) return false;
 		if (baseline.options.removedPaths?.includes(node.file)) return false;
+		if (ambiguous.has(node.id)) return competing.has(node.id);
 		let owner: string | undefined = node.id;
 		while (owner) {
 			if (recorded.has(owner) && (owner === node.id || liveBefore.has(node.id))) return false;

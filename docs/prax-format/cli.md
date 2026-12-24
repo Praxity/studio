@@ -114,7 +114,7 @@ quotes: `--arg 'title="2027"'`. For a title with an apostrophe, use
 
 If you changed titles or other saved content in the files, `identity init` and
 export often refuse. First put the old titles and text back, and put moved or removed
-content back in its old place. `praxity edit` refuses until you do. Then make each
+content back in its old place. `praxity edit` usually refuses until you do. Then make each
 change with `praxity edit`:
 
 - `setPageTitle` for a page title;

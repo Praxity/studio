@@ -86,6 +86,21 @@ describe("praxity edit after a change made by hand to content that shares its te
 		expect(await course.records()).toEqual(before);
 	});
 
+	it("deletes a page that holds a hand-made copy of one of its own blocks", async () => {
+		const saved = page("Exits", `Close it.\n\n${ask}`) + page("Drums", drum);
+		const course = await newCourse(lessons(saved));
+		const before = await course.records();
+		await course.write(
+			lessons(page("Exits", `Close it.\n\n${ask}\nClose it.\n`) + page("Drums", drum)),
+		);
+		const edit = ["edit", course.root, "deletePage", "--at", "01.prax#1"];
+		expect(await runPraxityCli(edit, runtime)).toMatchObject({ exitCode: 0 });
+		expect(await course.init()).toMatchObject({ exitCode: 0 });
+		const after = new Set((await course.records()).map(({ id }) => id));
+		const lost = before.filter(({ id, kind }) => kind === "block" && !after.has(id));
+		expect(lost.map(({ text }) => text)).toEqual(["Close it.", "Ask your supervisor."]);
+	});
+
 	it("still repairs a course whose IDs an older version saved as pending", async () => {
 		const course = await newCourse(lessons(checks));
 		const before = await course.records();
