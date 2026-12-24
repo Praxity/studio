@@ -99,6 +99,11 @@ export interface UnresolvedIdentity {
 	candidates: string[];
 	reason: "duplicate" | "invalid";
 }
+export interface ContestedIdentity {
+	id: string;
+	found: { file: string; path: number[] };
+	rival: { file: string; path: number[] };
+}
 export interface IdentityResolution {
 	course: CourseIdentity;
 	heads: LessonHead[];
@@ -107,6 +112,7 @@ export interface IdentityResolution {
 	inverseMapping: IdentityMapping[];
 	sourceMappings: SourceMapping[];
 	unresolved: UnresolvedIdentity[];
+	contested: ContestedIdentity[];
 	exportIds: string[];
 	exportable: boolean;
 }

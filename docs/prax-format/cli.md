@@ -81,6 +81,37 @@ giving those blocks new IDs.
 When a duplicate accompanies other unmatched edits, make the duplicated text
 unique, then rerun. The remaining edits require `--rederive --confirm-unpublished`
 only if the course has never been published.
+`identity init`, export and `praxity edit` refuse when a saved page or block now
+appears in another place, and something new or changed of the same type is where
+it used to be. Praxity can't tell a copy from a move, and a wrong guess would put
+learners' answers on the wrong question. The `identity init` and export messages
+name both places. These edits are refused when made in one go:
+
+- copying a lesson, page or question and changing the original;
+- moving a question and writing a new question of the same type on its old page;
+- moving a page and writing a new page in its old lesson;
+- renumbering lessons that share a page title, such as "Knowledge check", or have
+  nearly identical text, and editing them.
+
+If you copied the text:
+
+1. Take the copy out and run `praxity identity init <course>`. If it refuses
+   because you reworded the original, undo the rewording and redo it with
+   `praxity edit`.
+2. Put the copy back and run `praxity identity init <course>` again.
+
+If you moved the text or renumbered lessons:
+
+1. Put the files back as they were.
+2. Make only the move, then run `praxity identity init <course>`. Rename lesson
+   files one at a time, last file first, and run the command after each rename.
+3. Write the new text and run `praxity identity init <course>` again.
+
+A paragraph is an exception. If you copy one and then reword the original
+heavily, the copy keeps the saved ID, with its review comments and narration.
+Run `praxity identity init <course>` right after copying to avoid this. Courses
+where a copy already took a saved ID can't be detected.
+
 Adding items inside a container, such as an accordion item, choice option or
 list entry, currently counts as a rewrite and can require re-derivation.
 

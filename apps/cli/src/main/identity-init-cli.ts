@@ -44,14 +44,16 @@ export function formatIdentityCourseArgument(course: string): string {
 export function formatIdentityAdvice(
 	template: string,
 	course?: string,
-	location?: { file: string; line: number },
+	location?: { file: string; line: number; rivalFile?: string; rivalLine?: number },
 ): string {
 	const values: Record<string, string> = {
 		"{course}": course ? formatIdentityCourseArgument(course) : "<course>",
 		"{file}": location?.file ?? "",
 		"{line}": String(location?.line ?? 1),
+		"{rivalFile}": location?.rivalFile ?? "",
+		"{rivalLine}": String(location?.rivalLine ?? 1),
 	};
-	return template.replace(/\{(?:course|file|line)\}/g, (key) => values[key]);
+	return template.replace(/\{(?:course|file|line|rivalFile|rivalLine)\}/g, (key) => values[key]);
 }
 
 export async function runIdentityInitCli(
@@ -175,15 +177,17 @@ export async function runIdentityInitCli(
 				: undefined) ??
 			(error instanceof IdentityStoreError && error.initialization?.rederive
 				? formatIdentityAdvice(
-						error.initialization.pending?.sameTitlePages
-							? messages.sameTitlePages
-							: error.initialization.pending
-								? messages.mixedRederiveRequired
-								: error.initialization.retired.length && !error.initialization.added.length
-									? messages.deletionRequired
-									: messages.rederiveRequired,
+						error.initialization.contested
+							? messages.contested
+							: error.initialization.pending?.sameTitlePages
+								? messages.sameTitlePages
+								: error.initialization.pending
+									? messages.mixedRederiveRequired
+									: error.initialization.retired.length && !error.initialization.added.length
+										? messages.deletionRequired
+										: messages.rederiveRequired,
 						args[2],
-						error.initialization.pending,
+						error.initialization.contested ?? error.initialization.pending,
 					)
 				: undefined) ??
 			(error instanceof IdentitySourceError
