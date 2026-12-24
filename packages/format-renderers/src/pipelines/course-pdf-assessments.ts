@@ -201,7 +201,7 @@ export function renderPdfAssessment(
 				if (r.shuffle === true) options = rotate(options);
 				prompt.push(r.selectionMode === "multiple" ? strings.many : strings.one);
 				for (const [index, option] of options.entries()) {
-					known(option, ["id", "label", "isCorrect", "image", "feedback"]);
+					known(option, ["id", "label", "_reportLabel", "isCorrect", "image", "feedback"]);
 					if (option.isCorrect !== undefined && typeof option.isCorrect !== "boolean")
 						fail("Invalid choice correctness.");
 					const label = `${letter(index)}. ${display(option, "label")}`;

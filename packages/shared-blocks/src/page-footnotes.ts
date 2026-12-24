@@ -4,6 +4,7 @@ import { inlineMarkdown, prepareInlineBlocks } from "./inline-markdown";
 import { isLiteralTextBlockType, type PraxityBlock } from "./types";
 
 const FOOTNOTE = /<span\b[^>]*\bdata-footer-content="([^"]*)"[^>]*>[\s\S]*?<\/span>/g;
+const NUMBERED = /<sup class="praxity-footnote-ref">[\s\S]*?<\/sup>/g;
 const INSERT =
 	/<p>\s*<span data-footer-insert="true">@footer\.insert<\/span>\s*<\/p>|^<span data-footer-insert="true">@footer\.insert<\/span>$/g;
 
@@ -14,6 +15,13 @@ function decodeSource(value: string): string {
 		.replace(/&quot;/g, '"')
 		.replace(/&#39;/g, "'")
 		.replace(/&amp;/g, "&");
+}
+
+function withDisplayedNumbers(source: unknown, displayed: unknown): unknown {
+	const numbers = [displayed].flat().join("").match(NUMBERED) ?? [];
+	const replace = (html: unknown) =>
+		typeof html === "string" ? html.replace(FOOTNOTE, (note) => numbers.shift() ?? note) : html;
+	return Array.isArray(source) ? source.map(replace) : replace(source);
 }
 
 export function preparePageFootnotes(
@@ -31,16 +39,18 @@ export function preparePageFootnotes(
 		if (isLiteralTextBlockType(record.type)) return value;
 		const data = record.data as Record<string, unknown> | undefined;
 		if (data?.hide === true || data?.hidden === true) return value;
+		const inline = transform(record._inline, replace) as Record<string, unknown> | undefined;
 		const transformed = Object.fromEntries(
 			Object.entries(record)
 				.sort(([a], [b]) => (a === "_inline" ? -1 : b === "_inline" ? 1 : 0))
-				.map(([key, entry]) => [
-					key,
-					(key.startsWith("_") && key !== "_inline") ||
-					(record._inline && Object.hasOwn(record._inline as object, key))
-						? entry
-						: transform(entry, replace),
-				]),
+				.map(([key, entry]) => {
+					if (key === "_inline") return [key, inline];
+					if (key === "_reportLabel") return [key, withDisplayedNumbers(entry, inline?.label)];
+					if (key.startsWith("_")) return [key, entry];
+					if (inline && Object.hasOwn(inline, key))
+						return [key, withDisplayedNumbers(entry, inline[key])];
+					return [key, transform(entry, replace)];
+				}),
 		);
 		rebindInlineFields(record, transformed);
 		return transformed;

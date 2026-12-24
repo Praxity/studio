@@ -70,3 +70,37 @@ it("reveals a correct option with its definition", () => {
 	);
 	expect(container.textContent).not.toContain("[PPE]");
 });
+
+it.each([
+	[
+		"match",
+		"- Hat [PPE]{} -> Uses [PPE]{}\n- Tools -> Hands\n",
+		"Hat PPE (Protective gear): Uses PPE (Protective gear)",
+	],
+	["order", "1. Wear [PPE]{}\n2. Start\n3. Stop\n", "Wear PPE (Protective gear)"],
+	[
+		"categorize",
+		":: Safe\n- Clean [PPE]{}\n:: Unsafe\n- Run\n",
+		"Clean PPE (Protective gear): Safe",
+	],
+])("reveals a %s answer with its definition", (type, body, answer) => {
+	const container = question(`::: ${type} Answer {scored}\n${body}:::\n`, {
+		feedbackMode: "reveal",
+	});
+	if (type === "match")
+		for (const [index, select] of screen.getAllByRole("combobox").entries()) {
+			fireEvent.click(select);
+			fireEvent.click(
+				screen.getAllByRole("option", { name: index ? /^Uses/ : "Hands" }).at(-1) as HTMLElement,
+			);
+		}
+	if (type === "categorize")
+		for (const radio of screen.getAllByRole("radio", { name: /Unsafe|Run: Safe/ }))
+			fireEvent.click(radio);
+	for (let move = 0; type === "order" && move < 2; move++)
+		fireEvent.click(screen.getAllByRole("button", { name: /^Move .* down$/ })[0]);
+	fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+	const revealed = container.querySelector("[data-assessment-correct-answers]");
+	expect(revealed?.textContent).toContain(answer);
+	expect(revealed?.querySelector("button, [role=button], [tabindex]")).toBeNull();
+});

@@ -9,6 +9,7 @@ import {
 } from "@praxity/shared-blocks/assessment-choice";
 import { optionReport } from "@praxity/shared-blocks/assessment-content";
 import { categorizeItems } from "@praxity/shared-blocks/assessment-saved-state";
+import { preparePageFootnotes } from "@praxity/shared-blocks/page-footnotes";
 import type { AssessmentBlockData, PraxityBlock } from "@praxity/shared-blocks/types";
 import { JSDOM } from "jsdom";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -240,6 +241,65 @@ it("keeps the identity of every block and answer when a mention gains its defini
 	).toEqual(expected);
 });
 
+it("keeps the footnote numbers inside saved answers", async () => {
+	const lesson = (term: string) => `# Practice
+
+::: note Note ${term} @source{Title note.}
+Text @source{Body note.}
+:::
+
+::: choice Which one?
+(x) Use \\*mask\\* ${term} @source{Option note.}
+( ) Take ${term} @source{Literal note.}
+:::
+
+::: match Pair
+- ${term} -> Uses hands @source{Match note.}
+- Tools -> Uses gloves
+:::
+
+::: categorize Sort
+:: Safe
+- Clean ${term}
+- Helmet @source{Helmet note.}
+:: Unsafe
+- Bare hands
+:::
+`;
+	for (const [term, name] of [
+		["[PPE]{}", "ppe"],
+		["[PPE]{Protective gear}", "ppe-protective-gear"],
+	]) {
+		await course({ "practice.prax": lesson(term), "rules.prax": definingLesson });
+		const { blocks } = await input();
+		const prepared = preparePageFootnotes(blocks, "page", {
+			footnote: "Footnote",
+			footnotes: "Footnotes",
+		});
+		const [choice, match, categorize] = assessments(prepared);
+		const number = (index: number) =>
+			`<sup class="praxity-footnote-ref"><span class="praxity-sr-only">Footnote </span>[${index}]</sup>`;
+		if (
+			choice.response.type !== "choice" ||
+			match.response.type !== "matching" ||
+			categorize.response.type !== "categorize"
+		)
+			throw new Error("Expected a choice, a match and a categorize question");
+		expect(match.response.pairs[0].correctMatch).toBe(`Uses hands ${number(3)}`);
+		expect(categorizeItems(categorize.response.categories)[1].key).toBe(
+			JSON.stringify([`Helmet ${number(4)}`, 0]),
+		);
+		expect(
+			choiceInteractionReport(
+				choice.response.options.map(optionReport),
+				new Set([choice.response.options[0].id]),
+				"en",
+			).responseText,
+		).toBe(`use-mask-${name}-footnote-2`);
+		expect(JSON.stringify(prepared.at(-1)?.data.content).match(/<li>/g)).toHaveLength(4);
+	}
+});
+
 const runtime = { appVersion: "0.2.0", exportAssetsDir: "/studio/export-assets" };
 it.each([
 	[
@@ -298,6 +358,18 @@ it.each([
 		}
 	},
 );
+
+it("refuses two definitions in one lesson, naming the line and term", async () => {
+	await course({
+		"rules.prax": "# Rules\n\nWear [PPE]{Protective gear}.\n\nClean [PPE]{Other gear}.\n",
+	});
+	const message =
+		"rules.prax:5:7: conflicting-glossary-definitions: “PPE” already has a different definition at rules.prax:3. Keep one definition and write [PPE]{} everywhere else.";
+	await expect(input()).rejects.toMatchObject({ message });
+	const result = await runPraxityCli(["inspect", root], runtime);
+	expect(result.exitCode).toBe(1);
+	expect(result.stderr).toContain(message);
+});
 
 it("does not count a definition in a lesson the course leaves out", async () => {
 	await course({ "practice.prax": "# Practice\n\nBring [PPE]{}.\n" });

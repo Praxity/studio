@@ -95,13 +95,7 @@ async function inspectProjectSnapshot(
 		[...identity.lessons].map(([path, read]) => ({ path, read })),
 		adviceLocale,
 	);
-	readCourseGlossary(
-		orderedLessons.flatMap((path) => {
-			const read = identity.lessons.get(path);
-			return read ? [{ path, read }] : [];
-		}),
-		adviceLocale,
-	);
+	readCourseGlossary(orderedLessons, identity.lessons, adviceLocale);
 	const sidecar = await readNarrationSidecar(projectDir, identity.identity.course.courseId);
 	const lessons: InspectedLesson[] = [];
 	const warnings: CourseInspection["warnings"] = [

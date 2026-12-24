@@ -2005,11 +2005,7 @@ export function validateCourse(
 		});
 	};
 	for (const lesson of lessons) {
-		diagnostics.push(
-			...lesson.tree.diagnostics
-				.filter((d) => d.code !== "conflicting-glossary-definitions")
-				.map((d) => ({ ...d, path: lesson.path })),
-		);
+		diagnostics.push(...lesson.tree.diagnostics.map((d) => ({ ...d, path: lesson.path })));
 		const all = descendants(lesson.tree.root);
 		nodes.set(lesson, all);
 		for (const page of lesson.tree.root.children)

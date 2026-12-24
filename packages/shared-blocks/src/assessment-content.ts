@@ -151,7 +151,7 @@ export function optionLabelHtml(option: Record<string, unknown>): string {
 export function optionReport(option: ChoiceResponse["options"][number]) {
 	const owner = option as unknown as Record<string, unknown>;
 	const label = htmlToPlainText(optionLabelHtml(owner));
-	const reportLabel = (owner._inline as Record<string, unknown> | undefined)?.reportLabel;
+	const reportLabel = owner._reportLabel;
 	return {
 		id: option.id,
 		label,

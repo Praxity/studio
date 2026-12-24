@@ -109,6 +109,18 @@ const inlineTree = (raw: string) => {
 	placeholders(tree.children);
 	return tree;
 };
+const literalSourceTree = (raw: string) => {
+	const tree = tokenizeInline(raw);
+	const literal = (nodes: readonly InlineNode[]): InlineNode[] =>
+		nodes.map((node) =>
+			node.kind === "source" || node.kind === "sources"
+				? { kind: "text", raw: node.raw, start: node.start, end: node.end, value: node.raw }
+				: "children" in node
+					? { ...node, children: literal(node.children) }
+					: node,
+		);
+	return { ...tree, children: literal(tree.children) };
+};
 const authoredInline = (raw: string, interactive: InlineInteractivity = true) =>
 	renderInlineTree(inlineTree(raw), { interactive });
 const termsIn = (nodes: readonly InlineNode[]): InlineTerm[] =>
@@ -169,8 +181,8 @@ export function toBlocks(
 		field && hasDefinedTerm(field.raw)
 			? decodeEscapes(flattenMentions(field.raw), "ascii")
 			: String(field?.value ?? "");
-	const displayCopy = (field: string, raw: string, interactive: InlineInteractivity = true) =>
-		hasDefinedTerm(raw) ? { _inline: { [field]: inline(raw, interactive) } } : {};
+	const displayCopy = (field: string, tree: InlineTree, interactive: InlineInteractivity = true) =>
+		hasDefinedTerm(tree.source) ? { _inline: { [field]: render(tree, interactive) } } : {};
 	const nodes = new Map<string, LessonNodeRecord>();
 	const optionFeedback: TreeNode[] = [];
 	let keepInlineTrees = false;
@@ -263,12 +275,17 @@ export function toBlocks(
 		raw: string,
 		decoded: string,
 		mentionInteractivity: InlineInteractivity = false,
-	): { _inline?: Record<string, string> } =>
-		hasDefinedTerm(raw)
-			? displayCopy(field, raw, mentionInteractivity)
-			: authoredInline(raw, false) === authoredInline(decoded, false)
-				? {}
-				: { _inline: { [field]: authoredInline(raw, false) } };
+	): { _inline?: Record<string, string> } => {
+		const authored = authoredInline(raw, false);
+		const same = authored === authoredInline(decoded, false);
+		if (hasDefinedTerm(raw))
+			return displayCopy(
+				field,
+				same ? literalSourceTree(raw) : inlineTree(raw),
+				mentionInteractivity,
+			);
+		return same ? {} : { _inline: { [field]: authored } };
+	};
 	const checklistText = (raw: string, decoded: string) => {
 		const html = inline(raw, "links");
 		return raw === decoded && html === escapeHtml(decoded) ? {} : { _inline: { text: html } };
@@ -554,9 +571,7 @@ export function toBlocks(
 							id: id(option),
 							label,
 							...display,
-							...(shownLabel === authoredLabel
-								? {}
-								: { _inline: { ...display._inline, reportLabel: authoredLabel } }),
+							...(shownLabel === authoredLabel ? {} : { _reportLabel: authoredLabel }),
 							_inlineTrees: { label: { trees: [authoredTree], display: shownLabel } },
 							isCorrect: option.correct === true,
 							...(partText(option, "feedback")
@@ -600,7 +615,7 @@ export function toBlocks(
 					items: descendants(node, "step").map((step, index) => ({
 						id: id(step),
 						...inlineHtmlFields({ label: authoredInline(text(step)) }),
-						...displayCopy("label", text(step)),
+						...displayCopy("label", inlineTree(text(step))),
 						correctPosition: index,
 					})),
 				};
@@ -669,7 +684,7 @@ export function toBlocks(
 						.map((entry) => ({
 							id: id(entry),
 							...inlineHtmlFields({ text: authoredInline(text(entry)) }),
-							...displayCopy("text", text(entry)),
+							...displayCopy("text", inlineTree(text(entry))),
 						})),
 				};
 				break;
@@ -756,10 +771,12 @@ export function toBlocks(
 					label: row.slice(1).join(" "),
 					...displayCopy(
 						"label",
-						(node.rows?.[index].cells ?? [])
-							.slice(1)
-							.map((cell) => cell.raw)
-							.join(" "),
+						literalSourceTree(
+							(node.rows?.[index].cells ?? [])
+								.slice(1)
+								.map((cell) => cell.raw)
+								.join(" "),
+						),
 					),
 				})),
 			});
@@ -875,7 +892,7 @@ export function toBlocks(
 				return [
 					block(node, "note", {
 						...(title ? { title } : {}),
-						...displayCopy("title", authoredSubject(node)),
+						...displayCopy("title", literalSourceTree(authoredSubject(node))),
 						content: proseHtml(node),
 						color: s.tone,
 						style: s.style,
@@ -933,7 +950,7 @@ export function toBlocks(
 						...(caption?.value?.raw.trim()
 							? { _inline: { caption: boundInline(caption, caption.value.raw, "caption") } }
 							: {}),
-						transcript: partMarkdown(node, "transcript"),
+						transcript: partPlain(node, "transcript"),
 						captions: s.captions,
 					}),
 				];
@@ -1038,7 +1055,7 @@ export function toBlocks(
 					node.type === "cards" ? "card" : node.type === "comparison" ? "columns" : node.type,
 					{
 						...(title && node.type === "cards"
-							? { title, ...displayCopy("title", authoredSubject(node)) }
+							? { title, ...displayCopy("title", literalSourceTree(authoredSubject(node))) }
 							: {}),
 						items,
 						...(node.type === "accordion"
@@ -1090,7 +1107,7 @@ export function toBlocks(
 				return [
 					block(node, "assessmentGroup", {
 						groupName: title,
-						...displayCopy("groupName", authoredSubject(node)),
+						...displayCopy("groupName", literalSourceTree(authoredSubject(node))),
 						...(foldedPageTitles.has(node) ? { _foldedPageTitle: true } : {}),
 						...(title && node.headingLevel !== 2 ? { _headingLevel: node.headingLevel } : {}),
 						memberBlockIds: members
@@ -1105,7 +1122,7 @@ export function toBlocks(
 				return [
 					block(node, "checklist", {
 						...(title ? titleData : {}),
-						...displayCopy("title", authoredSubject(node)),
+						...displayCopy("title", literalSourceTree(authoredSubject(node))),
 						items: node.children
 							.filter((child) => child.kind === "task")
 							.map((task) => ({
@@ -1123,7 +1140,7 @@ export function toBlocks(
 				return [
 					block(node, "rating", {
 						...inlineHtmlFields({ label: authoredInline(authoredSubject(node)) }),
-						...displayCopy("label", authoredSubject(node)),
+						...displayCopy("label", inlineTree(authoredSubject(node))),
 						...(proseChildren(node).length ? { description: proseChildren(node) } : {}),
 						scale: scale(node),
 						maxValue: scale(node).length,

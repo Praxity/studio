@@ -2782,16 +2782,22 @@ export function PreviewAssessmentBlock({
 			case "matching":
 				return response.pairs
 					.filter((pair) => matchingSelections[pair.id] !== pair.correctMatch)
-					.map((pair) => `${pair.prompt}: ${pair.correctMatch}`);
+					.map(
+						(pair) =>
+							`${preparedInline(pair, "prompt") ?? pair.prompt}: ${preparedInline(pair, "correctMatch") ?? pair.correctMatch}`,
+					);
 			case "sequence":
 				return [...response.items]
 					.sort((a, b) => a.correctPosition - b.correctPosition)
-					.map((item) => item.label);
+					.map((item) => preparedInline(item, "label") ?? item.label);
 			case "fillBlank":
 				return response.blanks.map((blank) => blank.answer);
 			case "categorize":
 				return response.categories.flatMap((category) =>
-					category.items.map((item) => `${item}: ${category.name}`),
+					category.items.map(
+						(item, index) =>
+							`${preparedInline(category, ["items", index]) ?? item}: ${category.name}`,
+					),
 				);
 			default:
 				return [];

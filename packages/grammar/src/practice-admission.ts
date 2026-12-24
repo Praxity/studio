@@ -146,9 +146,14 @@ export function assertCourseRequirements(
 }
 
 export function readCourseGlossary(
-	lessons: readonly { path: string; read: ReadLessonResult }[],
+	paths: readonly string[],
+	reads: ReadonlyMap<string, ReadLessonResult>,
 	locale = "en",
 ): CourseGlossary {
+	const lessons = paths.flatMap((path) => {
+		const read = reads.get(path);
+		return read ? [{ path, read }] : [];
+	});
 	const { diagnostics, glossary } = validateCourse(
 		lessons.map(({ path, read }) => ({ path, tree: read.tree })),
 	);

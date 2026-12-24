@@ -480,20 +480,6 @@ async function prepareIdentity(
 	return { identity: durable, savedSources };
 }
 
-function courseGlossary(
-	options: BuildExportInputFromProjectOptions,
-	orderedLessons: readonly string[],
-	identity: ResolvedCourseIdentity,
-): CourseGlossary {
-	return readCourseGlossary(
-		orderedLessons.flatMap((path) => {
-			const read = identity.lessons.get(path);
-			return read ? [{ path, read }] : [];
-		}),
-		options.adviceLocale,
-	);
-}
-
 async function buildLessonInputFromProject(
 	options: BuildExportInputFromProjectOptions,
 	admitted?: ResolvedCourseIdentity,
@@ -526,7 +512,7 @@ async function buildLessonInputFromProject(
 	if (lessonSource === undefined) throw new Error(`Lesson file not found: ${targetLesson}`);
 	const parsedLesson = await parseLessonSource(options.projectDir, targetLesson, lessonSource, {
 		cast: manifest.cast,
-		glossary: courseGlossary(options, orderedLessons, identity),
+		glossary: readCourseGlossary(orderedLessons, identity.lessons, options.adviceLocale),
 		identity,
 	});
 	const workspace = await readWorkspaceConfig(
@@ -910,7 +896,7 @@ async function buildCourseInputSnapshot(
 		undefined,
 		options.preparePdf ? "native-pdf" : "runtime",
 	);
-	const glossary = courseGlossary(options, orderedLessons, identity);
+	const glossary = readCourseGlossary(orderedLessons, identity.lessons, options.adviceLocale);
 	const narrationSidecar = await readNarrationSidecar(
 		options.projectDir,
 		identity.identity.course.courseId,
