@@ -1,13 +1,14 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import type {
-	AssessmentDeckOptions,
-	PraxityBlock,
-	RetrievalSheetContent,
+import {
+	type AssessmentDeckOptions,
+	buildSlugMap,
+	type PraxityBlock,
+	type RetrievalSheetContent,
 } from "@praxity/content-model";
 import { isInlineProjectionMetadataKey } from "@praxity/content-model/inline-fields";
 import { getInlineField } from "@praxity/content-model/inline-preparation";
-import { partitionLessonPages, practiceDiagnosticMessage } from "@praxity/grammar";
+import { isSafeUrl, partitionLessonPages, practiceDiagnosticMessage } from "@praxity/grammar";
 import {
 	adaptGrammarPreviewBlocks,
 	constructWriteDistractorsPromptBlock,
@@ -18,6 +19,7 @@ import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
 import { imageFloatRegions } from "@praxity/shared-blocks/image-float";
 import { extractNarrationSegments, renderNarrationScript } from "@praxity/shared-blocks/narration";
 import { preparePageFootnotes } from "@praxity/shared-blocks/page-footnotes";
+import { splitBlocksIntoPages } from "@praxity/shared-blocks/split-pages";
 import { distractorOptionKey } from "@praxity/shared-blocks/write-distractors-content";
 import { validateContent as validateRetrievalSheet } from "learning-patterns/patterns/retrieval-sheet/logic.js";
 import { strings as retrievalSheetStrings } from "learning-patterns/patterns/retrieval-sheet/strings.js";
@@ -42,7 +44,7 @@ import {
 	typstString,
 } from "../renderers/typst/common.ts";
 import { type PdfAssessmentContext, renderPdfAssessment } from "./course-pdf-assessments.ts";
-import { renderPdfContent } from "./course-pdf-content.ts";
+import { courseOnlyNote, renderPdfContent } from "./course-pdf-content.ts";
 import { renderPdfEquation } from "./course-pdf-math.ts";
 import { coursePdfTextLayout, coursePdfTheme } from "./course-pdf-theme.ts";
 import { compileTypstNative as compileTypst } from "./typst-native-compiler.ts";
@@ -388,6 +390,40 @@ const copy = {
 	},
 };
 
+const linkRefusals = {
+	en: {
+		address: (lesson: string, link: string, target: string) =>
+			`In the lesson “${lesson}”, the PDF can’t use the address of the link “${link}” (${target}). Use a course file or page, or an https:, http:, mailto: or tel: address.`,
+		missing: (lesson: string, link: string, target: string) =>
+			`In the lesson “${lesson}”, the link “${link}” (${target}) goes to content that is hidden or isn’t in the PDF. Show that content or change the link.`,
+	},
+	fr: {
+		address: (lesson: string, link: string, target: string) =>
+			`Dans la leçon « ${lesson} », le PDF ne peut pas utiliser l’adresse du lien « ${link} » (${target}). Utilisez un fichier ou une page du cours, ou une adresse https:, http:, mailto: ou tel:.`,
+		missing: (lesson: string, link: string, target: string) =>
+			`Dans la leçon « ${lesson} », le lien « ${link} » (${target}) mène à un contenu masqué ou absent du PDF. Affichez ce contenu ou modifiez le lien.`,
+	},
+};
+
+const pageFile = /^(?:\.\/)?([^/?#]+)\.html(?:[?#]|$)/;
+const pdfAnchor = (lessonId: string, id: string) =>
+	`p-${Buffer.from(`${lessonId}/${id}`).toString("hex")}`;
+
+function publishedPageAnchors(lessons: CoursePdfLesson[]): Map<string, string> {
+	const pages = lessons.flatMap((lesson) =>
+		splitBlocksIntoPages(lesson.blocks, lesson.title).map(({ id, title }) => ({
+			id,
+			title,
+			anchor: pdfAnchor(lesson.id, id),
+		})),
+	);
+	const slugs = buildSlugMap(pages);
+	return new Map([
+		...pages.slice(0, 1).map(({ anchor }) => ["index", anchor] as const),
+		...pages.map(({ id, anchor }) => [slugs.get(id) as string, anchor] as const),
+	]);
+}
+
 const IMAGE_SIZES: Record<string, number> = { small: 0.33, medium: 0.5, large: 0.75 };
 
 const WIDE_BLOCKS = new Set([
@@ -516,6 +552,10 @@ export function buildCoursePdfSource(options: CoursePdfOptions): {
 	let usesMath = false;
 	let scopeNumber = 0;
 	const headingRanks: number[] = [];
+	type InternalLink = { destination: string; refuse: () => never };
+	const internalLinks: InternalLink[][] = [];
+	const printedAnchors = new Set<string>();
+	let pageAnchors: Map<string, string> | undefined;
 
 	for (const lesson of options.lessons) {
 		const fail = (message: string, id?: string): never => {
@@ -570,8 +610,9 @@ export function buildCoursePdfSource(options: CoursePdfOptions): {
 		const printedIds = new Set<string>();
 		const questionIds = new Set<string>();
 		const blockAliases = new Map<string, string[]>();
-		const anchor = (id: string) => `p-${Buffer.from(`${lesson.id}/${id}`).toString("hex")}`;
-		const linkTargets: string[] = [];
+		const anchor = (id: string) => pdfAnchor(lesson.id, id);
+		const linkTargets: InternalLink[] = [];
+		internalLinks.push(linkTargets);
 		const aliases = (id: string, names: unknown[]): string =>
 			names
 				.filter((name): name is string => typeof name === "string" && !!name && name !== id)
@@ -677,22 +718,52 @@ export function buildCoursePdfSource(options: CoursePdfOptions): {
 			usesMath = true;
 			return result;
 		};
-		const link = (target: unknown, label: string, id: string): string => {
+		const link = (
+			target: unknown,
+			label: string,
+			{ id, name, note }: { id: string; name: string; note: () => string },
+		): string => {
 			if (typeof target !== "string" || !target) return label;
-			if (target.startsWith("#")) {
+			const refuse = (reason: keyof typeof linkRefusals.en) => (): never =>
+				fail(
+					linkRefusals[(options.diagnosticLocale ?? lesson.locale).startsWith("fr") ? "fr" : "en"][
+						reason
+					](lesson.title, name || target, target),
+					id,
+				);
+			const internal = (destination: string) => {
+				linkTargets.push({ destination, refuse: refuse("missing") });
+				return `#link(<${destination}>)[${label}]`;
+			};
+			const url = target.trim();
+			if (url.startsWith("#")) {
 				let destination: string;
 				try {
-					destination = decodeURIComponent(target.slice(1));
+					destination = decodeURIComponent(url.slice(1));
 				} catch {
-					return fail("Invalid internal link.", id);
+					return refuse("missing")();
 				}
-				linkTargets.push(destination);
-				return `#link(<${anchor(destination)}>)[${label}]`;
+				return internal(anchor(destination));
 			}
-			const rendered = safeTypstLink(target, label);
-			if (rendered === label)
-				fail("Links must target an included page/block or a safe web/email URL.", id);
-			return rendered;
+			const file = pageFile.exec(url)?.[1];
+			if (file) {
+				pageAnchors ??= publishedPageAnchors(options.lessons);
+				const page = pageAnchors.get(file);
+				if (page) return internal(page);
+			}
+			const rendered = safeTypstLink(url.startsWith("//") ? `https:${url}` : url, label);
+			if (rendered !== label) return rendered;
+			if (
+				!/^(?:praxity-asset|asset):/i.test(url) &&
+				(!isSafeUrl(url) || /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(url))
+			)
+				return refuse("address")();
+			return `${label}${note()}`;
+		};
+		const noteCourseOnly = (id: string, noteLocale: string): string => {
+			const note = courseOnlyNote(noteLocale);
+			warn(note, id);
+			return escapeTypst(note);
 		};
 		const convert = (html: string, id: string, contentLocale = lesson.locale): string =>
 			htmlToTypst(html, {
@@ -741,7 +812,12 @@ export function buildCoursePdfSource(options: CoursePdfOptions): {
 							},
 							id,
 						);
-					if (node.tagName === "a") return link(attr("href"), content, id);
+					if (node.tagName === "a")
+						return link(attr("href"), content, {
+							id,
+							name: stripHtml(serialize(node)),
+							note: () => `#footnote[${noteCourseOnly(id, contentLocale)}]`,
+						});
 					if (node.tagName === "sup" && attr("class") === "praxity-footnote-ref") {
 						const source = sources[Number(/\[(\d+)\]/.exec(stripHtml(serialize(node)))?.[1]) - 1];
 						if (source === undefined) fail("A numbered source has no text.", id);
@@ -1166,9 +1242,6 @@ export function buildCoursePdfSource(options: CoursePdfOptions): {
 							`#block(sticky: true)[\n\n#link(<q-${number}>)[Q${number}]\n\n]\n\n${rendered.answer?.()}`,
 						).body;
 						inAnswers = false;
-						for (const target of linkTargets)
-							if (!printedIds.has(target))
-								fail("Internal link targets hidden or missing content.", target);
 						return `#text(${language(blockLocale, lesson.id, id)})[${result}]`;
 					});
 			} else if (block.type === "assessmentGroup") {
@@ -1201,7 +1274,17 @@ export function buildCoursePdfSource(options: CoursePdfOptions): {
 					heading,
 					equation: (latex, alt) => equation(latex, alt, id, true, blockLocale),
 					chart: theme.chart,
-					link: (target, label) => link(target, label, id),
+					link: (target, label) =>
+						link(target, label, {
+							id,
+							name: stripHtml(
+								label.replace(
+									/\u0000PDFINLINE\d+X(\d+)END/g,
+									(_, index) => scope.snippets[Number(index)].html,
+								),
+							),
+							note: () => `\n\n${noteCourseOnly(id, blockLocale)}`,
+						}),
 					fail: (message) => fail(message, id),
 					warn: (message) => warn(message, id),
 				});
@@ -1544,7 +1627,7 @@ export function buildCoursePdfSource(options: CoursePdfOptions): {
 					),
 					notes: prepared.notes,
 				});
-			}
+			} else printedIds.delete(pageId);
 		};
 		const validBlocks: PraxityBlock[] = [];
 		for (const source of lesson.blocks) {
@@ -1584,8 +1667,7 @@ export function buildCoursePdfSource(options: CoursePdfOptions): {
 				fail("Assessment group references missing or duplicate printed questions.", group.id);
 			for (const id of group.members as string[]) grouped.add(id);
 		}
-		for (const target of linkTargets)
-			if (!printedIds.has(target)) fail("Internal link targets hidden or missing content.", target);
+		for (const id of printedIds) printedAnchors.add(anchor(id));
 		const slides = fragments.map(({ body, notes }) =>
 			notes
 				? `#px-slide(${typstString(local.narration)}, ${body}, (${notes},))`
@@ -1611,6 +1693,8 @@ export function buildCoursePdfSource(options: CoursePdfOptions): {
 			(render, index) => `${answers.length || index ? "#pagebreak()\n" : ""}${render()}`,
 		),
 	];
+	for (const { destination, refuse } of internalLinks.flat())
+		if (!printedAnchors.has(destination)) refuse();
 	const appendix = answerSections.length
 		? `#pagebreak()\n#heading(level: 1)[${strings.answers}]\n\n${answerSections.join("\n\n")}`
 		: "";

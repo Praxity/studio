@@ -35,7 +35,6 @@ const copy = {
 		media: "Media",
 		resource: "Companion resource",
 		open: "Open resource",
-		local: "Available in the interactive course; its contents are not included in this PDF.",
 		mediaOnly:
 			"This media has no authored transcript. View or listen to it in the interactive course.",
 		chart: "Chart data is also shown as a table because the chart has no text description.",
@@ -57,7 +56,6 @@ const copy = {
 		media: "Média",
 		resource: "Ressource complémentaire",
 		open: "Ouvrir la ressource",
-		local: "Disponible dans le cours interactif; son contenu n’est pas inclus dans ce PDF.",
 		mediaOnly:
 			"Ce média ne comprend pas de transcription rédigée. Consultez-le dans le cours interactif.",
 		chart:
@@ -76,21 +74,10 @@ const record = (value: unknown): value is Data =>
 	!!value && typeof value === "object" && !Array.isArray(value);
 const hidden = (value: Data) =>
 	value.hidden === true || value.hide === true || value.visible === false;
-const isLocalTarget = (url: string) =>
-	/^(?:praxity-asset:|asset:)/i.test(url) ||
-	(!/^[a-z][a-z\d+.-]*:/i.test(url) && !url.startsWith("#") && !url.startsWith("//"));
-const printLocalLinks = (html: string) => {
-	let local = false;
-	const printed = html.replace(
-		/<a\b[^>]*?\bhref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g,
-		(link, href: string, label: string) => {
-			if (!isLocalTarget(href.trim())) return link;
-			local = true;
-			return label;
-		},
-	);
-	return { printed, local };
-};
+export const courseOnlyNote = (locale: string) =>
+	locale.startsWith("fr")
+		? "Disponible dans le cours interactif; son contenu n’est pas inclus dans ce PDF."
+		: "Available in the interactive course; its contents are not included in this PDF.";
 
 export function renderPdfContent(block: PraxityBlock, ctx: PdfContentContext): string {
 	const { rich, field, fail, renderBlocks } = ctx;
@@ -132,14 +119,7 @@ export function renderPdfContent(block: PraxityBlock, ctx: PdfContentContext): s
 	};
 	const image = (src: unknown, alt: unknown, decorative = false) =>
 		ctx.image(text(src), decorative && !alt ? "" : requiredAlt(alt), { decorative });
-	const resource = (target: unknown, label: string): string => {
-		const url = text(target);
-		if (isLocalTarget(url)) {
-			ctx.warn(strings.local);
-			return join(label, escapeTypst(strings.local));
-		}
-		return ctx.link(url, label);
-	};
+	const resource = (target: unknown, label: string): string => ctx.link(text(target), label);
 	const table = (owner: Data): string => {
 		if (
 			!Array.isArray(owner.headers) ||
@@ -314,8 +294,8 @@ export function renderPdfContent(block: PraxityBlock, ctx: PdfContentContext): s
 			const label = optional(data, "title") || escapeTypst(strings.resource);
 			if (data.resourceType === "link")
 				return join(ctx.link(data.url, label), optional(data, "description"));
-			ctx.warn(strings.local);
-			return join(label, optional(data, "description"), escapeTypst(strings.local));
+			ctx.warn(courseOnlyNote(ctx.locale));
+			return join(label, optional(data, "description"), escapeTypst(courseOnlyNote(ctx.locale)));
 		}
 		case "embed":
 			return join(
@@ -531,12 +511,7 @@ export function renderPdfContent(block: PraxityBlock, ctx: PdfContentContext): s
 		case "checklist":
 			return join(
 				title(data),
-				...items(data.items).map((item) => {
-					const { printed, local } = printLocalLinks(getInlineField(item, "text", "links"));
-					if (!local) return `☐ ${rich(printed)}`;
-					ctx.warn(strings.local);
-					return `☐ ${rich(printed)} ${escapeTypst(strings.local)}`;
-				}),
+				...items(data.items).map((item) => `☐ ${rich(getInlineField(item, "text", "links"))}`),
 			);
 		case "signature":
 			return join(

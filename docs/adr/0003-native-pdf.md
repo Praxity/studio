@@ -90,6 +90,7 @@ Native workbooks preserve authored meaning through Typst, including shaping, hea
 - `assertNoHighlightPdf.visit`: Permanent native limitation, independent of temporary runtime publication admission. Scan hidden descendants before rendering or staging any workbook.
 - `buildCoursePdfSource`: Pure preparation: referenced assets come only from selected printable content.
 - `buildCoursePdfSource.convert.element`: A heading stays a short title; its definition moves to the foot of the page.
+- `buildCoursePdfSource.link`: The one rule for every authored link. A link to a course page by its published filename goes to that page when it is printed. A file or page outside the PDF prints as its label with `courseOnlyNote`: a footnote inside text, so it fits headings and narrow table cells, and a line below a button or resource. An unsafe or malformed address, or a `#` target that isn't printed, stops the export.
 - `buildCoursePdfSource.finish`: The appended block, if any, is only the source list; its items print as page footnotes.
 - `buildCoursePdfSource.select`: Malformed response records become PDF diagnostics before normalization; the adapter requires identities on actual child records.
 - `buildCoursePdfSource.pageNotes`: Narration is collected per page as (paragraph, sentence) units; px-slide places as many beside the slide as fit its height and continues the rest below.
@@ -114,7 +115,7 @@ Native workbooks preserve authored meaning through Typst, including shaping, hea
 ### `packages/format-renderers/src/renderers/typst/common.ts`
 
 - `TypstHtmlOptions.element`: Return undefined to use the shared semantic HTML mapping.
-- `safeTypstLink`: Only external web/email links. Unsafe targets retain their visible content.
+- `safeTypstLink`: Only external web, email and phone links. Unsafe targets retain their visible content.
 - `trimLayout`: Trim layout whitespace without removing intentional no-break spaces.
 - `renderTypstNode.signed`: For HTML ordered lists containing a negative label, emit positive sequential `enum.item` numbers and use a custom numbering function to reproduce the authored signed labels. Source: Typst v0.15.1 [`EnumItem.number`](https://github.com/typst/typst/blob/v0.15.1/crates/typst-library/src/model/enum.rs) is `Smart<u64>`, so the item number cannot represent a negative integer.
 

@@ -194,7 +194,7 @@ describe("course PDF workbook", () => {
 			),
 		);
 		expect(result.typstSource).toContain(
-			"☐ Read \\*this\\* PACKLABEL\\. Available in the interactive course\\; its contents are not included in this PDF\\.",
+			"☐ Read \\*this\\* PACKLABEL#footnote[Available in the interactive course\\; its contents are not included in this PDF\\.]\\.",
 		);
 		expect(result.typstSource.match(/Available in the interactive course/g)).toHaveLength(1);
 		expect(result.diagnostics).toContainEqual(
