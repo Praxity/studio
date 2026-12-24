@@ -85,6 +85,10 @@ test.beforeAll(async () => {
 		await artifact.dispose();
 	}
 	await writeFile(join(directory, "launch.html"), "<!doctype html><title>LMS</title>");
+	await writeFile(
+		join(directory, "frame.html"),
+		`<!doctype html><title>LMS</title><iframe title="Course" width="900" height="600" src="en/${slugs.en}.html"></iframe>`,
+	);
 	server = createServer(async (request, response) => {
 		const file = resolve(directory, `.${new URL(request.url ?? "/", "http://localhost").pathname}`);
 		if (!file.startsWith(directory + sep)) {
@@ -319,6 +323,59 @@ for (const ends of ["arrives late", "is blocked", "hangs"] as const)
 		}
 		expect(await storedAnswers(page)).toEqual(before);
 	});
+
+for (const [script, activity] of [
+	["island-self-check", "[data-self-check]"],
+	["island-write-distractors", "[data-write-distractors]"],
+] as const)
+	for (const leaves of ["the course page", "the LMS page"] as const)
+		test(`en in an LMS frame, ${activity} keeps unsaved text when the learner leaves ${leaves} and selects Back`, async ({
+			page,
+		}) => {
+			const course = page.frameLocator("iframe");
+			const root = course.locator(activity).first();
+			const box = root.locator("textarea").first();
+			await page.route(`**/${script}-*.js`, (route) => route.abort("connectionfailed"));
+			await page.goto(`${url}/frame.html`);
+			await expect(box).toBeEditable();
+			await box.pressSequentially(typed);
+			expect(await storedAnswers(page)).toEqual([]);
+			await page.unroute(`**/${script}-*.js`);
+			const other = `${url}/launch.html`;
+			if (leaves === "the course page") {
+				await box.evaluate((_, address) => location.assign(address), other);
+				await expect(course.locator("textarea")).toHaveCount(0);
+				await page.evaluate(() => history.back());
+			} else {
+				await page.goto(other);
+				await page.goBack();
+			}
+			await expect(root.getByRole("button").first()).toBeVisible();
+			await expect(box).toBeEditable();
+			await expect(box).toHaveValue(typed);
+		});
+
+test("en Back puts no words from one activity in the next one's empty box", async ({ page }) => {
+	const activities = page.locator("[data-write-distractors]");
+	const box = (index: number) => activities.nth(index).locator("[data-distractor-answer]");
+	await page.goto(`${url}/en/${slugs.en}.html`);
+	await box(0).fill(saved);
+	await activities.nth(0).getByRole("button", { name: "Check my answer", exact: true }).click();
+	await activities.nth(0).getByRole("button", { name: "Yes", exact: true }).click();
+	await activities.nth(0).locator("fieldset textarea").first().fill(typed);
+	await expect.poll(async () => (await storedAnswers(page)).join()).toContain(typed);
+	const before = await storedAnswers(page);
+	await page.goto(`${url}/launch.html`);
+	await page.goBack();
+	await expect(activities.nth(0).locator("fieldset textarea").first()).toHaveValue(typed);
+	await expect(activities.nth(1).getByRole("button").first()).toBeVisible();
+	await expect(box(1)).toBeEditable();
+	await expect(box(0)).toHaveValue(saved);
+	await expect(box(1)).toHaveValue("");
+	await expect(page.locator("[data-self-check] textarea").first()).toHaveValue("");
+	await page.waitForTimeout(1_000);
+	expect(await storedAnswers(page)).toEqual(before);
+});
 
 test("en first words are marked as not saved until the script that keeps them arrives", async ({
 	page,
