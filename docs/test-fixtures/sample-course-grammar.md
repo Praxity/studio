@@ -262,7 +262,7 @@ transcript: Silent video showing a white flower moving gently in the breeze.
 
 ## Audio
 
-::: audio /../superpowers/specs/evidence/2026-08-10-soniox-narration/en-control.mp3
+::: audio ../superpowers/specs/evidence/2026-08-10-soniox-narration/en-control.mp3
 title: Spoken Narration Sample
 transcript: Technical terms: WCAG, SCORM, xAPI, and Praxity. Course ABC-123 costs $1,249.50 on August 10, 2026.
 :::

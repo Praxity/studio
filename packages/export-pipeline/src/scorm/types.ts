@@ -169,7 +169,6 @@ export function assessmentRowsEvidence(rows: readonly unknown[]): InteractionEvi
 }
 
 export interface TrackInteractionOptions extends AssessmentAttemptMetadata {
-	matchingTargets?: number[];
 	onResponseTruncated?: (responseLimit: number) => void;
 	result?: "neutral";
 	choiceDefinition?: {
@@ -189,10 +188,6 @@ export function assessmentReportingOptions(
 		...assessmentEvidenceMetadata(input),
 		result: input.result === "neutral" ? "neutral" : undefined,
 		choiceDefinition: input.choiceDefinition as TrackInteractionOptions["choiceDefinition"],
-		matchingTargets:
-			Array.isArray(input.matchingTargets) && input.matchingTargets.every(isPositiveInteger)
-				? input.matchingTargets
-				: undefined,
 		assessmentType:
 			typeof input.groupId === "string"
 				? "assessmentGroup"

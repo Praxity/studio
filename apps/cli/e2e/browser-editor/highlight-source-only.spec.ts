@@ -120,6 +120,7 @@ for (const [lang, width, theme] of [
 			const root = page.locator("[data-highlight]");
 			await writeFile(file, updated.replace("{key}", '{key="true"}'));
 			await page.goto(invalidReady);
+			await page.getByRole("link", { name: "Open the preview anyway", exact: true }).click();
 			await expect(chunk(page)).toHaveText(updatedText);
 			await writeFile(file, recovered);
 			await page.goto(invalidReady);
