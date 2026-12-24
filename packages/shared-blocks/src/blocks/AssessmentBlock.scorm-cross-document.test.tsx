@@ -1,15 +1,18 @@
 import { MantineProvider } from "@mantine/core";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { JSDOM } from "jsdom";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SCORMRuntime } from "../../../export-pipeline/src/scorm/types";
 import { initializeCourseShell } from "../../../export-pipeline/template/src/course-shell";
 import { initializeScorm12Host } from "../../../export-pipeline/template/src/hosts/scorm12";
 import { initializeScorm2004Host } from "../../../export-pipeline/template/src/hosts/scorm2004";
 import { initPublishedAssessmentGroups } from "../../../export-pipeline/template/src/islands/island-assessment-group";
+import { compileVisibleExpression } from "../../../grammar/src/logic-condition";
 import { choiceContentSignature, choiceStateQuestion } from "../assessment-choice";
 import { LocaleContext } from "../i18n/locale-context";
 import { getStrings } from "../i18n/strings";
+import { initDomLogicRuntime } from "../logic/dom-logic-runtime";
+import { initiallyHiddenBlockIds } from "../logic/visibility";
 import type { AssessmentBlockData, PraxityBlock } from "../types";
 import { initAssessmentGroups } from "../viewer/assessment-group-runtime";
 import { navigatePageAction } from "../viewer/navigate-page";
@@ -77,8 +80,11 @@ function moodle(format: "scorm12" | "scorm2004", stored: Record<string, string> 
 	const get = (key: string) => {
 		calls.push(`get:${key}`);
 		error = "0";
-		if (key === "cmi.interactions._count")
-			return String(Object.keys(values).filter((k) => /^cmi.interactions.\d+.id$/.test(k)).length);
+		const list = /^cmi\.(interactions|objectives)\._count$/.exec(key)?.[1];
+		if (list)
+			return String(
+				Object.keys(values).filter((k) => new RegExp(`^cmi\\.${list}\\.\\d+\\.id$`).test(k)).length,
+			);
 		return values[key] ?? "";
 	};
 	const set = (key: string, value: string) => {
@@ -523,4 +529,424 @@ for (const format of ["scorm12", "scorm2004"] as const) {
 					});
 					expect(lms.calls).toEqual(atRefusal);
 				});
+	for (const locale of ["en", "fr"] as const)
+		describe(`${format} ${locale} a group with a question that a rule can hide`, () => {
+			const strings = getStrings(locale);
+			const whenSure = "block:sure.value >= 2";
+			const followUp = "block:a.isCorrect is true";
+			interface Launch {
+				visible?: string;
+				hide?: true;
+				questions?: Record<string, AssessmentBlockData>;
+				rating?: string;
+				savedRating?: number;
+				ratingLoaded?: boolean;
+				rulesLoaded?: boolean;
+				grouped?: boolean;
+			}
+			const open = (
+				stored: Record<string, string> = {},
+				{
+					visible = whenSure,
+					hide,
+					questions = { a: choice, b: choice },
+					rating = "0",
+					savedRating,
+					ratingLoaded = true,
+					rulesLoaded = true,
+					grouped = true,
+				}: Launch = {},
+			) => {
+				for (const dispose of disposals.splice(0)) dispose();
+				const lms = moodle(format, stored);
+				const names = Object.keys(questions);
+				const perQuestion = <T,>(value: (data: AssessmentBlockData) => T) =>
+					Object.fromEntries(names.map((name) => [name, value(questions[name])]));
+				page(lms.player, format, false, {
+					choiceStateQuestions: perQuestion((data) => choiceStateQuestion(data, false)),
+					choiceStateSignatures: perQuestion((data) => choiceContentSignature(data, false)),
+					choiceStateGroups: { group: { mode: "all", memberIds: names, requiredIds: names } },
+				});
+				window.HTMLElement.prototype.scrollIntoView = vi.fn();
+				document.documentElement.lang = locale;
+				if (savedRating) window.__praxityBlockState?.set("sure", { rating: savedRating });
+				const setting = hide ? { hide } : { visible };
+				const blocks = [
+					{ id: "sure", type: "rating", data: {} },
+					{
+						id: "group",
+						type: "assessmentGroup",
+						data: { mode: "all", memberBlockIds: names, passingScore: 80 },
+					},
+					...names.map((id) => ({
+						id,
+						type: "assessment",
+						data: { ...questions[id], ...(id === "b" ? setting : {}) },
+					})),
+				] as unknown as PraxityBlock[];
+				const hidden = initiallyHiddenBlockIds(blocks);
+				const view = render(
+					<MantineProvider>
+						<LocaleContext.Provider value={locale}>
+							<div
+								data-block-id="sure"
+								data-island="rating"
+								data-hydrated={ratingLoaded ? "" : undefined}
+								data-rating-value={ratingLoaded ? rating : undefined}
+							/>
+							<section className="deck-slide">
+								{names.map((id) => (
+									<div
+										className="praxity-block"
+										data-block-id={id}
+										hidden={hidden.has(id)}
+										key={id}
+									>
+										<PreviewAssessmentBlock blockId={id} data={questions[id]} />
+									</div>
+								))}
+							</section>
+						</LocaleContext.Provider>
+					</MantineProvider>,
+				);
+				const find = (selector: string) => view.container.querySelector(selector) as HTMLElement;
+				const loadRules = () => {
+					const rules = initDomLogicRuntime({
+						courseId: "cross-document",
+						pageId: "page",
+						blocks,
+						logic: {
+							rules: [],
+							variables: [],
+							visibility: hide
+								? []
+								: [{ blockId: "b", conditions: compileVisibleExpression(visible) }],
+						},
+					});
+					if (rules) disposals.push(rules.destroy);
+				};
+				if (rulesLoaded) loadRules();
+				if (grouped)
+					disposals.push(initAssessmentGroups({ blocks, root: view.container, labels: strings }));
+				act(() => vi.advanceTimersByTime(20));
+				return {
+					...lms,
+					view,
+					loadRules,
+					slide: () => find(".deck-slide"),
+					question: (id: string) => find(`.praxity-block[data-block-id="${id}"]`),
+					result: (id: string) =>
+						find(`[data-block-id="${id}"][data-assessment-display]`).getAttribute("data-result"),
+					rate: (value: string) => {
+						const rated = find('[data-block-id="sure"]');
+						rated.dataset.ratingValue = value;
+						rated.setAttribute("data-hydrated", "");
+						document.dispatchEvent(
+							new CustomEvent("praxity:block-interaction", { detail: { blockId: "sure" } }),
+						);
+						act(() => vi.advanceTimersByTime(20));
+					},
+					answer: (id: string, option: RegExp) =>
+						fireEvent.click(
+							view.getAllByRole("radio", { name: option, hidden: true })[names.indexOf(id)],
+						),
+					click: () => fireEvent.click(find(".praxity-ag-submit-btn")),
+					press: () => {
+						fireEvent.click(find(".praxity-ag-submit-btn"));
+						act(() => vi.advanceTimersByTime(100));
+					},
+					retry: () => {
+						fireEvent.click(view.getByRole("button", { name: strings.tryAgain }));
+						act(() => vi.advanceTimersByTime(400));
+					},
+					alert: () => view.queryByRole("alert"),
+					results: () => find("[data-assessment-group-results]"),
+					reported: () =>
+						Object.entries(lms.values).filter(
+							([key, value]) => /^cmi\.interactions\.\d+\.id$/.test(key) && value.includes("group"),
+						).length,
+					objective: () => [
+						lms.values["cmi.objectives.0.score.raw"],
+						lms.values[`cmi.objectives.0.${format === "scorm12" ? "status" : "success_status"}`],
+					],
+				};
+			};
+			const count = (correct: number, total: number) =>
+				strings.assessmentGroupCorrect
+					.replace("{correct}", String(correct))
+					.replace("{total}", String(total));
+			const save = () => expect(runtime().commit()).toBe(true);
+			const edited: AssessmentBlockData = {
+				...choice,
+				stem: [{ id: "stem", type: "text", data: { content: "Choose the safest action" } }],
+			};
+			const leaveOutSecond = (launch?: Launch) => {
+				const group = open({}, launch);
+				group.answer("a", /Stop/);
+				group.press();
+				expect(group.results()).toHaveTextContent(count(1, 1));
+				expect(group.objective()).toEqual(["100", "passed"]);
+				save();
+				return group.server;
+			};
+			const expectBothCounted = (group: ReturnType<typeof open>) => {
+				expect(group.results()).toHaveTextContent(count(1, 2));
+				expect(group.objective()).toEqual(["50", "failed"]);
+			};
+			beforeEach(() => {
+				vi.useFakeTimers();
+			});
+
+			it("reports the result without the hidden question and keeps it after a reopen", () => {
+				const server = leaveOutSecond();
+				const hidden = open(server);
+				expect(hidden.question("b")).not.toBeVisible();
+				expect(hidden.results()).toHaveTextContent(count(1, 1));
+				hidden.rate("2");
+				expect(hidden.question("b")).toBeVisible();
+				hidden.answer("b", /Go/);
+				hidden.press();
+				expect(hidden.result("b")).toBe("incorrect");
+				expect(hidden.results()).toHaveTextContent(count(1, 1));
+				expect(hidden.objective()).toEqual(["100", "passed"]);
+			});
+
+			it("leaves out a question marked hide when nothing shows it", () => {
+				leaveOutSecond({ hide: true });
+			});
+
+			it("gives a stuck group from an older export its result at the next Submit", () => {
+				const older = open({}, { grouped: false });
+				older.answer("a", /Stop/);
+				fireEvent.click(older.view.getByRole("button", { name: strings.submit }));
+				save();
+				const group = open(older.server);
+				expect(group.results()).toBeEmptyDOMElement();
+				expect(group.reported()).toBe(0);
+				group.press();
+				expect(group.results()).toHaveTextContent(count(1, 1));
+				expect(group.reported()).toBe(1);
+				expect(group.objective()).toEqual(["100", "passed"]);
+			});
+
+			it("asks for a question that the submission reveals, and counts a wrong answer to it", () => {
+				const group = open({}, { visible: followUp });
+				group.answer("a", /Stop/);
+				group.press();
+				expect(group.question("b")).toBeVisible();
+				expect(group.alert()).toHaveTextContent(strings.assessmentGroupRequiredError);
+				expect(group.reported()).toBe(0);
+				group.answer("b", /Go/);
+				group.press();
+				expectBothCounted(group);
+			});
+
+			it("reports at once when the submission hides the unanswered question", () => {
+				const group = open({}, { visible: "block:a.isAttempted is false" });
+				expect(group.question("b")).toBeVisible();
+				group.answer("a", /Stop/);
+				group.press();
+				expect(group.question("b")).not.toBeVisible();
+				expect(group.results()).toHaveTextContent(count(1, 1));
+				expect(group.objective()).toEqual(["100", "passed"]);
+			});
+
+			it("still needs an answer when the learner leaves the slide right after Submit", () => {
+				const group = open({}, { rating: "2" });
+				group.answer("a", /Stop/);
+				group.click();
+				act(() => vi.advanceTimersByTime(60));
+				group.slide().hidden = true;
+				act(() => vi.advanceTimersByTime(100));
+				expect(group.results()).toBeEmptyDOMElement();
+				expect(group.reported()).toBe(0);
+				group.slide().hidden = false;
+				group.answer("b", /Go/);
+				group.press();
+				expectBothCounted(group);
+			});
+
+			it("waits for the rules script before leaving a question out", () => {
+				const group = open({}, { rating: "2", rulesLoaded: false });
+				expect(group.question("b")).not.toBeVisible();
+				group.answer("a", /Stop/);
+				group.press();
+				expect(group.reported()).toBe(0);
+				expect(group.question("a").contains(document.activeElement)).toBe(true);
+				save();
+				const reopened = open(group.server, { rating: "2" });
+				expect(reopened.question("b")).toBeVisible();
+				reopened.answer("b", /Go/);
+				reopened.press();
+				expectBothCounted(reopened);
+			});
+
+			it("waits for a saved rating whose script loads late", () => {
+				const group = open({}, { savedRating: 2, ratingLoaded: false });
+				group.answer("a", /Stop/);
+				group.press();
+				expect(group.question("b")).not.toBeVisible();
+				expect(group.reported()).toBe(0);
+				group.rate("2");
+				expect(group.question("b")).toBeVisible();
+				group.answer("b", /Go/);
+				group.press();
+				expectBothCounted(group);
+			});
+
+			it("doesn't wait for a rating that has no saved answer", () => {
+				leaveOutSecond({ ratingLoaded: false });
+			});
+
+			it("counts both questions again after the author edits the one that counted", () => {
+				const server = leaveOutSecond();
+				const group = open(server, { questions: { a: edited, b: choice }, rating: "2" });
+				expect(group.results()).toBeEmptyDOMElement();
+				group.answer("a", /Stop/);
+				group.press();
+				expect(group.alert()).toHaveTextContent(strings.assessmentGroupRequiredError);
+				group.answer("b", /Go/);
+				group.press();
+				expectBothCounted(group);
+			});
+
+			it("keeps the result when the author edits only the question left out", () => {
+				const server = leaveOutSecond();
+				const group = open(server, { questions: { a: choice, b: edited }, rating: "2" });
+				expect(group.results()).toHaveTextContent(count(1, 1));
+				expect(group.objective()).toEqual(["100", "passed"]);
+			});
+
+			it("counts every question again after the author adds a required one", () => {
+				const server = leaveOutSecond();
+				const group = open(server, {
+					questions: { a: choice, b: choice, c: choice },
+					rating: "2",
+				});
+				expect(group.results()).toBeEmptyDOMElement();
+				for (const id of ["b", "c"]) group.answer(id, /Go/);
+				group.press();
+				expect(group.results()).toHaveTextContent(count(1, 3));
+				expect(group.objective()).toEqual(["33", "failed"]);
+			});
+
+			describe("with tries left", () => {
+				const questions = { a: { ...choice, attempts: 2 }, b: choice };
+				const failFirst = () => {
+					const group = open({}, { questions });
+					group.answer("a", /Go/);
+					group.press();
+					expect(group.results()).toHaveTextContent(count(0, 1));
+					expect(group.objective()).toEqual(["0", "failed"]);
+					return group;
+				};
+				const correctFirst = (group: ReturnType<typeof open>) => {
+					expect(group.question("b")).toBeVisible();
+					group.answer("a", /Stop/);
+					group.press();
+					expect(group.results()).toHaveTextContent(count(1, 1));
+					expect(group.objective()).toEqual(["100", "passed"]);
+				};
+
+				it("still leaves the question out after a reopen", () => {
+					const { server } = failFirst();
+					save();
+					const group = open(server, { questions, rating: "2" });
+					group.retry();
+					correctFirst(group);
+				});
+
+				it("still leaves the question out after Try again and a reopen", () => {
+					const group = failFirst();
+					group.retry();
+					save();
+					correctFirst(open(group.server, { questions, rating: "2" }));
+				});
+
+				it("counts both again after the author edits the one that counted", () => {
+					const { server } = failFirst();
+					save();
+					const group = open(server, {
+						questions: { a: { ...edited, attempts: 2 }, b: choice },
+						rating: "2",
+					});
+					group.answer("a", /Stop/);
+					group.answer("b", /Go/);
+					group.press();
+					expectBothCounted(group);
+				});
+			});
+
+			describe.each([
+				["edits the one that counted", { a: { ...edited, attempts: 2 }, b: choice }],
+				["adds a required one", { a: { ...choice, attempts: 2 }, b: choice, c: choice }],
+			])("with tries left, after the author %s", (_, questions) => {
+				const launch: Launch = { questions, rating: "2" };
+				const oldList = () => {
+					const group = open({}, { questions: { a: { ...choice, attempts: 2 }, b: choice } });
+					group.answer("a", /Go/);
+					group.press();
+					expect(group.reported()).toBe(1);
+					save();
+					expect(JSON.stringify(group.server)).toContain("skippedMemberIds");
+					return group.server;
+				};
+				const answerAllButSecond = (group: ReturnType<typeof open>) => {
+					if (!("c" in questions)) group.answer("a", /Stop/);
+					else group.answer("c", /Stop/);
+					group.press();
+				};
+				const expectStillAsked = (server: Record<string, string>) => {
+					const group = open(server, launch);
+					group.press();
+					expect(group.alert()).toHaveTextContent(strings.assessmentGroupRequiredError);
+					expect(group.reported()).toBe(1);
+					expect(group.objective()).toEqual(["0", "failed"]);
+				};
+
+				it("still asks for the question left out before, after another reopen", () => {
+					const group = open(oldList(), launch);
+					answerAllButSecond(group);
+					expect(group.alert()).toHaveTextContent(strings.assessmentGroupRequiredError);
+					save();
+					expectStillAsked(group.server);
+				});
+
+				it("still asks for it when the first visit never reached the LMS", () => {
+					const server = oldList();
+					open(server, launch);
+					const group = open(server, launch);
+					answerAllButSecond(group);
+					save();
+					expectStillAsked(group.server);
+				});
+
+				it("still asks for it when the LMS refused the first visit's save", () => {
+					const refusing = open(oldList(), launch);
+					refusing.fail("false");
+					answerAllButSecond(refusing);
+					expect(runtime().commit()).toBe(false);
+					const group = open(refusing.server, launch);
+					answerAllButSecond(group);
+					save();
+					expectStillAsked(group.server);
+				});
+
+				if (format === "scorm2004")
+					it("writes nothing when the learner reopens the course to review it", () => {
+						const group = open({ ...oldList(), "cmi.mode": "review" }, launch);
+						expect(group.question("b")).toBeVisible();
+						expect(group.calls.filter((call) => call.startsWith("set:"))).toEqual([]);
+					});
+			});
+
+			if (format === "scorm2004")
+				it("shows the same result when the learner reopens the course to review it", () => {
+					const server = leaveOutSecond();
+					const group = open({ ...server, "cmi.mode": "review" }, { rating: "2" });
+					expect(group.question("b")).toBeVisible();
+					expect(group.results()).toHaveTextContent(count(1, 1));
+					expect(group.calls.filter((call) => call.startsWith("set:"))).toEqual([]);
+				});
+		});
 }
