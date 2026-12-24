@@ -35,13 +35,16 @@ export function installEarlyAnswers(doc: Document, view: Window & typeof globalT
 		if (control instanceof view.HTMLInputElement) watch(control);
 	};
 	const parsed = () => {
-		for (const input of doc.querySelectorAll<HTMLInputElement>(`${ACTIVITIES} input:not(${TYPED})`))
+		const unproven = view.CSS?.supports?.("-moz-appearance", "none") ? TYPED : '[type="text"]';
+		for (const input of doc.querySelectorAll<HTMLInputElement>(
+			`${ACTIVITIES} input:not(${unproven})`,
+		))
 			watch(input);
 	};
 	doc.addEventListener("focusin", reach, true);
 	doc.addEventListener("pointerdown", reach, true);
 	if (doc.readyState === "loading")
-		doc.addEventListener("DOMContentLoaded", parsed, { once: true });
+		doc.addEventListener("readystatechange", parsed, { once: true });
 	else parsed();
 	const early = {
 		answers,

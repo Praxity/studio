@@ -202,12 +202,13 @@ in the head of every page, records checklist ticks, ratings and a signature's
 typed name given before their scripts attach (`early-answers.ts`). It listens to
 `click` on the checkbox or radio itself, bound when focus enters it, when the
 pointer goes down on it or its label, and for the rest when the page is parsed. A
-slider or a typed name counts only after focus or a pointer has reached the field.
-Containers and document keep no click listener. Attachment consumes each recorded
-answer once through the activity's normal interaction and save path. Early ticks
-are added to the saved ones; an early rating replaces the saved one; an early name
-never replaces a saved signature. A view-only reopening, a refused session or a
-page without a provider drops them and restores the saved state.
+typed name counts only after focus or a pointer has reached the field, and in
+Firefox so does a slider. Containers and document keep no click listener.
+Attachment consumes each recorded answer once through the activity's normal
+interaction and save path. Early ticks are added to the saved ones; an early
+rating replaces the saved one; an early name never replaces a saved signature. A
+view-only reopening, a refused session or a page without a provider drops them and
+restores the saved state.
 On a page with a document owner, recorded answers survive the first provider install
 from the initial, undefined provider. That admission gives only those answers a
 current ticket before publishing the provider lifetime; the initial ticket itself

@@ -16,6 +16,7 @@ afterEach(() => {
 	for (const cleanup of cleanups.splice(0)) cleanup();
 	document.removeEventListener("praxity:block-interaction", interaction);
 	interaction.mockClear();
+	vi.unstubAllGlobals();
 	delete window.__praxityBlockState;
 	delete window.__praxityEarlyAnswers;
 	document.body.replaceChildren();
@@ -110,12 +111,14 @@ const signed = () =>
 it.each([
 	["nothing", undefined],
 	["a cleared signature", { completed: false, method: "type", typedValue: "" }],
+	["an unsigned Draw tab", { completed: false, method: "draw", typedValue: "" }],
 ])("signs with a name typed early over %s", (_name, saved) => {
 	const { name, set, start, type } = setup({ sign: saved });
 	type("Ad");
 	type("Ada");
 	start();
 	expect(name.value).toBe("Ada");
+	expect(name.closest<HTMLElement>("[data-signature-panel]")?.hidden).toBe(false);
 	expect(signed()).toBe("true");
 	expect(set).toHaveBeenCalledExactlyOnceWith("sign", {
 		completed: true,
@@ -137,7 +140,35 @@ it.each([
 	expect(set).not.toHaveBeenCalled();
 });
 
+it("catches a click on a box that never had focus, once the page is parsed", () => {
+	const { box, set, start } = setup({});
+	const boxes = document.querySelector('[data-block-id="checks"]')?.outerHTML ?? "";
+	document.body.replaceChildren();
+	const readyState = vi.spyOn(document, "readyState", "get").mockReturnValue("loading");
+	installEarlyAnswers(document, window);
+	document.body.innerHTML = boxes;
+	readyState.mockRestore();
+	document.dispatchEvent(new Event("readystatechange"));
+	box("two").click();
+	start();
+	expect(set).toHaveBeenCalledExactlyOnceWith("checks", { checkedItemIds: ["two"] });
+});
+
+it.each([
+	["counts in browsers that restore silently", false, "3"],
+	["doesn't count in Firefox, whose restored tabs send the same event", true, "1"],
+])("a slider changed without focus or a pointer %s", (_name, firefox, shown) => {
+	vi.stubGlobal("CSS", { supports: () => firefox });
+	const { slider, set, start } = setup({ slide: { value: 1 } });
+	slider.value = "3";
+	slider.dispatchEvent(new Event("input", { bubbles: true }));
+	start();
+	expect(slider.value).toBe(shown);
+	expect(set).toHaveBeenCalledTimes(firefox ? 0 : 1);
+});
+
 it("ignores form values the browser put back, with or without an input event", () => {
+	vi.stubGlobal("CSS", { supports: () => true });
 	const { box, choice, slider, name, set, start } = setup({
 		sure: { value: 1 },
 		slide: { value: 1 },

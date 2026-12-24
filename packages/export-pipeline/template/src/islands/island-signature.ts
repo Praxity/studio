@@ -23,7 +23,9 @@ type SignatureBlockState = {
 	typedValue: string;
 };
 
-function readRestoredSignatureState(blockId: string): SignatureBlockState | undefined {
+function readRestoredSignatureState(
+	blockId: string,
+): (SignatureBlockState & { recorded: boolean }) | undefined {
 	if (!blockId) return undefined;
 	const state = readLearnerBlockState(blockId);
 	if (!state || typeof state !== "object" || Array.isArray(state)) return undefined;
@@ -33,6 +35,7 @@ function readRestoredSignatureState(blockId: string): SignatureBlockState | unde
 	if (typeof typedValue !== "string") return undefined;
 	const completed = (state as { completed?: unknown }).completed;
 	return {
+		recorded: completed === true,
 		completed: completed === true && method === "type" && typedValue.length > 0,
 		method,
 		typedValue: method === "type" ? typedValue : "",
@@ -60,12 +63,13 @@ function enhanceSignatureRoot(root: HTMLElement): () => void {
 
 	const blockId = root.dataset.blockId?.trim() ?? "";
 	const restored = readRestoredSignatureState(blockId);
+	const early = window.__praxityEarlyAnswers?.take(root, blockId);
+	const typed = restored?.recorded || !early?.value ? undefined : early;
 	let activeMethod: SignatureMethod =
-		restored?.method ?? (signature.dataset.initialMethod === "type" ? "type" : "draw");
+		(typed ? "type" : restored?.method) ??
+		(signature.dataset.initialMethod === "type" ? "type" : "draw");
 	let signed = restored?.completed ?? signature.dataset.signed === "true";
 	let focusMethod = activeMethod;
-	const early = window.__praxityEarlyAnswers?.take(root, blockId);
-	const typed = restored?.completed || restored?.method === "draw" ? undefined : early;
 	if (restored || !signed) input.value = typed?.value ?? restored?.typedValue ?? "";
 	let completedTimer: ReturnType<typeof setSelfCheckTimeout> | undefined;
 	let completionGeneration = 0;
@@ -327,7 +331,7 @@ function enhanceSignatureRoot(root: HTMLElement): () => void {
 		setStatus(signature.dataset.signedLabel);
 		scheduleCompletionTime(mounted);
 	}
-	if (typed?.value) signTyped(typed.current);
+	if (typed) signTyped(typed.current);
 	root.dataset.signatureEnhanced = "true";
 	root.setAttribute("data-hydrated", "");
 	return () => {
