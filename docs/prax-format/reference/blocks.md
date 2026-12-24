@@ -25,10 +25,11 @@ nothing you write disappears from the course.
 
 - Items of accordion, tabs, sequence, cards, comparison and columns can hold any
   block. So can the back of a card and a float on the page.
-- A text, note or quote holds paragraphs, lists, headings, code, math, plain
-  tables and dividers. It can also hold a text or float block with the
-  same kind of content. Put a checklist, a question or any other block before or
-  after it.
+- A text, note or quote holds paragraphs, lists, headings, images, code, math,
+  plain tables and dividers. It can also hold a text or float block with the same
+  kind of content. Put a checklist, a question or any other block before or after
+  it. Images there need alt text or `decorative`, as everywhere, but their other
+  settings have no effect.
 - Checklist, table, stats, dialogue, video, audio and embed hold only the lines
   their sections describe. Put introductory text before the block.
 - [Groups](blocks-assessments.md#group) and

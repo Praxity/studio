@@ -86,6 +86,10 @@ Authored values, rendered HTML, answer keys and durable identities have differen
 - `narrationDisplayText.nextTag`: Known adjacent cues take precedence over reference-link syntax; real references stay intact.
 - `narrationDisplayText`: A reference definition starts its own line. A colon within prose is ordinary punctuation.
 
+### `packages/content-model/src/nested-block-html.ts`
+
+- `nestedBlockHtml`: Text, note and quote publish one HTML string, which the export's asset rewriting doesn't enter. Images there take the package-relative address when the HTML is written, as text links do in `inline-tree.ts`. The missing-file check and the alt text advice read the finished HTML.
+
 ### `packages/content-model/src/page-slug.ts`
 
 - `buildSlugMap.usedFinalSlugs`: Keep content, glossary links and utility documents on distinct URLs in every caller.
