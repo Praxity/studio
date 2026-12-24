@@ -124,13 +124,15 @@ test("when the rules file fails, Next says so and Retry brings the page back", a
 	await expect(next(page)).not.toHaveAttribute("aria-disabled", "true");
 });
 
-test("Check keeps text the browser puts back after a reload", async ({ page }) => {
+test("Check keeps unsaved text the browser puts back after Back", async ({ page, browserName }) => {
+	test.skip(browserName !== "firefox", "Chromium leaves a read-only box empty after Back");
 	await fail(page, "island-self-check");
 	await open(page, "tabs");
 	await expect(answer(page)).toBeEditable();
 	await answer(page).pressSequentially("It is safer.");
 	await page.unroute("**/island-self-check-*.js");
-	await page.reload();
+	await open(page, "accordion");
+	await page.goBack();
 	await expect(answer(page)).toBeEditable();
 	await expect(answer(page)).toHaveValue("It is safer.");
 	await page.locator('[data-self-check-action="check"]').click();
