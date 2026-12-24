@@ -11,6 +11,7 @@ import { getStrings } from "../src/i18n/strings";
 import { initDomLogicRuntime } from "../src/logic/dom-logic-runtime";
 import type { AssessmentBlockData, PraxityBlock } from "../src/types";
 import { initAssessmentGroups } from "../src/viewer/assessment-group-runtime";
+import { clearRequiredValidation, showRequiredValidation } from "../src/viewer/required-blocks";
 
 const requiredMessage = "Answer all required questions before submitting.";
 const missingMessage = (...names: string[]) =>
@@ -255,6 +256,71 @@ describe("a question whose answer was cleared", () => {
 		expect(member(block.id)).toHaveAttribute("data-result", "incorrect");
 		expect(member(block.id)).toHaveAttribute("data-completed", "true");
 		expect(values.get(block.id)).toEqual(saved);
+	});
+});
+
+describe("a corrected answer after an early press of Next", () => {
+	let rules: ReturnType<typeof initDomLogicRuntime> = null;
+	afterEach(() => {
+		clearRequiredValidation();
+		rules?.destroy();
+		rules = null;
+	});
+	const open = (blocks: PraxityBlock[]) => {
+		installState();
+		render(<Page blocks={blocks} />);
+		rules = initDomLogicRuntime({
+			courseId: "course",
+			pageId: "page",
+			blocks,
+			logic: {
+				rules: [
+					{
+						blockId: "require",
+						conditions: {
+							operator: "and",
+							rules: [{ source: "variable:never", comparison: "isNot", value: true }],
+						},
+						actions: [{ type: "require", target: "check" }],
+					},
+				],
+			},
+		});
+	};
+	const messageGone = () =>
+		waitFor(() => expect(document.querySelector(".praxity-required-message")).toBeNull());
+
+	it("leaves a right blank unmarked", async () => {
+		open(parse("::: fill-blank Sky {name=check scored attempts=3}\nThe sky is {blue}.\n:::\n"));
+		fireEvent.change(screen.getByRole("textbox"), { target: { value: "red" } });
+		fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+		await waitFor(() =>
+			expect(screen.getByRole("textbox")).toHaveAttribute("aria-invalid", "true"),
+		);
+		expect(showRequiredValidation()).toBe(true);
+		fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+		fireEvent.change(screen.getByRole("textbox"), { target: { value: "blue" } });
+		fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+		await messageGone();
+		expect(screen.getByRole("textbox")).not.toHaveAttribute("aria-invalid", "true");
+	});
+
+	it("leaves a group's question unmarked when it was submitted empty first", async () => {
+		open(
+			group(
+				"mode=all requireAll",
+				choice("First", "scored dontKnow=false"),
+				choice("Second", "name=check scored dontKnow=false"),
+			),
+		);
+		fireEvent.click(radio("First right"));
+		await submitGroup("Submit all");
+		expect(document.querySelectorAll('[aria-invalid="true"]')).toHaveLength(1);
+		expect(showRequiredValidation()).toBe(true);
+		fireEvent.click(radio("Second right"));
+		await submitGroup("Submit all");
+		await messageGone();
+		expect(document.querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
 	});
 });
 
