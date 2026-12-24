@@ -333,7 +333,7 @@ The opener has no subject. Write a pipe table with each value in the first cell 
 
 Show an image with a text alternative. See the [example](../examples/patterns/image-layouts.prax).
 
-Write `![alt text](source){settings}` on its own line. Alt text is required unless decorative is true. Use empty alt text with decorative images. Keep settings after the closing parenthesis. A leading slash resolves from the project's asset root; remote assets need a safe media URL.
+Write `![alt text](source){settings}` on its own line. Alt text is required unless decorative is true. Use empty alt text with decorative images. Keep settings after the closing parenthesis. Start the address of a file in the course's `assets/` folder with `/assets/`; remote images need a full `https://` address.
 
 Follow [use decorative images sparingly](../skill/learners.md#use-decorative-images-sparingly) when choosing images. For narrated graphics, follow [add narration to graphics](../skill/learners.md#add-narration-to-graphics).
 
