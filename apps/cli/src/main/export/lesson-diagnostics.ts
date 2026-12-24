@@ -108,11 +108,11 @@ function sourceDiagnostics(
 	});
 }
 
-function assertPublishableLessons(
+export function lessonDiagnostics(
 	identity: ResolvedCourseIdentity,
 	locale = "en",
 	format: "runtime" | "native-pdf" = "runtime",
-): void {
+): { practice: PracticeSourceDiagnostic[]; diagnostics: LessonDiagnostic[] } {
 	const files = [...identity.lessons.keys()];
 	const practice = practiceAdmissionDiagnostics(
 		[...identity.lessons].map(([path, read]) => ({ path, read })),
@@ -126,6 +126,15 @@ function assertPublishableLessons(
 		}),
 		...sourceDiagnostics(identity, practice, locale),
 	].sort((a, b) => files.indexOf(a.file) - files.indexOf(b.file) || a.line - b.line);
+	return { practice, diagnostics };
+}
+
+function assertPublishableLessons(
+	identity: ResolvedCourseIdentity,
+	locale?: string,
+	format?: "runtime" | "native-pdf",
+): void {
+	const { practice, diagnostics } = lessonDiagnostics(identity, locale, format);
 	if (diagnostics.length)
 		throw new LessonDiagnosticsError(
 			practice[0]?.code ?? "project_invalid",

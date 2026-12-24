@@ -385,6 +385,12 @@ Studio prints its ready URL and serves the learner page in Read mode. `--no-open
 prints the URL without opening a browser. `--port` accepts a loopback port from
 1 to 65535. An explicit `--port` always wins; a busy `--port` refuses startup.
 
+When a lesson has an error that stops the export, the ready URL first shows a page that lists
+every error by lesson and line, in the course's language, with the same text as `praxity inspect`.
+"Check again" reads the lessons again, and opens the course once nothing is left to fix. "Open the
+preview anyway" opens the course with its errors. That link is left out when Studio can't build the
+course. An open course page never changes to the error page, even when it is reloaded.
+
 Without `--port`, Studio derives a Studio port in 28000–28999 from the canonical
 course directory, using the first four SHA-256 bytes as an unsigned big-endian
 integer, modulo 1000, plus 28000. Windows paths are lowercased before hashing.

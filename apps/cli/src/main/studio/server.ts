@@ -22,6 +22,7 @@ import {
 	withProjectFileTransaction,
 } from "../project-file-transactions";
 import { ownHttpResponse } from "../response-stream";
+import { type LessonErrorReport, lessonErrorPage } from "./lesson-error-page";
 import { createStudioProjectSession, StudioSessionError } from "./project-session";
 import { startStudioReadOnlyServer } from "./read-only-server";
 import { prepareStudioTemporaryOutputs } from "./temporary-outputs";
@@ -234,7 +235,10 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
 			for (const [route, admission] of canvasAdmissions)
 				if (admission.expires <= Date.now()) canvasAdmissions.delete(route);
 		}
-		let canvasBuilding: Promise<string | undefined> | undefined;
+		type CanvasBuild =
+			| { entry: string; errorPage?: string }
+			| { failure: unknown; errorPage: string };
+		let canvasBuilding: Promise<CanvasBuild | undefined> | undefined;
 		const csp = [
 			"default-src 'none'",
 			"script-src 'self'",
@@ -279,10 +283,47 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
 			return true;
 		}
 
-		function redirectCanvasDocument(res: ServerResponse, entry: string) {
-			res.writeHead(303, {
-				Location: `${readOnly.origin}/canvas${entry}?praxity-resume=0#`,
-			});
+		async function buildCanvas(signal: AbortSignal): Promise<CanvasBuild> {
+			const errorPage = async (courseUrl?: string) => {
+				const report = (await session.invoke("canvasLessonErrors", {})) as LessonErrorReport;
+				return report.errors.length ? lessonErrorPage(report, courseUrl) : undefined;
+			};
+			let entry: string;
+			try {
+				const built = (await session.invoke("canvasPreviewBuild", {})) as {
+					entryUrl: string;
+					pages: Array<{ slug: string }>;
+					designWarnings?: Array<{ file: string; message: string }>;
+				};
+				if (signal.aborted || closing) reject(503, "session_closed", t("serverRefusals.cancelled"));
+				for (const warning of built.designWarnings ?? [])
+					options.writeNotice?.(`${warning.file}: ${warning.message}\n`);
+				const page = built.pages[0];
+				if (!page) reject(404, "not_found", t("serverRefusals.noPage"));
+				entry = new URL(`${encodeURIComponent(page.slug)}.html`, built.entryUrl).pathname;
+			} catch (failure) {
+				if (signal.aborted || closing) throw failure;
+				const page = await errorPage().catch(() => undefined);
+				if (!page) throw failure;
+				if (!(failure instanceof StudioSessionError))
+					console.error("[studio] Project operation failed", failure);
+				return { failure, errorPage: page };
+			}
+			return { entry, errorPage: await errorPage(canvasDocumentUrl(entry)) };
+		}
+
+		function canvasDocumentUrl(entry: string) {
+			return `${readOnly.origin}/canvas${entry}?praxity-resume=0`;
+		}
+
+		function openCanvas(req: IncomingMessage, res: ServerResponse, built: CanvasBuild) {
+			if (built.errorPage && req.headers.accept?.includes("text/html")) {
+				res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+				res.end(built.errorPage);
+				return;
+			}
+			if ("failure" in built) throw built.failure;
+			res.writeHead(303, { Location: `${canvasDocumentUrl(built.entry)}#` });
 			res.end();
 		}
 
@@ -366,36 +407,19 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
 					if (canvasBuilding) {
 						if (req.headers["sec-fetch-dest"] !== "document")
 							reject(409, "canvas_busy", t("serverRefusals.compiling"));
-						const entry = await canvasBuilding;
-						if (!entry || signal.aborted || closing)
+						const built = await canvasBuilding;
+						if (!built || signal.aborted || closing)
 							reject(503, "session_closed", t("serverRefusals.cancelled"));
-						redirectCanvasDocument(res, entry);
+						openCanvas(req, res, built);
 						return;
 					}
 					if (!preview) reject(503, "preview_unavailable", t("serverRefusals.preview"));
-					let finishBuild: (entry?: string) => void = () => {};
-					canvasBuilding = new Promise<string | undefined>((resolve) => {
-						finishBuild = resolve;
-					});
-					let completedEntry: string | undefined;
+					const building = buildCanvas(signal);
+					canvasBuilding = building.catch(() => undefined);
 					try {
-						const built = (await session.invoke("canvasPreviewBuild", {})) as {
-							entryUrl: string;
-							pages: Array<{ slug: string }>;
-							designWarnings?: Array<{ file: string; message: string }>;
-						};
-						if (signal.aborted || closing)
-							reject(503, "session_closed", t("serverRefusals.cancelled"));
-						for (const warning of built.designWarnings ?? [])
-							options.writeNotice?.(`${warning.file}: ${warning.message}\n`);
-						const page = built.pages[0];
-						if (!page) reject(404, "not_found", t("serverRefusals.noPage"));
-						const entry = new URL(`${encodeURIComponent(page.slug)}.html`, built.entryUrl);
-						redirectCanvasDocument(res, entry.pathname);
-						completedEntry = entry.pathname;
+						openCanvas(req, res, await building);
 					} finally {
 						canvasBuilding = undefined;
-						finishBuild(completedEntry);
 					}
 					return;
 				}
