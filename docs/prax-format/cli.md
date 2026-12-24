@@ -105,24 +105,28 @@ praxity edit my-course setPageTitle --at week-4.prax#3 --arg 'title=Quick recall
 ```
 
 `praxity inspect my-course --blocks` lists each page with its address, such as
-`week-4.prax#3`, and its title as the `label`. When you renumber a course, run one
-command for each page title that has a number. You don't need `identity init`
-between them. Put a title that is only a number, or `true` or `false`, in double
-quotes: `--arg 'title="2027"'`.
+`week-4.prax#3`, its title as the `label` and its line in the file as `startLine`.
+Addresses change when you delete or move something, so list them again after that.
+When you renumber a course, run one command for each page title that has a number.
+You don't need `identity init` between them. Put a title that is only a number, or `true` or `false`, in double
+quotes: `--arg 'title="2027"'`. For a title with an apostrophe, use
+`--arg "title=What's next"`.
 
 If you changed titles or other saved content in the files, `identity init` and
-export often refuse. Put the old titles and text back, and put moved or removed
-content back in its old place, because `praxity edit` refuses until you do. Then
-make each change with `praxity edit`:
+export often refuse. First put the old titles and text back, and put moved or removed
+content back in its old place. Don't run `praxity edit` before that. It usually
+refuses, but when a page shares its old title with another page in the lesson, it
+can go ahead and give both pages new IDs. Then make each change with
+`praxity edit`:
 
 - `setPageTitle` for a page title;
 - `setText` for wording, with `--arg field=text` and `--arg 'text=<new text>'`. Use
   `field=subject` for a question and `field=value` for a `nav:` label;
-- `deleteBlocks` to remove a block or an answer option;
+- `deleteBlocks` to remove a block, an answer option or a `nav:` label;
 - `movePage` to move a page, with `--arg direction=up` or `--arg direction=down`;
 - `deletePage` to remove a page.
 
-No command changes page settings such as `{hideTitle}` or removes a `nav:` label.
+No command changes page settings such as `{hideTitle}`.
 
 For a question, use `setText` if it is still the same question. It keeps the ID,
 and a returning learner's old answer can still show, except in multiple choice.
