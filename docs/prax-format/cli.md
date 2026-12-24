@@ -1152,7 +1152,8 @@ diagnostic code in the message. `--lang en|fr` selects the author advice languag
 independently of the course language.
 
 Practice-only refusals, including write-distractors tracking or gating, return
-`export_failed`. Their messages retain the admission diagnostic code and source location.
+`export_failed`. `diagnostics` gives the specific code, explanation and place of each error, in the
+same form as [`inspect`](#errors-and-exit-codes).
 
 `write-distractors` exports as optional, device-private practice. Native PDF creates a prompt-only workbook; `--include-answer-sheet` adds the author answers and labelled options. Course logic, required/gated containers, assessment groups and unsupported settings remain refused.
 

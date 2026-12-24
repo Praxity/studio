@@ -399,24 +399,31 @@ async function errorExecution(
 				.replace("{reason}", () => error.message),
 		);
 	}
-	if (
-		error instanceof LessonDiagnosticsError ||
-		(error instanceof CoursePracticeAdmissionError &&
-			(error.code === "unsupported-runtime" ||
-				error.code === "choice-invalid-attempts" ||
-				error.code === "require-not-completable" ||
-				error.code.startsWith("highlight-")))
-	)
+	if (error instanceof LessonDiagnosticsError || error instanceof CoursePracticeAdmissionError) {
+		const ownCode =
+			command === "inspect" ||
+			[
+				"project_invalid",
+				"unsupported-runtime",
+				"choice-invalid-attempts",
+				"require-not-completable",
+			].includes(error.code) ||
+			error.code.startsWith("highlight-");
 		return jsonExecution(
 			1,
 			{
 				ok: false,
-				error: { code: error.code, message: error.message, diagnostics: error.diagnostics },
+				error: {
+					code: ownCode ? error.code : "export_failed",
+					message: error.message,
+					diagnostics: error.diagnostics,
+				},
 			},
 			(locale === "fr" ? cliFr : cliEn).commandFailed
 				.replace("{command}", command)
 				.replace("{reason}", () => error.message),
 		);
+	}
 	const { ProjectExportError } = await import("./export/export-project");
 	const { EmptyCourseError } = await import("@praxity/export-pipeline");
 	if (error instanceof ProjectExportError || error instanceof EmptyCourseError) {

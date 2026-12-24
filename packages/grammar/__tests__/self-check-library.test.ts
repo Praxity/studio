@@ -38,7 +38,7 @@ it("names the evidence and model parts in French", () => {
 	expect(errors(source("Missing"), "fr")).toEqual([
 		{
 			message:
-				"Le texte de la partie evidence: doit apparaître exactement une fois dans la partie model:",
+				"Le texte «\u00a0evidence:\u00a0» doit apparaître une seule fois dans le texte «\u00a0model:\u00a0». Copiez-le mot pour mot.",
 			line: 6,
 		},
 	]);
