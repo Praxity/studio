@@ -209,7 +209,8 @@ resolution. The text and the file name have to agree:
 1. A lesson's own pieces are its front matter, page titles and non-empty blocks,
    without those that another saved lesson also has.
 2. A lesson is at home when its file still holds more than half of its own pieces,
-   exactly or, for titles and blocks, at the .80 reuse threshold.
+   exactly or, for titles and blocks, at the .80 reuse threshold. If it has none of
+   its own, its file must hold all of its shared pieces and no other lesson's own.
 3. A match is another file, either new or left by a lesson that is not at home, that
    holds all of the lesson's own pieces still in the course, or all of its shared
    pieces if none of its own are left.

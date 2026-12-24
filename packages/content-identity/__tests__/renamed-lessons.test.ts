@@ -223,8 +223,15 @@ describe("the rule for lessons whose text and file name disagree", () => {
 		);
 	});
 	it("a new lesson with one lightly reworded piece of the lesson it displaces is refused", () => {
-		const added = page("Check", own[0].replace("before", "when"), ...other);
-		expectRefused(start, numbered(team, added, lift, exits), "02.prax", "03.prax");
+		const rule = "Keep the load close to your body and your back straight at all times.";
+		const added = page("Check", rule.replace("your back", "the back"), ...other);
+		const saved = page("Check", rule, ...own);
+		expectRefused(
+			numbered(team, saved, exits),
+			numbered(team, added, saved, exits),
+			"02.prax",
+			"03.prax",
+		);
 	});
 	it("more than half does not keep it there when the other file is a renumbered lesson's", () => {
 		expectRefused(
@@ -294,6 +301,29 @@ describe("the rule for lessons whose text and file name disagree", () => {
 			"02.prax",
 			"03.prax",
 		);
+	});
+	it("two identical lessons keep their file names after the same edit to both", () => {
+		const edited = numbered(team, exits + more, exits + more);
+		follows(numbered(team, exits, exits), edited, {
+			"01.prax": "01.prax",
+			"02.prax": "02.prax",
+			"03.prax": "03.prax",
+		});
+	});
+	it("a new lesson that holds all the text of a renumbered lesson with none of its own", () => {
+		const both = `${team}\n${exits}`;
+		expectRefused(
+			numbered(both, team, exits),
+			numbered(both, team + more, team, exits),
+			"02.prax",
+			"03.prax",
+		);
+	});
+	it("a lesson with none of its own text, swapped with one that contains it, is refused", () => {
+		const both = `${team}\n${lift}`;
+		const { prior, result, refused } = settle(numbered(team, both), numbered(both + more, team));
+		expect(refused).toBe(true);
+		expect(idsOf(result, "02.prax")).not.toContain(idsOf(prior, "02.prax")[0]);
 	});
 	it("a lesson with none of its own pieces left is refused when another file could be it", () => {
 		expectRefused(

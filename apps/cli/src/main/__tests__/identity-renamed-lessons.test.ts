@@ -163,15 +163,23 @@ describe("a deleted lesson's file name can be used again", () => {
 		const after = new Set((await course.records()).map(({ id }) => id));
 		for (const { id, file } of original) if (file === "02.prax") expect(after).not.toContain(id);
 	});
-	it("by a new lesson later, without getting the deleted lesson's IDs", async () => {
+	it.each([
+		["a new lesson", hazards],
+		["the deleted lesson's own text", lifting],
+		["the deleted lesson's text with an addition", lifting + more],
+	])("by %s later, which gets new IDs", async (_, text) => {
 		const course = await newCourse(numbered(welcome, lifting, fire));
 		const original = await course.records();
 		await course.write({ "01.prax": welcome, "03.prax": fire });
 		expect((await course.init(...approve)).exitCode).toBe(0);
-		expect((await course.step(numbered(welcome, hazards, fire))).exitCode).toBe(0);
+		expect((await course.step(numbered(welcome, text, fire))).exitCode).toBe(0);
 		await expectMoved(course, original, { "01.prax": "01.prax", "03.prax": "03.prax" });
-		expect((await course.step(numbered(welcome, lifting, fire))).exitCode).toBe(1);
 		const deleted = new Set(original.filter(({ file }) => file === "02.prax").map(({ id }) => id));
-		expect((await course.records()).filter(({ id }) => deleted.has(id))).toEqual([]);
+		const records = await course.records();
+		expect(records.some(({ file }) => file === "02.prax")).toBe(true);
+		expect(records.filter(({ id }) => deleted.has(id))).toEqual([]);
+		expect(
+			(await course.step(numbered(welcome, `${text}\nBring your own gloves.\n`, fire))).exitCode,
+		).toBe(0);
 	});
 });

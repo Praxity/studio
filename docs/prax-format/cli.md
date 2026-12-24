@@ -150,6 +150,10 @@ In these cases Praxity does not refuse, and the copy silently takes the saved ID
   like a move and takes the ID.
 - You copy a lesson and replace all the text of the original. The copy looks like
   the renamed lesson and takes its IDs.
+- You write a new lesson from a copy of the last lesson, give the new one the last
+  lesson's file name, and give the last lesson the next number. If the new lesson
+  still has more than half of the text that only the last lesson had, it looks like
+  the edited original and keeps the IDs.
 
 The safe order above avoids all of these. A course where a copy already took a saved
 ID can't be detected.

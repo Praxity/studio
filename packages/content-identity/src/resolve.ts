@@ -933,6 +933,10 @@ function resolve(
 			if (!lessonsWith.has(key))
 				newTextIn.set(d.file, [...(newTextIn.get(d.file) ?? []), textOf(d)]);
 		}
+		const holdsAnothersOwn = (file: string, lessonId: string) =>
+			[...lessonsWith].some(
+				([key, ids]) => ids.size === 1 && !ids.has(lessonId) && filesWith.get(key)?.has(file),
+			);
 		const lessons = changed.map(([file, { lessonId }]) => {
 			const pieces = piecesOf.get(lessonId) ?? [];
 			const own = pieces.filter(({ key }) => lessonsWith.get(key)?.size === 1);
@@ -941,7 +945,11 @@ function resolve(
 					filesWith.get(key)?.has(file) ||
 					(text && newTextIn.get(file)?.some((other) => resembles(text, other))),
 			).length;
-			return { file, lessonId, pieces, own, kept, atHome: kept > AT_HOME_SHARE * own.length };
+			const atHome = own.length
+				? kept > AT_HOME_SHARE * own.length
+				: pieces.every(({ key }) => filesWith.get(key)?.has(file)) &&
+					!holdsAnothersOwn(file, lessonId);
+			return { file, lessonId, pieces, own, kept, atHome };
 		});
 		const left = new Set(lessons.filter(({ atHome }) => !atHome).map(({ file }) => file));
 		const moves: { root: CanonicalDescriptor; file: string; lessonId: string }[] = [];

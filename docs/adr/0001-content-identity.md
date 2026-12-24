@@ -111,7 +111,7 @@ Identity resolution must preserve history when identical source, moved content a
 - `resolve.MIN_REWORDED_LEXICAL`: Moving a paragraph and writing another is an everyday edit, so plain text competes only when it still resembles the saved text. No existing threshold means this: `.80` and `.90` decide reuse of an ID, while `.50` decides whether two texts may share an origin. A copied paragraph whose original is reworded further still takes the ID.
 - `resolve.relocateLessons`: A file name used to decide which saved lesson a file was before any text was compared, so renumbering gave IDs to the wrong lesson or refused. Text and file name now have to agree. The whole rule:
   1. A lesson's own pieces are its front matter, page titles and non-empty blocks, without those that another saved lesson also has.
-  2. A lesson is at home when its file still holds more than half of its own pieces, word for word or, for titles and blocks, lightly reworded.
+  2. A lesson is at home when its file still holds more than half of its own pieces, word for word or, for titles and blocks, lightly reworded; with none of its own, its file must hold all of its shared pieces and no other lesson's own.
   3. A match is another file, either new or left by a lesson that is not at home, that holds all of the lesson's own pieces still in the course, or all of its shared pieces if none of its own are left.
   4. A lesson keeps its file name when its file has not changed, when it has no match, or when it is at home and every match is a new file.
   5. It moves to its match when its old file holds none of its own pieces, no other file holds any, and no other lesson would move there.
