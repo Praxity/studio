@@ -35,6 +35,25 @@ it("blocks every forward action before the session owner arrives, with no logic 
 	expect(navigateFallbackPageHref("previous.html", "backward")).toBe(true);
 });
 
+it.each(["selfCheck", "accordion"])(
+	"a required %s lets the learner go on once the self-check in it is done",
+	(blockType) => {
+		let completed = false;
+		const read = (id: string) =>
+			id === "A" ? { ready: true, available: true, completed } : undefined;
+		Object.assign(window, { __praxitySelfCheckDocument: { consumers: { read } } });
+		try {
+			const id = blockType === "selfCheck" ? "A" : "outer";
+			document.body.innerHTML = `<div data-block-id="${id}" data-required="true" data-block-type="${blockType}"><div data-self-check data-self-check-id="A"><textarea></textarea></div></div>`;
+			expect(checkRequiredBlocks().valid).toBe(false);
+			completed = true;
+			expect(checkRequiredBlocks().valid).toBe(true);
+		} finally {
+			Reflect.deleteProperty(window, "__praxitySelfCheckDocument");
+		}
+	},
+);
+
 it("refuses a raw restored completion flag before admission", () => {
 	document.documentElement.setAttribute("data-self-check-dependencies", "A");
 	document.body.innerHTML =

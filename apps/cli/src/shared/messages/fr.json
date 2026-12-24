@@ -642,6 +642,7 @@
 			"private-choice-practice-only": "Un choix privé doit être facultatif, sans score, hors des groupes d’évaluations et sans condition de progression.",
 			"choice-invalid-attempts": "Donnée de choix invalide pour le bloc \"{blockId}\" : attempts",
 			"practice-no-tracking": "Cette activité de pratique ne peut être lue par la logique du cours, modifier l’état du cours, fournir un score ou une condition de progression, ni être obligatoire directement ou par l’intermédiaire d’un conteneur.",
+			"require-not-completable": "Une règle exige un bloc que les apprenants ne peuvent pas terminer",
 			"unsupported-runtime": "Un choix privé nécessite une sélection explicite à réponse unique et un stockage sur l’appareil uniquement.",
 			"self-check-no-correctness": "L'autoévaluation n'a ni résultat correct ni score. Retirez cette condition.",
 			"missing-subject": "Le bloc nécessite un titre ou un sujet",

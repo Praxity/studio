@@ -187,6 +187,7 @@ export type AnalysisDiagnosticCode =
 	| "self-check-no-correctness"
 	| "private-choice-practice-only"
 	| "practice-no-tracking"
+	| "require-not-completable"
 	| "unsupported-runtime"
 	| "missing-image-alt"
 	| "response-invariant"

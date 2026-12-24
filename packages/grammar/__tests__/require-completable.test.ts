@@ -1,0 +1,117 @@
+import { expect, it } from "vitest";
+import { practiceAdmissionDiagnostics, readLesson } from "../src/index";
+import { ASSESSMENT_TYPES, BLOCK_SCHEMA, getDefinition } from "../src/v4/schema";
+
+const name = "{name=supplies}";
+const rule = (action = "require @supplies", condition = "ready is true") =>
+	`::: rule\nif: ${condition}\nthen: ${action}\n:::\n`;
+const lesson = (body: string, after = rule()) =>
+	`---\nvariables:\n  ready: true\n---\n# Supplies\n${body}\n${after}`;
+const refusals = (...sources: string[]) =>
+	practiceAdmissionDiagnostics(
+		sources.map((source, index) => ({ path: `0${index + 1}.prax`, read: readLesson(source) })),
+	).filter(({ code }) => code === "require-not-completable");
+const checklist = "::: checklist\n- [ ] Task\n:::\n";
+const selfCheck =
+	"::: self-check Explain why.\nmodel: It is safer.\n:: Reason\nmissed: Give the reason.\n:::\n";
+const cards = "::: cards\n:: One\nFront.\n::: back\nBack.\n:::\n:::\n";
+const plainCards = "::: cards\n:: One\nFront.\n:::\n";
+
+const named = (type: string) => {
+	const [first, ...rest] = String(getDefinition(type)?.insertTemplate).split("\n");
+	const header = first.endsWith("}") ? `${first.slice(0, -1)} name=supplies}` : `${first} ${name}`;
+	return [header, ...rest].join("\n");
+};
+const completable = [...ASSESSMENT_TYPES, "checklist", "signature", "self-check", "group", "cards"];
+const neverCompletable = [
+	"accordion",
+	"audio",
+	"bookmark",
+	"button",
+	"columns",
+	"comparison",
+	"dialogue",
+	"divider",
+	"embed",
+	"figure",
+	"float",
+	"heading",
+	"image",
+	"note",
+	"quote",
+	"sequence",
+	"stats",
+	"table",
+	"tabs",
+	"text",
+	"video",
+];
+const neverRequirable = ["highlight", "page", "retrieval-sheet", "rule", "write-distractors"];
+
+it("sorts every kind of block", () => {
+	expect([...completable, ...neverCompletable, ...neverRequirable].sort()).toEqual(
+		Object.keys(BLOCK_SCHEMA).sort(),
+	);
+});
+
+it.each(completable)("a rule can require a %s", (type) => {
+	const source = lesson(named(type));
+	expect(readLesson(source).hasErrors).toBe(false);
+	expect(refusals(source)).toEqual([]);
+});
+
+it.each(neverCompletable)("a rule can't require a %s", (type) => {
+	const source = lesson(named(type));
+	expect(refusals(source)).toMatchObject([{ messageRef: { args: { name: "supplies", type } } }]);
+});
+
+it.each(["accordion", "tabs", "columns", "comparison", "sequence"])(
+	"a rule can require a %s that holds something to complete",
+	(type) => {
+		const block = (inside: string) =>
+			lesson(`::: ${type} ${name}\n:: One\n${inside}:: Two\nText.\n:::\n`);
+		for (const inside of [checklist, selfCheck, cards, `::: note Tip\n${checklist}:::\n`])
+			expect(refusals(block(inside))).toEqual([]);
+		for (const inside of ["Text.\n", plainCards]) expect(refusals(block(inside))).toHaveLength(1);
+	},
+);
+
+it("refuses a rule that can never fire, and one about a block on another page or lesson", () => {
+	const note = `::: note Tip ${name}\nText.\n:::\n`;
+	expect(refusals(lesson(note, rule(undefined, "ready is 7")))).toHaveLength(1);
+	expect(refusals(lesson(note, `# Next\n${rule()}`))).toHaveLength(1);
+	expect(refusals(lesson(note, ""), lesson("Text.\n"))).toMatchObject([
+		{ file: "02.prax", messageRef: { args: { targetPath: "01.prax", targetLine: 6 } } },
+	]);
+});
+
+it("reports each block a rule can't require, and leaves other actions and names alone", () => {
+	const two = `::: note Tip ${name}\nText.\n:::\n::: text {name=intro}\nText.\n:::\n${checklist.replace("checklist", "checklist {name=list}")}`;
+	expect(
+		refusals(lesson(two, rule("require @supplies, @list, @intro"))).map(
+			({ messageRef }) => messageRef.args.name,
+		),
+	).toEqual(["supplies", "intro"]);
+	expect(refusals(lesson(two, rule("hide @supplies, @intro")))).toEqual([]);
+	expect(refusals(lesson(two, rule("require @missing")))).toEqual([]);
+	expect(refusals(lesson(`${two}${checklist.replace("checklist", `checklist ${name}`)}`))).toEqual(
+		[],
+	);
+});
+
+it("names the block, its line and what can be required in English and French", () => {
+	const lessons = [
+		{ path: "01.prax", read: readLesson(lesson(`::: note Tip ${name}\nText.\n:::\n`)) },
+	];
+	expect(practiceAdmissionDiagnostics(lessons, "en")).toMatchObject([
+		{
+			file: "01.prax",
+			line: 12,
+			message:
+				"Learners can’t complete @supplies (note, 01.prax:6), so this rule would block Next for good. Require a question, a group of questions, a self-check, a checklist, a signature or cards with a back, or a block that contains one of these.",
+		},
+	]);
+	expect(practiceAdmissionDiagnostics(lessons, "fr-CA")[0].message).toBe(
+		"Les apprenants ne peuvent pas terminer @supplies (note, 01.prax:6). Cette règle bloquerait donc Suivant définitivement. Exigez une question, un groupe de questions, une autoévaluation, une liste de tâches, une signature ou des cartes avec un verso, ou un bloc qui contient l’un de ces éléments.",
+	);
+});

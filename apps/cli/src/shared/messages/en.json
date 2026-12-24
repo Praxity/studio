@@ -642,6 +642,7 @@
 			"private-choice-practice-only": "A private choice must be optional, unscored, outside assessment groups and without a gate.",
 			"choice-invalid-attempts": "Invalid choice fact for block \"{blockId}\": attempts",
 			"practice-no-tracking": "This practice activity cannot be read by course logic, write course state, supply a score or progression condition, or be required directly or through a container.",
+			"require-not-completable": "A rule requires a block that learners can’t complete",
 			"unsupported-runtime": "A private choice needs explicit single-answer selection and device-only storage.",
 			"self-check-no-correctness": "Self-check has no correctness or score. Remove this condition.",
 			"missing-subject": "The block needs a title or subject",

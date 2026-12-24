@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 import {
+	assertCourseRequirements,
 	type DesignSettingWarning,
 	formatDialogueWarning,
 	type GrammarFrontmatter,
@@ -89,6 +90,10 @@ async function inspectProjectSnapshot(
 	const data = await readCourseManifestData(projectDir, { requireManifest: true });
 	const { manifest, orderedLessons } = data;
 	const identity = await resolveLessonSources(projectDir);
+	assertCourseRequirements(
+		[...identity.lessons].map(([path, read]) => ({ path, read })),
+		adviceLocale,
+	);
 	const sidecar = await readNarrationSidecar(projectDir, identity.identity.course.courseId);
 	const lessons: InspectedLesson[] = [];
 	const warnings: CourseInspection["warnings"] = [

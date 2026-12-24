@@ -1,9 +1,14 @@
 import { PracticeAdmissionError } from "@praxity/export-pipeline";
-import { CoursePracticeAdmissionError, practiceDiagnosticMessage } from "@praxity/grammar";
+import {
+	CoursePracticeAdmissionError,
+	type PracticeSourceDiagnostic,
+	practiceDiagnosticMessage,
+} from "@praxity/grammar";
 import { previewMessages } from "../../shared/preview-messages";
 
 export interface CanvasPracticeDiagnostic {
-	code: "practice-no-tracking" | "private-choice-practice-only";
+	code: "practice-no-tracking" | "private-choice-practice-only" | "require-not-completable";
+	args?: PracticeSourceDiagnostic["messageRef"]["args"];
 	file?: string;
 	line?: number;
 	column?: number;
@@ -12,10 +17,19 @@ export interface CanvasPracticeDiagnostic {
 export function canvasPracticeDiagnostics(error: unknown): CanvasPracticeDiagnostic[] | undefined {
 	const diagnostics: CanvasPracticeDiagnostic[] = [];
 	const shown = (code: string): code is CanvasPracticeDiagnostic["code"] =>
-		code === "practice-no-tracking" || code === "private-choice-practice-only";
+		["practice-no-tracking", "private-choice-practice-only", "require-not-completable"].includes(
+			code,
+		);
 	if (error instanceof CoursePracticeAdmissionError) {
-		for (const { code, file, line, column } of error.diagnostics)
-			if (shown(code)) diagnostics.push({ code, file, line, column });
+		for (const { code, file, line, column, messageRef } of error.diagnostics)
+			if (shown(code))
+				diagnostics.push({
+					code,
+					file,
+					line,
+					column,
+					...(code === "require-not-completable" ? { args: messageRef.args } : {}),
+				});
 	} else if (error instanceof PracticeAdmissionError && shown(error.code))
 		diagnostics.push({ code: error.code });
 	return diagnostics.length ? diagnostics : undefined;
@@ -26,8 +40,8 @@ export function canvasPracticeRefusalText(
 	locale: "en" | "fr",
 ): string {
 	return diagnostics
-		.map(({ code, file, line, column }) => {
-			const message = practiceDiagnosticMessage(code, locale);
+		.map(({ code, args, file, line, column }) => {
+			const message = practiceDiagnosticMessage(code, locale, undefined, args);
 			return canvasSourceLocation({ file, line, column }, message, locale);
 		})
 		.join("\n");

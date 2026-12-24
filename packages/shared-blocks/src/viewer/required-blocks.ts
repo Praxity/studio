@@ -52,8 +52,8 @@ export function isRequiredBlockComplete(el: HTMLElement): boolean {
 	if (cards) return cards.dataset.completed === "true" || !hasCardToTurn(cards);
 	if (el.dataset.blockType === "selfCheck" || el.querySelector("[data-self-check]")) {
 		const id =
-			el.dataset.blockId ??
 			el.querySelector<HTMLElement>("[data-self-check]")?.dataset.selfCheckId ??
+			el.dataset.blockId ??
 			"";
 		const activity = selfCheckConsumers(el.ownerDocument)?.read(id);
 		return activity?.ready === true && activity.available && activity.completed;

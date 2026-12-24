@@ -40,6 +40,8 @@ Conditions accept is, isNot, >, <, >=, <=, contains, isEmpty, isNotEmpty and isA
 
 A card set named in `require` holds Next until the learner has turned every card that has a back, in any layout. A set with no backs never holds Next.
 
+`require` accepts blocks that learners can complete: a question or rating, a group of questions, a self-check, a checklist, a signature or a card set. It also accepts a block that contains one of these, such as an accordion with a checklist in it. Learners can't complete a note, a heading or an accordion that holds only text, so a rule that requires one would block Next for good. Export and `praxity inspect` refuse that rule with `require-not-completable`, whatever its condition. The message gives the block's name and line. A card set inside another block counts only if one of its cards has a back.
+
 To calculate a total from the current answers instead, put a rule that sets the variable above the rules that add to it. Each time `set` runs, the `add` and `subtract` rules below it whose conditions are true apply again to the new value.
 
 While its rule is true, `jump @name` makes Next open the page that holds the block or heading with that name. The target can be in another lesson of the exported course, but it must be on a different page from the rule, and that page must be published. Otherwise Next opens the following page.

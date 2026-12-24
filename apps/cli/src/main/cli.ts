@@ -386,6 +386,7 @@ async function errorExecution(
 		error instanceof CoursePracticeAdmissionError &&
 		(error.code === "unsupported-runtime" ||
 			error.code === "choice-invalid-attempts" ||
+			error.code === "require-not-completable" ||
 			error.code.startsWith("highlight-"))
 	)
 		return jsonExecution(
@@ -866,7 +867,7 @@ export async function runPraxityCli(args: string[], runtime: CliRuntime): Promis
 			);
 		} catch (error) {
 			return errorExecution(
-				error instanceof CliError
+				error instanceof CliError || error instanceof CoursePracticeAdmissionError
 					? error
 					: new CliError(
 							"project_invalid",
