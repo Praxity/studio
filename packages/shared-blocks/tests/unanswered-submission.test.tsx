@@ -493,6 +493,31 @@ describe("a group submitted with an unanswered question", () => {
 		expect(screen.getByRole("alert").textContent).toBe(missingMessage("Question 1: First"));
 	});
 
+	it("names an ordering question until the learner moves an item", async () => {
+		installState();
+		render(
+			<Page
+				blocks={group(
+					"mode=all requireAll",
+					`::: order First {scored}
+1. One
+2. Two
+3. Three
+:::
+`,
+					choice("Second", "scored dontKnow=false"),
+				)}
+			/>,
+		);
+		await submitGroup("Submit all");
+		expect(screen.getByRole("alert").textContent).toBe(
+			missingMessage("Question 1: First", "Question 2: Second"),
+		);
+		fireEvent.click(screen.getAllByRole("button", { name: /^Move .* down$/ })[0]);
+		await submitGroup("Submit all");
+		expect(screen.getByRole("alert").textContent).toBe(missingMessage("Question 2: Second"));
+	});
+
 	it("does not call a partly filled question unanswered after Try again", async () => {
 		installState();
 		render(

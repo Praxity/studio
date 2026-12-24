@@ -1084,7 +1084,9 @@ describe("Required question validation timing", () => {
 			expect(invalid).toHaveFocus();
 			const error = screen.getByRole("alert");
 			expect(error).toHaveTextContent("Answer all required questions before submitting.");
-			expect(invalid?.getAttribute("aria-describedby")?.split(/\s+/)).toContain(error.id);
+			expect(invalid).toHaveAccessibleDescription(
+				expect.stringContaining("Answer all required questions before submitting."),
+			);
 			if (
 				response.type === "matching" ||
 				response.type === "fillBlank" ||
