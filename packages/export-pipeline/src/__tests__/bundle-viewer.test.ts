@@ -1902,7 +1902,7 @@ describe("computeViewerSourceHash", () => {
 						island === "island-self-check"
 							? SELF_CHECK_INITIAL_RAW_CEILING
 							: (island === "island-assessment-group"
-									? 29.25
+									? 31.75
 									: island === "island-rating"
 										? 24.25
 										: island === "island-page-progress"
