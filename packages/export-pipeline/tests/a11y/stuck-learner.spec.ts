@@ -218,6 +218,7 @@ test("a rule that requires an accordion lets the learner go on once the self-che
 	await expect(page.locator(".praxity-required-message")).toHaveText(
 		"Write an answer, check its parts, then show feedback to complete this activity.",
 	);
+	await page.locator('[data-island="accordion"] [data-disclosure-trigger]').click();
 	await expect(answer(page)).toBeEditable();
 	await complete(page);
 	await next(page).click();
