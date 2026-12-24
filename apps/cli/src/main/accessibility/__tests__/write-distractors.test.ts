@@ -159,55 +159,6 @@ it("does not forward planted hidden diagnostic arguments", () => {
 	expect(JSON.stringify(report)).not.toContain("HIDDEN_");
 });
 
-const copy = [
-	[
-		"write-distractors-author-right",
-		{},
-		"This wrong option matches the right answer. Review it.",
-		"Cette mauvaise réponse correspond à la bonne réponse. Revoyez-la.",
-	],
-	[
-		"write-distractors-duplicate-label",
-		{},
-		"Give each mistaken idea a distinct label.",
-		"Donnez un libellé distinct à chaque idée fausse.",
-	],
-	[
-		"practice-question-too-long",
-		{ max: 400 },
-		"Keep the question to 400 Unicode code points or fewer.",
-		"Limitez la question à 400 points de code Unicode.",
-	],
-	[
-		"practice-right-answer-too-long",
-		{ max: 300 },
-		"Keep the right answer to 300 Unicode code points or fewer.",
-		"Limitez la bonne réponse à 300 points de code Unicode.",
-	],
-	[
-		"practice-misconception-too-long",
-		{ max: 120 },
-		"Keep the mistaken idea label to 120 Unicode code points or fewer.",
-		"Limitez le libellé de l'idée fausse à 120 points de code Unicode.",
-	],
-	[
-		"practice-option-too-long",
-		{ max: 300 },
-		"Keep the wrong option to 300 Unicode code points or fewer.",
-		"Limitez la mauvaise réponse à 300 points de code Unicode.",
-	],
-] as const;
-it.each(copy)("keeps exact EN/FR diagnostic copy for %s", (code, args, english, french) => {
-	for (const [locale, messages, expected] of [
-		["en", en, english],
-		["fr", fr, french],
-	] as const) {
-		const t = createTranslator({ locale, messages, namespace: "op.diagnostic" });
-		expect(t(code, args)).toBe(expected);
-		expect(t(code, args)).not.toMatch(/HIDDEN_/);
-	}
-});
-
 it.each([false, true])(
 	"ignores a different editor block type at the same source span, spans=%s",
 	(withSpans) => {

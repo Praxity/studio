@@ -39,7 +39,7 @@ Write the task as the required opening-line subject. Add one nonempty `model:` b
 
 The task, model, labels, hints and evidence are literal plain text. Markdown, HTML, variables, doodles and glossary syntax are not interpreted. A backslash before ASCII punctuation escapes it, so `\*` gives `*`. Other backslashes stay, so `\d+` and `a\b` keep theirs. Indent continuation lines two spaces to keep line breaks, including another paragraph after a blank line.
 
-Authored self-check fields have inclusive maxima: task 400; model 1,500; each criterion label 120; each hint (`missed:`) and non-null evidence 1,500. Counts use decoded Unicode code points, after escape decoding and continuation/CRLF handling. An astral character counts once; combining marks count separately. Spaces and line breaks count. Studio refuses overflow without trimming, truncating or normalizing authored text; Studio reports the refusal on the self-check's opening line without quoting hidden content.
+Authored self-check fields have inclusive maxima: task 400; model 1,500; each criterion label 120; each hint (`missed:`) and non-null evidence 1,500. Counts use decoded Unicode code points, after escape decoding and continuation/CRLF handling. An astral character counts once; combining marks count separately. Spaces and line breaks count. Studio refuses overflow without trimming, truncating or normalizing authored text; Studio names the field and its limit on that field's own line, without quoting hidden content.
 
 These limits apply only to authored text. Learner answers and the number of criteria have no length or count limit. Drafts keep the learner's complete answer.
 

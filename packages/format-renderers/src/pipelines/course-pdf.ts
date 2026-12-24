@@ -8,7 +8,7 @@ import {
 } from "@praxity/content-model";
 import { isInlineProjectionMetadataKey } from "@praxity/content-model/inline-fields";
 import { getInlineField } from "@praxity/content-model/inline-preparation";
-import { isSafeUrl, partitionLessonPages, practiceDiagnosticMessage } from "@praxity/grammar";
+import { isSafeUrl, lessonErrorMessage, partitionLessonPages } from "@praxity/grammar";
 import {
 	adaptGrammarPreviewBlocks,
 	constructWriteDistractorsPromptBlock,
@@ -500,7 +500,7 @@ function assertNoHighlightPdf(options: CoursePdfOptions): void {
 			throw new CoursePdfError(
 				lessonId,
 				typeof block.id === "string" ? block.id : undefined,
-				practiceDiagnosticMessage("highlight-native-pdf-unsupported", locale),
+				lessonErrorMessage("highlight-native-pdf-unsupported", locale),
 				"highlight-native-pdf-unsupported",
 				referencePath,
 			);

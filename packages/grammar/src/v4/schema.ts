@@ -54,6 +54,7 @@ import {
 } from "../utils.ts";
 import { tokenizeInline } from "./inline.ts";
 import { lineColumn, tokenizeLesson } from "./lex/index.ts";
+import { expectedValue } from "./tree/analyze.ts";
 import { readHeaderSettings } from "./tree/build.ts";
 import type {
 	AnalysisDiagnostic,
@@ -451,7 +452,13 @@ function constraints(
 					: {
 							code: "disallowed-child",
 							span: child.header ?? child.span,
-							args: { type: node.type ?? node.kind, child: child.type ?? child.kind },
+							args: {
+								type: node.type ?? node.kind,
+								child: child.type ?? child.kind,
+								...(child.kind === "body" && definition.literalText
+									? { rule: "continuation" }
+									: {}),
+							},
 						},
 			);
 	}
@@ -599,12 +606,25 @@ function selfCheckIssues(node: TreeNode): DefinitionIssue[] {
 		return [];
 	} catch (error) {
 		const message = error instanceof Error ? error.message : "";
-		const [, field = "", index = "-1", partField] =
-			/^Invalid (\w+)(?:\[(\d+)\]\.(\w+))?/.exec(message) ?? [];
+		const [, field = "", index = "-1", partField, max] =
+			/^Invalid (\w+)(?:\[(\d+)\]\.(\w+))?(?:: maximum (\d+) characters)?/.exec(message) ?? [];
 		const part: Record<string, unknown> | undefined = content.parts[Number(index)];
 		const value = partField ? part?.[partField] : (content as Record<string, unknown>)[field];
 		const item = node.children.filter((child) => child.kind === "item")[Number(index)];
 		const evidence = item && namedPart(item, "evidence");
+		if (max) {
+			const part = item
+				? partField !== "label" && namedPart(item, partField ?? "")
+				: namedPart(node, field);
+			const owner = part || item || node;
+			return [
+				{
+					code: "self-check-invalid",
+					span: owner.header ?? owner.span,
+					args: { field: partField ?? field, max: Number(max) },
+				},
+			];
+		}
 		if (partField === "evidence" && value && evidence)
 			return [{ code: "evidence-not-once", span: evidence.header ?? evidence.span }];
 		if (value === "" || (Array.isArray(value) && value.length === 0)) return [];
@@ -690,7 +710,7 @@ function highlightIssues(
 				issues.push({
 					code: "bad-setting-value",
 					span: setting.span,
-					args: { name: setting.name, value: String(setting.value.value) },
+					args: { name: setting.name, rule: "no-quotes" },
 				});
 	}
 	if (items.length && !chunks.some((chunk) => chunk.key === true))
@@ -868,7 +888,11 @@ function writeDistractorsIssues(
 	}
 	const count = node.settings.find((setting) => setting.name === "count");
 	if (count?.value.raw.startsWith('"'))
-		issues.push({ code: "bad-setting-value", span: count.span, args: { name: "count" } });
+		issues.push({
+			code: "bad-setting-value",
+			span: count.span,
+			args: { name: "count", rule: "no-quotes" },
+		});
 	if (
 		structural.some((issue) => issue.code !== "unsupported-runtime") ||
 		issues.some((issue) => issue.severity !== "warning") ||
@@ -1208,13 +1232,17 @@ function responseConstraints(node: TreeNode): DefinitionIssue[] {
 			issues.push({
 				code: "bad-setting-value",
 				span: dontKnow.span,
-				args: { name: "dontKnow", value: dontKnow.value.value },
+				args: { name: "dontKnow", rule: "no-quotes" },
 			});
 		if (settingValue(node, "dontKnow") !== undefined && options[0]?.optionKind === "multiple")
 			fail("dont-know-single-only");
 		const privacy = node.settings.find((setting) => setting.name === "private");
 		if (privacy?.value.raw.startsWith('"'))
-			issues.push({ code: "bad-setting-value", span: privacy.span, args: { name: "private" } });
+			issues.push({
+				code: "bad-setting-value",
+				span: privacy.span,
+				args: { name: "private", rule: "no-quotes" },
+			});
 		if (privacy && options[0]?.optionKind === "multiple") fail("private-single-only");
 		empty(options);
 		const count = options.filter((n) => n.correct).length;
@@ -1330,7 +1358,14 @@ function responseConstraints(node: TreeNode): DefinitionIssue[] {
 					issues.push({
 						code: declaration ? "bad-setting-value" : "unknown-setting",
 						span: spot.span,
-						args: { name: s.name, value: String(s.value.value), type: "hotspot.spot" },
+						args: {
+							type: "hotspot.spot",
+							value: String(s.value.value),
+							...(declaration || s.value.value !== true || isSettingName(s.name)
+								? { name: s.name }
+								: {}),
+							...(declaration ? expectedValue(declaration) : {}),
+						},
 					});
 			}
 			const shape = String(settings.find((s) => s.name === "shape")?.value.value ?? "point");
@@ -1824,6 +1859,13 @@ export function getDefinition(type: string): BlockDefinition | undefined {
 			? BLOCK_SCHEMA[type]
 			: undefined;
 }
+const settingNames = new Set(
+	Object.values(BLOCK_SCHEMA).flatMap(({ settings, itemDefinition }) => [
+		...Object.keys(settings),
+		...Object.keys(itemDefinition?.settings ?? {}),
+	]),
+);
+export const isSettingName = (name: string) => settingNames.has(name);
 export function suggestType(type: string): string | undefined {
 	const suggestions: Readonly<Record<string, string>> = {
 		tab: "tabs",
@@ -1863,7 +1905,7 @@ export interface CourseValidationResult {
 
 export function readTreeFrontmatter(tree: AnalyzedLessonTree): {
 	data: Record<string, unknown>;
-	error?: string;
+	error?: Record<string, string>;
 } {
 	const frontmatter = tree.root.children.find((node) => node.kind === "frontmatter");
 	if (!frontmatter) return { data: {} };
@@ -1880,16 +1922,19 @@ export function readTreeFrontmatter(tree: AnalyzedLessonTree): {
 		data = (parsed ?? {}) as Record<string, unknown>;
 		for (const key of ["kicker", "time"])
 			if (Object.hasOwn(data, key) && typeof data[key] !== "string")
-				throw new Error(`${key} must be a string`);
+				return { data, error: { reason: `${key} must be a string`, field: key, expects: "text" } };
 		for (const key of ["variables", "pageStyles"])
 			if (
 				data[key] !== undefined &&
 				(!data[key] || typeof data[key] !== "object" || Array.isArray(data[key]))
 			)
-				throw new Error(`${key} must be a mapping`);
+				return {
+					data,
+					error: { reason: `${key} must be a mapping`, field: key, expects: "names" },
+				};
 		return { data };
 	} catch (error) {
-		return { data, error: error instanceof Error ? error.message : String(error) };
+		return { data, error: { reason: error instanceof Error ? error.message : String(error) } };
 	}
 }
 
@@ -2060,7 +2105,7 @@ export function validateCourse(
 		const frontmatter = all.find((n) => n.kind === "frontmatter");
 		const { data, error } = readTreeFrontmatter(lesson.tree);
 		if (frontmatter && error)
-			report(lesson, "invalid-course-metadata", frontmatter.span.start, { reason: error });
+			report(lesson, "invalid-course-metadata", frontmatter.span.start, error);
 		metadata.set(lesson, data);
 		for (const node of all) {
 			const setting = node.settings.find((s) => s.name === "name");

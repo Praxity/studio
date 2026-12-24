@@ -1152,7 +1152,8 @@ diagnostic code in the message. `--lang en|fr` selects the author advice languag
 independently of the course language.
 
 Practice-only refusals, including write-distractors tracking or gating, return
-`export_failed`. Their messages retain the admission diagnostic code and source location.
+`export_failed`. `diagnostics` gives the specific code, explanation and place of each error, in the
+same form as [`inspect`](#errors-and-exit-codes).
 
 `write-distractors` exports as optional, device-private practice. Native PDF creates a prompt-only workbook; `--include-answer-sheet` adds the author answers and labelled options. Course logic, required/gated containers, assessment groups and unsupported settings remain refused.
 
@@ -1188,7 +1189,8 @@ the design token resolver at render time. Authored low-contrast colours alone do
 not refuse export.
 
 A refusal returns `accessibility_blocked`, the issues and a fix hint in the selected
-English or French advice language. During the early alpha,
+English or French advice language. Each issue has a `rule` and a `message`, and the lesson
+`file` and `line` when Studio can locate it. During the early alpha,
 `--allow-critical-a11y-issues` permits an export after the checker runs. The success
 JSON then reports `"status": "overridden"`, the critical issue count, and every issue.
 The flag applies only to that invocation and cannot be enabled through project files.
@@ -1259,11 +1261,11 @@ doesn't list, as export does.
   "ok": false,
   "error": {
     "code": "project_invalid",
-    "message": "start.prax:6:1: grammar.v4.unknown-setting",
+    "message": "start.prax:6:1: unknown-setting: A \"note\" block has no \"nosuch\" setting. Check the spelling, or remove the setting.",
     "diagnostics": [
       {
         "code": "unknown-setting",
-        "message": "grammar.v4.unknown-setting",
+        "message": "A \"note\" block has no \"nosuch\" setting. Check the spelling, or remove the setting.",
         "file": "start.prax",
         "line": 6,
         "column": 1,
@@ -1274,12 +1276,14 @@ doesn't list, as export does.
 }
 ```
 
-`diagnostics` lists every error in lesson order. `line` and `column` start at 1. `block` is the
-closest block that Studio could read around that line, or `null` when there is none. `error.code`
-is `project_invalid`, or a more specific code when a question or activity can't be published as
-written, such as `require-not-completable` for a rule that requires a block learners can't
-complete. An error that belongs to the course and not to a lesson, such as a pass mark in a course
-without a scored question, has no `diagnostics`.
+`diagnostics` lists every error in lesson order. A refused `export` prints the same list.
+`message` explains the error in English, or in French with `--lang fr`; `code` is the same in
+both. `line` and `column` start at 1. `block` is the closest block that Studio could read
+around that line, or `null` when there is none. `error.code` is `project_invalid`, or a more
+specific code when a question or activity can't be published as written, such as
+`require-not-completable` for a rule that requires a block learners can't complete. An error
+that belongs to the course and not to a lesson, such as a pass mark in a course without a
+scored question, has no `diagnostics`.
 
 | Status | Meaning |
 |---|---|

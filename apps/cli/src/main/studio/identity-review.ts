@@ -1,42 +1,28 @@
-import editorEn from "../../shared/messages/en.json" with { type: "json" };
-import editorFr from "../../shared/messages/fr.json" with { type: "json" };
+import { lessonErrorMessage } from "@praxity/grammar";
 
-export const identityReviewMessages = {
-	en: {
-		badYaml: "Fix the YAML frontmatter before reviewing content changes.",
-		invalidSource: "Fix the source errors before reviewing content changes.",
-	},
-	fr: {
-		badYaml: "Corrigez les métadonnées YAML avant d'examiner les modifications du contenu.",
-		invalidSource:
-			"Corrigez les erreurs du texte source avant d'examiner les modifications du contenu.",
-	},
+const invalidSource = {
+	en: "Fix the source errors before reviewing content changes.",
+	fr: "Corrigez les erreurs du texte source avant d'examiner les modifications du contenu.",
 };
 
-const EXPLAINED_REFUSALS = [
-	"svg-data-url",
-	"unsafe-media-url",
-	"unsafe-link-url",
-	"invalid-language",
-] as const;
+type SourceError = {
+	code?: string;
+	diagnostic?: string;
+	args?: Readonly<Record<string, unknown>>;
+};
 
 export function sourceErrorRepair(
 	locale: "en" | "fr",
-	error: { diagnostic?: string; intended?: string },
+	{ code, diagnostic, args }: SourceError,
 ): string | undefined {
-	const messages = (locale === "fr" ? editorFr : editorEn).op.diagnostic;
-	const refusal = EXPLAINED_REFUSALS.find((code) => code === error.diagnostic);
-	if (refusal === "invalid-language" && error.intended)
-		return messages["invalid-language-intended"].replace("{code}", error.intended);
-	return refusal && messages[refusal];
+	const refusal = code === "bad_yaml" ? "invalid-course-metadata" : diagnostic;
+	return refusal && lessonErrorMessage(refusal, locale, args);
 }
 
 export function sourceErrorMessage(
 	locale: "en" | "fr",
-	error: { code: "bad_yaml" | "source_invalid"; diagnostic?: string; intended?: string },
+	error: SourceError & { file: string; line: number },
 ): string {
-	return (
-		sourceErrorRepair(locale, error) ??
-		identityReviewMessages[locale][error.code === "bad_yaml" ? "badYaml" : "invalidSource"]
-	);
+	const repair = sourceErrorRepair(locale, error);
+	return repair ? `${error.file}:${error.line}: ${repair}` : invalidSource[locale];
 }

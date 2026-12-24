@@ -1,5 +1,4 @@
-import { choiceFactError } from "@praxity/content-model";
-import { practiceDiagnosticMessage } from "./practice-diagnostics.ts";
+import { lessonErrorMessage } from "./lesson-error-messages.ts";
 import type { ReadLessonResult } from "./read-lesson.ts";
 import { lineColumn } from "./v4/lex/index.ts";
 import { type CourseLesson, validateCourse } from "./v4/schema.ts";
@@ -11,7 +10,6 @@ export interface PracticeSourceDiagnostic {
 		| "require-not-completable"
 		| "choice-invalid-attempts"
 		| "private-choice-practice-only"
-		| "blank-answer-glossary-term"
 		| "unsupported-runtime"
 		| "highlight-native-pdf-unsupported";
 	message: string;
@@ -44,12 +42,7 @@ export function practiceAdmissionDiagnostics(
 		return [
 			{
 				code: diagnostic.code,
-				message: practiceDiagnosticMessage(
-					diagnostic.code,
-					locale,
-					undefined,
-					diagnostic.message.args,
-				),
+				message: lessonErrorMessage(diagnostic.code, locale, diagnostic.message.args),
 				messageRef: diagnostic.message,
 				file: diagnostic.path,
 				line: diagnostic.line,
@@ -61,21 +54,17 @@ export function practiceAdmissionDiagnostics(
 	for (const lesson of lessons) {
 		if (!("read" in lesson)) continue;
 		for (const error of lesson.read.errors) {
-			const blankTerm = error.messageRef.key === "grammar.v4.blank-answer-glossary-term";
 			if (
-				!blankTerm &&
-				(error.messageRef.key !== "grammar.v4.bad-setting-value" ||
-					error.messageRef.args.type !== "choice" ||
-					error.attribute !== "attempts")
+				error.messageRef.key !== "grammar.v4.bad-setting-value" ||
+				error.messageRef.args.type !== "choice" ||
+				error.attribute !== "attempts"
 			)
 				continue;
 			const line = error.line ?? lineColumn(lesson.read.tree.stream.source, error.start).line;
-			const code = blankTerm ? "blank-answer-glossary-term" : "choice-invalid-attempts";
+			const code = "choice-invalid-attempts";
 			diagnostics.push({
 				code,
-				message: blankTerm
-					? practiceDiagnosticMessage("blank-answer-glossary-term", locale)
-					: choiceFactError(error.blockId, "attempts", locale).message,
+				message: lessonErrorMessage(code, locale),
 				messageRef: {
 					key: `grammar.v4.${code}`,
 					args: { blockId: error.blockId, line, column: error.column },
@@ -96,7 +85,7 @@ export function practiceAdmissionDiagnostics(
 				const code = "highlight-native-pdf-unsupported";
 				diagnostics.push({
 					code,
-					message: practiceDiagnosticMessage(code, locale),
+					message: lessonErrorMessage(code, locale),
 					messageRef: { key: `grammar.v4.${code}`, args: { ...position, type: "highlight" } },
 					file: lesson.path,
 					...position,

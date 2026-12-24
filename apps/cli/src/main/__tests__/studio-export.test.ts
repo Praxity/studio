@@ -109,8 +109,8 @@ describe("CLI deck gates", () => {
 					const response = JSON.parse(result.stdout);
 					expect(response.error.code).toBe("project_invalid");
 					expect(response.error.message).toContain("lesson.prax:3");
-					expect(response.error.message).toContain(
-						locale === "fr" ? "Export refusé" : "Export refused",
+					expect(response.error.message).toMatch(
+						locale === "fr" ? /deckGate\u00a0»/ : /"deckGate" setting/,
 					);
 				},
 			);
