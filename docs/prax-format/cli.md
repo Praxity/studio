@@ -232,6 +232,13 @@ progress and answers in the browser under that name, so two people who share a
 computer each find their own. Serve these pages with `Cache-Control: no-store`.
 A page without the tag saves on the device like an HTML export and sends nothing.
 
+Every page also links to `/start?to=<the page's address>` as "Your answers and sign-out"
+("Vos réponses et déconnexion" on a French page). The link is at the end of the course
+menu, or at the end of the page when the course's settings leave out the menu. The host
+must serve that address. It is where learners find what the course records, their own
+answers and sign-out, so the pages themselves don't repeat it. Other formats don't have
+the link.
+
 Each checked choice question or highlight, and each written answer the learner compares, is one `POST /api/course-events` with the learner's name
 in a `Praxity-Learner` header and a JSON body:
 

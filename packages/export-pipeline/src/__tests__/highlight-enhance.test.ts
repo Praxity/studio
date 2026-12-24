@@ -102,33 +102,6 @@ it("reports the marked passages in reading order, once for each Check", () => {
 	document.removeEventListener("praxity:highlight-checked", checked);
 });
 
-it.each([
-	[
-		"en",
-		"When you select Check, the passages you marked are sent to this course. If the course records answers, the course team may see them. Your marks on this page reset when it reloads.",
-		"Your marks reset when this page reloads.",
-	],
-	[
-		"fr",
-		"Lorsque vous sélectionnez Vérifier, les passages que vous avez marqués sont envoyés à ce cours. Si le cours enregistre les réponses, l’équipe du cours pourrait les voir. Vos marques sur cette page s’effacent quand elle se recharge.",
-		"Vos marques sont effacées au rechargement de cette page.",
-	],
-])("says in %s that marks are sent, only on a page served to a learner", (lang, sent, local) => {
-	const unserved = fixture(content, "local", lang);
-	attach(unserved);
-	expect(node(unserved, "memory-notice").textContent).toBe(local);
-	document.head.insertAdjacentHTML("beforeend", '<meta name="praxity-learner" content="robin-0">');
-	const served = fixture(content, "served", lang);
-	attach(served);
-	const notice = node(served, "memory-notice"),
-		check = node(served, "check");
-	expect(notice.textContent).toBe(sent);
-	expect(check.getAttribute("aria-describedby")).toBe(notice.id);
-	expect(notice.compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-	expect(node(unserved, "check").hasAttribute("aria-describedby")).toBe(false);
-	document.head.querySelector('meta[name="praxity-learner"]')?.remove();
-});
-
 it("locks after Check, focuses Start over once, opens all notes, and resets silently", () => {
 	const root = fixture();
 	attach(root);
