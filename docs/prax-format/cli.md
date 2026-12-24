@@ -230,19 +230,26 @@ progress and answers in the browser under that name, so two people who share a
 computer each find their own. Serve these pages with `Cache-Control: no-store`.
 A page without the tag saves on the device like an HTML export and sends nothing.
 
-Each checked choice question or highlight is one `POST /api/course-events` with the learner's name
+Each checked choice question or highlight, and each written answer the learner compares, is one `POST /api/course-events` with the learner's name
 in a `Praxity-Learner` header and a JSON body:
 
 | Field | Value |
 |---|---|
 | `attemptId` | A UUID that stays the same when the page sends the answer again. |
-| `kind` | `choice-attempt`. |
+| `kind` | `choice-attempt`, or `written-answer-exists` for a self-check or write the wrong options. |
 | `contentVersion` | The `version` in `course.json`. |
 | `questionId` | The question's `id`. |
 | `selectedOptionIds` | The `id` values of the selected options or marked passages. Empty for "I don't know". |
 | `response` | `selected` or `dont-know`. |
 | `try` | 1 for the learner's first answer to the question, 2 for the next. It returns to 1 after the learner restarts the question. Always 1 for a highlight, which shows its answers on the first Check. |
 | `age` | Milliseconds since the learner checked the answer. The page works it out again each time it sends. |
+
+A `written-answer-exists` event has only `attemptId`, `kind`, `contentVersion`, `questionId`
+and `age`. The page sends it when the learner chooses "Show feedback" in a self-check or
+"Check my answer" in write the wrong options, with an answer in the box. The answer's text, the
+learner's rating of it and the wrong options they write stay in the browser. The page
+sends the event again if the learner checks another answer or comes back and checks the
+same one.
 
 The host identifies the learner from its own sign-in and works out right or wrong from
 `course.json`. It returns 401 when nobody is signed in, and 412 when the

@@ -100,6 +100,14 @@ export function sendRuntimeAnswers(win: Window & typeof globalThis, page: Runtim
 		const { blockId, selectedOptionIds } = (event as CustomEvent).detail;
 		record({ questionId: blockId, selectedOptionIds, response: "selected", try: 1 });
 	});
+	const recordWritten = (event: Event) => {
+		const { blockId, blockType } = (event as CustomEvent).detail;
+		if (event.type === "praxity:block-interaction" && blockType !== "selfCheck") return;
+		if (selfCheckEpochTicket(win.document, event)())
+			record({ kind: "written-answer-exists", questionId: blockId });
+	};
+	win.document.addEventListener("praxity:block-interaction", recordWritten);
+	win.document.addEventListener("praxity:distractor-answer-checked", recordWritten);
 	resend();
 }
 

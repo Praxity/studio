@@ -1,8 +1,10 @@
 import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
 import type { getDistractorPresentationStrings } from "@praxity/shared-blocks/i18n/practice-host-strings";
 import { comparedAnswerShown } from "@praxity/shared-blocks/i18n/self-check-host-strings";
+import { withWrittenAnswerNotice } from "@praxity/shared-blocks/i18n/written-answer-notice";
 import { captureLearnerBlockState } from "@praxity/shared-blocks/learner-block-state";
 import {
+	dispatchSelfCheckEvent,
 	requestSelfCheckFrame,
 	setSelfCheckTimeout,
 } from "@praxity/shared-blocks/self-check-consumers";
@@ -122,8 +124,17 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 			const attached = session;
 			const active = attached ?? (await start(captured, command.type === "retry"));
 			if (!attached && command.type === "edit-answer") return;
-			if (active && activeLifetime(captured) && active === session) await active.dispatch(command);
-			else if (activeLifetime(captured) && (command.type === "check" || command.type === "retry"))
+			if (active && activeLifetime(captured) && active === session) {
+				await active.dispatch(command);
+				if (command.type === "check" && active.read(command.blockId)?.mount.checkedAnswer)
+					dispatchSelfCheckEvent(
+						new CustomEvent("praxity:distractor-answer-checked", {
+							detail: { blockId: command.blockId },
+						}),
+						() => activeLifetime(captured),
+						doc,
+					);
+			} else if (activeLifetime(captured) && (command.type === "check" || command.type === "retry"))
 				controls.find((control) => control.blockId === command.blockId)?.unavailable(true);
 		};
 		const controls = roots.map((root) => {
@@ -161,7 +172,8 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 			const destination = doc.createElement("p");
 			destination.className = "praxity-text-dimmed";
 			destination.dataset.distractorDestination = "";
-			destination.textContent = host.practiceDeviceMode;
+			const deviceMode = withWrittenAnswerNotice(host.practiceDeviceMode, root.lang, doc);
+			destination.textContent = deviceMode;
 			const recovery = doc.createElement("div"),
 				notSaved = doc.createElement("p");
 			recovery.dataset.distractorRecovery = "";
@@ -191,8 +203,8 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 				if (!activeLifetime(captured)) return false;
 				destination.hidden = viewOnly;
 				destination.textContent = pending
-					? host.practiceDeviceMode
-					: `${host.practiceDeviceMode} ${identified ? host.practiceIdentifiedScope : host.practiceSharedDeviceScope}`;
+					? deviceMode
+					: `${deviceMode} ${identified ? host.practiceIdentifiedScope : host.practiceSharedDeviceScope}`;
 				return true;
 			};
 			let announcement = 0;
