@@ -268,6 +268,7 @@ export const operationRegistry: Readonly<Record<string, readonly string[]>> = {
 	mergeBlocks: [],
 	replaceBlock: ["text", "type"],
 };
+export const setTextFields = ["subject", "value", "text", "answer", "alt", "source", "speaker"];
 export interface AppliedOperation extends OperationResult {
 	identity: IdentityResolution;
 	evidence: IdentityOperation[];
@@ -1328,8 +1329,7 @@ function apply(
 			intent = "modify";
 			const target = one();
 			const field = textArg(args, "field");
-			if (!["subject", "value", "text", "answer", "alt", "source", "speaker"].includes(field))
-				return refuse("invalid-args");
+			if (!setTextFields.includes(field)) return refuse("invalid-args");
 			const value =
 				target.entry.node[field as "subject"] ??
 				(field === "text" && target.entry.node.kind === "body"

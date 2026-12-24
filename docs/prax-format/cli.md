@@ -584,6 +584,9 @@ prints one schema-1 object. Success has `schema`, `ok: true`, `dryRun`, `operati
 `intent`, `mapping`, `summary`, `diagnostics` and `focus`. Those operation fields
 follow the shared operation contract. Refusal has `schema`, `ok: false`, `code`
 and localized `message`; operational failures also have `details.reason`.
+For `invalid-args`, `message` says what to change when the selector, the operation
+name or the operation's arguments are wrong. For `setText`, it lists the values
+`field` accepts.
 The strict consumer schema is `apps/cli/src/shared/edit-cli-schema.ts`.
 Transaction IDs and inverse records are omitted.
 Newly allocated identities can differ between dry runs.
