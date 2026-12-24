@@ -22,6 +22,7 @@ const courses = {
 	rules: `# Practice\n\n${selfCheck}\n${tabs}\n${rating}\n${rule}${second}`,
 	accordion: `# Practice\n\n::: accordion\n:: First\n${lines}\n:: Second\n${lines}\n\n::: checklist {required=true}\n- [ ] Only task\n:::\n:::\n${second}`,
 	card: `# Practice\n\n::: accordion\n:: First\n${lines}\n:: Second\n::: cards {layout=slides}\n:: One\nFront one.\n::: back\nBack one.\n:::\n:: Two\nFront two.\n::: back\n::: checklist {required=true}\n- [ ] Only task\n:::\n:::\n:::\n:::\n${second}`,
+	nested: `# Practice\n\n::: cards {layout=slides}\n:: One\nFront one.\n:: Two\nFront two.\n::: back\n::: cards {layout=slides}\n:: Inner one\nInner front.\n:: Inner two\n::: checklist {required=true}\n- [ ] Only task\n:::\n:::\n:::\n:::\n${second}`,
 	earlier: `# First page\n\n${selfCheck.replace("required=true", "name=why")}\n# Waiting page\n\n${lines}\n\n::: rule\nif: block:why.completed is false\nthen: disableCompletion because "Finish the first page."\n:::\n${second}`,
 } as const;
 type Course = keyof typeof courses;
@@ -184,6 +185,23 @@ test("a keyboard learner is led to the card that holds a required activity", asy
 	await expect(message).toHaveCount(0);
 	await goNext();
 	await expect(page.getByText("The end.")).toBeVisible();
+});
+
+test("Next leads to a required activity in a card set on the back of another card", async ({
+	page,
+}) => {
+	await open(page, "nested");
+	const turn = page.locator("[data-card-flip]");
+	const message = page.locator(".praxity-required-message");
+	await next(page).click();
+	await expect(turn).toBeFocused();
+	await expect(message).toBeInViewport({ ratio: 1 });
+	await page.keyboard.press("Enter");
+	await expect(turn).toHaveAttribute("aria-expanded", "true");
+	await next(page).click();
+	await expect(page.getByRole("checkbox", { name: "Only task" })).toBeFocused();
+	await expect(message).toBeInViewport({ ratio: 1 });
+	await expect(turn).toHaveAttribute("aria-expanded", "true");
 });
 
 test("a page that waits for an earlier self-check says when its script fails", async ({ page }) => {

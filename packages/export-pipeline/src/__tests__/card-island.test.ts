@@ -42,6 +42,56 @@ describe("card island", () => {
 			cleanup();
 		}
 	});
+	it("narration turns to the right card of a set nested on another card's back", () => {
+		const text = (id: string) => ({ id, type: "text", data: { content: id } });
+		const set = (id: string, layout: string, back: unknown) => ({
+			id,
+			type: "card",
+			data: {
+				layout,
+				items: [
+					{ id: `${id}-one`, front: [text(`${id}-first`)] },
+					{ id: `${id}-two`, front: [text(`${id}-second`)], back: [back] },
+				],
+			},
+		});
+		document.body.innerHTML = renderBlockHtml(
+			set("outer", "single", set("inner", "single", text("answer"))) as unknown as PraxityBlock,
+			{ enabledIslands: new Set(["card"]) },
+		);
+		const cleanup = initCardEnhancements();
+		try {
+			const inner = document.querySelector<HTMLElement>('[data-card-root][data-block-id="inner"]');
+			const narrated = document.querySelector<HTMLElement>('[data-block-id="inner-first"]');
+			assert(inner && narrated);
+			const active = (id: string) =>
+				document.querySelector(`[data-card-id="${id}"]`)?.closest<HTMLElement>("[data-slide-index]")
+					?.dataset.active;
+			const narrate = (target: HTMLElement, detail: unknown = null) =>
+				target.dispatchEvent(
+					new CustomEvent("praxity:narration-reveal", { bubbles: true, detail }),
+				);
+			const cue = (itemIndex: number) => ({
+				cardTarget: { containerId: "inner", itemIndex, side: "front" },
+			});
+			document.querySelector<HTMLElement>('[data-card-id="outer-two"] [data-card-flip]')?.click();
+			narrate(inner, cue(1));
+			expect(active("inner-two")).toBe("true");
+			narrate(narrated);
+			expect(active("inner-one")).toBe("true");
+			narrate(inner, cue(1));
+			expect(active("inner-two")).toBe("true");
+			for (const [id, turned] of [
+				["outer-two", "true"],
+				["inner-two", "false"],
+			])
+				expect(document.querySelector<HTMLElement>(`[data-card-id="${id}"]`)?.dataset.flipped).toBe(
+					turned,
+				);
+		} finally {
+			cleanup();
+		}
+	});
 	it("a continued playthrough cannot acquire a successor lifetime after saving", () => {
 		const callbacks: (() => void)[] = [];
 		vi.spyOn(window, "setTimeout").mockImplementation(((callback: () => void) => {

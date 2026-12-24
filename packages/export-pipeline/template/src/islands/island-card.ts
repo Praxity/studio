@@ -283,12 +283,13 @@ function enhanceCardRoot(root: HTMLElement): () => void {
 		if (!detail && target?.closest("[data-card-root]") !== root) return;
 		const card = detail
 			? cards.find((candidate) => Number(candidate?.dataset.cardIndex) === detail.itemIndex)
-			: (target?.closest<HTMLElement>("[data-card-item]") ??
+			: (cards.find((candidate) => candidate?.contains(target)) ??
 				target?.querySelector<HTMLElement>("[data-card-item]"));
 		const index = card ? cards.indexOf(card) : -1;
 		if (index < 0 || !card) return;
+		const face = target?.closest<HTMLElement>("[data-card-side]");
 		const back =
-			(detail?.side ?? target?.closest<HTMLElement>("[data-card-side]")?.dataset.cardSide) ===
+			(detail?.side ?? (face && card.contains(face) ? face.dataset.cardSide : undefined)) ===
 			"back";
 		if (back && card.dataset.flipped !== "true") return;
 		if (single) goTo(index, false);

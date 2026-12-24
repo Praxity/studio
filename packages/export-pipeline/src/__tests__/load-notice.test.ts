@@ -156,6 +156,18 @@ it.each(["en", "fr"] as const)(
 	},
 );
 
+it.each(["island-loader", "host-standalone", "self-check-lifetime"])(
+	"tells a page that waits for an earlier self-check that %s failed",
+	async (name) => {
+		const head = name === "self-check-lifetime" ? `<script src="${name}-A.js"></script>` : "";
+		const f = await open([], { body: pageEnd, head, dependsOn: "check" });
+		if (!head) f.scriptFails(name);
+		await f.tick();
+		expect(f.noticed()).toEqual([["end", text.en]]);
+		expect(f.announced).toEqual([text.en]);
+	},
+);
+
 it.each([
 	["waits for no self-check", { body: pageEnd }],
 	["holds the self-check", { body: `<div data-self-check></div>${pageEnd}`, dependsOn: "check" }],

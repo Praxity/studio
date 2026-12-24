@@ -156,8 +156,9 @@ function clearWhenComplete(event: Event): void {
 function showActivity(block: HTMLElement): HTMLElement | null {
 	const hiddenSection = (node: Element | null) => node?.closest('[aria-hidden="true"]') ?? null;
 	let opener: HTMLElement | null = null;
-	let container = block.parentElement;
+	let container: Element | null = block.parentElement;
 	if (!hiddenSection(container)) return null;
+	if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 	while (hiddenSection(container)) {
 		container?.dispatchEvent(new CustomEvent("praxity:narration-reveal", { bubbles: true }));
 		const section = hiddenSection(container);
@@ -166,7 +167,7 @@ function showActivity(block: HTMLElement): HTMLElement | null {
 			opener =
 				document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(section.id)}"]`) ??
 				opener;
-		container = section.parentElement;
+		container = container === section ? section.parentElement : section;
 	}
 	for (const reveal of document.querySelectorAll("[data-content-reveal]"))
 		for (const animation of reveal.getAnimations?.() ?? []) animation.finish();

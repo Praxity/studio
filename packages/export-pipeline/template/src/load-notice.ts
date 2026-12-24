@@ -8,6 +8,7 @@ const ANSWERS = ["assessment", "assessmentGroup", "rating", "checklist", "signat
 	.join();
 const SELF_CHECKS = "[data-self-check],[data-write-distractors]";
 const NOTICE = "[data-load-notice]";
+const WAITS_FOR_SELF_CHECK = "data-self-check-dependencies";
 const PAGE_NAV_SKIP = ".praxity-page-nav-skip,.praxity-embed-nav-skip";
 const UNOPENED_TABS =
 	'[data-island="tabs"]:not([data-hydrated]) > .praxity-tabs-static > .praxity-tabs-list';
@@ -39,8 +40,8 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 		const pageEnd = doc.querySelector(PAGE_NAV_SKIP);
 		if (
 			pageEnd &&
-			missing.has("selfCheck") &&
-			doc.documentElement.hasAttribute("data-self-check-dependencies") &&
+			["selfCheck", "loader", "host", "lifetime"].some((script) => missing.has(script)) &&
+			doc.documentElement.hasAttribute(WAITS_FOR_SELF_CHECK) &&
 			!doc.querySelector("[data-self-check]")
 		)
 			roots.add(pageEnd);
@@ -167,7 +168,7 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 		if (
 			hasScript("self-check-lifetime") &&
 			!view.__praxitySelfCheckDocument &&
-			doc.querySelector(SELF_CHECKS)
+			(doc.querySelector(SELF_CHECKS) || doc.documentElement.hasAttribute(WAITS_FOR_SELF_CHECK))
 		)
 			missing.add("lifetime");
 		if (hasScript("island-loader"))
