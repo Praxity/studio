@@ -178,7 +178,7 @@ Start an item with `:: Title`. Its title is required. The next item or container
 
 Ask learners to complete missing words. See the [example](../examples/patterns/fill-blank-styles.prax).
 
-The subject is the question. Body prose needs at least one blank. Typed blanks accept `{colour|color}` alternatives, `{~permit*}` wildcard patterns, or open `____` blanks. Typed answers ignore case, extra spaces and the difference between curly and straight apostrophes or quotation marks. To test that difference, use a dropdown blank. Dropdown blanks need distinct choices and at least one starred correct answer, such as `{red|*blue}`. Word-bank answers must appear in `bank:`; repeated answers need enough occurrences. Escape a pipe within a word as `\|`. Open blanks cannot use feedbackMode=reveal. Variables, glossary terms, escaped braces and code are not blanks.
+The subject is the question. Body prose needs at least one blank. Typed blanks accept `{colour|color}` alternatives, `{~permit*}` wildcard patterns, or open `____` blanks. Typed answers ignore case, extra spaces and the difference between curly and straight apostrophes or quotation marks. To test that difference, use a dropdown blank. Dropdown blanks need distinct choices and at least one starred correct answer, such as `{red|*blue}`. Word-bank answers must appear in `bank:`; repeated answers need enough occurrences. Escape a pipe within a word as `\|`. Open blanks cannot use feedbackMode=reveal. Variables, glossary terms, escaped braces and code are not blanks. An answer can't contain a glossary term, whether it is a definition or a mention: `{[PPE]{}}` stops the export with `blank-answer-glossary-term`. Write `{PPE}` and put the glossary term elsewhere in the sentence.
 
 [Shared block settings](blocks.md#shared-block-settings) apply.
 
@@ -344,7 +344,16 @@ When a learner submits a group with a question unanswered:
 - Without it, Studio marks the answered questions. If a required question has no answer, it asks for it by name and outlines it. Focus stays on the feedback for the answered questions, or moves to the missing question when none was marked. If every question is optional, it lists the ones with no answer, by number and question text, and leaves focus alone.
 - In a `oneOf` group, Studio asks for an answer to the chosen question. The learner can still choose another.
 
-Studio doesn't ask for an answer to a question that `visible` has hidden, but the group's results still wait for it if the group needs its answer. A question that uses up its attempts counts as submitted.
+Studio doesn't ask for an answer to a question that `visible`, `hide` or a rule has hidden. When the learner submits the group, Studio marks the answers and runs the page's rules:
+
+- If a question is still hidden and has no answer, it stops counting. The results, the score and the pass mark use the other questions. A question the learner cleared with Try again has no answer.
+- If the answers reveal a question, it counts, and Studio asks for it if the group needs it.
+- A hidden question the learner has already answered counts.
+- If every question is hidden, the group gets no result.
+
+Once the group has a result, a question left out this way still doesn't count if it appears later. The learner can answer and submit it, and Studio reports that answer by itself. If the author then changes a question that counted so that the learner's saved answer no longer applies, or adds a required question, the group needs a new result and every visible question counts again. In a `oneOf` group, the learner's chosen question always counts.
+
+A question that uses up its attempts counts as submitted.
 
 [Shared block settings](blocks.md#shared-block-settings) apply.
 

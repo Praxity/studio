@@ -128,6 +128,9 @@ command. Cards never start turning on load or loop. See [cards](blocks-container
 Transcript text remains selectable, with quiet block-level seek actions only for recorded
 segments. Production narration is not required for reading.
 
+The Transcript panel shows a glossary term as the term alone, without its brackets or
+definition. Stored narration scripts keep the authored text.
+
 The footer's Play button starts the first recorded target at or after the current
 position on the slide, skipping unrecorded blocks, and changes to Pause while
 playing. Opening slides use this same control on desktop, tablet, and mobile.

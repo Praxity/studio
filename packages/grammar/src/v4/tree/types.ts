@@ -193,6 +193,7 @@ export type AnalysisDiagnosticCode =
 	| "unsupported-runtime"
 	| "missing-image-alt"
 	| "response-invariant"
+	| "blank-answer-glossary-term"
 	| "undefined-glossary-term"
 	| "unknown-cast-speaker"
 	| "unknown-logic-name"

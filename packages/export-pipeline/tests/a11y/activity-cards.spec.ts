@@ -191,6 +191,7 @@ for (const mode of ["light", "dark"] as const) {
 						).toBeLessThanOrEqual(0.5);
 					const measured = await choiceCentres(rows);
 					await page.setViewportSize({ width: 320, height: 900 });
+					await waitForSettledStyles(page);
 					const narrow = await choiceCentres(rows);
 					await page.setViewportSize({ width, height: 900 });
 					const side = id === "choice" ? 26 : 22;
