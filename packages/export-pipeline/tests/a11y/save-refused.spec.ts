@@ -216,7 +216,9 @@ test("a deck says so above its slides, once, on a slide with a question too", as
 	await expect(notice(course)).toHaveText(refused.en);
 	await expect(notice(course)).toBeInViewport({ ratio: 1 });
 	await course.locator("#deck-next").click();
-	await expect(course.getByText("The end.")).toBeVisible();
+	await expect(
+		course.locator("[data-deck-slide]:not([hidden])").getByText("The end."),
+	).toBeVisible();
 	await expect(notice(course)).toHaveCount(1);
 	await expect(course.locator("#deck-status")).toBeEmpty();
 	if (process.env.NOTICE_SHOTS)
@@ -302,10 +304,12 @@ for (const refusal of ["Initialize", "Commit"] as const)
 		else await next(course, 2).click();
 		await expect(course.getByText("Text.", { exact: true })).toBeVisible();
 		await expect(notice(course)).toHaveText(refused.en);
-		await next(course, 3).click();
-		await expect(
-			refusal === "Initialize"
-				? course.getByText("The end.")
-				: course.locator("[data-completion-reason]"),
-		).toBeVisible();
+		if (refusal === "Initialize") {
+			await next(course, 3).click();
+			await expect(course.getByText("The end.")).toBeVisible();
+		} else {
+			await expect(next(course, 3)).toHaveAttribute("aria-disabled", "true");
+			await expect(next(course, 3)).toHaveAccessibleDescription(/Finish the first page\./);
+			await expect(course.locator("[data-completion-reason]")).toBeVisible();
+		}
 	});

@@ -88,6 +88,7 @@ it("stands above the slides in a deck", () => {
 });
 
 it.each([
+	{ from: -20, moves: [] },
 	{ from: 0, moves: [] },
 	{ from: 20, moves: [50] },
 ])(
