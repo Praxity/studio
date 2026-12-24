@@ -4,12 +4,14 @@ import {
 	type OperationRefusalCode,
 	operationRefusalCodes,
 } from "@praxity/grammar/src/operations/contract.ts";
+import { CourseSettingError } from "../shared/course-manifest";
 import { projectIdentityRecoveryAdvice } from "../shared/project-write-errors";
 import type { CliExecution } from "./cli";
 import en from "./cli-messages/en.json" with { type: "json" };
 import fr from "./cli-messages/fr.json" with { type: "json" };
 import type { PageSelectionRefusal } from "./operations/block-inspection";
-import type { OperationService } from "./operations/operation-service";
+import type { OperationService, SourceRefusal } from "./operations/operation-service";
+import { sourceErrorRepair } from "./studio/identity-review";
 
 const messages = { en: en.edit, fr: fr.edit };
 type Language = keyof typeof messages;
@@ -60,6 +62,7 @@ class EditRefusal extends Error {
 	constructor(
 		readonly code: OperationRefusalCode | "failed",
 		readonly pageSelection?: RefusalMessage,
+		readonly sourceError?: SourceRefusal,
 	) {
 		super(code);
 	}
@@ -383,7 +386,7 @@ export async function runEditCli(args: string[]): Promise<CliExecution> {
 							: undefined,
 					});
 		}
-		if (!result.ok) throw new EditRefusal(result.code);
+		if (!result.ok) throw new EditRefusal(result.code, undefined, result.sourceError);
 		const output = {
 			schema: 1,
 			ok: true,
@@ -479,14 +482,26 @@ function failure(
 			: editRefusalCatalogue[code][language];
 	const exitCode = editExitCodes[code];
 	const candidates = pageSelection?.candidates;
+	const sourceError = error instanceof EditRefusal ? error.sourceError : undefined;
 	const details =
 		code === "failed"
 			? {
 					reason:
 						projectIdentityRecoveryAdvice(error, language) ??
-						(error instanceof Error ? error.message : String(error)),
+						(error instanceof Error
+							? (CourseSettingError.in(language, error) ?? error).message
+							: String(error)),
 				}
-			: undefined;
+			: sourceError
+				? {
+						reason: [
+							`${sourceError.file}:${sourceError.line}`,
+							sourceErrorRepair(language, sourceError),
+						]
+							.filter(Boolean)
+							.join(": "),
+					}
+				: undefined;
 	return {
 		exitCode,
 		stdout: json

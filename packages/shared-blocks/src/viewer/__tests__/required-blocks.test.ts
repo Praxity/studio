@@ -98,6 +98,19 @@ describe("required block validation", () => {
 			document.documentElement.removeAttribute("lang");
 		}
 	});
+	it.each([
+		["card", "Passez ces cartes en revue"],
+		["accordion", "Autoévaluation à terminer"],
+	])("chooses the message for a required %s that holds a self-check", (type, message) => {
+		document.body.innerHTML = `<div data-required="true" data-block-type="${type}"><div data-self-check data-self-check-incomplete="Autoévaluation à terminer"><textarea></textarea></div></div>`;
+		document.documentElement.lang = "fr";
+		try {
+			expect(showRequiredValidation()).toBe(true);
+			expect(document.querySelector(".praxity-required-message")?.textContent).toBe(message);
+		} finally {
+			document.documentElement.removeAttribute("lang");
+		}
+	});
 	it("restores owned ARIA state and removes only its described-by token", () => {
 		document.body.innerHTML = `
 			<div data-required="true" data-block-type="assessment">
@@ -138,13 +151,7 @@ describe("required block validation", () => {
 
 	it("shares completion rules for direct and descendant state", () => {
 		const block = document.createElement("div");
-		block.setAttribute("data-block-type", "card");
-		block.setAttribute("data-required-min", "2");
-		block.innerHTML = '<div data-flipped-count="2"></div>';
-		expect(isRequiredBlockComplete(block)).toBe(true);
-
 		block.setAttribute("data-block-type", "assessment");
-		block.removeAttribute("data-required-min");
 		block.innerHTML = '<div data-paid="true"></div>';
 		expect(isRequiredBlockComplete(block)).toBe(true);
 	});

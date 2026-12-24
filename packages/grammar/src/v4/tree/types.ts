@@ -187,6 +187,7 @@ export type AnalysisDiagnosticCode =
 	| "self-check-no-correctness"
 	| "private-choice-practice-only"
 	| "practice-no-tracking"
+	| "require-not-completable"
 	| "unsupported-runtime"
 	| "missing-image-alt"
 	| "response-invariant"
@@ -196,7 +197,8 @@ export type AnalysisDiagnosticCode =
 	| "duplicate-logic-name"
 	| "logic-block-other-page"
 	| "unknown-page-style"
-	| "invalid-course-metadata";
+	| "invalid-course-metadata"
+	| "invalid-language";
 
 export interface TreeDiagnostic {
 	code: TreeDiagnosticCode;

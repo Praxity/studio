@@ -67,3 +67,14 @@ it("a retargeted identity junction fails the canvas build and restoration recove
 	await symlink(saved, link, "junction");
 	expect(await build()).toEqual(baseline);
 });
+
+it("says why the preview stops when the course language becomes invalid", async () => {
+	const { root, build } = await fixture();
+	await build();
+	await writeFile(join(root, "course.yaml"), "title: T\nlocale: French\nlessons: [lesson.prax]\n");
+	await expect(build()).rejects.toMatchObject({
+		status: 422,
+		code: "project_invalid",
+		message: "The language code in course.yaml (locale) isn’t valid. Use fr.",
+	});
+});

@@ -547,7 +547,7 @@ and printed by `praxity edit --help`.
 | 11 | Text would change block structure, `unsupported-syntax` |
 | 12 | Text would become a list item, `list-marker` |
 | 13 | Braces would become heading settings, `settings` |
-| 14 | Selected lesson has invalid source, `source-invalid` |
+| 14 | Selected lesson has invalid source, `source-invalid`. `details.reason` gives the file and line |
 | 15 | Selected lesson has malformed frontmatter, `bad-yaml` |
 | 16 | Saved content was removed without a recorded operation, `identity-retirement-pending` |
 
@@ -1175,6 +1175,7 @@ Lesson titles, block settings and rules that need attention have `code`, `severi
 `message` and `hint`. For rules, `unknown-logic-name`
 means a rule names a block that isn't published or a jump finds no other page to open.
 `logic-block-other-page` means a condition reads a block on another page.
+A rule that requires a block learners can't complete makes `inspect` fail with the error `require-not-completable`. `--design` and `--blocks` still work.
 
 Schema `praxity-inspect/0` is experimental. Block `data` mirrors the parsed grammar
 ([block reference](reference/blocks.json)) and may change between Studio versions.
@@ -1219,8 +1220,9 @@ not just the projection marker. No projection 3 is required for these additions.
 `manifest` when declared, otherwise `default`. A missing locale returns
 `{"declared":null,"source":"default","workspaceContext":"unavailable"}` even
 though the retained `course.locale` is `"en"`. It is not an authored English
-declaration. Empty or unsupported strings are retained as declarations, not
-validated or inferred language tags.
+declaration. An empty string is retained. A language code is reported in standard
+form, so `fr-ca` becomes `fr-CA`, including languages Studio has no learner
+controls for. Inspect refuses a manifest `locale` that isn't a language code.
 
 Every lesson adds `language: {"value":"en","source":"course"}`. `value` is
 the resolved language. `source` is `lesson` for a nonblank frontmatter `lang`,

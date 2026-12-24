@@ -16,6 +16,7 @@ import {
 import { watch } from "chokidar";
 import { createTranslator } from "use-intl/core";
 import { z } from "zod";
+import { CourseSettingError } from "../../shared/course-manifest";
 import { parseEditorInput } from "../../shared/editor-session";
 import { lessonFilenameSchema, studioLessonFilenameSchema } from "../../shared/ipc-schemas";
 import { previewMessages } from "../../shared/preview-messages";
@@ -321,7 +322,11 @@ export async function createStudioProjectSession(
 					throw new StudioSessionError(422, error.code, sourceErrorMessage(locale, error));
 				if (error instanceof EmptyCourseError)
 					throw new StudioSessionError(422, error.code, error.message);
-				if (error instanceof ProjectConfigError || error instanceof MissingLessonError)
+				if (
+					error instanceof ProjectConfigError ||
+					error instanceof MissingLessonError ||
+					error instanceof CourseSettingError
+				)
 					throw new StudioSessionError(422, "project_invalid", error.message);
 				throw error;
 			}

@@ -30,26 +30,31 @@ export function getActiveRequiredValidationBlock(): HTMLElement | null {
 
 function hasAttrTrue(el: HTMLElement, attr: string): boolean {
 	if (el.getAttribute(attr) === "true") return true;
-	return el.querySelector(`[${attr}="true"]`) !== null;
+	return el.querySelector(`[${attr}="true"]:not([data-flipped-count="0"])`) !== null;
 }
 
-function readNumericAttr(el: HTMLElement, attr: string): number {
-	const val = el.getAttribute(attr);
-	if (val !== null) return Number(val);
-	const child = el.querySelector(`[${attr}]`);
-	if (child) return Number(child.getAttribute(attr) ?? 0);
-	return 0;
+function hasCardToTurn(cards: HTMLElement): boolean {
+	return [...cards.querySelectorAll('[data-card-item][data-flippable="true"]')].some(
+		(card) => card.closest("[data-card-root]") === cards,
+	);
 }
 
 export function isRequiredBlockComplete(el: HTMLElement): boolean {
-	if (el.dataset.blockType === "selfCheck" || el.querySelector("[data-self-check]")) {
-		const id =
-			el.dataset.blockId ??
-			el.querySelector<HTMLElement>("[data-self-check]")?.dataset.selfCheckId ??
-			"";
-		const activity = selfCheckConsumers(el.ownerDocument)?.read(id);
-		return activity?.ready === true && activity.available && activity.completed;
-	}
+	const cards =
+		el.dataset.blockType === "card" ? el.querySelector<HTMLElement>("[data-card-root]") : null;
+	if (cards) return cards.dataset.completed === "true" || !hasCardToTurn(cards);
+	const selfChecks = [...el.querySelectorAll<HTMLElement>("[data-self-check]")];
+	const selfCheckIds =
+		el.dataset.blockType === "selfCheck"
+			? [el.dataset.blockId ?? selfChecks[0]?.dataset.selfCheckId ?? ""]
+			: selfChecks
+					.filter((check) => !check.closest("[hidden]"))
+					.map((check) => check.dataset.selfCheckId ?? "");
+	if (selfCheckIds.length)
+		return selfCheckIds.every((id) => {
+			const activity = selfCheckConsumers(el.ownerDocument)?.read(id);
+			return activity?.ready === true && activity.available && activity.completed;
+		});
 	if (
 		hasAttrTrue(el, "data-completed") ||
 		hasAttrTrue(el, "data-signed") ||
@@ -64,7 +69,6 @@ export function isRequiredBlockComplete(el: HTMLElement): boolean {
 	if (blockType === "checklist") {
 		return el.querySelectorAll("[data-checklist-item][data-checked]").length >= min;
 	}
-	if (blockType === "card") return readNumericAttr(el, "data-flipped-count") >= min;
 	return false;
 }
 
@@ -133,48 +137,65 @@ function findFirstInvalidTarget(root: HTMLElement): HTMLElement | null {
 	);
 }
 
-function openClosedSections(block: HTMLElement): void {
-	const container = block.parentElement;
-	if (!container?.closest('[aria-hidden="true"]') || container.closest("[data-card-root]")) return;
-	let section = container.closest<HTMLElement>("[data-narration-reveal]");
-	for (; section; section = section.parentElement?.closest("[data-narration-reveal]") ?? null)
-		section.dispatchEvent(new CustomEvent("praxity:narration-reveal", { bubbles: true }));
+function showActivity(block: HTMLElement): HTMLElement | null {
+	const hiddenAround = (node: Element | null) => node?.closest('[aria-hidden="true"]');
+	let container: Element | null = block.parentElement;
+	if (!hiddenAround(container)) return null;
+	if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+	let turnButton: HTMLElement | null = null;
+	while (hiddenAround(container)) {
+		container?.dispatchEvent(
+			new CustomEvent("praxity:narration-reveal", { bubbles: true, detail: { keepTurned: true } }),
+		);
+		const section = hiddenAround(container);
+		if (!section) break;
+		if (section.matches('[data-card-side="back"]'))
+			turnButton = document.querySelector(`[aria-controls="${CSS.escape(section.id)}"]`);
+		container = container === section ? section.parentElement : section;
+	}
 	for (const reveal of document.querySelectorAll("[data-content-reveal]"))
 		for (const animation of reveal.getAnimations?.() ?? []) animation.finish();
+	return turnButton;
 }
 
 export function showRequiredValidation(): boolean {
 	clearRequiredValidation();
 	const result = checkRequiredBlocks();
 	if (result.valid || !result.firstIncomplete) return false;
-	openClosedSections(result.firstIncomplete);
+	const turnButton = showActivity(result.firstIncomplete);
 
-	const message =
+	const message = getRequiredMessage(
+		result.blockType,
+		document.documentElement.lang,
 		result.firstIncomplete.querySelector<HTMLElement>("[data-self-check]")?.dataset
-			.selfCheckIncomplete ?? getRequiredMessage(result.blockType, document.documentElement.lang);
+			.selfCheckIncomplete,
+	);
 	const msgEl = document.createElement("div");
 	msgEl.className = "praxity-required-message";
 	msgEl.setAttribute("role", "alert");
 	msgEl.textContent = message;
 	const msgId = `praxity-required-msg-${++_reqMsgCounter}`;
 	msgEl.id = msgId;
-	const invalidTarget = findFirstInvalidTarget(result.firstIncomplete) ?? result.firstIncomplete;
+	const invalidTarget =
+		turnButton ?? findFirstInvalidTarget(result.firstIncomplete) ?? result.firstIncomplete;
 	_ownedAria = {
 		element: invalidTarget,
 		invalid: invalidTarget.getAttribute("aria-invalid"),
 		messageId: msgId,
 		required: invalidTarget.getAttribute("aria-required"),
 	};
-	invalidTarget.setAttribute("aria-invalid", "true");
+	if (!turnButton) {
+		invalidTarget.setAttribute("aria-invalid", "true");
+		invalidTarget.setAttribute("aria-required", "true");
+	}
 	invalidTarget.setAttribute(
 		"aria-describedby",
 		[...new Set([...(invalidTarget.getAttribute("aria-describedby")?.split(/\s+/) ?? []), msgId])]
 			.filter(Boolean)
 			.join(" "),
 	);
-	invalidTarget.setAttribute("aria-required", "true");
 	invalidTarget.setAttribute("data-required-validation-target", "true");
-	result.firstIncomplete.after(msgEl);
+	(turnButton ?? result.firstIncomplete).after(msgEl);
 
 	_activeRequiredValidationBlock = result.firstIncomplete;
 	result.firstIncomplete.setAttribute("data-required-highlight", "true");

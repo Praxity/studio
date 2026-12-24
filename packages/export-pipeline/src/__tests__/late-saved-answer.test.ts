@@ -501,6 +501,35 @@ it("closes a box that the browser reads after the head script", async () => {
 	expect(f.answer("selfCheck").readOnly).toBe(false);
 });
 
+it("leaves the boxes unmarked after Back until the browser has put text back or the learner enters", async () => {
+	const f = open(["selfCheck", "writeDistractors"]);
+	Object.assign(f.win.performance, { getEntriesByType: () => [{ type: "back_forward" }] });
+	const selfCheck = f.answer("selfCheck");
+	const writeDistractors = f.answer("writeDistractors");
+	await f.start();
+	expect([selfCheck.readOnly, writeDistractors.readOnly]).toEqual([false, false]);
+	writeDistractors.focus();
+	expect([selfCheck.readOnly, writeDistractors.readOnly]).toEqual([false, true]);
+	selfCheck.value = "Put back";
+	await settle(() => f.win.dispatchEvent(new f.win.Event("pageshow")));
+	expect([selfCheck.readOnly, writeDistractors.readOnly]).toEqual([true, true]);
+	await f.admit(f.device());
+	await f.loads.selfCheck.deliver();
+	expect(selfCheck.readOnly).toBe(false);
+	expect(selfCheck.value).toBe("Put back");
+});
+
+it("leaves a box open that opened before the page was shown after Back", async () => {
+	const f = open(["selfCheck"]);
+	Object.assign(f.win.performance, { getEntriesByType: () => [{ type: "back_forward" }] });
+	await f.start();
+	await settle(() => f.win.dispatchEvent(new f.win.Event("praxity:host-failed")));
+	await settle(() => f.win.dispatchEvent(new f.win.Event("pageshow")));
+	expect(f.answer("selfCheck").readOnly).toBe(false);
+	f.answer("selfCheck").focus();
+	expect(f.answer("selfCheck").readOnly).toBe(false);
+});
+
 it("warns in every box when a shared script fails while the page is still being read", async () => {
 	const f = open(["selfCheck"]);
 	const readyState = vi.spyOn(f.doc, "readyState", "get").mockReturnValue("loading");

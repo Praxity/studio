@@ -19,7 +19,11 @@ const requiredMessages = {
 	},
 } as const;
 
-export function getRequiredMessage(blockType: string | null, locale: string): string {
+export function getRequiredMessage(
+	blockType: string | null,
+	locale: string,
+	selfCheckMessage?: string,
+): string {
 	const messages: Record<string, string> = requiredMessages[resolveLocale(locale)];
-	return messages[blockType ?? ""] ?? messages.activity;
+	return messages[blockType ?? ""] ?? selfCheckMessage ?? messages.activity;
 }

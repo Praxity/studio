@@ -87,6 +87,12 @@ function directChildren(parent: Element, selector: string): HTMLElement[] {
 	);
 }
 
+function turnButton(card: HTMLElement): HTMLElement | undefined {
+	return [...card.querySelectorAll<HTMLElement>("[data-card-flip]")].find(
+		(button) => button.closest("[data-card-item]") === card,
+	);
+}
+
 function enhanceCardRoot(root: HTMLElement): () => void {
 	if (root.dataset.cardEnhanced === "true") return () => {};
 	root.dataset.cardEnhanced = "true";
@@ -130,7 +136,7 @@ function enhanceCardRoot(root: HTMLElement): () => void {
 	const restored = readRestoredCardState(blockId, cards, single);
 	const restoredFlippedIds = new Set(restored?.flippedIds ?? []);
 	const flippedIds = new Set(restoredFlippedIds);
-	const completed = new Set(restored?.completedIds ?? []);
+	const completed = new Set([...(restored?.completedIds ?? []), ...restoredFlippedIds]);
 	let current = 0;
 	let playing = false;
 	let playthrough: (() => boolean) | undefined;
@@ -169,7 +175,7 @@ function enhanceCardRoot(root: HTMLElement): () => void {
 	const setFlipped = (card: HTMLElement, flipped: boolean, index: number) => {
 		if (card.dataset.flippable !== "true") return;
 		card.dataset.flipped = String(flipped);
-		const toggle = card.querySelector<HTMLElement>("[data-card-flip]");
+		const toggle = turnButton(card);
 		const inner = card.querySelector<HTMLElement>(".praxity-flashcard-inner");
 		if (toggle) {
 			toggle.hidden = false;
@@ -210,7 +216,6 @@ function enhanceCardRoot(root: HTMLElement): () => void {
 	};
 
 	const updateCompletion = () => {
-		if (!single) return;
 		const flippable = cards.filter((card) => card?.dataset.flippable === "true").length;
 		root.dataset.attempted = String(completed.size > 0);
 		root.dataset.flippedCount = String(completed.size);
@@ -222,7 +227,7 @@ function enhanceCardRoot(root: HTMLElement): () => void {
 
 	for (const [index, card] of cards.entries()) {
 		if (!card) continue;
-		const toggle = card.querySelector<HTMLElement>("[data-card-flip]");
+		const toggle = turnButton(card);
 		if (!toggle) continue;
 		const flip = (event: Event) => {
 			const owned = selfCheckEpochTicket(root.ownerDocument);
@@ -235,7 +240,7 @@ function enhanceCardRoot(root: HTMLElement): () => void {
 			const cardId = card.dataset.cardId || String(index);
 			if (flipped) flippedIds.add(cardId);
 			else flippedIds.delete(cardId);
-			if (single && flipped) {
+			if (flipped) {
 				completed.add(card.dataset.cardId || String(index));
 				updateCompletion();
 				dispatchSelfCheckEvent(
@@ -283,16 +288,18 @@ function enhanceCardRoot(root: HTMLElement): () => void {
 		if (!detail && target?.closest("[data-card-root]") !== root) return;
 		const card = detail
 			? cards.find((candidate) => Number(candidate?.dataset.cardIndex) === detail.itemIndex)
-			: (target?.closest<HTMLElement>("[data-card-item]") ??
+			: (cards.find((candidate) => candidate?.contains(target)) ??
 				target?.querySelector<HTMLElement>("[data-card-item]"));
 		const index = card ? cards.indexOf(card) : -1;
 		if (index < 0 || !card) return;
+		const face = target?.closest<HTMLElement>("[data-card-side]");
 		const back =
-			(detail?.side ?? target?.closest<HTMLElement>("[data-card-side]")?.dataset.cardSide) ===
+			(detail?.side ?? (card.contains(face ?? null) ? face?.dataset.cardSide : undefined)) ===
 			"back";
 		if (back && card.dataset.flipped !== "true") return;
-		if (single) goTo(index, false);
-		setFlipped(card, back, index);
+		const keepTurned = (event as CustomEvent).detail?.keepTurned === true;
+		if (single && !(keepTurned && index === current)) goTo(index, false);
+		if (!keepTurned) setFlipped(card, back, index);
 	};
 	root.addEventListener("praxity:narration-reveal", reveal);
 	cleanups.push(() => root.removeEventListener("praxity:narration-reveal", reveal));
@@ -317,6 +324,7 @@ function enhanceCardRoot(root: HTMLElement): () => void {
 	};
 	if (!single) {
 		restoreFlips();
+		updateCompletion();
 		replayPending();
 		return () => cleanups.forEach((cleanup) => cleanup());
 	}

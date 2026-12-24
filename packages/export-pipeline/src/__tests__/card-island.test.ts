@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 
 import type { PraxityBlock } from "@praxity/shared-blocks/types";
+import {
+	clearRequiredValidation,
+	showRequiredValidation,
+} from "@praxity/shared-blocks/viewer/required-blocks";
 import { afterEach, assert, describe, expect, it, vi } from "vitest";
 import { initCardEnhancements } from "../../template/src/islands/island-card";
 import { renderBlockHtml } from "../render-block-html";
@@ -91,6 +95,63 @@ describe("card island", () => {
 		}
 	});
 
+	it("turns and counts only its own cards when a card's front holds another set", () => {
+		const text = (id: string) => ({ id, type: "text", data: { content: id } });
+		const inner = (id: string) => ({
+			id,
+			type: "card",
+			data: { items: [{ id: `${id}-card`, front: [text(`${id}-q`)], back: [text(`${id}-a`)] }] },
+		});
+		const saved: Record<string, unknown> = {
+			outer: { currentId: "plain", flippedIds: [], completedIds: ["viewed"] },
+		};
+		window.__praxityBlockState = {
+			get: (id) => saved[id] as never,
+			set: (id, state) => {
+				saved[id] = state;
+			},
+		};
+		document.body.innerHTML = renderBlockHtml(
+			{
+				id: "outer",
+				type: "card",
+				data: {
+					layout: "single",
+					items: [
+						{ id: "plain", front: [inner("one")] },
+						{ id: "both", front: [inner("two")], back: [text("both-a")] },
+						{ id: "viewed", front: [text("viewed-q")], back: [text("viewed-a")] },
+					],
+				},
+			} as unknown as PraxityBlock,
+			{ enabledIslands: new Set(["card"]) },
+		);
+		const cleanup = initCardEnhancements();
+		try {
+			const root = document.querySelector<HTMLElement>('[data-card-root][data-block-id="outer"]');
+			const card = (id: string) =>
+				document.querySelector<HTMLElement>(`[data-card-id="${id}"]`) as HTMLElement;
+			const turn = (id: string) => {
+				const button = document.querySelector<HTMLElement>(`[aria-controls$="-answer-${id}"]`);
+				expect(button?.hidden).toBe(false);
+				button?.click();
+				return card(id).dataset.flipped;
+			};
+			expect(root?.dataset.flippedCount).toBe("1");
+			expect(turn("one-card")).toBe("true");
+			expect(turn("two-card")).toBe("true");
+			expect(card("both").dataset.flipped).toBe("false");
+			expect(root?.dataset.flippedCount).toBe("1");
+			expect(root?.dataset.completed).toBe("false");
+			expect(turn("both")).toBe("true");
+			expect(card("two-card").dataset.flipped).toBe("true");
+			expect(root?.dataset.flippedCount).toBe("2");
+			expect(root?.dataset.completed).toBe("true");
+			expect(saved.outer).toMatchObject({ completedIds: ["both", "viewed"] });
+		} finally {
+			cleanup();
+		}
+	});
 	it("keeps a playthrough's control and position outside nested card decks", () => {
 		vi.useFakeTimers();
 		const deck = (id: string): PraxityBlock => ({
@@ -442,6 +503,102 @@ describe("card island", () => {
 			completedIds: ["one", "two"],
 		});
 		cleanup();
+	});
+	describe.each(["single", "grid", "rows", "masonry"])("a required %s set", (layout) => {
+		const text = (id: string) => ({ id, type: "text", data: { content: id } });
+		const item = (id: string, turns: boolean, front: unknown = text(`${id}-front`)) => ({
+			id,
+			front: [front],
+			back: turns ? [text(`${id}-back`)] : [],
+		});
+		let cleanup = () => {};
+		const show = (items: unknown[], state?: unknown) => {
+			window.__praxityBlockState = { get: () => state as never, set: () => {} };
+			Element.prototype.scrollIntoView = vi.fn();
+			document.body.innerHTML = `<div data-required="true" data-block-type="card" data-block-id="cards">${renderBlockHtml(
+				{ id: "cards", type: "card", data: { layout, items } } as unknown as PraxityBlock,
+				{ enabledIslands: new Set(["card"]) },
+			)}</div>`;
+			cleanup = initCardEnhancements();
+		};
+		const turn = (id: string) =>
+			document.querySelector<HTMLElement>(`[aria-controls$="-answer-${id}"]`)?.click();
+		const heldBy = () => {
+			showRequiredValidation();
+			return document.querySelector(".praxity-required-message")?.textContent;
+		};
+		afterEach(() => {
+			clearRequiredValidation();
+			cleanup();
+		});
+
+		it("holds Next until every card that turns has been turned", () => {
+			show([item("one", true), item("plain", false), item("two", true)]);
+			const interactions: unknown[] = [];
+			const record = (event: Event) => interactions.push((event as CustomEvent).detail);
+			document.addEventListener("praxity:block-interaction", record);
+			expect(heldBy()).toBe("Please review these cards");
+			turn("one");
+			turn("one");
+			expect(heldBy()).toBe("Please review these cards");
+			turn("two");
+			document.removeEventListener("praxity:block-interaction", record);
+			expect(heldBy()).toBeUndefined();
+			expect(interactions).toEqual([
+				{ blockId: "cards", blockType: "card" },
+				{ blockId: "cards", blockType: "card" },
+			]);
+		});
+
+		it("doesn't hold Next when no card turns, even before its script loads", () => {
+			show([item("one", false), item("two", false)]);
+			expect(heldBy()).toBeUndefined();
+			cleanup();
+			document.querySelector("[data-card-root]")?.removeAttribute("data-completed");
+			expect(heldBy()).toBeUndefined();
+		});
+
+		it("doesn't finish a required block around it when no card turns", () => {
+			show([item("one", false)]);
+			const around = document.querySelector<HTMLElement>("[data-required]");
+			assert(around);
+			around.dataset.blockType = "accordion";
+			around.insertAdjacentHTML("beforeend", '<div data-block-type="checklist"></div>');
+			expect(heldBy()).toBe("Please complete this activity");
+			const checklist = around.querySelector<HTMLElement>('[data-block-type="checklist"]');
+			assert(checklist);
+			checklist.dataset.completed = "true";
+			expect(heldBy()).toBeUndefined();
+		});
+
+		it("counts cards that were left turned in a saved session", () => {
+			show([item("one", true), item("two", true)], {
+				currentId: null,
+				flippedIds: ["one"],
+				completedIds: [],
+			});
+			expect(heldBy()).toBe("Please review these cards");
+			turn("two");
+			expect(heldBy()).toBeUndefined();
+		});
+
+		it("isn't finished by a finished set inside it or held by a self-check inside it", () => {
+			const inner = {
+				id: "inner",
+				type: "card",
+				data: { layout, items: [item("inside", false)] },
+			};
+			show([item("one", true, inner)]);
+			document
+				.querySelector('[data-card-id="one"] [data-card-side="front"]')
+				?.insertAdjacentHTML(
+					"beforeend",
+					'<div data-self-check data-self-check-incomplete="Write an answer"></div>',
+				);
+			expect(heldBy()).toBe("Please review these cards");
+			turn("one");
+			expect(heldBy()).toBeUndefined();
+		});
 	});
 	it.each(["single", "grid"])(
 		"narrates exact %s prompts without revealing answers or automatically advancing",

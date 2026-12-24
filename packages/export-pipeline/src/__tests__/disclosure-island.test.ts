@@ -218,7 +218,7 @@ it("Next leaves every section open after Show all", async () => {
 
 it.each([
 	["opens for a required card set", true],
-	["stays closed for a required activity on a card", false],
+	["opens for a required activity on a card", false],
 ])("a closed section %s", async (_name, setIsRequired) => {
 	const activity = showBlock(
 		{
@@ -247,11 +247,25 @@ it.each([
 	await import("../../template/src/islands/island-accordion");
 	expect(showRequiredValidation()).toBe(true);
 	expect(document.getElementById("accordion-summary-one")?.getAttribute("aria-expanded")).toBe(
-		String(setIsRequired),
+		"true",
 	);
 	expect(document.querySelector("[data-card-flip]")?.getAttribute("aria-expanded")).toBe("false");
 	clearRequiredValidation();
 });
+
+function stubTabLayout() {
+	vi.stubGlobal(
+		"ResizeObserver",
+		class {
+			observe() {}
+			disconnect() {}
+		},
+	);
+	Object.defineProperty(document, "fonts", {
+		configurable: true,
+		value: { ready: Promise.resolve() },
+	});
+}
 
 const containers: Record<string, (child: string) => string> = {
 	accordion: (child) => `::: accordion\n:: One\nText.\n:: Two\n${child}\n:::`,
@@ -263,19 +277,9 @@ const inside = (paths: string[][]) => paths.flatMap((path) => names.map((name) =
 it.each(
 	[...inside([[]]), ...inside(inside([[]]))].map((path) => [path.join(" > "), path] as const),
 )("opens %s around a required activity", async (_name, path) => {
-	vi.stubGlobal(
-		"ResizeObserver",
-		class {
-			observe() {}
-			disconnect() {}
-		},
-	);
+	stubTabLayout();
 	vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
 	vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(200);
-	Object.defineProperty(document, "fonts", {
-		configurable: true,
-		value: { ready: Promise.resolve() },
-	});
 	try {
 		const read = readLesson(
 			`# Page\n\n${path.reduceRight((child, name) => containers[name](child), "::: checklist {required=true}\n- [ ] Task\n:::")}\n`,
@@ -320,4 +324,114 @@ it("keeps required activities eligible while collapsed and recovers focus on col
 	expect(checkRequiredBlocks().valid).toBe(false);
 	activity.hidden = true;
 	expect(checkRequiredBlocks().valid).toBe(true);
+});
+
+const task = "::: checklist {required=true}\n- [ ] Task\n:::";
+const plainCards = (child: string, settings = "") =>
+	`::: cards${settings}\n:: One\nText.\n:: Two\n${child}\n:::`;
+const flipCards = (front: string, back: string, settings = "") =>
+	`::: cards${settings}\n:: One\nText.\n::: back\nAnswer.\n:::\n:: Two\n${front}\n::: back\n${back}\n:::\n:::`;
+const section = (child: string) => `::: accordion\n:: One\nText.\n:: Two\n${child}\n:::`;
+const slides = " {layout=slides}";
+
+it.each([
+	["the front of a card", plainCards(task), 0],
+	["a slide that isn't showing", plainCards(task, slides), 0],
+	["the back of a card", flipCards("Text.", task), 1],
+	["the back of a slide that isn't showing", flipCards("Text.", task, slides), 1],
+	["a slide in a closed section", section(flipCards("Text.", task, slides)), 1],
+	["a closed section on a slide's back", flipCards("Text.", section(task), slides), 1],
+	["a set on another card's back", flipCards("Text.", flipCards("Text.", task)), 2],
+	["slides on another slide's back", flipCards("Text.", plainCards(task, slides), slides), 1],
+	["a set on a slide without a back", plainCards(flipCards("Text.", task), slides), 1],
+	["the back of a card with a set on its front", flipCards(flipCards("Text.", "Text."), task), 1],
+	["a set on the front of a card with a back", flipCards(flipCards("Text.", task), "Text."), 1],
+	[
+		"the back of a slide with a set in a section on its front",
+		flipCards(section(flipCards("Text.", "Text.")), task, slides),
+		1,
+	],
+])("Next leads the learner to a required activity on %s", async (_name, source, turns) => {
+	const read = readLesson(`# Page\n\n${source}\n`);
+	expect(read.errors).toEqual([]);
+	const block = read.blocks.find(({ type }) => type === "card" || type === "accordion");
+	const activity = showBlock(block, '[data-block-type="checklist"]');
+	cleanupAudio = initCardEnhancements();
+	await import("../../template/src/islands/island-accordion");
+	const backs = [...document.querySelectorAll<HTMLElement>('[data-card-side="back"]')];
+	const open = () => backs.filter((back) => !back.hasAttribute("aria-hidden"));
+	for (let turned = 0; turned <= turns; turned++) {
+		expect(showRequiredValidation()).toBe(true);
+		const message = document.querySelector(".praxity-required-message");
+		const focused = document.activeElement as HTMLElement;
+		expect(open()).toHaveLength(turned);
+		expect(message).not.toBeNull();
+		expect(hiddenAround(message)).toBeNull();
+		expect(hiddenAround(focused)).toBeNull();
+		expect(focused.getAttribute("aria-describedby")).toContain(message?.id);
+		if (turned === turns) {
+			expect(activity.contains(focused)).toBe(true);
+			expect(activity.nextElementSibling).toBe(message);
+			continue;
+		}
+		const back = document.getElementById(focused.getAttribute("aria-controls") ?? "");
+		expect(back?.contains(activity)).toBe(true);
+		expect(focused.nextElementSibling).toBe(message);
+		expect(focused.hasAttribute("aria-invalid")).toBe(false);
+		focused.click();
+		expect(open()).toContain(back);
+	}
+	clearRequiredValidation();
+});
+
+it.each([
+	["card", ""],
+	["slide", slides],
+])(
+	"Next opens a section on the front of a turned %s and leaves it turned",
+	async (_name, layout) => {
+		const read = readLesson(
+			`# Page\n\n::: cards${layout}\n:: One\n${section(task)}\n::: back\nAnswer.\n:::\n:::\n`,
+		);
+		const activity = showBlock(
+			read.blocks.find(({ type }) => type === "card"),
+			'[data-block-type="checklist"]',
+		);
+		cleanupAudio = initCardEnhancements();
+		await import("../../template/src/islands/island-accordion");
+		const turn = document.querySelector<HTMLElement>("[data-card-flip]");
+		turn?.click();
+		expect(hiddenAround(activity)).not.toBeNull();
+		expect(showRequiredValidation()).toBe(true);
+		expect(hiddenAround(activity)).toBeNull();
+		expect(activity.contains(document.activeElement)).toBe(true);
+		expect(turn?.getAttribute("aria-expanded")).toBe("true");
+		clearRequiredValidation();
+	},
+);
+
+it("turning the cards back for narration leaves the learner's tab open", async () => {
+	const read = readLesson(
+		`# Page\n\n::: tabs\n:: One\nText.\n:: Two\n${flipCards("Text.", "Text.")}\n:::\n`,
+	);
+	showBlock(
+		read.blocks.find(({ type }) => type === "tabs"),
+		"[data-card-root]",
+	);
+	stubTabLayout();
+	try {
+		await import("../../template/src/islands/island-tabs");
+		document.querySelector("[data-card-root]")?.dispatchEvent(
+			new CustomEvent("praxity:narration-reveal", {
+				bubbles: true,
+				detail: { resetCards: true },
+			}),
+		);
+		expect(
+			[...document.querySelectorAll("[role=tab]")].map((tab) => tab.getAttribute("aria-selected")),
+		).toEqual(["true", "false"]);
+	} finally {
+		Reflect.deleteProperty(document, "fonts");
+		vi.unstubAllGlobals();
+	}
 });

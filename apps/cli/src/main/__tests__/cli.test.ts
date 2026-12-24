@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promi
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { CourseHomeUrlError } from "../../shared/course-manifest";
+import { CourseSettingError } from "../../shared/course-manifest";
 import { ExportAccessibilityError } from "../export/accessibility-enforcement";
 
 const mocks = vi.hoisted(() => ({ exportProject: vi.fn() }));
@@ -28,31 +28,39 @@ afterEach(async () => {
 
 describe("Praxity CLI", () => {
 	it.each([
-		["en", "courseHomeUrl must be a relative URL or an absolute HTTPS URL."],
-		["fr", "courseHomeUrl doit être une URL relative ou une URL HTTPS absolue."],
-	])("localizes a manifest URL refusal with --lang %s", async (locale, message) => {
-		const root = await mkdtemp(path.join(os.tmpdir(), "praxity-cli-home-"));
-		tempDirs.push(root);
-		mocks.exportProject.mockRejectedValue(
-			new Error("Invalid project", { cause: new CourseHomeUrlError() }),
-		);
-		const result = await runPraxityCli(
-			[
-				"export",
-				root,
-				"--format",
-				"html",
-				"--output",
-				path.join(root, "course.zip"),
-				"--lang",
-				locale,
-			],
-			runtime,
-		);
-		expect(result.exitCode).toBe(1);
-		expect(JSON.parse(result.stdout).error.message).toBe(message);
-		expect(result.stderr).toContain(message);
-	});
+		["courseHomeUrl", "en", "courseHomeUrl must be a relative URL or an absolute HTTPS URL."],
+		["courseHomeUrl", "fr", "courseHomeUrl doit être une URL relative ou une URL HTTPS absolue."],
+		[
+			"locale",
+			"fr",
+			"Le code de langue dans course.yaml (locale) n’est pas valide. Utilisez un code comme en, fr ou fr-CA.",
+		],
+	] as const)(
+		"localizes a course.yaml refusal of %s with --lang %s",
+		async (setting, locale, message) => {
+			const root = await mkdtemp(path.join(os.tmpdir(), "praxity-cli-home-"));
+			tempDirs.push(root);
+			mocks.exportProject.mockRejectedValue(
+				new Error("Invalid project", { cause: new CourseSettingError(setting) }),
+			);
+			const result = await runPraxityCli(
+				[
+					"export",
+					root,
+					"--format",
+					"html",
+					"--output",
+					path.join(root, "course.zip"),
+					"--lang",
+					locale,
+				],
+				runtime,
+			);
+			expect(result.exitCode).toBe(1);
+			expect(JSON.parse(result.stdout).error.message).toBe(message);
+			expect(result.stderr).toContain(message);
+		},
+	);
 	it("writes a PDF with the same host options and preserves an existing PDF on failure", async () => {
 		const root = await mkdtemp(path.join(os.tmpdir(), "praxity-cli-pdf-"));
 		tempDirs.push(root);

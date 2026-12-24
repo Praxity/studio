@@ -45,6 +45,28 @@ describe("parseCourseManifest", () => {
 			parseCourseManifest("locale: en\ncourseHomeUrl: 'data:text/html,test'", "fr"),
 		).toThrow("courseHomeUrl doit être une URL relative ou une URL HTTPS absolue.");
 	});
+	it.each([
+		["FR", "fr"],
+		["fr-ca", "fr-CA"],
+		["es-419", "es-419"],
+		['""', ""],
+		['"  "', ""],
+		["", undefined],
+	])("reads the course language %s as %j", (written, language) => {
+		expect(parseCourseManifest(`locale: ${written}`).locale).toBe(language);
+	});
+	it.each([
+		["fr_CA", "fr-CA", "fr-CA"],
+		["French", "fr", "fr"],
+		["5", "a code such as en, fr or fr-CA", "un code comme en, fr ou fr-CA"],
+	])("refuses the course language %s and offers %s", (written, english, french) => {
+		expect(() => parseCourseManifest(`locale: ${written}`)).toThrow(
+			`The language code in course.yaml (locale) isn’t valid. Use ${english}.`,
+		);
+		expect(() => parseCourseManifest(`locale: ${written}`, "fr")).toThrow(
+			`Le code de langue dans course.yaml (locale) n’est pas valide. Utilisez ${french}.`,
+		);
+	});
 	it("leaves courseHomeUrl absent by default", () => {
 		expect(parseCourseManifest("title: Course").courseHomeUrl).toBeUndefined();
 	});

@@ -286,7 +286,7 @@ describe.each(["xapi", "standalone"] as const)("%s without an objective sink", (
 				const { accepted, event } = submit(host, { score });
 				expect(accepted).toBe(true);
 				expect(event.defaultPrevented).toBe(false);
-				expect(commit).toHaveBeenCalledExactlyOnceWith();
+				expect(commit).toHaveBeenCalledExactlyOnceWith("g");
 				expect(host.provider.get("g")).toEqual(groupState);
 				expect(host.runtime.getInteractions().at(-1)?.id).toBe("g");
 				expect(host.runtime.getInteractions().at(-1)?.score).toBe(score);

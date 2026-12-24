@@ -55,7 +55,7 @@ function integer(value: string | undefined): number | undefined {
 
 export function typstLanguage(locale: string): string {
 	const language = new Intl.Locale(locale);
-	return `lang: ${typstString(language.language)}, region: ${language.region ? typstString(language.region) : "none"}`;
+	return `lang: ${typstString(language.language)}, region: ${language.region?.length === 2 ? typstString(language.region) : "none"}`;
 }
 
 function typstNode(node: HtmlNode, options?: TypstHtmlOptions): string {

@@ -54,7 +54,7 @@ export interface SCORMRuntime {
 	getBlockState?(blockId: string): LearnerStateValue | undefined;
 	setBlockState?(blockId: string, value: LearnerStateValue): boolean;
 	setCommitPreparation?(prepare: () => void): void;
-	commit(): boolean;
+	commit(answeredId?: string): boolean;
 	trackNavigation?(fromPageId: string, toPageId: string, trigger: string): void;
 	trackObjective?(id: string, score: number, passed: boolean): void;
 }

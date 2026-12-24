@@ -101,7 +101,11 @@ export type OperationServiceResult =
 			writeResult: ProjectWriteResult;
 			correspondence: NonNullable<ResolvedCourseIdentity["correspondence"]>;
 	  })
-	| (OperationRefusal & { retirements?: IdentityRetiredLocation[] });
+	| (OperationRefusal & {
+			retirements?: IdentityRetiredLocation[];
+			sourceError?: SourceRefusal;
+	  });
+export type SourceRefusal = Pick<IdentitySourceError, "file" | "line" | "diagnostic" | "intended">;
 interface OperationOptions {
 	expectedRevision?: OperationFileBase;
 }
@@ -116,6 +120,16 @@ const refusal = (
 	message: { key: `op.${code}`, params: {} },
 	...(target ? { file: target.file } : {}),
 	...(target?.ref.kind === "node" && target.ref.nodeId ? { member: target.ref.nodeId } : {}),
+});
+const sourceRefusal = (transactionId: string, error: IdentitySourceError) => ({
+	...refusal(transactionId, error.code === "bad_yaml" ? "bad-yaml" : "source-invalid"),
+	file: error.file,
+	sourceError: {
+		file: error.file,
+		line: error.line,
+		diagnostic: error.diagnostic,
+		intended: error.intended,
+	},
 });
 export const operationTransactionId = (input: unknown) =>
 	typeof input === "object" &&
@@ -149,7 +163,7 @@ export class OperationService {
 		});
 	}
 
-	async canvasTextResolve(input: unknown): Promise<OperationResult | OperationRefusal> {
+	async canvasTextResolve(input: unknown): ReturnType<OperationService["resolve"]> {
 		const parsed = canvasTextRequestSchema.safeParse(input);
 		if (!parsed.success) return refusal(operationTransactionId(input), "invalid-args");
 		const request = parsed.data;
@@ -171,13 +185,18 @@ export class OperationService {
 	async resolve(
 		input: unknown,
 		options: OperationOptions = {},
-	): Promise<OperationResult | OperationRefusal> {
+	): Promise<OperationResult | (OperationRefusal & { sourceError?: SourceRefusal })> {
 		const parsed = requestSchema.safeParse(input);
 		if (!parsed.success) return refusal(operationTransactionId(input), "invalid-args");
 		return withProjectFileTransaction(
 			this.root,
 			async (root) => {
 				const current = await this.snapshot(root, true);
+				const sourceError = identitySourceError(
+					current,
+					parsed.data.targets.map((target) => target.file),
+				);
+				if (sourceError) return sourceRefusal(parsed.data.transactionId, sourceError);
 				const planned = this.plan(parsed.data, current, options.expectedRevision, true);
 				if (
 					!planned.ok &&
@@ -242,10 +261,7 @@ export class OperationService {
 				return {};
 			}
 			if (error instanceof IdentitySourceError) {
-				result = {
-					...refusal(transactionId, error.code === "bad_yaml" ? "bad-yaml" : "source-invalid"),
-					file: error.file,
-				};
+				result = sourceRefusal(transactionId, error);
 				return {};
 			}
 			throw error;

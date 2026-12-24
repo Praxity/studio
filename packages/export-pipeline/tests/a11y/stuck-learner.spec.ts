@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 import { readLesson, readSelfCheckContent } from "@praxity/grammar";
+import { flattenLogicBlocks } from "@praxity/shared-blocks/logic/flatten-blocks";
 import AdmZip from "adm-zip";
 import { compileCourse, deployCourse, selfCheckContentInput } from "../../src/build";
 
@@ -21,6 +22,9 @@ const courses = {
 	tabs: `# Practice\n\n${selfCheck}\n${tabs}${second}`,
 	rules: `# Practice\n\n${selfCheck}\n${tabs}\n${rating}\n${rule}${second}`,
 	accordion: `# Practice\n\n::: accordion\n:: First\n${lines}\n:: Second\n${lines}\n\n::: checklist {required=true}\n- [ ] Only task\n:::\n:::\n${second}`,
+	cards: `# Practice\n\n::: cards {layout=slides}\n:: One\nFront one.\n::: back\nBack one.\n:::\n:: Two\n${lines}\n::: back\n::: checklist {required=true}\n- [ ] Only task\n:::\n:::\n:::\n${second}`,
+	grid: `# Practice\n\n${rating}\n::: cards {name=supplies layout=grid}\n:: One\nFront one.\n::: back\nBack one.\n:::\n:: Two\nFront two.\n::: back\nBack two.\n:::\n:::\n\n::: rule\nif: block:sure.value isNot 2\nthen: require @supplies\n:::\n${second}`,
+	holder: `# Practice\n\n${rating}\n::: accordion {name=reasons}\n:: First\n${selfCheck.replace(" {required=true}", "")}:::\n\n::: rule\nif: block:sure.value isNot 2\nthen: require @reasons\n:::\n${second}`,
 	earlier: `# First page\n\n${selfCheck.replace("required=true", "name=why")}\n# Waiting page\n\n${lines}\n\n::: rule\nif: block:why.isCompleted is false\nthen: disableCompletion because "Finish the first page."\n:::\n${second}`,
 } as const;
 type Course = keyof typeof courses;
@@ -43,7 +47,7 @@ test.beforeAll(async () => {
 				lessonId: "practice",
 				lessonTitle: "Practice",
 			})),
-			selfCheckContents: read.blocks
+			selfCheckContents: flattenLogicBlocks(read.blocks)
 				.filter((block) => block.type === "selfCheck")
 				.map((block) => selfCheckContentInput(block.id, readSelfCheckContent(read, block.id))),
 		});
@@ -125,10 +129,7 @@ test("when the rules file fails, Next says so and Retry brings the page back", a
 });
 
 test("Check keeps unsaved text the browser puts back after Back", async ({ page, browserName }) => {
-	test.skip(
-		browserName !== "firefox",
-		"Chromium leaves a read-only box empty after Back; WebKit not measured",
-	);
+	test.skip(browserName === "webkit", "Not measured in WebKit");
 	await fail(page, "island-self-check");
 	await open(page, "tabs");
 	await expect(answer(page)).toBeEditable();
@@ -156,6 +157,72 @@ test("Next opens the closed section that holds a required activity and shows the
 	await expect(sections.first()).toHaveAttribute("aria-expanded", "false");
 	await expect(page.locator(".praxity-required-message")).toBeInViewport({ ratio: 1 });
 	await expect(page.locator('[data-block-type="checklist"] :focus')).toBeInViewport();
+});
+
+test("a keyboard learner is led to a required activity on the back of another slide", async ({
+	page,
+}) => {
+	await open(page, "cards");
+	const turn = page.locator('[data-card-index="1"] [data-card-flip]');
+	const message = page.locator(".praxity-required-message");
+	const task = page.locator('[data-block-type="checklist"] input');
+	const goNext = async () => {
+		await next(page).focus();
+		await page.keyboard.press("Enter");
+	};
+	await expect(turn).toHaveAttribute("aria-expanded", "false");
+	await expect(page.locator('[data-island="nav"]').first()).toHaveAttribute("data-hydrated", "");
+	await goNext();
+	await expect(turn).toBeFocused();
+	await expect(turn).toBeInViewport();
+	await expect(turn).toHaveAttribute("aria-expanded", "false");
+	await expect(turn).toHaveAccessibleDescription("Please complete this checklist");
+	await expect(message).toBeInViewport({ ratio: 1 });
+	await page.keyboard.press("Enter");
+	await expect(turn).toHaveAttribute("aria-expanded", "true");
+	await expect(page.locator('[data-island="checklist"]')).toHaveAttribute("data-hydrated", "");
+	await goNext();
+	await expect(task).toBeFocused();
+	await expect(message).toBeInViewport({ ratio: 1 });
+	await page.keyboard.press("Space");
+	await goNext();
+	await expect(page.getByText("The end.")).toBeVisible();
+});
+
+test("a rule that requires a grid of cards lets the learner go on once each card is turned", async ({
+	page,
+}) => {
+	await open(page, "grid");
+	const cards = page.locator("[data-card-flip]");
+	const message = page.locator(".praxity-required-message");
+	await expect(cards.last()).toHaveAttribute("aria-expanded", "false");
+	await expect(page.locator('[data-island="nav"]').first()).toHaveAttribute("data-hydrated", "");
+	await expect(page.locator('[data-required="true"]')).toBeVisible();
+	await next(page).click();
+	await expect(message).toHaveText("Please review these cards");
+	await cards.first().click();
+	await next(page).click();
+	await expect(message).toHaveText("Please review these cards");
+	await cards.last().click();
+	await next(page).click();
+	await expect(page.getByText("The end.")).toBeVisible();
+});
+
+test("a rule that requires an accordion lets the learner go on once the self-check in it is done", async ({
+	page,
+}) => {
+	await open(page, "holder");
+	await expect(page.locator('[data-island="nav"]').first()).toHaveAttribute("data-hydrated", "");
+	await expect(page.locator('[data-required="true"]')).toBeVisible();
+	await next(page).click();
+	await expect(page.locator(".praxity-required-message")).toHaveText(
+		"Write an answer, check its parts, then show feedback to complete this activity.",
+	);
+	await page.locator('[data-island="accordion"] [data-disclosure-trigger]').click();
+	await expect(answer(page)).toBeEditable();
+	await complete(page);
+	await next(page).click();
+	await expect(page.getByText("The end.")).toBeVisible();
 });
 
 for (const width of [320, 1280])

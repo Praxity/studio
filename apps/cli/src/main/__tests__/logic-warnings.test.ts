@@ -115,6 +115,46 @@ it.each([
 	},
 );
 
+it.each([
+	[
+		"en",
+		"Learners can’t complete @tip (note, start.prax:5), so a rule can’t require it. Require a question, a group of questions, a self-check, a checklist, a signature or cards with a back, or a block that contains one of these.",
+	],
+	[
+		"fr",
+		"Les apprenants ne peuvent pas terminer @tip (note, start.prax:5). Une règle ne peut donc pas l’exiger. Exigez une question, un groupe de questions, une autoévaluation, une liste de vérification, une signature ou des cartes avec un verso, ou un bloc qui contient l’un de ces éléments.",
+	],
+])("inspect refuses in %s a rule that would block Next for good", async (locale, message) => {
+	const source = lesson(
+		"Start",
+		"# Start",
+		"::: note Tip {name=tip}",
+		"Text.",
+		":::",
+		"::: checklist {name=list}",
+		"- [ ] Task",
+		":::",
+		...rule("block:list.isCompleted is true", "require @tip"),
+	);
+	await course(locale, { "start.prax": source });
+	const runtime = { appVersion: "0.2.0", exportAssetsDir: "/studio/export-assets" };
+	for (const args of [
+		["inspect", projectDir],
+		["inspect", projectDir, "--schema", "1"],
+	]) {
+		const result = await runPraxityCli([...args, "--lang", locale], runtime);
+		expect(result.exitCode).toBe(1);
+		expect(result.stderr).toContain(`start.prax:13:1: require-not-completable: ${message}`);
+		expect(JSON.parse(result.stdout).error).toMatchObject({
+			code: "require-not-completable",
+			diagnostics: [{ file: "start.prax", line: 13, message }],
+		});
+	}
+	await course(locale, { "start.prax": source.replace("require @tip", "require @list") });
+	expect(await inspected("0")).toEqual([]);
+	expect(await inspected("1")).toEqual([]);
+});
+
 it("checks a single exported lesson against its own pages", async () => {
 	await course("en", jumps);
 	const messages = (await exported("lesson"))?.map((entry) => entry.message.split(" finds")[0]);
@@ -218,4 +258,9 @@ it("says a condition's block isn't published when only a hidden page holds it", 
 			message: expect.stringContaining('no published block has the name "secret"'),
 		},
 	]);
+});
+
+it("gives a French Canadian course its warnings in French", async () => {
+	await course("fr-ca", jumps);
+	expect((await inspected("1"))[0].message).toMatch(/^Ligne \d+ : jump @/u);
 });

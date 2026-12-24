@@ -4,7 +4,7 @@ import path from "node:path";
 import { ViewerAssetsError } from "@praxity/export-pipeline/bundle-viewer";
 import { CoursePracticeAdmissionError } from "@praxity/grammar";
 import { createTranslator } from "use-intl/core";
-import { CourseHomeUrlError } from "../shared/course-manifest";
+import { CourseSettingError } from "../shared/course-manifest";
 import { type ExportFormat, studioPortSchema } from "../shared/ipc-schemas";
 import en from "../shared/messages/en.json" with { type: "json" };
 import fr from "../shared/messages/fr.json" with { type: "json" };
@@ -52,6 +52,7 @@ import {
 	restoreProjectRecovery,
 	withProjectFileTransaction,
 } from "./project-file-transactions";
+import { sourceErrorRepair } from "./studio/identity-review";
 import { ReviewAssetsError } from "./studio/read-only-server";
 import { isLinkedReviewWorktree, openReviewStore, ReviewStoreError } from "./studio/review-store";
 import type { StudioServer } from "./studio/server";
@@ -263,12 +264,10 @@ async function errorExecution(
 			command,
 			locale,
 		);
-	if (
-		error instanceof CourseHomeUrlError ||
-		(error instanceof Error && error.cause instanceof CourseHomeUrlError)
-	) {
+	const refusedSetting = CourseSettingError.in(locale, error);
+	if (refusedSetting) {
 		return errorExecution(
-			new CliError("project_invalid", new CourseHomeUrlError(locale).message, 1),
+			new CliError("project_invalid", refusedSetting.message, 1),
 			command,
 			locale,
 		);
@@ -295,7 +294,12 @@ async function errorExecution(
 			? error.cause
 			: error;
 	if (command === "export" && identityError instanceof IdentitySourceError) {
-		const message = formatIdentityAdvice(messages.exportSourceError, course, identityError);
+		const message = [
+			formatIdentityAdvice(messages.exportSourceError, course, identityError),
+			sourceErrorRepair(locale, identityError),
+		]
+			.filter(Boolean)
+			.join(" ");
 		return errorExecution(
 			new CliError(error === identityError ? "EIDENTITY" : "project_invalid", message, 1),
 			command,
@@ -386,6 +390,7 @@ async function errorExecution(
 		error instanceof CoursePracticeAdmissionError &&
 		(error.code === "unsupported-runtime" ||
 			error.code === "choice-invalid-attempts" ||
+			error.code === "require-not-completable" ||
 			error.code.startsWith("highlight-"))
 	)
 		return jsonExecution(
@@ -866,13 +871,15 @@ export async function runPraxityCli(args: string[], runtime: CliRuntime): Promis
 			);
 		} catch (error) {
 			return errorExecution(
-				error instanceof CliError
+				error instanceof CliError || error instanceof CoursePracticeAdmissionError
 					? error
 					: new CliError(
 							"project_invalid",
 							projectIdentityRecoveryAdvice(error, adviceLocale) ??
 								(error instanceof Error ? error.message : String(error)),
 							1,
+							undefined,
+							error,
 						),
 				"inspect",
 				adviceLocale,
