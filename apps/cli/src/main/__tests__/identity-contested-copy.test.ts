@@ -1,17 +1,12 @@
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { type Lessons, newCourse, removeCourses } from "../../test-utils/identity-course";
 import { projectDiskSnapshot } from "../../test-utils/interrupted-project-write";
 import { runPraxityCli } from "../cli";
-import { resolveLessonSources } from "../lesson-source";
 
-type Lessons = Record<string, string>;
 const runtime = { appVersion: "test", exportAssetsDir: "unused" };
-const roots: string[] = [];
-afterEach(async () => {
-	await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true })));
-});
+afterEach(removeCourses);
 
 const lesson = (title: string, body: string, question: string, right: string, wrong: string) =>
 	`# ${title}\n\n${body}\n\n# Knowledge check\n\n::: choice ${question}\n(x) ${right}\n( ) ${wrong}\n:::\n`;
@@ -47,37 +42,6 @@ const course: Lessons = { "01.prax": welcome, "02.prax": lifting, "03.prax": fir
 const questionOf = (source: string) => source.slice(source.indexOf("::: choice"));
 const firstPageOf = (source: string) => source.slice(0, source.indexOf("# Knowledge check"));
 
-async function newCourse(files: Lessons) {
-	const root = await mkdtemp(join(tmpdir(), "identity-contested-"));
-	roots.push(root);
-	const write = async (next: Lessons) => {
-		for (const name of await readdir(root)) if (name.endsWith(".prax")) await rm(join(root, name));
-		for (const [name, text] of Object.entries(next)) await writeFile(join(root, name), text);
-		await writeFile(
-			join(root, "course.yaml"),
-			`title: Safety\nlessons: [${Object.keys(next).sort().join(", ")}]\n`,
-		);
-	};
-	const init = (...flags: string[]) => runPraxityCli(["identity", "init", root, ...flags], runtime);
-	const step = async (next: Lessons) => {
-		await write(next);
-		return init();
-	};
-	const records = async () => {
-		const { identity } = await resolveLessonSources(root);
-		const nodes = Object.assign({}, ...identity.snapshots.map((snapshot) => snapshot.nodes));
-		return identity.sourceMappings.map(({ id, file }) => ({
-			id,
-			file,
-			kind: nodes[id].kind as string,
-			type: nodes[id].type as string,
-			text: nodes[id].matchText as string,
-			parent: nodes[id].parent as string | null,
-		}));
-	};
-	expect((await step(files)).exitCode).toBe(0);
-	return { root, write, init, step, records };
-}
 const without = (text: string, part: string) => text.replace(part, "");
 
 const copied = `${fire}\n${questionOf(lifting)}`;

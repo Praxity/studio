@@ -544,3 +544,12 @@ export function lessonNodeAtLine(read: ReadLessonResult, line: number) {
 		)
 		.sort((a, b) => a.range.end - a.range.start - (b.range.end - b.range.start))[0];
 }
+
+export function lessonBlockAtLine(read: ReadLessonResult, line: number) {
+	const record = lessonNodeAtLine(read, line - 1);
+	if (!record?.node.type) return null;
+	return {
+		type: record.node.type,
+		line: (read.spans.get(record.id)?.startLine ?? line - 1) + 1,
+	};
+}

@@ -351,7 +351,7 @@ it.each([
 });
 
 it.each(["en", "fr"] as const)(
-	"invalid self-check and custom script keep preview, inspect and authoring available in %s",
+	"invalid self-check and custom script keep preview and authoring available while inspect refuses in %s",
 	async (locale) => {
 		const { root } = await fixture();
 		const source =
@@ -454,8 +454,11 @@ it.each(["en", "fr"] as const)(
 		]);
 		for (const schema of ["0", "1"]) {
 			const result = await runPraxityCli(["inspect", root, "--schema", schema], runtime);
-			expect(result.exitCode, result.stderr).toBe(0);
-			if (schema === "1") expect(result.stdout).toContain(script);
+			expect(result.exitCode).toBe(1);
+			expect(JSON.parse(result.stdout).error.diagnostics).toMatchObject([
+				{ code: "evidence-not-once", file: "lesson.prax" },
+			]);
+			expect(result.stdout).not.toContain(script);
 		}
 		const panel = await readNarrationAuthoring(root, { "lesson.prax": source });
 		expect(panel.documents[0].warnings).toEqual([]);

@@ -896,21 +896,19 @@ function resolve(
 	const eligibleNew = () => descriptors.filter((d) => !bindings.has(d) && !fresh.has(d));
 	const savedOrder = (a: IdentityNode, b: IdentityNode) =>
 		a.span.start - b.span.start || a.order - b.order || a.span.end - b.span.end;
+	const currentByPath = new Map(
+		[...priorByPath].filter(([, s]) => ["active", "pending"].includes(s.nodes[s.lessonId].status)),
+	);
 	for (const d of descriptors.filter((d) => d.kind === "lesson" && !bindings.has(d))) {
-		const priorLesson = priorByPath.get(d.file);
-		if (
-			priorLesson &&
-			["active", "pending"].includes(priorLesson.nodes[priorLesson.lessonId].status) &&
-			!terminal.has(priorLesson.lessonId) &&
-			!consumed.has(priorLesson.lessonId)
-		)
+		const priorLesson = currentByPath.get(d.file);
+		if (priorLesson && !terminal.has(priorLesson.lessonId) && !consumed.has(priorLesson.lessonId))
 			bind(d, priorLesson.lessonId);
 	}
 	for (const root of descriptors.filter(
-		(d) => d.kind === "lesson" && !bindings.has(d) && !priorByPath.has(d.file),
+		(d) => d.kind === "lesson" && !bindings.has(d) && !currentByPath.has(d.file),
 	)) {
 		const sourceHash = hash((documents.get(root.file) as ParsedDocument).tree.stream.source);
-		if (![...priorByPath].some(([file, s]) => documents.has(file) && s.sourceHash === sourceHash))
+		if (![...currentByPath].some(([file, s]) => documents.has(file) && s.sourceHash === sourceHash))
 			continue;
 		fresh.add(root);
 		for (const child of descriptors.filter((d) => isBelow(d, root))) fresh.add(child);

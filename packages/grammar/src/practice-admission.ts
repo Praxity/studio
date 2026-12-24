@@ -125,13 +125,3 @@ export function assertCoursePracticeAdmission(
 	const diagnostics = practiceAdmissionDiagnostics(lessons, locale, format);
 	if (diagnostics.length) throw new CoursePracticeAdmissionError(diagnostics);
 }
-
-export function assertCourseRequirements(
-	lessons: readonly PracticeAdmissionLesson[],
-	locale = "en",
-): void {
-	const diagnostics = practiceAdmissionDiagnostics(lessons, locale).filter(
-		({ code }) => code === "require-not-completable",
-	);
-	if (diagnostics.length) throw new CoursePracticeAdmissionError(diagnostics);
-}
