@@ -847,7 +847,9 @@ function checkBlockAccessibility(
 		}
 
 		case "assessment": {
-			const response = data.response as { blanks?: unknown[] } | undefined;
+			const response = data.response as
+				| { blanks?: unknown[]; pairs?: unknown[]; items?: unknown[] }
+				| undefined;
 			if (missingAlt.length)
 				addIssue(issues, {
 					severity: "critical",
@@ -916,7 +918,7 @@ function checkBlockAccessibility(
 				}
 
 				if (assessmentType === "matching") {
-					const pairs = data.pairs as { left?: string; right?: string }[] | undefined;
+					const pairs = (response?.pairs ?? data.pairs) as unknown[] | undefined;
 					if (!pairs || pairs.length < 2) {
 						addIssue(issues, {
 							severity: "serious",
@@ -938,7 +940,7 @@ function checkBlockAccessibility(
 				}
 
 				if (assessmentType === "sequence") {
-					const seqItems = data.items as { text?: string }[] | undefined;
+					const seqItems = (response?.items ?? data.items) as unknown[] | undefined;
 					if (!seqItems || seqItems.length < 2) {
 						addIssue(issues, {
 							severity: "serious",

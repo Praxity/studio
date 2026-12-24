@@ -108,6 +108,51 @@ describe("lesson error messages", () => {
 			'This can’t go inside a "free-response" block. Move it out, or remove it.',
 			"Ceci ne peut pas aller dans un bloc « free-response ». Déplacez-le ailleurs ou retirez-le.",
 		],
+		[
+			"::: accordion {nosuch=1}\n:: One\nText\n:: Two\nText\n:::",
+			'An "accordion" block has no "nosuch" setting. Check the spelling, or remove the setting.',
+			"Un bloc « accordion » n’a pas de réglage « nosuch ». Vérifiez l’orthographe ou retirez le réglage.",
+		],
+		[
+			"::: note Title {tone=tip tone=info}\nText\n:::",
+			"The same setting appears twice in these braces. Keep one of the two.",
+			"Le même réglage apparaît deux fois entre ces accolades. Gardez-en un seul.",
+		],
+		[
+			"::: hotspot Find it\n![Map](/assets/map.png)\n- Spot {x=1 x=2 y=2 correct}\n:::",
+			"The same setting appears twice in these braces. Keep one of the two.",
+			"Le même réglage apparaît deux fois entre ces accolades. Gardez-en un seul.",
+		],
+		[
+			"::: hotspot Find it\n![Map](/assets/map.png)\n- Spot {x=101 y=2 correct}\n:::",
+			'The "x" setting doesn’t accept this value. Use a number from 0 to 100.',
+			"Le réglage « x » n’accepte pas cette valeur. Utilisez un nombre de 0 à 100.",
+		],
+		[
+			"::: cards {columns=5}\n:: One\nText\n:: Two\nText\n:::",
+			'The "columns" setting doesn’t accept this value. Use a whole number from 2 to 4.',
+			"Le réglage « columns » n’accepte pas cette valeur. Utilisez un nombre entier de 2 à 4.",
+		],
+		[
+			"::: note Title {hide=yes}\nText\n:::",
+			'The "hide" setting doesn’t accept this value. Use true or false.',
+			"Le réglage « hide » n’accepte pas cette valeur. Utilisez true ou false.",
+		],
+		[
+			'::: choice Question? {private="true"}\n(x) Yes\n( ) No\n:::',
+			'Remove the quotation marks around the value of "private".',
+			"Retirez les guillemets autour de la valeur de « private ».",
+		],
+		[
+			"::: self-check Task\nmodel: One\nTwo\n:: Label\nmissed: Hint\n:::",
+			"Studio can’t read this line here. If it continues the text above, start it with two spaces. Otherwise, remove it.",
+			"Studio ne peut pas lire cette ligne ici. Si elle continue le texte au-dessus, commencez-la par deux espaces. Sinon, retirez-la.",
+		],
+		[
+			"::: fill-blank Title {style=word-bank}\nThe ____ is here.\nbank: a | b\n:::",
+			'Write the answer in each blank, such as {answer}, and list it in "bank:" as many times as the blanks use it.',
+			"Écrivez la réponse dans chaque blanc, comme {réponse}, et inscrivez-la dans « bank: » autant de fois que les blancs l’utilisent.",
+		],
 	])("says what to change in %j", (body, english, french) => {
 		const text = `# Page\n\n${body}\n`;
 		const [error, ...rest] = readLesson(text).errors;
@@ -119,6 +164,25 @@ describe("lesson error messages", () => {
 					lessonErrorMessage(key.replace("grammar.v4.", ""), "fr", args) ?? key,
 			}).errors[0].message,
 		).toBe(nbsp(french));
+	});
+
+	it.each([
+		"::: fill-blank The capital is {SECRET}\nText {x}\n:::",
+		"::: fill-blank The capital is {SECRET SECRET}\nText {x}\n:::",
+		"::: retrieval-sheet Title\n:: Question {SECRET}\nanswer: A\n:: Two\nanswer: B\n:::",
+	])("never repeats an answer written in the wrong braces: %j", (body) => {
+		const { errors } = readLesson(`# Page\n\n${body}\n`);
+		expect(errors.length).toBeGreaterThan(0);
+		for (const { message, messageRef } of errors)
+			expect(message + JSON.stringify(messageRef)).not.toContain("SECRET");
+	});
+
+	it.each([
+		["time: 10", 'Put quotation marks around the value of "time".'],
+		["variables: 3", 'Write "variables" as names and values, one on each indented line below it.'],
+	])("says how to write the lesson setting %s", (setting, message) => {
+		const { errors } = readLesson(`---\ntitle: Lesson\n${setting}\n---\n# Page\n\nText\n`);
+		expect(errors).toMatchObject([{ message }]);
 	});
 
 	it.each([

@@ -375,6 +375,21 @@ describe("lessons that export refuses", () => {
 		for (const { stdout, stderr } of await inspected(root))
 			expect(`${stdout}${stderr}`).not.toContain("SECRET");
 	});
+
+	it("keeps an answer written in the wrong braces out of every refusal", async () => {
+		const root = await course({
+			"lesson.prax": page("::: fill-blank The capital is {SECRET}\nIt is {x}.\n:::"),
+		});
+		for (const { exitCode, stdout, stderr } of [
+			await exported(root),
+			await run("identity", "init", root),
+			...(await inspected(root)),
+		]) {
+			expect(exitCode).toBe(1);
+			expect(`${stdout}${stderr}`).toContain("lesson.prax:6");
+			expect(`${stdout}${stderr}`).not.toContain("SECRET");
+		}
+	});
 });
 
 const refusedAsSource = "refused as a lesson error, covered above";

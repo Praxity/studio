@@ -272,7 +272,6 @@ async function errorExecution(
 			locale,
 		);
 	}
-	const { LessonDiagnosticsError } = await import("./export/lesson-diagnostics");
 	const messages = (locale === "fr" ? cliFr : cliEn).identityInit;
 	const seen = new Set<unknown>();
 	let cause = error;
@@ -297,7 +296,7 @@ async function errorExecution(
 	if (
 		command === "export" &&
 		identityError instanceof IdentitySourceError &&
-		!(error instanceof LessonDiagnosticsError)
+		!(error instanceof (await import("./export/lesson-diagnostics")).LessonDiagnosticsError)
 	) {
 		const message = [
 			formatIdentityAdvice(messages.exportSourceError, course, identityError),
@@ -399,6 +398,7 @@ async function errorExecution(
 				.replace("{reason}", () => error.message),
 		);
 	}
+	const { LessonDiagnosticsError } = await import("./export/lesson-diagnostics");
 	if (error instanceof LessonDiagnosticsError || error instanceof CoursePracticeAdmissionError) {
 		const ownCode =
 			command === "inspect" ||

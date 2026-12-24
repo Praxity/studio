@@ -21,6 +21,7 @@ import { lineColumn, tokenizeLesson } from "./v4/lex/index.ts";
 import {
 	getDefinition,
 	highlightContent,
+	isSettingName,
 	readTreeFrontmatter,
 	retrievalSheetContent,
 	selfCheckContent,
@@ -296,6 +297,7 @@ export function readLesson(source: string, options: ReadLessonOptions = {}) {
 	const tree = analyzeLessonTree(tokenizeLesson(source), {
 		definition: getDefinition,
 		suggestType,
+		isSettingName,
 	});
 	const parsedFrontmatter = parseFrontmatter(source);
 	const metadata = readTreeFrontmatter(tree);
@@ -311,7 +313,7 @@ export function readLesson(source: string, options: ReadLessonOptions = {}) {
 			span,
 			line: (parsedFrontmatter.errorLine ?? 0) + 1,
 			column: 1,
-			message: { key: "grammar.v4.invalid-course-metadata", args: { reason: metadata.error } },
+			message: { key: "grammar.v4.invalid-course-metadata", args: metadata.error },
 		});
 		tree.root.status = "unresolved";
 	}

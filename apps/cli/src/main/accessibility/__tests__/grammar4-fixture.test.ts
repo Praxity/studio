@@ -56,6 +56,16 @@ title: Exits by floor
 | One | North door |
 :::
 
+::: match Pair each alarm with its action
+- Bell -> Leave
+- Siren -> Stay
+:::
+
+::: order Put the steps in order
+1. Stop
+2. Leave
+:::
+
 ::: free-response What would you do next?
 :::
 `);

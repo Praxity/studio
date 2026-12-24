@@ -233,7 +233,7 @@ describe("self-check declaration through the public reader", () => {
 		[source(`${validBody}\nevidence:`), "empty-part evidence", 6],
 		[source(`${validBody}\nevidence:   `), "empty-part evidence", 6],
 		[source(validBody, " {unknown=true}"), "unknown-setting unknown", 2],
-		[source(validBody, " {private private=false}"), "duplicate-setting private", 2],
+		[source(validBody, " {private private=false}"), "duplicate-setting", 2],
 		[source(validBody, " {deckGate=pass}"), "bad-setting-value deckGate", 2],
 		[source(validBody, " {private=maybe}"), "bad-setting-value private", 2],
 		[source(validBody, " {required=maybe}"), "bad-setting-value required", 2],

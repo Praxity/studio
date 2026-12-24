@@ -13,7 +13,8 @@ const places: Record<string, Record<Language, string>> = {
 	"hotspot.spot": { en: 'a spot of a "hotspot" block', fr: "une zone d’un bloc « hotspot »" },
 };
 const owner = {
-	en: (type: unknown) => places[String(type)]?.en ?? `a "${type}" block`,
+	en: (type: unknown) =>
+		places[String(type)]?.en ?? `${/^[aeiou]/.test(String(type)) ? "an" : "a"} "${type}" block`,
 	fr: (type: unknown) => places[String(type)]?.fr ?? `un bloc « ${type} »`,
 };
 
@@ -50,6 +51,27 @@ const selfCheckFields: Record<string, Record<Language, string>> = {
 };
 const selfCheckField = (field: unknown, language: Language) =>
 	(selfCheckFields[String(field)] ?? selfCheckFields.model)[language];
+
+const acceptedValues = (expected: Args, language: Language) => {
+	const { allowed, expects, min, above, max } = expected;
+	const fr = language === "fr";
+	if (allowed)
+		return fr
+			? `Utilisez l’une de celles-ci : ${list(allowed)}.`
+			: `Use one of these: ${list(allowed)}.`;
+	if (expects === "boolean") return fr ? "Utilisez true ou false." : "Use true or false.";
+	if (expects !== "integer" && expects !== "number")
+		return fr ? "Vérifiez le format attendu." : "Check the format it needs.";
+	const number = fr
+		? `Utilisez un nombre${expects === "integer" ? " entier" : ""}`
+		: `Use a ${expects === "integer" ? "whole " : ""}number`;
+	if (above !== undefined)
+		return fr
+			? `${number} plus grand que ${above}${max === undefined ? "" : `, jusqu’à ${max}`}.`
+			: `${number} greater than ${above}${max === undefined ? "" : `, up to ${max}`}.`;
+	if (max === undefined) return fr ? `${number}, au moins ${min}.` : `${number}, at least ${min}.`;
+	return fr ? `${number} de ${min} à ${max}.` : `${number} from ${min} to ${max}.`;
+};
 
 const answerProblems: Record<string, Record<Language, Text>> = {
 	"nonempty-response": {
@@ -117,8 +139,8 @@ const answerProblems: Record<string, Record<Language, Text>> = {
 		fr: "Donnez à chaque liste déroulante au moins 2 choix différents, avec une étoile devant la bonne réponse, comme {rouge|*bleu}.",
 	},
 	"word-bank-answers-and-counts": {
-		en: 'List every answer in "bank:", as many times as the blanks use it.',
-		fr: "Inscrivez chaque réponse dans « bank: », autant de fois que les blancs l’utilisent.",
+		en: 'Write the answer in each blank, such as {answer}, and list it in "bank:" as many times as the blanks use it.',
+		fr: "Écrivez la réponse dans chaque blanc, comme {réponse}, et inscrivez-la dans « bank: » autant de fois que les blancs l’utilisent.",
 	},
 	"reveal-needs-answer": {
 		en: "Write the answer in this blank, such as {answer}. Open blanks (____) don’t work with feedbackMode=reveal.",
@@ -188,19 +210,27 @@ const messages = {
 			`Il n’existe pas de bloc « ${type} ». ${suggestion ? `Utilisez « ${suggestion} ».` : "Vérifiez l’orthographe du nom après « ::: »."}`,
 	},
 	"unknown-setting": {
-		en: ({ type, name, suggestion }) =>
-			`${capital(owner.en(type))} has no "${name}" setting. ${suggestion ? `Use "${suggestion}".` : "Check the spelling, or remove the setting."}`,
-		fr: ({ type, name, suggestion }) =>
-			`${capital(owner.fr(type))} n’a pas de réglage « ${name} ». ${suggestion ? `Utilisez « ${suggestion} ».` : "Vérifiez l’orthographe ou retirez le réglage."}`,
+		en: ({ type, name, suggestion }) => {
+			if (!name)
+				return `${capital(owner.en(type))} doesn’t have the setting in these braces. Check its spelling, or take the text out of the braces.`;
+			return `${capital(owner.en(type))} has no "${name}" setting. ${suggestion ? `Use "${suggestion}".` : "Check the spelling, or remove the setting."}`;
+		},
+		fr: ({ type, name, suggestion }) => {
+			if (!name)
+				return `${capital(owner.fr(type))} n’a pas le réglage écrit entre ces accolades. Vérifiez l’orthographe, ou sortez le texte des accolades.`;
+			return `${capital(owner.fr(type))} n’a pas de réglage « ${name} ». ${suggestion ? `Utilisez « ${suggestion} ».` : "Vérifiez l’orthographe ou retirez le réglage."}`;
+		},
 	},
 	"bad-setting-value": {
-		en: ({ name, allowed, rule }) => {
+		en: ({ name, rule, ...expected }) => {
 			if (rule === "after-start") return 'Set "end" to a later time than "start".';
-			return `The "${name}" setting doesn’t accept this value. ${allowed ? `Use one of these: ${list(allowed)}.` : "Check the format it needs."}`;
+			if (rule === "no-quotes") return `Remove the quotation marks around the value of "${name}".`;
+			return `The "${name}" setting doesn’t accept this value. ${acceptedValues(expected, "en")}`;
 		},
-		fr: ({ name, allowed, rule }) => {
+		fr: ({ name, rule, ...expected }) => {
 			if (rule === "after-start") return "Donnez à « end » un temps plus tardif que « start ».";
-			return `Le réglage « ${name} » n’accepte pas cette valeur. ${allowed ? `Utilisez l’une de celles-ci : ${list(allowed)}.` : "Vérifiez le format attendu."}`;
+			if (rule === "no-quotes") return `Retirez les guillemets autour de la valeur de « ${name} ».`;
+			return `Le réglage « ${name} » n’accepte pas cette valeur. ${acceptedValues(expected, "fr")}`;
 		},
 	},
 	"unclosed-block": {
@@ -425,12 +455,16 @@ const messages = {
 		en: ({ type, child, rule }) => {
 			if (rule === "image-first") return 'Start this "float" block with its image.';
 			if (rule === "caption-required") return "Write a caption under the image of this figure.";
+			if (rule === "continuation")
+				return "Studio can’t read this line here. If it continues the text above, start it with two spaces. Otherwise, remove it.";
 			if (child === "back") return 'Put "::: back" directly inside an item of a "cards" block.';
 			return `This can’t go inside ${owner.en(type)}. Move it out, or remove it.`;
 		},
 		fr: ({ type, child, rule }) => {
 			if (rule === "image-first") return "Commencez ce bloc « float » par son image.";
 			if (rule === "caption-required") return "Écrivez une légende sous l’image de cette figure.";
+			if (rule === "continuation")
+				return "Studio ne peut pas lire cette ligne ici. Si elle continue le texte au-dessus, commencez-la par deux espaces. Sinon, retirez-la.";
 			if (child === "back")
 				return "Placez « ::: back » directement dans un élément d’un bloc « cards ».";
 			return `Ceci ne peut pas aller dans ${owner.fr(type)}. Déplacez-le ailleurs ou retirez-le.`;
@@ -475,8 +509,19 @@ const messages = {
 		fr: "Le style de la page est inconnu.",
 	},
 	"invalid-course-metadata": {
-		en: "Studio can’t read the settings between the --- lines at the top of this lesson. Check the punctuation and indentation near this line, and that a second --- line closes the settings.",
-		fr: "Studio ne peut pas lire les réglages entre les lignes --- au début de cette leçon. Vérifiez la ponctuation et les retraits près de cette ligne, et qu’une seconde ligne --- ferme les réglages.",
+		en: ({ field, expects }) => {
+			if (expects === "text") return `Put quotation marks around the value of "${field}".`;
+			if (expects === "names")
+				return `Write "${field}" as names and values, one on each indented line below it.`;
+			return "Studio can’t read the settings between the --- lines at the top of this lesson. Check the punctuation and indentation near this line, and that a second --- line closes the settings.";
+		},
+		fr: ({ field, expects }) => {
+			if (expects === "text")
+				return `Mettez la valeur de « ${field} » entre guillemets droits (").`;
+			if (expects === "names")
+				return `Écrivez « ${field} » sous forme de noms et de valeurs, un par ligne en retrait en dessous.`;
+			return "Studio ne peut pas lire les réglages entre les lignes --- au début de cette leçon. Vérifiez la ponctuation et les retraits près de cette ligne, et qu’une seconde ligne --- ferme les réglages.";
+		},
 	},
 	"invalid-language": {
 		en: ({ intended }) =>
@@ -517,8 +562,8 @@ const messages = {
 		fr: "Séparez les réglages par une espace.",
 	},
 	"duplicate-setting": {
-		en: '"{name}" is already set on line {firstLine}. Keep one of the two.',
-		fr: "« {name} » est déjà réglé à la ligne {firstLine}. Gardez un seul des deux.",
+		en: "The same setting appears twice in these braces. Keep one of the two.",
+		fr: "Le même réglage apparaît deux fois entre ces accolades. Gardez-en un seul.",
 	},
 	"multiple-settings-groups": {
 		en: "Put all the settings of this line in one pair of braces.",
