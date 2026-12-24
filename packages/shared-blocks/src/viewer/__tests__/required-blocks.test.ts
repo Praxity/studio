@@ -101,6 +101,20 @@ describe("required block validation", () => {
 		expect(document.querySelector(".praxity-required-message")).toBeNull();
 	});
 
+	it("keeps an error that the completed question marks on the same field", async () => {
+		document.body.innerHTML =
+			'<div data-required="true" data-block-type="assessment"><input></div>';
+		expect(showRequiredValidation()).toBe(true);
+		const input = document.querySelector("input");
+		input?.parentElement?.setAttribute("data-completed", "true");
+		document.dispatchEvent(new CustomEvent("praxity:block-interaction"));
+		expect(document.querySelector(".praxity-required-message")).toBeNull();
+		input?.setAttribute("aria-invalid", "true");
+		await new Promise(requestAnimationFrame);
+		await new Promise(requestAnimationFrame);
+		expect(input).toHaveAttribute("aria-invalid", "true");
+	});
+
 	it("ignores required blocks hidden directly or by an ancestor", () => {
 		document.body.innerHTML = `
 			<div hidden><div data-required="true" data-block-type="assessment"></div></div>

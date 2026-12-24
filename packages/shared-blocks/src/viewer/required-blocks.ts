@@ -121,10 +121,12 @@ export function checkRequiredBlocks(): RequiredBlocksResult {
 }
 
 function recheckRequiredValidation(): void {
-	requestSelfCheckFrame(() => {
+	const recheck = () => {
 		const block = _activeRequiredValidationBlock;
 		if (block && !(block.isConnected && holdsNext(block))) clearRequiredValidation();
-	}, selfCheckEpochTicket());
+	};
+	recheck();
+	requestSelfCheckFrame(recheck, selfCheckEpochTicket());
 }
 
 export function clearRequiredValidation(): void {
