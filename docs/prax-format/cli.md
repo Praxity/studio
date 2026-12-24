@@ -166,8 +166,8 @@ name both places. These edits are refused when made in one go:
   to one that also lost or changed saved text.
 
 Renaming a lesson file without changing anything in it is safe when the new name
-is free and no other lesson has exactly the same content. Renaming it and editing it in the same step is refused, with a message that
-doesn't name the two files.
+is free and no other lesson has exactly the same content. Renaming it and editing
+it in the same step is refused, with a message that doesn't name the two files.
 
 If you copied the text:
 

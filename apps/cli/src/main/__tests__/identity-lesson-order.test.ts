@@ -365,8 +365,12 @@ describe("renumbered lesson files", () => {
 		expect(refused.stderr).toContain("undo your changes, make them again one at a time");
 		await expectSteps(current, [old, first, both]);
 		const after = new Map((await current.records()).map((node) => [node.id, node]));
-		for (const { id, type, text } of before)
-			if (type !== "lesson") expect(after.get(id)).toMatchObject({ type, text });
+		for (const { id, file, kind, type, text } of before) {
+			if (kind === "lesson") expect(after.get(id)).toMatchObject({ file });
+			else expect(after.get(id)).toMatchObject({ type, text });
+			if (kind === "block" && both[file].includes(text))
+				expect(after.get(id)).toMatchObject({ file });
+		}
 	});
 
 	it("keep every ID when they are renamed one at a time", async () => {

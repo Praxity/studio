@@ -325,6 +325,11 @@ describe("a file name never decides alone which lesson is which", () => {
 			{ "01.prax": titled("Small boxes"), "02.prax": titled("Large barrels") },
 		],
 		[
+			"half of a lesson with a repeated line moved to a new file",
+			{ "01.prax": `${fire}\n# Think\n\n${"Stop and think.\n\n".repeat(3)}` },
+			{ "01.prax": fire, "02.prax": `# Think\n\n${"Stop and think.\n\n".repeat(3)}` },
+		],
+		[
 			"a lesson copied and only the original extended",
 			saved,
 			{ "01.prax": `${lifting}\nAsk for help.\n`, "02.prax": fire, "03.prax": lifting },
