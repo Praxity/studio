@@ -144,7 +144,7 @@ async function launch(
 	page: Page,
 	course: Course,
 	refuses?: Refusal,
-	scripts?: ReturnType<typeof heldScripts>,
+	...scripts: ReturnType<typeof heldScripts>[]
 ): Promise<FrameLocator> {
 	await page.route("https://lms.example/**", async (route) => {
 		const { pathname } = new URL(route.request().url());
@@ -179,10 +179,9 @@ window.API = Object.fromEntries(Object.entries(api).map(([name, run]) => ["LMS" 
 			});
 			return;
 		}
-		if (scripts?.matching.test(pathname)) {
-			await scripts.held;
-			if (scripts.fail) return route.abort();
-		}
+		const script = scripts.find(({ matching }) => matching.test(pathname));
+		await script?.held;
+		if (script?.fail) return route.abort();
 		const body = await readFile(join(directory, pathname)).catch(() => undefined);
 		const type = pathname.match(/\.(\w+)$/)?.[1] ?? "";
 		await route.fulfill(
@@ -196,7 +195,7 @@ window.API = Object.fromEntries(Object.entries(api).map(([name, run]) => ["LMS" 
 				: { status: 404 },
 		);
 	});
-	await page.goto("https://lms.example/launch", { waitUntil: scripts ? "commit" : "load" });
+	await page.goto("https://lms.example/launch", { waitUntil: scripts.length ? "commit" : "load" });
 	return page.frameLocator("iframe");
 }
 
@@ -519,17 +518,19 @@ test("a view-only reopening shows an early tick and saves nothing", async ({ pag
 });
 
 test("early ticks wait for the rules' script, then go in and count once", async ({ page }) => {
-	const scripts = heldScripts(/\/island-logic-/);
-	const course = await launch(page, "early2004", undefined, scripts);
+	const activities = heldScripts();
+	const rules = heldScripts(/\/island-logic-/);
+	const course = await launch(page, "early2004", undefined, activities, rules);
 	const { off, lock } = answers(course);
 	const checklist = course.locator('[data-island="checklist"]');
 	await off.focus();
 	await page.keyboard.press("Space");
 	await lock.click();
+	activities.release();
 	await expect(checklist).toHaveAttribute("data-hydrated", "");
 	await expect(off).not.toBeChecked();
 	await expect(lock).not.toBeChecked();
-	scripts.release();
+	rules.release();
 	await expect(course.getByText("Times finished: 1.")).toBeVisible();
 	await expect(off).toBeChecked();
 	await expect(lock).toBeChecked();
@@ -542,16 +543,18 @@ test("early ticks wait for the rules' script, then go in and count once", async 
 });
 
 test("an early tick is saved when the rules' script fails", async ({ page }) => {
-	const scripts = heldScripts(/\/island-logic-/);
-	const course = await launch(page, "early2004", undefined, scripts);
+	const activities = heldScripts();
+	const rules = heldScripts(/\/island-logic-/);
+	const course = await launch(page, "early2004", undefined, activities, rules);
 	const { off, lock } = answers(course);
 	await off.click();
+	activities.release();
 	await expect(course.locator('[data-island="checklist"]')).toHaveAttribute("data-hydrated", "");
 	await expect(off).not.toBeChecked();
-	scripts.fail = true;
-	scripts.release();
+	rules.fail = true;
+	rules.release();
 	await expect(off).toBeChecked();
-	scripts.fail = false;
+	rules.fail = false;
 	await next(course, 2).click();
 	await expect(course.getByText("More text.")).toBeVisible();
 	await next(course, 1).click();
