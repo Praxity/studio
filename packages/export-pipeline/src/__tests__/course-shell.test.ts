@@ -468,10 +468,10 @@ it("blocks keyboard fallback through the shared authored gate and allows backwar
 });
 
 it.each([
-	["moves focus to the page's notice each time", { stopped: true, focuses: true }],
-	["leaves focus alone when no script stops the link", { stopped: false, focuses: false }],
-	["leaves focus alone without the page's notice", { selfCheck: "data-self-check", stopped: true }],
-])("a press on Next %s", (_name, { stopped, focuses = false, selfCheck = "" }) => {
+	["moves focus to the page's notice each time", true, "", true],
+	["leaves focus alone when no script stops the link", false, "", false],
+	["leaves focus alone without the page's notice", true, "data-self-check", false],
+])("a press on Next %s", (_name, stopped, selfCheck, focuses) => {
 	document.documentElement.setAttribute("data-self-check-dependencies", "check");
 	document.head.innerHTML =
 		'<script id="praxity-shell-config" type="application/json">{"version":1,"kind":"page","currentPage":2,"slugs":["page-1","page-2","page-3"]}</script><script src="host-standalone-A.js"></script>';
