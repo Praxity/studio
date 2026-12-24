@@ -1970,7 +1970,7 @@ describe("computeViewerSourceHash", () => {
 					),
 				)
 			).reduce((total, bytes) => total + bytes, 0);
-			expect(assessmentGzipBytes).toBeLessThan(257_792);
+			expect(assessmentGzipBytes).toBeLessThan(260_608);
 			expect(navFiles.length).toBeLessThan(result.manifest.islandFiles.length);
 			for (const file of navFiles) {
 				expect(await readFile(path.join(islandsDir, file), "utf-8")).not.toBe("");

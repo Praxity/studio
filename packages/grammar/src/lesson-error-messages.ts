@@ -258,8 +258,8 @@ const messages = {
 		fr: "Utilisez le même marqueur pour toutes les options : ( ) si une seule réponse est bonne, ou [ ] si plusieurs peuvent l’être.",
 	},
 	"conflicting-glossary-definitions": {
-		en: '"{term}" has two different definitions, on lines {firstLine} and {secondLine}. Keep one.',
-		fr: "« {term} » a deux définitions différentes, aux lignes {firstLine} et {secondLine}. Gardez-en une.",
+		en: '"{term}" already has a different definition at {firstPath}:{firstLine}. Keep one definition and write [{term}]{} everywhere else.',
+		fr: "« {term} » a déjà une définition différente à {firstPath}:{firstLine}. Gardez une seule définition et écrivez [{term}]{} partout ailleurs.",
 	},
 	"grammar-3": {
 		en: "This lesson uses the old lesson format (grammar 3), which Studio no longer reads. To convert a copy of the course, set up the converter from tag converter-v3-to-v4 as described in docs/context/converter-archive.md of the Praxity/studio repository on GitHub. Then run: {command}",
@@ -517,8 +517,8 @@ const messages = {
 		fr: (args) => answerProblem(args, "fr"),
 	},
 	"undefined-glossary-term": {
-		en: "The glossary term has no definition.",
-		fr: "Le terme du glossaire n’a pas de définition.",
+		en: 'No lesson in this course defines "{term}". Define it once as [{term}]{its definition}, or remove the braces after it. Spelling and capital letters must match.',
+		fr: "Aucune leçon de ce cours ne définit « {term} ». Définissez ce terme une fois avec [{term}]{sa définition}, ou retirez les accolades qui le suivent. L’orthographe et les majuscules doivent correspondre.",
 	},
 	"unknown-cast-speaker": {
 		en: "The speaker is not in the course cast.",

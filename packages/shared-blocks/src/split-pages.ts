@@ -21,7 +21,7 @@ export interface PageData {
 }
 
 function explicitPageTitle(data: Record<string, unknown>): string | undefined {
-	const maybeTitle = data.title ?? data.label;
+	const maybeTitle = data._pageTitle ?? data.title ?? data.label;
 	if (typeof maybeTitle === "string" && maybeTitle.trim()) {
 		return maybeTitle.trim();
 	}

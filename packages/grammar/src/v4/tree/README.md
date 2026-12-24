@@ -39,7 +39,7 @@ when another indented line follows. Trailing blanks belong to the enclosing bloc
 Continuation lines are body children and internal blanks are part trivia. The
 combined value preserves the indentation and line endings for later interpretation.
 `buildLessonTree` remains the structural interface. G3 callers use
-`analyzeLessonTree(stream, {definition, suggestType?, isSettingName?, glossaryDefinitions?})`.
+`analyzeLessonTree(stream, {definition, suggestType?, isSettingName?})`.
 G4/G5 inject block declarations, including body kinds, parts, heading roles, item
 containers, setting enums/validators and spelling suggestions. The tree owns no
 block or setting vocabulary. Page, image, divider and item property declarations
@@ -108,10 +108,8 @@ entire file with `refused: true`, no parsed children, retained root raw text and
 the `praxity convert` command argument. Strict closer nesting remains unchanged.
 An outer item recovers an unclosed non-item block at that item boundary.
 
-G6/G5 can inject decoded inline/course glossary definitions. The temporary local
-fallback checks literal same-lesson definitions outside fenced and inline code.
-It does not replace G6's formatted/nested-term parser or G5's course validator.
-The supplied definition order decides which conflicting definition is first.
+This analysis doesn't check glossary terms. `validateCourse()` reports undefined
+mentions and conflicting definitions, within one lesson or across the course.
 
 G3 tests cover every FORMAT-NEXT 6.3 row and every Q1 review case. The literal
 `authored-heading-levels.json` fixture was extracted from the original grammar-3

@@ -413,6 +413,8 @@ async function errorExecution(
 				"unknown-block-field",
 				"unknown-logic-name",
 				"logic-block-other-page",
+				"undefined-glossary-term",
+				"conflicting-glossary-definitions",
 			].includes(error.code) ||
 			error.code.startsWith("highlight-");
 		return jsonExecution(

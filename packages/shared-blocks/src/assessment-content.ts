@@ -1,17 +1,20 @@
 import { nestedBlockHtml } from "@praxity/content-model";
 import { inlineField } from "@praxity/content-model/inline-fields";
-import { inlineTextTree } from "@praxity/content-model/inline-preparation";
+import { parseInlineMarkdown } from "@praxity/content-model/inline-markdown";
+import { inlineTextTree, isInlineHtml } from "@praxity/content-model/inline-preparation";
 import {
 	type InlineTree,
 	inlineMaterial,
+	mentionLabel,
 	renderInlineTree,
+	replaceMentions,
 } from "@praxity/content-model/inline-tree";
 import DOMPurify from "isomorphic-dompurify";
 import type { ChoiceMaterialContent } from "./choice-state-facts";
 import { escapeHtml } from "./constants";
 import { getInlineField, inlineMarkdown } from "./inline-markdown";
 import { processMathBlocks, processMathSpans } from "./math/process-math-spans";
-import { htmlToPlainText, sanitizeHtml, splitHeadingContent } from "./sanitize";
+import { accessibleNameText, htmlToPlainText, sanitizeHtml, splitHeadingContent } from "./sanitize";
 import type { AssessmentBlockData, ChoiceResponse, PraxityBlock } from "./types";
 
 export function optionFeedbackHtml(
@@ -109,6 +112,7 @@ export function prepareAssessmentContent(
 	return {
 		stemHtml,
 		stemPlainText: htmlToPlainText(stemHtml),
+		stemName: accessibleNameText(stemHtml),
 		stemContent: {
 			heading: processMathSpans(stemContent.heading || fallbackHeading),
 			body: processMathSpans(stemContent.body),
@@ -146,6 +150,22 @@ export function optionLabelHtml(option: Record<string, unknown>): string {
 	return field
 		? getInlineField(option, field, false)
 		: inlineMarkdown(text, { interactive: false });
+}
+
+export function optionReport(option: Record<string, unknown>) {
+	const { field, text } = optionLabelSource(option);
+	const html = optionLabelHtml(option);
+	const label = htmlToPlainText(html);
+	const tree = parseInlineMarkdown(text);
+	const withTerms = (write: typeof mentionLabel) =>
+		field ? getInlineField({ [field]: replaceMentions(tree, write) }, field, false) : html;
+	return {
+		label,
+		identifierText:
+			withTerms(mentionLabel) === html
+				? htmlToPlainText(withTerms((mention) => ` ${mentionLabel(mention)} `))
+				: label,
+	};
 }
 
 export function prepareAssessmentOptionHtml(option: Record<string, unknown>): string {
@@ -226,10 +246,12 @@ export function assessmentMaterialOption(option: Record<string, unknown>): Choic
 	const { field, text } = optionLabelSource(option);
 	const trees = field && fieldTrees(option, field, optionLabelHtml(option), false);
 	if (trees) return combineMaterial([treeMaterial(trees)]);
-	if (field && typeof (option._inline as Record<string, unknown> | undefined)?.[field] === "string")
+	if (
+		!isInlineHtml(text) &&
+		field &&
+		typeof (option._inline as Record<string, unknown> | undefined)?.[field] === "string"
+	)
 		return combineMaterial([htmlMaterial(prepareAssessmentOptionHtml(option))]);
 	const tree = inlineTextTree(text);
-	return tree
-		? combineMaterial([treeMaterial([tree])])
-		: combineMaterial([htmlMaterial(optionLabelHtml(option))]);
+	return tree ? combineMaterial([treeMaterial([tree])]) : combineMaterial([htmlMaterial(text)]);
 }
