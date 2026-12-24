@@ -13,7 +13,7 @@ import { resetScormSessions } from "../../src/scorm/api/session";
 import { keepsArrowKeys } from "./components/arrow-keys";
 import type { ScormResumeCueOptions } from "./components/scorm-resume-focus";
 import type { CourseHostConfig } from "./hosts/course-host";
-import { installLoadNotice } from "./load-notice";
+import { focusPageEndNotice, installLoadNotice } from "./load-notice";
 
 type PageShellConfig = {
 	version: 1;
@@ -319,8 +319,10 @@ function installKeyboardNavigation(config: PageShellConfig): void {
 			link.addEventListener(
 				"click",
 				(event) => {
-					if (Number(link.dataset.pageNumber) > config.currentPage && isSelfCheckForwardBlocked())
-						event.preventDefault();
+					if (Number(link.dataset.pageNumber) <= config.currentPage || !isSelfCheckForwardBlocked())
+						return;
+					event.preventDefault();
+					focusPageEndNotice(document);
 				},
 				true,
 			);

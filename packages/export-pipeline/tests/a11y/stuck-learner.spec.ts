@@ -152,19 +152,32 @@ test("Next opens the closed section that holds a required activity and shows the
 	await expect(page.locator('[data-block-type="checklist"] :focus')).toBeInViewport();
 });
 
-test("a page that waits for an earlier self-check says when its script fails", async ({ page }) => {
-	const notice = page.locator("[data-load-notice]");
-	const goOn = page.locator("#praxity-page-nav [data-page-number='3']").first();
-	await fail(page, "island-self-check");
-	await page.goto(`https://course.example/${waitingPage}`);
-	await expect(notice).toHaveText(partFailed);
-	await expect(page.locator("#praxity-live-region")).toHaveText(partFailed);
-	await goOn.click();
-	await expect(notice).toBeInViewport();
-	await expect(page).toHaveURL(`https://course.example/${waitingPage}`);
+for (const width of [320, 1280])
+	test(`a page that waits for an earlier self-check says when its script fails, at ${width} px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 720 });
+		const notice = page.locator("[data-load-notice]");
+		const bar = page.locator("#praxity-page-nav");
+		const goOn = bar.locator("[data-page-number='3']").first();
+		await fail(page, "island-self-check");
+		await page.goto(`https://course.example/${waitingPage}`);
+		await expect(notice).toHaveText(partFailed);
+		await expect(page.locator("#praxity-live-region")).toHaveText(partFailed);
+		for (const press of ["first", "second"]) {
+			await page.evaluate(() => window.scrollTo(0, 0));
+			await expect(notice, press).not.toBeInViewport();
+			if (press === "first") await expect(notice).not.toBeFocused();
+			await goOn.click();
+			await expect(notice, press).toBeFocused();
+			await expect(notice, press).toBeInViewport({ ratio: 1 });
+			const [text, nav] = [await notice.boundingBox(), await bar.boundingBox()];
+			expect((text?.y ?? 0) + (text?.height ?? 0), press).toBeLessThanOrEqual(nav?.y ?? 0);
+		}
+		await expect(page).toHaveURL(`https://course.example/${waitingPage}`);
 
-	await page.unroute("**/island-self-check-*.js");
-	await page.reload();
-	await expect(page.locator("[data-completion-reason]")).toContainText("Finish the first page.");
-	await expect(notice).toHaveCount(0);
-});
+		await page.unroute("**/island-self-check-*.js");
+		await page.reload();
+		await expect(page.locator("[data-completion-reason]")).toContainText("Finish the first page.");
+		await expect(notice).toHaveCount(0);
+	});
