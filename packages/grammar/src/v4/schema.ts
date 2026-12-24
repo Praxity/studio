@@ -1124,7 +1124,13 @@ export function maskedBlankContent(raw: string): string {
 		for (const n of nodes) {
 			if (["term", "variable", "code", "icon", "source", "unresolved"].includes(n.kind)) {
 				for (let i = n.start; i < n.end; i++) chars[i] = " ";
-			} else if ("children" in n) mask(n.children);
+			} else if ("children" in n) {
+				if (n.kind === "doodle") {
+					chars[n.children[0].start - 1] = " ";
+					chars[n.end - 1] = " ";
+				}
+				mask(n.children);
+			}
 		}
 	};
 	mask(tokenizeInline(raw).children);

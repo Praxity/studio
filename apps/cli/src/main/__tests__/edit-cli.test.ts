@@ -6,6 +6,7 @@ import { afterEach, expect, it } from "vitest";
 import { editCliOutputSchema } from "../../shared/edit-cli-schema";
 import { persistFixtureIdentity } from "../../test-utils/identity-fixture";
 import { runPraxityCli } from "../cli";
+import { buildExportInputFromProject } from "../export/build-export-input-from-project";
 import { readBlockInventory } from "../operations/block-inspection";
 import { OperationService } from "../operations/operation-service";
 
@@ -811,4 +812,54 @@ it("O7 block inspection localizes its own usage errors", async () => {
 		message:
 			"Utilisation : praxity inspect <course> <--blocks|--text-fields> [--eligibility avec --blocks] [--json] [--lang en|fr].",
 	});
+});
+
+it("initializes, inspects, prepares for export and edits a question with several starred blanks", async () => {
+	const text =
+		"# Page\n\n::: fill-blank Choose {style=dropdown}\nShe {*did|won} go, {*is|can}, {was|*were}.\n:::\n\n::: fill-blank Type\nGet a {~permit*} and a **{~licen*}**.\n:::\n";
+	const root = await fixture(text, false);
+	const init = await runPraxityCli(["identity", "init", root], runtime);
+	expect(init.exitCode, init.stderr).toBe(0);
+	const options = {
+		projectDir: root,
+		completionThreshold: 0,
+		viewerVersionPath: "unused",
+		loadAssets: false,
+	};
+	const input = await buildExportInputFromProject(options);
+	const blankIds = input.blocks.flatMap(({ data }) =>
+		((data.response as { blanks?: { id: string }[] })?.blanks ?? []).map(({ id }) => id),
+	);
+	expect(new Set(blankIds).size).toBe(5);
+
+	const before = await inspect(root);
+	const block = before.blocks.find((b: { type: string }) => b.type === "fill-blank");
+	const edited = async (...args: string[]) => {
+		const result = await runPraxityCli(["edit", root, ...args, "--json"], runtime);
+		expect(result.exitCode, result.stderr).toBe(0);
+		return readFile(join(root, "lesson.prax"), "utf8");
+	};
+	expect(
+		await edited(
+			"setProperty",
+			"--at",
+			block.address,
+			"--arg",
+			"name=attempts",
+			"--arg",
+			"value=2",
+		),
+	).toBe(text.replace("{style=dropdown}", "{style=dropdown attempts=2}"));
+	await edited("moveBlocks", "--at", block.address, "--arg", "direction=down");
+	const after = await inspect(root);
+	expect(
+		after.blocks
+			.filter((b: { type: string }) => b.type === "fill-blank")
+			.map((b: { label: string }) => b.label),
+	).toEqual(["Type", "Choose"]);
+	expect(after.blocks.find((b: { label: string }) => b.label === "Choose").nodeId).toBe(
+		block.nodeId,
+	);
+	const duplicated = await edited("duplicateBlocks", "--at", block.nodeId);
+	expect(duplicated.match(/\{\*did\|won\} go, \{\*is\|can\}, \{was\|\*were\}/g)).toHaveLength(2);
 });

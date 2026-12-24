@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { readLesson } from "../src/read-lesson";
 import { tokenizeLesson } from "../src/v4/lex";
 import * as schema from "../src/v4/schema";
 import { analyzeLessonTree } from "../src/v4/tree";
@@ -175,6 +176,16 @@ describe("G5 declarations through lesson analysis", () => {
 	it("does not mistake variables, terms, code or escaped braces for blanks", () => {
 		const tree = question("fill-blank", "{{score}} [PPE]{Equipment} `{code}` \\{literal\\}");
 		expect(codes(tree)).toContain("response-invariant");
+	});
+	it("does not mistake a doodle's braces for a blank", () => {
+		const read = readLesson(
+			"# Page\n::: fill-blank Question\nSee @circle{ink} on the {permit} or @box{any {licence}}.\n:::\n",
+		);
+		expect(read.diagnostics).toEqual([]);
+		expect(read.blocks.find(({ type }) => type === "assessment")?.data.response).toMatchObject({
+			blanks: [{ answer: "permit" }, { answer: "licence" }],
+		});
+		expect(codes(question("fill-blank", "See @circle{ink}."))).toContain("response-invariant");
 	});
 	it.each(["points=-1", "attempts=1.5", "pointsOverride=-1", "passingScore=-1"])(
 		"rejects numeric setting %s",
