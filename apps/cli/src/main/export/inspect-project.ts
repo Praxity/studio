@@ -4,7 +4,6 @@ import {
 	type DesignSettingWarning,
 	formatDialogueWarning,
 	type GrammarFrontmatter,
-	readCourseGlossary,
 	type TypographyWarning,
 } from "@praxity/grammar";
 import { withoutInlineProjectionMetadata } from "@praxity/shared-blocks/inline-markdown";
@@ -89,8 +88,12 @@ async function inspectProjectSnapshot(
 	adviceLocale?: "en" | "fr",
 ): Promise<CourseInspection> {
 	const data = await readCourseManifestData(projectDir, { requireManifest: true });
-	const { manifest, orderedLessons } = data;
-	const identity = await resolvePublishableLessons(projectDir, orderedLessons, adviceLocale);
+	const { manifest, orderedLessons, missingLessons } = data;
+	const identity = await resolvePublishableLessons(
+		projectDir,
+		[...orderedLessons, ...missingLessons],
+		adviceLocale,
+	);
 	const preparation = orderedLessons.length
 		? await preparationWarnings(projectDir, identity, data, adviceLocale)
 		: [];

@@ -809,6 +809,21 @@ describe("other reasons export refuses a lesson", () => {
 		}
 	});
 
+	it("inspect names a missing lesson instead of calling its glossary term undefined", async () => {
+		const root = await course({ "lesson.prax": page("Wear [PPE]{}.") });
+		await writeFile(
+			join(root, "course.yaml"),
+			"title: Course\nlessons: [lesson.prax, rule.prax]\n",
+		);
+		await writeFile(join(root, "rules.prax"), page("[PPE]{Protective gear}."));
+		for (const { exitCode, output } of await inspected(root)) {
+			expect(exitCode).toBe(0);
+			expect(output.warnings).toMatchObject([
+				{ code: "lesson-missing", message: expect.stringContaining("rule.prax") },
+			]);
+		}
+	});
+
 	it("export keeps the practice code when another lesson uses the old format", async () => {
 		const root = await course({
 			"old.prax": "# Old lesson\n\n## Question\nas: choice\n\n(x) Yes\n( ) No\n",

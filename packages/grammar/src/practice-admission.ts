@@ -146,7 +146,7 @@ function checkCourseGlossary(
 	const { diagnostics, glossary } = validateCourse(
 		lessons.map(({ path, read }) => ({ path, tree: read.tree })),
 	);
-	const everyLessonReads = !lessons.some(({ read }) => read.hasErrors);
+	const everyLessonReads = paths.every((path) => reads.get(path)?.hasErrors === false);
 	const refusals = diagnostics.flatMap((diagnostic) =>
 		diagnostic.code === "conflicting-glossary-definitions" ||
 		(diagnostic.code === "undefined-glossary-term" && everyLessonReads)

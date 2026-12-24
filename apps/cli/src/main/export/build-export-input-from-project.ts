@@ -484,7 +484,7 @@ async function buildLessonInputFromProject(
 	options: BuildExportInputFromProjectOptions,
 	admitted?: ResolvedCourseIdentity,
 ): Promise<ProjectExportInput> {
-	const { manifest, orderedLessons } = await readExportManifest(options);
+	const { manifest, orderedLessons, missingLessons } = await readExportManifest(options);
 	if (orderedLessons.length === 0) {
 		throw new Error("No lesson files found for export.");
 	}
@@ -512,7 +512,11 @@ async function buildLessonInputFromProject(
 	if (lessonSource === undefined) throw new Error(`Lesson file not found: ${targetLesson}`);
 	const parsedLesson = await parseLessonSource(options.projectDir, targetLesson, lessonSource, {
 		cast: manifest.cast,
-		glossary: readCourseGlossary(orderedLessons, identity.lessons, options.adviceLocale),
+		glossary: readCourseGlossary(
+			[...orderedLessons, ...missingLessons],
+			identity.lessons,
+			options.adviceLocale,
+		),
 		identity,
 	});
 	const workspace = await readWorkspaceConfig(
@@ -881,7 +885,7 @@ async function buildCourseInputSnapshot(
 		return buildLessonInputFromProject(options, admitted);
 	}
 
-	const { manifest, orderedLessons } = await readExportManifest(options);
+	const { manifest, orderedLessons, missingLessons } = await readExportManifest(options);
 	if (orderedLessons.length === 0) {
 		throw new Error("No lesson files found for export.");
 	}
@@ -896,7 +900,11 @@ async function buildCourseInputSnapshot(
 		undefined,
 		options.preparePdf ? "native-pdf" : "runtime",
 	);
-	const glossary = readCourseGlossary(orderedLessons, identity.lessons, options.adviceLocale);
+	const glossary = readCourseGlossary(
+		[...orderedLessons, ...missingLessons],
+		identity.lessons,
+		options.adviceLocale,
+	);
 	const narrationSidecar = await readNarrationSidecar(
 		options.projectDir,
 		identity.identity.course.courseId,
