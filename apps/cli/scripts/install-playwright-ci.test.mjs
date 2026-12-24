@@ -97,7 +97,7 @@ test("dependency keys isolate OS, architecture, browser and version, and follow 
 	assert.equal(save.uses, "actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830");
 	assert.equal(
 		save.if,
-		"steps.debs.outputs.cache-matched-key != format('{0}{1}', steps.debs.outputs.cache-primary-key, steps.collect.outputs.packages)",
+		"github.ref == 'refs/heads/main' && steps.debs.outputs.cache-matched-key != format('{0}{1}', steps.debs.outputs.cache-primary-key, steps.collect.outputs.packages)",
 	);
 	assert.equal(
 		save.with.key,

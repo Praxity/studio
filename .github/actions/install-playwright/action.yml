@@ -92,7 +92,7 @@ runs:
         echo "packages=$(cd "$RUNNER_TEMP/playwright-debs" && printf '%s\n' *.deb | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
         echo "Playwright dependency archive bytes: $(du -sb "$RUNNER_TEMP/playwright-debs" | cut -f1)" | tee -a "$GITHUB_STEP_SUMMARY"
     - name: Save Playwright dependency archives
-      if: steps.debs.outputs.cache-matched-key != format('{0}{1}', steps.debs.outputs.cache-primary-key, steps.collect.outputs.packages)
+      if: github.ref == 'refs/heads/main' && steps.debs.outputs.cache-matched-key != format('{0}{1}', steps.debs.outputs.cache-primary-key, steps.collect.outputs.packages)
       uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: ${{ runner.temp }}/playwright-debs
