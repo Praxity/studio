@@ -47,6 +47,9 @@ variables:
 3. Ready
 :::
 
+::: signature I have read the steps {name=signed mode=type}
+:::
+
 ::: rule
 if: block:checks.isCompleted is true
 then: add done + 1
@@ -174,7 +177,7 @@ window.API = Object.fromEntries(Object.entries(api).map(([name, run]) => ["LMS" 
 			});
 			return;
 		}
-		if (/\/island-(?:checklist|rating)-/.test(pathname)) await scripts?.held;
+		if (/\/island-(?:checklist|rating|signature)-/.test(pathname)) await scripts?.held;
 		const body = await readFile(join(directory, pathname)).catch(() => undefined);
 		const type = pathname.match(/\.(\w+)$/)?.[1] ?? "";
 		await route.fulfill(
@@ -389,15 +392,17 @@ const answers = (course: FrameLocator) => ({
 	lock: course.getByRole("checkbox", { name: "Lock it" }),
 	sure: course.getByRole("radio", { name: "Very sure" }),
 	ready: course.getByRole("slider"),
+	name: course.getByRole("textbox"),
+	signature: course.locator('[data-island="signature"]'),
 });
 
 for (const name of ["early12", "early2004"] as const) {
-	test(`${name}: ticks and ratings given before their scripts run are saved, and rules count them once`, async ({
+	test(`${name}: answers given before their scripts run are saved, and rules count them once`, async ({
 		page,
 	}) => {
 		const scripts = activityScripts();
 		const course = await launch(page, name, undefined, scripts);
-		const { off, lock, sure, ready } = answers(course);
+		const { off, lock, sure, ready, name: signer, signature } = answers(course);
 		await off.click();
 		await lock.focus();
 		await page.keyboard.press("Space");
@@ -405,6 +410,8 @@ for (const name of ["early12", "early2004"] as const) {
 		await page.keyboard.press("Space");
 		await ready.focus();
 		await page.keyboard.press("End");
+		await signer.focus();
+		await page.keyboard.type("Ada");
 		await expect.poll(() => lms(page)).toContain("Commit");
 		await expect(course.getByText("You rated it.")).toBeHidden();
 		scripts.release();
@@ -413,6 +420,8 @@ for (const name of ["early12", "early2004"] as const) {
 		const kept = async () => {
 			for (const input of [off, lock, sure]) await expect(input).toBeChecked();
 			await expect(ready).toHaveValue("3");
+			await expect(signer).toHaveValue("Ada");
+			await expect(signature).toHaveAttribute("data-completed", "true");
 		};
 		await kept();
 		await next(course, 2).click();
@@ -443,12 +452,14 @@ test("answers that only the browser put back are neither shown nor saved", async
 }) => {
 	const scripts = activityScripts();
 	const course = await launch(page, "early2004", undefined, scripts);
-	const { off, sure, ready } = answers(course);
+	const { off, sure, ready, name, signature } = answers(course);
 	await off.click();
 	await sure.focus();
 	await page.keyboard.press("Space");
 	await ready.focus();
 	await page.keyboard.press("End");
+	await name.focus();
+	await page.keyboard.type("Ada");
 	await next(course, 2).click();
 	await expect(course.getByText("More text.")).toBeVisible();
 	await page.goBack();
@@ -457,6 +468,7 @@ test("answers that only the browser put back are neither shown nor saved", async
 		await expect(off).toBeChecked();
 		await expect(sure).toBeChecked();
 		await expect(ready).toHaveValue("3");
+		await expect(name).toHaveValue("Ada");
 	}
 	scripts.release();
 	await expect(course.locator('[data-island="rating"][data-hydrated]')).toHaveCount(2);
@@ -464,6 +476,8 @@ test("answers that only the browser put back are neither shown nor saved", async
 	await expect(off).not.toBeChecked();
 	await expect(sure).not.toBeChecked();
 	await expect(ready).toHaveValue("1");
+	await expect(signature).toHaveAttribute("data-hydrated", "");
+	await expect(name).toHaveValue("");
 	await expect(course.getByText("You rated it.")).toBeHidden();
 });
 

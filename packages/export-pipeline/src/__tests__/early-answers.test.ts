@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { installEarlyAnswers } from "../../template/src/early-answers";
 import { initChecklistEnhancements } from "../../template/src/islands/island-checklist";
 import { initRatingEnhancements } from "../../template/src/islands/island-rating";
+import { initSignatureEnhancements } from "../../template/src/islands/island-signature";
 import { renderBlockHtml } from "../render-block-html";
 
 const interaction = vi.fn();
@@ -28,11 +29,12 @@ function setup(saved: Record<string, unknown>, result?: LearnerBlockSaveResult) 
 			data: { title: "Ready?", items: ["one", "two", "three"].map((id) => ({ id, text: id })) },
 		},
 		{ id: "sure", type: "rating", data: { label: "Sure?", maxValue: 3, style: "numeric" } },
+		{ id: "sign", type: "signature", data: { mode: "type", label: "Sign" } },
 		{ id: "slide", type: "rating", data: { label: "Slide?", maxValue: 3, style: "slider" } },
 	]
 		.map((block) =>
 			renderBlockHtml(block as PraxityBlock, {
-				enabledIslands: new Set(["checklist", "rating"]),
+				enabledIslands: new Set(["checklist", "rating", "signature"]),
 			}),
 		)
 		.join("");
@@ -54,7 +56,19 @@ function setup(saved: Record<string, unknown>, result?: LearnerBlockSaveResult) 
 		box: (id: string) => control(`[data-block-id="checks"] input[value="${id}"]`),
 		choice: (value: number) => control(`[data-block-id="sure"] input[value="${value}"]`),
 		slider: control('input[type="range"]'),
-		start: () => cleanups.push(initChecklistEnhancements(), initRatingEnhancements()),
+		name: control('[data-block-id="sign"] input'),
+		type: (name: string) => {
+			const input = control('[data-block-id="sign"] input');
+			input.focus();
+			input.value = name;
+			input.dispatchEvent(new Event("input", { bubbles: true }));
+		},
+		start: () =>
+			cleanups.push(
+				initChecklistEnhancements(),
+				initRatingEnhancements(),
+				initSignatureEnhancements(),
+			),
 	};
 }
 
@@ -90,17 +104,56 @@ it("never removes a saved tick and forgets a tick taken back", () => {
 	expect(interaction).not.toHaveBeenCalled();
 });
 
+const signed = () =>
+	document.querySelector<HTMLElement>('[data-block-id="sign"]')?.dataset.completed;
+
+it.each([
+	["nothing", undefined],
+	["a cleared signature", { completed: false, method: "type", typedValue: "" }],
+])("signs with a name typed early over %s", (_name, saved) => {
+	const { name, set, start, type } = setup({ sign: saved });
+	type("Ad");
+	type("Ada");
+	start();
+	expect(name.value).toBe("Ada");
+	expect(signed()).toBe("true");
+	expect(set).toHaveBeenCalledExactlyOnceWith("sign", {
+		completed: true,
+		method: "type",
+		typedValue: "Ada",
+	});
+	expect(interaction).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+	["typed", { completed: true, method: "type", typedValue: "Ada" }, "Ada", "true"],
+	["drawn", { completed: true, method: "draw", typedValue: "" }, "", "false"],
+])("keeps a saved %s signature over a name typed early", (_name, saved, shown, completed) => {
+	const { name, set, start, type } = setup({ sign: saved });
+	type("Bo");
+	start();
+	expect(name.value).toBe(shown);
+	expect(signed()).toBe(completed);
+	expect(set).not.toHaveBeenCalled();
+});
+
 it("ignores form values the browser put back, with or without an input event", () => {
-	const { box, choice, slider, set, start } = setup({ sure: { value: 1 }, slide: { value: 1 } });
+	const { box, choice, slider, name, set, start } = setup({
+		sure: { value: 1 },
+		slide: { value: 1 },
+	});
 	for (const input of [box("one"), choice(3)]) input.checked = true;
 	slider.value = "3";
-	for (const input of [box("one"), choice(3), slider])
+	name.value = "Ada";
+	for (const input of [box("one"), choice(3), slider, name])
 		input.dispatchEvent(new Event("input", { bubbles: true }));
 	box("two").checked = true;
 	start();
 	expect(ticked()).toEqual([]);
 	expect(choice(1).checked).toBe(true);
 	expect(slider.value).toBe("1");
+	expect(name.value).toBe("");
+	expect(signed()).toBe("false");
 	expect(set).not.toHaveBeenCalled();
 });
 
@@ -108,7 +161,7 @@ it.each<[string, LearnerBlockSaveResult]>([
 	["a view-only reopening", { status: "saved", destination: "memory" }],
 	["a session that takes no more saves", { status: "not-saved", code: "commit-refused" }],
 ])("shows the saved answers and saves nothing in %s", (_name, result) => {
-	const { box, choice, slider, set, start } = setup(
+	const { box, choice, slider, name, set, start, type } = setup(
 		{ checks: { checkedItemIds: ["one"] }, sure: { value: 1 }, slide: { value: 2 } },
 		result,
 	);
@@ -117,7 +170,10 @@ it.each<[string, LearnerBlockSaveResult]>([
 	slider.focus();
 	slider.value = "3";
 	slider.dispatchEvent(new Event("input", { bubbles: true }));
+	type("Ada");
 	start();
+	expect(name.value).toBe("");
+	expect(signed()).toBe("false");
 	expect(ticked()).toEqual(["one"]);
 	expect(choice(1).checked).toBe(true);
 	expect(slider.value).toBe("2");

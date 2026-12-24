@@ -6,14 +6,18 @@ declare global {
 	}
 }
 
-const ACTIVITIES = ':is([data-island="checklist"], [data-island="rating"])';
+const ACTIVITIES =
+	':is([data-island="checklist"], [data-island="rating"], [data-island="signature"])';
+const ENHANCED =
+	":is([data-checklist-enhanced], [data-rating-enhanced], [data-signature-enhanced])";
+const TYPED = ':is([type="range"], [type="text"])';
 
 export function installEarlyAnswers(doc: Document, view: Window & typeof globalThis) {
 	const answers = new Map<HTMLElement, EarlyAnswer>();
 	const record = ({ currentTarget }: Event) => {
 		const input = currentTarget as HTMLInputElement;
 		const root = input.closest<HTMLElement>(ACTIVITIES);
-		if (!root || root.dataset.checklistEnhanced || root.dataset.ratingEnhanced) return;
+		if (!root || root.matches(ENHANCED)) return;
 		const owner = view.__praxitySelfCheckDocument;
 		owner?.sync();
 		if (input.type === "checkbox" && !input.checked) answers.delete(input);
@@ -24,16 +28,14 @@ export function installEarlyAnswers(doc: Document, view: Window & typeof globalT
 			});
 	};
 	const watch = (input: HTMLInputElement) =>
-		input.addEventListener(input.type === "range" ? "input" : "click", record);
+		input.addEventListener(input.matches(TYPED) ? "input" : "click", record);
 	const reach = ({ target }: Event) => {
 		if (!(target instanceof view.Element) || !target.closest(ACTIVITIES)) return;
 		const control = target.closest("label")?.control ?? target;
 		if (control instanceof view.HTMLInputElement) watch(control);
 	};
 	const parsed = () => {
-		for (const input of doc.querySelectorAll<HTMLInputElement>(
-			`${ACTIVITIES} input:not([type="range"])`,
-		))
+		for (const input of doc.querySelectorAll<HTMLInputElement>(`${ACTIVITIES} input:not(${TYPED})`))
 			watch(input);
 	};
 	doc.addEventListener("focusin", reach, true);

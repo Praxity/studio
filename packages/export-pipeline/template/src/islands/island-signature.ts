@@ -9,6 +9,7 @@ import {
 	setSelfCheckTimeout,
 	shouldAttachIslandAutomatically,
 } from "@praxity/shared-blocks/self-check-consumers";
+import type {} from "../early-answers";
 
 const MIN_WIDTH = 1.5;
 const MAX_WIDTH = 5;
@@ -63,7 +64,9 @@ function enhanceSignatureRoot(root: HTMLElement): () => void {
 		restored?.method ?? (signature.dataset.initialMethod === "type" ? "type" : "draw");
 	let signed = restored?.completed ?? signature.dataset.signed === "true";
 	let focusMethod = activeMethod;
-	if (restored) input.value = restored.typedValue;
+	const early = window.__praxityEarlyAnswers?.take(root, blockId);
+	const typed = restored?.completed || restored?.method === "draw" ? undefined : early;
+	if (restored || !signed) input.value = typed?.value ?? restored?.typedValue ?? "";
 	let completedTimer: ReturnType<typeof setSelfCheckTimeout> | undefined;
 	let completionGeneration = 0;
 	let disposed = false;
@@ -292,13 +295,13 @@ function enhanceSignatureRoot(root: HTMLElement): () => void {
 		selectMethod("type", false, true);
 		input.focus();
 	};
-	const inputChanged = () => {
-		const current = selfCheckEpochTicket(root.ownerDocument);
+	const signTyped = (current: () => boolean) => {
 		const hasValue = input.value.length > 0;
 		setSigned(hasValue, hasValue);
 		if (hasValue) scheduleCompletionTime(current);
 		persist(current);
 	};
+	const inputChanged = () => signTyped(selfCheckEpochTicket(root.ownerDocument));
 
 	canvas.addEventListener("pointerdown", pointerDown);
 	document.addEventListener("pointermove", pointerMove);
@@ -324,6 +327,7 @@ function enhanceSignatureRoot(root: HTMLElement): () => void {
 		setStatus(signature.dataset.signedLabel);
 		scheduleCompletionTime(mounted);
 	}
+	if (typed?.value) signTyped(typed.current);
 	root.dataset.signatureEnhanced = "true";
 	root.setAttribute("data-hydrated", "");
 	return () => {
