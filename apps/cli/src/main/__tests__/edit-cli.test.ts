@@ -839,30 +839,26 @@ it.each([
 	["wrapIn", ["--line", "lesson.prax:6-8", "--arg", "type=note"]],
 	["replaceBlock", ["--line", "lesson.prax:2-4", "--arg", `text=::: note\n${checklist}\n:::`]],
 	["editSource", ["--line", "lesson.prax:2-4", "--arg", `text=::: note\n${checklist}`]],
-])(
-	"%s refuses to put a block where it would not be published",
-	async (operation, change) => {
-		const root = await fixture(`# Safety\n::: note\nText\n:::\n\n${checklist}\n`);
-		const before = await hashes(root);
-		const edit = (...options: string[]) =>
-			runPraxityCli(["edit", root, operation, ...change, ...options], runtime);
-		const [english, french, dryRun] = [
-			await edit(),
-			await edit("--lang", "fr"),
-			await edit("--dry-run", "--json"),
-		];
-		expect(english).toMatchObject({ exitCode: 6, stderr: `${nestingMessage.en}\n` });
-		expect(french).toMatchObject({ exitCode: 6, stderr: `${nestingMessage.fr}\n` });
-		expect(JSON.parse(dryRun.stdout)).toEqual({
-			schema: 1,
-			ok: false,
-			code: "not-allowed",
-			message: nestingMessage.en,
-		});
-		expect(await hashes(root)).toEqual(before);
-	},
-	15_000,
-);
+])("%s refuses to put a block where it would not be published", async (operation, change) => {
+	const root = await fixture(`# Safety\n::: note\nText\n:::\n\n${checklist}\n`);
+	const before = await hashes(root);
+	const edit = (...options: string[]) =>
+		runPraxityCli(["edit", root, operation, ...change, ...options], runtime);
+	const [english, french, dryRun] = [
+		await edit(),
+		await edit("--lang", "fr"),
+		await edit("--dry-run", "--json"),
+	];
+	expect(english).toMatchObject({ exitCode: 6, stderr: `${nestingMessage.en}\n` });
+	expect(french).toMatchObject({ exitCode: 6, stderr: `${nestingMessage.fr}\n` });
+	expect(JSON.parse(dryRun.stdout)).toEqual({
+		schema: 1,
+		ok: false,
+		code: "not-allowed",
+		message: nestingMessage.en,
+	});
+	expect(await hashes(root)).toEqual(before);
+});
 
 it("says to fix a lesson that already holds such a block in its file", async () => {
 	const root = await fixture("# Safety\n::: note\nText\n:::\n");
@@ -888,4 +884,4 @@ it("says to fix a lesson that already holds such a block in its file", async () 
 		});
 	}
 	expect(await hashes(root)).toEqual(before);
-}, 15_000);
+});
