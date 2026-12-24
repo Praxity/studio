@@ -320,13 +320,12 @@ export async function createStudioProjectSession(
 					);
 				if (error instanceof IdentitySourceError)
 					throw new StudioSessionError(422, error.code, sourceErrorMessage(locale, error));
+				const refusedSetting = CourseSettingError.in(messageLocale, error);
+				if (refusedSetting)
+					throw new StudioSessionError(422, "project_invalid", refusedSetting.message);
 				if (error instanceof EmptyCourseError)
 					throw new StudioSessionError(422, error.code, error.message);
-				if (
-					error instanceof ProjectConfigError ||
-					error instanceof MissingLessonError ||
-					error instanceof CourseSettingError
-				)
+				if (error instanceof ProjectConfigError || error instanceof MissingLessonError)
 					throw new StudioSessionError(422, "project_invalid", error.message);
 				throw error;
 			}

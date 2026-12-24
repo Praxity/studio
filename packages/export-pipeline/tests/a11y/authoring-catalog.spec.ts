@@ -162,7 +162,10 @@ for (const entry of AUTHORING_CATALOG.filter((entry) => entry.type === "assessme
 				}),
 			);
 			if (["matrix", "categorize", "order"].includes(entry.keyword)) {
-				await page.evaluate(() => document.fonts.ready);
+				await page.evaluate(async () => {
+					const loading = Array.from(document.fonts).filter((font) => font.status === "loading");
+					await Promise.all(loading.map((font) => font.loaded));
+				});
 				bodies.push(
 					await card.evaluate((node) => {
 						(node as HTMLElement).style.width = "700px";

@@ -113,11 +113,11 @@ it("initializes every lesson, preserves source bytes and makes reruns a true no-
 it.each([
 	[
 		"en",
-		"Identity initialization refused: first.prax:2 contains a source error. Fix the source, then run praxity identity init '{course}'.\n",
+		`Identity initialization refused: first.prax:2 contains a source error. Fix the source, then run praxity identity init '{course}'. The "note" block that starts here is not closed. Add a line with ":::" at its end.\n`,
 	],
 	[
 		"fr",
-		"Initialisation des identités refusée : first.prax:2 contient une erreur de source. Corrigez la source, puis lancez praxity identity init '{course}'.\n",
+		"Initialisation des identités refusée : first.prax:2 contient une erreur de source. Corrigez la source, puis lancez praxity identity init '{course}'. Le bloc «\u00a0note\u00a0» qui commence ici n’est pas fermé. Ajoutez une ligne «\u00a0:::\u00a0» à la fin.\n",
 	],
 ])(
 	"refuses invalid source with its file and line in %s, without writes",

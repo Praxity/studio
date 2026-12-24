@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { readLesson, readSelfCheckContent } from "@praxity/grammar";
 import { flattenLogicBlocks } from "@praxity/shared-blocks/logic/flatten-blocks";
 import AdmZip from "adm-zip";
@@ -25,6 +25,7 @@ const courses = {
 	cards: `# Practice\n\n::: cards {layout=slides}\n:: One\nFront one.\n::: back\nBack one.\n:::\n:: Two\n${lines}\n::: back\n::: checklist {required=true}\n- [ ] Only task\n:::\n:::\n:::\n${second}`,
 	grid: `# Practice\n\n${rating}\n::: cards {name=supplies layout=grid}\n:: One\nFront one.\n::: back\nBack one.\n:::\n:: Two\nFront two.\n::: back\nBack two.\n:::\n:::\n\n::: rule\nif: block:sure.value isNot 2\nthen: require @supplies\n:::\n${second}`,
 	holder: `# Practice\n\n${rating}\n::: accordion {name=reasons}\n:: First\n${selfCheck.replace(" {required=true}", "")}:::\n\n::: rule\nif: block:sure.value isNot 2\nthen: require @reasons\n:::\n${second}`,
+	group: `# Practice\n\n::: group Check {passingScore=80}\n::: choice First {name=first scored attempts=1}\n(x) Yes\n( ) No\n:::\n::: choice Second {scored attempts=1 visible="block:first.isCorrect is true"}\n(x) Up\n( ) Down\n:::\n:::\n${second}`,
 	earlier: `# First page\n\n${selfCheck.replace("required=true", "name=why")}\n# Waiting page\n\n${lines}\n\n::: rule\nif: block:why.isCompleted is false\nthen: disableCompletion because "Finish the first page."\n:::\n${second}`,
 } as const;
 type Course = keyof typeof courses;
@@ -82,9 +83,28 @@ test.beforeEach(({ page }) =>
 	}),
 );
 
-const open = (page: Page, course: Course) => page.goto(`https://course.example/${paths[course]}`);
+const open = (page: Page, course: Course, waitUntil: "load" | "domcontentloaded" = "load") =>
+	page.goto(`https://course.example/${paths[course]}`, { waitUntil });
 const fail = (page: Page, script: string) =>
 	page.route(`**/${script}-*.js`, (route) => route.abort("failed"));
+const devicePixelsCutOff = (target: Locator) =>
+	target.evaluate(
+		(element) =>
+			new Promise<number>((resolve) => {
+				const observer = new IntersectionObserver(
+					([{ boundingClientRect: all, intersectionRect }]) => {
+						observer.disconnect();
+						const { top, right, bottom, left } = intersectionRect;
+						resolve(
+							Math.max(top - all.top, all.right - right, all.bottom - bottom, left - all.left) *
+								devicePixelRatio,
+						);
+					},
+				);
+				observer.observe(element);
+				requestAnimationFrame(() => {});
+			}),
+	);
 const next = (page: Page) => page.locator("#praxity-page-nav [data-page-number='2']").first();
 const answer = (page: Page) => page.locator("[data-self-check] textarea");
 const complete = async (page: Page) => {
@@ -177,13 +197,15 @@ test("a keyboard learner is led to a required activity on the back of another sl
 	await expect(turn).toBeInViewport();
 	await expect(turn).toHaveAttribute("aria-expanded", "false");
 	await expect(turn).toHaveAccessibleDescription("Please complete this checklist");
-	await expect(message).toBeInViewport({ ratio: 1 });
+	await expect(message).toBeInViewport();
+	await expect.poll(() => devicePixelsCutOff(message)).toBeLessThan(1);
 	await page.keyboard.press("Enter");
 	await expect(turn).toHaveAttribute("aria-expanded", "true");
 	await expect(page.locator('[data-island="checklist"]')).toHaveAttribute("data-hydrated", "");
 	await goNext();
 	await expect(task).toBeFocused();
-	await expect(message).toBeInViewport({ ratio: 1 });
+	await expect(message).toBeInViewport();
+	await expect.poll(() => devicePixelsCutOff(message)).toBeLessThan(1);
 	await page.keyboard.press("Space");
 	await goNext();
 	await expect(page.getByText("The end.")).toBeVisible();
@@ -224,6 +246,71 @@ test("a rule that requires an accordion lets the learner go on once the self-che
 	await next(page).click();
 	await expect(page.getByText("The end.")).toBeVisible();
 });
+
+const groupPage = (page: Page) => ({
+	submit: page.getByRole("button", { name: "Submit all" }),
+	results: page.locator("[data-assessment-group-results]"),
+	later: page.locator(".praxity-block", { hasText: "Second" }).last(),
+	pick: (name: string) => page.getByRole("radio", { name, exact: true }).check(),
+});
+
+test("a group gives its result without the question that stays hidden, and keeps it after a reload", async ({
+	page,
+}) => {
+	await open(page, "group");
+	const { submit, results, later, pick } = groupPage(page);
+	await expect(submit).toBeEnabled();
+	await expect(later).toBeHidden();
+	await pick("No");
+	await submit.click();
+	for (const visit of ["submitted", "reopened"]) {
+		await expect(results, visit).toContainText("0 of 1 correct · Score: 0% - Not passed");
+		await expect(results, visit).not.toContainText("Second");
+		await expect(later, visit).toBeHidden();
+		if (visit === "submitted") await page.reload();
+	}
+	await next(page).click();
+	await expect(page.getByText("The end.")).toBeVisible();
+});
+
+for (const slow of [false, true])
+	test(`a group counts the question its own answers reveal${slow ? " when the rules script is slow" : ""}`, async ({
+		page,
+	}) => {
+		let release = () => {};
+		if (slow) {
+			const held = new Promise<void>((resolve) => {
+				release = resolve;
+			});
+			await page.route("**/island-logic-*.js", async (route) => {
+				await held;
+				await route.fallback();
+			});
+		}
+		await open(page, "group", slow ? "domcontentloaded" : "load");
+		const { submit, results, later, pick } = groupPage(page);
+		await expect(submit).toBeEnabled();
+		await pick("Yes");
+		await submit.click();
+		if (slow) {
+			await expect(page.locator('[data-result="correct"]').first()).toBeVisible();
+			await page.waitForTimeout(300);
+			await expect(later).toBeHidden();
+			await expect(results).toBeEmpty();
+			release();
+		} else {
+			await expect(
+				page.getByText("Answer all required questions before submitting.").first(),
+			).toBeVisible();
+		}
+		await expect(later).toBeVisible();
+		await expect(results).not.toContainText("correct");
+		await pick("Down");
+		await submit.click();
+		await expect(results).toContainText("1 of 2 correct · Score: 50% - Not passed");
+		await page.reload();
+		await expect(results).toContainText("1 of 2 correct · Score: 50% - Not passed");
+	});
 
 for (const width of [320, 1280])
 	test(`a page that waits for an earlier self-check says when its script fails, at ${width} px`, async ({

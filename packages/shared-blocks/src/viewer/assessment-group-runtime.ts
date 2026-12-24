@@ -18,6 +18,7 @@ import {
 	setSelfCheckTimeout,
 } from "../self-check-consumers";
 import type { AssessmentGroupBlockData, BlockLayoutMode, PraxityBlock } from "../types";
+import type {} from "./navigate-page";
 import { scrollElementIntoView } from "./scroll-into-view";
 
 export { assessmentGroupRequirements };
@@ -101,6 +102,14 @@ export interface AssessmentGroupMeta {
 	isGraded: boolean;
 	layout: BlockLayoutMode | null;
 	comparesCorrectShare?: boolean;
+	skippedMemberIds?: string[];
+}
+
+function isScored(block: PraxityBlock | undefined): boolean {
+	const data = block?.data as Record<string, unknown> | undefined;
+	return data?.gradingMode !== undefined
+		? data.gradingMode !== "none"
+		: data?.scored === true || data?.graded === true;
 }
 
 export function assessmentGroupHasProgress(members: readonly PraxityBlock[]): boolean {
@@ -156,6 +165,7 @@ interface SavedAssessmentGroupState {
 	selectedMemberId: string | null;
 	completed: boolean;
 	comparesCorrectShare?: boolean;
+	skippedMemberIds?: unknown;
 }
 
 function readAssessmentGroupState(group: AssessmentGroupMeta): SavedAssessmentGroupState | null {
@@ -192,6 +202,7 @@ function writeAssessmentGroupState(
 		selectedMemberId,
 		completed,
 		...(completed && group.comparesCorrectShare ? { comparesCorrectShare: true } : {}),
+		...(group.skippedMemberIds?.length ? { skippedMemberIds: group.skippedMemberIds } : {}),
 	};
 	const view = window.__praxityBlockState?.getChoiceDependencyView?.();
 	const prepared = view?.prepareGroupState?.(readLearnerBlockState(group.id), next, submitted);
@@ -317,6 +328,8 @@ interface GroupMember {
 	id: string;
 	el: HTMLElement;
 	hidesResult: boolean;
+	index: number;
+	scored: boolean;
 }
 
 function isSubmitted(member: GroupMember): boolean {
@@ -329,6 +342,17 @@ function isMissing(member: GroupMember): boolean {
 		!isSubmitted(member) &&
 		getCommittedResult(member.el).getAttribute("data-assessment-answered") !== "true"
 	);
+}
+
+function leftOutNow(group: AssessmentGroupMeta, members: GroupMember[]): string[] {
+	const ids = members
+		.filter(
+			(member) =>
+				group.skippedMemberIds?.includes(member.id) ||
+				(isMissing(member) && window.__praxityLogicEngine?.isHidden?.(member.id) === true),
+		)
+		.map(({ id }) => id);
+	return ids.length === members.length ? [] : ids;
 }
 
 function needsAnswer(member: GroupMember): boolean {
@@ -379,6 +403,7 @@ function showResults(
 	scoreRequiredIds = requiredIds,
 	current = selfCheckEpochTicket(root.ownerDocument),
 	learnerMovedFocus = () => false,
+	skippedIds: string[] = [],
 ): boolean | null {
 	if (!current()) return false;
 	let totalScore = 0;
@@ -425,7 +450,9 @@ function showResults(
 	const percent = hasGradedMembers ? Math.round(totalScore / gradedCount) : 0;
 	if (emitCompletion)
 		group.comparesCorrectShare =
-			group.passingScore !== null && !group.isGraded && hasCheckedMembers;
+			group.passingScore !== null &&
+			!(skippedIds.length ? members.some(({ scored }) => scored) : group.isGraded) &&
+			hasCheckedMembers;
 	const share =
 		hasGradedMembers || !group.comparesCorrectShare
 			? percent
@@ -443,6 +470,7 @@ function showResults(
 			(member) =>
 				getCommittedResult(member.el).getAttribute("data-assessment-answered") !== "false",
 		);
+	const groupFinished = allMembersFinished && skippedIds.length === 0;
 	const progress = root.querySelector<HTMLElement>(
 		`[data-assessment-group-header="${CSS.escape(group.id)}"] [data-assessment-group-progress]`,
 	);
@@ -462,7 +490,7 @@ function showResults(
 	if (!container) return false;
 	const provider = root.ownerDocument.defaultView?.__praxityBlockState;
 	const view = provider?.getChoiceDependencyView?.();
-	if (!view && !group.showResultsSummary && completed && allMembersFinished)
+	if (!view && !group.showResultsSummary && completed && groupFinished)
 		container.querySelector(".praxity-ag-submit-btn")?.remove();
 	const groupName = getGroupName(group, root, labels.untitledGroup);
 
@@ -474,6 +502,7 @@ function showResults(
 			mode: group.mode,
 			selectedMemberId,
 			completed,
+			skippedMemberIds: skippedIds,
 		};
 		const submission =
 			view?.groups && Object.hasOwn(view.groups, group.id)
@@ -494,7 +523,10 @@ function showResults(
 			restorePicker();
 			return false;
 		}
+		const skippedBefore = group.skippedMemberIds;
+		group.skippedMemberIds = skippedIds;
 		const refuse = () => {
+			group.skippedMemberIds = skippedBefore;
 			const status = container.querySelector<HTMLElement>("[data-assessment-group-status]");
 			if (status) {
 				status.classList.remove("praxity-sr-only");
@@ -525,7 +557,11 @@ function showResults(
 						correct: hasCheckedMembers ? passed : undefined,
 						completed,
 						...(submission
-							? { contentSignature: submission.contentSignature, selectedMemberId }
+							? {
+									contentSignature: submission.contentSignature,
+									selectedMemberId,
+									skippedMemberIds: skippedIds,
+								}
 							: {}),
 						memberCount: members.length,
 					},
@@ -556,10 +592,10 @@ function showResults(
 	}
 
 	if (!current()) return false;
-	if (view && !group.showResultsSummary && completed && allMembersFinished)
+	if (view && !group.showResultsSummary && completed && groupFinished)
 		container.querySelector(".praxity-ag-submit-btn")?.remove();
 	if (!group.showResultsSummary) {
-		if (completed && allMembersFinished) {
+		if (completed && groupFinished) {
 			if (!container.querySelector("[data-assessment-group-download]")) {
 				container.remove();
 				root
@@ -595,7 +631,7 @@ function showResults(
 	const review = root.ownerDocument.createElement("nav");
 	review.className = "praxity-ag-review-links";
 	review.setAttribute("aria-label", labels.assessmentGroupReview);
-	for (const [index, member] of members.entries()) {
+	for (const member of members) {
 		const heading = member.el.querySelector<HTMLElement>(".praxity-assessment-stem");
 		if (!heading) continue;
 		if (!heading.id) heading.id = `praxity-ag-question-${member.id}`;
@@ -604,7 +640,7 @@ function showResults(
 		link.href = `#${heading.id}`;
 		link.textContent = getQuestionLabel(
 			member.el,
-			index,
+			member.index,
 			labels.assessmentGroupQuestionFallback,
 			labels.assessmentGroupQuestionReview,
 		);
@@ -659,7 +695,7 @@ function showResults(
 		} else (action ?? score).focus({ preventScroll: true });
 	}
 	if (!current()) return false;
-	if (completed && allMembersFinished) container.querySelector(".praxity-ag-submit-btn")?.remove();
+	if (completed && groupFinished) container.querySelector(".praxity-ag-submit-btn")?.remove();
 	return completed;
 }
 
@@ -676,12 +712,7 @@ export function buildAssessmentGroups(blocks: PraxityBlock[]): AssessmentGroupMe
 			const memberBlockIds = Array.isArray(data.memberBlockIds)
 				? data.memberBlockIds.filter((id): id is string => typeof id === "string")
 				: [];
-			const isGraded = memberBlockIds.some((id) => {
-				const memberData = blockById.get(id)?.data as Record<string, unknown> | undefined;
-				return memberData?.gradingMode !== undefined
-					? memberData.gradingMode !== "none"
-					: memberData?.scored === true || memberData?.graded === true;
-			});
+			const isGraded = memberBlockIds.some((id) => isScored(blockById.get(id)));
 			return {
 				id: block.id,
 				groupName: typeof data.groupName === "string" ? data.groupName : "",
@@ -766,16 +797,38 @@ function initAssessmentGroupLifetime(
 			const restored = readAssessmentGroupState(group);
 			group.comparesCorrectShare = restored?.comparesCorrectShare === true;
 			const members = group.memberBlockIds
-				.map((id) => {
+				.map((id, index) => {
 					const el = root.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(id)}"]`);
-					const data = blocks.find((block) => block.id === id)?.data;
-					return el ? { id, el, hidesResult: data?.feedbackEnabled === false } : null;
+					const block = blocks.find((block) => block.id === id);
+					return el
+						? {
+								id,
+								el,
+								hidesResult: block?.data?.feedbackEnabled === false,
+								index,
+								scored: isScored(block),
+							}
+						: null;
 				})
 				.filter((member): member is GroupMember => member !== null);
 
 			if (members.length === 0) continue;
 			const memberBlocks = blocks.filter((block) => group.memberBlockIds.includes(block.id));
-			const { requiredIds, scoreRequiredIds } = assessmentGroupRequirements(memberBlocks);
+			const requirements = (skipped: readonly string[] = []) =>
+				assessmentGroupRequirements(memberBlocks.filter(({ id }) => !skipped.includes(id)));
+			const counted = (skipped: readonly string[] = []) =>
+				members.filter(({ id }) => !skipped.includes(id));
+			const saved = Array.isArray(restored?.skippedMemberIds) ? restored.skippedMemberIds : [];
+			const { requiredIds: neededIds } = requirements(saved);
+			group.skippedMemberIds =
+				neededIds.size > 0 &&
+				members.every(
+					({ id, el }) =>
+						!neededIds.has(id) || getCommittedResult(el).hasAttribute("data-attempted"),
+				)
+					? saved
+					: [];
+			let droppedList = saved.length > 0 && group.skippedMemberIds.length === 0;
 			const progress = root.querySelector<HTMLElement>(
 				`[data-assessment-group-header="${CSS.escape(group.id)}"] [data-assessment-group-progress]`,
 			);
@@ -1216,6 +1269,7 @@ function initAssessmentGroupLifetime(
 				continue;
 			}
 
+			const whole = requirements();
 			const onSubmit = () => {
 				const current = selfCheckEpochTicket(root.ownerDocument);
 				if (!current() || disposed || refuseEndedSession()) return;
@@ -1223,7 +1277,7 @@ function initAssessmentGroupLifetime(
 				status.classList.add("praxity-sr-only");
 				clearMissing();
 				if (!results.querySelector(".praxity-ag-results-score")) results.textContent = "";
-				const unanswered = members.filter(needsAnswer);
+				const unanswered = counted(group.skippedMemberIds).filter(needsAnswer);
 				if (group.requireAll && unanswered.length > 0) {
 					showMissing(unanswered);
 					return;
@@ -1232,12 +1286,18 @@ function initAssessmentGroupLifetime(
 				const learnerMovedFocus = watchLearnerFocus(root.ownerDocument, members);
 				const focusGroupResults =
 					group.showResultsSummary &&
-					members.every((member) => !requiredIds.has(member.id) || !isMissing(member));
+					counted(group.skippedMemberIds).every(
+						(member) => !whole.requiredIds.has(member.id) || !isMissing(member),
+					);
+				if (droppedList) {
+					writeAssessmentGroupState(group, null, false, current);
+					droppedList = false;
+				}
 				for (const member of members) {
 					if (!current()) return;
 					member.el.removeAttribute("aria-invalid");
 					if (
-						scoreRequiredIds.has(member.id) ||
+						whole.scoreRequiredIds.has(member.id) ||
 						getCommittedResult(member.el).getAttribute("data-assessment-answered") !== "false"
 					)
 						clickHiddenSubmit(member.el, current, focusGroupResults);
@@ -1247,9 +1307,12 @@ function initAssessmentGroupLifetime(
 					() => {
 						if (!current() || refuseEndedSession()) return;
 						if (!root.isConnected || members.some((member) => !root.contains(member.el))) return;
+						window.__praxityLogicEngine?.evaluate();
+						const skippedIds = leftOutNow(group, members);
+						const { requiredIds, scoreRequiredIds } = requirements(skippedIds);
 						const completed = showResults(
 							group,
-							members,
+							counted(skippedIds),
 							root,
 							labels,
 							true,
@@ -1257,6 +1320,7 @@ function initAssessmentGroupLifetime(
 							scoreRequiredIds,
 							current,
 							learnerMovedFocus,
+							skippedIds,
 						);
 						if (completed) {
 							writeAssessmentGroupState(group, null, true, current);
@@ -1324,9 +1388,21 @@ function initAssessmentGroupLifetime(
 			};
 			submitButton.addEventListener("click", onSubmit);
 			cleanup.push(() => submitButton.removeEventListener("click", onSubmit));
+			const reopened = requirements(group.skippedMemberIds);
 			if (
 				restored?.completed &&
-				!showResults(group, members, root, labels, false, requiredIds, scoreRequiredIds)
+				!showResults(
+					group,
+					counted(group.skippedMemberIds),
+					root,
+					labels,
+					false,
+					reopened.requiredIds,
+					reopened.scoreRequiredIds,
+					undefined,
+					undefined,
+					group.skippedMemberIds,
+				)
 			) {
 				writeAssessmentGroupState(group, null, false, activation);
 			}

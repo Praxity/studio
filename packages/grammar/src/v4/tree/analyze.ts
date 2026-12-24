@@ -14,6 +14,7 @@ import type {
 	AnalyzedLessonTree,
 	BodyDefinition,
 	MessageRef,
+	SettingRule,
 	SourceSpan,
 	TreeNode,
 } from "./types.ts";
@@ -147,7 +148,6 @@ export function analyzeLessonTree(
 	for (const diagnostic of tree.diagnostics) {
 		const args: Record<string, string | number> = {};
 		if (diagnostic.type) args.type = diagnostic.type;
-		if (diagnostic.name) args.name = diagnostic.name;
 		if (diagnostic.firstStart !== undefined)
 			args.firstLine = lineColumn(stream.source, diagnostic.firstStart).line;
 		let code: AnalysisDiagnosticCode = diagnostic.code;
@@ -211,7 +211,9 @@ export function analyzeLessonTree(
 			if (!rule) {
 				report("unknown-setting", setting.span, {
 					type: node.type ?? node.kind,
-					name: setting.name,
+					...(setting.value.value !== true || suggestion || options.isSettingName?.(setting.name)
+						? { name: setting.name }
+						: {}),
 					...(suggestion ? { suggestion } : {}),
 				});
 				node.status = "unresolved";
@@ -233,7 +235,7 @@ export function analyzeLessonTree(
 					type: node.type ?? node.kind,
 					name: setting.name,
 					value: String(setting.value.value),
-					...(rule.values ? { allowed: rule.values } : {}),
+					...expectedValue(rule),
 				});
 				node.status = "unresolved";
 			} else valid.push(setting);
@@ -286,6 +288,15 @@ export function analyzeLessonTree(
 		if (finalNodes[index].children.some((n) => n.status === "unresolved"))
 			finalNodes[index].status = "unresolved";
 	return { stream, root: tree.root, diagnostics, refused: false };
+}
+
+export function expectedValue({ type, values, min, max, exclusiveMin }: SettingRule) {
+	return {
+		...(values ? { allowed: values } : {}),
+		...(type && !values ? { expects: type } : {}),
+		...(min === undefined ? {} : exclusiveMin ? { above: min } : { min }),
+		...(max === undefined ? {} : { max }),
+	};
 }
 
 function localDefinitions(

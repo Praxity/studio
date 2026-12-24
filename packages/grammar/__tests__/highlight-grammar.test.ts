@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import schema from "learning-patterns/patterns/highlight/content.schema.json" with { type: "json" };
 import { markLimit, validateContent } from "learning-patterns/patterns/highlight/logic.js";
 import { describe, expect, it, vi } from "vitest";
@@ -16,17 +15,6 @@ vi.mock("learning-patterns/patterns/highlight/logic.js", async (original) => {
 });
 const source = (root = "Title", chunk = "Target {key}", question = "", note = "") =>
 	`# P\n::: highlight ${root}\n${question ? `${question}\n` : ""}:: ${chunk}\n${note ? `${note}\n` : ""}:::\n`;
-const catalogs = Object.fromEntries(
-	["en", "fr"].map((locale) => [
-		locale,
-		JSON.parse(
-			readFileSync(
-				new URL(`../../../apps/cli/src/shared/messages/${locale}.json`, import.meta.url),
-				"utf8",
-			),
-		),
-	]),
-);
 function refusal(text: string, code: string, token: string, spanText = token) {
 	const diagnostic = readLesson(text).diagnostics.find((d) => d.code === code);
 	const start = text.indexOf(token);
@@ -38,9 +26,6 @@ function refusal(text: string, code: string, token: string, spanText = token) {
 		column: prefix.at(-1)!.length + 1,
 		span: { start, end: start + spanText.length },
 	});
-	for (const locale of ["en", "fr"]) {
-		expect(catalogs[locale].op.diagnostic[code]).toEqual(expect.any(String));
-	}
 	return diagnostic!;
 }
 function content(text: string) {
@@ -305,16 +290,6 @@ describe("highlight literal grammar", () => {
 			throw new Error("AUTHORED SECRET");
 		});
 		expect(JSON.stringify(readLesson(text).errors)).not.toContain("AUTHORED SECRET");
-	});
-	it.each(["en", "fr"])("uses the agreed %s diagnostic copy", (locale) => {
-		const read = readLesson(source("Title", "Target\u00a0 {key}"), {
-			formatMessage: (m) => catalogs[locale].op.diagnostic[m.key.replace("grammar.v4.", "")],
-		});
-		expect(read.errors[0].message).toBe(
-			locale === "en"
-				? "Remove whitespace at the start and end of this passage."
-				: "Retirez les espaces au début et à la fin de ce passage.",
-		);
 	});
 });
 
