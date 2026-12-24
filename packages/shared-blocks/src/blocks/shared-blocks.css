@@ -664,7 +664,7 @@
 		var(--praxity-spacing-xs, var(--space-2));
 }
 
-.praxity-load-notice:has(+ [hidden]) {
+[data-load-notice]:has(+ [hidden]) {
 	display: none;
 }
 

@@ -16,6 +16,11 @@ const choice =
 	"::: choice Choose safely {scored points=10 attempts=1}\n(x) Stop\n( ) Continue\n:::\n";
 const question = `# First page\n\n${choice}\n# Second page\n\nText.\n`;
 const slides = `# First page\n\nText.\n\n# Second page\n\n${choice}\n# Third page\n\nThe end.\n`;
+const steps = (from: number, to: number) =>
+	Array.from({ length: to - from }, (_, n) => `## Step ${from + n}\n\nCheck the machine.\n`).join(
+		"\n",
+	);
+const long = `---\nvariables:\n  ready: false\n---\n\n# First page\n\n${steps(1, 20)}\n::: checklist {name=checks}\n- [ ] Turn it off\n:::\n\n${steps(20, 40)}\n::: rule\nif: block:checks.isCompleted is true\nthen: set ready = true\n:::\n`;
 const waiting =
 	'# First page\n\n::: self-check Explain why. {name=why}\nmodel: It is safer.\n:: Reason\nmissed: Give the reason.\n:::\n\n# Waiting page\n\nText.\n\n::: rule\nif: block:why.isCompleted is false\nthen: disableCompletion because "Finish the first page."\n:::\n\n# Third page\n\nThe end.\n';
 const courses = {
@@ -24,6 +29,7 @@ const courses = {
 	deck: { source: slides, format: "scorm12", lang: "en" },
 	question12: { source: question, format: "scorm12", lang: "en" },
 	question2004: { source: question, format: "scorm2004", lang: "en" },
+	long: { source: long, format: "scorm2004", lang: "en" },
 	waiting: { source: waiting, format: "scorm2004", lang: "en" },
 } as const;
 type Course = keyof typeof courses;
@@ -229,6 +235,37 @@ test("the message fits a 320-pixel window at 200% text", async ({ page }) => {
 		await page.unroute("https://lms.example/**");
 	}
 });
+
+for (const width of [320, 1280])
+	test(`a learner far down a long page sees that a rule's save was refused, and nothing they use moves (${width} px)`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 720 });
+		const course = await launch(page, "long");
+		await expect.poll(() => lms(page)).toContain("Commit");
+		const task = course.getByRole("checkbox", { name: "Turn it off" });
+		await expect(task).toBeEnabled();
+		await task.evaluate((box) => box.scrollIntoView({ block: "center", behavior: "instant" }));
+		await task.focus();
+		const before = await task.boundingBox();
+		await refuse(page, "Commit");
+		await page.keyboard.press("Space");
+		await expect(notice(course)).toHaveText(refused.en);
+		await expect(notice(course)).toBeInViewport({ ratio: 1 });
+		const { inMain, covered } = await notice(course).evaluate((element) => {
+			const { left, top, width, height } = element.getBoundingClientRect();
+			const shown = document.elementFromPoint(left + width / 2, top + height / 2);
+			return { inMain: element.parentElement?.id === "main-content", covered: shown !== element };
+		});
+		expect({ inMain, covered }).toEqual({ inMain: true, covered: false });
+		await expect(task).toBeFocused();
+		await expect(task).toBeChecked();
+		await page.waitForTimeout(300);
+		const after = await task.boundingBox();
+		expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0))).toBeLessThanOrEqual(1);
+		if (process.env.NOTICE_SHOTS)
+			await page.screenshot({ path: `${process.env.NOTICE_SHOTS}/long-${width}.png` });
+	});
 
 for (const refusal of ["Initialize", "Commit"] as const)
 	test(`Next on a page that waits for an earlier self-check ${refusal === "Initialize" ? "goes on" : "gives a reason"} after a refused ${refusal}`, async ({

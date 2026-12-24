@@ -179,8 +179,13 @@ export function installLoadNotice(doc: Document, view: Window & typeof globalThi
 	parsed();
 }
 
-export function keepPlace(doc: Document, view: Window & typeof globalThis, change: () => void) {
-	if (view.CSS?.supports?.("overflow-anchor", "auto")) {
+export function keepPlace(
+	doc: Document,
+	view: Window & typeof globalThis,
+	change: () => void,
+	held?: Element,
+): void {
+	if (!held && view.CSS?.supports?.("overflow-anchor", "auto")) {
 		change();
 		return;
 	}
@@ -192,13 +197,10 @@ export function keepPlace(doc: Document, view: Window & typeof globalThis, chang
 	const place =
 		focused && inView(focused)
 			? focused
-			: [...doc.querySelectorAll("[data-block-id]")].find(
+			: (held ??
+				[...doc.querySelectorAll("[data-block-id]")].find(
 					(block) => !block.querySelector("[data-block-id]") && inView(block),
-				);
-	const before = place?.getBoundingClientRect().top ?? 0;
-	change();
-	const moved = (place?.getBoundingClientRect().top ?? 0) - before;
-	if (!moved) return;
+				));
 	let scroller = place?.parentElement;
 	while (
 		scroller &&
@@ -206,8 +208,13 @@ export function keepPlace(doc: Document, view: Window & typeof globalThis, chang
 		!/auto|scroll/.test(view.getComputedStyle(scroller).overflowY)
 	)
 		scroller = scroller.parentElement;
-	(scroller === doc.body ? doc.scrollingElement : scroller)?.scrollBy({
-		top: moved,
-		behavior: "instant",
-	});
+	const scrolls = (scroller === doc.body ? doc.scrollingElement : scroller) as HTMLElement | null;
+	if (held && scrolls) {
+		scrolls.style.setProperty("overflow-anchor", "none");
+		view.setTimeout(() => scrolls.style.removeProperty("overflow-anchor"), 100);
+	}
+	const before = place?.getBoundingClientRect().top ?? 0;
+	change();
+	const moved = (place?.getBoundingClientRect().top ?? 0) - before;
+	if (moved) scrolls?.scrollBy({ top: moved, behavior: "instant" });
 }
