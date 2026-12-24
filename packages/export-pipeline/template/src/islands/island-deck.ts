@@ -558,6 +558,7 @@ export function initDeck(): (() => void) | undefined {
 		url.hash = pages[current].id;
 		return url;
 	};
+	let arrived = false;
 	const activate = (
 		index: number,
 		reason: MoveReason,
@@ -566,7 +567,12 @@ export function initDeck(): (() => void) | undefined {
 	): boolean => {
 		const owned = selfCheckEpochTicket();
 		if (!owned()) return false;
-		if (!inspection && index > current && (isSelfCheckForwardBlocked() || showRequiredValidation()))
+		if (
+			arrived &&
+			!inspection &&
+			index > current &&
+			(isSelfCheckForwardBlocked() || showRequiredValidation())
+		)
 			return false;
 		if (index < 0 || index >= pages.length || index > reachLimit(index)) {
 			showAccessNotice(accessNotice(index));
@@ -1293,6 +1299,7 @@ export function initDeck(): (() => void) | undefined {
 	if (denied) requested = reachLimit(requested);
 	const localDestination = localIds.has(pages[requested].id);
 	move(requested, MoveReason.Restore, true, 0, notice);
+	arrived = true;
 	if (localDestination && notice) showAccessNotice(notice);
 	if (localDestination && resuming) {
 		const slide = slides.find((element) => element.dataset.deckSlide === pages[current].id);

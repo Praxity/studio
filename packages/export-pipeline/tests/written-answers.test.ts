@@ -19,7 +19,7 @@ import { installDistractorReveal } from "../src/patterns/write-distractors/revea
 import { LocalStorageRuntime } from "../src/scorm/local-storage-runtime";
 import type { CourseHostConfig } from "../template/src/hosts/course-host";
 import { createPrivateBlockStateRuntime } from "../template/src/hosts/private-block-state";
-import { sendRuntimeAnswers } from "../template/src/hosts/runtime-answers";
+import { sendRuntimeEvents } from "../template/src/hosts/runtime-answers";
 import { installSelfCheckControls } from "../template/src/self-check-controls";
 import { selfCheckDocument } from "../template/src/self-check-document";
 import { disposeSelfCheckDocument, selfCheckRuntime } from "../template/src/self-check-runtime";
@@ -135,7 +135,7 @@ async function openPage(
 				? { createWriteDistractorsSession }
 				: { loadWriteDistractorsAsset: async () => rules, installDistractorReveal },
 	);
-	sendRuntimeAnswers(win, {
+	sendRuntimeEvents(win, {
 		version: "version-1",
 		learner: "robin",
 		isCurrent,

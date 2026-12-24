@@ -398,8 +398,21 @@
 }
 .deck-gate-notice {
 	flex: 0 0 auto;
-	padding: var(--space-2);
+	align-self: flex-start;
+	max-width: 100%;
+	min-height: 44px;
+	padding: var(--space-2) calc(var(--space-4) - 1px);
+	border: 1px solid transparent;
+	border-radius: var(--radius-control);
+	color: var(--accent);
+	background: transparent;
+	font: inherit;
 	font-size: var(--type-small);
+	text-align: start;
+	text-decoration: underline;
+	text-underline-offset: 0.15em;
+	overflow-wrap: anywhere;
+	cursor: pointer;
 }
 .deck-module-links {
 	display: flex;
