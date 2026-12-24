@@ -6,6 +6,7 @@ import { isRecord, parseJsonRecord } from "./host-json";
 const FIRST_RETRY_DELAY = 30_000;
 const LONGEST_RETRY_DELAY = 600_000;
 const EXPIRY_TOLERANCE = 60_000;
+const WRITTEN = "written-answer-exists";
 
 interface Waiting {
 	answer: Record<string, unknown>;
@@ -26,6 +27,9 @@ export function sendRuntimeAnswers(win: Window & typeof globalThis, page: Runtim
 	let timer: number | undefined;
 	let delay = FIRST_RETRY_DELAY;
 
+	const show = (reason: "expired" | "ended", { kind }: Record<string, unknown>) => {
+		if (kind !== WRITTEN) notice.show(reason);
+	};
 	const send = async (id: string, { answer, answeredAt }: Waiting, justGiven = false) => {
 		if (sending.has(id)) return;
 		sending.add(id);
@@ -53,9 +57,9 @@ export function sendRuntimeAnswers(win: Window & typeof globalThis, page: Runtim
 		}
 		if (signedOut) {
 			const expired = status === 401 && Date.now() >= page.signedInUntil - EXPIRY_TOLERANCE;
-			if (expired) notice.show("expired");
+			if (expired) show("expired", answer);
 			else if (justGiven) {
-				notice.show("ended");
+				show("ended", answer);
 				store.remove(id);
 			}
 		}
@@ -75,7 +79,7 @@ export function sendRuntimeAnswers(win: Window & typeof globalThis, page: Runtim
 		if (win.document.visibilityState === "visible") resend();
 	});
 	const record = (answer: Record<string, unknown>) => {
-		if (!page.isCurrent()) return notice.show("ended");
+		if (!page.isCurrent()) return show("ended", answer);
 		const id = runtimeUuid();
 		const waiting = {
 			answer: { attemptId: id, kind: "choice-attempt", contentVersion: page.version, ...answer },
@@ -100,6 +104,13 @@ export function sendRuntimeAnswers(win: Window & typeof globalThis, page: Runtim
 		const { blockId, selectedOptionIds } = (event as CustomEvent).detail;
 		record({ questionId: blockId, selectedOptionIds, response: "selected", try: 1 });
 	});
+	const recordWritten = (event: Event) => {
+		const { blockId, blockType } = (event as CustomEvent).detail;
+		if (event.type === "praxity:block-interaction" && blockType !== "selfCheck") return;
+		if (selfCheckEpochTicket(win.document, event)()) record({ kind: WRITTEN, questionId: blockId });
+	};
+	win.document.addEventListener("praxity:block-interaction", recordWritten);
+	win.document.addEventListener("praxity:distractor-answer-checked", recordWritten);
 	resend();
 }
 

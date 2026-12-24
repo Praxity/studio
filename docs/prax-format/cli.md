@@ -195,7 +195,8 @@ itself. Its ZIP holds two things:
 - `site/` is the HTML export, with pages that load the `runtime` host script. It
   names no server, customer or secret. When a learner checks a choice question
   or a highlight, the page sends the answer to `/api/course-events` on the address it
-  came from, as described below. Private choices and written answers are never sent.
+  came from, as described below. Private choices and the text of
+  written answers are never sent. For a written answer, the page sends only that one was written.
   Like every HTML export, its pages contain the answers they check.
 - `course.json` holds the answer key. Keep it private: the host reads it when the
   course is installed and must never serve it.
@@ -231,19 +232,27 @@ progress and answers in the browser under that name, so two people who share a
 computer each find their own. Serve these pages with `Cache-Control: no-store`.
 A page without the tag saves on the device like an HTML export and sends nothing.
 
-Each checked choice question or highlight is one `POST /api/course-events` with the learner's name
+Each checked choice question or highlight, and each written answer the learner compares, is one `POST /api/course-events` with the learner's name
 in a `Praxity-Learner` header and a JSON body:
 
 | Field | Value |
 |---|---|
 | `attemptId` | A UUID that stays the same when the page sends the answer again. |
-| `kind` | `choice-attempt`. |
+| `kind` | `choice-attempt`, or `written-answer-exists` for a self-check or write the wrong options. |
 | `contentVersion` | The `version` in `course.json`. |
 | `questionId` | The question's `id`. |
 | `selectedOptionIds` | The `id` values of the selected options or marked passages. Empty for "I don't know". |
 | `response` | `selected` or `dont-know`. |
 | `try` | 1 for the learner's first answer to the question, 2 for the next. It returns to 1 after the learner restarts the question. Always 1 for a highlight, which shows its answers on the first Check. |
 | `age` | Milliseconds since the learner checked the answer. The page works it out again each time it sends. |
+
+A `written-answer-exists` event has only `attemptId`, `kind`, `contentVersion`, `questionId`
+and `age`. The page sends it when the learner chooses "Show feedback" in a self-check or
+"Check my answer" in write the wrong options, with an answer in the box. The answer's text, the
+learner's rating of it and the wrong options they write stay in the browser. The page
+sends the event again if the learner checks another answer or comes back and checks the
+same one. No reply opens a sign-in message for this event, because those messages are about
+answers sent to the host.
 
 The host identifies the learner from its own sign-in and works out right or wrong from
 `course.json`. It returns 401 when nobody is signed in, and 412 when the
@@ -258,8 +267,8 @@ the tab and when another answer gets through. What a reply does:
 | Status | What the page does |
 |---|---|
 | No reply, 429 or 5xx | Keeps the answer and sends it again. |
-| 401 once the sign-in time has run out | Keeps the answer and asks the learner to sign in again with the same email address. |
-| 401 before then, or 412 | Drops the answer just given, tells the learner it wasn't saved, and accepts nothing more until the page is opened again. Earlier waiting answers stay for the learner who gave them. |
+| 401 once the sign-in time has run out | Keeps the answer and asks the learner to sign in again with the same email address. For a written answer, it keeps the event and asks nothing. |
+| 401 before then, or 412 | Drops the answer just given, tells the learner it wasn't saved, and accepts nothing more until the page is opened again. For a written answer, it drops the event and the learner sees no message. Earlier waiting answers stay for the learner who gave them. |
 | Any other status | Removes the answer. |
 
 When a different learner opens the course in the same browser, pages left open by the

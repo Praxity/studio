@@ -161,7 +161,7 @@ it("sends the passages marked in a highlight, and starts again after Start over"
 	expect(waiting()).toBe(0);
 });
 
-it("sends nothing for a written answer or an answer the page refused", async () => {
+it("sends nothing for an answer that carries text or one the page refused", async () => {
 	const page = openPage();
 	await page.answer({ selectedOptionIds: undefined, responseText: "My private words" });
 	await page.answer({}, (event) => event.preventDefault());
