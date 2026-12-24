@@ -34,7 +34,7 @@ const entries = new Map<string, string>();
 const ids = new Map<string, string[]>();
 const pdfOutputs: Array<{ answers: boolean; bytes: Buffer; text: string }> = [];
 let root: string, base: string, server: Server;
-test.use({ contextOptions: { reducedMotion: "reduce" } });
+test.use({ contextOptions: { reducedMotion: "reduce" }, trace: "retain-on-failure" });
 const xapiConfig = {
 	endpoint: "https://lrs.example/xapi/statements",
 	auth: "Basic test",

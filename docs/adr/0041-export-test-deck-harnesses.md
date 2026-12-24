@@ -177,6 +177,7 @@ Export tests include platform observations, fixture admission rules and measured
 
 - `test.beforeAll`: Shared cold CLI/package/PDF build; individual cases retain 45s.
 - `started`: The cold CLI/package/PDF fixture has a 120-second setup deadline; individual cases retain 45 seconds. The original timeout evidence points to `docs/context/testing-strategy.md`.
+- `trace`: Kept for a failed first attempt. `pages en ACC` failed once in Chromium on 2026-12-23, never finding Check inside the opened accordion, and the shared setting records only the retry.
 - `typstExecutablePath`: Scratch export assets have no adjacent compiler. Use the app's pinned native tools.
 
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not independently verified.
