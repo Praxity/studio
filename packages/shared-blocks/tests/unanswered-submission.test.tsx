@@ -11,6 +11,11 @@ import { getStrings } from "../src/i18n/strings";
 import { initDomLogicRuntime } from "../src/logic/dom-logic-runtime";
 import type { AssessmentBlockData, PraxityBlock } from "../src/types";
 import { initAssessmentGroups } from "../src/viewer/assessment-group-runtime";
+import {
+	checkRequiredBlocks,
+	clearRequiredValidation,
+	showRequiredValidation,
+} from "../src/viewer/required-blocks";
 
 const requiredMessage = "Answer all required questions before submitting.";
 const missingMessage = (...names: string[]) =>
@@ -54,14 +59,26 @@ function Page({ blocks, locale = "en" }: { blocks: PraxityBlock[]; locale?: stri
 					{blocks
 						.filter((block) => block.type === "assessmentGroup")
 						.map((block) => (
-							<div data-assessment-group-header={block.id} key={block.id}>
-								<p data-assessment-group-progress />
+							<div
+								className="praxity-block"
+								data-block-id={block.id}
+								data-block-type="assessmentGroup"
+								key={block.id}
+							>
+								<div data-assessment-group-header={block.id}>
+									<p data-assessment-group-progress />
+								</div>
 							</div>
 						))}
 					{blocks
 						.filter((block) => block.type === "assessment")
 						.map((block) => (
-							<div className="praxity-block" data-block-id={block.id} key={block.id}>
+							<div
+								className="praxity-block"
+								data-block-id={block.id}
+								data-block-type="assessment"
+								key={block.id}
+							>
 								<PreviewAssessmentBlock
 									data={block.data as unknown as AssessmentBlockData}
 									blockId={block.id}
@@ -750,5 +767,117 @@ describe("a group with a question that a rule can hide", () => {
 		await submitGroup("Submit all");
 		expect(results()).toHaveTextContent("1 of 1 correct · Score: 100% - Passed");
 		expect(screen.queryByRole("alert")).toBeNull();
+	});
+});
+
+describe("Next on a page with a rule that requires a group", () => {
+	let rules: ReturnType<typeof initDomLogicRuntime> = null;
+	const close = () => {
+		clearRequiredValidation();
+		rules?.destroy();
+		rules = null;
+		cleanup();
+	};
+	afterEach(close);
+	const show = (blocks: PraxityBlock[], hidden: string[]) => {
+		render(<Page blocks={blocks} />);
+		const always = {
+			operator: "and",
+			rules: [{ source: "variable:never", comparison: "isNot", value: true }],
+		};
+		rules = initDomLogicRuntime({
+			courseId: "course",
+			pageId: "page",
+			blocks,
+			logic: {
+				rules: [
+					{
+						blockId: "require",
+						conditions: always,
+						actions: [{ type: "require", target: "check" }],
+					},
+					{ blockId: "hide", conditions: always, actions: [{ type: "hide", targets: hidden }] },
+				],
+			},
+		});
+	};
+	const open = (settings: string, members: string[], hidden: string[] = []) => {
+		installState();
+		const blocks = group(`name=check ${settings}`, ...members);
+		show(blocks, hidden);
+		return blocks;
+	};
+	const held = () => !checkRequiredBlocks().valid;
+	const twoTries = "scored attempts=2 dontKnow=false";
+	const oneTry = "scored dontKnow=false";
+
+	it("opens once a wrong answer has no tries left", async () => {
+		open("mode=all", [choice("First", twoTries), choice("Second", twoTries)]);
+		expect(showRequiredValidation()).toBe(true);
+		fireEvent.click(radio("First wrong"));
+		fireEvent.click(radio("Second right"));
+		expect(held()).toBe(true);
+		await submitGroup("Submit all");
+		expect(held()).toBe(true);
+		fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+		fireEvent.click(radio("First wrong"));
+		await submitGroup("Submit all");
+		expect(held()).toBe(false);
+		await waitFor(() => expect(document.querySelector(".praxity-required-message")).toBeNull());
+	});
+
+	it("stays open when the learner reopens the page", async () => {
+		const blocks = open("mode=all", ["::: fill-blank Sky {scored}\nThe sky is {blue}.\n:::\n"]);
+		expect(held()).toBe(true);
+		fireEvent.change(screen.getByRole("textbox"), { target: { value: "red" } });
+		await submitGroup("Submit all");
+		expect(held()).toBe(false);
+		close();
+		show(blocks, []);
+		expect(held()).toBe(true);
+		await waitFor(() => expect(held()).toBe(false));
+	});
+
+	it("waits for every question the group needs, but not for an optional one", async () => {
+		open("mode=all", [
+			choice("First", oneTry),
+			choice("Second", oneTry),
+			choice("Third", "scored required=false dontKnow=false"),
+		]);
+		fireEvent.click(radio("First wrong"));
+		await submitGroup("Submit all");
+		expect(held()).toBe(true);
+		fireEvent.click(radio("Second right"));
+		await submitGroup("Submit all");
+		expect(held()).toBe(false);
+	});
+
+	it("waits for the chosen question of a oneOf group", async () => {
+		open("mode=oneOf", [choice("First", oneTry), choice("Second", oneTry)]);
+		expect(held()).toBe(true);
+		fireEvent.click(radio("First right"));
+		await submitGroup("Submit selected");
+		expect(held()).toBe(false);
+	});
+
+	it("doesn't wait for a question that a rule hides", async () => {
+		open(
+			"mode=all",
+			[choice("First", oneTry), choice("Second", `name=second ${oneTry}`)],
+			["second"],
+		);
+		expect(held()).toBe(true);
+		fireEvent.click(radio("First right"));
+		await submitGroup("Submit all");
+		expect(held()).toBe(false);
+	});
+
+	it("doesn't wait for a group whose questions are all hidden by rules", async () => {
+		open(
+			"mode=all",
+			[choice("First", `name=first ${oneTry}`), choice("Second", `name=second ${oneTry}`)],
+			["first", "second"],
+		);
+		await waitFor(() => expect(held()).toBe(false));
 	});
 });
