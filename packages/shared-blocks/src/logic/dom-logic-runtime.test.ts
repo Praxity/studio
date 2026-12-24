@@ -404,6 +404,8 @@ describe("initDomLogicRuntime", () => {
 		it("still waits for an activity in a closed section that no rule hides", () => {
 			runtime = initDomLogicRuntime(hide("note"));
 			expect(checkRequiredBlocks().valid).toBe(false);
+			expect(showRequiredValidation()).toBe(true);
+			expect(document.activeElement).toBe(block("second").querySelector("button"));
 		});
 	});
 
