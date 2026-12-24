@@ -828,6 +828,7 @@ function initAssessmentGroupLifetime(
 				)
 					? saved
 					: [];
+			let droppedList = saved.length > 0 && group.skippedMemberIds.length === 0;
 			const progress = root.querySelector<HTMLElement>(
 				`[data-assessment-group-header="${CSS.escape(group.id)}"] [data-assessment-group-progress]`,
 			);
@@ -1284,7 +1285,14 @@ function initAssessmentGroupLifetime(
 
 				const learnerMovedFocus = watchLearnerFocus(root.ownerDocument, members);
 				const focusGroupResults =
-					group.showResultsSummary && !unanswered.some(({ id }) => whole.requiredIds.has(id));
+					group.showResultsSummary &&
+					counted(group.skippedMemberIds).every(
+						(member) => !whole.requiredIds.has(member.id) || !isMissing(member),
+					);
+				if (droppedList) {
+					writeAssessmentGroupState(group, null, false, current);
+					droppedList = false;
+				}
 				for (const member of members) {
 					if (!current()) return;
 					member.el.removeAttribute("aria-invalid");

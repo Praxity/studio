@@ -772,6 +772,7 @@ for (const format of ["scorm12", "scorm2004"] as const) {
 				group.answer("a", /Stop/);
 				group.press();
 				expect(group.reported()).toBe(0);
+				expect(group.question("a").contains(document.activeElement)).toBe(true);
 				save();
 				const reopened = open(group.server, { rating: "2" });
 				expect(reopened.question("b")).toBeVisible();
@@ -874,6 +875,69 @@ for (const format of ["scorm12", "scorm2004"] as const) {
 					group.press();
 					expectBothCounted(group);
 				});
+			});
+
+			describe.each([
+				["edits the one that counted", { a: { ...edited, attempts: 2 }, b: choice }],
+				["adds a required one", { a: { ...choice, attempts: 2 }, b: choice, c: choice }],
+			])("with tries left, after the author %s", (_, questions) => {
+				const launch: Launch = { questions, rating: "2" };
+				const oldList = () => {
+					const group = open({}, { questions: { a: { ...choice, attempts: 2 }, b: choice } });
+					group.answer("a", /Go/);
+					group.press();
+					expect(group.reported()).toBe(1);
+					save();
+					expect(JSON.stringify(group.server)).toContain("skippedMemberIds");
+					return group.server;
+				};
+				const answerAllButSecond = (group: ReturnType<typeof open>) => {
+					if (!("c" in questions)) group.answer("a", /Stop/);
+					else group.answer("c", /Stop/);
+					group.press();
+				};
+				const expectStillAsked = (server: Record<string, string>) => {
+					const group = open(server, launch);
+					group.press();
+					expect(group.alert()).toHaveTextContent(strings.assessmentGroupRequiredError);
+					expect(group.reported()).toBe(1);
+					expect(group.objective()).toEqual(["0", "failed"]);
+				};
+
+				it("still asks for the question left out before, after another reopen", () => {
+					const group = open(oldList(), launch);
+					answerAllButSecond(group);
+					expect(group.alert()).toHaveTextContent(strings.assessmentGroupRequiredError);
+					save();
+					expectStillAsked(group.server);
+				});
+
+				it("still asks for it when the first visit never reached the LMS", () => {
+					const server = oldList();
+					open(server, launch);
+					const group = open(server, launch);
+					answerAllButSecond(group);
+					save();
+					expectStillAsked(group.server);
+				});
+
+				it("still asks for it when the LMS refused the first visit's save", () => {
+					const refusing = open(oldList(), launch);
+					refusing.fail("false");
+					answerAllButSecond(refusing);
+					expect(runtime().commit()).toBe(false);
+					const group = open(refusing.server, launch);
+					answerAllButSecond(group);
+					save();
+					expectStillAsked(group.server);
+				});
+
+				if (format === "scorm2004")
+					it("writes nothing when the learner reopens the course to review it", () => {
+						const group = open({ ...oldList(), "cmi.mode": "review" }, launch);
+						expect(group.question("b")).toBeVisible();
+						expect(group.calls.filter((call) => call.startsWith("set:"))).toEqual([]);
+					});
 			});
 
 			if (format === "scorm2004")

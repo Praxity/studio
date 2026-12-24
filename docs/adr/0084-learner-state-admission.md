@@ -168,15 +168,17 @@ An observation, a proposed write and a confirmed write carry different authority
   7. Leaving the slide or page changes nothing, and reopening uses the saved list, not the page
      or the rules.
   8. On opening, the list is dropped unless every required question that counted still has an
-     attempt on its current version.
+     attempt on its current version. A dropped list is also removed from the saved progress.
 
   The rules runtime's `isHidden` answers for sentences 1 and 2. It also says "not hidden" while an
   answer waits for the next run of the rules, because pages whose rules depend on a self-check
   can't run them on demand. The list is `skippedMemberIds` in the group's saved state, and the
   choice evidence leaves the same IDs out of the group's signature. Nothing else saved tells a
-  question left out at Submit from one the author added later. The Submit button stays after a
-  result that leaves questions out, because a grouped question has no button of its own and may
-  still appear.
+  question left out at Submit from one the author added later. A dropped list is removed at the
+  next Submit, before any question gets a new attempt, because a grouped question can only be
+  submitted with its group. So a later opening can't accept the old list, and opening a course,
+  also to review it, writes nothing for this. The Submit button stays after a result that leaves
+  questions out, because a grouped question has no button of its own and may still appear.
 
 ### `packages/export-pipeline/src/runtime-plan.ts`
 

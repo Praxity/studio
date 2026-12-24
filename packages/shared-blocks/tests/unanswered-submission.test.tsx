@@ -732,7 +732,7 @@ describe("a group with a question that a rule can hide", () => {
 		await submitGroup("Submit all");
 		expect(member(ids[0])).toHaveAttribute("data-result", "correct");
 		expect(screen.getByRole("alert")).toHaveTextContent(missingMessage("Question 2: Second"));
-		expect(member(ids[1]).contains(document.activeElement)).toBe(true);
+		expect(member(ids[0]).contains(document.activeElement)).toBe(true);
 		expect(reported).toEqual([]);
 		fireEvent.click(radio("Second wrong"));
 		await submitGroup("Submit all");
