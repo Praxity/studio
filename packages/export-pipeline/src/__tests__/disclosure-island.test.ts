@@ -421,14 +421,12 @@ it("turning the cards back for narration leaves the learner's tab open", async (
 	stubTabLayout();
 	try {
 		await import("../../template/src/islands/island-tabs");
-		document
-			.querySelector("[data-card-root]")
-			?.dispatchEvent(
-				new CustomEvent("praxity:narration-reveal", {
-					bubbles: true,
-					detail: { resetCards: true },
-				}),
-			);
+		document.querySelector("[data-card-root]")?.dispatchEvent(
+			new CustomEvent("praxity:narration-reveal", {
+				bubbles: true,
+				detail: { resetCards: true },
+			}),
+		);
 		expect(
 			[...document.querySelectorAll("[role=tab]")].map((tab) => tab.getAttribute("aria-selected")),
 		).toEqual(["true", "false"]);

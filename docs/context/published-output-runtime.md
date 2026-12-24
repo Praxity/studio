@@ -758,7 +758,7 @@ move focus only when hiding a focused Check. Typing still saves through the capt
 provider while canonical code waits. Provider replacement invalidates attachment
 before rebinding and carries the explicit draft into the successor session.
 
-The self-check initial raw ceiling is 67.75 KiB (69,376 bytes) until a startup split
+The self-check initial raw ceiling is 70 KiB (71,680 bytes) until a startup split
 tightens it. [ADR 0043](../adr/0043-export-test-bundle-budgets.md) records the
 measurements. Its manifest closure charges the
 core, ESM bridge and mandatory canonical
