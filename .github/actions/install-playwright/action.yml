@@ -48,6 +48,13 @@ runs:
         PLAYWRIGHT_PACKAGE: ${{ inputs.package }}
         PLAYWRIGHT_BROWSER: ${{ inputs.browser }}
       run: pnpm --filter "$PLAYWRIGHT_PACKAGE" exec playwright install --with-deps "$PLAYWRIGHT_BROWSER"
+    - name: Install hyphenation dictionaries for WebKit
+      if: inputs.browser == 'webkit'
+      shell: bash
+      run: |
+        set -euo pipefail
+        sudo apt-get install -y -q --no-install-recommends hyphen-en-us hyphen-fr
+        for language in en_US fr_FR; do test -s "/usr/share/hyphen/hyph_$language.dic"; done
     - name: Collect current dependency archives
       shell: bash
       run: |

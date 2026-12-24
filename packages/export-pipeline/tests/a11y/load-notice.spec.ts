@@ -8,6 +8,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { readLesson, readSelfCheckContent } from "@praxity/grammar";
 import AdmZip from "adm-zip";
 import { compileCourse, deployCourse, selfCheckContentInput } from "../../src/build";
+import { runFixtureBuilds } from "./fixture-builds";
 
 const copy = {
 	en: "Part of this page didn't load. Your answers here may not be saved, and you may not be able to continue. Copy any text you want to keep, then reload the page.",
@@ -84,7 +85,7 @@ const paths = {} as Record<Course, string>;
 
 test.beforeAll(async () => {
 	directory = await mkdtemp(join(tmpdir(), "load-notice-"));
-	for (const [name, { source, format }] of Object.entries(courses)) {
+	const builds = Object.entries(courses).map(([name, { source, format }]) => async () => {
 		const read = readLesson(source);
 		expect(read.errors).toEqual([]);
 		const artifact = await compileCourse({
@@ -112,7 +113,8 @@ test.beforeAll(async () => {
 		} finally {
 			await artifact.dispose();
 		}
-	}
+	});
+	await runFixtureBuilds(builds);
 	server = createServer(async (request, response) => {
 		const { pathname } = new URL(request.url ?? "/", "http://localhost");
 		if (pathname.startsWith("/api/")) {

@@ -138,10 +138,9 @@ for (const [type, control] of [
 			await staticPage.goto(`${env.url}/${meta.slug}.html`);
 			const staticBlock = staticPage.locator(selector).first();
 			await expect(staticBlock.locator(control).first()).toBeVisible();
-			const stem = staticBlock.locator(".praxity-assessment-stem");
+			const stem = staticBlock.locator("p.praxity-assessment-stem");
 			await expect(stem).toBeVisible();
 			await expect(stem).not.toBeEmpty();
-			await expect(stem).toHaveJSProperty("tagName", "P");
 			const stemId = await stem.getAttribute("id");
 			if (!stemId) throw new Error("Assessment stem needs an ID for its fieldset");
 			await expect(staticBlock.getByRole("group")).toHaveAttribute("aria-labelledby", stemId);

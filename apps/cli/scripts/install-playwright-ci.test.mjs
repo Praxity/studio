@@ -108,6 +108,15 @@ test("dependency keys isolate OS, architecture, browser and version; only image 
 	});
 });
 
+test("only WebKit gets the English and French hyphenation dictionaries, after apt indexes refresh", () => {
+	const step = steps.find((step) => step.name === "Install hyphenation dictionaries for WebKit");
+	assert.equal(step.if, "inputs.browser == 'webkit'");
+	assert.match(step.run, /apt-get install .*\bhyphen-en-us hyphen-fr$/m);
+	assert.equal(step["continue-on-error"], undefined);
+	assert.ok(steps.indexOf(install) < steps.indexOf(step));
+	assert.ok(steps.indexOf(step) < steps.indexOf(collect));
+});
+
 test("runner image identity comes from the runner environment and refuses missing fields", (t) => {
 	const root = retentionFixture(t, { output: "" });
 	const env = {
