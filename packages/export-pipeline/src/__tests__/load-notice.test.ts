@@ -13,6 +13,10 @@ const text = {
 	en: "Part of this page didn't load. Your answers here may not be saved, and you may not be able to continue. Copy any text you want to keep, then reload the page.",
 	fr: "Une partie de cette page ne s’est pas chargée. Vos réponses pourraient ne pas être enregistrées, et vous ne pourrez peut-être pas continuer. Copiez le texte que vous voulez garder, puis rechargez la page.",
 };
+const refused = {
+	en: "Your progress could not be saved. To continue, close this course and open it again.",
+	fr: "Votre progression n’a pas pu être enregistrée. Pour continuer, fermez ce cours et ouvrez-le de nouveau.",
+};
 const ANSWERS = ["assessment", "rating", "checklist", "signature"];
 const island = (name: string, inner = "") =>
 	`<div id="block-${name}" data-block-id="${name}" data-island="${name}">${inner}</div>`;
@@ -38,7 +42,7 @@ async function open(
 	} = {},
 ) {
 	const dom = new JSDOM(
-		`<html lang="${lang}" data-praxity-islands="${islands}"${dependsOn && ` data-self-check-dependencies="${dependsOn}"`}><head>${head}<script src="host-standalone-A.js"></script></head><body><div id="praxity-live-region"></div><main>${body}</main><script src="island-loader-A.js"></script></body></html>`,
+		`<html lang="${lang}" data-praxity-islands="${islands}"${dependsOn && ` data-self-check-dependencies="${dependsOn}"`}><head>${head}<script src="host-standalone-A.js"></script></head><body><div id="praxity-live-region"></div><main id="main-content">${body}</main><script src="island-loader-A.js"></script></body></html>`,
 		{ url: "https://course.example/page.html" },
 	);
 	doms.push(dom);
@@ -90,6 +94,11 @@ async function open(
 		announced,
 		loader: () => import("../../template/src/island-bootstrap"),
 		hostReady: () => win.dispatchEvent(new win.CustomEvent("praxity:runtime-ready")),
+		refuses: () => win.dispatchEvent(new win.Event("praxity:scorm-session-ended")),
+		saveNotices: () =>
+			[...doc.querySelectorAll<HTMLElement>("[data-save-notice]")].map(
+				(notice) => notice.textContent,
+			),
 		hostFails: (sessionOpen: boolean) =>
 			win.dispatchEvent(new win.CustomEvent("praxity:host-failed", { detail: { sessionOpen } })),
 		scriptFails: (name: string) => {
@@ -596,3 +605,94 @@ it.each([
 		expect(f.announced).toEqual(announced);
 	},
 );
+
+it.each(["en", "fr"] as const)(
+	"says once, at the top of the page, that the LMS refused to save (%s)",
+	async (lang) => {
+		const f = await open([], { lang, body: "<h1>Practice</h1>" });
+		f.hostReady();
+		await f.tick(1_000);
+		expect(f.saveNotices()).toEqual([]);
+		f.refuses();
+		f.refuses();
+		await f.tick(1_000);
+		expect(f.saveNotices()).toEqual([refused[lang]]);
+		expect(f.doc.querySelector("main")?.firstElementChild?.textContent).toBe(refused[lang]);
+		expect(f.doc.querySelector<HTMLElement>("[data-save-notice]")?.lang).toBe(lang);
+		expect(f.announced).toEqual([refused[lang]]);
+		expect(f.doc.activeElement).toBe(f.doc.body);
+	},
+);
+
+it.each(["assessment", "assessmentGroup"])(
+	"leaves a refused save to the %s the learner can see",
+	async (name) => {
+		const f = await open([name], {
+			body: `<section>${island(name)}</section><section hidden><p>Text</p></section>`,
+		});
+		const [question, text] = f.doc.querySelectorAll("section");
+		f.hostReady();
+		await f.loader();
+		await f.script(name, "arrive");
+		f.refuses();
+		await f.tick(1_000);
+		expect(f.saveNotices()).toEqual([]);
+		question.hidden = true;
+		text.hidden = false;
+		await f.tick(1_000);
+		expect(f.saveNotices()).toEqual([refused.en]);
+		question.hidden = false;
+		await f.tick(1_000);
+		expect(f.saveNotices()).toEqual([]);
+		question.hidden = true;
+		await f.tick(1_000);
+		expect(f.saveNotices()).toEqual([refused.en]);
+		expect(f.announced).toEqual([refused.en]);
+	},
+);
+
+it("speaks for a question whose script failed", async () => {
+	const f = await open(["assessment"]);
+	f.hostReady();
+	await f.loader();
+	await f.script("assessment", "fail");
+	f.refuses();
+	await f.tick(1_000);
+	expect(f.saveNotices()).toEqual([refused.en]);
+});
+
+it("speaks for a question that waits for a host the LMS refused to start", async () => {
+	const f = await open(["assessment"]);
+	Object.assign(f.win, { __praxitySelfCheckDocument: {} });
+	f.hostFails(false);
+	f.refuses();
+	await f.tick(1_000);
+	expect(f.saveNotices()).toEqual([refused.en]);
+});
+
+it("stands above the rating whose report the LMS refused", async () => {
+	const f = await open(["rating"], {
+		body: `<p>Text</p>${island("rating", '<input type="range">')}`,
+	});
+	f.hostReady();
+	await f.loader();
+	await f.script("rating", "arrive");
+	f.doc.querySelector("input")?.focus();
+	f.refuses();
+	await f.tick(1_000);
+	expect(f.doc.getElementById("block-rating")?.previousElementSibling?.textContent).toBe(
+		refused.en,
+	);
+	expect(f.doc.activeElement).toBe(f.doc.querySelector("input"));
+});
+
+it("stands above the slides in a deck", async () => {
+	const f = await open([], {
+		body: '<div class="praxity-deck"><div class="deck-workspace"><p>Slide</p></div></div>',
+	});
+	f.refuses();
+	await f.tick(1_000);
+	expect(f.doc.querySelector(".deck-workspace")?.previousElementSibling?.textContent).toBe(
+		refused.en,
+	);
+});

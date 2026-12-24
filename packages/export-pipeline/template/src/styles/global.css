@@ -649,6 +649,16 @@ summary:focus-visible,
 	margin-block-end: var(--space-3);
 }
 
+.praxity-resume-summary.praxity-text-error {
+	color: var(--praxity-color-error-text, var(--praxity-color-error));
+}
+
+.praxity-deck > .praxity-resume-summary {
+	flex: 0 0 auto;
+	margin: 0;
+	padding: var(--space-2) var(--space-4);
+}
+
 :is(h1, h2)[tabindex]:has(> .praxity-resume-prefix:first-child):focus,
 p.praxity-resume-summary[tabindex]:focus {
 	outline: var(--focus-width) solid var(--accent) !important;

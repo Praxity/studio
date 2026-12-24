@@ -4,6 +4,7 @@ import {
 	learnerRuntime,
 	learnerTracker,
 	readLearnerBlockPolicy,
+	readLearnerBlockSaveResult,
 } from "@praxity/shared-blocks/learner-block-state";
 import {
 	createSelfCheckResizeObserver,
@@ -390,6 +391,11 @@ export function initDeck(): (() => void) | undefined {
 		heading.scrollIntoView({ block: "center", behavior: "instant" });
 	});
 
+	const showNotSaved = () => {
+		const result = readLearnerBlockSaveResult(pages[current].id);
+		if (result?.status !== "not-saved" || result.code !== "commit-refused")
+			setStatus(t.saved, "error");
+	};
 	const save = (current: () => boolean) => {
 		if (!current()) return;
 		const runtime = learnerRuntime(current) as SCORMRuntime | undefined;
@@ -406,9 +412,9 @@ export function initDeck(): (() => void) | undefined {
 			)
 				throw new Error("EDECKSAVE");
 			const committed = runtime.commit();
-			if (current() && !committed) setStatus(t.saved, "error");
+			if (current() && !committed) showNotSaved();
 		} catch {
-			setStatus(t.saved, "error");
+			showNotSaved();
 		}
 	};
 	let releaseNavigationFocus = () => {};

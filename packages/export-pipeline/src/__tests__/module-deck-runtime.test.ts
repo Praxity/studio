@@ -2672,6 +2672,22 @@ it("does not replace unreadable suspend data with deck state or commit it", () =
 	expect(document.getElementById("deck-status")?.dataset.kind).toBe("error");
 });
 
+it("leaves a save the LMS refused to the page's own message", () => {
+	const { runtime } = setup();
+	cleanup = initDeck();
+	runtime.commit.mockReturnValue(false);
+	window.__praxityBlockState = {
+		get: () => undefined,
+		set: () => {},
+		getSaveResult: () => ({ status: "not-saved", code: "commit-refused" }),
+	};
+	document.dispatchEvent(
+		new CustomEvent("praxity:assessment-response", { detail: { blockId: "check", correct: true } }),
+	);
+	expect(runtime.commit).toHaveBeenCalled();
+	expect(document.getElementById("deck-status")?.textContent).toBe("");
+});
+
 it("reports a refused deck suspend write without committing it", () => {
 	const { runtime } = setup();
 	cleanup = initDeck();
