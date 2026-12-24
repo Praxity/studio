@@ -18,7 +18,6 @@ const digest = (text: string) => createHash("sha256").update(text).digest("hex")
 export interface CanvasFeedback {
 	html: string;
 	place: { option: string } | { block: string; result: "correct" | "incorrect" | "any" };
-	alsoIncorrect?: true;
 }
 
 export function canvasTextBindings(current: ResolvedCourseIdentity) {
@@ -29,9 +28,7 @@ export function canvasTextBindings(current: ResolvedCourseIdentity) {
 		const feedback = new Map<TreeNode, { role: string; presentation: CanvasFeedback }>();
 		for (const block of flattenLogicBlocks(lesson.blocks)) {
 			if (block.type !== "assessment") continue;
-			const data = block.data as unknown as AssessmentBlockData & {
-				_feedbackOptionIds?: { incorrect?: string };
-			};
+			const data = block.data as unknown as AssessmentBlockData;
 			const choice =
 				data.response.type === "choice" ? (data.response as ChoiceResponse) : undefined;
 			const resultOwner = (result: "correct" | "incorrect") => {
@@ -50,6 +47,7 @@ export function canvasTextBindings(current: ResolvedCourseIdentity) {
 							block: block.id,
 							result:
 								resultOwner("correct") === resultOwner("incorrect") ||
+								data._genericFeedback === result ||
 								(choice && !choice.options.some((option) => option.isCorrect))
 									? "any"
 									: result,
@@ -57,6 +55,23 @@ export function canvasTextBindings(current: ResolvedCourseIdentity) {
 					},
 				});
 			}
+			const genericOwner =
+				data._genericFeedback === "fallback"
+					? lesson.nodes
+							.get(block.id)
+							?.node.children.find((node) => node.kind === "part" && node.name === "feedback")
+					: undefined;
+			if (genericOwner)
+				feedback.set(genericOwner, {
+					role: "option-feedback",
+					presentation: {
+						html: sanitizeHtml(blocksToText(data.feedback.fallback)),
+						place: {
+							block: block.id,
+							result: choice?.options.some((option) => option.isCorrect) ? "incorrect" : "any",
+						},
+					},
+				});
 			for (const option of choice?.options ?? []) {
 				const owner = lesson.nodes
 					.get(option.id)
@@ -67,9 +82,6 @@ export function canvasTextBindings(current: ResolvedCourseIdentity) {
 					presentation: {
 						html: sanitizeHtml(optionFeedbackHtml(data, option)),
 						place: { option: option.id },
-						...(data._feedbackOptionIds?.incorrect === option.id
-							? { alsoIncorrect: true as const }
-							: {}),
 					},
 				});
 			}

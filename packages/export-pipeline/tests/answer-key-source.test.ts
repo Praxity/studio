@@ -105,13 +105,19 @@ it.each([
 		name: "incorrect feedback promoted from one wrong option",
 		source:
 			"::: choice Which city is the capital? {dontKnow=false}\n(x) Paris\n( ) Lyon\nfeedback: Read the explanation.\n( ) Marseille\n:::\n",
-		key: "Answer key Paris: Best answer Lyon: Not the best answer Read the explanation. Marseille: Not the best answer Not the best answer: Read the explanation.",
+		key: "Answer key Paris: Best answer Lyon: Not the best answer Read the explanation. Marseille: Not the best answer",
 	},
 	{
 		name: "result feedback promoted from the options",
 		source:
 			"::: choice Pick one\n(x) Yes\nfeedback: Yes because.\n( ) No\nfeedback: No because.\n( ) Maybe\n:::\n",
-		key: "Answer key Yes: Best answer Yes because. No: Not the best answer No because. Maybe: Not the best answer Not the best answer: No because.",
+		key: "Answer key Yes: Best answer Yes because. No: Not the best answer No because. Maybe: Not the best answer",
+	},
+	{
+		name: "whole-question feedback for the wrong option without its own",
+		source:
+			"::: choice Pick one\nfeedback: See the guide.\n(x) Yes\nfeedback: Yes because.\n( ) No\nfeedback: No because.\n( ) Maybe\n:::\n",
+		key: "Answer key Yes: Best answer Yes because. No: Not the best answer No because. Maybe: Not the best answer Not the best answer: See the guide.",
 	},
 	{
 		name: "multiple-answer correct feedback that one correct option repeats",

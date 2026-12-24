@@ -8,7 +8,18 @@ Ask learners to choose one or more answers. See the [example](../examples/patter
 
 The subject is the question. Write at least two nonempty options. `( )` and `(x)` allow one selection and at most one correct option. `[ ]` and `[x]` allow several selections. Keep the marker kind consistent. A choice with no correct option is an ungraded poll or reflection. It completes on submission, contributes no score, and does not require a correct result, even with scored or required. Its LMS result is neutral. Page completion rules still apply.
 
-Put question parts before the first option. Put an option's `feedback:` directly after that option or its indented continuation, with no blank line. Each option owns at most one feedback part. Result-specific question feedback overrides option feedback; generic question feedback supplies a missing result. Timing words such as `immediate` and `never` are not feedback text.
+Put question parts before the first option. Put an option's `feedback:` directly after that option or its indented continuation, with no blank line. Each option owns at most one feedback part. Timing words such as `immediate` and `never` are not feedback text.
+
+An option's feedback shows only under that option, and only when the learner chose it. Feedback for the whole question shows below the options. This table gives what the learner reads besides the result. For a right answer, read `correct:` where the table says `incorrect:`.
+
+| The learner chose | No whole-question feedback | `feedback:` only | `incorrect:`, with or without `feedback:` | Empty `incorrect:`, with or without `feedback:` |
+|---|---|---|---|---|
+| An answer with its own feedback | Its own | Its own | Its own and `incorrect:` | Its own |
+| An answer without its own feedback, or "I don't know" | Nothing | `feedback:` | `incorrect:` | Nothing |
+| Several answers, partly right, where a chosen wrong answer has its own feedback | Each chosen answer's own | Each chosen answer's own | Each chosen answer's own and `incorrect:` | Each chosen answer's own |
+| Several answers, partly right, where only chosen right answers have their own feedback | Each chosen answer's own | Each chosen answer's own and `feedback:` | Each chosen answer's own and `incorrect:` | Each chosen answer's own |
+
+An empty `feedback:` counts as not written. Whole-question text that repeats a chosen answer's own feedback shows once. In a question with no right answer, write whole-question text as `feedback:`; it shows for answers without their own feedback.
 
 After a learner checks an answer, Studio shows Correct or Incorrect whenever the question has a right answer, even if it is unscored and you wrote no feedback. Write `feedback: never` before the first option to hide the result; the question then says Completed. It has no effect if you also write `correct:`, `incorrect:` or option feedback, and `feedbackMode=reveal` still shows the result.
 

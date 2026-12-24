@@ -304,7 +304,10 @@ Part fields carry optional `feedback` presentation with sanitized learner
 HTML and an option or question placement, on exactly one binding per source owner.
 The learner and bindings use `optionFeedbackHtml` to choose promoted grammar HTML
 or inline option feedback before sanitizing. Promoted feedback keeps its paragraph
-wrapper. Promoted option feedback is presented under its option; shared question feedback
+wrapper. Promoted option feedback is presented only under its option. `questionFeedback`
+returns the whole-question feedback for a result, and `questionFeedbackHtml` returns what a
+set of chosen options shows; use them instead of reading `feedback.correct` or
+`feedback.incorrect`, which can hold a promoted copy. Shared question feedback
 uses the `any` result.
 Figure captions retain a separate body ID and `text` binding per authored
 run. Their renderer projections carry those IDs beside the image, never the

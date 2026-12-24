@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { appendFileSync } from "node:fs";
 import { MantineProvider } from "@mantine/core";
+import { readLesson } from "@praxity/grammar";
 import {
 	choiceContentSignature,
 	choiceStateQuestion,
@@ -72,6 +73,26 @@ const submitted = (value = data, answer = ["a"], correct = true) =>
 		facts(value),
 		{ writtenAt: 1 },
 	);
+it.each([
+	["", "s96:lGDXcidmkvztGx9W"],
+	["feedback: See the guide.\n", "s96:lGDXcidmkvztGx9W"],
+])(
+	"keeps the saved-answer signature published before copied feedback was scoped (%j)",
+	(parts, signature) => {
+		let next = 0;
+		const block = readLesson(
+			`# Page\n\n::: choice Is it safe? {scored attempts=2}\n${parts}(x) Yes\nfeedback: Yes because.\n( ) No\nfeedback: No because.\n( ) Maybe\n:::\n`,
+			{ ids: () => `id-${next++}` },
+		).blocks.find((block) => block.type === "assessment");
+		const value = block?.data as unknown as AssessmentBlockData;
+		expect((value.response as ChoiceResponse).options.map(({ id }) => id)).toEqual([
+			"id-5",
+			"id-6",
+			"id-7",
+		]);
+		expect(facts(value).signature).toBe(signature);
+	},
+);
 let root: Root | undefined;
 const nativeAdd = document.addEventListener.bind(document);
 const nativeRemove = document.removeEventListener.bind(document);

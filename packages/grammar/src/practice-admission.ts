@@ -8,6 +8,7 @@ import type { MessageRef, TreeNode } from "./v4/tree/types.ts";
 export interface PracticeSourceDiagnostic {
 	code:
 		| "practice-no-tracking"
+		| "require-not-completable"
 		| "choice-invalid-attempts"
 		| "private-choice-practice-only"
 		| "unsupported-runtime"
@@ -35,13 +36,19 @@ export function practiceAdmissionDiagnostics(
 	).diagnostics.flatMap((diagnostic) => {
 		if (
 			diagnostic.code !== "practice-no-tracking" &&
+			diagnostic.code !== "require-not-completable" &&
 			diagnostic.code !== "private-choice-practice-only"
 		)
 			return [];
 		return [
 			{
 				code: diagnostic.code,
-				message: practiceDiagnosticMessage(diagnostic.code, locale),
+				message: practiceDiagnosticMessage(
+					diagnostic.code,
+					locale,
+					undefined,
+					diagnostic.message.args,
+				),
 				messageRef: diagnostic.message,
 				file: diagnostic.path,
 				line: diagnostic.line,
@@ -116,5 +123,15 @@ export function assertCoursePracticeAdmission(
 	format: "runtime" | "native-pdf" = "runtime",
 ): void {
 	const diagnostics = practiceAdmissionDiagnostics(lessons, locale, format);
+	if (diagnostics.length) throw new CoursePracticeAdmissionError(diagnostics);
+}
+
+export function assertCourseRequirements(
+	lessons: readonly PracticeAdmissionLesson[],
+	locale = "en",
+): void {
+	const diagnostics = practiceAdmissionDiagnostics(lessons, locale).filter(
+		({ code }) => code === "require-not-completable",
+	);
 	if (diagnostics.length) throw new CoursePracticeAdmissionError(diagnostics);
 }

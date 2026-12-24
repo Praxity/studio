@@ -29,6 +29,8 @@ Don't put an older copy of a SCORM 1.2 course back in the LMS once learners have
 
 Tick boxes in questions and checklists, and the boxes around answer letters, now sit level with the middle of the first line of text. They also grow when the learner enlarges the text. Tick boxes in questions used to sit too high. Export a published course again to get this.
 
+Learners now read an option's feedback only when they chose that option. In a choice question with feedback on some options, choosing one without any used to show another option's feedback. So did "I don't know". Those answers now show just the result, or the question's own `feedback:` or `incorrect:` text if there is one. In a question with no right answer, each chosen option now shows its own feedback; before, learners could see only the first option's. Answers, scores and progress already saved don't change. Export a published course again to get the fix.
+
 ## Owner steps before the first public release
 
 The owner does these three once, before the first public Rubato pack:

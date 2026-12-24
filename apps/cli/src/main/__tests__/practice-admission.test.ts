@@ -494,6 +494,29 @@ it("practice-only violations block export and full preview; startup opens fenced
 	expect(mocks.compileCourse).not.toHaveBeenCalled();
 });
 
+it("a rule that would block Next for good stops every export, and Studio opens and says why", async () => {
+	const root = await fixture();
+	await writeFile(
+		path.join(root, "lesson.prax"),
+		"---\nvariables:\n  ready: true\n---\n# Page\n::: note Tip {name=tip}\nText.\n:::\n::: rule\nif: ready is true\nthen: require @tip\n:::\n",
+	);
+	for (const format of ["html", "scorm-1.2", "scorm-2004", "xapi", "pdf"] as const)
+		await expect(
+			exportProject({ ...options(root), adviceLocale: "fr", format }),
+		).rejects.toMatchObject({
+			code: "require-not-completable",
+			message: expect.stringContaining("Les apprenants ne peuvent pas terminer @tip"),
+		});
+	const session = await createStudioProjectSession(root, preview(root));
+	sessions.push(session);
+	await expect(session.invoke("canvasPreviewBuild", {})).rejects.toMatchObject({
+		status: 422,
+		code: "practice_refused",
+		message: expect.stringContaining("Learners can’t complete @tip (note, lesson.prax:6)"),
+		details: { diagnostics: [{ code: "require-not-completable", line: 11 }] },
+	});
+});
+
 it("the real HTML CLI refuses a practice-only source violation", async () => {
 	const root = await fixture();
 	await writeFile(

@@ -86,6 +86,7 @@ export {
 } from "./parameter-metadata.ts";
 export {
 	assertCoursePracticeAdmission,
+	assertCourseRequirements,
 	CoursePracticeAdmissionError,
 	type PracticeSourceDiagnostic,
 	practiceAdmissionDiagnostics,

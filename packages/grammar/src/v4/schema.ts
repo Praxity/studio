@@ -1933,6 +1933,24 @@ export function learnerInline(lesson: CourseLesson): InlineNode[] {
 	return result;
 }
 
+const completableTypes: readonly string[] = [
+	...ASSESSMENT_TYPES,
+	"checklist",
+	"signature",
+	"self-check",
+];
+function canHoldNextForGood(target: TreeNode): boolean {
+	return (
+		["block", "heading", "divider", "image"].includes(target.kind) &&
+		target.type !== "cards" &&
+		!descendants(target).some(
+			(node) =>
+				(node.kind === "back" && node.children.length > 0) ||
+				completableTypes.includes(node.type ?? ""),
+		)
+	);
+}
+
 export function validateCourse(
 	lessons: readonly CourseLesson[],
 	options: CourseValidationOptions = {},
@@ -1940,6 +1958,7 @@ export function validateCourse(
 	const diagnostics: CourseDiagnostic[] = [];
 	const glossary = new Map<string, GlossaryDefinition>();
 	const names = new Map<string, CourseOccurrence>();
+	const namedNodes = new Map<string, TreeNode[]>();
 	const selfCheckNames = new Set<string>();
 	const practiceNames = new Set<string>();
 	const practiceContainerNames = new Set<string>();
@@ -2020,6 +2039,7 @@ export function validateCourse(
 			if (!setting) continue;
 			const name = String(setting.value.value);
 			const first = names.get(name);
+			namedNodes.set(name, [...(namedNodes.get(name) ?? []), node]);
 			const page = pageOf.get(node);
 			if (page) namePages.set(name, (namePages.get(name) ?? new Map()).set(page, lesson));
 			if (!first && node.type === "self-check") selfCheckNames.add(name);
@@ -2072,6 +2092,22 @@ export function validateCourse(
 		visit(learnerInline(lesson));
 		inline.set(lesson, leaves);
 	}
+	const hasSourceError = (path: string) =>
+		lessons.some(
+			(lesson) =>
+				lesson.path === path && lesson.tree.diagnostics.some((d) => d.severity === "error"),
+		);
+	const checkRequire = (name: string, lesson: CourseLesson, start: number) => {
+		const targets = namedNodes.get(name);
+		const first = names.get(name);
+		if (!first || hasSourceError(first.path) || !targets?.every(canHoldNextForGood)) return;
+		report(lesson, "require-not-completable", start, {
+			name,
+			type: targets[0].type ?? targets[0].kind,
+			targetPath: first.path,
+			targetLine: first.line,
+		});
+	};
 	for (const { lesson, node } of mentions) {
 		const term = inlineText(node.children);
 		if (!glossary.has(term)) report(lesson, "undefined-glossary-term", node.start, { term });
@@ -2175,6 +2211,7 @@ export function validateCourse(
 						for (const target of action?.targets ?? []) {
 							if (action?.type === "require" && practiceContainerNames.has(target))
 								report(lesson, "practice-no-tracking", part.span.start);
+							else if (action?.type === "require") checkRequire(target, lesson, part.span.start);
 							if (action?.type === "jumpToPage") checkJump(target, node, part.span.start);
 							else
 								checkName(

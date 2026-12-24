@@ -2,7 +2,12 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { serializeIdentity } from "@praxity/content-identity";
 import { collectGlossaryTerms } from "@praxity/export-pipeline/glossary-page";
-import { formatDialogueWarning, normalizeLineEndings } from "@praxity/grammar";
+import {
+	assertCourseRequirements,
+	formatDialogueWarning,
+	normalizeLineEndings,
+} from "@praxity/grammar";
+import { questionFeedback } from "@praxity/shared-blocks/assessment-content";
 import {
 	adaptGrammarPreviewBlocks,
 	decodeEscapes,
@@ -10,7 +15,7 @@ import {
 } from "@praxity/shared-blocks/grammar-adapter";
 import { isInlineProjectionMetadataKey } from "@praxity/shared-blocks/inline-markdown";
 import { narrationScriptText } from "@praxity/shared-blocks/narration";
-import type { PraxityBlock } from "@praxity/shared-blocks/types";
+import type { AssessmentBlockData, PraxityBlock } from "@praxity/shared-blocks/types";
 import { decodeHtmlEntities } from "@praxity/shared-blocks/viewer/page-slug";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
 import { isNode, isSeq, LineCounter, parseDocument } from "yaml";
@@ -391,8 +396,12 @@ export function projectText(
 		add("body", "placeholder", response.placeholder, "plain");
 		add("option", "buttonLabel", adapted.buttonLabel, "plain");
 		if (record(adapted.feedback)) {
-			addChildren("feedback", "feedback/correct", adapted.feedback.correct);
-			addChildren("feedback", "feedback/incorrect", adapted.feedback.incorrect);
+			for (const result of ["correct", "incorrect"] as const)
+				addChildren(
+					"feedback",
+					`feedback/${result}`,
+					questionFeedback(adapted as unknown as AssessmentBlockData, result),
+				);
 		}
 	} else if (block.type === "dialogue") {
 		coverage = "text";
@@ -661,6 +670,10 @@ async function inspectProjectSnapshot(
 	const { manifest, orderedLessons } = data;
 	const narrationSource = await optionalSource(projectDir, "narration.yaml");
 	const identity = await resolveLessonSources(projectDir);
+	assertCourseRequirements(
+		[...identity.lessons].map(([path, read]) => ({ path, read })),
+		adviceLocale,
+	);
 	const storedIdentity = await loadIdentityStore(projectDir);
 	const identitySource = serializeIdentity(storedIdentity);
 	const sidecar =

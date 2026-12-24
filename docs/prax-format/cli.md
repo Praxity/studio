@@ -511,8 +511,7 @@ the schema, transient identity status, whole-file revisions in `files[]`, and
 lesson `file`, `field`, source `ownerId`, source `kind`, current raw inline `text`,
 character `range`, whole-file `fileRevision`, and a part `name` where applicable.
 Authored assessment feedback also carries optional presentation data in `feedback`:
-sanitized learner `html`, placement by option ID or question block ID and result,
-and `alsoIncorrect: true` for option feedback promoted to the incorrect result.
+sanitized learner `html`, and placement by option ID or question block ID and result.
 Every option's nonempty feedback is admitted. Shared result bindings keep their
 separate rendered IDs, with presentation on exactly one binding per source owner.
 Promoted option feedback uses the learner's paragraph-wrapped HTML. Strict export
@@ -1206,6 +1205,7 @@ Lesson titles, block settings and rules that need attention have `code`, `severi
 `message` and `hint`. For rules, `unknown-logic-name`
 means a rule names a block that isn't published or a jump finds no other page to open.
 `logic-block-other-page` means a condition reads a block on another page.
+A rule that requires a block learners can't complete makes `inspect` fail with the error `require-not-completable`. `--design` and `--blocks` still work.
 
 Schema `praxity-inspect/0` is experimental. Block `data` mirrors the parsed grammar
 ([block reference](reference/blocks.json)) and may change between Studio versions.
@@ -1291,8 +1291,9 @@ Text formats are explicit. `html` preserves parsed markup, `markdown` preserves
 inline grammar formatting, and `plain` needs no markup interpretation. These
 values are inspection data, not trusted HTML for direct insertion into a page.
 Choice prompt and overall feedback use HTML; option labels and option feedback
-use Markdown. Feedback can occur both on an option and as the whole-question
-fallback, matching Studio's choice adapter.
+use Markdown. An option's feedback is listed once, under that option.
+`feedback/correct` and `feedback/incorrect` hold only feedback written for the
+whole question.
 
 Inline node ranges, reference-spacing ownership and generated paragraph envelopes
 are compiler data. They do not change these inspection formats or add fields to
