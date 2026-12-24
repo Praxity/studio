@@ -173,151 +173,70 @@ const required = {
 	type: "checklist",
 	data: { required: true, items: [{ id: "a", text: "Task" }] },
 };
-const inAccordion = (child: unknown) => ({
-	id: "accordion",
-	type: "accordion",
-	data: { items: [{ id: "one", label: "First", children: [child] }] },
-});
-const cards = (layout: string, back: unknown) => ({
-	id: "cards",
-	type: "card",
-	data: {
-		layout,
-		items: [
-			{ id: "first", front: [text("Front one")], back: [text("Back one")] },
-			{ id: "second", front: [text("Front two")], back: [back] },
-		],
-	},
-});
 const hiddenAround = (node: Element | null) => node?.closest('[aria-hidden="true"]');
 
-it.each(["single", "grid"])(
-	"keeps a turned %s card open and shows the message on it",
-	async (layout) => {
-		const activity = showBlock(cards(layout, inAccordion(required)));
-		cleanupAudio = initCardEnhancements();
-		await import("../../template/src/islands/island-accordion");
-		const card = activity.closest<HTMLElement>("[data-card-item]");
-		const turn = card?.querySelector<HTMLElement>("[data-card-flip]");
-		document.querySelector<HTMLElement>("[data-card-next]")?.click();
-		turn?.click();
-		for (const _press of [1, 2]) {
-			expect(showRequiredValidation()).toBe(true);
-			expect(turn?.getAttribute("aria-expanded")).toBe("true");
-			expect(hiddenAround(document.querySelector(".praxity-required-message"))).toBeNull();
-			expect(activity.contains(document.activeElement)).toBe(true);
-		}
-		clearRequiredValidation();
-	},
-);
-
-it.each(["single", "grid"])(
-	"opens the section around an unturned %s card and puts the message at its turn button",
-	async (layout) => {
-		const activity = showBlock(inAccordion(cards(layout, required)));
-		cleanupAudio = initCardEnhancements();
-		await import("../../template/src/islands/island-accordion");
-		expect(showRequiredValidation()).toBe(true);
-		const turn = activity
-			.closest("[data-card-item]")
-			?.querySelector<HTMLElement>("[data-card-flip]");
-		const message = document.querySelector(".praxity-required-message");
-		expect(document.getElementById("accordion-summary-one")?.getAttribute("aria-expanded")).toBe(
-			"true",
-		);
-		expect(turn?.getAttribute("aria-expanded")).toBe("false");
-		expect(document.activeElement).toBe(turn);
-		expect(hiddenAround(turn ?? null)).toBeNull();
-		expect(turn?.nextElementSibling).toBe(message);
-		expect(turn?.getAttribute("aria-describedby")).toBe(message?.id);
-		expect(turn?.hasAttribute("aria-invalid")).toBe(false);
-
-		turn?.click();
-		expect(hiddenAround(activity)).toBeNull();
-		activity.dataset.completed = "true";
-		document.dispatchEvent(new CustomEvent("praxity:block-interaction"));
-		await vi.waitFor(() => expect(document.querySelector(".praxity-required-message")).toBeNull());
-		expect(turn?.hasAttribute("aria-describedby")).toBe(false);
-	},
-);
+it.each(["single", "grid"])("Next leaves a turned %s card open", (layout) => {
+	const activity = showBlock({
+		id: "cards",
+		type: "card",
+		data: {
+			layout,
+			items: [{ id: "only", front: [text("Front")], back: [required] }],
+		},
+	});
+	cleanupAudio = initCardEnhancements();
+	const turn = document.querySelector<HTMLElement>("[data-card-flip]");
+	turn?.click();
+	expect(showRequiredValidation()).toBe(true);
+	expect(turn?.getAttribute("aria-expanded")).toBe("true");
+	expect(hiddenAround(document.querySelector(".praxity-required-message"))).toBeNull();
+	expect(activity.contains(document.activeElement)).toBe(true);
+	clearRequiredValidation();
+});
 
 const containers: Record<string, (child: string) => string> = {
 	accordion: (child) => `::: accordion\n:: One\nText.\n:: Two\n${child}\n:::`,
 	"narrow tabs": (child) => `::: tabs\n:: One\nText.\n:: Two\n${child}\n:::`,
-	"card back": (child) => `::: cards\n:: One\nText.\n:: Two\nText.\n::: back\n${child}\n:::\n:::`,
-	"slide front": (child) => `::: cards {layout=slides}\n:: One\nText.\n:: Two\n${child}\n:::`,
-	"slide back": (child) =>
-		`::: cards {layout=slides}\n:: One\nText.\n:: Two\nText.\n::: back\n${child}\n:::\n:::`,
 };
 const names = Object.keys(containers);
 const inside = (paths: string[][]) => paths.flatMap((path) => names.map((name) => [...path, name]));
-const [one, two, three] = [inside([[]]), inside(inside([[]])), inside(inside(inside([[]])))];
-const nestings = [...one, ...two, ...three];
 
-it.each(nestings.map((path) => [path.join(" > "), path] as const))(
-	"shows a required activity inside %s, or the button that opens it",
-	async (_name, path) => {
-		vi.stubGlobal(
-			"ResizeObserver",
-			class {
-				observe() {}
-				disconnect() {}
-			},
+it.each(
+	[...inside([[]]), ...inside(inside([[]]))].map((path) => [path.join(" > "), path] as const),
+)("opens %s around a required activity", async (_name, path) => {
+	vi.stubGlobal(
+		"ResizeObserver",
+		class {
+			observe() {}
+			disconnect() {}
+		},
+	);
+	vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
+	vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(200);
+	Object.defineProperty(document, "fonts", {
+		configurable: true,
+		value: { ready: Promise.resolve() },
+	});
+	try {
+		const read = readLesson(
+			`# Page\n\n${path.reduceRight((child, name) => containers[name](child), "::: checklist {required=true}\n- [ ] Task\n:::")}\n`,
 		);
-		vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
-		vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(200);
-		Object.defineProperty(document, "fonts", {
-			configurable: true,
-			value: { ready: Promise.resolve() },
-		});
-		try {
-			const read = readLesson(
-				`# Page\n\n${path.reduceRight((child, name) => containers[name](child), "::: checklist {required=true}\n- [ ] Task\n:::")}\n`,
-			);
-			expect(read.errors).toEqual([]);
-			const block = read.blocks.find(({ type }) => ["accordion", "card", "tabs"].includes(type));
-			const activity = showBlock(block, '[data-block-type="checklist"]');
-			cleanupAudio = initCardEnhancements();
-			await import("../../template/src/islands/island-accordion");
-			await import("../../template/src/islands/island-tabs");
-			expect(hiddenAround(activity)).not.toBeNull();
-			const backs = [...document.querySelectorAll<HTMLElement>('[data-card-side="back"]')].filter(
-				(back) => back.contains(activity),
-			);
-			for (let turns = 0; turns <= backs.length; turns++) {
-				expect(showRequiredValidation()).toBe(true);
-				const message = document.querySelector(".praxity-required-message");
-				const focused = document.activeElement as HTMLElement;
-				expect(message).not.toBeNull();
-				expect(hiddenAround(message)).toBeNull();
-				expect(hiddenAround(focused)).toBeNull();
-				expect(focused.getAttribute("aria-describedby")).toContain(message?.id);
-				if (turns === backs.length) expect(activity.contains(focused)).toBe(true);
-				else {
-					expect(focused.getAttribute("aria-controls")).toBe(backs[turns].id);
-					expect(focused.getAttribute("aria-expanded")).toBe("false");
-					focused.click();
-				}
-			}
-			clearRequiredValidation();
-		} finally {
-			Reflect.deleteProperty(document, "fonts");
-			vi.restoreAllMocks();
-			vi.unstubAllGlobals();
-		}
-	},
-);
-
-it("moves to the slide that holds a required activity when focus is on another slide", () => {
-	const activity = showBlock(cards("single", required));
-	cleanupAudio = initCardEnhancements();
-	const [first, second] = document.querySelectorAll<HTMLElement>("[data-card-flip]");
-	first.focus();
-	expect(showRequiredValidation()).toBe(true);
-	expect(document.activeElement).toBe(second);
-	expect(hiddenAround(second)).toBeNull();
-	expect(hiddenAround(activity)).not.toBeNull();
-	clearRequiredValidation();
+		expect(read.errors).toEqual([]);
+		const block = read.blocks.find(({ type }) => ["accordion", "tabs"].includes(type));
+		const activity = showBlock(block, '[data-block-type="checklist"]');
+		await import("../../template/src/islands/island-accordion");
+		await import("../../template/src/islands/island-tabs");
+		expect(hiddenAround(activity)).not.toBeNull();
+		expect(showRequiredValidation()).toBe(true);
+		expect(hiddenAround(activity)).toBeNull();
+		expect(hiddenAround(document.querySelector(".praxity-required-message"))).toBeNull();
+		expect(activity.contains(document.activeElement)).toBe(true);
+		clearRequiredValidation();
+	} finally {
+		Reflect.deleteProperty(document, "fonts");
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+	}
 });
 
 it("keeps required activities eligible while collapsed and recovers focus on collapse", async () => {

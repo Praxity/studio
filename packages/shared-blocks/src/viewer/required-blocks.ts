@@ -1,5 +1,4 @@
 import {
-	requestSelfCheckFrame,
 	selfCheckConsumers,
 	selfCheckEpochTicket,
 	setSelfCheckTimeout,
@@ -115,7 +114,6 @@ export function clearRequiredValidation(): void {
 		_ownedAria = undefined;
 	}
 	_activeRequiredValidationBlock = null;
-	document.removeEventListener("praxity:block-interaction", clearWhenComplete);
 	for (const el of document.querySelectorAll(".praxity-required-message")) {
 		el.remove();
 	}
@@ -142,43 +140,20 @@ function findFirstInvalidTarget(root: HTMLElement): HTMLElement | null {
 	);
 }
 
-function clearWhenComplete(event: Event): void {
-	const block = _activeRequiredValidationBlock;
-	requestSelfCheckFrame(
-		() => {
-			if (block && block === _activeRequiredValidationBlock && isRequiredBlockComplete(block))
-				clearRequiredValidation();
-		},
-		selfCheckEpochTicket(document, event),
-	);
-}
-
-function showActivity(block: HTMLElement): HTMLElement | null {
-	const hiddenSection = (node: Element | null) => node?.closest('[aria-hidden="true"]') ?? null;
-	let opener: HTMLElement | null = null;
-	let container: Element | null = block.parentElement;
-	if (!hiddenSection(container)) return null;
-	if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-	while (hiddenSection(container)) {
-		container?.dispatchEvent(new CustomEvent("praxity:narration-reveal", { bubbles: true }));
-		const section = hiddenSection(container);
-		if (!section) break;
-		if (section.id)
-			opener =
-				document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(section.id)}"]`) ??
-				opener;
-		container = container === section ? section.parentElement : section;
-	}
+function openClosedSections(block: HTMLElement): void {
+	let section = block.closest<HTMLElement>("[data-narration-reveal]");
+	if (!section || block.parentElement?.closest("[data-card-root]")) return;
+	for (; section; section = section.parentElement?.closest("[data-narration-reveal]") ?? null)
+		section.dispatchEvent(new CustomEvent("praxity:narration-reveal", { bubbles: true }));
 	for (const reveal of document.querySelectorAll("[data-content-reveal]"))
 		for (const animation of reveal.getAnimations?.() ?? []) animation.finish();
-	return opener;
 }
 
 export function showRequiredValidation(): boolean {
 	clearRequiredValidation();
 	const result = checkRequiredBlocks();
 	if (result.valid || !result.firstIncomplete) return false;
-	const opener = showActivity(result.firstIncomplete);
+	openClosedSections(result.firstIncomplete);
 
 	const message =
 		result.firstIncomplete.querySelector<HTMLElement>("[data-self-check]")?.dataset
@@ -191,29 +166,25 @@ export function showRequiredValidation(): boolean {
 	msgEl.textContent = message;
 	const msgId = `praxity-required-msg-${++_reqMsgCounter}`;
 	msgEl.id = msgId;
-	const invalidTarget =
-		opener ?? findFirstInvalidTarget(result.firstIncomplete) ?? result.firstIncomplete;
+	const invalidTarget = findFirstInvalidTarget(result.firstIncomplete) ?? result.firstIncomplete;
 	_ownedAria = {
 		element: invalidTarget,
 		invalid: invalidTarget.getAttribute("aria-invalid"),
 		messageId: msgId,
 		required: invalidTarget.getAttribute("aria-required"),
 	};
-	if (!opener) {
-		invalidTarget.setAttribute("aria-invalid", "true");
-		invalidTarget.setAttribute("aria-required", "true");
-	}
+	invalidTarget.setAttribute("aria-invalid", "true");
 	invalidTarget.setAttribute(
 		"aria-describedby",
 		[...new Set([...(invalidTarget.getAttribute("aria-describedby")?.split(/\s+/) ?? []), msgId])]
 			.filter(Boolean)
 			.join(" "),
 	);
+	invalidTarget.setAttribute("aria-required", "true");
 	invalidTarget.setAttribute("data-required-validation-target", "true");
-	(opener ?? result.firstIncomplete).after(msgEl);
+	result.firstIncomplete.after(msgEl);
 
 	_activeRequiredValidationBlock = result.firstIncomplete;
-	document.addEventListener("praxity:block-interaction", clearWhenComplete);
 	result.firstIncomplete.setAttribute("data-required-highlight", "true");
 	const validation = _ownedAria;
 	const current = selfCheckEpochTicket();
