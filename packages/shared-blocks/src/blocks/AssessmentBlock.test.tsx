@@ -675,6 +675,121 @@ describe("assessment review states", () => {
 		);
 	});
 
+	const rust = "(x) Yes\nfeedback: Yes because.\n( ) No\nfeedback: No because.\n( ) Maybe\n";
+	const several =
+		"[x] Red\nfeedback: Red is primary.\n[x] Blue\n[ ] Green\nfeedback: Green is mixed.\n[ ] Pink\n";
+	const poll = "( ) Tea\nfeedback: Tea note.\n( ) Coffee\nfeedback: Coffee note.\n( ) Water\n";
+	it.each([
+		["the chosen option's own", rust, ["No"], ["No because."], ""],
+		["the correct option's own", rust, ["Yes"], ["Yes because."], ""],
+		["none for an option without any", rust, ["Maybe"], [], ""],
+		["none for I don't know", rust, ["I don't know"], [], ""],
+		[
+			"incorrect: for an option without any",
+			`incorrect: Look again.\n${rust}`,
+			["Maybe"],
+			[],
+			"Look again.",
+		],
+		[
+			"incorrect: with the option's own",
+			`incorrect: Look again.\n${rust}`,
+			["No"],
+			["No because."],
+			"Look again.",
+		],
+		[
+			"incorrect: once when the option repeats it",
+			`incorrect: No because.\n${rust}`,
+			["No"],
+			["No because."],
+			"",
+		],
+		[
+			"incorrect: for an option that doesn't repeat it",
+			`incorrect: No because.\n${rust}`,
+			["Maybe"],
+			[],
+			"No because.",
+		],
+		[
+			"feedback: for an option without any",
+			`feedback: See the guide.\n${rust}`,
+			["Maybe"],
+			[],
+			"See the guide.",
+		],
+		[
+			"feedback: for I don't know",
+			`feedback: See the guide.\n${rust}`,
+			["I don't know"],
+			[],
+			"See the guide.",
+		],
+		[
+			"only the option's own over feedback:",
+			`feedback: See the guide.\n${rust}`,
+			["No"],
+			["No because."],
+			"",
+		],
+		["no feedback of an unchosen wrong answer", several, ["Red", "Pink"], ["Red is primary."], ""],
+		["no feedback of a missed correct answer", several, ["Blue"], [], ""],
+		[
+			"each chosen answer's own",
+			several,
+			["Red", "Green"],
+			["Red is primary.", "Green is mixed."],
+			"",
+		],
+		["the correct set's own", several, ["Red", "Blue"], ["Red is primary."], ""],
+		[
+			"feedback: for a wrong set without any",
+			`feedback: See the guide.\n${several}`,
+			["Blue", "Pink"],
+			[],
+			"See the guide.",
+		],
+		["a poll answer's own", poll, ["Coffee"], ["Coffee note."], ""],
+		["the first poll answer's own", poll, ["Tea"], ["Tea note."], ""],
+		["none for a poll answer without any", poll, ["Water"], [], ""],
+		[
+			"feedback: for a poll answer without any",
+			`feedback: Thank you.\n${poll}`,
+			["Water"],
+			[],
+			"Thank you.",
+		],
+	] as const)("shows %s feedback", (_name, body, chosen, own, whole) => {
+		const read = readBlockSource(
+			`::: choice Is it safe?${body.includes("[x]") ? "" : " {dontKnow=true}"}\n${body}:::\n`,
+		);
+		expect(read.diagnostics).toEqual([]);
+		const block = adaptGrammarPreviewBlocks(read.blocks)[0];
+		const { container } = render(
+			<Wrapper>
+				<PreviewAssessmentBlock
+					data={block.data as unknown as AssessmentBlockData}
+					blockId={block.id}
+				/>
+			</Wrapper>,
+		);
+		for (const name of chosen)
+			fireEvent.click(screen.getByRole(body.includes("[x]") ? "checkbox" : "radio", { name }));
+		fireEvent.click(screen.getByRole("button", { name: "Check" }));
+		const texts = (selector: string) =>
+			[...container.querySelectorAll(selector)].map((element) => element.textContent);
+		expect(texts(".praxity-choice-feedback")).toEqual(own);
+		expect(texts("[data-feedback-explanation]")).toEqual(whole ? [whole] : []);
+		if (!whole)
+			expect(container.querySelector("[data-assessment-feedback]")).not.toHaveTextContent(
+				"Feedback:",
+			);
+		for (const described of container.querySelectorAll("[aria-describedby]"))
+			for (const id of described.getAttribute("aria-describedby")?.split(" ") ?? [])
+				expect(document.getElementById(id)?.textContent?.trim()).toBeTruthy();
+	});
+
 	it.each(["single", "multiple"] as const)(
 		"uses one attempt status for %s feedback without authored text",
 		(selectionMode) => {

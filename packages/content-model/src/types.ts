@@ -634,12 +634,14 @@ export interface AssessmentBlockData {
 	feedback: {
 		correct?: PraxityBlock[];
 		incorrect?: PraxityBlock[];
+		fallback?: PraxityBlock[];
 		ai?: {
 			enabled: boolean;
 			prompt?: string;
 			capabilities?: ("transcription" | "analysis")[];
 		};
 	};
+	_feedbackOptionIds?: { correct?: string; incorrect?: string };
 	feedbackEnabled?: boolean;
 	feedbackMode?: "retry" | "reveal" | "unified" | "perOption";
 	shuffle?: boolean;

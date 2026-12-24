@@ -31,11 +31,11 @@ import { IconCheck, IconQuestionMark, IconX } from "@tabler/icons-react";
 import {
 	blocksToText,
 	optionFeedbackHtml,
-	optionFeedbackRepeats,
 	optionLabelHtml,
 	prepareAssessmentContent,
 	prepareAssessmentDescriptionHtml,
 	prepareAssessmentOptionHtml,
+	questionFeedbackHtml,
 } from "../assessment-content";
 import { assessmentResponseDetail, assessmentSubmissionOutcome } from "../assessment-response";
 import {
@@ -477,26 +477,28 @@ function ChoicePreview({
 								<span id={`${optionId}-label`} className="praxity-choice-label">
 									{resolveOptionLabel(option as unknown as Record<string, unknown>)}
 								</span>
-								{marked && (
+								{(marked || feedback) && (
 									<span data-content-reveal="open">
 										<span className="praxity-reveal-clip">
-											<span
-												id={`${optionId}-feedback`}
-												data-option-feedback
-												className="praxity-choice-status"
-												data-result={
-													unknown ? "unknown" : option.isCorrect ? "correct" : "incorrect"
-												}
-											>
-												<MarkIcon aria-hidden="true" />
-												{unknown
-													? s.dontKnowChosen
-													: option.isCorrect
-														? reviewedIds.has(option.id)
-															? s.correct
-															: s.correctAnswer
-														: s.incorrect}
-											</span>
+											{marked && (
+												<span
+													id={`${optionId}-feedback`}
+													data-option-feedback
+													className="praxity-choice-status"
+													data-result={
+														unknown ? "unknown" : option.isCorrect ? "correct" : "incorrect"
+													}
+												>
+													<MarkIcon aria-hidden="true" />
+													{unknown
+														? s.dontKnowChosen
+														: option.isCorrect
+															? reviewedIds.has(option.id)
+																? s.correct
+																: s.correctAnswer
+															: s.incorrect}
+												</span>
+											)}
 											{feedback && (
 												<span
 													id={`${optionId}-authored`}
@@ -1692,9 +1694,6 @@ export function PreviewAssessmentBlock({
 			[{ id: blockId, type: "assessment", data: data as unknown as Record<string, unknown> }],
 			passGate ? { gates: { [blockId]: "pass" } } : undefined,
 		)[0].data._dontKnow === true;
-	const feedbackOptionIds = (
-		data as AssessmentBlockData & { _feedbackOptionIds?: { correct?: string; incorrect?: string } }
-	)._feedbackOptionIds;
 	const fillBlankBlanks =
 		assessmentType === "fillBlank" &&
 		response?.type === "fillBlank" &&
@@ -2605,24 +2604,14 @@ export function PreviewAssessmentBlock({
 				return hasInteracted;
 		}
 	})();
-	const correctFeedback = blocksToText(data.feedback?.correct);
-	const incorrectFeedback = blocksToText(data.feedback?.incorrect);
-	const overallFeedback = canAutoScore
+	const usesCorrectFeedback = canAutoScore
 		? isCorrectAnswer
-			? correctFeedback
-			: incorrectFeedback
-		: correctFeedback || incorrectFeedback;
-	const feedbackHtml =
-		assessmentType === "choice" &&
-		optionFeedbackRepeats(
-			feedbackOptionIds,
-			(response as ChoiceResponse).options,
-			isCorrectAnswer ? "correct" : "incorrect",
-			overallFeedback,
-			reviewedChoiceIds,
-		)
-			? ""
-			: overallFeedback;
+		: Boolean(blocksToText(data.feedback?.correct));
+	const feedbackHtml = questionFeedbackHtml(
+		data,
+		usesCorrectFeedback ? "correct" : "incorrect",
+		reviewedChoiceIds,
+	);
 	const feedbackMarkup = useMemo(
 		() => ({ __html: processMathSpans(sanitizeHtml(feedbackHtml)) }),
 		[feedbackHtml],

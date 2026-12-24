@@ -975,7 +975,7 @@ it.each(["Third *advice*.", "Fourth."])(
 		]);
 		expect(rows.map((field) => field.feedback)).toEqual([
 			{ html: "<p>First.</p>", place: { option: options[0].nodeId } },
-			{ html: "<p>Second.</p>", place: { option: options[1].nodeId }, alsoIncorrect: true },
+			{ html: "<p>Second.</p>", place: { option: options[1].nodeId } },
 			{ html: "Third <em>advice</em>.", place: { option: options[2].nodeId } },
 			{ html: "Fourth.", place: { option: options[3].nodeId } },
 		]);
@@ -1035,13 +1035,22 @@ it.each([
 			["Try again.", "<p>Try again.</p>", "any"],
 		],
 	},
+	{
+		parts: "feedback: Shared.\n",
+		marker: "(x)",
+		wrongFeedback: "feedback: Own.\n",
+		expected: [
+			["Shared.", "<p>Shared.</p>", "any"],
+			["Own.", "<p>Own.</p>", undefined],
+		],
+	},
 	{ parts: "feedback: never\ncorrect:\n", marker: "(x)", expected: [] },
 	{ parts: "", marker: "(x)", expected: [] },
 ])(
 	"C06c1 presents authored question feedback once per owner for $parts",
-	async ({ parts, marker, expected }) => {
+	async ({ parts, marker, wrongFeedback = "", expected }) => {
 		const { root } = await fixture({
-			"lesson.prax": `# Page\n\n::: choice Q\n${parts}${marker} A\n( ) B\n:::\n`,
+			"lesson.prax": `# Page\n\n::: choice Q\n${parts}${marker} A\n( ) B\n${wrongFeedback}:::\n`,
 		});
 		const rows = (await canvasTextFields(root)).filter((field) => field.feedback);
 		expect(
@@ -1058,7 +1067,9 @@ it.each([
 		const block = identity.lessons
 			.get("lesson.prax")
 			?.blocks.find((block) => block.type === "assessment");
-		for (const row of rows) expect(row.feedback?.place).toMatchObject({ block: block?.id });
+		for (const row of rows)
+			if (row.kind === "part" && row.text !== "Own.")
+				expect(row.feedback?.place).toMatchObject({ block: block?.id });
 	},
 );
 

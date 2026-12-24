@@ -115,7 +115,8 @@ Assessment controls must preserve native semantics, question descriptions and de
   was cleared".
 
 - `PreviewAssessmentBlock`: Grammar's compatibility projection also promotes option feedback into
-  the overall field. Once shown beside that option, do not repeat it below.
+  the overall field. Show it only beside that option, never below the question, where it would
+  answer for options the author wrote nothing about.
 
 - `PreviewAssessmentBlock`: NVDA reads the button and its feedback description once in browse and
   focus modes. The summary and row reveals share one timing; keep the scroll anchor off until it

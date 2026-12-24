@@ -400,7 +400,27 @@ export function toBlocks(
 				part(node, "feedback");
 			return field ? [textBlock(field, paragraphs(text), name)] : undefined;
 		};
-		const feedback = { correct: resultFeedback("correct"), incorrect: resultFeedback("incorrect") };
+		const correct = resultFeedback("correct");
+		const incorrect = resultFeedback("incorrect");
+		const copied =
+			(!partText(node, "correct") && correctOption ? correct : undefined) ??
+			(!partText(node, "incorrect") && incorrectOption ? incorrect : undefined);
+		const generic = assessmentFeedbackText({ feedback: partText(node, "feedback") }).correct;
+		const feedback = {
+			correct,
+			incorrect,
+			...(copied && generic
+				? {
+						fallback: [
+							{
+								id: `${copied[0].id}:fallback`,
+								type: "text" as const,
+								data: { content: paragraphs(generic) },
+							},
+						],
+					}
+				: {}),
+		};
 		const common = {
 			stem,
 			...(correctOption || incorrectOption

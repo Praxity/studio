@@ -159,6 +159,18 @@ describe("course PDF workbook", () => {
 		expect(on.questionCount).toBe(1);
 	});
 
+	it("prints the correct option's own feedback without the whole-question feedback it replaces", () => {
+		const result = buildCoursePdfSource({
+			...course(
+				"# Untitled {hideTitle}\n\n::: choice Which answer? {level=3}\nfeedback: GENERICRATIONALE\n(x) First\nfeedback: OWNRATIONALE\n( ) Second\nfeedback: INCORRECTRATIONALE\n( ) Third\n:::\n",
+			),
+			includeAnswerSheet: true,
+		});
+		expect(result.typstSource.match(/OWNRATIONALE/g)).toHaveLength(1);
+		expect(result.typstSource).not.toContain("GENERICRATIONALE");
+		expect(result.typstSource).not.toContain("INCORRECTRATIONALE");
+	});
+
 	it("keeps rich promoted feedback and every distinct correct option rationale once", () => {
 		const result = buildCoursePdfSource({
 			...course(

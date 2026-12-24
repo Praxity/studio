@@ -15,9 +15,7 @@ import { htmlToPlainText, sanitizeHtml, splitHeadingContent } from "./sanitize";
 import type { AssessmentBlockData, ChoiceResponse, PraxityBlock } from "./types";
 
 export function optionFeedbackHtml(
-	data: Pick<AssessmentBlockData, "feedback"> & {
-		_feedbackOptionIds?: { correct?: string; incorrect?: string };
-	},
+	data: Pick<AssessmentBlockData, "feedback" | "_feedbackOptionIds">,
 	option: ChoiceResponse["options"][number],
 ): string {
 	const result = (["incorrect", "correct"] as const).find(
@@ -26,23 +24,31 @@ export function optionFeedbackHtml(
 	return result ? blocksToText(data.feedback?.[result]) : inlineMarkdown(option.feedback ?? "");
 }
 
-export function optionFeedbackRepeats(
-	feedbackOptionIds: { correct?: string; incorrect?: string } | undefined,
-	options: ChoiceResponse["options"],
+export function questionFeedback(
+	data: Pick<AssessmentBlockData, "feedback" | "_feedbackOptionIds">,
 	result: "correct" | "incorrect",
-	feedback: string,
-	reviewedIds: ReadonlySet<string>,
-): boolean {
-	return (
-		reviewedIds.has(feedbackOptionIds?.[result] ?? "") ||
-		options.some(
-			(option) =>
-				reviewedIds.has(option.id) &&
-				Boolean(option.feedback) &&
-				htmlToPlainText(sanitizeHtml(inlineMarkdown(option.feedback ?? ""))) ===
-					htmlToPlainText(feedback),
-		)
-	);
+): PraxityBlock[] | undefined {
+	return data._feedbackOptionIds?.[result] ? data.feedback?.fallback : data.feedback?.[result];
+}
+
+export function questionFeedbackHtml(
+	data: Pick<AssessmentBlockData, "feedback" | "_feedbackOptionIds" | "response">,
+	result: "correct" | "incorrect",
+	chosenIds: ReadonlySet<string>,
+): string {
+	const html = blocksToText(questionFeedback(data, result));
+	if (!html || data.response?.type !== "choice") return html;
+	const text = htmlToPlainText(html);
+	return (data.response as ChoiceResponse).options.some(
+		(option) =>
+			chosenIds.has(option.id) &&
+			option.feedback &&
+			((data._feedbackOptionIds?.[result] &&
+				(option.isCorrect === true) === (result === "correct")) ||
+				htmlToPlainText(sanitizeHtml(inlineMarkdown(option.feedback))) === text),
+	)
+		? ""
+		: html;
 }
 
 export function proseMirrorToText(nodes: unknown[]): string {
