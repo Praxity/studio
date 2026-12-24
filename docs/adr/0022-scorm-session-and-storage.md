@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Records existing behaviour without changing executable code. The view-only decision below, added on 2026-12-17, is new behaviour. So are the decisions on room for course records, refused written answers, failed page visits, compressed progress in every course and the export estimate, added on 2026-12-22 and 2026-12-23.
+Accepted. Records existing behaviour without changing executable code. The view-only decision below, added on 2026-12-17, is new behaviour. So are the decisions on room for course records, refused written answers, failed page visits, compressed progress in every course and the export estimate, added on 2026-12-22 and 2026-12-23, and the decision on reported answers, added on 2026-12-24.
 
 ## Context
 
@@ -57,6 +57,10 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 - ADL 1.2 choice tokens are single characters; performance permits readable labels. Governed code: `packages/export-pipeline/src/scorm/api/scorm12.ts`, `trackInteraction`.
 
   Evidence: the code comment this replaced (commit bed54f6); not independently verified.
+
+- Report match, order, categorize, matrix, hotspot and fill-blank answers in the learner's words, as free text. The typed SCORM 2004 formats hold short identifiers, so a report showed IDs or positions, and Moodle refused answers whose identifiers held hyphens or numbered more than 36. Use `other` in SCORM 2004, `performance` in SCORM 1.2, and `other` or `long-fill-in` in xAPI. Choice questions keep their readable identifiers. Replace line breaks with spaces in SCORM 2004 only, where Moodle refuses them. The text is for reading: saved answers keep IDs, and nothing parses the report. Governed code: `packages/shared-blocks/src/assessment-response.ts`, `assessmentAnswerText`; `packages/export-pipeline/src/scorm/interaction-response.ts`, `isWordedAnswer`; `packages/export-pipeline/src/scorm/api/scorm2004.ts`, `learnerResponse`.
+
+  Evidence: SCORM 2004 4th Edition RTE 4.2.9.2; SCORM 1.2 RTE 3.4.4; Moodle 5.3 `mod/scorm/datamodels/scorm_13.js`, run in Node on 2026-12-24.
 
 - A page can complete before an assessment submits in the same save. Transfer status after its score; Cornerstone locks transcript score at completion. Governed code: `packages/export-pipeline/src/scorm/api/scorm12.ts`, `flushCompletion`.
 

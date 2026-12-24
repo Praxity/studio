@@ -1,3 +1,4 @@
+import { assessmentStatePolicy } from "@praxity/content-model";
 import {
 	compileVisibleExpression,
 	type DeckDesign,
@@ -16,6 +17,7 @@ import { getPageFocusDefault } from "@praxity/grammar/src/page-nav-overrides.ts"
 import {
 	choiceFactError,
 	choiceStateQuestion,
+	hasAutomaticAnswer,
 	resolveAssessmentDontKnow,
 } from "@praxity/shared-blocks/assessment-choice";
 import { compileBlockStatePolicy } from "@praxity/shared-blocks/block-state-policy";
@@ -39,8 +41,13 @@ import {
 	prepareInlineBlocks,
 	renderInlineIcons,
 } from "@praxity/shared-blocks/inline-markdown";
+import { type LogicAction, normalizeAction } from "@praxity/shared-blocks/logic/evaluate";
 import { flattenLogicBlocks } from "@praxity/shared-blocks/logic/flatten-blocks";
-import { initiallyHiddenBlockIds, resolveBlockRef } from "@praxity/shared-blocks/logic/visibility";
+import {
+	initiallyHiddenBlockIds,
+	resolveBlockRef,
+	resolveBlockTargetIds,
+} from "@praxity/shared-blocks/logic/visibility";
 import {
 	narrationDisplayText,
 	narrationScriptText,
@@ -989,6 +996,56 @@ export function collectRequiredAssessmentIds(
 		}
 	}
 	return [...requiredIds];
+}
+
+export interface HiddenPassMarkQuestion {
+	readonly ruleId: string;
+	readonly countedId: string;
+	readonly isGroup: boolean;
+}
+
+export function rulesHidingPassMarkQuestions(
+	pages: readonly PraxityPage[],
+	countedIds: readonly string[],
+): HiddenPassMarkQuestion[] {
+	return pages.flatMap((page) => {
+		const blocks = flattenLogicBlocks(page.blocks);
+		const rules = blocks.filter(({ type }) => type === "logic");
+		const targets = (rule: PraxityBlock, type: "show" | "hide") =>
+			((rule.data.actions ?? []) as LogicAction[])
+				.map(normalizeAction)
+				.flatMap((action) => (action?.type === type ? action.targets : []))
+				.flatMap((target) => resolveBlockTargetIds(blocks, target));
+		const shown = new Set(rules.flatMap((rule) => targets(rule, "show")));
+		const hiding = rules.map((rule) => {
+			const ids = targets(rule, "hide").filter((id) => !shown.has(id));
+			const hidden = flattenLogicBlocks(blocks.filter(({ id }) => ids.includes(id)));
+			return { ruleId: rule.id, hidden: new Set(hidden.map(({ id }) => id)) };
+		});
+		const found = new Map<string, HiddenPassMarkQuestion>();
+		for (const { id, data } of blocks.filter((block) => countedIds.includes(block.id))) {
+			const members = data.memberBlockIds as string[] | undefined;
+			const questions = members
+				? blocks
+						.filter(
+							(block) =>
+								members.includes(block.id) &&
+								assessmentStatePolicy(block.data as unknown as AssessmentBlockData, true).graded &&
+								hasAutomaticAnswer(block),
+						)
+						.map((block) => block.id)
+				: [id];
+			if (!questions.every((question) => hiding.some(({ hidden }) => hidden.has(question))))
+				continue;
+			const free = hiding.filter(
+				({ ruleId, hidden }) =>
+					!found.has(ruleId) && questions.some((question) => hidden.has(question)),
+			);
+			for (const { ruleId } of members ? free.slice(0, 1) : free)
+				found.set(ruleId, { ruleId, countedId: id, isGroup: members !== undefined });
+		}
+		return [...found.values()];
+	});
 }
 
 export function publishedReadingTimes(pages: readonly Pick<PraxityPage, "blocks">[]) {

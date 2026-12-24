@@ -390,11 +390,58 @@ describe("buildScormPackage", () => {
 			},
 		},
 		{
+			name: "HTML after a comparison sign and code text",
+			course: {
+				...minimalCourse,
+				content: [
+					{
+						...minimalCourse.content[0],
+						blocks: [
+							{
+								id: "b1",
+								type: "text" as const,
+								data: {
+									content:
+										"<p>1 &lt; 2 <code>&lt;a title='</code> <a title=\"a > b\" href='/outside'>Outside</a></p>",
+								},
+							},
+						],
+					},
+				],
+			},
+		},
+		{
 			name: "CSS",
 			course: { ...minimalCourse, customCss: "body { background: url(/outside.png); }" },
 		},
 	])("rejects root-relative artifact references in $name", async ({ course }) => {
 		await expect(compileCourse(course)).rejects.toThrow("must be revision-relative");
+	});
+
+	it("accepts HTML code shown as text", async () => {
+		const course = {
+			...minimalCourse,
+			content: [
+				{
+					...minimalCourse.content[0],
+					blocks: [
+						{
+							id: "b1",
+							type: "text" as const,
+							data: {
+								content: "<p>Write <code>&lt;a href=\"/home\"&gt;</code> or src='/logo.png'.</p>",
+							},
+						},
+						{
+							id: "b2",
+							type: "image" as const,
+							data: { src: "https://example.org/a.png", alt: "Shows href='/home'" },
+						},
+					],
+				},
+			],
+		};
+		await expect(compileCourse(course)).resolves.toBeDefined();
 	});
 
 	it("fingerprints the final course stylesheet bytes", async () => {

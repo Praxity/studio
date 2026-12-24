@@ -1,0 +1,26 @@
+{
+	"scorm12": {
+		"cmi.core.lesson_status": "incomplete",
+		"cmi.suspend_data": "{\"visitedPages\":[],\"interactions\":[{\"id\":\"states\",\"response\":\"\",\"correct\":false,\"score\":0,\"attemptsUsed\":1,\"maxAttempts\":2,\"timestamp\":1798129076338}],\"custom\":\"{\\\"blockState\\\":{\\\"states\\\":{\\\"version\\\":1,\\\"kind\\\":\\\"assessment\\\",\\\"assessmentType\\\":\\\"categorize\\\",\\\"attemptCount\\\":1,\\\"checked\\\":true,\\\"correct\\\":false,\\\"completed\\\":false,\\\"interacted\\\":true,\\\"answer\\\":{\\\"[\\\\\\\"Ice\\\\\\\",0]\\\":\\\"00000000-0000-4000-8000-000000000005\\\",\\\"[\\\\\\\"Steam\\\\\\\",0]\\\":\\\"00000000-0000-4000-8000-000000000005\\\"}}}}\"}",
+		"cmi.interactions.0.id": "states",
+		"cmi.interactions._count": "1",
+		"cmi.interactions.0.type": "choice",
+		"cmi.interactions.0.result": "wrong",
+		"cmi.interactions.0.weighting": "0",
+		"cmi.interactions.0.student_response": "{\"[\\\"Ice\\\",0]\":\"00000000-0000-4000-8000-000000000005\",\"[\\\"Steam\\\",0]\":\"00000000-0000-4000-8000-000000000005\"}"
+	},
+	"scorm2004": {
+		"cmi.completion_status": "incomplete",
+		"cmi.suspend_data": "{\"blockState\":{\"states\":{\"version\":1,\"kind\":\"assessment\",\"assessmentType\":\"categorize\",\"attemptCount\":1,\"checked\":true,\"correct\":false,\"completed\":false,\"interacted\":true,\"answer\":{\"[\\\"Ice\\\",0]\":\"00000000-0000-4000-8000-000000000005\",\"[\\\"Steam\\\",0]\":\"00000000-0000-4000-8000-000000000005\"}}},\"interactions\":[{\"id\":\"states\",\"response\":\"{\\\"[\\\\\\\"Ice\\\\\\\",0]\\\":\\\"00000000-0000-4000-8000-000000000005\\\",\\\"[\\\\\\\"Steam\\\\\\\",0]\\\":\\\"00000000-0000-4000-8000-000000000005\\\"}\",\"correct\":false,\"score\":0,\"attemptsUsed\":1,\"maxAttempts\":2,\"timestamp\":1798129076500}]}",
+		"cmi.interactions.0.id": "states",
+		"cmi.interactions._count": "1",
+		"cmi.interactions.0.type": "choice",
+		"cmi.interactions.0.result": "incorrect",
+		"cmi.interactions.0.description": "{lang=en}Sort the states",
+		"cmi.interactions.0.weighting": "0",
+		"cmi.interactions.0.timestamp": "2026-12-24T16:17:56.50Z"
+	},
+	"xapi": {
+		"praxity-xapi:course:mailto%3Alearner%40example.com": "{\"visitedPages\":[],\"interactions\":[{\"id\":\"states\",\"response\":\"{\\\"[\\\\\\\"Ice\\\\\\\",0]\\\":\\\"00000000-0000-4000-8000-000000000005\\\",\\\"[\\\\\\\"Steam\\\\\\\",0]\\\":\\\"00000000-0000-4000-8000-000000000005\\\"}\",\"correct\":false,\"score\":0,\"attemptsUsed\":1,\"maxAttempts\":2,\"timestamp\":1798129076627}],\"completionStatus\":\"incomplete\",\"successStatus\":\"unknown\",\"score\":null,\"bookmark\":null,\"suspendData\":\"{\\\"blockState\\\":{\\\"states\\\":{\\\"version\\\":1,\\\"kind\\\":\\\"assessment\\\",\\\"assessmentType\\\":\\\"categorize\\\",\\\"attemptCount\\\":1,\\\"checked\\\":true,\\\"correct\\\":false,\\\"completed\\\":false,\\\"interacted\\\":true,\\\"answer\\\":{\\\"[\\\\\\\"Ice\\\\\\\",0]\\\":\\\"00000000-0000-4000-8000-000000000005\\\",\\\"[\\\\\\\"Steam\\\\\\\",0]\\\":\\\"00000000-0000-4000-8000-000000000005\\\"}}}}\",\"outbox\":[]}"
+	}
+}
