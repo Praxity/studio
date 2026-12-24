@@ -168,14 +168,6 @@ describe("a move into a vacant place keeps every ID", () => {
 				"02.prax": `${fire}\nBend your knees first.\n`,
 			},
 		],
-		[
-			"lessons renumbered, one written, one edited",
-			{
-				"01.prax": "# Reporting hazards\n\nTell facilities about spills.\n",
-				"02.prax": `${lifting}\nAsk your supervisor.\n`,
-				"03.prax": `${fire}\nWait at the assembly point.\n`,
-			},
-		],
 	])("%s", (_, files) => {
 		const { before, apply } = session(saved);
 		const after = apply(files);
@@ -291,5 +283,137 @@ describe("a copied paragraph follows how similar the original still is", () => {
 		expect(after.sourceMappings.find((mapping) => mapping.id === id)?.file).toBe(
 			contested ? undefined : "02.prax",
 		);
+	});
+});
+
+const lessonIn = (state: IdentityResolution, file: string) =>
+	state.sourceMappings.find((mapping) => mapping.file === file && !mapping.path.length)?.id;
+
+describe("a file name never decides alone which lesson is which", () => {
+	const spills = "# Reporting hazards\n\nTell facilities about spills.\n";
+	const [first, second] = [lifting, `# Lifting outdoors\n\nCheck the ground.\n\n${question}`];
+	const titled = (title: string) => `---\ntitle: ${title}\n---\n${lifting}`;
+	const refused: [string, Sources, Sources][] = [
+		["two lessons swapped", saved, { "01.prax": fire, "02.prax": lifting }],
+		[
+			"a lesson inserted before the others",
+			saved,
+			{ "01.prax": spills, "02.prax": lifting, "03.prax": fire },
+		],
+		[
+			"lessons renumbered, one written, two edited",
+			saved,
+			{
+				"01.prax": spills,
+				"02.prax": `${lifting}\nAsk your supervisor.\n`,
+				"03.prax": `${fire}\nWait at the assembly point.\n`,
+			},
+		],
+		[
+			"lessons with the same question swapped",
+			{ "01.prax": first, "02.prax": second },
+			{ "01.prax": second, "02.prax": first },
+		],
+		[
+			"lessons that differ only in their front matter swapped",
+			{ "01.prax": titled("Boxes"), "02.prax": titled("Barrels") },
+			{ "01.prax": titled("Barrels"), "02.prax": titled("Boxes") },
+		],
+		[
+			"two lessons with the same pages given new titles",
+			{ "01.prax": titled("Boxes"), "02.prax": titled("Barrels") },
+			{ "01.prax": titled("Small boxes"), "02.prax": titled("Large barrels") },
+		],
+		[
+			"a lesson copied and only the original extended",
+			saved,
+			{ "01.prax": `${lifting}\nAsk for help.\n`, "02.prax": fire, "03.prax": lifting },
+		],
+		[
+			"a deleted lesson saved under two new names",
+			saved,
+			{ "02.prax": fire, "03.prax": lifting, "04.prax": lifting },
+		],
+	];
+	it.each(refused)("refuses %s", (_, sources, files) => {
+		const { before, apply } = session(sources);
+		const after = apply(files);
+		expect(nodes(after)[lessonIn(before, "01.prax") as string].status).not.toBe("active");
+		expect(lost(before, after)).toContainEqual(
+			expect.objectContaining({ id: lessonIn(before, "01.prax") }),
+		);
+	});
+	it("names both files and leaves every lesson ID unplaced after a swap", () => {
+		const { before, apply } = session(saved);
+		const after = apply({ "01.prax": fire, "02.prax": lifting });
+		expect(after.contested).toEqual(
+			[
+				["01.prax", "02.prax"],
+				["02.prax", "01.prax"],
+			].map(([file, other]) => ({
+				id: lessonIn(before, file),
+				found: { file: other, path: [] },
+				rival: { file, path: [] },
+			})),
+		);
+	});
+	it.each<[string, Sources, Sources]>([
+		["one file renamed", saved, { "02.prax": fire, "03.prax": lifting }],
+		["every file renamed to a free name", saved, { "03.prax": lifting, "04.prax": fire }],
+		["a lesson copied", saved, { ...saved, "03.prax": lifting }],
+		["a lesson written after the others", saved, { ...saved, "03.prax": spills }],
+		["a lesson edited where it is", saved, { ...saved, "01.prax": `${lifting}\nAsk for help.\n` }],
+		[
+			"a page moved into another lesson",
+			saved,
+			{
+				"01.prax": "# Lifting safely\n\nBend your knees first.\n",
+				"02.prax": `${fire}\n# Try a lift\n\n${question}`,
+			},
+		],
+	])("keeps every ID with %s", (_, sources, files) => {
+		const { before, apply } = session(sources);
+		const after = apply(files);
+		expect(lost(before, after)).toEqual([]);
+		expect(after.contested).toEqual([]);
+	});
+	it.each<[string, Sources]>([
+		["rewritten", { ...saved, "01.prax": spills }],
+		["renamed and edited", { "02.prax": fire, "03.prax": `${lifting}\nAsk for help.\n` }],
+	])("names no other file for a lesson that was %s", (_, files) => {
+		const { before, apply } = session(saved);
+		const after = apply(files);
+		expect(lost(before, after)).not.toEqual([]);
+		expect(after.contested).toEqual([]);
+	});
+	it("follows a recorded swap", () => {
+		const { before, apply } = session(saved);
+		const files: Sources = { "01.prax": fire, "02.prax": lifting };
+		const other = (file: string) => (file === "01.prax" ? "02.prax" : "01.prax");
+		const after = apply(files, before, {
+			intent: "modify",
+			files: before.heads.map(({ path, head }) => ({
+				path,
+				fromRevision: digest(saved[path as keyof typeof saved]),
+				toRevision: digest(files[path]),
+				fromSnapshot: head,
+			})),
+			mapping: before.sourceMappings.map(({ id }) => ({ oldId: id, newId: id, fate: "kept" })),
+			placements: before.sourceMappings.map(({ file, path }, mappingIndex) => ({
+				mappingIndex,
+				file: other(file),
+				path,
+			})),
+		});
+		expect(after.contested).toEqual([]);
+		expect(idsOf(after, "02.prax")).toEqual(idsOf(before, "01.prax"));
+	});
+	it("keeps each lesson ID with its own text when files are renamed one at a time", () => {
+		const { before, apply } = session(saved);
+		const free = apply({ "01.prax": lifting, "03.prax": fire });
+		const shifted = apply({ "02.prax": lifting, "03.prax": fire }, free);
+		const after = apply({ "01.prax": spills, "02.prax": lifting, "03.prax": fire }, shifted);
+		expect(idsOf(after, "02.prax")).toEqual(idsOf(before, "01.prax"));
+		expect(idsOf(after, "03.prax")).toEqual(idsOf(before, "02.prax"));
 	});
 });

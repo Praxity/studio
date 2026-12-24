@@ -139,6 +139,14 @@ from the file: no page or block there is identical to a saved one or has an L of
 at least `.80` with it. The result lists these IDs in `contested`, with both
 places. Recorded operations are exempt.
 
+A file name alone doesn't decide which lesson is which. For each saved lesson,
+count its front matter, page titles and blocks that appear unchanged in its own
+file, and in every other file that is new or has lost some of its own saved
+content. If another file holds as many or more, and at least one, the lesson ID
+counts as unmatched and is listed in `contested` when its own file still exists.
+A lesson whose file is byte-identical, or whose exact saved source is at another
+path while its own file is gone, is exempt. So are recorded operations.
+
 This rule has limits:
 
 - Within one page, or for pages within one lesson, the unchanged text keeps the

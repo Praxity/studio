@@ -2,6 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { type Lessons, newCourse, removeCourses } from "../../test-utils/identity-course";
+import { projectDiskSnapshot } from "../../test-utils/interrupted-project-write";
 import { runPraxityCli } from "../cli";
 
 afterEach(removeCourses);
@@ -256,5 +257,103 @@ describe("content can leave a published course without changing other IDs", () =
 		const after = await placeOf(saved);
 		expect([...before].filter(([id]) => !after.has(id))).toHaveLength(gone);
 		for (const [id, place] of after) expect(place).toBe(before.get(id));
+	});
+});
+
+describe("renumbered lesson files", () => {
+	const lesson = (topic: keyof typeof topics) => {
+		const [text, question, right] = topics[topic];
+		return `# About ${topic}\n\n${text}\n\n${choice(question, right)}`;
+	};
+	const saved = {
+		"01.prax": lesson("badges"),
+		"02.prax": lesson("lifting"),
+		"03.prax": lesson("fire"),
+	};
+	const swapped = { ...saved, "02.prax": saved["03.prax"], "03.prax": saved["02.prax"] };
+	const inserted = {
+		"01.prax": saved["01.prax"],
+		"02.prax": lesson("hazards"),
+		"03.prax": saved["02.prax"],
+		"04.prax": saved["03.prax"],
+	};
+
+	it.each([
+		["swapped", "en", swapped, "03.prax:1 has the text of a page or block saved in 02.prax"],
+		[
+			"swapped",
+			"fr",
+			swapped,
+			"03.prax:1 contient le texte d'une page ou d'un bloc enregistré dans 02.prax",
+		],
+		["inserted", "en", inserted, "03.prax:1 has the text of a page or block saved in 02.prax"],
+		[
+			"inserted",
+			"fr",
+			inserted,
+			"03.prax:1 contient le texte d'une page ou d'un bloc enregistré dans 02.prax",
+		],
+	] as const)("%s in one go are refused by every command (%s)", async (_, lang, files, text) => {
+		const current = await newCourse(saved);
+		await current.write(files);
+		const before = await projectDiskSnapshot(current.root);
+		const output = join(current.root, "course.pdf");
+		const commands = [
+			["identity", "init", current.root, "--lang", lang],
+			["export", current.root, "--format", "pdf", "--output", output, "--lang", lang],
+		];
+		for (const command of commands) {
+			const refused = await runPraxityCli(command, runtime);
+			expect(refused.exitCode).toBe(1);
+			const { message } = JSON.parse(refused.stdout).error;
+			expect(message).toContain(text);
+			expect(message).not.toMatch(/\{\w+\}/u);
+		}
+		const edit = ["edit", current.root, "setPageTitle", "--at", "01.prax#1", "--arg", "title=New"];
+		expect((await runPraxityCli(edit, runtime)).exitCode).not.toBe(0);
+		expect(await projectDiskSnapshot(current.root)).toEqual(before);
+	});
+
+	it("are refused with the renaming steps when one is renamed and edited in one go", async () => {
+		const current = await newCourse(saved);
+		const { "03.prax": third, ...others } = saved;
+		const refused = await current.step({ ...others, "fire.prax": `${third}\nAsk a warden.\n` });
+		expect(refused.exitCode).toBe(1);
+		const { message } = JSON.parse(refused.stdout).error;
+		expect(message).toContain("If you renamed or renumbered lesson files: ");
+		expect(message).not.toContain("saved in 03.prax");
+	});
+
+	it("keep every ID when they are renamed one at a time", async () => {
+		const current = await newCourse(saved);
+		const before = await placeOf(current);
+		const { "01.prax": first, "02.prax": second, "03.prax": third } = saved;
+		await expectSteps(current, [
+			{ "01.prax": first, "02.prax": second, "04.prax": third },
+			{ "01.prax": first, "03.prax": second, "04.prax": third },
+			inserted,
+		]);
+		const after = await placeOf(current);
+		const moves: Record<string, string> = { "02": "03", "03": "04" };
+		for (const [id, place] of before)
+			expect(after.get(id)).toBe(place.replace(/^\d\d/u, (name) => moves[name] ?? name));
+	});
+
+	it("keep every ID when pages move into a new file that already has a page", async () => {
+		const page = (topic: keyof typeof topics) => `${lesson(topic)}\n`;
+		const whole = `${page("lifting")}${page("fire")}${page("drums")}`;
+		const current = await newCourse({ "01.prax": saved["01.prax"], "02.prax": whole });
+		const before = await placeOf(current);
+		const moved = `${page("ladders")}${page("fire")}${page("drums")}`;
+		const split = { "01.prax": saved["01.prax"], "02.prax": page("lifting"), "03.prax": moved };
+		const refused = await current.step(split);
+		expect(refused.exitCode).toBe(1);
+		expect(refused.stderr).toContain("If you moved pages into a new lesson file: put them back");
+		await expectSteps(current, [
+			{ "01.prax": saved["01.prax"], "02.prax": whole, "03.prax": page("ladders") },
+			split,
+		]);
+		const after = await placeOf(current);
+		for (const id of before.keys()) expect(after.has(id)).toBe(true);
 	});
 });

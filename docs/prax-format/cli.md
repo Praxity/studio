@@ -157,9 +157,15 @@ name both places. These edits are refused when made in one go:
   on the same page, and putting a new one in its place;
 - rewording an answer option such as "Yes", and writing a new question elsewhere
   with the old wording as an option;
-- renumbering lessons and also editing them or adding a page or lesson, when the
-  lessons share a page title such as "Knowledge check", or repeat any block, such
-  as a divider, logo or closing line.
+- swapping two lesson files, or inserting a lesson and renumbering the files
+  after it;
+- moving half or more of a lesson's pages and blocks into a new lesson file;
+- copying a lesson, leaving the copy as it is, and adding text to the original;
+- giving two lessons with the same pages new front matter titles.
+
+Renaming a lesson file without changing its text is safe when the new name is
+free. Renaming it and editing it in the same step is refused, with a message that
+doesn't name the two files.
 
 If you copied the text:
 
@@ -174,6 +180,16 @@ If you moved the text:
 1. Take out the new text that is now in its old place, and run
    `praxity identity init <course>`.
 2. Put the new text back and run `praxity identity init <course>` again.
+
+If you moved pages into a new lesson file:
+
+1. Put the pages back, give the new file one new page of its own, and run
+   `praxity identity init <course>`.
+2. Move the pages into the new file and run `praxity identity init <course>`
+   again.
+
+If you gave two lessons with the same pages new titles, put one old title back,
+run `praxity identity init <course>`, then change that title and run it again.
 
 If you renamed or renumbered lesson files, follow these steps, and keep the
 `lessons` list in `course.yaml` in line with the file names. Added text can stay:
