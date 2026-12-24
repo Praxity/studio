@@ -14,23 +14,23 @@ Studio is now a command-line tool, `praxity`. The desktop app and its text edito
 - **Install Node, and Typst for PDFs.** Studio needs Node 24.22.1 or a later version 24, or Node 26. PDF export also needs Typst 0.15.1.
 - **Replace a course in the same LMS activity.** If your LMS keeps learners' progress when you do that, as Moodle does, learners carry on where they were in the new copy.
 - **Don't go back to an older SCORM 1.2 copy after learners have used the new one.** A copy exported before 0.4.0 may not be able to use progress that the new one saved. Learners may see no progress there, and what they do may not be saved. Their progress opens again when you restore the 0.4.0 copy.
-- **Check your pass mark if the course has a `praxity.json` file.** This file in the course folder holds export settings. Studio used to ignore the whole file if it left some settings out. Now its pass mark applies, so the course may start to report passed or failed.
-- **Look for unsaved drafts.** If you used the text editor that opened in the browser, `praxity recovery list <course>` lists drafts it kept, and `praxity recovery export-drafts <course> <new-folder>` copies each one to a text file. Copy the text you want into the lesson yourself.
+- **Check your pass mark if the course has a `praxity.json` file.** This file in the course folder holds export settings. Studio used to ignore the whole file if it left out `version`, `format` or `completionThreshold`. Now its settings apply, so the course may start to report passed or failed. A course with a pass mark needs at least one required, scored question, or the export stops.
+- **Look for unsaved drafts.** If you edited text in the browser with an earlier command-line version, `praxity recovery list <course>` lists drafts it kept, and `praxity recovery export-drafts <course> <new-folder>` copies each one to a text file. Copy the text you want into the lesson yourself.
 
 ### What looks different
 
-- Courses in the Pages layout that don't set a layout in `course.yaml` now show a bar at the bottom with Previous, the page number and Next, and a course outline beside the page. To keep the previous layout, set `navLayout: sidebar` under `design` in `course.yaml`.
-- The course outline ticks a page only when the learner has finished it, not when they open it, and shows how many pages of the course are done.
+- Courses that show one page at a time and have no `navLayout` or `navArchetype` in `course.yaml` now show a bar at the bottom with Previous, the page number and Next, and a course outline beside the page. This applies to the whole course, so a different layout set in one lesson is ignored, with a warning. To keep the previous layouts, set `navLayout: sidebar` under `design` in `course.yaml`.
+- The course outline ticks a page only when the learner has finished it, not when they open it, and shows how many pages of the course are done. Learners partway through lose the tick on pages they had only opened. The ticks don't affect completion in the LMS.
 - The button at the end of a lesson names the next lesson instead of saying "Next Module".
 - The last page says "Course complete" only when the course is complete. Until then it says "End of course".
 - If your course sets `colorText`, then hints, option letters and borders take a tint of that colour where contrast allows.
 - The highlight activity and the retrieval sheet sit in a card, like the other practice activities.
-- A checked question says Correct or Incorrect even when you wrote no feedback. To hide the result and the marks on the answers, write `feedback: never` before the first option. "Incorrect" replaces "Not quite".
+- A checked question says Correct or Incorrect even when you wrote no feedback. To hide the result and the marks on the answers, write `feedback: never` before the first option, in a question that has no written feedback. "Incorrect" replaces "Not quite".
 - Spacing and tick boxes grow with the text when a learner enlarges it.
 
 ### Fixes for learners
 
-A rule, in this list, is a condition you write in a lesson, such as one that hides a block or requires it.
+In these notes, a rule is a condition you write in a lesson, such as one that hides a block or requires it.
 
 Answers and progress:
 
@@ -41,7 +41,7 @@ Answers and progress:
 - A failed save or a failed read no longer erases saved progress.
 - When a learner opens the last page they still had to see, a course without a pass mark is reported complete at once. Before, closing the browser on a phone could lose the completion.
 - Pages you removed from a course no longer count toward completion.
-- A finished SCORM 2004 course without a pass mark reopens for viewing only, so the finished record in the LMS stays as it was.
+- A finished SCORM 2004 course without a pass mark reopens for viewing only, so the finished record in the LMS stays as it was. Answers given then aren't recorded. In such a course, opening the last page can finish it before the learner answers there, so put questions you need answered on earlier pages.
 
 Questions:
 
@@ -50,22 +50,24 @@ Questions:
 - Fill-in-the-blank answers are right whichever style of apostrophe or quotation mark the learner types.
 - A hotspot question with several right spots can now be answered correctly.
 - A learner can't use up a try by submitting an empty answer, and a question group says which question still needs an answer.
+- When a learner submits a match, categorize, matrix or fill-in-the-blank question with a part left empty, the answer is still there when they come back.
 - A question group gives its result even when a rule keeps one of its required questions hidden.
 - A question group with a pass mark but no scored questions now passes at that mark. It used to pass only when every answer was right.
 
 Moving through the course:
 
-- Next no longer waits for an activity that a rule hides, or for a question group the learner has already completed.
+- Next no longer waits for an activity that a rule hides, or for a question group, card set or accordion the learner has already completed.
+- In HTML courses, "Review course" on the last page opens the first page again.
 - When Next can't open the next page, it leads the learner to the activity that is still to do, including one on another slide of a card set or on the back of a card.
 - Arrow keys stay inside a question on a card, and scroll a wide table on a slide.
-- A link to a later slide opens that slide alone, not the whole lesson on one page.
+- In Guided slides, a link to a later slide opens that slide alone, even if an earlier required self-check isn't done.
 - A rule that adds or subtracts points counts once each time its condition becomes true. It could count the same answer more than once.
 - A rule that jumps to a block now opens the page that holds it.
 - Links in checklist items work.
 
 Screen readers, voice control and small screens:
 
-- After Check, a screen reader reads the result and feedback for every option the learner ticked.
+- After Check, a screen reader reads the result and feedback of every ticked option with the Try again or Continue button.
 - Voice control users can say the words shown on Previous and Next.
 - Pages in languages such as `fr-ca` are read with the right voice.
 - Long lines of code wrap or scroll in their own box, so the page no longer scrolls sideways on a phone.
@@ -81,33 +83,36 @@ Screen readers, voice control and small screens:
 Before you export:
 
 - `praxity studio <course>` lists every lesson error before it opens the preview. You can fix them and choose "Check again", or open the preview anyway.
-- `praxity inspect <course>` and a refused export list the same errors, each with its file, its line and what to change, in English or French. If a script runs `inspect`, note that it now exits with status 1 for all of them. It used to exit with 0 for many.
-- The export warns you about a missing file, a recording that may no longer match its text, a style setting that has no effect, and a rule that can hide a question the pass mark needs.
-- `praxity studio <course> --review` opens the course with a comments panel, a way to show the right answers, and a list of problems on each page, such as an image without alt text.
-- `praxity edit` says how to correct its arguments.
-- Studio keeps an ID for each page and question, so that learners' saved answers stay with the right one. When an edit would lose an ID, `praxity identity init` now explains how to keep it.
+- `praxity inspect <course>` and a refused export list the same lesson errors, each with its file, its line and what to change, in English or French. If a script runs `inspect`, note that it now exits with status 1 for every lesson error. A few other problems that stop the export, such as a missing lesson file, are warnings with status 0.
+- The export warns you about a missing image or linked file, a recording that may no longer match its text, a style setting that has no effect, such as `style` on a note, and a rule that can hide a question the pass mark needs.
+- `praxity studio <course> --review` opens the course with a comments panel, a way to show the right answers to multiple-choice questions, and a list of problems on each page, such as an image without alt text.
+- `praxity edit` says what to correct when it can't read your command.
+- Studio keeps an ID for each page and question, so that learners' saved answers stay with the right one. When an edit would lose an ID, `praxity identity init` now explains how to keep it. It also stops, and says what to do, when you copied a question and then changed the original. An export tells you when you need to run it.
 
 A course that exported with an earlier version stops now if it has:
 
 - a lesson listed in `course.yaml` whose file is missing
-- a `praxity.json` file with a value Studio can't use
-- a link address with a space in it, or one that starts with `/` and isn't in `/assets/`
+- a `praxity.json` file with a value Studio can't use, or with a pass mark when the course has no required, scored question
+- a link in an answer option, a fill-in-the-blank text or a bookmark whose address starts with `/` and isn't in `/assets/`
+- a link or media address of an unusual type, such as `file:` or `ftp:`
+- a language that isn't a language code, such as `French` instead of `fr`
 - a glossary term that no lesson defines, or that has two different definitions
 - a rule that requires a block learners can't complete, such as a note
+- a rule that requires a question group placed inside an accordion, tabs, columns or cards
 - a block placed inside another where it isn't allowed. Studio used to leave it out of the course without telling you
 - a GIF that flashes quickly
 
 Other changes:
 
-- A glossary definition appears wherever the course mentions the term, not only on the page that defines it.
+- A glossary definition now appears on every page that mentions the term, in text, headings, captions, tables and questions. Labels, answer options and feedback show only the term.
 - A text link to a file in `/assets/` works in HTML and SCORM exports, and HTML code shown as text no longer stops the export.
 - Phone links, and links to course files and pages, no longer stop the PDF export. A link to a file prints as its label with a footnote.
 - The PDF now includes a rating question's text and an order question's lists.
 - A lesson can show its own time, such as `time: About 12 minutes`.
-- `praxity studio` opens each course at a new address on your computer. Comments you typed but never sent in an earlier version stay at the old address. [Open Studio](../prax-format/cli.md#open-studio) says how to reach them.
-- Generated narration no longer runs a heading into the text after it, once you record the lesson again.
+- The address where `praxity studio` opens each course on your computer has changed once. Comments you typed but never sent in an earlier version stay at the old address. [Open Studio](../prax-format/cli.md#open-studio) says how to reach them.
+- Narration pauses after a heading that has its own recording, from the next export. Generated narration reads headings as complete sentences, once you record the lesson again.
 - If two authors each add a page with the same name and merge their work with Git, Studio still opens the course.
-- `praxity --version` also prints the commit it was built from.
+- `praxity --version` also prints an identifier for the exact build. Include it when you report a problem.
 - Studio and the exported course player are under the MIT licence.
 
 ## Owner steps before the first public release
