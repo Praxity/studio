@@ -5,6 +5,8 @@ const messages = {
 		"write-distractors-unsupported-runtime": "Write distractors can’t be published yet.",
 		"retrieval-sheet-invalid":
 			"The retrieval-sheet library refuses this content. Check the title, questions and answers.",
+		"blank-answer-glossary-term":
+			"A blank’s answer can’t contain a glossary term. Write the plain term in the answer, such as PPE instead of [PPE]{}, and put the glossary term elsewhere in the sentence.",
 		"private-choice-practice-only":
 			"A private choice must be optional, unscored, outside assessment groups and without a gate.",
 		"practice-no-tracking":
@@ -23,6 +25,8 @@ const messages = {
 			"La rédaction de mauvaises réponses ne peut pas encore être publiée.",
 		"retrieval-sheet-invalid":
 			"La bibliothèque de fiches de rappel refuse ce contenu. Vérifiez le titre, les questions et les réponses.",
+		"blank-answer-glossary-term":
+			"La réponse d’un blanc à remplir ne peut pas contenir un terme du glossaire. Écrivez le terme simple dans la réponse, par exemple EPI au lieu de [EPI]{}, et placez le terme du glossaire ailleurs dans la phrase.",
 		"private-choice-practice-only":
 			"Un choix privé doit être facultatif, sans score, hors des groupes d’évaluations et sans condition de progression.",
 		"practice-no-tracking":

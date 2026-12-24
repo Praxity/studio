@@ -7,7 +7,11 @@ import {
 import { previewMessages } from "../../shared/preview-messages";
 
 export interface CanvasPracticeDiagnostic {
-	code: "practice-no-tracking" | "private-choice-practice-only" | "require-not-completable";
+	code:
+		| "practice-no-tracking"
+		| "private-choice-practice-only"
+		| "blank-answer-glossary-term"
+		| "require-not-completable";
 	args?: PracticeSourceDiagnostic["messageRef"]["args"];
 	file?: string;
 	line?: number;
@@ -17,9 +21,12 @@ export interface CanvasPracticeDiagnostic {
 export function canvasPracticeDiagnostics(error: unknown): CanvasPracticeDiagnostic[] | undefined {
 	const diagnostics: CanvasPracticeDiagnostic[] = [];
 	const shown = (code: string): code is CanvasPracticeDiagnostic["code"] =>
-		["practice-no-tracking", "private-choice-practice-only", "require-not-completable"].includes(
-			code,
-		);
+		[
+			"practice-no-tracking",
+			"private-choice-practice-only",
+			"blank-answer-glossary-term",
+			"require-not-completable",
+		].includes(code);
 	if (error instanceof CoursePracticeAdmissionError) {
 		for (const { code, file, line, column, messageRef } of error.diagnostics)
 			if (shown(code))

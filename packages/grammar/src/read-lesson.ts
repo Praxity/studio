@@ -412,6 +412,7 @@ function projectLesson(
 				(diagnostic.code === "grammar-3"
 					? `Grammar 3 is no longer supported. Run: ${diagnostic.message.args.command}. Prepare the converter checkout from tag converter-v3-to-v4; see docs/context/converter-archive.md.`
 					: diagnostic.code === "private-choice-practice-only" ||
+							diagnostic.code === "blank-answer-glossary-term" ||
 							diagnostic.code === "unsupported-runtime"
 						? practiceDiagnosticMessage(diagnostic.code)
 						: diagnostic.message.key),

@@ -11,6 +11,7 @@ export interface PracticeSourceDiagnostic {
 		| "require-not-completable"
 		| "choice-invalid-attempts"
 		| "private-choice-practice-only"
+		| "blank-answer-glossary-term"
 		| "unsupported-runtime"
 		| "highlight-native-pdf-unsupported";
 	message: string;
@@ -60,17 +61,21 @@ export function practiceAdmissionDiagnostics(
 	for (const lesson of lessons) {
 		if (!("read" in lesson)) continue;
 		for (const error of lesson.read.errors) {
+			const blankTerm = error.messageRef.key === "grammar.v4.blank-answer-glossary-term";
 			if (
-				error.messageRef.key !== "grammar.v4.bad-setting-value" ||
-				error.messageRef.args.type !== "choice" ||
-				error.attribute !== "attempts"
+				!blankTerm &&
+				(error.messageRef.key !== "grammar.v4.bad-setting-value" ||
+					error.messageRef.args.type !== "choice" ||
+					error.attribute !== "attempts")
 			)
 				continue;
 			const line = error.line ?? lineColumn(lesson.read.tree.stream.source, error.start).line;
-			const code = "choice-invalid-attempts";
+			const code = blankTerm ? "blank-answer-glossary-term" : "choice-invalid-attempts";
 			diagnostics.push({
 				code,
-				message: choiceFactError(error.blockId, "attempts", locale).message,
+				message: blankTerm
+					? practiceDiagnosticMessage("blank-answer-glossary-term", locale)
+					: choiceFactError(error.blockId, "attempts", locale).message,
 				messageRef: {
 					key: `grammar.v4.${code}`,
 					args: { blockId: error.blockId, line, column: error.column },

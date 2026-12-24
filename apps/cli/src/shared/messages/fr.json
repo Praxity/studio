@@ -654,6 +654,7 @@
 			"child-count": "Le bloc n’a pas le bon nombre d’éléments",
 			"missing-image-alt": "Décrivez l’image ou marquez-la comme décorative",
 			"response-invariant": "Les réponses de l’évaluation sont incohérentes",
+			"blank-answer-glossary-term": "La réponse d’un blanc à remplir ne peut pas contenir un terme du glossaire. Écrivez le terme simple dans la réponse, par exemple EPI au lieu de [EPI]{}, et placez le terme du glossaire ailleurs dans la phrase.",
 			"undefined-glossary-term": "Le terme du glossaire n’a pas de définition",
 			"unknown-cast-speaker": "L’intervenant n’appartient pas à la distribution du cours",
 			"unknown-logic-name": "La cible de la règle est inconnue",
