@@ -163,9 +163,12 @@ export function renderPdfContent(block: PraxityBlock, ctx: PdfContentContext): s
 				: `[${content}]`;
 		};
 		const first = headers.map((_, i) => cell(i)).join(", ");
+		const repeat = !headers.some((_, i) =>
+			/<a\s|data-footer-content=/.test(getInlineField(owner, ["headers", i])),
+		);
 		return join(
 			title(owner),
-			`#{${headerRow ? ' show table.cell.where(y: 0): set text(weight: "bold");' : ""} table(columns: (${headers.map(() => "1fr").join(", ")},), align: (${alignments.join(", ")},), inset: 6pt, ${headerRow ? `fill: (_, y) => if y == 0 { px-tint }, table.header(repeat: true, ${first})` : first}${rows.length ? ", " : ""}${rows.flatMap((row, ri) => row.map((_, ci) => cell(ci, ri))).join(", ")}) }`,
+			`#{${headerRow ? ' show table.cell.where(y: 0): set text(weight: "bold");' : ""} table(columns: (${headers.map(() => "1fr").join(", ")},), align: (${alignments.join(", ")},), inset: 6pt, ${headerRow ? `fill: (_, y) => if y == 0 { px-tint }, table.header(repeat: ${repeat}, ${first})` : first}${rows.length ? ", " : ""}${rows.flatMap((row, ri) => row.map((_, ci) => cell(ci, ri))).join(", ")}) }`,
 			caption(owner),
 		);
 	};

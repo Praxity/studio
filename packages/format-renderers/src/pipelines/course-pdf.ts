@@ -518,7 +518,10 @@ function assertNoHighlightPdf(options: CoursePdfOptions): void {
 	);
 }
 
-export function buildCoursePdfSource(options: CoursePdfOptions): {
+export function buildCoursePdfSource(
+	options: CoursePdfOptions,
+	unprintedPages: ReadonlySet<string> = new Set(),
+): {
 	typstSource: string;
 	questionCount: number;
 	assetSources: ReadonlyMap<string, string>;
@@ -552,7 +555,7 @@ export function buildCoursePdfSource(options: CoursePdfOptions): {
 	let usesMath = false;
 	let scopeNumber = 0;
 	const headingRanks: number[] = [];
-	type InternalLink = { destination: string; refuse: () => never };
+	type InternalLink = { destination: string; page: boolean; refuse: () => never };
 	const internalLinks: InternalLink[][] = [];
 	const printedAnchors = new Set<string>();
 	let pageAnchors: Map<string, string> | undefined;
@@ -731,8 +734,8 @@ export function buildCoursePdfSource(options: CoursePdfOptions): {
 					](lesson.title, name || target, target),
 					id,
 				);
-			const internal = (destination: string) => {
-				linkTargets.push({ destination, refuse: refuse("missing") });
+			const internal = (destination: string, page = false) => {
+				linkTargets.push({ destination, page, refuse: refuse("missing") });
 				return `#link(<${destination}>)[${label}]`;
 			};
 			const url = target.trim();
@@ -749,7 +752,7 @@ export function buildCoursePdfSource(options: CoursePdfOptions): {
 			if (file) {
 				pageAnchors ??= publishedPageAnchors(options.lessons);
 				const page = pageAnchors.get(file);
-				if (page) return internal(page);
+				if (page && !unprintedPages.has(page)) return internal(page, true);
 			}
 			const rendered = safeTypstLink(url.startsWith("//") ? `https:${url}` : url, label);
 			if (rendered !== label) return rendered;
@@ -1693,8 +1696,15 @@ export function buildCoursePdfSource(options: CoursePdfOptions): {
 			(render, index) => `${answers.length || index ? "#pagebreak()\n" : ""}${render()}`,
 		),
 	];
-	for (const { destination, refuse } of internalLinks.flat())
-		if (!printedAnchors.has(destination)) refuse();
+	const brokenLinks = internalLinks
+		.flat()
+		.filter(({ destination }) => !printedAnchors.has(destination));
+	brokenLinks.find(({ page }) => !page)?.refuse();
+	if (brokenLinks.length)
+		return buildCoursePdfSource(
+			options,
+			new Set([...unprintedPages, ...brokenLinks.map(({ destination }) => destination)]),
+		);
 	const appendix = answerSections.length
 		? `#pagebreak()\n#heading(level: 1)[${strings.answers}]\n\n${answerSections.join("\n\n")}`
 		: "";

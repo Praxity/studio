@@ -152,6 +152,34 @@ it.each([
 	},
 );
 
+it.each([
+	["no content", ""],
+	["only an empty block", "```\n```\n"],
+])("prints a link to a page with %s as its label with the note", (_name, body) => {
+	const result = buildCoursePdfSource(
+		course([page("See [the draft](draft.html)."), `# Draft {hideTitle}\n\n${body}`]),
+	);
+	expect(result.typstSource).toContain(`the draft#footnote[${PRINTED_NOTE}]`);
+	expect(result.diagnostics.filter(({ message }) => message === NOTE)).toHaveLength(1);
+});
+
+it
+	.skipIf(!process.env.PRAXITY_TEST_TYPST)
+	.each([
+		"[file](assets/guide.zip)",
+		"[page](start.html)",
+		"[phone](tel:+18005550100)",
+		"[web](https://example.org)",
+		"Item@source{Survey, 2024}",
+	])("compiles a table longer than a page with %s in its header row", async (header) => {
+	const rows = Array.from({ length: 60 }, (_, index) => `| Row ${index + 1} | Text |`);
+	const { pdf } = await exportCoursePdf({
+		...course([page([`| ${header} | Other |`, "| --- | --- |", ...rows].join("\n"))]),
+		executablePath: process.env.PRAXITY_TEST_TYPST as string,
+	});
+	expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+});
+
 it.skipIf(!process.env.PRAXITY_TEST_TYPST)(
 	"compiles every kind of link in every field with real Typst",
 	async () => {
@@ -171,5 +199,4 @@ it.skipIf(!process.env.PRAXITY_TEST_TYPST)(
 		});
 		expect(pdf.toString("latin1")).toContain("(tel:+18005550100)");
 	},
-	60_000,
 );

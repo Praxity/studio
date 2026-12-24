@@ -54,6 +54,7 @@ Native workbooks preserve authored meaning through Typst, including shaping, hea
 - `renderPdfContent.visual`: Pick the variant whose built-in text size suits the printed width.
 - `renderPdfContent.warn`: Without authored alternative text the source data stays in print as the text equivalent.
 - `renderPdfContent.length`: Long, narrow source tables sit in two balanced halves, each with its header, when every word still fits the halved columns; otherwise the single table prints.
+- `renderPdfContent.table`: A header row that holds a link or a source note doesn't repeat on later pages. Typst repeats headers as PDF artifacts, and PDF/UA-1 allows no links in artifacts.
 - `renderPdfContent.columns`: Authored columns stay side by side, in their published proportions; a label stays with its column's content, and comparisons keep a dividing rule.
 
 ### `packages/format-renderers/src/pipelines/course-pdf-math.ts`
@@ -90,7 +91,7 @@ Native workbooks preserve authored meaning through Typst, including shaping, hea
 - `assertNoHighlightPdf.visit`: Permanent native limitation, independent of temporary runtime publication admission. Scan hidden descendants before rendering or staging any workbook.
 - `buildCoursePdfSource`: Pure preparation: referenced assets come only from selected printable content.
 - `buildCoursePdfSource.convert.element`: A heading stays a short title; its definition moves to the foot of the page.
-- `buildCoursePdfSource.link`: The one rule for every authored link. A link to a course page by its published filename goes to that page when it is printed. A file or page outside the PDF prints as its label with `courseOnlyNote`: a footnote inside text, so it fits headings and narrow table cells, and a line below a button or resource. An unsafe or malformed address, or a `#` target that isn't printed, stops the export.
+- `buildCoursePdfSource.link`: The one rule for every authored link. A link to a course page by its published filename goes to that page when it is printed. A file or page outside the PDF prints as its label with `courseOnlyNote`: a footnote inside text, so it fits headings and narrow table cells, and a line below a button or resource. An unsafe or malformed address, or a `#` target that isn't printed, stops the export. Whether a page prints is known only after every lesson is rendered, so a link to a page that turned out empty rebuilds the source with that page treated as outside the PDF.
 - `buildCoursePdfSource.finish`: The appended block, if any, is only the source list; its items print as page footnotes.
 - `buildCoursePdfSource.select`: Malformed response records become PDF diagnostics before normalization; the adapter requires identities on actual child records.
 - `buildCoursePdfSource.pageNotes`: Narration is collected per page as (paragraph, sentence) units; px-slide places as many beside the slide as fit its height and continues the rest below.
