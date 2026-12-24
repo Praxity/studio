@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 import { readLesson, readSelfCheckContent } from "@praxity/grammar";
+import { flattenLogicBlocks } from "@praxity/shared-blocks/logic/flatten-blocks";
 import AdmZip from "adm-zip";
 import { compileCourse, deployCourse, selfCheckContentInput } from "../../src/build";
 
@@ -46,7 +47,7 @@ test.beforeAll(async () => {
 				lessonId: "practice",
 				lessonTitle: "Practice",
 			})),
-			selfCheckContents: read.blocks
+			selfCheckContents: flattenLogicBlocks(read.blocks)
 				.filter((block) => block.type === "selfCheck")
 				.map((block) => selfCheckContentInput(block.id, readSelfCheckContent(read, block.id))),
 		});
