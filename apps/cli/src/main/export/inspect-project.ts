@@ -89,7 +89,12 @@ async function inspectProjectSnapshot(
 ): Promise<CourseInspection> {
 	const data = await readCourseManifestData(projectDir, { requireManifest: true });
 	const { manifest, orderedLessons } = data;
-	const identity = await resolvePublishableLessons(projectDir, adviceLocale);
+	const identity = await resolvePublishableLessons(
+		projectDir,
+		adviceLocale,
+		"runtime",
+		!data.missingLessons.length,
+	);
 	const preparation = orderedLessons.length
 		? await preparationWarnings(projectDir, identity, data, adviceLocale)
 		: [];

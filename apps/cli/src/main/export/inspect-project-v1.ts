@@ -666,7 +666,12 @@ async function inspectProjectSnapshot(
 	const data = await readCourseManifestData(projectDir, { requireManifest: true });
 	const { manifest, orderedLessons } = data;
 	const narrationSource = await optionalSource(projectDir, "narration.yaml");
-	const identity = await resolvePublishableLessons(projectDir, adviceLocale);
+	const identity = await resolvePublishableLessons(
+		projectDir,
+		adviceLocale,
+		"runtime",
+		!data.missingLessons.length,
+	);
 	const preparation = orderedLessons.length
 		? await preparationWarnings(projectDir, identity, data, adviceLocale)
 		: [];

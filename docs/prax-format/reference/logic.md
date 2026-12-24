@@ -42,6 +42,10 @@ For a question with a right answer, `result` is `"correct"` or `"incorrect"` onc
 
 Other blocks have no fields. For a `group`, read its questions, for example `block:safetyCheck.isCompleted`. Export and `praxity inspect` refuse a condition on a field that its block doesn't have, with `unknown-block-field`, because the rule could never work and could block Next for good.
 
+A `free-response` with `download` has no Submit button, so learners can't complete it. Conditions can't read it and `require` can't name it. Two kinds keep a button and work as usual: a question in a `group`, and one with `private` that isn't scored.
+
+A rule with `disableCompletion` must read a block that is on its own page, or a self-check on any page. Exporting a whole course and `praxity inspect` refuse such a rule with `unknown-logic-name` when no published block has the name, and with `logic-block-other-page` when the block is on another page, because Next could stay blocked for good. In other rules the same mistake gives a warning, and Studio's preview still opens the course.
+
 | Action | Form |
 |---|---|
 | Show or hide named blocks | show @name, @other; hide @name, @other |

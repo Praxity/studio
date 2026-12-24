@@ -262,6 +262,7 @@ export async function exportProject(
 					options.projectDir,
 					options.adviceLocale,
 					options.format === "pdf" ? "native-pdf" : "runtime",
+					options.scope === "course",
 				);
 				lessons = admission.lessons;
 				const selectedLesson =

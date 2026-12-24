@@ -219,7 +219,7 @@ A private question tells learners where the answer is kept. In SCORM courses: "Y
 
 | Setting | Values | Default | Purpose |
 |---|---|---|---|
-| `download` | `txt`, `docx`, `both` | Omitted | Offer response downloads in these formats. |
+| `download` | `txt`, `docx`, `both` | Omitted | Offer response downloads in these formats. The download buttons replace Submit, so [rules](logic.md) can't read or require the question, unless it is in a `group` or is `private` and not scored. |
 | `private` | `true`, `false` | Omitted | Keep the response out of LMS reporting. |
 
 | Part | Learner text |

@@ -9,6 +9,8 @@ export interface PracticeSourceDiagnostic {
 		| "practice-no-tracking"
 		| "require-not-completable"
 		| "unknown-block-field"
+		| "unknown-logic-name"
+		| "logic-block-other-page"
 		| "choice-invalid-attempts"
 		| "private-choice-practice-only"
 		| "unsupported-runtime"
@@ -27,6 +29,7 @@ export function practiceAdmissionDiagnostics(
 	lessons: readonly PracticeAdmissionLesson[],
 	locale = "en",
 	format: "runtime" | "native-pdf" = "runtime",
+	wholeCourse = false,
 ): PracticeSourceDiagnostic[] {
 	const diagnostics: PracticeSourceDiagnostic[] = validateCourse(
 		lessons.map((lesson) => ({
@@ -38,7 +41,12 @@ export function practiceAdmissionDiagnostics(
 			diagnostic.code !== "practice-no-tracking" &&
 			diagnostic.code !== "require-not-completable" &&
 			diagnostic.code !== "unknown-block-field" &&
-			diagnostic.code !== "private-choice-practice-only"
+			diagnostic.code !== "private-choice-practice-only" &&
+			!(
+				wholeCourse &&
+				diagnostic.message.args.holdsNext &&
+				(diagnostic.code === "unknown-logic-name" || diagnostic.code === "logic-block-other-page")
+			)
 		)
 			return [];
 		return [

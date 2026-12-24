@@ -116,12 +116,14 @@ export function lessonDiagnostics(
 	identity: ResolvedCourseIdentity,
 	locale = "en",
 	format: "runtime" | "native-pdf" = "runtime",
+	wholeCourse = false,
 ): { practice: PracticeSourceDiagnostic[]; diagnostics: LessonDiagnostic[] } {
 	const files = [...identity.lessons.keys()];
 	const practice = practiceAdmissionDiagnostics(
 		[...identity.lessons].map(([path, read]) => ({ path, read })),
 		locale,
 		format,
+		wholeCourse,
 	);
 	const diagnostics = [
 		...practice.map((diagnostic) => {
@@ -137,8 +139,9 @@ function assertPublishableLessons(
 	identity: ResolvedCourseIdentity,
 	locale?: string,
 	format?: "runtime" | "native-pdf",
+	wholeCourse?: boolean,
 ): void {
-	const { practice, diagnostics } = lessonDiagnostics(identity, locale, format);
+	const { practice, diagnostics } = lessonDiagnostics(identity, locale, format, wholeCourse);
 	if (diagnostics.length)
 		throw new LessonDiagnosticsError(
 			practice[0]?.code ?? "project_invalid",
@@ -151,9 +154,10 @@ export async function resolvePublishableLessons(
 	projectDir: string,
 	locale?: string,
 	format?: "runtime" | "native-pdf",
+	wholeCourse?: boolean,
 ): Promise<ResolvedCourseIdentity> {
 	const identity = await resolveLessonSources(projectDir);
-	assertPublishableLessons(identity, locale, format);
+	assertPublishableLessons(identity, locale, format, wholeCourse);
 	return identity;
 }
 

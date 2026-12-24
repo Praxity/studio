@@ -408,6 +408,8 @@ async function errorExecution(
 				"choice-invalid-attempts",
 				"require-not-completable",
 				"unknown-block-field",
+				"unknown-logic-name",
+				"logic-block-other-page",
 			].includes(error.code) ||
 			error.code.startsWith("highlight-");
 		return jsonExecution(
