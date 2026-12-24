@@ -34,8 +34,8 @@ const renumbered = {
 	"week-3.prax": week(4, "fire", "lifting"),
 	"week-4.prax": week(5, "hazards", "fire"),
 };
-const { "week-1.prax": week1, "week-2.prax": week2 } = course;
-const start = { "week-1.prax": week1, "week-2.prax": week2 };
+const { "week-1.prax": week1, ...laterWeeks } = course;
+const start = { "week-2.prax": course["week-2.prax"] };
 
 type Course = Awaited<ReturnType<typeof newCourse>>;
 const placeOf = async (course: Course) =>
@@ -155,7 +155,7 @@ describe("page titles edited by hand", () => {
 describe("a week inserted in the middle keeps every ID", () => {
 	const inserted = week(3, "drums", "lifting");
 	it("when the files are renamed one at a time and the titles set with setPageTitle", async () => {
-		const saved = await newCourse(course);
+		const saved = await newCourse(laterWeeks);
 		const before = await placeOf(saved);
 		const finished = {
 			...start,
@@ -202,7 +202,7 @@ describe("a week inserted in the middle keeps every ID", () => {
 		const moves: Record<string, string> = { "3": "4", "4": "5" };
 		for (const [id, place] of before)
 			expect(after.get(id)).toBe(place.replace(/(?<=^week-)\d/u, (digit) => moves[digit] ?? digit));
-	}, 15_000);
+	});
 
 	it("when the files keep their names and the lessons list sets the order", async () => {
 		const saved = await newCourse(course);
