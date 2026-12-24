@@ -1,4 +1,5 @@
 import {
+	requestSelfCheckFrame,
 	selfCheckConsumers,
 	selfCheckEpochTicket,
 	setSelfCheckTimeout,
@@ -25,14 +26,13 @@ const REQUIRED_MESSAGES: Record<string, string> = {
 	card: "Please review these cards",
 };
 
+const ACTIVITY_TYPES = ["assessment", "checklist", "rating", "selfCheck", "signature"];
+const RECHECK_EVENTS = ["praxity:block-interaction", "praxity:visibility-change"];
+
 export interface RequiredBlocksResult {
 	valid: boolean;
 	firstIncomplete: HTMLElement | null;
 	blockType: string | null;
-}
-
-export function getActiveRequiredValidationBlock(): HTMLElement | null {
-	return _activeRequiredValidationBlock;
 }
 
 function hasAttrTrue(el: HTMLElement, attr: string): boolean {
@@ -79,19 +79,52 @@ export function isRequiredBlockComplete(el: HTMLElement): boolean {
 	return false;
 }
 
+function isActivity(el: HTMLElement): boolean {
+	const type = el.dataset.blockType ?? "";
+	if (type !== "card") return ACTIVITY_TYPES.includes(type);
+	const cards = el.querySelector<HTMLElement>("[data-card-root]");
+	return cards !== null && hasCardToTurn(cards);
+}
+
+function rulesHideEveryActivity(container: HTMLElement): boolean {
+	if (isActivity(container)) return false;
+	const hiddenByRule = (el: HTMLElement | null | undefined): boolean =>
+		!!el &&
+		el !== container &&
+		(window.__praxityLogicEngine?.isHidden?.(String(el.dataset.blockId)) === true ||
+			hiddenByRule(el.parentElement?.closest<HTMLElement>("[data-block-type]")));
+	const activities = [...container.querySelectorAll<HTMLElement>("[data-block-type]")].filter(
+		isActivity,
+	);
+	return activities.length > 0 && activities.every(hiddenByRule);
+}
+
+function holdsNext(el: HTMLElement): boolean {
+	return (
+		el.dataset.required === "true" &&
+		!el.closest("[hidden]") &&
+		!isRequiredBlockComplete(el) &&
+		!rulesHideEveryActivity(el)
+	);
+}
+
 export function checkRequiredBlocks(): RequiredBlocksResult {
 	if (typeof document === "undefined")
 		return { valid: true, firstIncomplete: null, blockType: null };
-	const requiredEls = document.querySelectorAll('[data-required="true"]');
-	for (let i = 0; i < requiredEls.length; i++) {
-		const el = requiredEls[i] as HTMLElement;
-		if (el.closest("[hidden]")) continue;
-		const blockType = el.getAttribute("data-block-type") ?? null;
-		if (!isRequiredBlockComplete(el)) {
-			return { valid: false, firstIncomplete: el, blockType };
-		}
-	}
-	return { valid: true, firstIncomplete: null, blockType: null };
+	const firstIncomplete =
+		[...document.querySelectorAll<HTMLElement>('[data-required="true"]')].find(holdsNext) ?? null;
+	return {
+		valid: !firstIncomplete,
+		firstIncomplete,
+		blockType: firstIncomplete?.getAttribute("data-block-type") ?? null,
+	};
+}
+
+function recheckRequiredValidation(): void {
+	requestSelfCheckFrame(() => {
+		const block = _activeRequiredValidationBlock;
+		if (block && !(block.isConnected && holdsNext(block))) clearRequiredValidation();
+	}, selfCheckEpochTicket());
 }
 
 export function clearRequiredValidation(): void {
@@ -118,6 +151,8 @@ export function clearRequiredValidation(): void {
 		_ownedAria = undefined;
 	}
 	_activeRequiredValidationBlock = null;
+	for (const event of RECHECK_EVENTS)
+		document.removeEventListener(event, recheckRequiredValidation);
 	for (const el of document.querySelectorAll(".praxity-required-message")) {
 		el.remove();
 	}
@@ -204,6 +239,7 @@ export function showRequiredValidation(): boolean {
 	(turnButton ?? result.firstIncomplete).after(msgEl);
 
 	_activeRequiredValidationBlock = result.firstIncomplete;
+	for (const event of RECHECK_EVENTS) document.addEventListener(event, recheckRequiredValidation);
 	result.firstIncomplete.setAttribute("data-required-highlight", "true");
 	const validation = _ownedAria;
 	const current = selfCheckEpochTicket();

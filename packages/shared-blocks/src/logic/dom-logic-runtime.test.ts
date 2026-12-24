@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearRequiredValidation, showRequiredValidation } from "../viewer/required-blocks.ts";
+import {
+	checkRequiredBlocks,
+	clearRequiredValidation,
+	showRequiredValidation,
+} from "../viewer/required-blocks.ts";
 import { initDomLogicRuntime } from "./dom-logic-runtime.ts";
 
 const config = {
@@ -325,6 +329,82 @@ describe("initDomLogicRuntime", () => {
 
 		expect(document.querySelector(".praxity-required-message")).toBeNull();
 		expect(block("reveal").querySelector("button")).not.toHaveAttribute("aria-invalid");
+	});
+
+	it("clears stale required validation when a rule hides the block", () => {
+		runtime = initDomLogicRuntime(config);
+		block("reveal").setAttribute("data-required", "true");
+		block("reveal").setAttribute("data-block-type", "assessment");
+		expect(showRequiredValidation()).toBe(true);
+
+		block("rating").setAttribute("data-rating-value", "1");
+		document.dispatchEvent(new CustomEvent("praxity:block-interaction"));
+
+		expect(block("reveal").hidden).toBe(true);
+		expect(document.querySelector(".praxity-required-message")).toBeNull();
+	});
+
+	describe("a required accordion with a checklist that a rule hides", () => {
+		const accordionConfig = {
+			...config,
+			blocks: [
+				{ id: "rating", type: "rating", data: {} },
+				{ id: "panels", type: "accordion", data: {} },
+				{ id: "note", type: "note", data: {} },
+				{ id: "list", type: "checklist", data: {} },
+				{ id: "second", type: "checklist", data: {} },
+			],
+		};
+		const hide = (...targets: string[]) => ({
+			...accordionConfig,
+			logic: {
+				...config.logic,
+				visibility: [],
+				rules: [{ ...config.logic.rules[0], actions: [{ type: "hide", targets }] }],
+			},
+		});
+		const frames: FrameRequestCallback[] = [];
+		const rate = (value: number) => {
+			block("rating").setAttribute("data-rating-value", String(value));
+			document.dispatchEvent(new CustomEvent("praxity:block-interaction"));
+			while (frames.length) frames.shift()?.(0);
+		};
+		beforeEach(() => {
+			frames.length = 0;
+			vi.mocked(window.requestAnimationFrame).mockImplementation((callback) =>
+				frames.push(callback),
+			);
+			document.body.innerHTML = `
+				<main id="praxity-root">
+					<div class="praxity-block" data-block-id="rating" data-rating-value="1"></div>
+					<div class="praxity-block" data-block-id="panels" data-block-type="accordion" data-required="true">
+						<div aria-hidden="true">
+							<div class="praxity-block" data-block-id="note" data-block-type="note">
+								<div class="praxity-block" data-block-id="list" data-block-type="checklist"><button>Task</button></div>
+							</div>
+						</div>
+						<div aria-hidden="true">
+							<div class="praxity-block" data-block-id="second" data-block-type="checklist"><button>Task</button></div>
+						</div>
+					</div>
+				</main>`;
+		});
+
+		it("lets the learner go on only while every activity in it is hidden", () => {
+			runtime = initDomLogicRuntime(hide("note", "second"));
+			expect(checkRequiredBlocks().valid).toBe(true);
+			rate(5);
+			expect(checkRequiredBlocks().valid).toBe(false);
+			expect(showRequiredValidation()).toBe(true);
+			rate(1);
+			expect(checkRequiredBlocks().valid).toBe(true);
+			expect(document.querySelector(".praxity-required-message")).toBeNull();
+		});
+
+		it("still waits for an activity in a closed section that no rule hides", () => {
+			runtime = initDomLogicRuntime(hide("note"));
+			expect(checkRequiredBlocks().valid).toBe(false);
+		});
 	});
 
 	it("shows and hides a conditional heading with its section contents", () => {
