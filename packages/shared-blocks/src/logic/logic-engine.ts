@@ -1,3 +1,4 @@
+import { readLearnerBlockState } from "../learner-block-state";
 import {
 	readSelfCheckField,
 	type SelfCheckConsumers,
@@ -52,6 +53,7 @@ export class LogicEngine {
 	private visibleBlockIds: Set<string>;
 	private requiredEffects = new Map<HTMLElement, RequiredEffect>();
 	private completionBlocked = false;
+	private settled = false;
 	private completionReasons: string[] = [];
 	private returning: boolean;
 
@@ -96,6 +98,7 @@ export class LogicEngine {
 		const { counted } = this.variableStore;
 		const assigned = new Set<string>();
 		let changed = false;
+		let settled = true;
 
 		for (const logic of this.logicBlocks) {
 			if (!current()) return;
@@ -109,6 +112,7 @@ export class LogicEngine {
 					)
 				)
 					this.completionBlocked = true;
+				settled = false;
 				continue;
 			}
 			const key = countedRuleKey(logic.blockId);
@@ -116,14 +120,11 @@ export class LogicEngine {
 				changed ||= counted[key] !== value;
 				counted[key] = value;
 			};
-			const countable =
-				isCountingRule(logic.actions) &&
-				logic.conditions.rules.every(
-					({ source }) =>
-						!findBlockElement(
-							resolveBlockRef(this.pageBlocks, source.replace("block:", "")),
-						)?.closest("[data-island]:not([data-hydrated])"),
-				);
+			const waiting = logic.conditions.rules
+				.map(({ source }) => resolveBlockRef(this.pageBlocks, source.replace("block:", "")))
+				.filter((id) => findBlockElement(id)?.closest("[data-island]:not([data-hydrated])"));
+			if (waiting.some((id) => readLearnerBlockState(id) !== undefined)) settled = false;
+			const countable = isCountingRule(logic.actions) && waiting.length === 0;
 			if (!evaluateConditions(logic.conditions, this.provider)) {
 				if (countable) mark(0);
 				continue;
@@ -156,7 +157,9 @@ export class LogicEngine {
 			);
 		}
 		if (changed && current()) this.variableStore.persist();
-		if (!retry && current()) this.restoreInactiveDomEffects();
+		if (retry || !current()) return;
+		this.settled = settled;
+		this.restoreInactiveDomEffects();
 	}
 
 	refreshVisibility(current: () => boolean = () => true): void {
@@ -184,6 +187,10 @@ export class LogicEngine {
 
 	getCompletionReasons(): string[] {
 		return [...this.completionReasons];
+	}
+
+	isHidden(blockId: string): boolean {
+		return this.settled && !this.visibleBlockIds.has(blockId);
 	}
 
 	getVisibleBlockIds(): Set<string> {

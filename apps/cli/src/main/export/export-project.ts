@@ -249,7 +249,7 @@ export async function exportProject(
 		});
 
 	let baseInput: ProjectExportInput;
-	let accessibilitySources: ReadLessonResult[] = [];
+	let accessibilitySources: ReadonlyMap<string, ReadLessonResult> = new Map();
 	let lessons: ReadonlyMap<string, ReadLessonResult> = new Map();
 	let pdfAssets: Map<string, Uint8Array> | undefined;
 	try {
@@ -267,9 +267,11 @@ export async function exportProject(
 				const selectedLesson =
 					options.lessonFilename ??
 					(options.scope === "lesson" ? manifest.orderedLessons[0] : undefined);
-				accessibilitySources = [...admission.lessons]
-					.filter(([filename]) => options.scope === "course" || filename === selectedLesson)
-					.map(([, read]) => read);
+				accessibilitySources = new Map(
+					[...admission.lessons].filter(
+						([filename]) => options.scope === "course" || filename === selectedLesson,
+					),
+				);
 				const completionSettings =
 					options.format === "pdf"
 						? { completionThreshold: 0, requireKnowledgeChecks: false, passingScore: undefined }
@@ -314,14 +316,8 @@ export async function exportProject(
 			},
 			options.manifestPolicy === "write" ? "write" : "read",
 		);
-	} catch (caught) {
-		const oldFormat =
-			caught instanceof LessonDiagnosticsError &&
-			!(caught.cause instanceof CoursePracticeAdmissionError) &&
-			caught.diagnostics.find(({ code }) => code === "grammar-3");
-		if (oldFormat)
-			throw new ProjectExportError("project_invalid", oldFormat.message, { cause: caught });
-		const error = caught instanceof LessonDiagnosticsError ? caught.cause : caught;
+	} catch (error) {
+		if (error instanceof LessonDiagnosticsError) throw error;
 		if (error instanceof HighlightNarrationError)
 			throw new ProjectExportError(error.code, error.message, { cause: error });
 		if (error instanceof LessonRuntimeError)

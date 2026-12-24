@@ -34,6 +34,7 @@ declare global {
 			evaluate: () => void;
 			getJumpTarget: () => string | null;
 			isCompletionBlocked?: () => boolean;
+			isHidden?: (blockId: string) => boolean;
 		};
 		__praxityPageIdMap?: Record<string, string>;
 		__PRAXITY_STRINGS__?: Record<string, string>;

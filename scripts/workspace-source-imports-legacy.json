@@ -66,7 +66,7 @@
 		"@praxity/grammar/src/page-nav-overrides.ts"
 	],
 	"packages/export-pipeline/src/practice-admission.ts": [
-		"@praxity/grammar/src/practice-diagnostics.ts"
+		"@praxity/grammar/src/lesson-error-messages.ts"
 	],
 	"packages/export-pipeline/src/runtime-plan.ts": ["@praxity/grammar/src/nav-archetype-layout.ts"],
 	"packages/export-pipeline/template/src/islands/island-deck.ts": [

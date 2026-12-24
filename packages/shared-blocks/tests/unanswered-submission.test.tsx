@@ -3,10 +3,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { useEffect, useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readBlockFixture } from "../../grammar/__tests__/helpers/lesson-fixture.ts";
+import { compileVisibleExpression } from "../../grammar/src/logic-condition";
 import { PreviewAssessmentBlock } from "../src/blocks/AssessmentBlock";
 import { adaptGrammarPreviewBlocks } from "../src/grammar-adapter";
 import { LocaleContext } from "../src/i18n/locale-context";
 import { getStrings } from "../src/i18n/strings";
+import { initDomLogicRuntime } from "../src/logic/dom-logic-runtime";
 import type { AssessmentBlockData, PraxityBlock } from "../src/types";
 import { initAssessmentGroups } from "../src/viewer/assessment-group-runtime";
 
@@ -642,6 +644,111 @@ Say {hello} and {goodbye}.
 				"0 of 2 correct · Score: 0% - Not passed",
 			),
 		);
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
+});
+
+describe("a group with a question that a rule can hide", () => {
+	let rules: ReturnType<typeof initDomLogicRuntime> = null;
+	afterEach(() => {
+		rules?.destroy();
+		rules = null;
+	});
+	const open = (settings: string, ...members: string[]) => {
+		installState();
+		const blocks = group(settings, ...members);
+		render(<Page blocks={blocks} />);
+		rules = initDomLogicRuntime({
+			courseId: "course",
+			pageId: "page",
+			blocks,
+			logic: {
+				visibility: blocks.flatMap(({ id, data }) =>
+					typeof data.visible === "string"
+						? [{ blockId: id, conditions: compileVisibleExpression(data.visible) }]
+						: [],
+				),
+			},
+		});
+		const reported: Record<string, unknown>[] = [];
+		const listen = (event: Event) => reported.push((event as CustomEvent).detail);
+		document.addEventListener("praxity:assessment-group-complete", listen, { once: true });
+		return { ids: memberIds(blocks), reported };
+	};
+	const results = () => document.querySelector("[data-assessment-group-results]") as HTMLElement;
+	const never = 'visible="ready"';
+	const afterFirst = 'visible="block:first.isCorrect is true"';
+
+	it("needs an answer to the visible question when only a hidden one is required", async () => {
+		open(
+			"mode=all",
+			choice("First"),
+			choice("Second", `required ${never}`),
+			choice("Third", never),
+		);
+		await submitGroup("Check all");
+		expect(results()).toHaveTextContent("Not answered: Question 1: First");
+		expect(results()).not.toHaveTextContent("Third");
+		fireEvent.click(radio("First right"));
+		await submitGroup("Check all");
+		expect(results()).toHaveTextContent("1 of 1 correct · Passed");
+	});
+
+	it("reports no result when every question is hidden", async () => {
+		const { reported } = open("mode=all", choice("First", `scored dontKnow=false ${never}`));
+		await submitGroup("Submit all");
+		expect(reported).toEqual([]);
+		expect(results()).toBeEmptyDOMElement();
+	});
+
+	it("compares the pass mark with the share of right answers when the only scored question is hidden", async () => {
+		const { reported } = open(
+			"mode=all passingScore=50",
+			choice("First", "required dontKnow=false"),
+			choice("Second", `scored dontKnow=false ${never}`),
+			choice("Third", "required dontKnow=false"),
+		);
+		fireEvent.click(radio("First right"));
+		fireEvent.click(radio("Third wrong"));
+		await submitGroup("Submit all");
+		expect(results()).toHaveTextContent("1 of 2 correct · Passed");
+		expect(results()).toHaveTextContent("Question 3: Third");
+		expect(results()).not.toHaveTextContent("Second");
+		expect(document.querySelector("[data-assessment-group-progress]")).toHaveTextContent(
+			"Questions completed: 1 of 2",
+		);
+		expect(reported).toEqual([
+			expect.objectContaining({ passed: true, correct: true, memberCount: 2 }),
+		]);
+	});
+
+	it("asks for a revealed question when every question needs an answer", async () => {
+		const { ids, reported } = open(
+			"mode=all requireAll",
+			choice("First", "name=first scored dontKnow=false"),
+			choice("Second", `scored dontKnow=false ${afterFirst}`),
+		);
+		fireEvent.click(radio("First right"));
+		await submitGroup("Submit all");
+		expect(member(ids[0])).toHaveAttribute("data-result", "correct");
+		expect(screen.getByRole("alert")).toHaveTextContent(missingMessage("Question 2: Second"));
+		expect(member(ids[0]).contains(document.activeElement)).toBe(true);
+		expect(reported).toEqual([]);
+		fireEvent.click(radio("Second wrong"));
+		await submitGroup("Submit all");
+		expect(results()).toHaveTextContent("1 of 2 correct · Score: 50%");
+	});
+
+	it("leaves out the hidden question when the learner presses twice", async () => {
+		open(
+			"mode=all",
+			choice("First", "scored dontKnow=false"),
+			choice("Second", `scored dontKnow=false ${never}`),
+		);
+		fireEvent.click(radio("First right"));
+		fireEvent.click(await screen.findByRole("button", { name: "Submit all" }));
+		await submitGroup("Submit all");
+		expect(results()).toHaveTextContent("1 of 1 correct · Score: 100% - Passed");
 		expect(screen.queryByRole("alert")).toBeNull();
 	});
 });

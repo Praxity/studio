@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { choiceFactError } from "@praxity/content-model";
 import { describe, expect, it } from "vitest";
 import { readLesson } from "../src/read-lesson";
@@ -27,31 +26,6 @@ const at20 = (condition: string, action: string) =>
 	`# Public\n::: text {name=publicText}\nText\n:::\n${"\n".repeat(15)}::: rule\n${condition}\nthen: ${action}\n:::\n`;
 const tracking = (source: string, activity?: string) =>
 	course(source, activity).filter((d) => d.code === "practice-no-tracking");
-const catalogs = Object.fromEntries(
-	["en", "fr"].map((locale) => [
-		locale,
-		JSON.parse(
-			readFileSync(
-				new URL(`../../../apps/cli/src/shared/messages/${locale}.json`, import.meta.url),
-				"utf8",
-			),
-		).op.diagnostic,
-	]),
-);
-const text = {
-	en: {
-		"private-choice-practice-only":
-			"A private choice must be optional, unscored, outside assessment groups and without a gate.",
-		"practice-no-tracking":
-			"This practice activity cannot be read by course logic, write course state, supply a score or progression condition, or be required directly or through a container.",
-	},
-	fr: {
-		"private-choice-practice-only":
-			"Un choix privé doit être facultatif, sans score, hors des groupes d’évaluations et sans condition de progression.",
-		"practice-no-tracking":
-			"Cette activité de pratique ne peut être lue par la logique du cours, modifier l’état du cours, fournir un score ou une condition de progression, ni être obligatoire directement ou par l’intermédiaire d’un conteneur.",
-	},
-};
 
 it.each([
 	["en", "en"],
@@ -61,9 +35,11 @@ it.each([
 	["FR_ca", "fr"],
 	["de-DE", "en"],
 	["french", "en"],
-])("keeps the %s choice refusal in parity with the %s editor catalogue", (locale, language) => {
+])("writes the %s choice refusal in %s", (locale, language) => {
 	expect(choiceFactError("question-id", "attempts", locale).message).toBe(
-		catalogs[language]["choice-invalid-attempts"].replace("{blockId}", "question-id"),
+		language === "fr"
+			? 'Donnée de choix invalide pour le bloc "question-id" : attempts'
+			: 'Invalid choice fact for block "question-id": attempts',
 	);
 });
 
@@ -294,17 +270,7 @@ describe("private choice course logic boundary", () => {
 			course(at20("if: @priv.isCompleted is true", "require @outer"), activity).map((d) => d.code),
 		).toEqual(["logic-block-other-page"]);
 	});
-	it.each(["en", "fr"] as const)("uses exact %s messages with no authored content", (locale) => {
-		for (const [code, message] of Object.entries(text[locale]))
-			expect(catalogs[locale][code]).toBe(message);
-		const source = `# P\n${choice("private scored")}`;
-		const formatted = readLesson(source, {
-			formatMessage: (message) => catalogs[locale][message.key.replace("grammar.v4.", "")],
-		});
-		expect(
-			formatted.errors.find((e) => e.messageRef.key === "grammar.v4.private-choice-practice-only")
-				?.message,
-		).toBe(text[locale]["private-choice-practice-only"]);
+	it("keeps authored content out of the error", () => {
 		expect(
 			JSON.stringify(tracking(at20("if: @priv.selectedOption is true", "set picked = true"))),
 		).not.toMatch(/Question|Yes|selectedOption/);

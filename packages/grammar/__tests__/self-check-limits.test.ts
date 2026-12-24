@@ -33,13 +33,18 @@ it.each([0, 1])(
 	(overflow) => {
 		const allowed = overflow === 0;
 		check(source("x".repeat(400 + overflow)), allowed);
-		check(source("Task", "x".repeat(1500 + overflow)), allowed);
-		check(source("Task", "Model", "x".repeat(120 + overflow)), allowed);
-		check(source("Task", "Model", "Label", "x".repeat(1500 + overflow)), allowed);
+		check(source("Task", "x".repeat(1500 + overflow)), allowed, "self-check-invalid", 3);
+		check(source("Task", "Model", "x".repeat(120 + overflow)), allowed, "self-check-invalid", 4);
+		check(
+			source("Task", "Model", "Label", "x".repeat(1500 + overflow)),
+			allowed,
+			"self-check-invalid",
+			5,
+		);
 		check(
 			source("Task", "x".repeat(1500), "Label", "Hint", "x".repeat(1500 + overflow)),
 			allowed,
-			"evidence-not-once",
+			"self-check-invalid",
 			6,
 		);
 	},
@@ -64,12 +69,12 @@ it("counts decoded escapes and CRLF continuations rather than source units", () 
 	const model = `${"😀".repeat(749)}\r\n  ${"😀".repeat(750)}`;
 	const text = source("Task", model);
 	expect(check(text, true)?.model).toBe(`${"😀".repeat(749)}\n${"😀".repeat(750)}`);
-	check(source("Task", model + "😀"), false);
+	check(source("Task", model + "😀"), false, "self-check-invalid", 3);
 	check(source("e\u0301".repeat(200)), true);
 	check(source("e\u0301".repeat(200) + "x"), false);
 });
 
 it("keeps overflow diagnostics and host refusals free of authored secrets", () => {
 	check(source("SECRET_TASK".repeat(40), "SECRET_MODEL", "SECRET_LABEL", "SECRET_HINT"), false);
-	check(source("Task", "SECRET_MODEL".repeat(150)), false);
+	check(source("Task", "SECRET_MODEL".repeat(150)), false, "self-check-invalid", 3);
 });

@@ -2938,7 +2938,7 @@ describe("checkCourseAccessibility", () => {
 							type: "assessment",
 							data: {
 								assessmentType: "single",
-								question: "",
+								stem: [{ id: "s1", type: "text", data: { content: "<p> </p>" } }],
 								options: [{ text: "A", correct: true }],
 							},
 						},
@@ -3063,7 +3063,13 @@ describe("checkCourseAccessibility", () => {
 							type: "assessment",
 							data: {
 								assessmentType: "single",
-								question: "What is the capital of France?",
+								stem: [
+									{
+										id: "s1",
+										type: "text",
+										data: { content: "<p>What is the capital of France?</p>" },
+									},
+								],
 								options: [
 									{ text: "Paris", correct: true },
 									{ text: "London", correct: false },

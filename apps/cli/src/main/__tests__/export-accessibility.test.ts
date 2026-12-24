@@ -34,7 +34,7 @@ describe("export accessibility contract", () => {
 			source(undefined, undefined, "L".repeat(121)),
 			source(undefined, undefined, undefined, "O".repeat(301)),
 			source().replace(":::\n", ":: label\noption: Another\n:::\n"),
-		].map((text) => readLesson(text));
+		].map((text, index) => [`lesson-${index}.prax`, readLesson(text)] as const);
 		const issues = await assertExportAccessibility(
 			input([
 				block("image", { src: "/assets/signal.gif", altText: "" }),
@@ -52,7 +52,7 @@ describe("export accessibility contract", () => {
 			]),
 			false,
 			undefined,
-			sources,
+			new Map(sources),
 		);
 		expect(new Set(issues.map((issue) => issue.rule))).toEqual(
 			new Set(
@@ -120,7 +120,7 @@ describe("export accessibility contract", () => {
 		);
 		const warnings: AuthorWarning[] = [];
 		await expect(
-			assertExportAccessibility(course, true, undefined, [], { authorWarnings: warnings }),
+			assertExportAccessibility(course, true, undefined, undefined, { authorWarnings: warnings }),
 		).resolves.toEqual([]);
 		expect(warnings).toEqual([
 			expect.objectContaining({
@@ -144,7 +144,7 @@ describe("export accessibility contract", () => {
 		]);
 		const warnings: AuthorWarning[] = [];
 		await expect(
-			assertExportAccessibility(course, true, undefined, [], { authorWarnings: warnings }),
+			assertExportAccessibility(course, true, undefined, undefined, { authorWarnings: warnings }),
 		).resolves.toEqual([]);
 		expect(warnings).toEqual([]);
 	});
@@ -156,7 +156,7 @@ describe("export accessibility contract", () => {
 		course.resolvedAssets.set("assets/signal.gif", bytes);
 		const warnings: AuthorWarning[] = [];
 		await expect(
-			assertExportAccessibility(course, true, undefined, [], { authorWarnings: warnings }),
+			assertExportAccessibility(course, true, undefined, undefined, { authorWarnings: warnings }),
 		).resolves.toEqual([]);
 		expect(warnings).toEqual([expect.objectContaining({ code: "gif-flash-unchecked" })]);
 	});
@@ -175,7 +175,7 @@ describe("export accessibility contract", () => {
 			]);
 			const warnings: AuthorWarning[] = [];
 			await expect(
-				assertExportAccessibility(course, true, undefined, [], { authorWarnings: warnings }),
+				assertExportAccessibility(course, true, undefined, undefined, { authorWarnings: warnings }),
 			).rejects.toMatchObject({
 				issues: [
 					expect.objectContaining({
@@ -198,7 +198,7 @@ describe("export accessibility contract", () => {
 			course.resolvedAssets.set("assets/signal.gif", bytes);
 			const warnings: AuthorWarning[] = [];
 			await expect(
-				assertExportAccessibility(course, true, undefined, [], { authorWarnings: warnings }),
+				assertExportAccessibility(course, true, undefined, undefined, { authorWarnings: warnings }),
 			).resolves.toEqual([]);
 			expect(warnings).toEqual([
 				expect.objectContaining({
@@ -214,21 +214,25 @@ describe("export accessibility contract", () => {
 		const course = input([block("image", { src: "/assets/signal.gif", altText: "Signal" })]);
 		course.resolvedAssets.set("assets/signal.gif", bytes);
 		const warnings: AuthorWarning[] = [];
-		await assertExportAccessibility(course, true, undefined, [], { authorWarnings: warnings });
+		await assertExportAccessibility(course, true, undefined, undefined, {
+			authorWarnings: warnings,
+		});
 		expect(warnings[0].message).toContain("too many frames or frame pixels");
 	});
 	it("reports the frame-count limit with its own reason", async () => {
 		const course = input([block("image", { src: "/assets/signal.gif", altText: "Signal" })]);
 		course.resolvedAssets.set("assets/signal.gif", signalGif(5, { frames: 1001 }));
 		const warnings: AuthorWarning[] = [];
-		await assertExportAccessibility(course, true, undefined, [], { authorWarnings: warnings });
+		await assertExportAccessibility(course, true, undefined, undefined, {
+			authorWarnings: warnings,
+		});
 		expect(warnings[0].message).toContain("too many frames");
 	});
 	it("does not read GIF bytes for static PDF checking", async () => {
 		const course = input([block("image", { src: "/assets/signal.gif", altText: "Signal" })]);
 		const read = vi.fn(async () => signalGif(5));
 		await expect(
-			assertExportAccessibility(course, true, read, [], { checkFlashing: false }),
+			assertExportAccessibility(course, true, read, undefined, { checkFlashing: false }),
 		).resolves.toEqual([]);
 		expect(read).not.toHaveBeenCalled();
 	});

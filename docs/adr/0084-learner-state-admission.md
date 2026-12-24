@@ -150,6 +150,42 @@ An observation, a proposed write and a confirmed write carry different authority
   was submitted when the pass mark was ignored, and keeps that result on reopening. Owner decision,
   2026-12-22.
 
+- `leftOutNow`: A required question that a rule hides stops counting in its group, so the learner
+  and the LMS get a result. A question that appears after the result doesn't count. Owner decision,
+  2026-12-23. The rule:
+
+  1. Only the rules runtime says a question is hidden; slides, tabs and the `hidden` written at
+     export never do.
+  2. Its answer is "not hidden" until the rules have run and every block they read has loaded or
+     has no saved answer.
+  3. At Submit, the group submits the answers, runs the rules, then looks once: each unanswered
+     question the rules hide is left out, and any question then visible is treated normally.
+  4. Requirements, score, pass mark and progress use only the remaining questions, so if the
+     only scored question is left out, the pass mark applies to the share of right answers.
+  5. If every question would be left out, none is, and the group reports nothing.
+  6. The list of left-out questions is saved only with a reported result, and those questions
+     stay out of later submissions even if they appear.
+  7. Leaving the slide or page changes nothing, and reopening uses the saved list, not the page
+     or the rules.
+  8. On opening, the list is dropped unless every required question that counted still has an
+     attempt on its current version. A dropped list is also removed from the saved progress.
+
+  The rules runtime's `isHidden` answers for sentences 1 and 2. It also says "not hidden" while an
+  answer waits for the next run of the rules, because pages whose rules depend on a self-check
+  can't run them on demand. The list is `skippedMemberIds` in the group's saved state, and the
+  choice evidence leaves the same IDs out of the group's signature. Nothing else saved tells a
+  question left out at Submit from one the author added later. A dropped list is removed at the
+  next Submit, before any question gets a new attempt, because a grouped question can only be
+  submitted with its group. So a later opening can't accept the old list. A completed group loses
+  its dropped list on opening, through the write that already marks the group unfinished.
+  Reopening a course to review it writes nothing. The Submit button stays after a result that
+  leaves questions out, because a grouped question has no button of its own and may still appear.
+
+### `packages/export-pipeline/src/runtime-plan.ts`
+
+- `planPageRuntime`: A page loads the rules script when any block starts hidden, also with `hide`
+  and no rule, so that the group can ask whether its question is hidden.
+
 ## Sources
 
 The comments and corresponding implementations in the files named above at commit

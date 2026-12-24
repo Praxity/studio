@@ -8,6 +8,7 @@ import { serveFixtureBytes } from "../fixtures/http-bytes";
 import { expectFocusRing, expectForcedEmulationInert, forcedPalette } from "../focus-assertions";
 import { test } from "../muted-test";
 import { computedContrast } from "./contrast-helpers";
+import { runFixtureBuilds } from "./fixture-builds";
 import {
 	type FeedbackLayout,
 	feedbackLayoutFixture,
@@ -40,15 +41,18 @@ async function expectInsideViewport(locator: Locator, includeFocusRing = false) 
 
 test.beforeAll(async () => {
 	const files = new Map<string, Buffer>();
+	const builds: Array<() => Promise<void>> = [];
 	for (const palette of COURSE_PRESET_IDS) {
 		for (const mode of ["light", "dark"] as const) {
 			for (const locale of palette === "clear" ? (["en", "fr"] as const) : (["en"] as const)) {
-				const result = await buildScormPackage(sidebarFeedbackFixture(locale, palette, mode), {
-					format: "html",
+				builds.push(async () => {
+					const result = await buildScormPackage(sidebarFeedbackFixture(locale, palette, mode), {
+						format: "html",
+					});
+					for (const entry of new AdmZip(result.zip).getEntries())
+						if (!entry.isDirectory)
+							files.set(`/${locale}/${palette}/${mode}/${entry.entryName}`, entry.getData());
 				});
-				for (const entry of new AdmZip(result.zip).getEntries())
-					if (!entry.isDirectory)
-						files.set(`/${locale}/${palette}/${mode}/${entry.entryName}`, entry.getData());
 			}
 		}
 	}
@@ -56,14 +60,17 @@ test.beforeAll(async () => {
 		for (const locale of layout === "bottomBar" || layout === "deck"
 			? (["en", "fr"] as const)
 			: (["en"] as const)) {
-			const result = await buildScormPackage(feedbackLayoutFixture(layout, locale), {
-				format: "html",
+			builds.push(async () => {
+				const result = await buildScormPackage(feedbackLayoutFixture(layout, locale), {
+					format: "html",
+				});
+				for (const entry of new AdmZip(result.zip).getEntries())
+					if (!entry.isDirectory)
+						files.set(`/layout/${layout}/${locale}/${entry.entryName}`, entry.getData());
 			});
-			for (const entry of new AdmZip(result.zip).getEntries())
-				if (!entry.isDirectory)
-					files.set(`/layout/${layout}/${locale}/${entry.entryName}`, entry.getData());
 		}
 	}
+	await runFixtureBuilds(builds);
 	server = createServer((request, response) => {
 		const path = new URL(request.url ?? "/", "http://localhost").pathname;
 		const bytes = files.get(path);
