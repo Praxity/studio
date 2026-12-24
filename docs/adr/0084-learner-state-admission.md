@@ -151,13 +151,17 @@ An observation, a proposed write and a confirmed write carry different authority
   2026-12-22.
 
 - `groupNeedsNow`: A required question that is hidden and unanswered when the learner submits the
-  group stops counting, so the learner and the LMS get a result. A question that appears later doesn't
-  count. Owner decision, 2026-12-23. The check runs before the questions are submitted, because an
-  answer can reveal the next question, and again before the result, because an answer can hide one. A group that reports a result without some of its questions
-  saves their IDs in `skippedMemberIds`. Reopening reads that list, not the page, because the rules may
-  not have run yet, and the choice evidence leaves the same IDs out of the group's signature. Groups
-  saved without the list keep their earlier behaviour. If every question is hidden, none is left out
-  and the group reports nothing.
+  group stops counting, so the learner and the LMS get a result. A question that appears later
+  doesn't count. Owner decision, 2026-12-23. The check runs before the questions are submitted,
+  because an answer can reveal the next question, and again before the result, because an answer can
+  hide one. A question counts as hidden only when its own `.praxity-block`, or one around it, has
+  `hidden`. The rules set `hidden` on those elements. Slides, tab panels, accordion panels and card
+  backs don't have that class, so leaving a slide right after Submit doesn't leave its questions
+  out. A group that reports a result without some of its questions saves their IDs in
+  `skippedMemberIds`. Reopening reads that list, not the page, because the rules may not have run
+  yet, and the choice evidence leaves the same IDs out of the group's signature. Groups saved
+  without the list keep their earlier behaviour. If every question is hidden, none is left out and
+  the group reports nothing.
 
 - `syncSubmitButton`: The group's button hides while only left-out hidden questions remain, and comes
   back when one appears, because a grouped question has no button of its own. Without a results

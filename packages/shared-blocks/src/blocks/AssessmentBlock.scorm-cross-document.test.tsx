@@ -548,11 +548,13 @@ for (const format of ["scorm12", "scorm2004"] as const) {
 			const view = render(
 				<MantineProvider>
 					<LocaleContext.Provider value={locale}>
-						{["a", "b"].map((id) => (
-							<div className="praxity-block" data-block-id={id} key={id}>
-								<PreviewAssessmentBlock blockId={id} data={choice} />
-							</div>
-						))}
+						<section className="deck-slide">
+							{["a", "b"].map((id) => (
+								<div className="praxity-block" data-block-id={id} key={id}>
+									<PreviewAssessmentBlock blockId={id} data={choice} />
+								</div>
+							))}
+						</section>
 					</LocaleContext.Provider>
 				</MantineProvider>,
 			);
@@ -638,6 +640,44 @@ for (const format of ["scorm12", "scorm2004"] as const) {
 				shown.view.container.querySelector('[data-block-id="b"] [data-assessment-display]'),
 			).toHaveAttribute("data-result", "incorrect");
 			expect(shown.objective()).toEqual(["100", "passed"]);
+		});
+
+		it(`${format} ${locale} still needs an answer when the learner leaves the slide right after Submit`, () => {
+			vi.useFakeTimers();
+			const group = openGroup({}, false);
+			const slide = group.view.container.querySelector(".deck-slide") as HTMLElement;
+			group.answer(0, /Stop/);
+			fireEvent.click(group.submit() as HTMLElement);
+			act(() => vi.advanceTimersByTime(60));
+			slide.hidden = true;
+			act(() => vi.advanceTimersByTime(100));
+			expect(group.results()).toBeEmptyDOMElement();
+			expect(group.reported()).toBe(0);
+
+			slide.hidden = false;
+			group.answer(1, /Go/);
+			group.press();
+			expect(group.results()).toHaveTextContent(
+				strings.assessmentGroupCorrect.replace("{correct}", "1").replace("{total}", "2"),
+			);
+			expect(group.reported()).toBe(1);
+			expect(group.objective()).toEqual(["50", "failed"]);
+		});
+
+		it(`${format} ${locale} leaves out a question when a rule hides the block around it`, () => {
+			vi.useFakeTimers();
+			const group = openGroup({}, false);
+			const question = group.view.container.querySelector('[data-block-id="b"]') as HTMLElement;
+			const container = document.createElement("div");
+			container.className = "praxity-block";
+			container.dataset.blockId = "container";
+			question.replaceWith(container);
+			container.append(question);
+			container.hidden = true;
+			group.answer(0, /Stop/);
+			group.press();
+			expect(group.results()).toHaveTextContent(passed);
+			expect(group.objective()).toEqual(["100", "passed"]);
 		});
 
 		it(`${format} ${locale} gives a group left without a result one when the learner submits it again`, () => {

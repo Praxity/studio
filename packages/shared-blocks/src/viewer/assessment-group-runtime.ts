@@ -342,7 +342,7 @@ function isMissing(member: GroupMember): boolean {
 }
 
 function isHidden(member: GroupMember): boolean {
-	return member.el.closest("[hidden]") !== null;
+	return member.el.closest(".praxity-block[hidden]") !== null;
 }
 
 function needsAnswer(member: GroupMember): boolean {
