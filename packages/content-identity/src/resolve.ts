@@ -893,8 +893,75 @@ function resolve(
 		);
 	const eligibleOld = () => matchableOld().filter(([id]) => !consumed.has(id));
 	const eligibleNew = () => descriptors.filter((d) => !bindings.has(d) && !fresh.has(d));
+	const profile = memo(lexicalProfile);
+	const resembles = (a: string, b: string) =>
+		(profileScore(profile(a), profile(b), MIN_REUSE_LEXICAL) ?? 0) >= MIN_REUSE_LEXICAL;
+	const relocatedLessons = () => {
+		const roots = new Map(
+			descriptors.filter((d) => d.kind === "lesson" && d.valid).map((d) => [d.file, d]),
+		);
+		const isText = (d: { kind: string; matchText: string }) =>
+			(d.kind === "page" || d.kind === "block") && d.matchText.trim() !== "";
+		const changed = [...priorByPath].filter(([file, s]) => {
+			const document = documents.get(file);
+			return (
+				["active", "pending"].includes(s.nodes[s.lessonId].status) &&
+				!terminal.has(s.lessonId) &&
+				!consumed.has(s.lessonId) &&
+				!unchanged.has(file) &&
+				(!document || (roots.has(file) && s.sourceHash !== hash(document.tree.stream.source)))
+			);
+		});
+		if (!changed.length) return [];
+		const lessonsWith = new Map<string, Set<string>>();
+		const ownText = new Map<string, IdentityNode[]>();
+		for (const [, { node, snapshot }] of old) {
+			if (!isText(node) || (node.status !== "active" && node.status !== "pending")) continue;
+			const key = exactKey(node);
+			lessonsWith.set(key, (lessonsWith.get(key) ?? new Set()).add(snapshot.lessonId));
+			ownText.set(snapshot.lessonId, [...(ownText.get(snapshot.lessonId) ?? []), node]);
+		}
+		for (const [lessonId, nodes] of ownText)
+			ownText.set(
+				lessonId,
+				nodes.filter((node) => lessonsWith.get(exactKey(node))?.size === 1),
+			);
+		const content = bucket(descriptors.filter(isText), (d) => d.file);
+		const filesWith = new Map<string, Set<string>>();
+		for (const [file, nodes] of content)
+			for (const d of nodes)
+				filesWith.set(exactKey(d), (filesWith.get(exactKey(d)) ?? new Set()).add(file));
+		const vacated = new Map(
+			changed.filter(([file, { lessonId }]) => {
+				const own = ownText.get(lessonId) ?? [];
+				return !content
+					.get(file)
+					?.some((d) =>
+						own.some(
+							(node) =>
+								node.kind === d.kind &&
+								node.type === d.type &&
+								(exactKey(node) === exactKey(d) ||
+									(!lessonsWith.has(exactKey(d)) && resembles(node.matchText, d.matchText))),
+						),
+					);
+			}),
+		);
+		const claims = [...vacated.values()].flatMap(({ lessonId }) => {
+			const files = new Set(
+				(ownText.get(lessonId) ?? []).flatMap((node) => [...(filesWith.get(exactKey(node)) ?? [])]),
+			);
+			const [file] = files;
+			const root = files.size === 1 ? roots.get(file) : undefined;
+			return root && !bindings.has(root) && (!priorByPath.has(file) || vacated.has(file))
+				? [[root, lessonId] as const]
+				: [];
+		});
+		return claims.filter(([root]) => claims.filter(([other]) => other === root).length === 1);
+	};
 	const savedOrder = (a: IdentityNode, b: IdentityNode) =>
 		a.span.start - b.span.start || a.order - b.order || a.span.end - b.span.end;
+	for (const [root, lessonId] of relocatedLessons()) bind(root, lessonId);
 	for (const d of descriptors.filter((d) => d.kind === "lesson" && !bindings.has(d))) {
 		const priorLesson = priorByPath.get(d.file);
 		if (
@@ -1278,7 +1345,6 @@ function resolve(
 	}
 	const contested: ContestedIdentity[] = [];
 	const boundAt = new Map([...bindings].map(([d, id]) => [id, d]));
-	const profile = memo(lexicalProfile);
 	const vacatedLesson = memo((lessonId: string) => {
 		const file = boundAt.get(lessonId)?.file;
 		const current = descriptors.filter(
@@ -1291,9 +1357,7 @@ function resolve(
 					(d) =>
 						d.kind === node.kind &&
 						d.type === node.type &&
-						(exactKey(d) === exactKey(node) ||
-							(profileScore(profile(d.matchText), profile(node.matchText), MIN_REUSE_LEXICAL) ??
-								0) >= MIN_REUSE_LEXICAL),
+						(exactKey(d) === exactKey(node) || resembles(node.matchText, d.matchText)),
 				),
 		);
 	});

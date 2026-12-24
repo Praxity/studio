@@ -201,9 +201,19 @@ other parts. A unique unchanged file at a new path
 keeps its lesson and entire ordered tree, including repeated nodes, slugs and
 aliases. Changed renames require conservative whole-lesson content evidence or
 unchanged metadata with a completely conserved descendant identity graph.
-Metadata alone does not identify an absent lesson. If the old path remains,
-a new file equal to its saved source gets fresh IDs throughout, including when
-the original is edited at the same time. Retired lesson IDs never return through
+Metadata alone does not identify an absent lesson.
+
+Lesson files can be renamed, renumbered or swapped and edited before one
+resolution. A page or block is evidence for a lesson when it has text and no other
+saved lesson has the same page or block. A saved lesson has left its path when the
+file is gone, or when the file changed and holds none of that evidence, exactly or
+at the .80 reuse threshold. The lesson then moves to the one file that holds all of
+the evidence still in the course. That file must be new, or the old path of another
+lesson that left. When the evidence is spread over several files, or two lessons
+point to one file, this rule moves neither.
+
+If the old path still holds the lesson, a new file equal to its saved source gets
+fresh IDs throughout, including when the original is edited at the same time. Retired lesson IDs never return through
 automatic matching.
 
 `mergeIdentity(base, ours, theirs, documents, dependencies)` accepts three complete

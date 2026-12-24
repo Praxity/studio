@@ -276,17 +276,14 @@ describe("the way out for moved text and renumbered lessons keeps every ID", () 
 	const page = firstPageOf(lifting);
 	it.each<[string, Lessons, Lessons[], string[]]>([
 		[
-			"renumbered lessons that share a page title",
+			"renumbered lessons and a new one that repeats a paragraph",
 			{
 				"01.prax": welcome,
-				"02.prax": hazards,
+				"02.prax": `${hazards}\nBend your knees and keep the load close to your body.\n`,
 				"03.prax": lifting + more,
 				"04.prax": fire + more,
 			},
-			[
-				{ "01.prax": welcome, "02.prax": lifting, "04.prax": fire },
-				{ "01.prax": welcome, "03.prax": lifting, "04.prax": fire },
-			],
+			[{ "01.prax": welcome, "03.prax": lifting, "04.prax": fire }],
 			[],
 		],
 		[
@@ -330,12 +327,7 @@ describe("the way out for moved text and renumbered lessons keeps every ID", () 
 		const reworded = fire.replace("When may you", "When can you");
 		const wanted = { "01.prax": welcome, "02.prax": reworded, "03.prax": lifting };
 		expect((await step(wanted)).exitCode).toBe(1);
-		for (const files of [
-			course,
-			{ "01.prax": welcome, "02.prax": lifting, "swap.prax": fire },
-			{ "01.prax": welcome, "03.prax": lifting, "swap.prax": fire },
-			{ "01.prax": welcome, "02.prax": fire, "03.prax": lifting },
-		])
+		for (const files of [course, { "01.prax": welcome, "02.prax": fire, "03.prax": lifting }])
 			expect((await step(files)).exitCode).toBe(0);
 		const edit = await runPraxityCli(
 			[
@@ -358,5 +350,40 @@ describe("the way out for moved text and renumbered lessons keeps every ID", () 
 		const moved: Record<string, string> = { "02.prax": "03.prax", "03.prax": "02.prax" };
 		for (const { id, file, type } of original)
 			if (type !== "reader-role:stem") expect(after.get(id)?.file).toBe(moved[file] ?? file);
+	});
+});
+
+describe("lessons renamed or renumbered and edited before one identity init", () => {
+	const end = "\n![Example Co-op](/assets/logo.png)\n\n---\n\nPress Next to continue.\n";
+	const more = "\nAsk your supervisor if anything is unclear.\n";
+	const [one, two, three, added] = [welcome, lifting, fire, hazards].map((text) => text + end);
+	it.each<[string, Lessons, Record<string, string>]>([
+		[
+			"new lesson 2",
+			{ "01.prax": one, "02.prax": added, "03.prax": two + more, "04.prax": three + more },
+			{ "01.prax": "01.prax", "02.prax": "03.prax", "03.prax": "04.prax" },
+		],
+		[
+			"two swapped",
+			{ "01.prax": one, "02.prax": three + more, "03.prax": two },
+			{ "01.prax": "01.prax", "02.prax": "03.prax", "03.prax": "02.prax" },
+		],
+		[
+			"one renamed",
+			{ "01.prax": one, "lifting.prax": two + more, "03.prax": three },
+			{ "01.prax": "01.prax", "02.prax": "lifting.prax", "03.prax": "03.prax" },
+		],
+	])("%s: every saved ID follows its lesson", async (_, next, moves) => {
+		const { step, init, records } = await newCourse({
+			"01.prax": one,
+			"02.prax": two,
+			"03.prax": three,
+		});
+		const original = await records();
+		expect((await step(next)).exitCode).toBe(0);
+		const after = new Map((await records()).map((node) => [node.id, node]));
+		for (const { id, file, kind, type } of original)
+			expect(after.get(id)).toMatchObject({ kind, type, file: moves[file] });
+		expect((await init()).stdout).toContain('"changed":false');
 	});
 });

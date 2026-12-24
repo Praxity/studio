@@ -82,6 +82,11 @@ When a duplicate accompanies other unmatched edits, make the duplicated text
 unique, then rerun. The remaining edits require `--rederive --confirm-unpublished`
 only if the course has never been published.
 
+You can rename, renumber or swap lesson files and edit them before one
+`identity init`. Praxity recognizes a lesson by the text that no other lesson
+has, so a page title, logo, divider or closing line that several lessons share
+doesn't matter. Reworded questions still need `praxity edit setText`.
+
 To copy a lesson or page safely, change the copy first and leave the original
 alone. Run `praxity identity init <course>`. Then change the original with
 `praxity edit`. The original keeps its saved IDs, so the copy can't take learners'
@@ -105,9 +110,10 @@ name both places. These edits are refused when made in one go:
   on the same page, and putting a new one in its place;
 - rewording an answer option such as "Yes", and writing a new question elsewhere
   with the old wording as an option;
-- renumbering lessons and also editing them or adding a page or lesson, when the
-  lessons share a page title such as "Knowledge check", or repeat any block, such
-  as a divider, logo or closing line.
+- renumbering lessons, and also moving text between them or deleting a page
+  heading;
+- renumbering lessons, and giving a renumbered lesson's old file name to a new
+  lesson that repeats some of its text.
 
 If you copied the text:
 
@@ -120,10 +126,8 @@ If you copied the text:
 If you moved the text or renumbered lessons:
 
 1. Put the files back as they were.
-2. Make only the move, then run `praxity identity init <course>`. Rename lesson
-   files one at a time, last file first, and run the command after each rename.
-   If a name is already taken, for example when you swap two lessons, use a
-   temporary name first.
+2. Make only the move, then run `praxity identity init <course>`. You can rename
+   several lesson files at once.
 3. Add the new text and run `praxity identity init <course>` again. If you also
    reworded saved text, redo that with `praxity edit setText`.
 
@@ -138,6 +142,8 @@ In these cases Praxity does not refuse, and the copy silently takes the saved ID
   with its review comments and narration.
 - You delete the original, or change it to another type of block. The copy looks
   like a move and takes the ID.
+- You copy a lesson and replace all the text of the original. The copy looks like
+  the renamed lesson and takes its IDs.
 
 The safe order above avoids all four. A course where a copy already took a saved
 ID can't be detected.
