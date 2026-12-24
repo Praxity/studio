@@ -4,14 +4,18 @@ import { test } from "node:test";
 import picomatch from "picomatch";
 import { parse } from "yaml";
 
-test("standalone CLI proof runs nightly on hosted Intel macOS, never on PR code", async () => {
+test("standalone CLI proof runs nightly on hosted Intel and Apple Silicon macOS, never on PR code", async () => {
 	const workflow = parse(
 		await readFile(new URL("../../../.github/workflows/cli-proof.yml", import.meta.url), "utf8"),
 	);
 	assert.deepEqual(Object.keys(workflow.on).sort(), ["schedule", "workflow_dispatch"]);
 	assert.equal(workflow.on.schedule.length, 1);
 	assert.equal(workflow.on.schedule[0].cron, "0 12 * * *");
-	assert.deepEqual(workflow.jobs.proof["runs-on"], "macos-15-intel");
+	assert.equal(workflow.jobs.proof["runs-on"], "${{ matrix.runner }}");
+	assert.deepEqual(workflow.jobs.proof.strategy, {
+		"fail-fast": false,
+		matrix: { runner: ["macos-15-intel", "macos-15"] },
+	});
 	assert.deepEqual(workflow.permissions, { contents: "read" });
 	const checkout = workflow.jobs.proof.steps.find((step) =>
 		String(step.uses).startsWith("actions/checkout@"),

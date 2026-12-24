@@ -193,7 +193,8 @@ cancellation, including an unselected check. Maintainers must verify candidate
 acceptance when repository protection APIs are unavailable.
 
 `cli-proof.yml` builds the standalone CLI and runs `pnpm test:cli` nightly on
-main, and on demand, on GitHub's hosted Intel macOS runner. It then runs the four
+main, and on demand, on GitHub's hosted Intel and Apple Silicon macOS runners.
+On each it then runs the four
 Vitest files whose cases depend on macOS paths, such as `/var` aliases and
 case-insensitive folder names. Linux CI skips those cases or runs them with Linux
 paths. Add any new test file with macOS-only cases to that step. A change that
