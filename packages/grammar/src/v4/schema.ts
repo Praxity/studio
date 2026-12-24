@@ -1952,9 +1952,8 @@ export function inlineText(nodes: readonly InlineNode[]): string {
 		)
 		.join("");
 }
-function followsLatexCommand(source: string, index: number): boolean {
-	return /\\[A-Za-z]+$/.test(source.slice(source.lastIndexOf("\n", index) + 1, index));
-}
+const FORMULA =
+	/(?<![\w\\$])(?:\$\$(?:(?!\n\s*\n)[^$`])+\$\$|\$(?=\S)(?:(?!\n\s*\n)[^$`])+(?<=\S)\$(?![\w$]))/g;
 export const collapseSpace = (text: string) => text.replace(/\s+/gu, " ").trim();
 export function glossaryTerm(term: InlineTerm): string {
 	return collapseSpace(inlineText(term.children));
@@ -2138,12 +2137,15 @@ export function validateCourse(
 		}
 		const leaves: InlineNode[] = [];
 		const seen = new Set<number>();
+		const formulas = [...lesson.tree.stream.source.matchAll(FORMULA)];
+		const inFormula = (start: number) =>
+			formulas.some(({ index, 0: text }) => index < start && start < index + text.length);
 		const visit = (children: readonly InlineNode[]) => {
 			for (const child of children) {
 				if (seen.has(child.start)) continue;
 				seen.add(child.start);
 				leaves.push(child);
-				if (child.kind === "term" && !followsLatexCommand(lesson.tree.stream.source, child.start)) {
+				if (child.kind === "term" && !inFormula(child.start)) {
 					const term = glossaryTerm(child);
 					const definition = child.definition.value;
 					if (definition.trim()) {

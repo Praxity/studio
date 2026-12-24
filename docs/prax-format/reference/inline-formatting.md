@@ -30,7 +30,7 @@ Read the annual review @source{Safety team, Annual review, 2025.}
 
 Glossary labels can contain emphasis, as in `[**PPE**]{Protective equipment}`. Define a term once, anywhere in the course, and write `[PPE]{}` for every other mention. Each mention shows that definition, whichever lesson it is in. The mention must match the defined term exactly, including capital letters. Draft lessons left out of `course.yaml` don't count.
 
-Export, `praxity inspect` and the preview refuse a mention that no listed lesson defines (`undefined-glossary-term`) and a term with two different definitions (`conflicting-glossary-definitions`). The message gives the lesson, line and term. Brackets right after a LaTeX command, as in `\sqrt[3]{8}`, don't count as a term here. Studio draws a formula only between two `$$` lines.
+Export, `praxity inspect` and the preview refuse a mention that no listed lesson defines (`undefined-glossary-term`) and a term with two different definitions (`conflicting-glossary-definitions`). The message gives the lesson, line and term. Brackets inside `$…$` or `$$…$$`, as in `$\sqrt[3]{8}$`, don't count as a term here. The dollar signs must touch the formula in `$…$`, so prices such as `$5` don't start one. Studio draws a formula only between two `$$` lines.
 
 A mention shows its definition where the learner can open it: page text, headings, captions, table cells and question stems. In answer options, the other parts of an answer, labels, buttons, menus, page titles, text around blanks, feedback and transcripts, a mention shows only the term.
 

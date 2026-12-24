@@ -515,15 +515,31 @@ it("does not count a definition in a lesson the course leaves out", async () => 
 	await expect(input()).rejects.toMatchObject({ code: "undefined-glossary-term" });
 });
 
-it("does not read the brackets of a LaTeX command as a definition", async () => {
+it("does not read brackets inside a formula as a definition", async () => {
 	await course({
 		"practice.prax":
-			"# Practice\n\nRoots $\\sqrt[3]{8}$ and $\\sqrt[3]{27}$, at $5 for [PPE]{} and $6.\n",
-		"rules.prax": `${definingLesson}\nAlso $$\\sqrt[3]{64}$$.\n`,
+			"# Practice\n\nRoots $\\sqrt[3]{8}$, $\\sqrt [3]{27}$ and $E[X]{y}$, at $5 for [PPE]{} and $6.\n",
+		"rules.prax": `${definingLesson}\nAlso $$ \\sqrt[3]{64} $$, $E[X]{z}$ and $x\n+ F[Z]{}$.\n`,
 	});
 	await expect(input()).resolves.toMatchObject({ locale: "en" });
 	const { body } = await pageDocument(0);
 	expect(body.textContent).toContain(`at $5 for PPE${definition} and $6`);
+});
+
+it.each([
+	"Pay $5 and [kit]{Tools} $6.",
+	"Pay 5$, [kit]{Tools} 10$.",
+	"Pay US$5, [kit]{Tools}, or US$.",
+	"Pay $5 for [kit]{Tools}, where $x$ is the price.",
+	"Pay $5.\n\nBring [kit]{Tools} for 5$.",
+	"Run `$(a)`, [kit]{Tools}, `$(b)` and `$c`.",
+	"Open C:\\Temp[kit]{Tools}.",
+])("reads the definition in %j", async (text) => {
+	await course({
+		"practice.prax": "# Practice\n\nBring [kit]{}.\n",
+		"rules.prax": `# Rules\n\n${text}\n`,
+	});
+	await expect(input()).resolves.toMatchObject({ locale: "en" });
 });
 
 it("ignores an undefined mention in a lesson the course leaves out", async () => {
