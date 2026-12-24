@@ -83,7 +83,8 @@ test.beforeEach(({ page }) =>
 	}),
 );
 
-const open = (page: Page, course: Course) => page.goto(`https://course.example/${paths[course]}`);
+const open = (page: Page, course: Course, waitUntil: "load" | "domcontentloaded" = "load") =>
+	page.goto(`https://course.example/${paths[course]}`, { waitUntil });
 const fail = (page: Page, script: string) =>
 	page.route(`**/${script}-*.js`, (route) => route.abort("failed"));
 const next = (page: Page) => page.locator("#praxity-page-nav [data-page-number='2']").first();
@@ -266,7 +267,7 @@ for (const slow of [false, true])
 				await route.fallback();
 			});
 		}
-		await open(page, "group");
+		await open(page, "group", slow ? "domcontentloaded" : "load");
 		const { submit, results, later, pick } = groupPage(page);
 		await expect(submit).toBeEnabled();
 		await pick("Yes");
