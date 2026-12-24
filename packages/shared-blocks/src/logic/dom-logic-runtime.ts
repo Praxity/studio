@@ -9,11 +9,6 @@ import {
 import { afterSelfCheckFinalization } from "../self-check-finalization";
 import type { SelfCheckTicket } from "../self-check-session";
 import { createCompletionEffects } from "../viewer/completion-effects";
-import {
-	clearRequiredValidation,
-	getActiveRequiredValidationBlock,
-	isRequiredBlockComplete,
-} from "../viewer/required-blocks.ts";
 import type { CompoundOperation, LogicAction, LogicConditions, LogicRule } from "./evaluate.ts";
 import { flattenLogicBlocks } from "./flatten-blocks.ts";
 import { LearnerTracker } from "./learner-tracker.ts";
@@ -120,7 +115,6 @@ export function initDomLogicRuntime(rawConfig: unknown): DomLogicRuntime | null 
 	const previousPageIdMap = logicWindow.__praxityPageIdMap;
 	let pendingFrame: number | undefined;
 	let pendingOrigins = new Set<string>();
-	let pendingRequiredBlock: HTMLElement | null | undefined;
 	let interactionEpoch = 0;
 	let waiting = false;
 	const cancelInteraction = () => {
@@ -128,7 +122,6 @@ export function initDomLogicRuntime(rawConfig: unknown): DomLogicRuntime | null 
 		if (pendingFrame !== undefined) cancelAnimationFrame(pendingFrame);
 		pendingFrame = undefined;
 		pendingOrigins.clear();
-		pendingRequiredBlock = undefined;
 	};
 	let releaseEffects: (() => void) | undefined;
 	let releaseTracking: (() => void) | undefined;
@@ -178,7 +171,6 @@ export function initDomLogicRuntime(rawConfig: unknown): DomLogicRuntime | null 
 		if (hasDependencies && (event as CustomEvent).detail?.blockType === "selfCheck") return;
 		const blockId = (event as CustomEvent).detail?.blockId;
 		if (typeof blockId === "string" && blockId) pendingOrigins.add(blockId);
-		pendingRequiredBlock = getActiveRequiredValidationBlock();
 		waiting = true;
 		if (pendingFrame !== undefined) return;
 		const scheduledTicket = ticket;
@@ -191,21 +183,10 @@ export function initDomLogicRuntime(rawConfig: unknown): DomLogicRuntime | null 
 		pendingFrame = requestSelfCheckFrame(() => {
 			if (!owned()) return;
 			pendingFrame = undefined;
-			const origins = pendingOrigins,
-				requiredBlock = pendingRequiredBlock;
+			const origins = pendingOrigins;
 			pendingOrigins = new Set();
-			pendingRequiredBlock = undefined;
 			if (hasDependencies && !selfCheckConsumers()?.settled()) return;
 			apply("interaction", origins);
-			if (
-				owned() &&
-				requiredBlock &&
-				getActiveRequiredValidationBlock() === requiredBlock &&
-				(!requiredBlock.isConnected ||
-					requiredBlock.closest("[hidden]") ||
-					isRequiredBlockComplete(requiredBlock))
-			)
-				clearRequiredValidation();
 		}, owned);
 	};
 	const onRuntimeReady = () => {
