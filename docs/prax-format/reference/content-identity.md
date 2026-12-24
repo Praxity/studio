@@ -54,7 +54,10 @@ See the [CLI workflow](../cli.md#initialize-content-identity).
 
 Reader projections without a separate source node are ordinary part records with
 `reader-role:*` types. These include page-title blocks, question stems, pair answers,
-generated rating levels and variables. Fill-blank projections use the blank node's
+generated rating levels and variables. A title part follows its page or block,
+whatever the new title says. A page with a new title keeps its ID when all its
+saved blocks are still on it, unless its lesson also gained a page that could be a
+copy. Fill-blank projections use the blank node's
 identity. The host enables reader-role descriptors; matching and
 retirement remain in the identity owner.
 

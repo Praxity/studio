@@ -82,6 +82,45 @@ When a duplicate accompanies other unmatched edits, make the duplicated text
 unique, then rerun. The remaining edits require `--rederive --confirm-unpublished`
 only if the course has never been published.
 
+### Insert, reorder or remove lessons
+
+Leave the file names alone and change the `lessons` list in `course.yaml`. The
+list sets the order, so a new lesson can go anywhere in it under any unused file
+name. Then run `praxity identity init <course>`. The existing lessons keep their
+IDs, and you can edit them in the same step. If the command refuses because the
+new lesson shares a page title or other text with a lesson you edited, take the
+new lesson out, run the command, put the lesson back and run it again. If the new
+lesson is a copy, follow [Copy or move content](#copy-or-move-content).
+
+To remove a lesson from a published course, take it off the list and keep its
+file. Exports leave it out, and its saved IDs don't change. If you delete the file,
+`identity init` refuses, because the lesson's IDs would be retired.
+
+If page titles contain the lesson number, change them one lesson at a time, last
+lesson first, and run `praxity identity init <course>` after each lesson. Changing
+them in several lessons at once is refused, because one lesson's new title is
+another lesson's old one. Do this before you add the new lesson.
+
+### Change titles, wording and questions
+
+A page keeps its ID when you edit its title by hand. If Praxity can't tell that it
+is the same page, for example because the page has no content, it refuses. Then use
+`praxity edit setPageTitle`.
+
+When `identity init` can't match changed text, undo the change in the file, then
+make it with `praxity edit`:
+
+- `setText` for wording;
+- `setPageTitle` for a page title;
+- `deleteBlocks` to remove a block or an answer option;
+- `deletePage` to remove a page.
+
+For a question, use `setText` if it is still the same question. It keeps the ID,
+and a returning learner's old answer can still show, except in multiple choice.
+Use `replaceBlock` if it is a new question. It gets a new ID.
+
+### Copy or move content
+
 To copy a lesson or page safely, change the copy first and leave the original
 alone. Run `praxity identity init <course>`. Then change the original with
 `praxity edit`. The original keeps its saved IDs, so the copy can't take learners'
@@ -117,15 +156,26 @@ If you copied the text:
    `deleteBlocks` to remove an option.
 2. Put the copy back and run `praxity identity init <course>` again.
 
-If you moved the text or renumbered lessons:
+If you moved the text:
 
-1. Put the files back as they were.
-2. Make only the move, then run `praxity identity init <course>`. Rename lesson
-   files one at a time, last file first, and run the command after each rename.
-   If a name is already taken, for example when you swap two lessons, use a
-   temporary name first.
-3. Add the new text and run `praxity identity init <course>` again. If you also
-   reworded saved text, redo that with `praxity edit setText`.
+1. Take out the new text that is now in its old place, and run
+   `praxity identity init <course>`.
+2. Put the new text back and run `praxity identity init <course>` again.
+
+If you renamed or renumbered lesson files, your edits can stay, except page titles
+that contain a lesson number. Run `praxity identity init <course>` after each of
+these steps, and keep the `lessons` list in `course.yaml` in line with the file
+names:
+
+1. Take new lessons out of the folder, give each file its old name back, and put
+   the old numbered page titles back.
+2. Rename one file at a time, last file first. If a name is already taken, for
+   example when you swap two lessons, use a temporary name first.
+3. Change the numbered page titles one lesson at a time, last lesson first.
+4. Put the new lessons back.
+
+If a step still refuses, undo your change to the saved text and make it with
+`praxity edit`, as described above.
 
 In these cases Praxity does not refuse, and the copy silently takes the saved IDs:
 

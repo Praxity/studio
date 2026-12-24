@@ -327,7 +327,7 @@ describe("SCORM export end-to-end", () => {
 				const initialized = await init();
 				if (rewritten) {
 					expect(initialized.exitCode).toBe(1);
-					expect(JSON.parse(initialized.stdout).error.message).toBe(
+					expect(JSON.parse(initialized.stdout).error.message).toContain(
 						`Identity initialization refused: existing blocks could not be matched. Run praxity identity init '${projectDir}' --rederive --confirm-unpublished only if this course has never been published.`,
 					);
 					expect(await nodes()).toEqual(original);
@@ -1035,7 +1035,12 @@ describe("SCORM export end-to-end", () => {
 							["export", await exportCourse()],
 						] as const) {
 							expect(result.exitCode).toBe(1);
-							expect(JSON.parse(result.stdout).error.message).toBe(
+							expect(
+								JSON.parse(result.stdout).error.message.replace(
+									/ (?:If the course has been published|Si le cours a déjà été publié),.*/u,
+									"",
+								),
+							).toBe(
 								locale === "en"
 									? command === "init"
 										? `Identity initialization refused: existing blocks could not be matched. Run praxity identity init '${projectDir}' --rederive --confirm-unpublished only if this course has never been published.`

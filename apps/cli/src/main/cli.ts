@@ -337,7 +337,7 @@ async function errorExecution(
 					) ?? []);
 		const message = [
 			...(contested || pending ? [] : [messages.exportRefused]),
-			formatIdentityAdvice(advice, course, contested ?? pending),
+			formatIdentityAdvice(advice, course, contested ?? pending, messages),
 			...locations,
 		].join("\n");
 		return errorExecution(

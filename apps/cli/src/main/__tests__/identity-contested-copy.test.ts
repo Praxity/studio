@@ -95,7 +95,11 @@ describe("a copied question whose original changed", () => {
 		[
 			"en",
 			"Identity initialization refused: 03.prax:12 has the text of a page or block saved in 02.prax, and 02.prax:7 is new or changed where that text used to be.",
-			["If you copied the text: ", "If you moved the text or renumbered lessons: "],
+			[
+				"If you copied the text: ",
+				"If you moved the text: ",
+				"If you renamed or renumbered lesson files: ",
+			],
 			"Export refused: 03.prax:12 has the text",
 			"Then export again.",
 		],
@@ -104,7 +108,8 @@ describe("a copied question whose original changed", () => {
 			"Initialisation des identités refusée : 03.prax:12 contient le texte d'une page ou d'un bloc enregistré dans 02.prax, et 02.prax:7 est nouveau ou modifié à l'endroit où se trouvait ce texte.",
 			[
 				"Si vous avez copié le texte : ",
-				"Si vous avez déplacé le texte ou renuméroté des leçons : ",
+				"Si vous avez déplacé le texte : ",
+				"Si vous avez renommé ou renuméroté des fichiers de leçon : ",
 			],
 			"Export refusé : 03.prax:12 contient le texte",
 			"Relancez ensuite l'export.",
@@ -284,8 +289,9 @@ describe("the way out for moved text and renumbered lessons keeps every ID", () 
 				"04.prax": fire + more,
 			},
 			[
-				{ "01.prax": welcome, "02.prax": lifting, "04.prax": fire },
-				{ "01.prax": welcome, "03.prax": lifting, "04.prax": fire },
+				{ "01.prax": welcome, "02.prax": lifting + more, "03.prax": fire + more },
+				{ "01.prax": welcome, "02.prax": lifting + more, "04.prax": fire + more },
+				{ "01.prax": welcome, "03.prax": lifting + more, "04.prax": fire + more },
 			],
 			[],
 		],
@@ -313,7 +319,7 @@ describe("the way out for moved text and renumbered lessons keeps every ID", () 
 		const { step, records } = await newCourse(course);
 		const original = await records();
 		expect((await step(wanted)).exitCode).toBe(1);
-		for (const files of [course, ...moves, wanted]) expect((await step(files)).exitCode).toBe(0);
+		for (const files of [...moves, wanted]) expect((await step(files)).exitCode).toBe(0);
 		const after = new Map((await records()).map((node) => [node.id, node]));
 		for (const { id, kind, type, text } of original)
 			expect(after.get(id)).toMatchObject(

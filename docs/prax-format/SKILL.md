@@ -95,6 +95,8 @@ French versions: [self-check](examples/self-check/fr.prax), [retrieval-sheet](ex
 
 Run `praxity identity init <course>` before every export and before opening Studio. It records IDs for new or hand-written blocks and keeps existing ones. A rerun with nothing new changes nothing.
 
+To insert or reorder lessons, change the `lessons` list in `course.yaml` and leave the file names alone. Renaming or renumbering lesson files can make init refuse. To remove a lesson from a published course, take it off the list and keep its file. If page titles contain the lesson number, change them one lesson at a time, last lesson first, and run init after each. See [the CLI reference](cli.md#insert-reorder-or-remove-lessons).
+
 - `ok: true`: continue.
 - A source error names a lesson file and line. Fix it and run init again.
 - Any other refusal, including pending identity: stop. Don't export or open Studio. Show the person what init reported and ask how to proceed. Never edit or delete `.praxity/` to get past it.

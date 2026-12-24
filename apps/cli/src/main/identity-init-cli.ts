@@ -45,6 +45,7 @@ export function formatIdentityAdvice(
 	template: string,
 	course?: string,
 	location?: { file: string; line: number; rivalFile?: string; rivalLine?: number },
+	shared?: { keepIds: string; renamedLessons: string },
 ): string {
 	const values: Record<string, string> = {
 		"{course}": course ? formatIdentityCourseArgument(course) : "<course>",
@@ -53,7 +54,10 @@ export function formatIdentityAdvice(
 		"{rivalFile}": location?.rivalFile ?? "",
 		"{rivalLine}": String(location?.rivalLine ?? 1),
 	};
-	return template.replace(/\{(?:course|file|line|rivalFile|rivalLine)\}/g, (key) => values[key]);
+	return template
+		.replace("{keepIds}", () => shared?.keepIds ?? "")
+		.replace("{renamedLessons}", () => shared?.renamedLessons ?? "")
+		.replace(/\{(?:course|file|line|rivalFile|rivalLine)\}/g, (key) => values[key]);
 }
 
 export async function runIdentityInitCli(
@@ -188,6 +192,7 @@ export async function runIdentityInitCli(
 										: messages.rederiveRequired,
 						args[2],
 						error.initialization.contested ?? error.initialization.pending,
+						messages,
 					)
 				: undefined) ??
 			(error instanceof IdentitySourceError

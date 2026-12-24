@@ -147,7 +147,7 @@ it.each(copyMoves)(
 		const initialized = await init(root);
 		if (rewritten) {
 			expect(initialized.exitCode).toBe(1);
-			expect(JSON.parse(initialized.stdout).error.message).toBe(
+			expect(JSON.parse(initialized.stdout).error.message).toContain(
 				`Identity initialization refused: existing blocks could not be matched. Run praxity identity init '${root}' --rederive --confirm-unpublished only if this course has never been published.`,
 			);
 			expect(await nodes(root)).toEqual(original);
@@ -436,7 +436,7 @@ it("confirmed rederive restores both copies against the unchanged baseline after
 	const beforeRederive = await projectDiskSnapshot(root);
 	const restored = await init(root);
 	expect(restored.exitCode).toBe(1);
-	expect(JSON.parse(restored.stdout).error.message).toBe(
+	expect(JSON.parse(restored.stdout).error.message).toContain(
 		`Identity initialization refused: existing blocks could not be matched. Run praxity identity init '${root}' --rederive --confirm-unpublished only if this course has never been published.`,
 	);
 	expect(await projectDiskSnapshot(root)).toEqual(beforeRederive);

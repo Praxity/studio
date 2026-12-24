@@ -107,7 +107,12 @@ describe.each(["en", "fr"])("identity routing in %s", (locale) => {
 				const beforeRefusal = await projectDiskSnapshot(root);
 				const result = await run(root, command, locale);
 				expect(result.exitCode).toBe(1);
-				expect(JSON.parse(result.stdout).error.message).toBe(
+				expect(
+					JSON.parse(result.stdout).error.message.replace(
+						/ (?:If the course has been published|Si le cours a déjà été publié),.*/u,
+						"",
+					),
+				).toBe(
 					locale === "en"
 						? command === "init"
 							? `Identity initialization refused: existing blocks could not be matched. Run praxity identity init '${root}' --rederive --confirm-unpublished only if this course has never been published.`
