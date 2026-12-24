@@ -200,6 +200,31 @@ test("Guided slides finish a lesson when the learner selects Finish", async ({ p
 	await expect.poll(() => sent).toEqual(["lesson-opened arrive", "lesson-finished arrive"]);
 });
 
+for (const layout of ["pages", "slides"] as const)
+	test(`a runtime course in ${layout} isn't clickable as a whole`, async ({
+		page,
+		browserName,
+	}) => {
+		test.skip(browserName !== "chromium", "Only Chromium lists an element's listeners");
+		const sent = await open(page, layout);
+		await expect.poll(() => sent).toHaveLength(1);
+		const cdp = await page.context().newCDPSession(page);
+		for (const target of [
+			"window",
+			"document",
+			"document.documentElement",
+			"document.body",
+			'document.querySelector("main")',
+		]) {
+			const { result } = await cdp.send("Runtime.evaluate", { expression: target });
+			const { listeners } = await cdp.send("DOMDebugger.getEventListeners", {
+				objectId: result.objectId ?? "",
+			});
+			const mouse = listeners.filter(({ type }) => /^(click|mousedown|mouseup)$/.test(type));
+			expect(mouse, target).toEqual([]);
+		}
+	});
+
 test.describe("Guided slides with an unanswered required self-check", () => {
 	const address = (slide: string) => `${slideFiles[slide]}#${slide}`;
 	const showsOnly = async (page: Page, name: string) => {
