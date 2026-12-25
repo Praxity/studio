@@ -366,15 +366,28 @@ for (const locale of ["en", "fr"] as const) {
 			await expect(wrong).toHaveAttribute("data-choice-result", "incorrect");
 			await rows.nth(1).locator("input").check();
 			await island.locator("[data-assessment-submit]").click();
-			await expect(rows.first()).toHaveAttribute("data-choice-result", "correct");
-			await expect(rows.first().locator(".praxity-choice-status")).toHaveText(
+			const missed = rows.first();
+			await expect(missed).toHaveAttribute("data-choice-result", "missed");
+			await expect(missed.locator(".praxity-choice-status")).toHaveText(
 				locale === "fr" ? "Bonne réponse" : "Correct answer",
 			);
-			await expect(rows.first().locator(".praxity-choice-status svg")).toHaveCount(1);
-			await expect(rows.first()).toHaveCSS(
-				"border-top-color",
-				await token(rows.first(), "color", "--success-ink"),
-			);
+			await expect(missed.locator(".praxity-choice-status svg")).toHaveCount(1);
+			await expect(missed).toHaveCSS("border-top-style", "dashed");
+			await expect(wrong).toHaveCSS("border-top-style", "solid");
+			await expect(missed).toHaveCSS("border-top-color", await token(missed, "color", "--ink-2"));
+			for (const row of await rows.all()) {
+				await page.mouse.move(0, 0);
+				const paint = () =>
+					row.evaluate((element) => {
+						const { backgroundColor, borderTopColor } = getComputedStyle(element);
+						return { backgroundColor, borderTopColor };
+					});
+				const rest = await paint();
+				await row.hover();
+				expect(await paint(), "a checked option ignores the pointer").toEqual(rest);
+				await expect(row).toHaveCSS("cursor", "default");
+				await expect(row.locator("input")).toHaveCSS("cursor", "default");
+			}
 		}
 	});
 }
