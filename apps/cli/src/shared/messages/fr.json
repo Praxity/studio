@@ -16,8 +16,8 @@
 			"hint": "Vérifiez l'orthographe et les majuscules, ou ajoutez ce nom au bloc."
 		},
 		"undeclaredVariable": {
-			"message": "Ligne {line} : aucune leçon publiée ne déclare la variable « {name} ». Le cours perd donc sa valeur quand l'apprenant ouvre une autre page",
-			"hint": "Vérifiez l'orthographe et les majuscules. Pour garder la valeur, ajoutez la variable sous « variables: », en haut de la leçon, par exemple « {name}: false »."
+			"message": "Ligne {line} : aucune leçon exportée ne déclare la variable « {name} ». Le cours ne garde donc pas sa valeur quand l'apprenant quitte la page",
+			"hint": "Vérifiez l'orthographe et les majuscules. Si le nom est exact, ajoutez-le avec une valeur de départ sous « variables: », en haut de la leçon, par exemple « attempts: 0 » ou « ready: false »."
 		}
 	},
 	"a11yAudit": {

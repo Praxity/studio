@@ -38,11 +38,11 @@ it("refuses a gate that waits for a variable nobody declares or sets", () => {
 			file: "01.prax",
 			line: 3,
 			message:
-				"The condition on line 3 reads the variable “ready”, but no published lesson declares it and no rule on this page sets it, so Next stays blocked for good. Check the spelling and capital letters. If the name is right, add the variable under “variables:” at the top of the lesson, for example “ready: false”, and add a rule that sets it.",
+				"The condition on line 3 reads the variable “ready”, but no published lesson declares it and no rule on this page sets it, so Next stays blocked for good. Check the spelling and capital letters. If the name is right, add it with a starting value under “variables:” at the top of the lesson, for example “attempts: 0” or “ready: false”, and add a rule that sets it.",
 		},
 	]);
 	expect(refusals([`# One\n${gate()}`], "fr")[0].message).toBe(
-		"La condition de la ligne 3 lit la variable «\u00a0ready\u00a0», mais aucune leçon publiée ne la déclare et aucune règle de cette page ne la définit. Suivant reste donc bloqué pour de bon. Vérifiez l’orthographe et les majuscules. Si le nom est exact, ajoutez la variable sous «\u00a0variables:\u00a0», en haut de la leçon, par exemple «\u00a0ready: false\u00a0», et ajoutez une règle qui la définit.",
+		"La condition de la ligne 3 lit la variable «\u00a0ready\u00a0», mais aucune leçon publiée ne la déclare et aucune règle de cette page ne la définit. Suivant reste donc bloqué pour de bon. Vérifiez l’orthographe et les majuscules. Si le nom est exact, ajoutez-le avec une valeur de départ sous «\u00a0variables:\u00a0», en haut de la leçon, par exemple «\u00a0attempts: 0\u00a0» ou «\u00a0ready: false\u00a0», et ajoutez une règle qui définit la variable.",
 	);
 	expect(refusals([`# One\n${rule("go is 1", "set ready = true")}# Two\n${gate()}`])).toMatchObject(
 		[{ code: "unknown-logic-name", line: 8 }],

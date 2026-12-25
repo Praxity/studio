@@ -1383,7 +1383,7 @@ missing lessons as `{ "code": "lesson-missing", "severity", "file", "message", "
 Lesson titles, block settings and rules that need attention have `code`, `severity`, `file`,
 `message` and `hint`. For rules, `unknown-logic-name`
 means a rule names a block that isn't published, a jump finds no other page to open, or a rule or
-text uses a variable that no published lesson declares. A variable gets one warning, at its first use.
+text uses a variable that no published lesson declares. Each variable gets one warning.
 `logic-block-other-page` means a condition reads a block on another page.
 In a rule with `disableCompletion` and no `and:`, both stop `inspect` and a
 whole-course export when Next could stay blocked for good.
