@@ -64,7 +64,7 @@ Showing a heading shows its section, except the parts that are hidden themselves
 
 ### Hide part of a block
 
-`hide`, `visible` and rules that show or hide a name work on whole blocks, not on one item of an accordion, tabs, sequence, cards, comparison, columns or categorize block, or on a card's back face. Learners would see the item, so an HTML or SCORM export refuses all three with `item-visibility`. The error gives the line. Put the setting on a block inside the item, or on the whole block. For a rule, name one of those instead.
+`hide`, `visible` and rules that show, hide, require or jump to a name work on whole blocks, not on one item of an accordion, tabs, sequence, cards, comparison, columns or categorize block, or on a card's back face. Learners would see the item, and Next would ignore a rule that requires it or jumps to it, so an HTML or SCORM export refuses all of these with `item-visibility`. The error gives the line. Put the setting on a block inside the item, or on the whole block. For a rule, name one of those instead.
 
 A PDF export leaves out an item or back face that has `hide`. It doesn't support `visible` or rules. `praxity inspect` checks a course as a web course, so it refuses `hide` on an item even if you only export a PDF.
 

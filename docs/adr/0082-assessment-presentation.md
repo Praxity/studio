@@ -90,14 +90,21 @@ Assessment controls must preserve native semantics, question descriptions and de
 
   Evidence: `packages/shared-blocks/tests/ordering-question.test.tsx`, "a checked ordering question".
 
-- `shared-blocks.css`: The disabled order arrows set their own disabled colours, a faint tint of the
-  text colour and a muted arrow. Mantine's disabled background is `--mantine-color-gray-2`, which the
-  player maps to its border colour, so the arrows showed as dark grey blocks. Rejected: changing the
-  colour for every disabled button. A disabled Submit or text-download button keeps its usual label
-  colour, so on a faint tint the Submit label would vanish and a download would look available.
+- `shared-blocks.css`: One rule sets the look of every disabled button in a lesson: a faint tint of the
+  text colour, no border and a muted label. It covers Submit, the downloads, the ordering, card and
+  sequence arrows, and the practice activities' buttons. Mantine's disabled background is
+  `--mantine-color-gray-2`, which the player maps to its border colour, so these buttons showed as
+  dark grey blocks. The background and the label change together: on the tint alone, Submit's usual
+  label would vanish and a download would look available. The tint is mixed with the surface colour,
+  not left transparent, because the sequence arrows sit on top of content. A pressed button keeps its
+  look when it locks, because it shows the learner's choice. The label is mixed from the text colour
+  rather than taken from the control border token, which becomes the full text colour when the learner
+  asks for more contrast. With forced colours the border is also dashed, so colour isn't the only
+  sign. Previous and Next keep their own style, and so do the markers of a labelled graphic that
+  reveals in order: a pale marker could vanish on the picture.
 
-  Evidence: `packages/export-pipeline/tests/a11y/contrast-themes.spec.ts`, "submitted sequence
-  arrows look quietly unavailable".
+  Evidence: `packages/export-pipeline/tests/a11y/contrast-themes.spec.ts`, "every disabled lesson
+  button is pale with a muted label" and "submitted sequence arrows look quietly unavailable".
 
 - `SequencePreview`: Drag is the enhancement; the arrow buttons stay the single-pointer path WCAG
   2.5.7 requires.
