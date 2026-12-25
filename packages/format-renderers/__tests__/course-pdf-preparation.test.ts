@@ -305,6 +305,14 @@ describe("course PDF preparation and host boundary", () => {
 			"the rest of an accordion item under a hidden heading",
 			"::: accordion\n:: Shown\nBefore\n\n#### SECRET {hide}\n\nSECRET\n\n:: Second\nAfter\n:::\n",
 		],
+		[
+			"a float under a hidden heading",
+			"## SECRET {hide}\n\n::: float {side=left}\n![SECRET](/assets/SECRET.png){size=small}\n\nSECRET\n:::\n\n## Shown\n\nAfter\n",
+		],
+		[
+			"the hidden image and text inside a float",
+			"::: float {side=left}\n![SECRET](/assets/SECRET.png){size=small hide}\n\n::: text {hide}\nSECRET\n:::\n:::\n\n## Shown\n\nAfter\n",
+		],
 		["a card's back face", "::: cards\n:: Shown\nAfter\n::: back {hide}\nSECRET\n:::\n:::\n"],
 		[
 			"a category and its items",

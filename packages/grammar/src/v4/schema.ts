@@ -2247,6 +2247,7 @@ export function validateCourse(
 			for (const node of owner.children) {
 				if (node.kind === "item") partOf.set(node, owner.type ?? "");
 				if (node.kind === "back") partOf.set(node, "cards");
+				if (node.type === "float") partOf.set(node, "float");
 				if (["item", "back"].includes(owner.kind) || floatsInsideBlocks.has(owner)) {
 					if (node.type === "group") groupsInsideBlocks.add(node);
 					if (node.type === "float") floatsInsideBlocks.add(node);
@@ -2344,7 +2345,7 @@ export function validateCourse(
 		);
 	const checkRequire = (name: string, rule: TreeNode, lesson: CourseLesson, start: number) => {
 		const targets = publishedNodes.get(name);
-		if (!targets || hasSourceError(targets[0].at.path)) return;
+		if (!targets || hasSourceError(targets[0].at.path)) return false;
 		const [first] = targets;
 		const onPage = targets
 			.map(({ node }) => node)
@@ -2354,7 +2355,7 @@ export function validateCourse(
 		const groupInsideBlock = !!firstOnPage && groupsInsideBlocks.has(firstOnPage);
 		const cannotComplete = targets.every(({ node }) => canHoldNextForGood(node, downloadOnly));
 		const float = onPage.length > 0 && !firstOnPage;
-		if (!groupInsideBlock && !float && !cannotComplete) return;
+		if (!groupInsideBlock && !float && !cannotComplete) return false;
 		report(lesson, "require-not-completable", start, {
 			name,
 			groupInsideBlock,
@@ -2364,6 +2365,7 @@ export function validateCourse(
 			targetPath: first.at.path,
 			targetLine: first.at.line,
 		});
+		return true;
 	};
 	const checkField = (
 		name: string,
@@ -2510,12 +2512,13 @@ export function validateCourse(
 								action?.type === "require" &&
 								named?.some((entry) => practiceOwners.has(entry.node));
 							if (needsPractice) report(lesson, "practice-no-tracking", part.span.start);
-							else if (action?.type === "require")
-								checkRequire(target, node, lesson, part.span.start);
+							const cannotRequire =
+								needsPractice ||
+								(action?.type === "require" && checkRequire(target, node, lesson, part.span.start));
 							if (
 								action &&
 								["show", "hide", "require", "jumpToPage"].includes(action.type) &&
-								!needsPractice &&
+								!cannotRequire &&
 								named?.every((entry) => partOf.has(entry.node))
 							)
 								report(lesson, "item-visibility", part.span.start, {

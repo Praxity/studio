@@ -96,7 +96,7 @@ The opener has no subject. Put exactly one image first, then the content that fl
 
 Follow [use decorative images sparingly](../skill/learners.md#use-decorative-images-sparingly) when choosing the image.
 
-[Shared block settings](blocks.md#shared-block-settings) apply.
+[Shared block settings](blocks.md#shared-block-settings) apply, except `hide` and `visible`. [Hide the heading above the float, or the blocks inside it](blocks.md#hide-part-of-a-block).
 
 | Setting | Values | Default | Purpose |
 |---|---|---|---|

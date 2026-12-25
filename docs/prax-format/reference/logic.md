@@ -69,7 +69,7 @@ A card set named in `require` holds Next until the learner has turned every card
 
 To calculate a total from the current answers instead, put a rule that sets the variable above the rules that add to it. Each time `set` runs, the `add` and `subtract` rules below it whose conditions are true apply again to the new value.
 
-While its rule is true, `jump @name` makes Next open the page that holds the block or heading with that name. The target can be in another lesson of the exported course, but it must be on a different page from the rule, and that page must be published. Otherwise Next opens the following page. A rule can't jump to [one item or back face](blocks.md#hide-part-of-a-block); name a block inside it.
+While its rule is true, `jump @name` makes Next open the page that holds the block or heading with that name. The target can be in another lesson of the exported course, but it must be on a different page from the rule, and that page must be published. Otherwise Next opens the following page. A rule can't jump to [one item, a back face or a float](blocks.md#hide-part-of-a-block); name a block inside it.
 
 The optional because clause is a JSON double-quoted string. Escape quotes, backslashes and control characters with JSON escapes. The reason explains the unavailable Continue control. Without a reason, a localized fallback cannot describe your prerequisite.
 

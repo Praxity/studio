@@ -431,6 +431,15 @@ const messages = {
 			const inside = type !== "categorize";
 			const act =
 				action === "require" ? "require" : action === "jumpToPage" ? "jump to" : "show or hide";
+			if (type === "float") {
+				const inside = 'each block inside the float, with loose text in a "text" block';
+				if (setting)
+					return `Studio can’t show or hide a float, so learners would see what "${setting}" on line ${line} is meant to hide. Put the float under its own heading and put the setting on that heading. Or put it on the image and on ${inside}.`;
+				const start = `The rule on line ${line} can’t ${act} @${name}, because it is a float.`;
+				return action === "jumpToPage"
+					? `${start} Name the image or a block inside the float, and use that name.`
+					: `${start} Put the float under its own heading and name that heading. Or name the image and ${inside}. Then use those names.`;
+			}
 			return setting
 				? `Studio can’t show or hide one part of a block, so learners would see what "${setting}" on line ${line} is meant to hide. Put the setting ${inside ? "on a block inside that part, or " : ""}on the whole "${type}" block.`
 				: `The rule on line ${line} can’t ${act} @${name}, because it is one part of a block. Name ${inside ? "a block inside that part, or " : ""}the whole "${type}" block, and use that name.`;
@@ -443,6 +452,15 @@ const messages = {
 					: action === "jumpToPage"
 						? "mener à"
 						: "afficher ou masquer";
+			if (type === "float") {
+				const inside = "dans le bloc « float », avec le texte libre dans un bloc « text »";
+				if (setting)
+					return `Studio ne peut pas afficher ou masquer un bloc « float ». Les apprenants verraient donc ce que « ${setting} », à la ligne ${line}, doit masquer. Placez ce bloc sous son propre titre et mettez le réglage sur ce titre. Ou mettez-le sur l’image et sur chaque bloc placé ${inside}.`;
+				const start = `La règle de la ligne ${line} ne peut pas ${act} @${name}, car c’est un bloc « float ».`;
+				return action === "jumpToPage"
+					? `${start} Donnez un nom à l’image ou à un bloc placé dans le bloc « float », et utilisez ce nom.`
+					: `${start} Placez ce bloc sous son propre titre et donnez un nom à ce titre. Ou donnez un nom à l’image et à chaque bloc placé ${inside}. Utilisez ensuite ces noms.`;
+			}
 			return setting
 				? `Studio ne peut pas afficher ou masquer une seule partie d’un bloc. Les apprenants verraient donc ce que « ${setting} », à la ligne ${line}, doit masquer. Mettez ce réglage ${inside ? "sur un bloc placé dans cette partie, ou " : ""}sur le bloc « ${type} » entier.`
 				: `La règle de la ligne ${line} ne peut pas ${act} @${name}, car c’est une seule partie d’un bloc. Donnez un nom ${inside ? "à un bloc placé dans cette partie, ou " : ""}au bloc « ${type} » entier, et utilisez ce nom.`;

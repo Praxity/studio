@@ -114,3 +114,77 @@ it("leaves alone hidden pages, PDF exports and the local preview", () => {
 	const preview = [{ path: "01.prax", read: readLesson(accordion("{hide}")) }];
 	expect(practiceAdmissionDiagnostics(preview)).toEqual([]);
 });
+
+const float = (settings: string) =>
+	`# One\n::: float {side=left ${settings}}\n![Boat](/assets/boat.png)\n\nText.\n:::\n`;
+
+it("refuses hide and visible on a float in every export", () => {
+	expect(refusals([float("hide")])).toEqual([
+		{
+			code: "item-visibility",
+			file: "01.prax",
+			line: 2,
+			message:
+				'Studio can’t show or hide a float, so learners would see what "hide" on line 2 is meant to hide. Put the float under its own heading and put the setting on that heading. Or put it on the image and on each block inside the float, with loose text in a "text" block.',
+		},
+	]);
+	expect(refusals([float("hide")], { locale: "fr" })[0].message).toBe(
+		"Studio ne peut pas afficher ou masquer un bloc «\u00a0float\u00a0». Les apprenants verraient donc ce que «\u00a0hide\u00a0», à la ligne 2, doit masquer. Placez ce bloc sous son propre titre et mettez le réglage sur ce titre. Ou mettez-le sur l’image et sur chaque bloc placé dans le bloc «\u00a0float\u00a0», avec le texte libre dans un bloc «\u00a0text\u00a0».",
+	);
+	expect(refusals([declared(float('visible="score > 5"'))])).toMatchObject([
+		{ code: "item-visibility", line: 6 },
+	]);
+	expect(refusals([float("hide")], { format: "native-pdf" })).toHaveLength(1);
+	expect(refusals([float("hide=false")])).toEqual([]);
+	expect(refusals([float("visible=true")])).toEqual([]);
+	expect(refusals([float("name=boat")])).toEqual([]);
+	expect(
+		refusals([`${float("hide").replace("# One", "# Old {hide=true}")}# Two\nText.\n`]),
+	).toEqual([]);
+	const preview = [{ path: "01.prax", read: readLesson(float("hide")) }];
+	expect(practiceAdmissionDiagnostics(preview)).toEqual([]);
+});
+
+it.each([
+	[
+		"show",
+		'can’t show or hide @boat, because it is a float. Put the float under its own heading and name that heading. Or name the image and each block inside the float, with loose text in a "text" block. Then use those names.',
+		"ne peut pas afficher ou masquer @boat, car c’est un bloc «\u00a0float\u00a0». Placez ce bloc sous son propre titre et donnez un nom à ce titre. Ou donnez un nom à l’image et à chaque bloc placé dans le bloc «\u00a0float\u00a0», avec le texte libre dans un bloc «\u00a0text\u00a0». Utilisez ensuite ces noms.",
+	],
+	[
+		"jump",
+		"can’t jump to @boat, because it is a float. Name the image or a block inside the float, and use that name.",
+		"ne peut pas mener à @boat, car c’est un bloc «\u00a0float\u00a0». Donnez un nom à l’image ou à un bloc placé dans le bloc «\u00a0float\u00a0», et utilisez ce nom.",
+	],
+])("refuses a rule that uses %s on a float", (action, english, french) => {
+	const page = action === "jump" ? "# Two\n" : "";
+	const lesson = declared(`${float("name=boat")}${page}${rule(`${action} @boat`)}`);
+	const line = action === "jump" ? 14 : 13;
+	expect(refusals([lesson])).toEqual([
+		{
+			code: "item-visibility",
+			file: "01.prax",
+			line,
+			message: `The rule on line ${line} ${english}`,
+		},
+	]);
+	expect(refusals([lesson], { locale: "fr" })[0].message).toBe(
+		`La règle de la ligne ${line} ${french}`,
+	);
+});
+
+it("refuses a name that only an item and a float have, but not one that a block also has", () => {
+	const note = "::: note {name=tips}\nText.\n:::\n";
+	const both = `${accordion("{name=tips}")}${float("name=tips").replace("# One\n", "")}`;
+	for (const action of ["show", "hide", "require"]) {
+		expect(refusals([declared(`${both}${rule(`${action} @tips`)}`)])).toMatchObject([
+			{ code: "item-visibility" },
+		]);
+		if (action !== "require")
+			expect(refusals([declared(`${both}${note}${rule(`${action} @tips`)}`)])).toEqual([]);
+	}
+	expect(refusals([declared(`${both}# Two\n${rule("jump @tips")}`)])).toMatchObject([
+		{ code: "item-visibility" },
+	]);
+	expect(refusals([declared(`${both}${note}# Two\n${rule("jump @tips")}`)])).toEqual([]);
+});
