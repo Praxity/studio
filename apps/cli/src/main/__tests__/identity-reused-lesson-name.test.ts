@@ -153,7 +153,9 @@ describe("a deleted lesson's file name can be used again", () => {
 			};
 			const refused = await course.step(copied);
 			expect(refused.exitCode).toBe(1);
-			expect(refused.stderr).toContain("existing blocks could not be matched");
+			expect(refused.stderr).toContain(
+				`${copyName}:1 has the text of a page or block saved in lifting.prax`,
+			);
 			expect((await course.init("--rederive", "--confirm-unpublished")).exitCode).toBe(0);
 
 			const after = await course.records();
