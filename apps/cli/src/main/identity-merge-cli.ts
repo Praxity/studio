@@ -90,7 +90,7 @@ function describeConflict(
 						page: address.page?.kind === "page" ? address.page.label : catalog.page,
 						block: address.node?.type ?? catalog.entity,
 						ids: conflict.ids.join(", "),
-						reason: catalog[conflict.reason],
+						reason: catalog[conflict.field === "deleted-text" ? conflict.field : conflict.reason],
 						ours: action(
 							id,
 							states[1].activeHistoryIds,
@@ -200,7 +200,10 @@ export async function runIdentityMergeCli(args: string[]): Promise<CliExecution>
 			return result(
 				3,
 				"identity_conflicts",
-				merged.conflicts.map((conflict) => describeConflict(conflict, states)).join("\n"),
+				[
+					...merged.conflicts.map((conflict) => describeConflict(conflict, states)),
+					bilingual("finish"),
+				].join("\n"),
 			);
 		return result(0, "", bilingual("success"), merged.writeResult);
 	} catch (error) {

@@ -351,14 +351,42 @@ describe("course-wide identity on real git branches", { timeout: 30_000 }, () =>
 		expect(result.resolution).toBeNull();
 		expect(result.conflicts).toContainEqual({ reason: "id-claimed-by-entities", ids: [leftId] });
 	});
-	it("never revives a retired ID when matching restored content", () => {
+	it("refuses a new ID for content one branch deleted and the merged course keeps", () => {
 		const f = fixture();
 		const retiredId = present(
 			f.base.sourceMappings.find((m) => m.file === "first.prax" && m.path.length === 2),
 		).id;
-		const deleted = { "first.prax": "# First\n", "second.prax": second };
-		f.branch("ours", deleted);
+		f.branch("ours", { "first.prax": "# First\n", "second.prax": second });
 		f.branch("theirs", { "first.prax": first, "second.prax": second });
+		const result = mergeIdentity(
+			f.common(),
+			f.read("ours"),
+			f.read("theirs"),
+			documents({ "first.prax": first, "second.prax": second }),
+			deps,
+		);
+		expect(result).toEqual({
+			resolution: null,
+			conflicts: [{ reason: "divergent-change", ids: [retiredId], field: "deleted-text" }],
+		});
+	});
+	it("never revives an ID retired before the branches split", () => {
+		let retiredId = "";
+		const f = fixture({ "first.prax": first, "second.prax": second }, (base) => {
+			retiredId = ids(base, "first.prax")[2];
+			const without = resolveIdentity(
+				{
+					course: base.course,
+					priorSnapshots: base.snapshots,
+					priorHeads: base.heads,
+					parsedDocuments: documents({ "first.prax": "# First\n", "second.prax": second }),
+				},
+				deps,
+			);
+			Object.assign(base, without);
+		});
+		f.branch("ours", { "first.prax": "# First\n", "second.prax": second });
+		f.branch("theirs", { "first.prax": "# First\n", "second.prax": second });
 		const result = mergeIdentity(
 			f.common(),
 			f.read("ours"),

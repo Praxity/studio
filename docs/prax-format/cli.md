@@ -945,9 +945,17 @@ both. If a branch deleted a lesson in any other way, the command reports a confl
 The merge keeps a deleted lesson's identity record, so its IDs are never used again,
 and a new lesson can use its file name.
 
-In a course with a deleted lesson, whenever it was deleted, the command also reports
-a conflict if the merged sources still have text from deleted content that would get
-new IDs.
+The command also reports a conflict if a branch deleted something and the merged
+sources still have its text, because the text would get a new ID and learners' saved
+answers would no longer match it. Take the text out of the `.prax` files to accept the
+deletion. The check compares exact text, so text you reword while resolving the merge
+can still get a new ID.
+
+If changing the `.prax` files can't settle a conflict, follow the steps printed after
+the conflicts. They take the whole course from one branch, finish the git merge, and
+then add the other branch's changes again with `identity init` and `praxity edit`. The
+branch you take keeps all its IDs. Start new work from the merged branch: merging the
+other branch again later can be refused in the same way.
 
 A successful merge installs snapshots, their complete ancestry, and lesson heads
 in one durable file transaction, with heads installed last. Source bytes and line

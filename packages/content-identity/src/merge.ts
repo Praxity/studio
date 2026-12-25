@@ -220,21 +220,19 @@ export function mergeIdentity(
 		if (!mappedIds.has(id) || !resolved || !equal(content(node), content(resolved)))
 			conflicts.push({ reason: "documents-mismatch", ids: [id], field: "content" });
 	}
-	if (lessonDeleted) {
-		const added = resolution.sourceMappings
-			.filter(({ id }) => !selected.has(id))
-			.map(({ id }) => content(resolvedNodes.get(id) as IdentityNode));
-		const lost = [b, o, t].flatMap((side) =>
-			[...side.nodes].filter(
-				([id, node]) =>
-					node.status === "active" &&
-					selected.get(id)?.status === "retired" &&
-					added.some((text) => equal(text, content(node))),
-			),
-		);
-		for (const id of new Set(lost.map(([id]) => id)))
-			conflicts.push({ reason: "divergent-change", ids: [id], field: "deleted-text" });
-	}
+	const added = resolution.sourceMappings
+		.filter(({ id }) => !selected.has(id))
+		.map(({ id }) => content(resolvedNodes.get(id) as IdentityNode));
+	const lost = [b, o, t].flatMap((side) =>
+		[...side.nodes].filter(
+			([id, node]) =>
+				node.status === "active" &&
+				selected.get(id)?.status === "retired" &&
+				added.some((text) => equal(text, content(node))),
+		),
+	);
+	for (const id of new Set(lost.map(([id]) => id)))
+		conflicts.push({ reason: "divergent-change", ids: [id], field: "deleted-text" });
 	for (const unresolved of resolution.unresolved) {
 		conflicts.push({
 			reason: unresolved.candidates.length > 1 ? "two-ids-for-entity" : "documents-mismatch",

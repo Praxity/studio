@@ -97,7 +97,19 @@ async function course(start: Changes = {}, next: Changes = {}) {
 			ids: Object.keys(snapshot?.nodes ?? {}).sort(),
 		};
 	};
-	return { write, started, identityFiles, identity, original, branch, merge, ids, deletedLesson };
+	return {
+		root,
+		git,
+		write,
+		started,
+		identityFiles,
+		identity,
+		original,
+		branch,
+		merge,
+		ids,
+		deletedLesson,
+	};
 }
 
 it.each([
@@ -272,4 +284,87 @@ it("still refuses an edited paragraph both branches deleted when no lesson was d
 	const result = await f.identity("merge");
 	expect(result.exitCode, result.stderr).toBe(3);
 	expect(result.stderr).toContain('"Many words about boxes."');
+});
+
+const three = `${boxes}\nCheck the straps.\n\nLift with your legs.\n`;
+const shorter = `${boxes}\nLift with your legs.\n`;
+const reordered = `# boxes\n\nCheck the straps.\n\nWords about boxes.\n\nLift with your legs.\n`;
+
+it.each<[string, Changes, Changes, Changes]>([
+	["reordered", { "02.prax": three }, { "02.prax": reordered }, { "02.prax": reordered }],
+	[
+		"moved to another lesson",
+		{ "02.prax": three },
+		{ "02.prax": shorter, "03.prax": `${cranes}\nCheck the straps.\n` },
+		{ "02.prax": shorter, "03.prax": `${cranes}\nCheck the straps.\n` },
+	],
+	["left alone", { "02.prax": three }, edited, { ...edited, "02.prax": three }],
+])(
+	"refuses without writing when one branch deleted a paragraph, the other %s it, and the merge keeps it",
+	async (_, start, theirs, chosen) => {
+		const f = await course(start);
+		await f.branch("ours", { "02.prax": shorter });
+		await f.branch("theirs", theirs);
+		f.merge();
+		await f.write(chosen);
+		const before = await f.identityFiles();
+		const result = await f.identity("merge");
+		expect(result.exitCode, result.stderr).toBe(3);
+		expect(result.stderr).toContain('"Check the straps."');
+		expect(result.stderr).toContain("It was deleted, but the merged course still has its text.");
+		expect(await f.identityFiles()).toEqual(before);
+	},
+);
+
+it("accepts the deletion when the author takes the paragraph out", async () => {
+	const f = await course({ "02.prax": three });
+	const ours = await f.branch("ours", { "02.prax": shorter });
+	await f.branch("theirs", { "02.prax": reordered });
+	f.merge();
+	await f.write({ "02.prax": shorter });
+	const result = await f.identity("merge");
+	expect(result.exitCode, result.stderr).toBe(0);
+	expect(await f.ids()).toEqual(ours);
+});
+
+it.each([
+	["Theirs, which kept the paragraph", "MERGE_HEAD"],
+	["Ours, which deleted it", "HEAD"],
+])("finishes a refused merge by the printed steps, taking %s", async (_, source) => {
+	const f = await course({ "02.prax": three });
+	const washed = { "01.prax": `${page("apples")}\nWash them.\n` };
+	const ours = await f.branch("ours", { "02.prax": shorter, ...washed });
+	const theirs = await f.branch("theirs", { "02.prax": reordered, ...edited });
+	f.merge();
+	await f.write({ "02.prax": reordered, "notes.txt": "Not in git" });
+	const refused = await f.identity("merge");
+	expect(refused.exitCode, refused.stderr).toBe(3);
+	const printed = [...new Set(refused.stderr.match(/^ {3}\S.+$/gmu))].map((line) => line.trim());
+	const commands = printed.filter((line) => line.startsWith("git "));
+	expect(commands).toHaveLength(3);
+	for (const command of commands)
+		f.git(...command.replace("=HEAD", `=${source}`).split(" ").slice(1));
+	f.git("commit", "-m", "Merge");
+	expect(f.git("rev-list", "--merges", "--count", "HEAD").trim()).toBe("1");
+	expect(await readFile(join(f.root, "notes.txt"), "utf8")).toBe("Not in git");
+	const taken = source === "HEAD" ? ours : theirs;
+	expect(await f.ids()).toEqual(taken);
+	await f.write(source === "HEAD" ? edited : washed);
+	const init = await f.identity("init");
+	expect(init.exitCode, init.stderr).toBe(0);
+	const redone = await f.ids();
+	for (const [path, kept] of Object.entries(taken))
+		expect(redone[path]).toEqual(expect.arrayContaining(kept));
+	if (source === "HEAD") return;
+	const edit = printed.find((line) => line.startsWith("praxity edit ")) ?? "";
+	const [, ...args] = edit.split(" ");
+	const deletion = await runPraxityCli(
+		args.map((arg) => (arg === "<course>" ? f.root : arg === "'<address>'" ? "02.prax#1.1" : arg)),
+		{ appVersion: "test", exportAssetsDir: "unused" },
+	);
+	expect(deletion.exitCode, deletion.stderr).toBe(0);
+	expect(await readFile(join(f.root, "02.prax"), "utf8")).toBe(shorter);
+	const lost = redone["02.prax"].filter((id) => !ours["02.prax"].includes(id));
+	expect(lost).toHaveLength(1);
+	expect((await f.ids())["02.prax"]).toEqual(redone["02.prax"].filter((id) => id !== lost[0]));
 });
