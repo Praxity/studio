@@ -234,6 +234,10 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
   Evidence: the code comment this replaced (commit bed54f6); not independently verified.
 
+- In SCORM 2004, a visit doesn't replace a stored `passed` with `unknown` while no scored answer is saved. An older package, or a second window that saves older data, can leave a passed attempt unfinished without its answers, and opening it would otherwise take the pass away. The rule keeps what the LMS holds and reports nothing new. Setting the attempt back to `completed` was tried and dropped: the state doesn't show whether the learner had opened every page. Governed code: `packages/export-pipeline/src/scorm/api/scorm2004.ts`, `setSuccess`.
+
+  Evidence: Moodle 5.3rc2, 2026-12-25: a passed attempt that was reopened and closed held `incomplete`, `passed`, its score and no answers.
+
 - Success first, so a completion report carries the current result. Governed code: `packages/export-pipeline/src/scorm/tracking.ts`, `outcome`.
 
   Evidence: the code comment this replaced (commit bed54f6); not independently verified.

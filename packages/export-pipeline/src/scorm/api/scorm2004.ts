@@ -457,6 +457,12 @@ export class Scorm2004Runtime implements SCORMRuntime {
 		if (this.suspendData.unreadable) return;
 		if (!this.initialized || !this.canCallLms()) return;
 		if (this.session) this.session.successTracked = true;
+		if (
+			status === "unknown" &&
+			this.getSuccess() === "passed" &&
+			!this.getInteractions().some(({ score }) => Number.isFinite(score))
+		)
+			return;
 		this.setValue("cmi.success_status", status);
 	}
 

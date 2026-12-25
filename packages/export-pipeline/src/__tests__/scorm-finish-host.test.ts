@@ -1000,6 +1000,44 @@ describe("SCORM 2004 view-only launch", () => {
 			expect(writes(lms.calls)).toEqual(expected);
 		});
 
+		describe("left incomplete without its answers", () => {
+			const reopened = () =>
+				launch("scorm2004", {
+					values: {
+						...normalLaunch,
+						"cmi.entry": "resume",
+						"cmi.completion_status": "incomplete",
+						"cmi.success_status": "passed",
+						"cmi.score.raw": "100",
+						"cmi.suspend_data": '{"visitedPages":["one"]}',
+					},
+					course,
+				});
+			const status = (lms: ReturnType<typeof launch>) => [
+				lms.values["cmi.completion_status"],
+				lms.values["cmi.success_status"],
+				lms.values["cmi.score.raw"],
+			];
+
+			it("keeps its pass and score, and completes on the last page", () => {
+				const lms = reopened();
+				const { dom } = lms.page();
+				unload(dom);
+				expect(status(lms)).toEqual(["incomplete", "passed", "100"]);
+				expect(dom.window.document.querySelector("[data-course-review-notice]")).toBeNull();
+				unload(lms.page("content", "two").dom);
+				expect(status(lms)).toEqual(["completed", "passed", "100"]);
+			});
+
+			it("records a new scored answer", () => {
+				const lms = reopened();
+				const { dom } = lms.page();
+				answer(dom, "check", { correct: false, score: 0, attemptsUsed: 1, maxAttempts: 1 });
+				unload(dom);
+				expect(status(lms)).toEqual(["incomplete", "failed", "0"]);
+			});
+		});
+
 		it.each(["review", "browse"])("keeps private answers on the device in a %s launch", (mode) => {
 			const lms = reopen(finish(), mode);
 			lms.page();

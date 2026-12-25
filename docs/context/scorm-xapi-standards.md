@@ -280,6 +280,12 @@ When the attempt is `completed` but `cmi.success_status` isn't `passed`, it open
 view-only in `browse` alone. A scored answer can still be due there, and Moodle opens
 every completed attempt in `review`, passed or not, and accepts its writes.
 
+An unfinished attempt can hold a pass without the answers behind it. Packages exported
+before this rule left that state when a learner reopened a passed course, and a second
+window that saves older data can leave it too. A visit then reports no result, but it
+doesn't replace `passed` with `unknown` while no scored answer is saved. The attempt stays
+unfinished and keeps recording. New scored answers count, and can lower the score.
+
 The runtime decides once per LMS launch, after Initialize and before its first write
 or any device cleanup. The launch record carries the decision to later documents. A
 launch that reaches `completed` partway stays a normal launch, so later answers, time
@@ -302,11 +308,18 @@ that answers aren't being recorded. Save confirmations, storage notices and trun
 notices don't appear. The end page says "End of course", because completion reads as
 `unknown`, and a Guided lesson ends with "End of" and its title instead of "You've finished".
 
-Two limits are accepted. Without a pass mark or required knowledge checks, opening the
-last page completes the course. A learner who leaves before answering there gets a view-only
-course next time, so that answer isn't recorded. And on authored Finish, Moodle's own
-`Terminate` resets the stored total time of a reopened attempt, although the package
-sends nothing.
+Four limits are accepted:
+
+- Without required knowledge checks, opening the last page completes the course. A learner
+  who leaves before answering there gets a view-only course next time, so that answer isn't
+  recorded. With a pass mark, this applies after a pass, to questions that aren't scored.
+- On authored Finish, Moodle's own `Terminate` resets the stored total time of a reopened
+  attempt, although the package sends nothing.
+- When an author adds a pass mark to a course that learners finished without one, their next
+  launch in Moodle is view-only. Moodle opens it in `review` without its data, so the package
+  can't tell it from a passed attempt. The launch after that records scored answers.
+- With legacy `completionMethod: "quiz"` and no scored question IDs, one right answer completes
+  and passes the course, so the next launch is view-only.
 
 SCORM 1.2, xAPI, HTML exports and local preview are unchanged.
 
