@@ -2376,7 +2376,8 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 [data-assessment-reveal] {
 	margin-block-start: calc(0px - var(--mantine-spacing-md, var(--space-4)));
 }
-[data-assessment-reveal] > .praxity-reveal-clip {
+[data-assessment-reveal] > .praxity-reveal-clip,
+[data-self-check] [data-content-reveal] > .praxity-reveal-clip {
 	padding: calc(var(--focus-control-width) + var(--focus-offset));
 	margin: calc(0px - var(--focus-control-width) - var(--focus-offset));
 }
@@ -5507,10 +5508,6 @@ html:not(.praxity-js) [data-card-root] .praxity-slides-item {
 .praxity-self-check fieldset {
 	min-inline-size: 0;
 	margin-block: var(--space-4);
-}
-.praxity-self-check fieldset label {
-	min-block-size: 44px;
-	overflow-wrap: anywhere;
 }
 .praxity-self-check :is(textarea, input):focus-visible {
 	outline: var(--focus-width) solid var(--accent);

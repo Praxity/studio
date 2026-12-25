@@ -73,6 +73,17 @@ for (const mode of modes)
 		await page.keyboard.press("Tab");
 		await box.focus();
 		await expect(box).toHaveCSS("outline-style", "solid");
+		const room = await box.evaluate((node) => {
+			const clip = node.closest(".praxity-reveal-clip");
+			if (!clip) throw new Error("Missing clipping container");
+			const style = getComputedStyle(node);
+			return {
+				start: node.getBoundingClientRect().left - clip.getBoundingClientRect().left,
+				ring: Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset),
+			};
+		});
+		expect(room.ring).toBeGreaterThan(0);
+		expect(room.start, "the focus ring isn't cut off").toBeGreaterThanOrEqual(room.ring);
 		await page.keyboard.press("Space");
 		await expect(box).toBeChecked();
 		expect(await computedContrast(box, "backgroundColor", false)).toBeGreaterThanOrEqual(3);
