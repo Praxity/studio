@@ -9,6 +9,7 @@ import {
 	readLesson,
 	resolveDialogueSpeakers,
 } from "@praxity/grammar";
+import { OldFormatError } from "../shared/old-format-error";
 import { readCourseManifestData } from "./course-manifest-io";
 import {
 	type CourseIdentitySession,
@@ -23,12 +24,16 @@ function assertLessonFilename(filename: string): void {
 	if (!/^[^/\\]+\.prax$/i.test(filename) || filename === ".prax")
 		throw Object.assign(new Error("Invalid lesson filename"), { code: "ELESSONPATH" });
 }
-export function refuseGrammar3(source: string, lessonReads?: Map<string, ReadLessonResult>): void {
+export function refuseGrammar3(
+	filename: string,
+	source: string,
+	lessonReads?: Map<string, ReadLessonResult>,
+): void {
 	const read = lessonReads?.get(source) ?? readLesson(source);
 	if (read.tree.stream.source !== source) throw new Error("Parsed lesson source revision differs");
 	lessonReads?.set(source, read);
-	const error = read.errors.find((error) => error.messageRef.key === "grammar.v4.grammar-3");
-	if (error) throw new Error(error.message);
+	if (read.errors.some((error) => error.messageRef.key === "grammar.v4.grammar-3"))
+		throw new OldFormatError([filename]);
 }
 const digest = (source: string) => createHash("sha256").update(source).digest("hex");
 
@@ -45,11 +50,27 @@ export async function readLessonSource(
 		async (root) => {
 			const bytes = (await readFileWithin(root, join(root, filename))) as Buffer;
 			const source = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
-			refuseGrammar3(source, options.lessonReads);
+			refuseGrammar3(filename, source, options.lessonReads);
 			return source;
 		},
 		"read",
 	);
+}
+
+export async function admitLessonSources(
+	courseDir: string,
+	filenames: readonly string[],
+	options: Parameters<typeof readLessonSource>[2] = {},
+): Promise<void> {
+	const old: string[] = [];
+	for (const filename of filenames)
+		try {
+			await readLessonSource(courseDir, filename, options);
+		} catch (error) {
+			if (!(error instanceof OldFormatError)) throw error;
+			old.push(filename);
+		}
+	if (old.length) throw new OldFormatError(old);
 }
 
 export async function resolveLessonSources(
@@ -103,7 +124,7 @@ export async function parseLessonSource(
 	const lessonReads = new Map<string, ReadLessonResult>();
 	const admitted = options.identity?.lessons.get(filename);
 	if (admitted?.tree.stream.source === source) lessonReads.set(source, admitted);
-	refuseGrammar3(source, lessonReads);
+	refuseGrammar3(filename, source, lessonReads);
 	const resolved =
 		options.identity ??
 		(await resolveLessonSources(courseDir, { [filename]: source }, { lessonReads }));

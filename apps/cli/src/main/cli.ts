@@ -9,6 +9,7 @@ import { type ExportFormat, studioPortSchema } from "../shared/ipc-schemas";
 import en from "../shared/messages/en.json" with { type: "json" };
 import fr from "../shared/messages/fr.json" with { type: "json" };
 import type { SelfCheckNarrationWarning } from "../shared/narration-sidecar";
+import { OldFormatError } from "../shared/old-format-error";
 import { previewMessages } from "../shared/preview-messages";
 import {
 	ProjectPermissionError,
@@ -265,7 +266,7 @@ async function errorExecution(
 			command,
 			locale,
 		);
-	const refusedSetting = CourseSettingError.in(locale, error);
+	const refusedSetting = CourseSettingError.in(locale, error) ?? OldFormatError.in(locale, error);
 	if (refusedSetting) {
 		return errorExecution(
 			new CliError("project_invalid", refusedSetting.message, 1),

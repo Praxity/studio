@@ -5,6 +5,7 @@ import {
 	operationRefusalCodes,
 } from "@praxity/grammar/src/operations/contract.ts";
 import { CourseSettingError } from "../shared/course-manifest";
+import { OldFormatError } from "../shared/old-format-error";
 import { projectIdentityRecoveryAdvice } from "../shared/project-write-errors";
 import type { CliExecution } from "./cli";
 import en from "./cli-messages/en.json" with { type: "json" };
@@ -507,7 +508,11 @@ function failure(
 					reason:
 						projectIdentityRecoveryAdvice(error, language) ??
 						(error instanceof Error
-							? (CourseSettingError.in(language, error) ?? error).message
+							? (
+									CourseSettingError.in(language, error) ??
+									OldFormatError.in(language, error) ??
+									error
+								).message
 							: String(error)),
 				}
 			: sourceError
