@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { saveLessonFixture } from "../../test-utils/identity-fixture";
+import { persistFixtureIdentity } from "../../test-utils/identity-fixture";
 import { runPraxityCli } from "../cli";
 import {
 	buildCourseExportInput,
@@ -215,9 +215,7 @@ describe.each([false, true])("duplicate re-derivation, saved pending=%s", (saved
 		);
 		await writeFile(join(root, "first.prax"), "# First\n\nRepeated.\n");
 		if (savedPending) {
-			const studio = await createStudioProjectSession(root);
-			await saveLessonFixture(root, "first.prax", "# First\n\nRepeated.\n");
-			await studio.close();
+			await persistFixtureIdentity(root);
 			expect(
 				(await loadIdentityStore(root)).snapshots.some((snapshot) =>
 					Object.values(snapshot.nodes).some((node) => node.status === "pending"),
