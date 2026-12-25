@@ -941,9 +941,14 @@ block and each branch's changes in English and French. A conflict writes nothing
 
 Git can leave conflict markers in the files in `.praxity/identity/`. Don't fix them
 by hand. This command rewrites those files from both branches. Until it runs,
-commands that read those files refuse the course. If both branches ran `identity init`
-for the first time, they have different course IDs and can't be merged. In that case,
-`praxity identity init <course>` gives the commands that keep one branch's identities.
+commands that read those files refuse the course. It works only during a git merge
+that isn't committed yet, so use `git merge` rather than a rebase, cherry-pick or
+squash merge.
+
+If both branches ran `identity init` for the first time, they have different course
+IDs and can't be merged. Learners' saved answers belong to the IDs of the published
+branch. Stop the merge or rebase, switch to that branch, and make the other branch's
+changes again there. `praxity identity init <course>` gives the full steps.
 
 A successful merge installs snapshots, their complete ancestry, and lesson heads
 in one durable file transaction, with heads installed last. Source bytes and line
