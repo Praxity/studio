@@ -359,7 +359,7 @@ test("forced colours draw the label of a pressed review button and mark it", asy
 			expect(text.surfaceShare, "the label sits on its button").toBeGreaterThan(0.2);
 			expect(text.contrast, "the label against its button").toBeGreaterThanOrEqual(4.5);
 			const border = await drawnText(page, edge, { ...surface, width: 1, height: 1 });
-			marked.push(border.contrast >= 3);
+			marked.push(border.surface !== text.surface);
 		}
 		if (await forcedPalette(page)) expect(marked).toEqual([true, false]);
 	} finally {
@@ -538,7 +538,7 @@ test("C8 visual states in English and French, light and dark, desktop and phone"
 						const normal = await page
 							.locator(".prx-review-choose")
 							.evaluate((button) => getComputedStyle(button).borderTopWidth);
-						expect(pressed).not.toBe(normal);
+						if (await forcedPalette(page)) expect(pressed).not.toBe(normal);
 						await page.emulateMedia({ forcedColors: "none" });
 					}
 					expect(

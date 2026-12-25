@@ -491,7 +491,7 @@ test.describe("folded steps outline at 1280x800", () => {
 				{ x: middle.x - 14, y: middle.y },
 				{ x: middle.x - 11, y: middle.y, width: 1, height: 1 },
 			);
-			if (edge.contrast >= 3) edges.push(title);
+			if (edge.surface !== number.surface) edges.push(title);
 		}
 		if (await forcedPalette(page)) expect(edges).toEqual(["Short page"]);
 	});

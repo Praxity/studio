@@ -151,6 +151,8 @@ test("folded steps outline keeps the current, done and started steps distinct in
 			return {
 				content: style.content,
 				border: style.borderTopStyle,
+				borderWidth: style.borderTopWidth,
+				borderColor: style.borderTopColor,
 				background: style.backgroundColor,
 				color: style.color,
 				contrast: ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05),
@@ -162,12 +164,14 @@ test("folded steps outline keeps the current, done and started steps distinct in
 	const other = await marker(
 		'#course-nav-sidebar a[data-page-id]:not([data-progress], [aria-current="page"])',
 	);
-	expect(current.background).not.toBe(other.background);
-	expect(current.color).not.toBe(other.color);
+	expect(current.border).toBe("solid");
+	expect(current.borderWidth).not.toBe(other.borderWidth);
+	expect(current.borderColor).not.toBe(other.borderColor);
 	expect(tick.content).toMatch(/^"✓"/);
 	expect(partial.content).toMatch(/^counter\(praxity-step\)/);
 	expect(partial.border).toBe("dashed");
 	expect(other.border).not.toBe("dashed");
 	expect(other.content).toMatch(/^counter\(praxity-step\)/);
-	for (const mark of [tick, partial, other]) expect(mark.contrast).toBeGreaterThanOrEqual(4.5);
+	for (const mark of [current, tick, partial, other])
+		expect(mark.contrast).toBeGreaterThanOrEqual(4.5);
 });
