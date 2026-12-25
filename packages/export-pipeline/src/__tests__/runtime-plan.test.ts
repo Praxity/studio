@@ -597,6 +597,31 @@ describe("planPageRuntime", () => {
 		});
 	});
 
+	it.each([
+		["text", "You have {{score}} points."],
+		["an accordion", "::: accordion\n:: One\nYou have {{score}} points.\n:::"],
+		["a table", "| A | B |\n|---|---|\n| x | {{score}} |"],
+		["an answer", "::: choice Which?\n(x) {{score}} points\n( ) None\n:::"],
+		["a dialogue", "::: dialogue\n- Sam: You have {{score}} points.\n:::"],
+	])("loads the rules script on a page that has no rule but shows a variable in %s", (_, body) => {
+		const read = (source: string) => {
+			const { pages } = readLesson(source);
+			return planPageRuntime({ ...staticConfig, pages }, pages[1], true).islands;
+		};
+		const lesson = (text: string) =>
+			`---\ntitle: Lesson\nvariables:\n  score: 0\n---\n# One\nText.\n# Two\n${text}\n`;
+		expect(read(lesson(body))).toContain("logic");
+		expect(read(lesson(body.replace("{{score}}", "`{{score}}`")))).not.toContain("logic");
+		expect(read(lesson(body).replace("variables:\n  score: 0\n", ""))).not.toContain("logic");
+	});
+
+	it("leaves navigation as it was on a page that only shows a variable", () => {
+		const { pages } = readLesson(
+			"---\ntitle: Lesson\nvariables:\n  score: 0\n---\n# One\nText.\n# Two\nScore: {{score}}\n",
+		);
+		expect(planPageRuntime({ ...staticConfig, pages }, pages[1], true).islands).toEqual(["logic"]);
+	});
+
 	it.each(["embedded", "custom", "minimal", "scroll"] as const)(
 		"plans %s navigation with the native island",
 		(navigationStyle) => {
