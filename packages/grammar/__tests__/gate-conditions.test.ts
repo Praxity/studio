@@ -119,6 +119,15 @@ it.each(["accordion", "tabs"])("refuses a download question in a group inside %s
 	expect(refusals([inside("download=docx private")])).toEqual([]);
 });
 
+it("follows a group through a float, inside an accordion and on the page", () => {
+	const float = `::: float\n![Ladder](ladder.png)\n::: group Check {name=check}\n${free("download=docx")}:::\n:::\n`;
+	const rules = `${rule("why.isCompleted isNot true")}${rule("why.isCompleted is true", "require @check")}`;
+	expect(
+		refusals([`# One\n::: accordion\n:: One\n${float}:::\n${rules}`]).map(({ code }) => code),
+	).toEqual(["unknown-block-field", "unknown-block-field", "require-not-completable"]);
+	expect(refusals([`# One\n${float}${rules}`])).toEqual([]);
+});
+
 const selfCheckNamedQuiz =
 	"::: self-check Explain why. {name=quiz}\nmodel: It is safer.\n:: Reason\nmissed: Give the reason.\n:::\n";
 const gateOnQuiz = `# Gate\n${rule("quiz.isCompleted isNot true")}`;
