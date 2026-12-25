@@ -1272,12 +1272,8 @@ export function extractNarrationSegments(
 			const data = isRecord(block.data) ? block.data : {};
 			const authoredHidden = block.visible === false || data.hide === true || data.hidden === true;
 			if (authoredHidden && !showableIds.has(block.id)) continue;
-			if (hiddenIds.has(block.id) && !showableIds.has(block.id) && !inheritedOwner) continue;
-			const owner = hiddenIds.has(block.id)
-				? showableIds.has(block.id)
-					? block.id
-					: inheritedOwner
-				: inheritedOwner;
+			if (hiddenIds.has(block.id) && !showableIds.has(block.id)) continue;
+			const owner = hiddenIds.has(block.id) ? block.id : inheritedOwner;
 			const scope = {
 				...inherited,
 				...narrationDefaultsFromScope(data.narrationContainerSplit === true ? {} : data),
