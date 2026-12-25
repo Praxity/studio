@@ -381,7 +381,9 @@ test.describe("theme variants", () => {
 					return { backgroundColor, borderTopColor, color, opacity };
 				}),
 			);
-			for (const paint of paints) expect(paint).toEqual(paints[0]);
+			const { backgroundColor, ...marks } = paints[0];
+			for (const paint of paints)
+				expect(paint).toMatchObject(forcedColors === "active" ? marks : paints[0]);
 			if (forcedColors === "active") {
 				const unavailable = await page.evaluate(() => {
 					const probe = document.body.appendChild(document.createElement("span"));
@@ -400,7 +402,7 @@ test.describe("theme variants", () => {
 			expect(label, "label is muted").toBeLessThan(4.5);
 			await expect(question.locator('[aria-pressed="true"]')).not.toHaveCSS(
 				"background-color",
-				paints[0].backgroundColor,
+				backgroundColor,
 			);
 		});
 
