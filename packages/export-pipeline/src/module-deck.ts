@@ -20,6 +20,30 @@ export interface ModuleDeckOptions {
 	stops?: string[];
 }
 
+export class UnsupportedOnSlidesError extends Error {
+	constructor(readonly refusals: readonly { blockId: string; message: string }[]) {
+		super([...new Set(refusals.map(({ message }) => message))].join("\n"));
+		this.name = "UnsupportedOnSlidesError";
+	}
+}
+
+function unsupportedOnSlides(block: PraxityBlock, page: string, french: boolean) {
+	if (block.type === "variable") {
+		const name = String(block.data.variableName);
+		return french
+			? `Les diapositives guidées n’acceptent pas les variables. Retirez « ${name} » des variables de la leçon, ou retirez moduleDeck de course.yaml pour publier le cours en pages.`
+			: `Guided slides can’t use variables. Remove "${name}" from the lesson’s variables, or remove moduleDeck from course.yaml to publish the course as pages.`;
+	}
+	if (
+		block.type === "logic" ||
+		block.data.visible ||
+		(block.type === "button" && block.data.action && block.data.action !== "link")
+	)
+		return french
+			? `Les diapositives guidées n’acceptent ni les règles, ni les conditions, ni les boutons dont l’action n’est pas un lien. Retirez-les de la page « ${page} », ou retirez moduleDeck de course.yaml pour publier le cours en pages.`
+			: `Guided slides can’t use rules, conditions or buttons with an action other than a link. Remove them from the page "${page}", or remove moduleDeck from course.yaml to publish the course as pages.`;
+}
+
 export function validateModuleDeck(
 	options: ModuleDeckOptions,
 	pages: PraxityPage[],
@@ -69,19 +93,21 @@ export function validateModuleDeck(
 				locale,
 			);
 	}
+	const refusals = pages.flatMap((page) =>
+		flattenLogicBlocks(page.blocks).flatMap((block) => {
+			const message = unsupportedOnSlides(
+				block,
+				fullyDecodeEntities(page.title),
+				locale.startsWith("fr"),
+			);
+			return message ? [{ blockId: block.id, message }] : [];
+		}),
+	);
+	if (refusals.length) throw new UnsupportedOnSlidesError(refusals);
 	const ids = new Set<string>();
 	for (const block of blocks) {
 		if (ids.has(block.id)) throw new Error(`Module deck requires unique block IDs: ${block.id}`);
 		ids.add(block.id);
-		if (
-			["logic", "variable"].includes(block.type) ||
-			block.data.visible ||
-			(block.type === "button" && block.data.action && block.data.action !== "link")
-		) {
-			throw new Error(
-				`Module deck first slice does not support branching or conditional blocks: ${block.id}`,
-			);
-		}
 		if (
 			block.data.required === true &&
 			!["assessment", "assessmentGroup", "selfCheck"].includes(block.type)

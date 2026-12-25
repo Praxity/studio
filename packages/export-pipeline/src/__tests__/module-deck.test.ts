@@ -391,7 +391,7 @@ describe("module deck compiler", () => {
 					blocks: [{ id: "button", type: "button", data: { action, targetPageId: "slide" } }],
 				},
 			]),
-		).toThrow("does not support branching");
+		).toThrow("Guided slides can’t use rules");
 	});
 	it("rejects conditional link buttons", () => {
 		expect(() =>
@@ -402,7 +402,7 @@ describe("module deck compiler", () => {
 					blocks: [{ id: "button", type: "button", data: { action: "link", visible: "ready" } }],
 				},
 			]),
-		).toThrow("does not support branching");
+		).toThrow("Guided slides can’t use rules");
 	});
 	it("keeps the complete script without audio and validates explicit gate rules", () => {
 		const course = moduleDeckFixture();
@@ -440,7 +440,7 @@ describe("module deck compiler", () => {
 		).toEqual([]);
 		const branching = structuredClone(course.content);
 		branching[0].blocks.push({ id: "branch", type: "logic", data: {} });
-		expect(() => validateModuleDeck({}, branching)).toThrow("does not support branching");
+		expect(() => validateModuleDeck({}, branching)).toThrow("Guided slides can’t use rules");
 	});
 	it("renders one module document with complete fallback content and slide aliases", async () => {
 		const course = moduleDeckFixture();

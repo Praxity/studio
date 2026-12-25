@@ -4,6 +4,7 @@ import {
 	MissingAssetError,
 	PassMarkQuestionError,
 	PracticeAdmissionError,
+	UnsupportedOnSlidesError,
 } from "@praxity/export-pipeline";
 import {
 	CoursePracticeAdmissionError,
@@ -275,15 +276,21 @@ export async function preparationWarnings(
 	} catch (error) {
 		if (!(error instanceof Error)) throw error;
 		const { code, message } = publicationRefusal(error, adviceLocale);
+		const refusals =
+			error instanceof UnsupportedOnSlidesError
+				? error.refusals
+				: [{ blockId: "blockId" in error ? String(error.blockId) : error.message, message }];
 		const diagnostics = [...identity.lessons].flatMap(([file, read]) =>
-			refusedLines(read, error).map((line) => ({
-				code,
-				message,
-				file,
-				line,
-				column: 1,
-				block: lessonBlockAtLine(read, line),
-			})),
+			refusals.flatMap((refusal) =>
+				refusedLines(read, refusal.blockId).map((line) => ({
+					code,
+					message: refusal.message,
+					file,
+					line,
+					column: 1,
+					block: lessonBlockAtLine(read, line),
+				})),
+			),
 		);
 		if (diagnostics.length) throw new LessonDiagnosticsError(code, diagnostics, error);
 		throw new Error(message, { cause: error });
@@ -302,7 +309,6 @@ function publicationRefusal(error: Error, adviceLocale?: "en" | "fr") {
 	};
 }
 
-function refusedLines(read: ReadLessonResult, error: Error): number[] {
-	const named = "blockId" in error ? String(error.blockId) : error.message;
+function refusedLines(read: ReadLessonResult, named: string): number[] {
 	return [...read.spans].flatMap(([id, span]) => (named.includes(id) ? [span.startLine + 1] : []));
 }
