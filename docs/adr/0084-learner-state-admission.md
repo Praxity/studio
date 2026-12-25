@@ -212,6 +212,17 @@ An observation, a proposed write and a confirmed write carry different authority
 - `planPageRuntime`: A page loads the rules script when any block starts hidden, also with `hide`
   and no rule, so that the group can ask whether its question is hidden.
 
+### `packages/export-pipeline/src/module-deck.ts`
+
+- `pageGates`: Guided slides refuse rules and conditions, so a block that is hidden at the start
+  stays hidden. Its gate is published with `hidden` and never blocks Next. It isn't left out,
+  because the player drops saved releases of gates it doesn't know. A learner with no tries left
+  would then be stuck if the author shows the question again. A group's gate comes from the members
+  that show. Hiding a group hides only its title, so its members still count.
+- `shownCompleted` in `assessment-group-runtime.ts`: A hidden question that the learner already
+  answered still counts in the group's result. The learner can't try it again, so the slide opens
+  once the questions that show are finished, and the result stays as it is.
+
 ## Sources
 
 The comments and corresponding implementations in the files named above at commit
