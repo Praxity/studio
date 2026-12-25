@@ -14,7 +14,7 @@ const files = new Map<string, Buffer>();
 const entries = new Map<View, string>();
 const networks = new Map<
 	string,
-	{ state: Network; requests: number; unfinished: ServerResponse[] }
+	{ state: Network; requests: number; unfinished: ServerResponse[]; recording?: Buffer }
 >();
 let server: Server;
 let origin: string;
@@ -84,7 +84,7 @@ test.beforeAll(async () => {
 	server = createServer((request, response) => {
 		const [, key, path] =
 			/^\/([^/]+)(\/.*)$/.exec(new URL(request.url ?? "/", "http://localhost").pathname) ?? [];
-		const bytes = files.get(path);
+		let bytes = files.get(path);
 		const network = networks.get(key);
 		if (!bytes || !network) {
 			response.writeHead(404).end();
@@ -95,6 +95,7 @@ test.beforeAll(async () => {
 			types[path.split(".").at(-1) ?? ""] ?? "application/octet-stream",
 		);
 		if (path.endsWith(".wav")) {
+			bytes = network.recording ?? bytes;
 			network.requests += 1;
 			response.setHeader("Cache-Control", "no-store");
 			if (network.state === "unavailable") {
@@ -123,9 +124,9 @@ test.afterAll(async () => {
 	if (server) await new Promise<void>((done) => server.close(() => done()));
 });
 
-async function open(page: Page, view: View, state: Network) {
+async function open(page: Page, view: View, state: Network, recording?: Buffer) {
 	const key = crypto.randomUUID();
-	const network = { state, requests: 0, unfinished: [] as ServerResponse[] };
+	const network = { state, requests: 0, unfinished: [] as ServerResponse[], recording };
 	networks.set(key, network);
 	await page.goto(`${origin}/${key}${entries.get(view)}`);
 	if (view === "slides")
@@ -190,7 +191,12 @@ for (const view of ["pages", "slides"] as const) {
 	});
 
 	test(`${view}: Play continues a recording that lost its connection partway`, async ({ page }) => {
-		const { network, audio, transport } = await open(page, view, "partial");
+		const { network, audio, transport } = await open(
+			page,
+			view,
+			"partial",
+			silentWav(30, 96_000, 2),
+		);
 		await transport.focus();
 		await page.keyboard.press("Enter");
 		await expect
