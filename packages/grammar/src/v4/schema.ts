@@ -2346,13 +2346,14 @@ export function validateCourse(
 		const targets = publishedNodes.get(name);
 		if (!targets || hasSourceError(targets[0].at.path)) return;
 		const [first] = targets;
-		const [firstOnPage] = targets
+		const onPage = targets
 			.map(({ node }) => node)
 			.filter((target) => pageOf.get(target) === pageOf.get(rule))
 			.sort((a, b) => a.span.start - b.span.start);
+		const [firstOnPage] = onPage.filter((target) => target.type !== "float");
 		const groupInsideBlock = !!firstOnPage && groupsInsideBlocks.has(firstOnPage);
 		const cannotComplete = targets.every(({ node }) => canHoldNextForGood(node, downloadOnly));
-		const float = firstOnPage?.type === "float" && !cannotComplete;
+		const float = onPage.length > 0 && !firstOnPage;
 		if (!groupInsideBlock && !float && !cannotComplete) return;
 		report(lesson, "require-not-completable", start, {
 			name,

@@ -411,7 +411,7 @@ const messages = {
 	"require-not-completable": {
 		en: ({ float, groupInsideBlock, downloadOnly, line, name, type, targetPath, targetLine }) =>
 			float
-				? `The rule on line ${line} can’t require @${name}, because it is a float, and Next wouldn’t wait for the activities in it. Name each activity in the float, and require those instead.`
+				? `The rule on line ${line} can’t require @${name}, because Next can’t wait for a float. Name each activity in the float, and require those instead.`
 				: groupInsideBlock
 					? `The rule on line ${line} requires @${name}, a question group inside another block, so learners can’t go on. Require each question in the group instead, or move the group out of the block.`
 					: downloadOnly
@@ -419,7 +419,7 @@ const messages = {
 						: `Learners can’t complete @${name} (${type}, ${targetPath}:${targetLine}), so a rule can’t require it. Require a question, a group of questions, a self-check, a checklist, a signature or cards with a back, or a block that contains one of these.`,
 		fr: ({ float, groupInsideBlock, downloadOnly, line, name, type, targetPath, targetLine }) =>
 			float
-				? `La règle de la ligne ${line} ne peut pas rendre obligatoire @${name}, car c’est un bloc « float », et le bouton Suivant n’attendrait pas ses activités. Donnez un nom à chaque activité de ce bloc, et rendez-les plutôt obligatoires.`
+				? `La règle de la ligne ${line} ne peut pas rendre obligatoire @${name}, car le bouton Suivant ne peut pas attendre un bloc « float ». Donnez un nom à chaque activité de ce bloc, et rendez-les plutôt obligatoires.`
 				: groupInsideBlock
 					? `La règle de la ligne ${line} rend obligatoire @${name}, un groupe de questions placé dans un autre bloc : les apprenants ne pourraient pas continuer. Rendez plutôt obligatoire chaque question du groupe, ou sortez le groupe de ce bloc.`
 					: downloadOnly
