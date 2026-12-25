@@ -206,11 +206,14 @@ export function initializeCourseHost(
 			runtime?.getCompletion() === "incomplete";
 		tracker?.trackPageVisit(page.pageId, bookmark);
 		try {
-			if (
-				(canComplete && runtime.getCompletion() === "completed") ||
-				runtime?.refusedSaveOnLeaving?.()
-			)
-				runtime.commit();
+			const completed = runtime?.getCompletion() === "completed";
+			const awaitsResult =
+				completed && page.passMark !== undefined && runtime.getSuccess?.() === "unknown";
+			const savesOnArrival =
+				runtime?.refusedSaveOnLeaving?.() &&
+				!awaitsResult &&
+				environment.doc.visibilityState !== "hidden";
+			if ((canComplete && completed) || savesOnArrival) runtime?.commit();
 		} catch (error) {
 			console.warn(error);
 		}

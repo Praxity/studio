@@ -305,9 +305,11 @@ describe.each(["scorm12", "scorm2004"] as const)("%s explicit finish host", (for
 			const course = launch(format);
 			const told = vi.fn();
 			const listen = (win: Window) => win.addEventListener("praxity:scorm-session-ended", told);
-			const first = course.page("content", "one", undefined, listen);
+			const first = course.page("content", "one", undefined, (win) => {
+				listen(win);
+				win.addEventListener("beforeunload", () => answer(first.dom, "rating"));
+			});
 			answer(first.dom, "first");
-			first.dom.window.addEventListener("beforeunload", () => answer(first.dom, "rating"));
 			course.leaveWithRoomFor(room, first.dom);
 
 			const last = course.page("content", "two", undefined, listen);
@@ -522,20 +524,37 @@ describe.each(["scorm12", "scorm2004"] as const)("%s completion on arrival", (fo
 		expect(lms.saved[statusKey]).toBe(format === "scorm12" ? "passed" : "completed");
 	});
 
-	it("sends no completion on arrival while the scored question is unanswered", () => {
-		const lms = launch(format, {
-			course: {
-				passMark: 80,
-				scoredAssessmentIds: ["check"],
-				requiredAssessmentIds: ["check"],
-			},
-		});
+	it.each([true, false])(
+		"sends no completion on arrival while the scored question is unanswered (required: %s)",
+		(required) => {
+			const lms = launch(format, {
+				course: {
+					passMark: 80,
+					scoredAssessmentIds: ["check"],
+					...(required && { requiredAssessmentIds: ["check"] }),
+				},
+			});
+			lms.leaveWithRoomFor(0, lms.page().dom);
+			const last = lms.page("content", "two");
+			expect(lms.saved[statusKey] ?? "incomplete").toBe("incomplete");
+			answer(last.dom, "check");
+			expect(lms.saved[statusKey]).toBe(format === "scorm12" ? "passed" : "completed");
+		},
+	);
+
+	it("leaves the save to the next answer when the page opens in a hidden tab", () => {
+		const lms = launch(format, { course: { totalPages: 3 } });
 		lms.leaveWithRoomFor(0, lms.page().dom);
-		const last = lms.page("content", "two");
-		expect(commits(lms.calls)).toBe(3);
-		expect(lms.saved[statusKey]).toBe("incomplete");
-		answer(last.dom, "check");
-		expect(lms.saved[statusKey]).toBe(format === "scorm12" ? "passed" : "completed");
+		lms.failCommit();
+		const told = vi.fn();
+		const next = lms.page("content", "two", undefined, (win) => {
+			Object.defineProperty(win.document, "visibilityState", { value: "hidden" });
+			win.addEventListener("praxity:scorm-session-ended", told);
+		});
+		expect(told).not.toHaveBeenCalled();
+		lms.allowCommit();
+		answer(next.dom, "check");
+		expect(lms.saved).toEqual(lms.values);
 	});
 
 	it.each(["completed", ...(format === "scorm12" ? ["passed"] : [])])(

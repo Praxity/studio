@@ -88,7 +88,7 @@ Screen readers, voice control and small screens:
 
 ### Known limits
 
-- In Moodle, a SCORM 2004 course with a pass mark opens empty when a learner reopens it after finishing. Moodle then shows the attempt as incomplete, and new answers replace the first ones. The grade and the activity's completion tick stay. The same course exported as SCORM 1.2 reopens with its answers, and its record in Moodle doesn't change. If learners will want to look back at such a course, export it as SCORM 1.2, which has less room for long written answers.
+- In Moodle, a SCORM 2004 course with a pass mark opens empty when a learner reopens it after passing. Moodle then shows the attempt as incomplete, and new answers replace the first ones. The grade and the activity's completion tick stay. The same course exported as SCORM 1.2 reopens with its answers, and its record in Moodle doesn't change. If learners will want to look back at such a course, export it as SCORM 1.2, which has less room for long written answers.
 
 ### Changes for authors
 

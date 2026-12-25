@@ -395,7 +395,7 @@ answer or departure, with the same exception.
 If the LMS rejects a value during that save, the end page says "End of course" instead of
 "Course complete", and leaving the page tries the save again. If the LMS refuses the
 Commit itself, the end page also says "End of course", questions show the reopen notice,
-and Studio sends nothing more in that launch, as after any refused Commit.
+and Studio sends nothing more in that launch, as after any Commit refused while a page is open.
 
 This order follows Cornerstone's documented transcript score locking when completion
 is sent. It does not delay the course's completion rule until every future assessment
@@ -631,8 +631,9 @@ highest-score policy.
 A Commit refused during `beforeunload` or `pagehide` keeps communication open. Moodle
 sends those saves with `navigator.sendBeacon`, which browsers cap at 64 KiB of unfinished
 requests, so a course with many recorded answers can be refused while the LMS still holds
-the values. From then on, each content page commits on arrival in that launch, including a
-completion that a pass-mark course would hold for departure.
+the values. From then on, each content page commits on arrival in that launch, unless the
+page is hidden. That includes a completion that a pass-mark course would hold for departure,
+once the course has a passed or failed result.
 
 Any other refused Commit closes Studio communication for that API object's remaining
 lifetime, including navigation through index and glossary opener windows. New
