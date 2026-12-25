@@ -502,12 +502,6 @@
 	display: none;
 }
 
-.praxity-sequence-scroll-button[aria-disabled="true"] {
-	opacity: 0.65;
-	cursor: default;
-	box-shadow: none;
-}
-
 .praxity-sequence-scroll-button--start {
 	inset-inline-start: var(--praxity-sequence-scroll-button-inset);
 }
@@ -528,12 +522,6 @@
 			background: ButtonFace;
 			color: ButtonText;
 			box-shadow: none;
-		}
-
-		.praxity-sequence-scroll-button[aria-disabled="true"] {
-			border-color: GrayText;
-			color: GrayText;
-			opacity: 1;
 		}
 	}
 }
@@ -1780,11 +1768,6 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 	line-height: 1;
 }
 
-.praxity-card-controls > button:disabled {
-	cursor: not-allowed;
-	opacity: 0.55;
-}
-
 .praxity-card-progress {
 	gap: var(--space-1);
 }
@@ -1941,7 +1924,7 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 
 .praxity-assessment-choice-option:has(input:disabled),
 .praxity-ag-radio-row:has(input:disabled) {
-	cursor: not-allowed;
+	cursor: default;
 }
 
 .praxity-assessment-choice-option:has(.mantine-Radio-radio:checked),
@@ -2001,40 +1984,6 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 .praxity-checklist-label {
 	flex: 1 1 0;
 	min-inline-size: 0;
-}
-
-:is(.praxity-checklist-items, [data-self-check-parts]) input[type="checkbox"] {
-	appearance: none;
-	display: grid;
-	place-items: center;
-	border: 2px solid var(--ink-2);
-	border-radius: var(--radius-key);
-	background: var(--paper);
-	flex: 0 0 auto;
-}
-
-:is(.praxity-checklist-items, [data-self-check-parts]) input[type="checkbox"]:checked {
-	border-color: var(--accent);
-	background: var(--accent);
-}
-
-:is(.praxity-checklist-items, [data-self-check-parts]) input[type="checkbox"]:checked::before {
-	content: "✓";
-	position: absolute;
-	line-height: 1;
-	color: var(--on-accent);
-}
-
-@supports (forced-color-adjust: auto) {
-	@media (forced-colors: active) {
-		:is(.praxity-checklist-items, [data-self-check-parts]) input[type="checkbox"] {
-			border-color: CanvasText;
-			background: Canvas;
-		}
-		:is(.praxity-checklist-items, [data-self-check-parts]) input[type="checkbox"]:checked::before {
-			color: CanvasText;
-		}
-	}
 }
 
 :is(.praxity-checklist-items, [data-self-check-parts]) input[type="checkbox"]:focus-visible {
@@ -2260,6 +2209,9 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 .praxity-order-item {
 	position: relative;
 	padding: var(--praxity-spacing-xs, var(--space-2)) 0;
+}
+
+.praxity-order-item[draggable="true"] {
 	cursor: grab;
 }
 
@@ -2285,7 +2237,6 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 	display: flex;
 	align-items: center;
 	gap: var(--mantine-spacing-xs, var(--space-2));
-	cursor: default;
 }
 
 .praxity-order-baseline .praxity-order-position {
@@ -2303,8 +2254,6 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 
 .praxity-order-controls {
 	flex-shrink: 0;
-	--mantine-color-disabled: color-mix(in oklab, var(--praxity-color-text) 6%, transparent);
-	--mantine-color-disabled-color: var(--praxity-color-control-border);
 }
 
 .praxity-block-assessment .praxity-order-controls .mantine-ActionIcon-icon {
@@ -3700,10 +3649,6 @@ pre:not([class]) {
 	cursor: pointer;
 }
 
-.praxity-text-response-downloads .praxity-btn:disabled {
-	cursor: default;
-}
-
 .praxity-text-response-downloads .praxity-btn {
 	background: var(--paper);
 	border: 1px solid var(--line-mid);
@@ -3835,6 +3780,49 @@ html.praxity-assessment-group-ready [data-group-oneof-unselected] {
 .praxity-ag-submit-btn:focus-visible {
 	outline: var(--focus-width) solid var(--accent);
 	outline-offset: var(--focus-offset);
+}
+
+button:is(
+	.mantine-Button-root,
+	.mantine-ActionIcon-root,
+	.praxity-btn,
+	.praxity-button,
+	.praxity-ag-submit-btn,
+	.praxity-sequence-scroll-button,
+	.praxity-card-controls > *,
+	.praxity-order-controls > *
+):is(:disabled, [aria-disabled="true"]):not([aria-pressed="true"]) {
+	border-color: transparent !important;
+	background: color-mix(
+		in oklab,
+		var(--praxity-color-text) 6%,
+		var(--praxity-color-surface, var(--praxity-color-background))
+	) !important;
+	color: color-mix(
+		in oklab,
+		var(--praxity-color-text) 55%,
+		var(--praxity-color-surface, var(--praxity-color-background))
+	) !important;
+	cursor: not-allowed;
+}
+
+@supports (forced-color-adjust: auto) {
+	@media (forced-colors: active) {
+		button:is(
+				.mantine-Button-root,
+				.mantine-ActionIcon-root,
+				.praxity-btn,
+				.praxity-button,
+				.praxity-ag-submit-btn,
+				.praxity-sequence-scroll-button,
+				.praxity-card-controls > *,
+				.praxity-order-controls > *
+			):is(:disabled, [aria-disabled="true"]):not([aria-pressed="true"]) {
+			border-color: GrayText !important;
+			border-style: dashed !important;
+			color: GrayText !important;
+		}
+	}
 }
 
 .praxity-block-assessment .mantine-Checkbox-input,
@@ -4395,7 +4383,7 @@ html.praxity-assessment-group-ready [data-group-oneof-unselected] {
 	border-color: var(--praxity-color-text);
 }
 
-.praxity-block-assessment .mantine-Radio-radio:checked:disabled + .mantine-Radio-icon {
+.praxity-block-assessment .mantine-Radio-radio:checked + .mantine-Radio-icon {
 	--radio-icon-color: var(--praxity-color-accent-foreground, var(--on-accent));
 	color: var(--praxity-color-accent-foreground, var(--praxity-color-button-text));
 }
@@ -4410,18 +4398,22 @@ html.praxity-assessment-group-ready [data-group-oneof-unselected] {
 
 @supports (forced-color-adjust: auto) {
 	@media (forced-colors: active) {
-		.praxity-block-assessment :is(.mantine-Radio-radio, .mantine-Checkbox-input):checked:disabled {
+		.praxity-block-assessment :is(.mantine-Radio-radio, .mantine-Checkbox-input):checked {
 			background-color: Canvas;
 			border-color: CanvasText;
 		}
 
-		.praxity-block-assessment .mantine-Radio-radio:checked:disabled + .mantine-Radio-icon {
+		.praxity-block-assessment .mantine-Radio-radio:checked + .mantine-Radio-icon {
 			--radio-icon-color: CanvasText;
 			color: CanvasText;
 		}
 
-		.praxity-block-assessment .mantine-Checkbox-input:checked:disabled + .mantine-Checkbox-icon {
+		.praxity-block-assessment .mantine-Checkbox-input:checked + .mantine-Checkbox-icon {
 			color: CanvasText;
+		}
+
+		.praxity-ag-radio:checked::before {
+			background: CanvasText;
 		}
 	}
 }
@@ -4495,8 +4487,8 @@ select.praxity-fill-blank-input {
 	line-height: var(--leading-body);
 	vertical-align: middle;
 	color: var(--praxity-color-text);
-	background: transparent;
-	border: 1px solid var(--line-mid);
+	background: var(--praxity-color-background);
+	border: 1px solid var(--praxity-color-activity-border);
 	border-radius: var(--radius-control);
 	opacity: 1;
 }
@@ -4760,7 +4752,7 @@ select.praxity-fill-blank-input {
 	min-inline-size: 44px;
 	min-block-size: var(--rating-key-size, 48px);
 	padding: var(--space-2);
-	border: 1px solid var(--line-mid);
+	border: 1px solid var(--praxity-color-activity-border);
 	border-radius: var(--radius-control);
 	background: var(--paper);
 	color: var(--ink);
@@ -5484,7 +5476,7 @@ html:not(.praxity-js) [data-card-root] .praxity-slides-item {
 	counter-increment: praxity-choice-key;
 	transition: none;
 }
-[data-praxity-root] .praxity-assessment-choice-option:hover {
+[data-praxity-root] .praxity-assessment-choice-option:hover:where(:not(:has(input:disabled))) {
 	border-color: var(--line);
 	background: var(--paper-2);
 }
@@ -5549,20 +5541,44 @@ html:not(.praxity-js) [data-card-root] .praxity-slides-item {
 	block-size: 1.625rem;
 	margin: 0;
 	opacity: 0;
-	cursor: pointer;
+	cursor: inherit;
 }
 [data-praxity-root] .praxity-assessment-choice-option > input[type="checkbox"] {
+	cursor: inherit;
+}
+[data-praxity-root]
+	:is(
+		.praxity-assessment-choice-option,
+		.praxity-assessment-table-control,
+		.praxity-checklist-items,
+		[data-self-check-parts]
+	)
+	input[type="checkbox"],
+[data-praxity-root]
+	:is(.praxity-assessment-table-control, .praxity-ag-radio-row)
+	input[type="radio"]:not(:checked) {
+	border: 2px solid var(--ink-2);
+}
+[data-praxity-root]
+	:is(
+		.praxity-assessment-choice-option,
+		.praxity-assessment-table-control,
+		.praxity-checklist-items,
+		[data-self-check-parts]
+	)
+	input[type="checkbox"] {
 	appearance: none;
-	border: 0.09375rem solid var(--line);
+	flex: 0 0 auto;
 	border-radius: var(--radius-key);
 	background: var(--paper);
-	cursor: pointer;
 }
-[data-praxity-root] .praxity-assessment-choice-option > input[type="checkbox"]::after {
+[data-praxity-root]
+	:is(.praxity-assessment-choice-option, .praxity-checklist-items, [data-self-check-parts])
+	input[type="checkbox"]::after {
 	content: "";
 	position: absolute;
-	inset-inline-start: 0.40625rem;
-	inset-block-start: 0.15625rem;
+	inset-inline-start: 0.375rem;
+	inset-block-start: 0.125rem;
 	inline-size: 0.3125rem;
 	block-size: 0.625rem;
 	border: solid var(--on-accent);
@@ -5570,12 +5586,40 @@ html:not(.praxity-js) [data-card-root] .praxity-slides-item {
 	transform: rotate(45deg);
 	opacity: 0;
 }
-[data-praxity-root] .praxity-assessment-choice-option > input[type="checkbox"]:checked {
+[data-praxity-root]
+	:is(
+		.praxity-assessment-choice-option,
+		.praxity-assessment-table-control,
+		.praxity-checklist-items,
+		[data-self-check-parts]
+	)
+	input[type="checkbox"]:checked {
 	border-color: var(--accent);
 	background: var(--accent);
 }
-[data-praxity-root] .praxity-assessment-choice-option > input[type="checkbox"]:checked::after {
+[data-praxity-root]
+	:is(.praxity-assessment-choice-option, .praxity-checklist-items, [data-self-check-parts])
+	input[type="checkbox"]:checked::after {
 	opacity: 1;
+}
+[data-praxity-root] input:is([type="checkbox"], [type="radio"]):checked {
+	-webkit-print-color-adjust: exact;
+	print-color-adjust: exact;
+}
+@supports (forced-color-adjust: auto) {
+	@media (forced-colors: active) {
+		[data-praxity-root]
+			:is(.praxity-checklist-items, [data-self-check-parts])
+			input[type="checkbox"] {
+			border-color: CanvasText;
+			background: Canvas;
+		}
+		[data-praxity-root]
+			:is(.praxity-checklist-items, [data-self-check-parts])
+			input[type="checkbox"]::after {
+			border-color: CanvasText;
+		}
+	}
 }
 [data-praxity-root] .praxity-choice-text {
 	grid-column: 2;
@@ -5682,14 +5726,23 @@ html:not(.praxity-js) [data-card-root] .praxity-slides-item {
 	inset-inline: -1px;
 	border-block-start: 1px solid var(--rule, var(--line));
 }
-[data-praxity-root] .praxity-assessment-choice-option[data-choice-result="unknown"] {
+[data-praxity-root]
+	.praxity-assessment-choice-option:is(
+		[data-choice-result="unknown"],
+		[data-choice-result="missed"]
+	) {
 	--choice-status-ink: var(--ink-2);
 	--choice-status-tint: var(--paper-2);
 }
-[data-praxity-root] .praxity-choice-status[data-result="unknown"] {
+[data-praxity-root] .praxity-assessment-choice-option[data-choice-result="missed"] {
+	border-style: dashed;
+}
+[data-praxity-root] .praxity-choice-status:is([data-result="unknown"], [data-result="missed"]) {
 	color: var(--ink-2);
 }
-[data-praxity-root] .praxity-assessment-choice-option[data-choice-result] .praxity-choice-key,
+[data-praxity-root]
+	.praxity-assessment-choice-option[data-choice-result]:not([data-choice-result="missed"])
+	.praxity-choice-key,
 [data-praxity-root]
 	.praxity-assessment-choice-option[data-choice-result]:has(input:checked)
 	.praxity-choice-key,

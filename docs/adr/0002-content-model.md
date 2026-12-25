@@ -112,13 +112,13 @@ Authored values, rendered HTML, answer keys and durable identities have differen
 - `PraxityPage.lessonTitleIsFallback`: The lesson label is generated because there is no authored title.
 - `Lesson.firstPageTitle`: Independent title for the first page on canvas.
 - `Lesson.role`: Lesson role, "content" (default), "glossary", or "resources". Non-content lessons are hidden from learner navigation.
-- `HeadingBlockData.headingOffset`: Offset added in published output to maintain heading hierarchy after auto-titles.
-- `QuoteBlockData.style`: Omitted and legacy styles retain the original left-line quote treatment.
-- `DialogueTurnData.speaker`: Speaker key exactly as the author wrote it; undefined for an unattributed item.
-- `DialogueTurnData.paragraphs`: Paragraphs of inline markdown.
-- `DialogueTurnData.name`: Filled by resolveDialogueSpeakers; never serialized.
-- `DialogueBlockData.speakers`: Local speaker declarations keyed by the author's key spelling.
-- `NoteBlockData._tablerIconNodes`: Export-only Tabler outline nodes; authors never set this directly.
+- Heading block `headingOffset`: Offset added in published output to maintain heading hierarchy after auto-titles.
+- Quote block `style`: Omitted and legacy styles retain the original left-line quote treatment.
+- Dialogue turn `speaker`: Speaker key exactly as the author wrote it; undefined for an unattributed item.
+- Dialogue turn `paragraphs`: Paragraphs of inline markdown.
+- Dialogue turn `name`: Filled by resolveDialogueSpeakers; never serialized.
+- Dialogue block `speakers`: Local speaker declarations keyed by the author's key spelling.
+- Note block `_tablerIconNodes`: Export-only Tabler outline nodes; authors never set this directly.
 - `ColumnItem`: Column-specific item, separate from ContainerItem to avoid polluting other container types.
 - `ColumnItem.width`: Positive relative proportion. `renderColumns` in `packages/export-pipeline/src/render-block-html.ts` uses 1 when a persisted width is omitted, non-finite or not positive.
 - `ColumnItem.label`: Author-supplied heading for semantic column presets; independent of the column width.
@@ -135,7 +135,6 @@ Authored values, rendered HTML, answer keys and durable identities have differen
 - `AssessmentGroupBlockData._foldedPageTitle`: Internal projection flag: this group replaces its page's standalone heading.
 - `AssessmentGroupBlockData._headingLevel`: Authored heading level; older blocks default to H2.
 - `AssessmentGroupBlockData.headingOffset`: Publish-time outline adjustment; not authored grammar.
-- `isValidNodeId`: IDs used in DOM references must be safe tokens. UUID identities satisfy this contract.
 - `isIdentityNodeId`: Durable content identities use lowercase UUID-shaped tokens.
 - `isRuntimeNodeId`: Read-view identity has no durable UUID representation.
 - `isDisplayNodeId`: Display joins accept stored identity and runtime identity; durable ingress does not.

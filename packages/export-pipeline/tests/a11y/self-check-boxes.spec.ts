@@ -86,8 +86,12 @@ for (const mode of modes)
 		expect(room.start, "the focus ring isn't cut off").toBeGreaterThanOrEqual(room.ring);
 		await page.keyboard.press("Space");
 		await expect(box).toBeChecked();
+		await expect(box).toHaveCSS("print-color-adjust", "exact");
+		expect(await box.evaluate((node) => getComputedStyle(node, "::after").opacity)).toBe("1");
 		expect(await computedContrast(box, "backgroundColor", false)).toBeGreaterThanOrEqual(3);
-		expect(await computedContrast(box, "color", true, "::before")).toBeGreaterThanOrEqual(3);
+		expect(await computedContrast(box, "borderTopColor", true, "::after")).toBeGreaterThanOrEqual(
+			3,
+		);
 
 		const rows = activity.locator("[data-self-check-parts] label");
 		for (const width of [1280, 320]) {

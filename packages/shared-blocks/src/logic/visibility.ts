@@ -30,6 +30,7 @@ export function hiddenWithSections<T extends VisibilityBlock>(
 	const hidden = new Set<string>();
 	const hiddenLevels = new Map<string, number>();
 	for (const block of blocks) {
+		if (block.type === "pageBreak") hiddenLevels.clear();
 		const scope = block.logicScope ?? "root";
 		const level = headingLevel(block);
 		if (level !== null && level <= (hiddenLevels.get(scope) ?? 0)) hiddenLevels.delete(scope);
@@ -103,4 +104,13 @@ export function resolveShownBlockIds<T extends VisibilityBlock>(
 		(block) => block.id !== targetId && block.data?._titleOf !== targetId && hiddenItself(block),
 	);
 	return ids.filter((id) => !hidden.has(id));
+}
+
+export function unseenBlockIds(blocks: readonly PraxityBlock[]): Set<string> {
+	const unseen = initiallyHiddenBlockIds(blocks);
+	for (const block of flattenLogicBlocks(blocks)) {
+		if (!unseen.has(block.id)) continue;
+		for (const child of flattenLogicBlocks([block])) unseen.add(child.id);
+	}
+	return unseen;
 }

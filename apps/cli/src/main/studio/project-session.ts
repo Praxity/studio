@@ -15,6 +15,7 @@ import {
 	practiceAdmissionDiagnostics,
 	readLessonsAt,
 } from "@praxity/grammar";
+import { DEFAULT_COMPLETION_THRESHOLD } from "@praxity/shared-blocks/constants";
 import { watch } from "chokidar";
 import { createTranslator } from "use-intl/core";
 import { z } from "zod";
@@ -27,7 +28,6 @@ import {
 	NarrationTargetUnresolvedError,
 	narrationTargetUnresolvedMessage,
 } from "../../shared/project-write-errors";
-import { DEFAULT_APP_SETTINGS } from "../../shared/types";
 import cliEn from "../cli-messages/en.json" with { type: "json" };
 import cliFr from "../cli-messages/fr.json" with { type: "json" };
 import { readCourseManifestData } from "../course-manifest-io";
@@ -183,7 +183,7 @@ export async function createStudioProjectSession(
 				viewerVersionPath: path.join(root, ".praxity", "local", "viewer.version.json"),
 				...(await resolveCompletionSettings({
 					projectDir: root,
-					fallbackCompletionThreshold: DEFAULT_APP_SETTINGS.defaultCompletionThreshold,
+					fallbackCompletionThreshold: DEFAULT_COMPLETION_THRESHOLD,
 					adviceLocale: messageLocale,
 				})),
 			},

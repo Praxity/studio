@@ -47,6 +47,7 @@ import {
 	initiallyHiddenBlockIds,
 	resolveBlockRef,
 	resolveBlockTargetIds,
+	unseenBlockIds,
 } from "@praxity/shared-blocks/logic/visibility";
 import {
 	narrationDisplayText,
@@ -120,6 +121,14 @@ import {
 	type RenderBlockHtmlStrings,
 	renderBlockHtml as renderSemanticBlockHtml,
 } from "./render-block-html.ts";
+
+function moduleBlocks(pages: readonly PraxityPage[]): PraxityBlock[] {
+	return pages.flatMap((page, index): PraxityBlock[] =>
+		index === 0
+			? page.blocks
+			: [{ id: `${page.id}:start`, type: "pageBreak", data: {} }, ...page.blocks],
+	);
+}
 
 export function publishedPageTitle(page: Pick<PraxityPage, "title">): string {
 	return fullyDecodeEntities(page.title);
@@ -920,11 +929,7 @@ export function collectRequiredAssessmentIds(
 	const requiredIds = new Set<string>();
 	for (const page of pages) {
 		const blocks = flattenLogicBlocks(page.blocks);
-		const hiddenIds = initiallyHiddenBlockIds(page.blocks);
-		for (const block of blocks) {
-			if (!hiddenIds.has(block.id)) continue;
-			for (const child of flattenLogicBlocks([block])) hiddenIds.add(child.id);
-		}
+		const hiddenIds = unseenBlockIds(page.blocks);
 		const autoScored = (block: (typeof blocks)[number]) => {
 			if (block.type !== "assessment") return false;
 			const data = block.data;
@@ -2813,7 +2818,7 @@ export function renderHtmlDocument(
 			deckPages,
 			overrideBodyHtml: deckBody,
 			pageContentHtml: deckPages ? undefined : render(page),
-			page: deckPages ? { ...page, blocks: members.flatMap((member) => member.blocks) } : page,
+			page: deckPages ? { ...page, blocks: moduleBlocks(members) } : page,
 			index: i,
 			currentSlug: slug,
 			slugList,

@@ -148,7 +148,6 @@ it("uses the same baseline in full and lite output with the page locale", () => 
 				runtimePlan: {
 					mode: "islands",
 					islands: lite ? ["selfCheck"] : ["assessment", "selfCheck"],
-					legacyReasons: [],
 				},
 				islandAssets: compilerIslandAssets,
 				stylesheetFilename: "styles.css",

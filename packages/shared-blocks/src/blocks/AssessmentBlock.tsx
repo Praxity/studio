@@ -451,6 +451,13 @@ function ChoicePreview({
 					const MarkIcon = unknown ? IconQuestionMark : option.isCorrect ? IconCheck : IconX;
 					const marked =
 						showVerdict && (reviewedIds.has(option.id) || (revealAnswers && option.isCorrect));
+					const result = unknown
+						? "unknown"
+						: option.isCorrect
+							? reviewedIds.has(option.id)
+								? "correct"
+								: "missed"
+							: "incorrect";
 					const feedback = showAuthoredFeedback && reviewedIds.has(option.id) && option.feedback;
 					const optionId = `${radioGroupName}-${option.id}`;
 					return (
@@ -460,15 +467,7 @@ function ChoicePreview({
 							data-dont-know={unknown ? "" : undefined}
 							className="praxity-assessment-choice-option"
 							data-correct-answer={revealAnswers ? String(option.isCorrect === true) : undefined}
-							data-choice-result={
-								marked
-									? unknown
-										? "unknown"
-										: option.isCorrect
-											? "correct"
-											: "incorrect"
-									: undefined
-							}
+							data-choice-result={marked ? result : undefined}
 						>
 							<input
 								type={isSingle ? "radio" : "checkbox"}
@@ -498,18 +497,17 @@ function ChoicePreview({
 													id={`${optionId}-feedback`}
 													data-option-feedback
 													className="praxity-choice-status"
-													data-result={
-														unknown ? "unknown" : option.isCorrect ? "correct" : "incorrect"
-													}
+													data-result={result}
 												>
 													<MarkIcon aria-hidden="true" />
-													{unknown
-														? s.dontKnowChosen
-														: option.isCorrect
-															? reviewedIds.has(option.id)
-																? s.correct
-																: s.correctAnswer
-															: s.incorrect}
+													{
+														{
+															unknown: s.dontKnowChosen,
+															correct: s.correct,
+															missed: s.correctAnswer,
+															incorrect: s.incorrect,
+														}[result]
+													}
 												</span>
 											)}
 											{feedback && (

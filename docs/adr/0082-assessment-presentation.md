@@ -90,14 +90,21 @@ Assessment controls must preserve native semantics, question descriptions and de
 
   Evidence: `packages/shared-blocks/tests/ordering-question.test.tsx`, "a checked ordering question".
 
-- `shared-blocks.css`: The disabled order arrows set their own disabled colours, a faint tint of the
-  text colour and a muted arrow. Mantine's disabled background is `--mantine-color-gray-2`, which the
-  player maps to its border colour, so the arrows showed as dark grey blocks. Rejected: changing the
-  colour for every disabled button. A disabled Submit or text-download button keeps its usual label
-  colour, so on a faint tint the Submit label would vanish and a download would look available.
+- `shared-blocks.css`: One rule sets the look of every disabled button in a lesson: a faint tint of the
+  text colour, no border and a muted label. It covers Submit, the downloads, the ordering, card and
+  sequence arrows, and the practice activities' buttons. Mantine's disabled background is
+  `--mantine-color-gray-2`, which the player maps to its border colour, so these buttons showed as
+  dark grey blocks. The background and the label change together: on the tint alone, Submit's usual
+  label would vanish and a download would look available. The tint is mixed with the surface colour,
+  not left transparent, because the sequence arrows sit on top of content. A pressed button keeps its
+  look when it locks, because it shows the learner's choice. The label is mixed from the text colour
+  rather than taken from the control border token, which becomes the full text colour when the learner
+  asks for more contrast. With forced colours the border is also dashed, so colour isn't the only
+  sign. Previous and Next keep their own style, and so do the markers of a labelled graphic that
+  reveals in order: a pale marker could vanish on the picture.
 
-  Evidence: `packages/export-pipeline/tests/a11y/contrast-themes.spec.ts`, "submitted sequence
-  arrows look quietly unavailable".
+  Evidence: `packages/export-pipeline/tests/a11y/contrast-themes.spec.ts`, "every disabled lesson
+  button is pale with a muted label" and "submitted sequence arrows look quietly unavailable".
 
 - `SequencePreview`: Drag is the enhancement; the arrow buttons stay the single-pointer path WCAG
   2.5.7 requires.
@@ -148,6 +155,14 @@ Assessment controls must preserve native semantics, question descriptions and de
   `docs/prax-format/reference/blocks-assessments.md#choice` gives what each answer reads, and
   `packages/shared-blocks/src/blocks/AssessmentBlock.feedback.test.tsx` checks every cell.
 
+- `ChoicePreview`: A right answer the learner didn't choose has its own result, `missed`: a grey
+  dashed outline, the tick and "Correct answer". With the green box of a chosen right answer, it
+  looked as if the learner had picked it. Once a question is checked, its options no longer react to
+  the pointer, because they can't be changed.
+
+  Evidence: `packages/export-pipeline/tests/a11y/activity-cards.spec.ts`, "marks survive retry and
+  reveal the final answer".
+
 - `PreviewAssessmentBlock`: When a question allows several answers, name each ticked option before
   its mark in the action's description, even when only one is ticked. The mark belongs to that
   option: "Correct" alone would sound like the result of a question that is still wrong. Focus stays
@@ -161,6 +176,17 @@ Assessment controls must preserve native semantics, question descriptions and de
 
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
+
+- `shared-blocks.css`: Text boxes, dropdowns, blanks and number rating boxes share one thin border,
+  `--praxity-color-activity-border`, which has at least 3:1 contrast with the page. Blanks and rating
+  boxes used `--line-mid`, which is too faint to show where to type or press. Every tick box
+  uses the checklist's 2px `--ink-2` border and one drawn tick. The empty circles in rating and
+  sorting tables, in a question group's picker and in a retrieval sheet's date choices use that
+  border too, so round and square choices look like one design. A table's tick box, which no grammar
+  4 lesson can produce, keeps Mantine's own tick. With forced colours, a chosen circle draws its dot
+  in the text colour. The browser removes the circle's own fill, so a light dot left it looking empty
+  until Submit. Chosen circles and ticked boxes set `print-color-adjust: exact`, because browsers
+  leave out backgrounds when they print and a white mark would vanish on white paper.
 
 ### `packages/shared-blocks/src/viewer/assessment-group-runtime.ts`
 
