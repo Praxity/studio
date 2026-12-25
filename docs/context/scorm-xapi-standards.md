@@ -632,11 +632,11 @@ A Commit refused during `beforeunload` or `pagehide` keeps communication open. M
 sends those saves with `navigator.sendBeacon`, which browsers cap at 64 KiB of unfinished
 requests, so a course with many recorded answers can be refused while the LMS still holds
 the values. From then on, in the Pages layout, each content page commits on arrival in that
-launch, or when the learner returns to a page that opened hidden. A deck always commits on
-arrival, hidden or not. The visit that completes a course without a
-pass mark still commits at once. A commit on arrival includes a completion that a pass-mark
-course would hold for departure. A SCORM 2004 course that meets its page rule but has no
-passed or failed result yet sends no commit on arrival.
+launch, or when the learner returns to a page that opened hidden. The visit that completes
+a course without a pass mark still commits at once. A commit on arrival includes a
+completion that a pass-mark course would hold for departure. A SCORM 2004 course that meets
+its page rule but has no passed or failed result yet sends no commit on arrival. A deck
+always commits on arrival, including then and when it opened hidden.
 
 Any other refused Commit closes Studio communication for that API object's remaining
 lifetime, including navigation through index and glossary opener windows. New
