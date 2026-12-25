@@ -114,7 +114,6 @@
 		"./math": "./src/math/index.ts",
 		"./styles": "./src/blocks/shared-blocks.css",
 		"./section-gap": "./src/section-gap.ts",
-		"./themes/contrast": "./src/themes/contrast.ts",
 		"./themes/reading-palettes": "./src/themes/reading-palettes.ts",
 		"./themes/resolve-design-tokens": "./src/themes/resolve-design-tokens.ts",
 		"./themes/resolve-theme": "./src/themes/resolve-theme.ts"
