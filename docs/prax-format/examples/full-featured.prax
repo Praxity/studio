@@ -19,11 +19,7 @@ design:
       fontStyle: normal
       h1: { fontWeight: 700 }
       h2: { fontWeight: 700 }
-  headingSize: 1.1
-  lineHeight: 1.55
-  density: comfortable
   sectionGap: 1.1
-  contentMaxWidth: 900
   borderRadius: 12
   navArchetype: sidebar
   navOutline: true

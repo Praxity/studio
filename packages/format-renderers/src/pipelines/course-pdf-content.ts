@@ -6,6 +6,7 @@ import {
 	sortChartData,
 } from "@praxity/shared-blocks/chart-svg";
 import { contrastRatio } from "@praxity/shared-blocks/color-math";
+import { isHidden } from "@praxity/shared-blocks/logic/visibility";
 import type { ChartBlockData } from "@praxity/shared-blocks/types";
 import { escapeTypst, stripHtml, typstString } from "../renderers/typst/common.ts";
 import { renderDialogueToTypst } from "../renderers/typst/dialogue.ts";
@@ -72,8 +73,6 @@ const copy = {
 };
 const record = (value: unknown): value is Data =>
 	!!value && typeof value === "object" && !Array.isArray(value);
-const hidden = (value: Data) =>
-	value.hidden === true || value.hide === true || value.visible === false;
 export const courseOnlyNote = (locale: string) =>
 	locale.startsWith("fr")
 		? "Disponible dans le cours interactif; son contenu n’est pas inclus dans ce PDF."
@@ -91,7 +90,7 @@ export function renderPdfContent(block: PraxityBlock, ctx: PdfContentContext): s
 			: fail("Informative images need alternative text.");
 	const items = (value: unknown): Data[] =>
 		Array.isArray(value) && value.every(record)
-			? value.filter((item) => !hidden(item))
+			? value.filter((item) => item.visible !== false && !isHidden(item))
 			: fail("Invalid content items.");
 	const optional = (owner: Data, name: string) =>
 		owner[name] === undefined || owner[name] === "" ? "" : (text(owner[name]), field(owner, name));

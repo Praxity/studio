@@ -69,14 +69,14 @@ describe("a copied question whose original changed", () => {
 		],
 		[
 			"fr",
-			"Initialisation des identités refusée : 03.prax:12 contient le texte d'une page ou d'un bloc enregistré dans 02.prax, et 02.prax:7 est nouveau ou modifié à l'endroit où se trouvait ce texte.",
+			"Initialisation des identités refusée : 03.prax:12 contient le texte d’une page ou d’un bloc enregistré dans 02.prax, et 02.prax:7 est nouveau ou modifié à l’endroit où se trouvait ce texte.",
 			[
 				"Si vous avez copié le texte : ",
 				"Si vous avez déplacé le texte : ",
 				"Si vous avez renommé ou renuméroté des fichiers de leçon : ",
 			],
 			"Export refusé : 03.prax:12 contient le texte",
-			"Relancez ensuite l'export.",
+			"Relancez ensuite l’export.",
 		],
 	])(
 		"is refused in %s with a way out for a copy and for a move",

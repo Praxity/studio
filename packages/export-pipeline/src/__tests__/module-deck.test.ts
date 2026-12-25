@@ -1,17 +1,23 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { readLesson, readSelfCheckContent } from "@praxity/grammar";
 import { EXTERNAL_LINK_ICON_HTML } from "@praxity/shared-blocks/external-link-utils";
 import { adaptGrammarPreviewBlocks } from "@praxity/shared-blocks/grammar-adapter";
 import { getStrings } from "@praxity/shared-blocks/i18n/strings";
+import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
 import { JSDOM } from "jsdom";
 import { assert, describe, expect, it } from "vitest";
 import { readBlockFixture as readBlockSource } from "../../../grammar/__tests__/helpers/lesson-fixture.ts";
 import { readCourseHostConfig } from "../../template/src/hosts/course-config";
 import { groupedDeckFixture, moduleDeckFixture } from "../../tests/fixtures/module-deck";
+import { compilerIslandAssets } from "../../tests/fixtures/page-compiler";
 import { generateHtmlPages } from "../html-pages";
 import { deckPageData, validateModuleDeck } from "../module-deck";
 import { lessonLabel } from "../module-deck-strings";
+import { compileDocument } from "../preview/compile-page";
+import { createCourseContext } from "../preview/course-context";
+import { selfCheckContentInput } from "../self-check";
 
 const assets = {
 	loaderFilename: "loader.js",
@@ -1026,4 +1032,93 @@ it("tells every exported module which gates and required results the whole cours
 	} finally {
 		await rm(dir, { recursive: true, force: true });
 	}
+});
+
+const question = (settings: string) =>
+	`::: choice Is it safe? {${settings}}\n(x) Yes\n( ) No\n:::\n`;
+const survey = (settings: string) =>
+	`::: choice How was it? {${settings} scored=false}\n( ) Good\n( ) Bad\n:::\n`;
+const selfCheck = (settings: string) =>
+	`::: self-check Explain the delay. {${settings}}\nmodel: It rained.\n:: Reason\nmissed: Say why.\nevidence: It rained.\n:::\n`;
+
+function slideGates(body: string, gates?: Record<string, "attempt" | "pass">) {
+	const [page] = splitBlocksIntoPages(
+		adaptGrammarPreviewBlocks(readBlockSource(`# Slide\n\n${body}`).blocks),
+		"Slide",
+	);
+	validateModuleDeck({ gates }, [page]);
+	return deckPageData(page, { gates }, "slide", "module", "en")
+		.gates.filter((gate) => !gate.hidden)
+		.map(({ rule }) => rule);
+}
+
+it.each([
+	["a shown question", question("required"), ["pass"]],
+	["a hidden question", question("required hide"), []],
+	["a hidden self-check", selfCheck("required hide"), []],
+	["a shown self-check", selfCheck("required"), ["attempt"]],
+	["a question under a hidden heading", `## Extra {hide}\n\n${question("required")}`, []],
+	[
+		"a question after a hidden section",
+		`## Extra {hide}\n\nText\n\n## Check\n\n${question("required")}`,
+		["pass"],
+	],
+	[
+		"a question in a hidden accordion",
+		`::: accordion {hide}\n:: One\n${question("required")}:::`,
+		[],
+	],
+	[
+		"a question in an accordion under a hidden heading",
+		`## Extra {hide}\n\n::: accordion\n:: One\n${question("required")}:::`,
+		[],
+	],
+	[
+		"a group with one hidden question",
+		`::: group\n${question("required hide")}${question("required")}:::`,
+		["pass"],
+	],
+	[
+		"a group whose checked question is hidden",
+		`::: group\n${question("required hide")}${survey("required")}:::`,
+		["attempt"],
+	],
+	[
+		"a group whose only required question is hidden",
+		`::: group\n${question("required hide")}${question("required=false")}:::`,
+		[],
+	],
+	["a group whose questions are all hidden", `::: group\n${question("required hide")}:::`, []],
+	[
+		"a group under a hidden heading",
+		`## Extra {hide}\n\n::: group\n${question("required")}:::`,
+		[],
+	],
+	[
+		"a group with a hidden title, whose questions still show",
+		`::: group Check {hide}\n${question("required")}:::`,
+		["pass"],
+	],
+])("holds Next only for required questions the learner can see: %s", (_name, body, rules) => {
+	expect(slideGates(body)).toEqual(rules);
+});
+
+it.each([
+	["shown", "required", true],
+	["hidden", "required hide", false],
+])("makes Next wait for a self-check that is %s: %s", async (_name, settings, waits) => {
+	const lesson = readLesson(`# Slide\n\n${selfCheck(settings)}`);
+	const context = await createCourseContext({
+		id: "slides",
+		title: "Slides",
+		sourceLocale: "en",
+		moduleDeck: {},
+		htmlOutput: { islandAssets: compilerIslandAssets },
+		content: splitBlocksIntoPages(lesson.blocks, "Slides"),
+		selfCheckContents: [...lesson.nodes.values()]
+			.filter(({ role, node }) => !role && node.type === "self-check")
+			.map(({ id }) => selfCheckContentInput(id, readSelfCheckContent(lesson, id))),
+	});
+	const { html } = compileDocument(context, context.documents[0].slug);
+	expect(html.includes("data-self-check-dependencies=")).toBe(waits);
 });
