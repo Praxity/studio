@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { forcedPalette } from "../focus-assertions";
+import { expectForcedEmulationInert, forcedPalette } from "../focus-assertions";
 import { brightness } from "./contrast-helpers";
 import { LONG_MATCH } from "./fixtures/activity-bugs-fixture";
 import { readTestEnv, waitForSettledStyles } from "./helpers";
@@ -331,11 +331,14 @@ test("a ticked checklist box keeps all four sides of its border with forced colo
 	page,
 }) => {
 	await page.emulateMedia({ forcedColors: "active", colorScheme: "light" });
-	test.skip(!(await forcedPalette(page)), "This engine does not emulate forced colours");
 	await open(page);
 	const box = page.locator('[data-block-type="checklist"]').getByRole("checkbox").first();
 	await box.check();
 	await page.mouse.move(0, 0);
+	if (!(await forcedPalette(page))) {
+		await expectForcedEmulationInert(page, [box]);
+		return;
+	}
 	const { width, height, at } = await brightness(box);
 	const outer = [0, 1, 2];
 	for (const [side, pixels] of Object.entries({
@@ -351,7 +354,6 @@ test("a chosen circle in a table shows its dot with forced colours before Submit
 	page,
 }) => {
 	await page.emulateMedia({ forcedColors: "active", colorScheme: "light" });
-	test.skip(!(await forcedPalette(page)), "This engine does not emulate forced colours");
 	await open(page);
 	const row = page
 		.locator('[data-island="assessment"][data-block-id="categorize"] tbody tr')
@@ -359,6 +361,10 @@ test("a chosen circle in a table shows its dot with forced colours before Submit
 	const [chosen, empty] = await row.getByRole("radio").all();
 	await chosen.check();
 	await page.mouse.move(0, 0);
+	if (!(await forcedPalette(page))) {
+		await expectForcedEmulationInert(page, [chosen]);
+		return;
+	}
 	for (const [circle, dot] of [
 		[chosen, true],
 		[empty, false],
