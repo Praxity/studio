@@ -355,6 +355,9 @@
 		"message": "narration.yaml contient {count, plural, one {# enregistrement ou script lié} other {# enregistrements ou scripts liés}} à des blocs que cette leçon n’a plus, et l’export est donc impossible",
 		"hint": "Remettez les blocs manquants, ou supprimez ces entrées de narration.yaml. Pour en voir la liste, exécutez praxity narration status."
 	},
+	"unlistedLesson": {
+		"hint": "{file} n’est pas dans la liste de course.yaml : ce problème n’empêche donc pas l’exportation. Corrigez-le avant d’ajouter la leçon au cours."
+	},
 	"missingLesson": {
 		"absent": {
 			"message": "course.yaml mentionne {listed}, mais le dossier du cours ne contient aucun fichier de ce nom",

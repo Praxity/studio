@@ -35,6 +35,16 @@ const gateCodes: readonly string[] = ["unknown-logic-name", "logic-block-other-p
 
 export type PracticeAdmissionLesson = CourseLesson | { path: string; read: ReadLessonResult };
 
+export function readLessonsAt(
+	paths: readonly string[],
+	reads: ReadonlyMap<string, ReadLessonResult>,
+): { path: string; read: ReadLessonResult }[] {
+	return paths.flatMap((path) => {
+		const read = reads.get(path);
+		return read ? [{ path, read }] : [];
+	});
+}
+
 function sourceDiagnostic(
 	diagnostic: CourseDiagnostic,
 	code: PracticeSourceDiagnostic["code"],
@@ -158,10 +168,7 @@ function checkCourseGlossary(
 	reads: ReadonlyMap<string, ReadLessonResult>,
 	locale: string,
 ) {
-	const lessons = paths.flatMap((path) => {
-		const read = reads.get(path);
-		return read ? [{ path, read }] : [];
-	});
+	const lessons = readLessonsAt(paths, reads);
 	const { diagnostics, glossary } = validateCourse(
 		lessons.map(({ path, read }) => ({ path, tree: read.tree })),
 	);

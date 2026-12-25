@@ -72,7 +72,15 @@ it("leaves names, hidden pages and misspelled blocks to their own checks", () =>
 		`# One\n${rule("nothere.wrong is true", "ready is true")}`,
 		`# One\n${question}# Draft {hide}\n${wrong}`,
 		`# One\n${question.replace("choice", "chioce")}${wrong}`,
-		`# One\n::: note Tip {name=quiz}\nText.\n:::\n${question}${rule('quiz.result is "correct"')}`,
 	])
 		expect(refusals("en", source)).toEqual([]);
+});
+
+it("reads the first block on the page when two have the name", () => {
+	const note = "::: note Tip {name=quiz}\nText.\n:::\n";
+	const right = rule('quiz.result is "correct"');
+	expect(refusals("en", `# One\n${note}${question}${right}`)).toMatchObject([
+		{ messageRef: { args: { type: "note" } } },
+	]);
+	expect(refusals("en", `# One\n${question}${note}${right}`)).toEqual([]);
 });

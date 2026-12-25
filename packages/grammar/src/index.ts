@@ -92,6 +92,7 @@ export {
 	type PracticeSourceDiagnostic,
 	practiceAdmissionDiagnostics,
 	readCourseGlossary,
+	readLessonsAt,
 } from "./practice-admission.ts";
 export {
 	type BlockSpan,

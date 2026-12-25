@@ -37,7 +37,11 @@ import {
 	records,
 	strings,
 } from "./inspection-evidence";
-import { preparationWarnings, resolvePublishableLessons } from "./lesson-diagnostics";
+import {
+	preparationWarnings,
+	resolvePublishableLessons,
+	unlistedLessonWarnings,
+} from "./lesson-diagnostics";
 import { publicationWarnings } from "./publication-warnings";
 
 export interface InspectionLocation {
@@ -686,6 +690,7 @@ async function inspectProjectSnapshot(
 	const lessons: CourseInspectionV1["lessons"] = [];
 	const warnings: CourseInspectionV1["warnings"] = [
 		...(await missingLessonWarnings(projectDir, data, adviceLocale)),
+		...unlistedLessonWarnings(data.unlistedLessons, identity, adviceLocale),
 		...preparation,
 		...(manifest.castWarnings ?? []).map((message) => ({ blockId: "course.yaml", message })),
 	];
