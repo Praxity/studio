@@ -264,14 +264,11 @@ it("refuses new IDs for the original wording of a paragraph both branches delete
 
 it("still refuses an edited paragraph both branches deleted when no lesson was deleted", async () => {
 	const f = await course(added);
-	await f.branch(
-		"ours",
-		{ "02.prax": boxes.replace("Words", "Many words") },
-		{ "02.prax": "# boxes\n" },
-	);
-	await f.branch("theirs", { "02.prax": "# boxes\n\nAdded.\n" });
+	const without = { "02.prax": "# boxes\n\nAdded.\n" };
+	const reworded = { "02.prax": added["02.prax"].replace("Words", "Many words") };
+	await f.branch("ours", reworded, without);
+	await f.branch("theirs", without);
 	f.merge();
-	await f.write({ "02.prax": "# boxes\n\nAdded.\n" });
 	const result = await f.identity("merge");
 	expect(result.exitCode, result.stderr).toBe(3);
 	expect(result.stderr).toContain('"Many words about boxes."');
