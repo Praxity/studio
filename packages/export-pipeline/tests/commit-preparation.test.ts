@@ -104,7 +104,7 @@ function launch(format: Format) {
 			vi.stubGlobal("__PRAXITY_SELF_CHECK_BUILD__", "preparation");
 			selfCheckDocument(win.document, true);
 		}
-		const runtime = format === "scorm12" ? new Scorm12Runtime() : new Scorm2004Runtime(win);
+		const runtime = format === "scorm12" ? new Scorm12Runtime() : new Scorm2004Runtime(win, false);
 		expect(
 			initializeScormCourseHost(
 				{ format, readEntry: () => null, createRuntime: () => runtime },

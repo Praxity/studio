@@ -163,6 +163,8 @@ Ask learners to put steps in the correct order. See the [example](../examples/fu
 
 The subject is the question. Write at least two numbered steps in their correct order. Nested lists are errors.
 
+Learners see the steps shuffled, never starting in the correct order, so a question with two steps always starts reversed. Submit appears once the learner moves a step; a question that isn't scored shows Check instead. The steps are locked after that. If the learner has attempts left, Try again unlocks and reshuffles them.
+
 [Shared block settings](blocks.md#shared-block-settings) apply.
 
 [Shared question settings and parts](blocks.md#shared-question-settings-and-parts) apply.

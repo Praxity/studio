@@ -680,12 +680,13 @@ describe("Assessment retry focus", () => {
 				items: [
 					{ id: "a", label: "First", correctPosition: 0 },
 					{ id: "b", label: "Second", correctPosition: 1 },
+					{ id: "c", label: "Third", correctPosition: 2 },
 				],
 			},
 			answer: () => {
 				fireEvent.click(screen.getByRole("button", { name: "Move First down" }));
 			},
-			target: () => screen.getByRole("button", { name: "Move First down" }),
+			target: () => screen.getByRole("button", { name: "Move Second down" }),
 		},
 		{
 			name: "categorize",

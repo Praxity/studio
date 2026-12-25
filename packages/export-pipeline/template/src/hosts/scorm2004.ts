@@ -9,9 +9,9 @@ import {
 } from "./course-host";
 
 function createScorm2004Runtime(page: CourseHostConfig, win: Window): Scorm2004Runtime {
-	const reopensViewOnly = page.passMark === undefined && page.completionMethod !== "quiz";
-	const runtime = new Scorm2004Runtime(win, reopensViewOnly);
-	if (reopensViewOnly && page.pageRole === "content")
+	const graded = page.passMark !== undefined || page.completionMethod === "quiz";
+	const runtime = new Scorm2004Runtime(win, graded);
+	if (page.pageRole === "content")
 		win.addEventListener(
 			"praxity:runtime-ready",
 			() => {

@@ -251,7 +251,7 @@ for (const format of ["scorm12", "scorm2004"] as const) {
 					);
 					expect(final.saved[`${prefix}score.raw`]).toBe(retryPasses ? "100" : "0");
 					expect(final.saved[`${prefix}exit`]).toBe(
-						retryPasses ? (format === "scorm12" ? "" : "normal") : "suspend",
+						retryPasses && format === "scorm12" ? "" : "suspend",
 					);
 					if (format === "scorm2004") {
 						expect(final.saved["cmi.completion_status"]).toBe("completed");
