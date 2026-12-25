@@ -368,57 +368,61 @@ describe("identity merge CLI on real git repositories", { timeout: 60_000 }, () 
 		});
 	});
 
-	describe.each(["conflict markers", "invalid UTF-8", "corrupt snapshot", "unexpected head"])(
-		"refuses %s without writing",
-		(damage) => {
-			let f: Awaited<ReturnType<typeof fixture>>;
-			let result: Awaited<ReturnType<typeof runPraxityCli>>;
-			let before: Awaited<ReturnType<typeof files>>;
-			beforeAll(async () => {
-				f = await fixture();
-				await f.branch("ours", f.text.replace("clear path", "clean path"));
-				await f.branch("theirs", f.text.replace("before starting", "before beginning"));
-				f.merge();
-				if (damage === "conflict markers")
-					await writeFile(
-						join(f.course, "lesson.prax"),
-						`${f.text}\n<<<<<<< ours\nOurs\n=======\nTheirs\n>>>>>>> theirs\n`,
-					);
-				else if (damage === "invalid UTF-8")
-					await writeFile(join(f.course, "lesson.prax"), Buffer.from([0xff, 0xfe]));
-				else if (damage === "unexpected head") {
-					await writeFile(
-						join(f.course, ".praxity/identity/lessons/unexpected.json"),
-						"Uncommitted head must survive refusal",
-					);
-					await writeFile(
-						join(f.course, "lesson.prax"),
-						f.text
-							.replace("clear path", "clean path")
-							.replace("before starting", "before beginning"),
-					);
-				} else {
-					const snapshot = (await readdir(join(f.course, ".praxity/identity/snapshots")))[0];
-					await writeFile(
-						join(f.course, `.praxity/identity/snapshots/${snapshot}`),
-						"corrupt snapshot",
-					);
-					await writeFile(
-						join(f.course, "lesson.prax"),
-						f.text
-							.replace("clear path", "clean path")
-							.replace("before starting", "before beginning"),
-					);
-				}
-				before = await files(f.root);
-				result = await runPraxityCli(["identity", "merge", f.course], runtime);
-			});
-			it(`refuses ${damage} without writing`, async () => {
-				expect(result.exitCode, result.stderr).toBe(damage === "conflict markers" ? 3 : 1);
-				expect(await files(f.root)).toEqual(before);
-			});
-		},
-	);
+	describe.each([
+		"conflict markers",
+		"conflict markers inside a rule",
+		"invalid UTF-8",
+		"corrupt snapshot",
+		"unexpected head",
+	])("refuses %s without writing", (damage) => {
+		let f: Awaited<ReturnType<typeof fixture>>;
+		let result: Awaited<ReturnType<typeof runPraxityCli>>;
+		let before: Awaited<ReturnType<typeof files>>;
+		beforeAll(async () => {
+			f = await fixture();
+			await f.branch("ours", f.text.replace("clear path", "clean path"));
+			await f.branch("theirs", f.text.replace("before starting", "before beginning"));
+			f.merge();
+			if (damage === "conflict markers")
+				await writeFile(
+					join(f.course, "lesson.prax"),
+					`${f.text}\n<<<<<<< ours\nOurs\n=======\nTheirs\n>>>>>>> theirs\n`,
+				);
+			else if (damage === "conflict markers inside a rule")
+				await writeFile(
+					join(f.course, "lesson.prax"),
+					`${f.text}\n::: rule\n<<<<<<< ours\nif: ready isNot true\n:::\n=======\nif: ready isEmpty\n:::\n>>>>>>> theirs\n`,
+				);
+			else if (damage === "invalid UTF-8")
+				await writeFile(join(f.course, "lesson.prax"), Buffer.from([0xff, 0xfe]));
+			else if (damage === "unexpected head") {
+				await writeFile(
+					join(f.course, ".praxity/identity/lessons/unexpected.json"),
+					"Uncommitted head must survive refusal",
+				);
+				await writeFile(
+					join(f.course, "lesson.prax"),
+					f.text.replace("clear path", "clean path").replace("before starting", "before beginning"),
+				);
+			} else {
+				const snapshot = (await readdir(join(f.course, ".praxity/identity/snapshots")))[0];
+				await writeFile(
+					join(f.course, `.praxity/identity/snapshots/${snapshot}`),
+					"corrupt snapshot",
+				);
+				await writeFile(
+					join(f.course, "lesson.prax"),
+					f.text.replace("clear path", "clean path").replace("before starting", "before beginning"),
+				);
+			}
+			before = await files(f.root);
+			result = await runPraxityCli(["identity", "merge", f.course], runtime);
+		});
+		it(`refuses ${damage} without writing`, async () => {
+			expect(result.exitCode, result.stderr).toBe(damage.startsWith("conflict markers") ? 3 : 1);
+			expect(await files(f.root)).toEqual(before);
+		});
+	});
 
 	it("advertises the optional course and refuses unknown identity commands", async () => {
 		expect((await runPraxityCli(["--help"], runtime)).stdout).toContain(

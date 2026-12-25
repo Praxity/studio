@@ -72,6 +72,7 @@ export const selfCheckAuthorOwners = [
 	"apps/cli/src/main/accessibility/highlight-advice.ts",
 	"apps/cli/src/main/accessibility/write-distractors-advice.ts",
 	"apps/cli/src/main/identity-store.ts",
+	"apps/cli/src/main/lesson-admission.ts",
 	"apps/cli/src/main/lesson-source.ts",
 	"apps/cli/src/main/operations/",
 	"apps/cli/src/shared/editor-session.ts",

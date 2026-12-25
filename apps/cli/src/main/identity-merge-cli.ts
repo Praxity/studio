@@ -10,6 +10,7 @@ import {
 	isDurableIdentity,
 	serializeIdentity,
 } from "@praxity/content-identity";
+import { OldFormatError } from "../shared/old-format-error";
 import {
 	hasLessonIdentityConflictMarkers,
 	type ProjectWriteResult,
@@ -26,6 +27,7 @@ import {
 	mergeCourseIdentity,
 	readIdentityRevision,
 } from "./identity-store";
+import { admitLessonSources } from "./lesson-admission";
 
 const execute = promisify(execFile);
 const catalogs = [en.identityMerge, fr.identityMerge];
@@ -185,11 +187,15 @@ export async function runIdentityMergeCli(args: string[]): Promise<CliExecution>
 			for (const name of names) files.set(name, await git("show", `${ref}:${prefix}${name}`));
 			return files;
 		};
-		const revisions = {
+		const readRevisions = async () => ({
 			base: await revision(base),
 			ours: await revision(ours),
 			theirs: await revision(theirs),
-		};
+		});
+		const revisions = await readRevisions().catch(async (error) => {
+			await admitLessonSources(course, (await readCourseManifestData(course)).lessonFilesOnDisk);
+			throw error;
+		});
 		const states = [revisions.base, revisions.ours, revisions.theirs].map(readIdentityRevision);
 		const { orderedLessons, lessonFilesOnDisk } = await readCourseManifestData(course, {
 			requireManifest: true,
@@ -217,6 +223,12 @@ export async function runIdentityMergeCli(args: string[]): Promise<CliExecution>
 				["en", "fr"]
 					.map((locale) => projectPlainStoreMessage(path, locale as "en" | "fr"))
 					.join("\n"),
+			);
+		if (error instanceof OldFormatError)
+			return result(
+				1,
+				"identity_merge_failed",
+				["en", "fr"].map((locale) => OldFormatError.in(locale, error)?.message).join("\n"),
 			);
 		if (error instanceof Error && error.message === "Identity: source conflict markers")
 			return result(3, "identity_conflicts", bilingual("sourceConflicts"));
