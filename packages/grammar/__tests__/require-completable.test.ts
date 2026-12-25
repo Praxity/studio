@@ -134,6 +134,28 @@ it("names the rule's line and the group inside another block in English and Fren
 	);
 });
 
+it("a rule can't require a float, but can require an activity in it", () => {
+	const float = (settings: string, activity: string) =>
+		`::: float {side=left ${settings}}\n![Boat](/assets/boat.png)\n\n${activity}:::\n`;
+	const list = checklist.replace("checklist", `checklist ${name}`);
+	expect(readLesson(lesson(float("name=supplies", checklist))).hasErrors).toBe(false);
+	expect(refusals(lesson(float("", list)))).toEqual([]);
+	const lessons = [
+		{ path: "01.prax", read: readLesson(lesson(float("name=supplies", checklist))) },
+	];
+	expect(practiceAdmissionDiagnostics(lessons, "en")).toMatchObject([
+		{
+			code: "require-not-completable",
+			line: 16,
+			message:
+				"The rule on line 16 can’t require @supplies, because it is a float, and Next wouldn’t wait for the activities in it. Name each activity in the float, and require those instead.",
+		},
+	]);
+	expect(practiceAdmissionDiagnostics(lessons, "fr")[0].message).toBe(
+		"La règle de la ligne 16 ne peut pas rendre obligatoire @supplies, car c’est un bloc «\u00a0float\u00a0», et le bouton Suivant n’attendrait pas ses activités. Donnez un nom à chaque activité de ce bloc, et rendez-les plutôt obligatoires.",
+	);
+});
+
 it("refuses a rule that can never fire, and one about a block on another page or lesson", () => {
 	const note = `::: note Tip ${name}\nText.\n:::\n`;
 	expect(refusals(lesson(note, rule(undefined, "ready is 7")))).toHaveLength(1);
