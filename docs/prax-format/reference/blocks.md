@@ -66,6 +66,15 @@ Showing a heading shows its section, except the parts that are hidden themselves
 
 `hide`, `visible` and rules that show, hide, require or jump to a name work on whole blocks, not on one item of an accordion, tabs, sequence, cards, comparison, columns or categorize block, or on a card's back face. Learners would see the item, and Next would ignore a rule that requires it or jumps to it, so an HTML or SCORM export refuses all of these with `item-visibility`. The error gives the line. Put the setting on a block inside the item, or on the whole block. For a rule, name one of those instead.
 
+They don't work on a [float](blocks-content.md#float) either, because Studio publishes its image and text as separate blocks. Use one of these instead:
+
+- Put the setting on the image and on each block inside the float, with loose text and headings in a `text` block. For a question group, put it on each question too.
+- Put the float alone under a heading, and put the setting on that heading. The heading must have a higher level than any heading in the float. It also hides what follows the float, up to the next heading of the same or a higher level.
+
+For a rule that shows or hides, name those blocks or that heading. For a rule that jumps, name the image or a block inside the float. If the float is in a note, quote or text block, neither way works, because nothing inside such a block can be hidden or named by itself. Put the setting or the name on the whole note, quote or text block, or move the float out of it.
+
+`item-visibility` stops an HTML, SCORM or PDF export that uses `hide` or `visible` on a float.
+
 A PDF export leaves out an item or back face that has `hide`. It doesn't support `visible` or rules. `praxity inspect` checks a course as a web course, so it refuses `hide` on an item even if you only export a PDF.
 
 ## Safe links and media URLs
