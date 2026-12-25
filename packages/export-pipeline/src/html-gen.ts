@@ -1014,10 +1014,14 @@ export function rulesHidingPassMarkQuestions(
 			((rule.data.actions ?? []) as LogicAction[])
 				.map(normalizeAction)
 				.flatMap((action) => (action?.type === type ? action.targets : []))
-				.flatMap((target) => resolveBlockTargetIds(blocks, target));
-		const shown = new Set(rules.flatMap((rule) => targets(rule, "show")));
+				.map((target) => resolveBlockTargetIds(blocks, target));
+		const shown = rules.flatMap((rule) => targets(rule, "show"));
 		const hiding = rules.map((rule) => {
-			const ids = targets(rule, "hide").filter((id) => !shown.has(id));
+			const ids = targets(rule, "hide").flatMap((hidden) =>
+				hidden.filter(
+					(id) => !shown.some((section) => section.includes(id) && hidden.includes(section[0])),
+				),
+			);
 			const hidden = flattenLogicBlocks(blocks.filter(({ id }) => ids.includes(id)));
 			return { ruleId: rule.id, hidden: new Set(hidden.map(({ id }) => id)) };
 		});

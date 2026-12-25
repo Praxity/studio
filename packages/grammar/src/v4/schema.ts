@@ -2410,23 +2410,22 @@ export function validateCourse(
 			if (pages.includes(page as TreeNode) || !pages.some((candidate) => !isHidden(candidate)))
 				report(lesson, "unknown-logic-name", start, { name, kind: "page" });
 		};
-		const checkConditionPage = (
+		const checkBlockPage = (
 			name: string,
-			condition: string,
 			owner: TreeNode,
 			start: number,
-			holdsNext: boolean,
+			use: { condition: string; holdsNext: boolean } | { action: string },
 		) => {
 			const page = pageOf.get(owner);
 			const holders = namePages.get(name);
-			if (!page || !holders || holders.has(page) || selfCheckNames.has(name)) return;
+			if (!page || !holders || holders.has(page)) return;
+			if ("condition" in use && selfCheckNames.has(name)) return;
 			const holder = [...holders].find(([candidate]) => !isHidden(candidate));
 			if (!holder) return;
 			const [target, targetLesson] = holder;
 			report(lesson, "logic-block-other-page", start, {
 				name,
-				holdsNext,
-				condition,
+				...use,
 				page: String(target.subject?.value ?? ""),
 				pagePath: targetLesson.path,
 				pageLine: occurrence(targetLesson, target.span.start).line,
@@ -2449,7 +2448,8 @@ export function validateCourse(
 						(metWithoutValue.includes(condition.comparison) &&
 							!descendants(page).some((node) => setsVariable(node, match[2]))));
 				checkName(match[2], match[1] as "block" | "variable", start, holdsNext);
-				if (match[1] === "block") checkConditionPage(match[2], value, owner, start, holdsNext);
+				if (match[1] === "block")
+					checkBlockPage(match[2], owner, start, { condition: value, holdsNext });
 			} else report(lesson, "response-invariant", start, { rule: "valid-condition-required" });
 		};
 		for (const node of inline.get(lesson) ?? [])
@@ -2523,6 +2523,8 @@ export function validateCourse(
 									action?.type === "setVariable" ? "variable" : "block",
 									part.span.start,
 								);
+							if (action && ["show", "hide", "require"].includes(action.type))
+								checkBlockPage(target, node, part.span.start, { action: action.type });
 						}
 					}
 				}

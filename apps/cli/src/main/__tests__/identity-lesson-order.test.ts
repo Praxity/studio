@@ -278,14 +278,14 @@ describe("renumbered lesson files", () => {
 			"swapped",
 			"fr",
 			swapped,
-			"03.prax:1 contient le texte d'une page ou d'un bloc enregistré dans 02.prax",
+			"03.prax:1 contient le texte d’une page ou d’un bloc enregistré dans 02.prax",
 		],
 		["inserted", "en", inserted, "03.prax:1 has the text of a page or block saved in 02.prax"],
 		[
 			"inserted",
 			"fr",
 			inserted,
-			"03.prax:1 contient le texte d'une page ou d'un bloc enregistré dans 02.prax",
+			"03.prax:1 contient le texte d’une page ou d’un bloc enregistré dans 02.prax",
 		],
 	] as const)("%s in one go are refused by every command (%s)", async (_, lang, files, text) => {
 		const current = await newCourse(saved);
