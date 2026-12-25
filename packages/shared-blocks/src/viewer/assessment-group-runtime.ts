@@ -336,6 +336,20 @@ function isSubmitted(member: GroupMember): boolean {
 	return card.getAttribute("data-completed") === "true" || card.hasAttribute("data-result");
 }
 
+function isCompleted(member: GroupMember): boolean {
+	return getCommittedResult(member.el).getAttribute("data-completed") === "true";
+}
+
+function markUnfinished(group: AssessmentGroupMeta, needed: GroupMember[], root: HTMLElement) {
+	const unfinished = needed.filter((member) => !isCompleted(member));
+	root
+		.querySelector(`[data-block-id="${CSS.escape(group.id)}"]`)
+		?.setAttribute(
+			"data-unfinished",
+			unfinished.every(isSubmitted) ? unfinished.map(({ id }) => id).join(" ") : "",
+		);
+}
+
 function isMissing(member: GroupMember): boolean {
 	return (
 		!isSubmitted(member) &&
@@ -480,14 +494,14 @@ function showResults(
 	}
 	const needed = members.filter((member) => requiredIds.has(member.id));
 	const submitted = needed.every(isSubmitted);
-	const completed =
-		submitted &&
-		needed.every(
-			(member) => getCommittedResult(member.el).getAttribute("data-completed") === "true",
-		);
+	const completed = submitted && needed.every(isCompleted);
+	const shownCompleted = needed
+		.filter((member) => window.__praxityLogicEngine?.isHidden?.(member.id) !== true)
+		.every(isCompleted);
 	root
 		.querySelector(`[data-block-id="${CSS.escape(group.id)}"]`)
 		?.setAttribute("data-completed", String(completed));
+	markUnfinished(group, needed, root);
 	if (!submitted) return false;
 	const container = root.querySelector<HTMLElement>(
 		`[data-assessment-group-submit="${CSS.escape(group.id)}"]`,
@@ -561,6 +575,7 @@ function showResults(
 						passed,
 						correct: hasCheckedMembers ? passed : undefined,
 						completed,
+						shownCompleted,
 						...(submission
 							? {
 									contentSignature: submission.contentSignature,
@@ -1162,6 +1177,11 @@ function initAssessmentGroupLifetime(
 						member.el.toggleAttribute("data-group-last", selected);
 						member.el.toggleAttribute("data-group-has-footer", selected);
 					});
+					markUnfinished(
+						group,
+						members.filter((member) => member.id === id),
+						root,
+					);
 				};
 
 				members.forEach((member, index) => {
@@ -1394,6 +1414,11 @@ function initAssessmentGroupLifetime(
 			submitButton.addEventListener("click", onSubmit);
 			cleanup.push(() => submitButton.removeEventListener("click", onSubmit));
 			const reopened = requirements(group.skippedMemberIds);
+			markUnfinished(
+				group,
+				counted(group.skippedMemberIds).filter(({ id }) => reopened.requiredIds.has(id)),
+				root,
+			);
 			if (
 				restored?.completed &&
 				!showResults(

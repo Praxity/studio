@@ -821,6 +821,43 @@ describe("a group with a question that a rule can hide", () => {
 		expect(results()).toHaveTextContent("1 of 2 correct · Score: 50%");
 	});
 
+	it("reports the questions that show as finished when a hidden one was answered wrong", async () => {
+		const { reported } = open(
+			"mode=all",
+			choice("First", "name=first required dontKnow=false"),
+			choice("Second", 'required dontKnow=false visible="block:first.isCorrect is false"'),
+		);
+		fireEvent.click(radio("First right"));
+		fireEvent.click(radio("Second wrong"));
+		await submitGroup("Check all");
+		expect(results()).toHaveTextContent("1 of 2 correct · Not passed");
+		expect(reported).toEqual([
+			expect.objectContaining({ passed: false, completed: false, shownCompleted: true }),
+		]);
+	});
+
+	it("still counts a wrong answer when its tab closes before the group reports", async () => {
+		const { reported } = open("mode=all", choice("First", "required dontKnow=false"));
+		fireEvent.click(radio("First wrong"));
+		fireEvent.click(await screen.findByRole("button", { name: "Check all" }));
+		(document.querySelector("[data-block-type=assessment]") as HTMLElement).hidden = true;
+		await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
+		expect(reported).toEqual([expect.objectContaining({ shownCompleted: false })]);
+	});
+
+	it("reports a wrong answer that shows and has tries left as unfinished", async () => {
+		const { reported } = open(
+			"mode=all",
+			choice("First", "required dontKnow=false"),
+			choice("Second", `required dontKnow=false ${never}`),
+		);
+		fireEvent.click(radio("First wrong"));
+		await submitGroup("Check all");
+		expect(reported).toEqual([
+			expect.objectContaining({ passed: false, completed: false, shownCompleted: false }),
+		]);
+	});
+
 	it("leaves out the hidden question when the learner presses twice", async () => {
 		open(
 			"mode=all",
@@ -844,12 +881,12 @@ describe("Next on a page with a rule that requires a group", () => {
 		cleanup();
 	};
 	afterEach(close);
-	const show = (blocks: PraxityBlock[], hidden: string[]) => {
+	const always = {
+		operator: "and",
+		rules: [{ source: "variable:never", comparison: "isNot", value: true }],
+	};
+	const show = (blocks: PraxityBlock[], hidden: string[], hideWhen: object = always) => {
 		render(<Page blocks={blocks} />);
-		const always = {
-			operator: "and",
-			rules: [{ source: "variable:never", comparison: "isNot", value: true }],
-		};
 		rules = initDomLogicRuntime({
 			courseId: "course",
 			pageId: "page",
@@ -861,7 +898,7 @@ describe("Next on a page with a rule that requires a group", () => {
 						conditions: always,
 						actions: [{ type: "require", target: "check" }],
 					},
-					{ blockId: "hide", conditions: always, actions: [{ type: "hide", targets: hidden }] },
+					{ blockId: "hide", conditions: hideWhen, actions: [{ type: "hide", targets: hidden }] },
 				],
 			},
 		});
@@ -935,6 +972,50 @@ describe("Next on a page with a rule that requires a group", () => {
 		fireEvent.click(radio("First right"));
 		await submitGroup("Submit all");
 		expect(held()).toBe(false);
+	});
+
+	it.each([
+		["all", "Submit all"],
+		["oneOf", "Submit selected"],
+	])(
+		"opens when a rule hides a wrong answer that has tries left, mode=%s",
+		async (mode, submit) => {
+			installState();
+			const blank = (name: string, settings: string) =>
+				`::: fill-blank ${name} {name=${name} ${settings}}\n${name} is {blue}.\n:::\n`;
+			const blocks = group(`name=check mode=${mode}`, blank("sky", twoTries), blank("sea", oneTry));
+			const hideWhen = compileVisibleExpression('@sky.result is "incorrect"');
+			const hidden = () => window.__praxityLogicEngine?.isHidden?.(memberIds(blocks)[0]);
+			show(blocks, ["sky"], hideWhen);
+			const [sky, sea] = screen.getAllByRole("textbox");
+			fireEvent.change(sky, { target: { value: "red" } });
+			fireEvent.change(sea, { target: { value: "blue" } });
+			expect(held()).toBe(true);
+			await submitGroup(submit);
+			await waitFor(() => expect(hidden()).toBe(true));
+			expect(held()).toBe(false);
+			close();
+			show(blocks, ["sky"], hideWhen);
+			await waitFor(() => expect(hidden()).toBe(true));
+			await waitFor(() => expect(held()).toBe(false));
+		},
+	);
+
+	it("still waits for an unfinished question that shows beside a hidden one", async () => {
+		installState();
+		const blocks = group(
+			"name=check mode=all",
+			choice("First", `name=first ${twoTries}`),
+			choice("Second", twoTries),
+		);
+		show(blocks, ["first"], compileVisibleExpression('@first.result is "incorrect"'));
+		fireEvent.click(radio("First wrong"));
+		fireEvent.click(radio("Second wrong"));
+		await submitGroup("Submit all");
+		await waitFor(() =>
+			expect(window.__praxityLogicEngine?.isHidden?.(memberIds(blocks)[0])).toBe(true),
+		);
+		expect(held()).toBe(true);
 	});
 
 	it("doesn't wait for a group whose questions are all hidden by rules", async () => {

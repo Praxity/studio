@@ -130,7 +130,7 @@ it.each(["en", "fr"])("CLI reports a held source and explains resolve in %s", as
 	expect(result.message).toBe(
 		locale === "en"
 			? "Archive kept. Delete it with praxity recovery resolve when you no longer need it."
-			: "Archive conservée. Supprimez-la avec praxity recovery resolve quand vous n'en avez plus besoin.",
+			: "Archive conservée. Supprimez-la avec praxity recovery resolve quand vous n’en avez plus besoin.",
 	);
 	const journal = JSON.parse(await readFile(join(root, source, "journal.tmp"), "utf8"));
 	expect(await readFile(join(root, source, "held"), "utf8")).toBe(journal.checksum);
@@ -160,7 +160,7 @@ it.each(["en", "fr"])("a refused CLI restore reports its published hold in %s", 
 	expect(result.stderr).toContain(
 		locale === "en"
 			? "Archive kept. Delete it with praxity recovery resolve when you no longer need it."
-			: "Archive conservée. Supprimez-la avec praxity recovery resolve quand vous n'en avez plus besoin.",
+			: "Archive conservée. Supprimez-la avec praxity recovery resolve quand vous n’en avez plus besoin.",
 	);
 	expect((await command(root, "list")).archives).toContainEqual(
 		expect.objectContaining({ stage: source, status: "held" }),

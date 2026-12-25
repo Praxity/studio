@@ -678,7 +678,7 @@ Nested body.
 			"fr",
 			"Leçon 1",
 			"Leçon 3",
-			"La leçon n'a pas de titre",
+			"La leçon n’a pas de titre",
 			"Ajoutez title: aux métadonnées de la leçon.",
 		],
 	])(

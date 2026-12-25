@@ -579,6 +579,16 @@ describe("rules that hide a question the pass mark needs", () => {
 			rating + question("quiz") + rule("hide @quiz") + rule("hide @quiz"),
 			[1, 2],
 		],
+		[
+			"the question, when a rule can show the heading above it",
+			`${rating}## Part {name=part}\n\n${question("quiz")}${rule("hide @quiz")}${rule("show @part")}`,
+			[1],
+		],
+		[
+			"its section, but not when a rule can show the question or its heading again",
+			`${rating}## Part {name=part}\n\n${question("quiz")}${rule("hide @part")}${rule("show @quiz")}\n## More {name=more}\n\n${question("other")}${rule("hide @more")}${rule("show @more")}`,
+			[],
+		],
 		["every scored question of a group", rating + group + rule("hide @first, @second"), [1]],
 		[
 			"every scored question of a group, in two rules",
@@ -889,6 +899,18 @@ describe("other reasons export refuses a lesson", () => {
 				expect.objectContaining({ code: "item-visibility", file: "unlisted.prax", line: 9 }),
 			);
 		}
+	});
+
+	it("refuses a hidden float in PDF exports too", async () => {
+		const root = await course({
+			"lesson.prax": page("::: float {side=left hide}\n![Boat](/assets/boat.png)\n\nText\n:::"),
+		});
+		await persistFixtureIdentity(root);
+		const pdf = await run("export", root, "--format", "pdf", "--output", join(root, "course.pdf"));
+		expect(pdf.output.error).toMatchObject({
+			code: "item-visibility",
+			diagnostics: [{ file: "lesson.prax", line: 6 }],
+		});
 	});
 
 	it("inspect names each missing file and the file that asks for it", async () => {

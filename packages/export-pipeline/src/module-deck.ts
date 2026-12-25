@@ -4,6 +4,7 @@ export { deckPageGates } from "@praxity/shared-blocks/assessment-choice";
 
 import { supportsDeckPassGate } from "@praxity/shared-blocks/constants";
 import { flattenLogicBlocks } from "@praxity/shared-blocks/logic/flatten-blocks";
+import { unseenBlockIds } from "@praxity/shared-blocks/logic/visibility";
 import {
 	extractNarrationSegments,
 	hasNarrationContent,
@@ -190,6 +191,24 @@ export function validateModuleDeck(
 		throw new Error("Invalid module deck stops");
 }
 
+function pageGates(
+	page: PraxityPage,
+	options: ModuleDeckOptions,
+): Array<ReturnType<typeof deckPageGates>[number] & { hidden?: true }> {
+	const blocks = flattenLogicBlocks(page.blocks);
+	const unseen = unseenBlockIds(page.blocks);
+	const shown = blocks.flatMap((block): PraxityBlock[] => {
+		if (block.type !== "assessmentGroup") return unseen.has(block.id) ? [] : [block];
+		const members = Array.isArray(block.data.memberBlockIds) ? block.data.memberBlockIds : [];
+		const memberBlockIds = members.filter((id) => !unseen.has(String(id)));
+		return memberBlockIds.length ? [{ ...block, data: { ...block.data, memberBlockIds } }] : [];
+	});
+	const shownGates = new Map(deckPageGates(shown, options).map((gate) => [gate.id, gate]));
+	return deckPageGates(blocks, options).map(
+		(gate) => shownGates.get(gate.id) ?? { ...gate, hidden: true },
+	);
+}
+
 export function deckPageData(
 	page: PraxityPage,
 	options: ModuleDeckOptions,
@@ -198,7 +217,7 @@ export function deckPageData(
 	locale: string,
 	sequentialLessons = false,
 ) {
-	const gates = deckPageGates(flattenLogicBlocks(page.blocks), options);
+	const gates = pageGates(page, options);
 	const blocks = new Map(flattenLogicBlocks(page.blocks).map((block) => [block.id, block]));
 	const segments = (
 		Array.isArray(page.data?._narrationSegments)

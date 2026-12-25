@@ -105,8 +105,8 @@ it.each([
 	[
 		"fr",
 		fr,
-		"Prise en charge de l'exercice de surlignage",
-		"L'exercice de surlignage est une pratique facultative, non enregistrée, avec le texte visible. Modifiez sa source et imprimez depuis le navigateur. Le PDF natif et la narration de bloc ne sont pas disponibles.",
+		"Prise en charge de l’exercice de surlignage",
+		"L’exercice de surlignage est une pratique facultative, non enregistrée, avec le texte visible. Modifiez sa source et imprimez depuis le navigateur. Le PDF natif et la narration de bloc ne sont pas disponibles.",
 	],
 ] as const)("uses exact %s support copy", (locale, messages, title, description) => {
 	const t = createTranslator({ locale, messages, namespace: "a11yAudit" });

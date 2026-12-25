@@ -27,7 +27,6 @@
 	box-sizing: border-box;
 }
 .praxity-write-distractors button[aria-disabled="true"] {
-	opacity: 0.65;
 	cursor: default;
 }
 .praxity-write-distractors [role="group"] {
