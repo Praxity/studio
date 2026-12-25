@@ -6,7 +6,7 @@ Settings go in braces on the opener. Parts hold learner text. Omitted settings k
 
 Wrap prose to give it width, visibility or animation settings. See the [example](../examples/patterns/text.prax).
 
-Wrap prose when it needs settings. The opener has no subject. Plain paragraphs need no wrapper.
+Wrap prose when it needs settings. The opener has no subject. Plain paragraphs need no wrapper. See [what it can hold](blocks.md#blocks-inside-other-blocks).
 
 [Shared block settings](blocks.md#shared-block-settings) apply.
 
@@ -22,7 +22,7 @@ Text
 
 Call out advice, a warning or a point to remember. See the [example](../examples/full-featured.prax).
 
-The optional subject is a title. The body is prose. An untitled note shows its tone's label.
+The optional subject is a title. The body is prose. An untitled note shows its tone's label. See [what it can hold](blocks.md#blocks-inside-other-blocks).
 
 Follow [use one callout per screen](../skill/learners.md#use-one-callout-per-screen) when adding notes.
 
@@ -46,7 +46,7 @@ Text
 
 Show a quotation with its speaker or source. See the [example](../examples/full-featured.prax).
 
-The opener has no subject. Put the quotation in the body and its attribution in parts. Use a plain `>` quote when attribution is unnecessary.
+The opener has no subject. Put the quotation in the body and its attribution in parts. Use a plain `>` quote when attribution is unnecessary. See [what it can hold](blocks.md#blocks-inside-other-blocks).
 
 [Shared block settings](blocks.md#shared-block-settings) apply.
 
@@ -268,7 +268,7 @@ technology. The `script` style keeps its plain transcript layout.
 
 Compare rows of data or present them as a chart. See the [example](../examples/patterns/data-display.prax).
 
-The opener has no subject. Write a pipe table in the body. A plain pipe table needs no wrapper. Use the wrapper for chart settings or named text. A delimiter row sets cell alignments; escaped pipes and pipes inside matched code stay inside their cells.
+The opener has no subject. Write one pipe table in the body. A plain pipe table needs no wrapper. Use the wrapper for chart settings or named text. A delimiter row sets cell alignments; escaped pipes and pipes inside matched code stay inside their cells.
 
 [Shared block settings](blocks.md#shared-block-settings) apply.
 

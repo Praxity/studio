@@ -128,8 +128,8 @@ describe("self-check content in narration and page output", () => {
 			expect(custom.warnings).toEqual([{ code: "ENARRATIONSELFCHECKSPOILER", line }]);
 		},
 	);
-	it.each(["sequence", "note"])("warns through a %s override", (container) => {
-		const nested = `# Practice\n\n::: ${container}\n${container === "note" ? "" : ":: Panel\n"}${selfCheck("FIRST")}${selfCheck("SECOND")}:::\n`;
+	it("warns through a sequence override", () => {
+		const nested = `# Practice\n\n::: sequence\n:: Panel\n${selfCheck("FIRST")}${selfCheck("SECOND")}:::\n`;
 		const read = readLesson(nested);
 		const block = read.blocks.find(
 			(block) => block.type !== "pageBreak" && block.type !== "heading",
@@ -158,8 +158,8 @@ describe("self-check content in narration and page output", () => {
 			},
 		});
 		expect(result.warnings).toEqual([
-			{ code: "ENARRATIONSELFCHECKSPOILER", line: container === "note" ? 4 : 5 },
-			{ code: "ENARRATIONSELFCHECKSPOILER", line: container === "note" ? 10 : 11 },
+			{ code: "ENARRATIONSELFCHECKSPOILER", line: 5 },
+			{ code: "ENARRATIONSELFCHECKSPOILER", line: 11 },
 		]);
 	});
 	it.each(["columns", "comparison"])("warns for the self-check segment inside %s", (container) => {

@@ -44,7 +44,7 @@
 		"unsupported-syntax": "Utilisez uniquement du texte en ligne.",
 		"list-marker": "Cette ligne deviendrait un élément de liste. Retirez le marqueur de liste pour la garder comme texte.",
 		"settings": "Les accolades deviendraient des paramètres du titre. Retirez les accolades pour garder ce contenu comme texte.",
-		"source-invalid": "Corrigez les erreurs du texte source de la leçon sélectionnée avant de modifier.",
+		"source-invalid": "Cette leçon contient une erreur, alors Studio ne peut pas la modifier ici. Corrigez d’abord l’erreur dans le fichier de la leçon.",
 		"bad-yaml": "Corrigez les métadonnées YAML de la leçon sélectionnée avant de modifier.",
 		"identity-retirement-pending": "Le cours contient des suppressions de contenu non enregistrées. Lancez praxity identity init pour les examiner.",
 		"failed": "L'opération a échoué. Aucune modification réussie n'a été confirmée.",

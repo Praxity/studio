@@ -829,3 +829,59 @@ it("O7 block inspection localizes its own usage errors", async () => {
 			"Utilisation : praxity inspect <course> <--blocks|--text-fields> [--eligibility avec --blocks] [--json] [--lang en|fr].",
 	});
 });
+
+const nestingMessage = {
+	en: 'A "checklist" block can’t go inside a "note" block. Put it before or after the "note" block.',
+	fr: "Un bloc «\u00a0checklist\u00a0» ne peut pas aller dans un bloc «\u00a0note\u00a0». Placez-le avant ou après le bloc «\u00a0note\u00a0».",
+};
+const checklist = "::: checklist\n- [ ] Task\n:::";
+it.each([
+	["wrapIn", ["--line", "lesson.prax:6-8", "--arg", "type=note"]],
+	["replaceBlock", ["--line", "lesson.prax:2-4", "--arg", `text=::: note\n${checklist}\n:::`]],
+	["editSource", ["--line", "lesson.prax:2-4", "--arg", `text=::: note\n${checklist}`]],
+])("%s refuses to put a block where it would not be published", async (operation, change) => {
+	const root = await fixture(`# Safety\n::: note\nText\n:::\n\n${checklist}\n`);
+	const before = await hashes(root);
+	const edit = (...options: string[]) =>
+		runPraxityCli(["edit", root, operation, ...change, ...options], runtime);
+	const [english, french, dryRun] = [
+		await edit(),
+		await edit("--lang", "fr"),
+		await edit("--dry-run", "--json"),
+	];
+	expect(english).toMatchObject({ exitCode: 6, stderr: `${nestingMessage.en}\n` });
+	expect(french).toMatchObject({ exitCode: 6, stderr: `${nestingMessage.fr}\n` });
+	expect(JSON.parse(dryRun.stdout)).toEqual({
+		schema: 1,
+		ok: false,
+		code: "not-allowed",
+		message: nestingMessage.en,
+	});
+	expect(await hashes(root)).toEqual(before);
+});
+
+it("says to fix a lesson that already holds such a block in its file", async () => {
+	const root = await fixture("# Safety\n::: note\nText\n:::\n");
+	await writeFile(join(root, "lesson.prax"), `# Safety\n::: note\nText\n\n${checklist}\n:::\n`);
+	const before = await hashes(root);
+	for (const [language, message] of [
+		[
+			"en",
+			"This lesson has an error, so Studio can’t change it here. Fix the error in the lesson file first.",
+		],
+		[
+			"fr",
+			"Cette leçon contient une erreur, alors Studio ne peut pas la modifier ici. Corrigez d’abord l’erreur dans le fichier de la leçon.",
+		],
+	] as const) {
+		const result = await runPraxityCli(
+			["edit", root, "deleteBlocks", "--line", "lesson.prax:5-7", "--lang", language],
+			runtime,
+		);
+		expect(result).toMatchObject({
+			exitCode: 14,
+			stderr: `${message}\nlesson.prax:5: ${nestingMessage[language]}\n`,
+		});
+	}
+	expect(await hashes(root)).toEqual(before);
+});

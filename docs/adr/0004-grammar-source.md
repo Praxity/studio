@@ -227,6 +227,9 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 ### `packages/grammar/src/v4/schema.ts`
 
 - `inlineAddressErrors`: A space in a link address is reported in every text, including text that shows links literally, because identity can't record any text that holds an unfinished link. An address that starts with `/` is reported only where the link works.
+- `BlockDefinition.allowedBlocks`: The only list of the blocks a definition can hold; undefined means any. The nesting check, `WRAP_IN`, `blocks.json` and the export test read it. A definition may list only what every format publishes. Text, note and quote publish one HTML string, so they can't hold an activity or a component. Accepting those would need a new renderer.
+- `refusedChildren`: A float has no limit of its own, so inside a note its blocks take the note's limit.
+- `refusedChildren`: A part name followed by a space and a colon already has its own error, so the loose text isn't reported again.
 - `toggle.default`: Parameter defaults often live in renderers. Do not invent false for omitted settings.
 - `entranceIcons`: These legacy vocabularies have types but no runtime export. Exhaustive keys keep them tied to their owners.
 - `toneIcons`: NoteTone has no runtime constant. This exhaustive record is checked against its owning type.

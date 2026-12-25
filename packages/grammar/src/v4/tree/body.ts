@@ -5,6 +5,12 @@ import { bodyNode, bodyValue, extendNode, span } from "./source.ts";
 import { readTable } from "./table.ts";
 import type { BodyDefinition, BodyKind, TreeNode } from "./types.ts";
 
+const namedLine = /^([A-Za-z][A-Za-z0-9]*)([ \t\u00a0\u202f]*):/;
+export const spacedPart = (text: string, definition?: Pick<BodyDefinition, "parts">) => {
+	const named = namedLine.exec(text);
+	return !!named?.[2] && !!definition?.parts?.includes(named[1]);
+};
+
 interface ListFrame {
 	list: TreeNode;
 	indent: number;
@@ -109,7 +115,7 @@ function interpretRun(
 			continue;
 		}
 		const protectedLine = ["code", "code-fence", "math", "math-fence", "quote"].includes(line.kind);
-		const named = protectedLine ? null : /^([A-Za-z][A-Za-z0-9]*)([ \t\u00a0\u202f]*):/.exec(text);
+		const named = protectedLine ? null : namedLine.exec(text);
 		if (
 			named &&
 			(Object.hasOwn(definition?.settings ?? {}, named[1]) ||
@@ -130,7 +136,7 @@ function interpretRun(
 				"part-colon-spacing",
 				span(stream, line.tokenStart, line.tokenEnd),
 				{ name: named[1] },
-				"warning",
+				definition.allowedChildren?.includes("body") === false ? "error" : "warning",
 			);
 		const feedback = kind === "options" && line.kind === "part" && text.startsWith("feedback:");
 		if (kind === "options" && line.kind === "part" && /^(?:correct|incorrect):/.test(text)) {
