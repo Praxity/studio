@@ -18,6 +18,7 @@ import {
 import { checkContrastPairs } from "@praxity/shared-blocks/themes/contrast";
 import type { PraxityBlock, PraxityPage } from "@praxity/shared-blocks/types";
 import { isDirectVideoUrl } from "@praxity/shared-blocks/video-url-utils";
+import { decodeHtmlEntities } from "@praxity/shared-blocks/viewer/page-slug";
 import { checkChoiceRawHtmlFootnotes } from "./choice-raw-html-footnote-advice";
 import { checkHighlightAccessibility } from "./highlight-advice";
 import { checkRetrievalSheetAccessibility } from "./retrieval-sheet-advice";
@@ -324,6 +325,61 @@ function checkScoredOpenFillBlank(
 	});
 }
 
+function checkAltText(
+	altText: string,
+	decorative: boolean,
+	blockId: string,
+	pageId: string,
+	issues: A11yIssue[],
+): void {
+	if (altText && /^(image|photo|picture|img|graphic|icon)$/i.test(altText.trim())) {
+		addIssue(issues, {
+			severity: "moderate",
+			rule: "image-alt-quality",
+			message: `Alt text "${altText}" is not descriptive. Describe what the image conveys.`,
+			blockId,
+			pageId,
+		});
+	}
+
+	if (altText && FILENAME_ALT_RE.test(altText.trim())) {
+		addIssue(issues, {
+			severity: "moderate",
+			rule: "image-alt-quality",
+			message: `Alt text "${altText}" looks like a filename. Describe what the image conveys.`,
+			blockId,
+			pageId,
+		});
+	}
+
+	if (altText && altText.trim().length > 125) {
+		addIssue(issues, {
+			severity: "minor",
+			rule: "image-alt-length",
+			message: `Alt text is ${altText.trim().length} characters (recommended max: 125). Consider using a caption or long description instead.`,
+			blockId,
+			pageId,
+			help: "https://www.w3.org/WAI/tutorials/images/complex/",
+		});
+	}
+
+	if (altText && !decorative && altText.trim().length > 200) {
+		addIssue(
+			issues,
+			{
+				severity: "moderate",
+				rule: "images-of-text",
+				message: `Image has very long alt text (${altText.trim().length} characters), which may indicate an image of text. Consider using a text block instead — real text is resizable, searchable, and translatable.`,
+				blockId,
+				pageId,
+				sourceLocation: "data.altText",
+				help: "https://www.w3.org/WAI/WCAG22/Understanding/images-of-text.html",
+			},
+			"cantTell",
+		);
+	}
+}
+
 function checkBlockAccessibility(
 	block: PraxityBlock,
 	pageId: string,
@@ -387,6 +443,12 @@ function checkBlockAccessibility(
 		}
 	}
 
+	if (["text", "note", "quote"].includes(block.type))
+		for (const [, alt] of String(data.content ?? data.text ?? "").matchAll(
+			/<img\b[^>]*\balt="([^"]*)"/g,
+		))
+			checkAltText(decodeHtmlEntities(alt), false, block.id, pageId, issues);
+
 	const missingAlt = imagesMissingAltText(block);
 	switch (block.type as string) {
 		case "logic": {
@@ -421,52 +483,7 @@ function checkBlockAccessibility(
 				});
 			}
 
-			if (altText && /^(image|photo|picture|img|graphic|icon)$/i.test(altText.trim())) {
-				addIssue(issues, {
-					severity: "moderate",
-					rule: "image-alt-quality",
-					message: `Alt text "${altText}" is not descriptive. Describe what the image conveys.`,
-					blockId: block.id,
-					pageId,
-				});
-			}
-
-			if (altText && FILENAME_ALT_RE.test(altText.trim())) {
-				addIssue(issues, {
-					severity: "moderate",
-					rule: "image-alt-quality",
-					message: `Alt text "${altText}" looks like a filename. Describe what the image conveys.`,
-					blockId: block.id,
-					pageId,
-				});
-			}
-
-			if (altText && altText.trim().length > 125) {
-				addIssue(issues, {
-					severity: "minor",
-					rule: "image-alt-length",
-					message: `Alt text is ${altText.trim().length} characters (recommended max: 125). Consider using a caption or long description instead.`,
-					blockId: block.id,
-					pageId,
-					help: "https://www.w3.org/WAI/tutorials/images/complex/",
-				});
-			}
-
-			if (altText && !decorative && altText.trim().length > 200) {
-				addIssue(
-					issues,
-					{
-						severity: "moderate",
-						rule: "images-of-text",
-						message: `Image has very long alt text (${altText.trim().length} characters), which may indicate an image of text. Consider using a text block instead — real text is resizable, searchable, and translatable.`,
-						blockId: block.id,
-						pageId,
-						sourceLocation: "data.altText",
-						help: "https://www.w3.org/WAI/WCAG22/Understanding/images-of-text.html",
-					},
-					"cantTell",
-				);
-			}
+			checkAltText(altText, decorative, block.id, pageId, issues);
 			break;
 		}
 

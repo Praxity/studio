@@ -298,7 +298,7 @@ refuse unknown targets. Accept keeps recording bytes; attach never copies or
 replaces the existing asset. CLI target edits preserve unrelated sidecar entries,
 comments and line endings; YAML constructs that cannot be preserved are refused.
 
-Grammar 4 is the only supported source format. Grammar 3 is refused with `pnpm --dir <converter-checkout> --filter @praxity/convert convert <course-copy> --from 3 --out <new-output-directory>`. Prepare the archived converter as described in [converter-archive.md](converter-archive.md). Conversion runs on a scratch copy and requires C4's report approval hash for installation.
+Grammar 4 is the only supported source format. Grammar 3 is refused, and the message names no converter because its tag isn't public. Maintainers convert with [the archived converter](converter-archive.md). Conversion runs on a scratch copy and requires C4's report approval hash for installation.
 
 ## Standalone browser build
 

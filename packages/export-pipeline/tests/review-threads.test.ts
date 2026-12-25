@@ -997,6 +997,21 @@ it("backs off failed polls, announces once per streak, resets on success/focus a
 	observer.disconnect();
 });
 
+it.each([
+	["en", "No comments in this review yet."],
+	["fr", "Aucun commentaire dans cette révision."],
+])(
+	"says the review is empty when the window gains focus during the first load (%s)",
+	async (locale, expected) => {
+		const { doc } = await open(fakeServer(), locale, undefined, (dom) => {
+			dom.window.document.addEventListener("DOMContentLoaded", () =>
+				dom.window.dispatchEvent(new dom.window.Event("focus")),
+			);
+		});
+		expect(doc.querySelector(".prx-review-status")?.textContent).toBe(expected);
+	},
+);
+
 it("skips a poll while a list request is already in flight", async () => {
 	const server = fakeServer();
 	await server.seed("Initial");

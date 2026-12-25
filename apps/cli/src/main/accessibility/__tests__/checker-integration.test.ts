@@ -651,3 +651,22 @@ describe("inaccessible course integration test", () => {
 		expect(issue?.severity).toBe(expectedSeverity);
 	});
 });
+
+it.each(["note", "text", "quote"])(
+	"gives the same alt text advice for an image in a %s",
+	(type) => {
+		const lesson = (body: string) =>
+			checkCourseAccessibility(readLesson(`# Page\n\n${body}\n`).pages).issues.flatMap(
+				({ rule, message }) => (rule.startsWith("image") ? [{ rule, message }] : []),
+			);
+		const image = `![IMG_2045.jpg](/assets/a.png)\n\n![${"Long & plain ".repeat(20)}](/assets/a.png)`;
+		const advice = lesson(image);
+		expect(advice.map(({ rule }) => rule)).toEqual([
+			"image-alt-quality",
+			"image-alt-length",
+			"images-of-text",
+		]);
+		expect(lesson(`::: ${type}\n${image}\n:::`)).toEqual(advice);
+		expect(lesson(`::: ${type}\n![IMG_2045.jpg](/assets/a.png){decorative}\n:::`)).toEqual([]);
+	},
+);

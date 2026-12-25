@@ -7,6 +7,7 @@ import { persistFixtureIdentity } from "../../test-utils/identity-fixture";
 import { signalGif } from "../../test-utils/signal-gif";
 import { RULE_METADATA } from "../accessibility/rule-metadata";
 import { runPraxityCli } from "../cli";
+import { exportProject } from "../export/export-project";
 import { resolveLessonSources } from "../lesson-source";
 
 type Code = AnalysisDiagnosticCode | PracticeSourceDiagnostic["code"];
@@ -184,9 +185,7 @@ const lessons: Record<Code, Refused | Accepted | Unreachable> = {
 		),
 		publicationOnly: true,
 	},
-	"part-colon-spacing": {
-		unreachable: "always comes with the missing-part error for the part it misspells",
-	},
+	"part-colon-spacing": at(7, "::: stats\ncaption : Results\n| 3 | Sites |\n:::"),
 	"highlight-native-pdf-unsupported": {
 		unreachable: "depends on the PDF format, which inspect isn't told",
 	},
@@ -251,7 +250,7 @@ describe("lessons that export refuses", () => {
 					output.error.diagnostics.find((entry: { code: string }) => entry.code === code).message,
 			);
 			expect(first).toBe(second);
-			expect(first).toMatch(code === "grammar-3" ? /: pnpm .+/ : /^[A-ZÀÉ\d"«].* .*[.)]$/s);
+			expect(first).toMatch(/^[A-ZÀÉ\d"«].* .*[.)]$/s);
 			expect(first).not.toMatch(/grammar\.v4|undefined|null|NaN|\[object|\{(?!decorative\})\w+\}/);
 			for (const { stderr } of refusals)
 				expect(stderr).toMatch(new RegExp(`lesson\\.prax:${sample.line}:\\d+: ${code}: `));
@@ -285,6 +284,28 @@ describe("lessons that export refuses", () => {
 				expect(stderr).toContain(expected[locale]);
 			}
 	});
+
+	it.each(["note", "quote", "text"])(
+		"names a question in a %s, not the rule that waits for it",
+		async (parent) => {
+			const root = await course({
+				"lesson.prax": page(
+					`::: ${parent}\n::: choice Ready? {name=quiz}\n(x) Yes\n( ) No\n:::\n:::\n\n::: rule\nif: @quiz.isCompleted isNot true\nthen: disableCompletion because "Answer first."\n:::`,
+				),
+			});
+			for (const { exitCode, output } of [await exported(root), await run("inspect", root)]) {
+				expect(exitCode).toBe(1);
+				expect(output.error.diagnostics).toEqual([
+					expect.objectContaining({
+						code: "disallowed-child",
+						file: "lesson.prax",
+						line: 7,
+						message: `A "choice" block can’t go inside a "${parent}" block. Put it before or after the "${parent}" block.`,
+					}),
+				]);
+			}
+		},
+	);
 
 	it.each(cases<Accepted>("accepted"))("inspect and export accept %s", async (_code, sample) => {
 		const root = await course({ "lesson.prax": sample.accepted });
@@ -630,6 +651,61 @@ describe("rules that hide a question the pass mark needs", () => {
 			expect(await hiding(root)).toEqual([[], [], []]);
 		},
 	);
+});
+
+describe("gates that no answer can open", () => {
+	const gate = (condition: string) =>
+		page(`::: rule\nif: ${condition}\nthen: disableCompletion\n:::`);
+	const first = page("::: choice Question? {name=ready}\n(x) Yes\n( ) No\n:::");
+
+	it.each([
+		["unknown-logic-name", "@nosuch.isCompleted isNot true"],
+		["logic-block-other-page", "@ready.isCompleted isNot true"],
+	])("refuses a course with %s, and exports one of its lessons", async (code, condition) => {
+		const root = await course({ "first.prax": first, "second.prax": gate(condition) });
+		for (const { exitCode, output } of [await exported(root), ...(await inspected(root))]) {
+			expect(exitCode).toBe(1);
+			expect(output.error).toMatchObject({
+				code,
+				diagnostics: [{ code, file: "second.prax", line: 7 }],
+			});
+		}
+		const single = exportProject({
+			manifestPolicy: "write",
+			projectDir: root,
+			format: "html",
+			exportAssetsDir: runtime.exportAssetsDir,
+			scope: "lesson",
+			lessonFilename: "second.prax",
+			fallbackCompletionThreshold: 0.8,
+			enforceAccessibility: true,
+		});
+		expect((await single).authorWarnings).toMatchObject([{ code: "unknown-logic-name" }]);
+	});
+
+	it("doesn't check gates in a lesson that course.yaml doesn't list", async () => {
+		const root = await course({
+			"first.prax": first,
+			"unlisted.prax": gate("@ready.isCompleted isNot true"),
+		});
+		expect((await run("identity", "init", root)).exitCode).toBe(0);
+		for (const { exitCode, stderr } of [await exported(root), ...(await inspected(root))])
+			expect(exitCode, stderr).toBe(0);
+	});
+
+	it("only warns about a missing name while a listed lesson is missing", async () => {
+		const root = await course({
+			"first.prax": first,
+			"second.prax": gate("@nosuch.isCompleted isNot true"),
+		});
+		await rm(join(root, "first.prax"));
+		for (const { exitCode, output, stderr } of await inspected(root)) {
+			expect(exitCode, stderr).toBe(0);
+			expect(output.warnings).toContainEqual(
+				expect.objectContaining({ code: "unknown-logic-name", file: "second.prax" }),
+			);
+		}
+	});
 });
 
 describe("other reasons export refuses a lesson", () => {

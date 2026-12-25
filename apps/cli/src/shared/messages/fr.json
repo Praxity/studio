@@ -5,7 +5,7 @@
 	"logicAdvice": {
 		"otherPage": {
 			"message": "Ligne {line} : la condition {condition} ne peut pas lire le bloc « {name} », car il se trouve sur une autre page (« {page} », {pagePath}, ligne {pageLine}). La condition le traite toujours comme sans réponse",
-			"hint": "Sur cette autre page, ajoutez une règle qui lit « {name} » et définit une variable. Testez ensuite la variable dans cette condition."
+			"hint": "Sous « variables: », en haut de la leçon, ajoutez une variable, par exemple « ready: false ». Sur cette autre page, ajoutez une règle qui lit « {name} » et définit la variable. Testez ensuite la variable dans cette condition."
 		},
 		"jump": {
 			"message": "Ligne {line} : jump @{name} ne trouve aucun bloc ni titre de ce nom sur une autre page publiée. Suivant ouvre donc la page qui suit",
@@ -584,7 +584,7 @@
 		"orphaned": "La cible a été supprimée",
 		"escapes-range": "Le texte dépasse le bloc",
 		"not-allowed": "Cette opération n’est pas autorisée ici",
-		"source-invalid": "Corrigez les erreurs du texte source de la leçon sélectionnée avant de modifier.",
+		"source-invalid": "Cette leçon contient une erreur, alors Studio ne peut pas la modifier ici. Corrigez d’abord l’erreur dans le fichier de la leçon.",
 		"bad-yaml": "Corrigez les métadonnées YAML de la leçon sélectionnée avant de modifier.",
 		"identity-retirement-pending": "Examinez le contenu retiré du cours avant de modifier.",
 		"invalid-args": "Les valeurs de l’opération sont invalides",

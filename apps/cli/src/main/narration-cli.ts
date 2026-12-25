@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { NARRATION_ROLES, type NarrationTarget } from "@praxity/shared-blocks/narration";
 import { isIdentityNodeId } from "@praxity/shared-blocks/types";
 import { CourseSettingError } from "../shared/course-manifest";
+import { OldFormatError } from "../shared/old-format-error";
 import type { CliExecution } from "./cli";
 import en from "./cli-messages/en.json" with { type: "json" };
 import fr from "./cli-messages/fr.json" with { type: "json" };
@@ -59,7 +60,8 @@ export async function runNarrationCli(args: string[]): Promise<CliExecution> {
 			error instanceof IdentitySourceError
 				? [error.message, sourceErrorRepair(locale, error)].filter(Boolean).join(": ")
 				: error instanceof Error
-					? (CourseSettingError.in(locale, error) ?? error).message
+					? (CourseSettingError.in(locale, error) ?? OldFormatError.in(locale, error) ?? error)
+							.message
 					: String(error),
 		);
 		return {

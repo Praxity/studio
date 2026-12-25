@@ -35,6 +35,7 @@ Operation plans and their inverses bind exact source revisions and identity evid
 - `boundaryAt`: Pages own separator trivia. Within an explicit parent, a gap can fall before the preceding page's span ends, so classify it by child starts.
 - `boundaryAt.before`: Without an explicit parent, an interior offset anchors before its child so the boundary stays adjacent even when the edit starts inside a node.
 - `applyOperation`: Pure all-or-none planning. Hosts own writes and rebasing.
+- `refuseNesting`: An edit that adds a nesting error is refused with that error's own message, because the lesson couldn't be edited or exported afterwards. An edit that leaves or removes existing ones passes. Escaping text keeps `escapes-range`.
 - `apply`: Lookup names are vocabulary, unlike free author text. Validate even when a supplied text replacement means this adapter would otherwise ignore type.
 - `apply`: Glossary scope is the complete course, with a base guard for every lesson.
 - `apply.push.targets.state`: A page break authorizes the following siblings' new owner, without editing their bytes.

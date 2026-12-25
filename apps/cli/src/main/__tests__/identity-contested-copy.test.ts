@@ -192,18 +192,18 @@ describe("grouping a saved block with a new one on its page keeps every ID", () 
 
 describe("changing the copy first, then the original with praxity edit, keeps the IDs", () => {
 	const question = questionOf(lifting);
-	const inNote = lifting.replace(question, `::: note\n${question}:::\n`);
+	const inAccordion = lifting.replace(question, `::: accordion\n:: One\n${question}:::\n`);
 	const warehouse = (source: string) =>
 		source.replace("Lifting safely", "Lifting in the warehouse");
 	const second = `\n# Practice\n\n${question}`;
 	it.each<[string, Lessons, Lessons, string[], string, number]>([
 		[
-			"copied lesson, then the note round the original question is removed",
-			{ "01.prax": inNote },
-			{ "02.prax": warehouse(inNote) },
+			"copied lesson, then the accordion round the original question is removed",
+			{ "01.prax": inAccordion },
+			{ "02.prax": warehouse(inAccordion) },
 			["wrapIn", "--at", "01.prax#2.1", "--arg", "unwrap=true"],
 			lifting,
-			1,
+			2,
 		],
 		[
 			"copied lesson, then the original page heading is removed",

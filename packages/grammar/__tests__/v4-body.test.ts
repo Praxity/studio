@@ -70,14 +70,7 @@ describe("G3 every FORMAT-NEXT 6.3 row", () => {
 		["setting-on-body-line", "# P\n::: note\ncolor: warning\n:::", { name: "color" }],
 		["mixed-option-markers", "# P\n::: choice Q\n(x) Yes\n[ ] No\n:::", { marker: "single" }],
 		["content-before-page", "Before\n# P", { replacement: "# Page title" }],
-		[
-			"grammar-3",
-			"--- Old page\n# Old page\n## Q\nas: choice\n(x) Yes",
-			{
-				command:
-					"pnpm --dir ../praxity-converter --filter @praxity/convert convert <course-copy> --from 3 --out <new-output-directory>",
-			},
-		],
+		["grammar-3", "--- Old page\n# Old page\n## Q\nas: choice\n(x) Yes", {}],
 	])("%s has a message key, arguments and source location", (code, source, args) => {
 		const tree = parse(source);
 		const diagnostic = tree.diagnostics.find((d) => d.code === code);
@@ -369,9 +362,7 @@ describe("G3 semantic boundaries", () => {
 			options,
 		);
 		expect(tree.refused).toBe(true);
-		expect(tree.diagnostics[0].message.args.command).toBe(
-			"pnpm --dir ../praxity-converter --filter @praxity/convert convert <course-copy> --from 3 --out <new-output-directory>",
-		);
+		expect(tree.diagnostics[0].code).toBe("grammar-3");
 	});
 	function ownership(source: string) {
 		const tree = parse(source);

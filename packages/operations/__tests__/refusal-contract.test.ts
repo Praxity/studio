@@ -16,7 +16,7 @@ import { editCliOutputSchema } from "../../../apps/cli/src/shared/edit-cli-schem
 import editorFr from "../../../apps/cli/src/shared/messages/fr.json";
 import { persistFixtureIdentity } from "../../../apps/cli/src/test-utils/identity-fixture.ts";
 import { operationRefusalCodes } from "../../grammar/src/operations/contract.ts";
-import { operationRegistry } from "../src/index.ts";
+import { operationRegistry, setTextFields } from "../src/index.ts";
 
 const hostile = ["__proto__", "constructor", "toString"];
 const nameArguments = new Set(["name", "field", "type", "direction", "position", "rename"]);
@@ -162,7 +162,25 @@ for (const [operation, argumentsAllowed] of Object.entries(operationRegistry)) {
 				code: expect.stringMatching(/^(invalid-args|not-allowed)$/),
 			});
 			if (output.ok) throw new Error("Hostile name was acknowledged");
-			expect(output.message).toBe(fr.edit[output.code as keyof typeof fr.edit]);
+			const specific = ["insertBlock", "insertPage", "pasteBlocks", "mergeBlocks"].includes(
+				operation,
+			)
+				? fr.edit.needsLessonFile
+				: operation === "setText"
+					? fr.edit.setTextArguments
+					: argumentsAllowed.length
+						? fr.edit.operationArguments
+						: fr.edit["invalid-args"];
+			expect(output.message).toBe(
+				output.code === "invalid-args" &&
+					entry.label !== "key=__proto__" &&
+					entry.label !== "key=constructor"
+					? specific
+							.replace("{operation}", operation)
+							.replace("{fields}", setTextFields.join(", "))
+							.replace("{arguments}", argumentsAllowed.join(", "))
+					: fr.edit[output.code as keyof typeof fr.edit],
+			);
 			expect(cli.exitCode).toBe(editExitCodes[output.code as keyof typeof editExitCodes]);
 			expect(await bytes(root)).toEqual(before);
 		});
@@ -188,7 +206,7 @@ it.each(hostile)("refuses the operation name %s through service and CLI", async 
 	expect(JSON.parse(cli.stdout)).toMatchObject({
 		ok: false,
 		code: "invalid-args",
-		message: en.edit["invalid-args"],
+		message: en.edit.unknownOperation.replace("{operation}", operation),
 	});
 	expect(cli.exitCode).toBe(editExitCodes["invalid-args"]);
 	expect(await bytes(root)).toEqual(before);

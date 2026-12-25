@@ -168,6 +168,7 @@ export interface OperationRefusal {
 	transactionId: string;
 	code: OperationRefusalCode;
 	message: MessageRef;
+	reason?: { diagnostic: string; args: Readonly<Record<string, unknown>> };
 	member?: string;
 	file?: string;
 }

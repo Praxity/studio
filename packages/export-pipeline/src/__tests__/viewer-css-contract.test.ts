@@ -755,6 +755,10 @@ describe("viewer stylesheet ownership", () => {
 		expect(viewerCss).not.toMatch(/\.praxity-page-content\)\s+a\s*\{/);
 	});
 
+	it("keeps an image inside a note, text, quote or question within its column", () => {
+		expect(blocksCss).toMatch(/\nimg:not\(\[class\], \[style\]\)\s*\{\s*max-width: 100%;/);
+	});
+
 	it("scales learner badges and assessment results and styles required groups", () => {
 		expect(blocksCss).toMatch(/\.praxity-accent-badge\s*\{[^}]*font-size:\s*var\(--type-small/s);
 		expect(blocksCss).toMatch(

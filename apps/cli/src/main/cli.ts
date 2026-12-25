@@ -9,6 +9,7 @@ import { type ExportFormat, studioPortSchema } from "../shared/ipc-schemas";
 import en from "../shared/messages/en.json" with { type: "json" };
 import fr from "../shared/messages/fr.json" with { type: "json" };
 import type { SelfCheckNarrationWarning } from "../shared/narration-sidecar";
+import { OldFormatError } from "../shared/old-format-error";
 import { previewMessages } from "../shared/preview-messages";
 import {
 	ProjectPermissionError,
@@ -83,6 +84,7 @@ interface CliRuntime {
 	typstExecutablePath?: string;
 	pdfAssetsDir?: string;
 	appVersion: string;
+	sourceRevision?: string;
 	exportAssetsDir: string;
 	expectedAppVersion?: string;
 	expectedViewerSourceHash?: string;
@@ -264,7 +266,7 @@ async function errorExecution(
 			command,
 			locale,
 		);
-	const refusedSetting = CourseSettingError.in(locale, error);
+	const refusedSetting = CourseSettingError.in(locale, error) ?? OldFormatError.in(locale, error);
 	if (refusedSetting) {
 		return errorExecution(
 			new CliError("project_invalid", refusedSetting.message, 1),
@@ -411,6 +413,8 @@ async function errorExecution(
 				"choice-invalid-attempts",
 				"require-not-completable",
 				"unknown-block-field",
+				"unknown-logic-name",
+				"logic-block-other-page",
 				"undefined-glossary-term",
 				"conflicting-glossary-definitions",
 			].includes(error.code) ||
@@ -462,7 +466,8 @@ export async function runPraxityCli(args: string[], runtime: CliRuntime): Promis
 		return { exitCode: 0, stdout: `${help(args)}\n`, stderr: "" };
 	}
 	if (args[0] === "--version" || args[0] === "-v") {
-		return { exitCode: 0, stdout: `${runtime.appVersion}\n`, stderr: "" };
+		const revision = runtime.sourceRevision ? ` (${runtime.sourceRevision})` : "";
+		return { exitCode: 0, stdout: `${runtime.appVersion}${revision}\n`, stderr: "" };
 	}
 	const writes =
 		["init", "studio"].includes(args[0]) ||
