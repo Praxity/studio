@@ -107,7 +107,7 @@ export class Scorm2004Runtime implements SCORMRuntime {
 
 	constructor(
 		win?: WindowLike,
-		private readonly reopensViewOnly = false,
+		private readonly graded = true,
 	) {
 		this.win =
 			win ??
@@ -160,11 +160,15 @@ export class Scorm2004Runtime implements SCORMRuntime {
 	}
 
 	private decideViewOnly(): void {
-		if (!this.reopensViewOnly || !this.session || this.session.viewOnlyMemory !== undefined) return;
+		if (!this.session || this.session.viewOnlyMemory !== undefined) return;
+		const mode = this.getLmsValue("cmi.mode");
+		const completed = this.getLmsValue("cmi.completion_status") === "completed";
+		const unfinished =
+			this.graded && completed && this.getLmsValue("cmi.success_status") !== "passed";
 		const viewOnly =
-			["review", "browse"].includes(this.getLmsValue("cmi.mode")) ||
-			this.getLmsValue("cmi.credit") === "no-credit" ||
-			this.getLmsValue("cmi.completion_status") === "completed";
+			mode === "browse" ||
+			(!unfinished &&
+				(completed || mode === "review" || this.getLmsValue("cmi.credit") === "no-credit"));
 		if (!viewOnly) {
 			this.session.viewOnlyMemory = null;
 			return;
@@ -252,6 +256,7 @@ export class Scorm2004Runtime implements SCORMRuntime {
 
 	private prepareExit(): boolean {
 		const finished =
+			!this.graded &&
 			this.getLmsValue("cmi.completion_status") === "completed" &&
 			(!this.session?.successTracked || this.getLmsValue("cmi.success_status") === "passed");
 		return this.setLmsValue("cmi.exit", finished ? "normal" : "suspend");

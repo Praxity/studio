@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Records existing behaviour without changing executable code. The view-only decision below, added on 2026-12-17, is new behaviour. So are the decisions on room for course records, refused written answers, failed page visits, compressed progress in every course and the export estimate, added on 2026-12-22 and 2026-12-23, and the decisions on reported answers and on saves refused as a page closes, added on 2026-12-24.
+Accepted. Records existing behaviour without changing executable code. The view-only decision below, added on 2026-12-17 and extended to courses with a pass mark on 2026-12-25, is new behaviour. So is the SCORM 2004 exit decision of 2026-12-25. So are the decisions on room for course records, refused written answers, failed page visits, compressed progress in every course and the export estimate, added on 2026-12-22 and 2026-12-23, and the decisions on reported answers and on saves refused as a page closes, added on 2026-12-24.
 
 ## Context
 
@@ -82,11 +82,11 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
   Evidence: the code comment this replaced (commit bed54f6); not independently verified.
 
-- A finished SCORM 2004 course without a pass mark reopens view-only. An LMS can reopen a finished attempt with no saved data and still accept writes, so an ordinary launch would replace the finished record. Decide once per LMS launch, before the first write and before device cleanup: `cmi.mode` is `review` or `browse`, `cmi.credit` is `no-credit`, or `cmi.completion_status` is already `completed`. Keep the decision, true or false, on the shared launch record, so a launch that completes partway keeps saving. Every `cmi.*` write passes through `setLmsValue`, which holds it in page memory during a view-only launch. Commit is skipped. Terminate still runs once on authored Finish. Private self-check state reads the device record when the LMS supplies the attempt ID, and writes to the same page memory, so that text is on the launch record until the launch ends. Page progress is not recorded. Accepted limits: an answer still due on the last page of a completed course isn't recorded later, and Moodle's own Terminate can reset the stored total time. Courses with a pass mark, including `completionMethod: "quiz"`, keep their existing behaviour, because a view-only reopening could lose graded answers there. Governed code: `packages/export-pipeline/src/scorm/api/scorm2004.ts`, `decideViewOnly`; `packages/export-pipeline/template/src/hosts/scorm2004.ts`, `createScorm2004Runtime`.
+- A finished SCORM 2004 course reopens view-only. An LMS can reopen a finished attempt with no saved data and still accept writes, so an ordinary launch would replace the finished record. Decide once per LMS launch, before the first write and before device cleanup: `cmi.mode` is `review` or `browse`, `cmi.credit` is `no-credit`, or `cmi.completion_status` is already `completed`. Keep the decision, true or false, on the shared launch record, so a launch that completes partway keeps saving. Every `cmi.*` write passes through `setLmsValue`, which holds it in page memory during a view-only launch. Commit is skipped. Terminate still runs once on authored Finish. Private self-check state reads the device record when the LMS supplies the attempt ID, and writes to the same page memory, so that text is on the launch record until the launch ends. Page progress is not recorded. Accepted limits: an answer still due on the last page of a completed course isn't recorded later, and Moodle's own Terminate can reset the stored total time. A course with a pass mark, or with `completionMethod: "quiz"`, keeps recording when the attempt is completed but not passed, except in `browse`. A scored answer can still be due there, and Moodle opens every completed attempt in `review` and accepts its writes. An earlier version opened those attempts view-only too and lost the answer. The runtime defaults to this graded rule, so a caller that omits it can't lose graded answers. Governed code: `packages/export-pipeline/src/scorm/api/scorm2004.ts`, `decideViewOnly`; `packages/export-pipeline/template/src/hosts/scorm2004.ts`, `createScorm2004Runtime`.
 
-  Evidence: SCORM 2004 4th Edition RTE sections 4.2.4, 4.2.6 and 4.2.16; owner decision, 2026-12-16.
+  Evidence: SCORM 2004 4th Edition RTE sections 4.2.4, 4.2.6 and 4.2.16; owner decision, 2026-12-16. For Moodle: `mod/scorm/lib.php`, `scorm_check_mode`, and `mod/scorm/datamodels/scorm_13lib.php`, read at 5.3rc2.
 
-- Declare `completionSetByContent="true"` for SCORM 2004 packages without a pass mark. Without it, a sequencing LMS marks an ended activity complete when the content reports no status, which a view-only launch never does. Leave `objectiveSetByContent` out, because it would change the success status these courses get. Governed code: `packages/export-pipeline/src/scorm/manifest.ts`, `buildScorm2004Manifest`.
+- Declare `completionSetByContent="true"` for SCORM 2004 packages without a pass mark. Without it, a sequencing LMS marks an ended activity complete when the content reports no status, which a view-only launch never does. Leave `objectiveSetByContent` out, because it would change the success status these courses get. Packages with a pass mark don't need it: they open view-only on a finished attempt, whose status the LMS already holds, or in a launch that earns no credit. Governed code: `packages/export-pipeline/src/scorm/manifest.ts`, `buildScorm2004Manifest`.
 
   Evidence: SCORM 2004 4th Edition Sequencing and Navigation section 3.13.2 and End Attempt Process UP.4.
 
@@ -96,9 +96,9 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
 - Keep immediate course decisions, but send status after the save's score and success values. Cornerstone locks transcript score when completion arrives. Governed code: `packages/export-pipeline/src/scorm/api/scorm2004.ts`, `flushCompletion`.
 
-- ADL RTE: suspended exit preserves the attempt and yields entry=resume. With a pass mark, keep the attempt open until it is passed so the learner can finish or retry. Governed code: `packages/export-pipeline/src/scorm/api/scorm2004.ts`, `prepareExit`.
+- A SCORM 2004 course with a pass mark, or with `completionMethod: "quiz"`, always exits with `suspend`, finished or not. A suspended exit preserves the attempt's data and yields entry=resume. Any other exit lets the LMS discard it: Moodle then returns nothing, so a passed course reopened blank and new answers replaced the pass. The course has already reported completion, success and score, so suspending doesn't change them. Without a pass mark, a completed attempt still exits with `normal`: the course never reports success, and a sequencing LMS fills it in as satisfied only for an attempt that ends without suspension. SCORM 1.2 keeps its empty exit after completion. Governed code: `packages/export-pipeline/src/scorm/api/scorm2004.ts`, `prepareExit`.
 
-  Evidence: the code comment this replaced (commit bed54f6); not independently verified.
+  Evidence: SCORM 2004 4th Edition RTE section 4.2.8; Sequencing and Navigation, End Attempt Process UP.4; Moodle `mod/scorm/datamodels/scorm_13lib.php`, read at 5.3rc2.
 
 - An accepted ID consumes the row, even if a later reporting field fails. Governed code: `packages/export-pipeline/src/scorm/api/scorm2004.ts`, `trackInteraction`.
 
@@ -234,7 +234,7 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
   Evidence: the code comment this replaced (commit bed54f6); not independently verified.
 
-- Success first, so a completion report carries the current result. Reporting it on every check also tells the runtime a pass mark is active (see SCORM 2004 exit). Governed code: `packages/export-pipeline/src/scorm/tracking.ts`, `outcome`.
+- Success first, so a completion report carries the current result. Governed code: `packages/export-pipeline/src/scorm/tracking.ts`, `outcome`.
 
   Evidence: the code comment this replaced (commit bed54f6); not independently verified.
 

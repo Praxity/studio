@@ -677,13 +677,15 @@ it.each(["failed", "passed"] as const)("preserves SCORM 1.2 %s on explicit finis
 it.each(["failed", "unknown", "passed"] as const)(
 	"uses shared SCORM 2004 %s state on a resources page",
 	(status) => {
-		const { calls, values, page } = launch("scorm2004");
+		const { calls, values, page } = launch("scorm2004", {
+			course: { passMark: 80, scoredAssessmentIds: ["check"] },
+		});
 		const content = page();
 		content.runtime.setCompletion("completed");
 		content.runtime.setSuccess?.(status);
 		const utility = page("resources");
 		utility.dom.window.dispatchEvent(new utility.dom.window.Event("beforeunload"));
-		expect(values["cmi.exit"]).toBe(status === "passed" ? "normal" : "suspend");
+		expect(values["cmi.exit"]).toBe("suspend");
 		utility.dom.window.dispatchEvent(new utility.dom.window.PageTransitionEvent("pagehide"));
 		expect(calls.filter(([name]) => name === "commit")).toHaveLength(2);
 	},
@@ -835,21 +837,66 @@ describe("SCORM 2004 view-only launch", () => {
 	});
 
 	it.each([
-		["a pass mark", { passMark: 80, scoredAssessmentIds: ["check"] }, "incomplete"],
-		["the legacy quiz rule", { completionMethod: "quiz" }, "completed"],
-	])("leaves a course with %s recording in review", (_name, course, completion) => {
+		["a pass mark", { passMark: 80, scoredAssessmentIds: ["check"] }],
+		["the legacy quiz rule", { completionMethod: "quiz" }],
+	])("sends nothing when a review of a course with %s has no saved data", (_name, course) => {
 		const lms = launch("scorm2004", { values: reviewLaunch, course });
 		const { dom, runtime } = lms.page();
-		answer(dom, "check");
+		answer(dom, "check", { correct: false, score: 0 });
 		runtime.commit();
-		expect(lms.values).toMatchObject({
-			"cmi.completion_status": completion,
+		expect(writes(lms.calls)).toEqual([]);
+	});
+
+	it.each([
+		["a scored answer still due", undefined],
+		["a failed answer with a try left", { attemptsUsed: 1, maxAttempts: 2 }],
+		["a failed answer with no try left", { attemptsUsed: 1, maxAttempts: 1 }],
+	])("keeps recording a course with a pass mark after %s", (_name, failure) => {
+		const course = { passMark: 80, scoredAssessmentIds: ["check"] };
+		const first = launch("scorm2004", { values: normalLaunch, course });
+		const start = first.page();
+		if (failure) {
+			start.state.set("check", "wrong");
+			answer(start.dom, "check", { correct: false, score: 0, ...failure });
+		}
+		unload(start.dom);
+		unload(first.page("content", "two").dom);
+		const retryable = failure?.maxAttempts === 2;
+		expect(first.values).toMatchObject({
+			"cmi.completion_status": retryable ? "incomplete" : "completed",
+			"cmi.success_status": failure ? "failed" : "unknown",
+			"cmi.exit": "suspend",
+		});
+
+		const again = launch("scorm2004", {
+			values: {
+				...first.values,
+				"cmi.entry": "resume",
+				"cmi.mode": retryable ? "normal" : "review",
+				"cmi.credit": retryable ? "credit" : "no-credit",
+			},
+			course,
+		});
+		const { dom, state } = again.page("content", "two");
+		expect(state.get("check")).toBe(failure && "wrong");
+		expect(dom.window.document.querySelector("[data-course-review-notice]")).toBeNull();
+		if (failure?.maxAttempts === 1) {
+			unload(dom);
+			expect(again.values).toMatchObject({
+				"cmi.completion_status": "completed",
+				"cmi.success_status": "failed",
+				"cmi.score.raw": "0",
+			});
+			return;
+		}
+		answer(dom, "check", { attemptsUsed: 2, maxAttempts: 2 });
+		unload(dom);
+		expect(again.values).toMatchObject({
+			"cmi.completion_status": "completed",
 			"cmi.success_status": "passed",
 			"cmi.score.raw": "100",
-			"cmi.location": "index.html?praxity-page=one",
+			"cmi.exit": "suspend",
 		});
-		expect(lms.calls.some(([name]) => name === "commit")).toBe(true);
-		expect(dom.window.document.querySelector("[data-course-review-notice]")).toBeNull();
 	});
 
 	it("leaves device records alone in review and clears them for a new attempt", () => {
@@ -892,6 +939,64 @@ describe("SCORM 2004 view-only launch", () => {
 		fresh.page();
 		expect(fresh.storage.getItem(progressKey)).toBeNull();
 		expect(JSON.stringify({ ...fresh.storage })).not.toContain("private answer");
+	});
+
+	describe("a passed course with a pass mark", () => {
+		const course = {
+			passMark: 80,
+			scoredAssessmentIds: ["check"],
+			blockStatePolicy: { check: "lms", reflection: "device" },
+		};
+		const finish = () => {
+			const lms = launch("scorm2004", { values: normalLaunch, course });
+			const first = lms.page();
+			first.state.set("check", "right");
+			first.state.set("reflection", "private answer");
+			answer(first.dom, "check");
+			unload(first.dom);
+			unload(lms.page("content", "two").dom);
+			expect(lms.values).toMatchObject({
+				"cmi.completion_status": "completed",
+				"cmi.success_status": "passed",
+			});
+			return lms;
+		};
+		const reopen = (finished: ReturnType<typeof launch>, mode: string) => {
+			const kept = finished.values["cmi.exit"] === "suspend" ? finished.values : {};
+			const lms = launch("scorm2004", {
+				values: {
+					...reviewLaunch,
+					...kept,
+					"cmi.mode": mode,
+					"cmi.credit": "no-credit",
+					"cmi.entry": "cmi.exit" in kept ? "resume" : "ab-initio",
+				},
+				course,
+			});
+			for (const [key, value] of Object.entries({ ...finished.storage }))
+				lms.storage.setItem(key, value);
+			return lms;
+		};
+
+		it.each(["review", "browse"])("shows the learner's answers in a %s launch", (mode) => {
+			const { state } = reopen(finish(), mode).page();
+			expect(state.get("check")).toBe("right");
+			expect(state.get("reflection")).toBe("private answer");
+		});
+
+		it.each(["review", "browse"])("sends nothing to the LMS in a %s launch", (mode) => {
+			const lms = reopen(finish(), mode);
+			const { dom } = lms.page();
+			answer(dom, "check", { correct: false, score: 0 });
+			unload(dom);
+			expect(writes(lms.calls)).toEqual([]);
+		});
+
+		it.each(["review", "browse"])("keeps private answers on the device in a %s launch", (mode) => {
+			const lms = reopen(finish(), mode);
+			lms.page();
+			expect(JSON.stringify({ ...lms.storage })).toContain("private answer");
+		});
 	});
 
 	it("never reports a shortened response as sent to the LMS", () => {
