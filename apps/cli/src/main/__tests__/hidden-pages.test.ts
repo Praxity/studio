@@ -10,8 +10,10 @@ import { buildCourseExportInput } from "../export/build-export-input-from-projec
 
 const selfCheck = (name: string) =>
 	`::: self-check Explain ${name}. {name=${name}}\nmodel: Model for ${name}.\n:: Reason\nmissed: Give it.\n:::\n`;
-const distractors =
-	"::: write-distractors What is safe? {count=2}\nanswer: The unused answer.\n:: Colour\noption: The colour.\n:: Place\noption: The place.\n:::\n";
+const distractors = (name: string) =>
+	`::: write-distractors What is safe? {count=2 name=${name}}\nanswer: The unused answer.\n:: Colour\noption: The colour.\n:: Place\noption: The place.\n:::\n`;
+const gate = (name: string) =>
+	`::: rule\nif: @${name}.isCompleted isNot true\nthen: disableCompletion because "Finish first."\n:::\n`;
 const lesson = (name: string) => `---
 title: ${name} lesson
 kicker: ${name} module
@@ -26,7 +28,8 @@ design:
 Old text.
 
 ${selfCheck(`old${name}`)}
-${distractors}
+${distractors(`written${name}`)}
+${gate(`written${name}`)}
 # ${name} start
 
 ${selfCheck(`shown${name}`)}
@@ -71,7 +74,7 @@ it.each(["Alpha", "Beta"])(
 	},
 );
 
-it("exports the practice blocks of shown pages and leaves out those of hidden pages", () => {
+it("exports the practice blocks of shown pages and leaves out those of hidden pages and their rules", () => {
 	const html = page("alpha-start");
 	expect(html).toContain("Explain shownAlpha.");
 	expect(html).not.toContain("oldAlpha");

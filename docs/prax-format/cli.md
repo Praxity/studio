@@ -1395,13 +1395,13 @@ change on every run; line numbers do not.
 ### Errors and exit codes
 
 `inspect` uses the same lesson check as `export`, in schema 0 and schema 1. When a lesson has an
-error that stops export, `inspect` exits with status 1 and prints the errors instead of the
-course. It reads every `.prax` file next to `course.yaml`, as export does, so a lesson that Studio
-can't read stops both, even when `course.yaml` doesn't list it. It checks rules only on the pages
-that learners see: a mistake in a rule on a hidden page is ignored. A mistake in a rule in a lesson
-that `course.yaml` doesn't list is a warning in `inspect`, with the same `code`, plus `severity`,
-`file`, `line`, `message` and `hint`. `export` doesn't mention it. Studio looks for names that no
-block has, or that belong to another page, only once the lesson is listed.
+error that stops export, `inspect` exits with status 1 and prints the errors instead of the course.
+It reads every `.prax` file next to `course.yaml`, as export does, so a syntax error or a setting
+that Studio refuses stops both, even in a lesson that `course.yaml` doesn't list. It checks rules
+only on the pages that learners see: a mistake in a rule on a hidden page is ignored. A mistake in a
+rule in a lesson that `course.yaml` doesn't list is a warning in `inspect`, with the same `code`,
+plus `severity`, `file`, `line`, `message` and `hint`. `export` doesn't mention it. Studio looks for
+names that no block has, or that belong to another page, only once the lesson is listed.
 
 ```json
 {
