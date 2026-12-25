@@ -48420,7 +48420,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: End 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -48442,7 +48442,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: End 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -49704,7 +49704,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: Finish 1`] =
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -49726,7 +49726,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: Finish 1`] =
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -50005,7 +50005,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: answer 1`] =
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -50661,7 +50661,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: answer 1`] =
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -51355,7 +51355,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: answer 1`] =
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -52011,7 +52011,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: answer 1`] =
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -52434,7 +52434,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: answer 1`] =
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -52516,7 +52516,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: answer 1`] =
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -52677,7 +52677,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: answer 1`] =
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -52993,7 +52993,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: group object
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -53357,7 +53357,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: group object
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -53779,7 +53779,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: group object
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -54143,7 +54143,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: group object
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -54410,7 +54410,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: group object
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -54507,7 +54507,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: group object
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -55756,7 +55756,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: termination 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -55773,7 +55773,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-all: termination 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -57035,7 +57035,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: End 1`] = 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -57057,7 +57057,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: End 1`] = 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -58319,7 +58319,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: Finish 1`]
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -58341,7 +58341,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: Finish 1`]
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -58620,7 +58620,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: answer 1`]
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -59276,7 +59276,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: answer 1`]
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -59970,7 +59970,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: answer 1`]
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -60626,7 +60626,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: answer 1`]
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -61049,7 +61049,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: answer 1`]
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -61131,7 +61131,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: answer 1`]
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -61292,7 +61292,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: answer 1`]
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -61608,7 +61608,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: group obje
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -61972,7 +61972,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: group obje
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -62394,7 +62394,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: group obje
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -62758,7 +62758,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: group obje
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -63025,7 +63025,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: group obje
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -63122,7 +63122,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: group obje
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -64371,7 +64371,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: terminatio
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -64388,7 +64388,7 @@ exports[`scorm2004 LMS write log on unchanged content > groups-oneOf: terminatio
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -64960,7 +64960,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: End 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -64982,7 +64982,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: End 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -65398,7 +65398,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: End 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -65420,7 +65420,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: End 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -65992,7 +65992,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: Finish 1`] = 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -66014,7 +66014,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: Finish 1`] = 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -66430,7 +66430,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: Finish 1`] = 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -66452,7 +66452,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: Finish 1`] = 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -67050,7 +67050,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: answer 1`] = 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -67400,7 +67400,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: answer 1`] = 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -67482,7 +67482,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: answer 1`] = 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -67560,7 +67560,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: answer 1`] = 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -67992,7 +67992,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: answer 1`] = 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -68264,7 +68264,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: answer 1`] = 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -68346,7 +68346,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: answer 1`] = 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -68424,7 +68424,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: answer 1`] = 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -69200,7 +69200,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: group objecti
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -69297,7 +69297,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: group objecti
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -69782,7 +69782,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: group objecti
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -69879,7 +69879,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: group objecti
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -70443,7 +70443,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: termination 1
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -70460,7 +70460,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: termination 1
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -70871,7 +70871,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: termination 1
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -70888,7 +70888,7 @@ exports[`scorm2004 LMS write log on unchanged content > pass-mark: termination 1
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -76871,7 +76871,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: End 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -77382,7 +77382,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: End 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -77415,7 +77415,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: End 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -77437,7 +77437,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: End 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -77787,7 +77787,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: End 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -77870,7 +77870,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: End 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -77903,7 +77903,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: End 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -77925,7 +77925,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: End 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -77998,7 +77998,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: Finish 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -78509,7 +78509,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: Finish 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -78542,7 +78542,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: Finish 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -78564,7 +78564,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: Finish 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -78914,7 +78914,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: Finish 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -78997,7 +78997,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: Finish 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -79030,7 +79030,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: Finish 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -79052,7 +79052,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: Finish 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -80097,7 +80097,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: answer 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -80130,7 +80130,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: answer 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -80958,7 +80958,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: answer 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -81041,7 +81041,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: answer 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -81074,7 +81074,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: answer 1`] = `
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -81477,7 +81477,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: group objective 1`
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -82067,7 +82067,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: group objective 1`
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -82100,7 +82100,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: group objective 1`
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -82202,7 +82202,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: group objective 1`
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -82626,7 +82626,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: group objective 1`
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -82709,7 +82709,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: group objective 1`
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -82742,7 +82742,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: group objective 1`
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -82844,7 +82844,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: group objective 1`
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -83420,7 +83420,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: termination 1`] = 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -83453,7 +83453,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: termination 1`] = 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -83470,7 +83470,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: termination 1`] = 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -83815,7 +83815,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: termination 1`] = 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -83898,7 +83898,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: termination 1`] = 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -83931,7 +83931,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: termination 1`] = 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",
@@ -83948,7 +83948,7 @@ exports[`scorm2004 LMS write log on unchanged content > quiz: termination 1`] = 
     [
       "set",
       "cmi.exit",
-      "normal"
+      "suspend"
     ],
     [
       "set",

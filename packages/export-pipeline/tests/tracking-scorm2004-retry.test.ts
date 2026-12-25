@@ -10,7 +10,7 @@ const passingRequired: TrackingConfig = {
 	deferRetryableFailure: true,
 };
 
-function launch(config: TrackingConfig = passingRequired, restored?: unknown) {
+function launch(config: TrackingConfig = passingRequired, restored?: unknown, graded = true) {
 	const values: Record<string, string> = {
 		"cmi.completion_status": "incomplete",
 		...(restored ? { "cmi.suspend_data": JSON.stringify(restored) } : {}),
@@ -32,7 +32,7 @@ function launch(config: TrackingConfig = passingRequired, restored?: unknown) {
 	};
 	const win: WindowLike = { API_1484_11: api, parent: null as unknown as WindowLike };
 	win.parent = win;
-	const runtime = new Scorm2004Runtime(win);
+	const runtime = new Scorm2004Runtime(win, graded);
 	expect(runtime.initialize()).toBe(true);
 	return { values, writes, runtime, win, tracker: new CourseTracker(runtime, config) };
 }
@@ -132,7 +132,7 @@ describe("SCORM 2004 passing-required retry", () => {
 		passing.tracker.trackPageVisit("two");
 		expect(passing.runtime.commit()).toBe(true);
 		expect(passing.values["cmi.completion_status"]).toBe("completed");
-		expect(passing.values["cmi.exit"]).toBe("normal");
+		expect(passing.values["cmi.exit"]).toBe("suspend");
 	});
 
 	it("keeps required-assessment gates on exhausted and passing results", () => {
@@ -177,7 +177,7 @@ describe("SCORM 2004 passing-required retry", () => {
 		expect(unknown.values["cmi.completion_status"]).toBe("completed");
 		expect(unknown.values["cmi.success_status"]).toBe("unknown");
 		expect(unknown.values["cmi.exit"]).toBe("suspend");
-		const ungraded = launch({ totalPages: 1, completionMethod: "allPages" });
+		const ungraded = launch({ totalPages: 1, completionMethod: "allPages" }, undefined, false);
 		ungraded.tracker.trackPageVisit("page");
 		expect(ungraded.runtime.commit()).toBe(true);
 		expect(ungraded.values["cmi.exit"]).toBe("normal");
@@ -220,7 +220,7 @@ describe("SCORM 2004 passing-required retry", () => {
 		expect(runtime.commit()).toBe(true);
 		expect(values["cmi.completion_status"]).toBe("completed");
 		expect(values["cmi.success_status"]).toBe("passed");
-		expect(values["cmi.exit"]).toBe("normal");
+		expect(values["cmi.exit"]).toBe("suspend");
 	});
 
 	it("restores a retryable aggregate and waits for its member's final result", () => {

@@ -1559,7 +1559,7 @@ for (const version of ["1.2", "2004"] as const) {
 			expect(resumed.commit()).toBe(true);
 			expect(resumed.getScore()?.raw).toBe(100);
 			expect(resumed.getBookmark()).toBe("summary");
-			expect(resumedApi.data.get(exitKey)).toBe(version === "1.2" ? "" : "normal");
+			expect(resumedApi.data.get(exitKey)).toBe(version === "1.2" ? "" : "suspend");
 			expect(
 				resumedApi.data.get(version === "1.2" ? "cmi.core.lesson_status" : "cmi.success_status"),
 			).toBe("passed");
@@ -1589,12 +1589,12 @@ for (const version of ["1.2", "2004"] as const) {
 				runtime.setCompletion(status);
 				expect(runtime.commit()).toBe(true);
 				expect(api.data.get(exitKey)).toBe(
-					status === "failed" ? "suspend" : version === "1.2" ? "" : "normal",
+					version === "1.2" && status !== "failed" ? "" : "suspend",
 				);
 			},
 		);
 		if (version === "2004")
-			it("keeps a pass-mark attempt suspended until it is completed and passed", () => {
+			it("keeps a pass-mark attempt suspended through unknown, failed and passed results", () => {
 				const { api, runtime, exitKey } = setup();
 				if (!("setSuccess" in runtime)) throw new Error("SCORM 2004 reports success");
 				runtime.setSuccess("unknown");
@@ -1606,7 +1606,7 @@ for (const version of ["1.2", "2004"] as const) {
 				expect(api.data.get(exitKey)).toBe("suspend");
 				runtime.setSuccess("passed");
 				runtime.commit();
-				expect(api.data.get(exitKey)).toBe("normal");
+				expect(api.data.get(exitKey)).toBe("suspend");
 			});
 		it("does not report a successful commit when the exit write is rejected", () => {
 			const { api, runtime } = setup();
@@ -1753,7 +1753,7 @@ it.each(["failed", "unknown", "passed"] as const)(
 		expect(utility.terminate()).toBe(true);
 		expect(api.data.get("cmi.completion_status")).toBe("completed");
 		expect(api.data.get("cmi.success_status")).toBe(success);
-		expect(api.data.get("cmi.exit")).toBe(success === "passed" ? "normal" : "suspend");
+		expect(api.data.get("cmi.exit")).toBe("suspend");
 		expect(api.calls.filter(([name]) => name === "Initialize")).toHaveLength(1);
 		expect(api.calls.at(-2)?.[0]).toBe("Commit");
 		expect(api.calls.at(-1)?.[0]).toBe("Terminate");
@@ -2100,7 +2100,7 @@ it.each(["failed", "unknown", "passed"] as const)(
 		const utility = new Scorm2004Runtime({ parent: lms });
 		expect(utility.initialize()).toBe(true);
 		expect(utility.terminate()).toBe(true);
-		expect(api.data.get("cmi.exit")).toBe(success === "passed" ? "normal" : "suspend");
+		expect(api.data.get("cmi.exit")).toBe("suspend");
 		expect(api.calls.at(-2)?.[0]).toBe("Commit");
 		expect(api.calls.at(-1)?.[0]).toBe("Terminate");
 	},
