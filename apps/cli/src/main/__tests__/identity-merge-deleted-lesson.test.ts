@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { runPraxityCli } from "../cli";
 import { loadIdentityStore, resolveCourseIdentity } from "../identity-store";
 
@@ -456,4 +456,82 @@ it.each([
 	const left = (await f.ids())["02.prax"];
 	expect(left).toEqual(redone.filter((id) => left.includes(id)));
 	expect(left).toHaveLength(redone.length - 1);
+});
+
+describe("a second copy of a deleted page from a branch without recorded IDs", () => {
+	const instruction = "Answer each question, then press Check.\n";
+	const practice = (stem: string) => `\n# Practice\n\n${instruction}${choice(stem)}`;
+	const first = practice("Is the ladder safe?");
+	const second = practice("Is the hook closed?");
+
+	async function refusedMerge() {
+		const f = await course({ "02.prax": boxes + first });
+		const ours = await f.branch("ours", { "02.prax": boxes });
+		f.git("checkout", "-b", "theirs", "base");
+		await f.write({ "02.prax": boxes + first + second });
+		f.git("commit", "-am", "Without identity init");
+		f.merge();
+		await f.write({ "02.prax": boxes + second });
+		const refused = await f.identity("merge");
+		expect(refused.exitCode, refused.stderr).toBe(3);
+		expect(refused.stderr).toContain(JSON.stringify(instruction.trim()));
+		const pass = async (step: string) => {
+			const result = await f.identity(step);
+			expect(result.exitCode, result.stderr).toBe(0);
+		};
+		const restore = (source: string) => {
+			for (const command of new Set(refused.stderr.match(/^ {3}git .+$/gmu)))
+				f.git(...command.trim().replace("=HEAD", `=${source}`).split(" ").slice(1));
+			f.git("commit", "-m", "Merge");
+		};
+		const keepsEveryId = async () => {
+			const merged = await f.ids();
+			expect(merged).toEqual({
+				...ours,
+				"02.prax": expect.arrayContaining(ours["02.prax"]),
+			});
+			expect(await readFile(join(f.root, "02.prax"), "utf8")).toBe(boxes + second);
+		};
+		return { ...f, refused, pass, restore, keepsEveryId };
+	}
+
+	it("keeps every ID by the printed sentence about a new copy", async () => {
+		const f = await refusedMerge();
+		const sentence = f.refused.stderr.split("\n").find((line) => line.includes("a new copy")) ?? "";
+		const steps = [...sentence.matchAll(/praxity identity (\w+) <course>/gu)].map(
+			([, step]) => step,
+		);
+		expect(steps).toEqual(["merge", "init"]);
+		await f.write({ "02.prax": boxes + second.replace(`${instruction}\n`, "") });
+		await f.pass(steps[0]);
+		await f.write({ "02.prax": boxes + second });
+		await f.pass(steps[1]);
+		await f.keepsEveryId();
+	});
+
+	it("keeps every ID by the printed steps, taking Ours", async () => {
+		const f = await refusedMerge();
+		f.restore("HEAD");
+		await f.write({ "02.prax": boxes + second });
+		await f.pass("init");
+		await f.keepsEveryId();
+	});
+
+	it("keeps every ID by the printed steps, taking Theirs", async () => {
+		const f = await refusedMerge();
+		f.restore("MERGE_HEAD");
+		const repeated = await f.identity("init");
+		expect(repeated.exitCode).toBe(1);
+		expect(repeated.stderr).toContain("Change or remove the extra copy");
+		await f.write({ "02.prax": boxes + first });
+		await f.pass("init");
+		const deletion = await runPraxityCli(["edit", f.root, "deletePage", "--at", "02.prax#2"], {
+			appVersion: "test",
+			exportAssetsDir: "unused",
+		});
+		expect(deletion.exitCode, deletion.stderr).toBe(0);
+		await f.write({ "02.prax": boxes + second });
+		await f.pass("init");
+		await f.keepsEveryId();
+	});
 });
