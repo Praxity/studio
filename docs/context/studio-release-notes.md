@@ -2,6 +2,23 @@
 
 Studio 0.3.0 was the last desktop release. Its workflow no longer publishes.
 
+## Unreleased
+
+A published course gets these changes when you export it again.
+
+### Fixes for learners
+
+- A lesson whose first page is hidden with `{hide=true}` now works like any other. Before, it lost its `kicker`, its `time`, its variables and, in Guided slides, its slide settings, and the course outline didn't group its pages under the lesson.
+
+### Changes for authors
+
+- A self-check or a write-distractors activity on a hidden page no longer stops the export.
+- The warning about SCORM 1.2 storage no longer counts questions on hidden pages.
+
+A course that exported with 0.4.0 stops now if it has:
+
+- in Guided slides, a variable declared in a lesson whose first page is hidden. Guided slides can't use variables, and Studio missed these. Remove the variable, or remove `moduleDeck` from `course.yaml` to publish the course as pages
+
 ## 0.4.0
 
 Published courses keep the old player until you export them again and replace the copy in your LMS. You can't export a course made with Studio 0.3.0 with this version; [Before you upgrade](#before-you-upgrade) says what to do.

@@ -951,7 +951,7 @@ async function prepareCourse(
 		glossaryTerms: [],
 	};
 	admitWriteDistractorsRuntime(
-		normalizedCourse.content,
+		isDesktopExportInput(course) ? splitBlocksIntoPages(course.blocks, "") : course.content,
 		distractorsRuntime,
 		new Set(course.unresolvedNodes?.keys()),
 	);

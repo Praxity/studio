@@ -184,7 +184,7 @@ function authoredContentInputs(read: ReadLessonResult) {
 		for (const [key, child] of Object.entries(value))
 			if (!isInlineProjectionMetadataKey(key, { keepDisplay: true })) collect(child);
 	};
-	collect(read.blocks);
+	for (const page of splitBlocksIntoPages(read.blocks, "")) collect(page.blocks);
 	return {
 		selfCheckContents,
 		writeDistractorsContents,
@@ -368,6 +368,11 @@ function narrationRuntimeData(
 		_narrationEnabled: resolveNarrationEnabled(courseEnabled, frontmatter.narrationEnabled),
 		_narrationDefaults: defaults,
 	};
+}
+
+function firstShownBoundary(blocks: PraxityBlock[]) {
+	const pages = partitionLessonPages(blocks);
+	return (pages.find(({ boundary }) => boundary?.data.hide !== true) ?? pages[0])?.boundary;
 }
 
 function withNarrationRuntime(
@@ -588,7 +593,7 @@ async function buildLessonInputFromProject(
 		narration.frontmatter,
 		lessonId,
 	);
-	const firstBoundary = narration.blocks.find((block) => block.type === "pageBreak");
+	const firstBoundary = firstShownBoundary(narration.blocks);
 	if (firstBoundary)
 		firstBoundary.data = {
 			...lessonMetadata,
@@ -773,7 +778,7 @@ async function prepareCourseLesson({
 		page.data.pageStyle = scopedName;
 	}
 
-	const leadingBoundary = partitionLessonPages(narration.blocks)[0]?.boundary;
+	const leadingBoundary = firstShownBoundary(narration.blocks);
 	if (leadingBoundary) {
 		leadingBoundary.data = withLessonIdentity(
 			{
