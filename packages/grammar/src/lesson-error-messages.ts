@@ -409,22 +409,46 @@ const messages = {
 		fr: "Les activités de pratique ne gardent aucun résultat que le cours peut utiliser. Retirez la règle, la condition, « required » ou « deckGate » qui dépend de cette activité ou d’un bloc qui la contient.",
 	},
 	"require-not-completable": {
-		en: ({ float, groupInsideBlock, downloadOnly, line, name, type, targetPath, targetLine }) =>
-			float
-				? `The rule on line ${line} can’t require @${name}, because Next can’t wait for a float. Name each activity in the float, and require those instead.`
-				: groupInsideBlock
-					? `The rule on line ${line} requires @${name}, a question group inside another block, so learners can’t go on. Require each question in the group instead, or move the group out of the block.`
-					: downloadOnly
-						? `Learners can’t complete @${name} (${type}, ${targetPath}:${targetLine}), because a free-response with "download" has no Submit button. Remove "download", or don’t require this block.`
-						: `Learners can’t complete @${name} (${type}, ${targetPath}:${targetLine}), so a rule can’t require it. Require a question, a group of questions, a self-check, a checklist, a signature or cards with a back, or a block that contains one of these.`,
-		fr: ({ float, groupInsideBlock, downloadOnly, line, name, type, targetPath, targetLine }) =>
-			float
-				? `La règle de la ligne ${line} ne peut pas rendre obligatoire @${name}, car le bouton Suivant ne peut pas attendre un bloc « float ». Donnez un nom à chaque activité de ce bloc, et rendez-les plutôt obligatoires.`
-				: groupInsideBlock
-					? `La règle de la ligne ${line} rend obligatoire @${name}, un groupe de questions placé dans un autre bloc : les apprenants ne pourraient pas continuer. Rendez plutôt obligatoire chaque question du groupe, ou sortez le groupe de ce bloc.`
-					: downloadOnly
-						? `Les apprenants ne peuvent pas terminer @${name} (${type}, ${targetPath}:${targetLine}), car une question free-response avec « download » n’a pas de bouton Soumettre. Retirez « download », ou n’exigez pas ce bloc.`
-						: `Les apprenants ne peuvent pas terminer @${name} (${type}, ${targetPath}:${targetLine}). Une règle ne peut donc pas l’exiger. Exigez une question, un groupe de questions, une autoévaluation, une liste de vérification, une signature ou des cartes avec un verso, ou un bloc qui contient l’un de ces éléments.`,
+		en: ({
+			float,
+			groupInsideBlock,
+			downloadOnly,
+			line,
+			lines,
+			name,
+			type,
+			targetPath,
+			targetLine,
+		}) =>
+			list(lines)
+				? `The rule on line ${line} requires @${name}, but more than one block on its page has that name (lines ${list(lines)}). The course uses the first one, which learners can’t complete, so the rule can’t work. Give each block its own name, and require the one that learners complete.`
+				: float
+					? `The rule on line ${line} can’t require @${name}, because Next can’t wait for a float. Name each activity in the float, and require those instead.`
+					: groupInsideBlock
+						? `The rule on line ${line} requires @${name}, a question group inside another block, so learners can’t go on. Require each question in the group instead, or move the group out of the block.`
+						: downloadOnly
+							? `Learners can’t complete @${name} (${type}, ${targetPath}:${targetLine}), because a free-response with "download" has no Submit button. Remove "download", or don’t require this block.`
+							: `Learners can’t complete @${name} (${type}, ${targetPath}:${targetLine}), so a rule can’t require it. Require a question, a group of questions, a self-check, a checklist, a signature or cards with a back, or a block that contains one of these.`,
+		fr: ({
+			float,
+			groupInsideBlock,
+			downloadOnly,
+			line,
+			lines,
+			name,
+			type,
+			targetPath,
+			targetLine,
+		}) =>
+			list(lines)
+				? `La règle de la ligne ${line} rend obligatoire @${name}, mais plusieurs blocs de la page portent ce nom (lignes ${list(lines)}). Le cours utilise le premier, que les apprenants ne peuvent pas terminer. La règle ne peut donc pas fonctionner. Donnez à chaque bloc un nom différent, et rendez obligatoire celui que les apprenants terminent.`
+				: float
+					? `La règle de la ligne ${line} ne peut pas rendre obligatoire @${name}, car le bouton Suivant ne peut pas attendre un bloc « float ». Donnez un nom à chaque activité de ce bloc, et rendez-les plutôt obligatoires.`
+					: groupInsideBlock
+						? `La règle de la ligne ${line} rend obligatoire @${name}, un groupe de questions placé dans un autre bloc : les apprenants ne pourraient pas continuer. Rendez plutôt obligatoire chaque question du groupe, ou sortez le groupe de ce bloc.`
+						: downloadOnly
+							? `Les apprenants ne peuvent pas terminer @${name} (${type}, ${targetPath}:${targetLine}), car une question free-response avec « download » n’a pas de bouton Soumettre. Retirez « download », ou n’exigez pas ce bloc.`
+							: `Les apprenants ne peuvent pas terminer @${name} (${type}, ${targetPath}:${targetLine}). Une règle ne peut donc pas l’exiger. Exigez une question, un groupe de questions, une autoévaluation, une liste de vérification, une signature ou des cartes avec un verso, ou un bloc qui contient l’un de ces éléments.`,
 	},
 	"item-visibility": {
 		en: ({ setting, name, line, type, action, holder }) => {
@@ -488,7 +512,9 @@ const messages = {
 		fr: "Un choix privé nécessite une sélection explicite à réponse unique et un stockage sur l’appareil uniquement.",
 	},
 	"unknown-block-field": {
-		en: ({ line, name, field, type, fields }) => {
+		en: ({ line, lines, name, field, type, fields }) => {
+			if (list(lines))
+				return `The condition on line ${line} reads @${name}, but more than one block on its page has that name (lines ${list(lines)}). The course reads the first one, which has no “${field}”, so the rule can’t work. Give each block its own name, and read the one that has “${field}”.`;
 			const start = `The condition on line ${line} reads "${field}" from @${name}, but`;
 			if (type === "group")
 				return `${start} a question group has no fields that a condition can read. Use the questions in the group instead, for example "@name.isCompleted is true".`;
@@ -498,7 +524,9 @@ const messages = {
 				? `${start} ${owner.en(type)} has no field with that name. Use one of these: ${list(fields)}.`
 				: `${start} ${owner.en(type)} has no fields that a condition can read. Use a question or another activity instead.`;
 		},
-		fr: ({ line, name, field, type, fields }) => {
+		fr: ({ line, lines, name, field, type, fields }) => {
+			if (list(lines))
+				return `La condition de la ligne ${line} lit @${name}, mais plusieurs blocs de la page portent ce nom (lignes ${list(lines)}). Le cours lit le premier, qui n’a pas de champ « ${field} ». La règle ne peut donc pas fonctionner. Donnez à chaque bloc un nom différent, et lisez celui qui a « ${field} ».`;
 			const start = `La condition de la ligne ${line} lit « ${field} » dans @${name}, mais`;
 			if (type === "group")
 				return `${start} un groupe de questions n’a aucun champ qu’une condition peut lire. Utilisez plutôt les questions du groupe, par exemple « @nom.isCompleted is true ».`;
