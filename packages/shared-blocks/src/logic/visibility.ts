@@ -34,7 +34,8 @@ export function hiddenWithSections<T extends VisibilityBlock>(
 		const level = headingLevel(block);
 		if (level !== null && level <= (hiddenLevels.get(scope) ?? 0)) hiddenLevels.delete(scope);
 		const isHidden = hiddenAtStart(block);
-		if (isHidden && level !== null && !block.data?._titleOf) hiddenLevels.set(scope, level);
+		if (isHidden && level !== null && !block.data?._titleOf && !hiddenLevels.has(scope))
+			hiddenLevels.set(scope, level);
 		if (isHidden || hiddenLevels.has(scope)) hidden.add(block.id);
 	}
 	return hidden;

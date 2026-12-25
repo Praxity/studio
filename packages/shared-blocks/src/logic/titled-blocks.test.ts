@@ -71,6 +71,13 @@ it("still hides the whole section under a heading", () => {
 	]);
 });
 
+it("keeps a section hidden when a smaller heading inside it is hidden too", () => {
+	const block = "## Secret {hide}\n\n### Hint {hide}\n\nInside.\n";
+	const section = ["Secret", "Hint", "Inside.", "After.", "Smaller", "Text."];
+	expect(hidden(block)).toEqual(section);
+	expect(afterRule(block, "hide")).toEqual(section);
+});
+
 it("requires the titled block, not its title", () => {
 	afterRule(titled("accordion", "{name=tips}", "::: checklist\n- [ ] Gloves\n:::"), "require");
 	expect(checkRequiredBlocks()).toMatchObject({ valid: false, blockType: "accordion" });
