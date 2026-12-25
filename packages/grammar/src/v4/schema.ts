@@ -2218,10 +2218,13 @@ export function validateCourse(
 		diagnostics.push(...lesson.tree.diagnostics.map((d) => ({ ...d, path: lesson.path })));
 		const all = descendants(lesson.tree.root);
 		nodes.set(lesson, all);
+		const floatsInsideBlocks = new Set<TreeNode>();
 		for (const owner of all)
 			for (const node of owner.children) {
-				if (node.type === "group" && ["item", "back"].includes(owner.kind))
-					groupsInsideBlocks.add(node);
+				if (["item", "back"].includes(owner.kind) || floatsInsideBlocks.has(owner)) {
+					if (node.type === "group") groupsInsideBlocks.add(node);
+					if (node.type === "float") floatsInsideBlocks.add(node);
+				}
 				if (hasNoSubmit(node) && (owner.type !== "group" || groupsInsideBlocks.has(owner)))
 					downloadOnly.add(node);
 			}
