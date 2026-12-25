@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readBlockFixture } from "../../../grammar/__tests__/helpers/lesson-fixture.ts";
 import {
-	deriveNarrationStatus,
 	extractNarrationSegments,
 	narrationDisplayText,
 	narrationScriptText,
@@ -1071,7 +1070,6 @@ describe("block narration model", () => {
 		expect(byId.tabs.pauseAfter).toBe(false);
 		expect(byId.control.pauseAfter).toBe(true);
 		expect(byId.chart.needsDraftReview).toBe(true);
-		expect(deriveNarrationStatus({ needsDraftReview: true })).toBe("needsReview");
 		expect(byId.embed.pauseAfter).toBe(true);
 		const changedTable = extractNarrationSegments("Matrix", {}, [
 			{ id: "table", type: "table", data: { caption: "Quarterly totals", rows: [["99"]] } },
@@ -1220,18 +1218,9 @@ describe("block narration model", () => {
 		expect(segments.find(({ id }) => id === "before")?.pauseAfter).toBe(true);
 	});
 
-	it("resolves nearest enablement and exposes manual timing fallback", () => {
+	it("resolves nearest enablement and ignores legacy page audio", () => {
 		expect(resolveNarrationEnabled(undefined, undefined)).toBe(false);
 		expect(resolveNarrationEnabled(true, false)).toBe(false);
-		expect(deriveNarrationStatus({ audioUrl: "a.mp3", manual: true })).toBe("manualNoTimings");
-		expect(
-			deriveNarrationStatus({
-				audioUrl: "a.mp3",
-				manual: true,
-				sourceHash: "new",
-				reviewedSourceHash: "old",
-			}),
-		).toBe("needsReview");
 		expect(
 			extractNarrationSegments(
 				"Legacy page",
@@ -1248,16 +1237,6 @@ describe("block narration model", () => {
 		);
 
 		expect(durations).toEqual([1.25, undefined, undefined, undefined, undefined, undefined]);
-	});
-
-	it("keeps explicitly accepted generated audio ready for its current inputs", () => {
-		expect(
-			deriveNarrationStatus({
-				audioUrl: "assets/narration/narration-abc123def456.mp3",
-				provenanceCurrent: false,
-				acceptedInputsCurrent: true,
-			}),
-		).toBe("ready");
 	});
 
 	it("rejects unknown expressive cues and malformed timing files", () => {

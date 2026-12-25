@@ -111,7 +111,7 @@ import {
 	resolvePageSlideStyle,
 	type SlideStyleDef,
 } from "@praxity/shared-blocks/viewer/slide-styles";
-import { enforceColorShadeTextContrast, enforceTextColorContrast } from "./export-contrast.ts";
+import { enforceColorShadeTextContrast } from "./export-contrast.ts";
 import { generateColorShades } from "./generate-color-shades.ts";
 import { generateGlossaryPageHtml, glossaryTermNamer, type TermNamer } from "./glossary-page.ts";
 import { sanitizeBlockForJson } from "./published-markup.ts";
@@ -333,33 +333,6 @@ function narrationSeekLabel(script: string): string {
 
 function camelToKebab(str: string): string {
 	return str.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
-}
-
-function accentTint(hex: string, pct: number): string {
-	return `color-mix(in oklab, ${hex} ${pct}%, var(--praxity-color-background, #ffffff))`;
-}
-
-function themeVarsToCss(theme?: Record<string, string>): string {
-	if (!theme || Object.keys(theme).length === 0) return "";
-	const vars = Object.entries(theme)
-		.filter(([key]) => key !== "customCss")
-		.map(([key, value]) => colorVariableDeclarations(`--praxity-${camelToKebab(key)}`, value))
-		.join(" ");
-
-	const semanticColorKeys = [
-		["colorAccent", "accent"],
-		["colorSuccess", "success"],
-		["colorWarning", "warning"],
-		["colorError", "error"],
-	] as const;
-	let lightVars = "";
-	for (const [themeKey, cssName] of semanticColorKeys) {
-		const hex = theme[themeKey];
-		if (hex) {
-			lightVars += ` --praxity-color-${cssName}-light-10: ${accentTint(hex, 10)}; --praxity-color-${cssName}-light-15: ${accentTint(hex, 15)};`;
-		}
-	}
-	return lightVars ? `${vars}${lightVars}` : vars;
 }
 
 function colorVariableDeclarations(key: string, value: string): string {
@@ -2943,7 +2916,7 @@ export function renderHtmlDocument(
 	throw new Error(`Unknown HTML document: ${slug}`);
 }
 
-export { escapeJsonForHtml, escapeJsonForScript, resolveColorShades, themeVarsToCss };
+export { escapeJsonForHtml, escapeJsonForScript, resolveColorShades };
 
 export function renderDeckBody(
 	config: CourseConfig,

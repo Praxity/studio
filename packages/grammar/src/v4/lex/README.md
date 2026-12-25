@@ -1,6 +1,6 @@
 # Grammar 4 lexical contract
 
-Import `tokenizeLesson`, `toUtf8Offset`, `toUtf16Offset`, `lineColumn` and their types
+Import `tokenizeLesson`, `lineColumn` and their types
 from this directory's `index.ts`. Grammar 3 does not import this module.
 
 `tokenizeLesson(text)` returns `{source, tokens, lines}`. Offsets are half-open
@@ -50,9 +50,8 @@ bare flags need the classifier, so literal `{pressure}` and `{{score}}` stay pro
 Spaces including U+202F before a part colon stay prose for the validator to warn.
 Space, tab, NBSP and U+202F after the colon belong to the separator, outside its value.
 
-Offset functions take `(text, offset)`. Byte conversion rejects noninteger,
-out-of-range and split-scalar offsets. Isolated surrogates use UTF-8 replacement
-encoding. `lineColumn` returns one-based line and UTF-16 column numbers, counts the
+`lineColumn(text, offset)` rejects noninteger and out-of-range offsets. It returns
+one-based line and UTF-16 column numbers, counts the
 BOM and tabs literally, and permits any UTF-16 position. A position between CR and
 LF stays on the preceding line; the next line starts after LF.
 

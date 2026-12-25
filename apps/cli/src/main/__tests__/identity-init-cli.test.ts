@@ -19,7 +19,6 @@ import {
 	buildCourseExportInput,
 	buildExportInputFromProject,
 } from "../export/build-export-input-from-project";
-import { estimateProjectScorm12Storage } from "../export/export-project";
 import { loadIdentityStore } from "../identity-store";
 
 import { createStudioProjectSession } from "../studio/project-session";
@@ -388,15 +387,6 @@ it.each([
 	const edited = await files(root);
 	await expect(build(options)).rejects.toMatchObject({ code: "EIDENTITY" });
 	expect(await files(root)).toEqual(edited);
-});
-
-it("storage estimation refuses transient identity without writing", async () => {
-	const root = await fixture();
-	const before = await files(root);
-	await expect(
-		estimateProjectScorm12Storage({ projectDir: root, exportAssetsDir: "unused", scope: "course" }),
-	).rejects.toMatchObject({ code: "EIDENTITY" });
-	expect(await files(root)).toEqual(before);
 });
 
 it.each([
