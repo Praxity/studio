@@ -493,7 +493,9 @@ test.describe("folded steps outline at 1280x800", () => {
 			);
 			if (edge.surface !== number.surface) edges.push(title);
 		}
-		if (await forcedPalette(page)) expect(edges).toEqual(["Short page"]);
+		if (!(await forcedPalette(page)))
+			await expectForcedEmulationInert(page, [{ locator: links, pseudo: "::before" }]);
+		else expect(edges).toEqual(["Short page"]);
 	});
 
 	test("a reload keeps the fold and the page does not shift on load", async ({ page }) => {
