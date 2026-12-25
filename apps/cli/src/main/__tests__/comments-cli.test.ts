@@ -1116,7 +1116,7 @@ it("maps a store limit refusal to exit 36 without changing storage, in EN/FR and
 		["en", "The review has reached a storage or activity limit. No changes were saved."],
 		[
 			"fr",
-			"La révision a atteint une limite de stockage ou d'activité. Aucune modification n'a été enregistrée.",
+			"La révision a atteint une limite de stockage ou d’activité. Aucune modification n’a été enregistrée.",
 		],
 	]) {
 		const result = await cli(
