@@ -7,6 +7,8 @@ Studio 0.3.0 was the last desktop release.
 - When a rule or a `visible` condition shows a heading, a block or smaller heading in its section stays hidden if it has its own `hide`, a `visible` condition that is false, or a rule that hides it. Before, it appeared with the heading. If you put `hide` on both a heading and a block under it, and want both to appear together, remove `hide` from the block or add its name to the rule that shows the heading. Export the course again to get this change.
 - In a course with a pass mark, export and `praxity inspect` now also warn about a rule that hides a needed question when another rule shows the heading above it, because showing the heading no longer brings the question back.
 - The PDF export now leaves out everything under a heading that has `hide`, up to the next heading of the same or a higher level, as HTML and SCORM courses do. It also leaves out a card's back face or a categorize category that has `hide`. Before, it printed them. If the export now stops because a link goes to hidden content, change the link or remove `hide`. Hiding a question group still leaves out only its title: its questions print.
+- Studio now refuses a course that has `hide: true` under `design.componentDefaults.pageBreak`, in `course.yaml` or in a lesson. This setting was never documented and used to hide every page without a `hide` of its own. Delete it, then add `{hide=true}` to the title of each page that should stay hidden, as in `# Page title {hide=true}`.
+- Studio now ignores any other setting under `design.componentDefaults.pageBreak`, and export and `praxity inspect` warn about it. Delete it. It changes nothing in the published course.
 
 ## 0.5.0
 
