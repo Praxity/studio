@@ -382,7 +382,7 @@ it("flags a provisional question ID separately from a saved course identity, wit
 	}
 	const human = await inspect(root, "--find", "Added by hand", "--lang", "fr");
 	expect(human.stdout).toContain(
-		"L'identifiant du cours est enregistré, mais cette question n'a pas encore d'identité enregistrée",
+		"L’identifiant du cours est enregistré, mais cette question n’a pas encore d’identité enregistrée",
 	);
 	expect(await snapshot(root)).toEqual(before);
 	const saved = JSON.parse(

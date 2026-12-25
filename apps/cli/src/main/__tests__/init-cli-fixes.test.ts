@@ -170,7 +170,7 @@ it.each(["en", "fr"])(
 			lang === "en" ? "Left .praxity as the author set it" : ".praxity conservé selon votre choix",
 		);
 		expect(result.stdout).toContain(
-			lang === "en" ? "Not a Git work tree" : "Ce dossier n'est pas dans un dépôt Git",
+			lang === "en" ? "Not a Git work tree" : "Ce dossier n’est pas dans un dépôt Git",
 		);
 		expect(result.stdout).toContain(
 			lang === "en" ? "open the course folder" : "ouvrez le dossier du cours",

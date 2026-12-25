@@ -109,7 +109,7 @@ describe.each(["en", "fr"])("deletion in %s", (locale) => {
 			expect(result.stderr).toBe(
 				locale === "en"
 					? "Removed blocks retire their IDs; learner records for them stop mapping. Proceed with --confirm-unpublished only if this course has never been published.\n"
-					: "Les identifiants des blocs supprimés sont retirés ; leurs données d'apprenants ne correspondent plus à ces blocs. Utilisez --confirm-unpublished uniquement si ce cours n'a jamais été publié.\n",
+					: "Les identifiants des blocs supprimés sont retirés ; leurs données d’apprenants ne correspondent plus à ces blocs. Utilisez --confirm-unpublished uniquement si ce cours n’a jamais été publié.\n",
 			);
 			expect(await identityBytes(root)).toEqual(before);
 		});

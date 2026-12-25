@@ -60,7 +60,7 @@ it.each(
 			reason:
 				locale === "en"
 					? "Highlight is not supported in native PDF export. Use your browser's Print or Save as PDF."
-					: "Le surlignage n'est pas pris en charge dans l'export PDF natif. Utilisez Imprimer ou Enregistrer au format PDF dans votre navigateur.",
+					: "Le surlignage n’est pas pris en charge dans l’export PDF natif. Utilisez Imprimer ou Enregistrer au format PDF dans votre navigateur.",
 		};
 		expect(() => buildCoursePdfSource(input)).toThrowError(expect.objectContaining(expected));
 		await expect(

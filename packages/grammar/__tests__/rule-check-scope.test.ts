@@ -76,3 +76,29 @@ it("warns when only a hidden page has the block that a rule requires", () => {
 		),
 	).toEqual([{ code: "unknown-logic-name", line: 8 }]);
 });
+
+it.each(["show", "hide", "require"])("warns when %s names a block on another page", (action) => {
+	const acts = `::: rule\nif: ready is true\nthen: ${action} @tips\n:::\n`;
+	const selfCheck =
+		"::: self-check Explain. {name=tips}\nmodel: It is safer.\n:: Reason\nmissed: Say why.\n:::\n";
+	const warnings = (...pages: string[]) => {
+		const read = readLesson(lesson(...pages));
+		expect(practiceAdmissionDiagnostics([{ path: "01.prax", read }], "en", "runtime", [])).toEqual(
+			[],
+		);
+		return ruleTargetDiagnostics([{ path: "01.prax", read }]).map(({ code, message }) => ({
+			code,
+			action: message.args.action,
+			name: message.args.name,
+			page: message.args.page,
+		}));
+	};
+	const expected = [{ code: "logic-block-other-page", action, name: "tips", page: "Other" }];
+	expect(warnings(`# Own\n${acts}`, `# Other\n${named.checklist}`)).toEqual(expected);
+	expect(warnings(`# Own\n${acts}`, `# Other\n${selfCheck}`)).toEqual(expected);
+	expect(warnings(`# Own\n${named.checklist}${acts}`, "# Other\nText.\n")).toEqual([]);
+	expect(warnings(`# Own\n${named.checklist}${acts}`, `# Other\n${named.checklist}`)).toEqual([]);
+	expect(warnings("# Own\nText.\n", `# Old {hide=true}\n${acts}`, `# Other\n${selfCheck}`)).toEqual(
+		[],
+	);
+});
