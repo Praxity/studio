@@ -2,7 +2,7 @@ import { lessonErrorMessage } from "@praxity/grammar";
 
 const invalidSource = {
 	en: "Fix the source errors before reviewing content changes.",
-	fr: "Corrigez les erreurs du texte source avant d'examiner les modifications du contenu.",
+	fr: "Corrigez les erreurs du texte source avant d’examiner les modifications du contenu.",
 };
 
 type SourceError = {

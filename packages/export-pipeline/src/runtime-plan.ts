@@ -294,6 +294,15 @@ export function pageHasTooltipMarkup(page: PraxityPage): boolean {
 	return pageMarkupContains(page, "inline-tooltip-trigger");
 }
 
+function pageShowsCourseVariable(config: RuntimePlanningConfig, page: PraxityPage): boolean {
+	return (
+		pageMarkupContains(page, 'data-mention="variable:') &&
+		flattenLogicBlocks((config.pages ?? [page]).flatMap(({ blocks }) => blocks)).some(
+			({ type }) => type === "variable",
+		)
+	);
+}
+
 export function resolvePageNavigation(config: RuntimePlanningConfig, page: PraxityPage) {
 	const hasPageNavOverrides = pageHasNavOverrides(page.data);
 	const pageNavArchetype = getPageNavArchetype(page.data);
@@ -417,6 +426,7 @@ export function planPageRuntime(
 	) {
 		islands.add("nav");
 	}
+	if (pageShowsCourseVariable(config, page)) islands.add("logic");
 	if (
 		paintsCourseOutline(pageNavToggles, pageRole) &&
 		(config.totalPages ?? 0) > 0 &&

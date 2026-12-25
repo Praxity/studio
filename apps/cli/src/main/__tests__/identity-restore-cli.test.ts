@@ -88,7 +88,7 @@ for (const locale of ["en", "fr"] as const) {
 			expect(message).toContain("narration.yaml");
 			expect(message).toContain(
 				locale === "fr"
-					? "Les fichiers existants dans .praxity/review sont conserv\u00e9s ; les modifications n'en \u00e9crivent plus."
+					? "Les fichiers existants dans .praxity/review sont conserv\u00e9s ; les modifications n’en \u00e9crivent plus."
 					: "Existing .praxity/review evidence is kept; edits no longer write it.",
 			);
 			const listed = await runPraxityCli(["recovery", "list", root, "--lang", locale], runtime);
@@ -193,7 +193,7 @@ it(
 		);
 		expect(refused.exitCode).toBe(1);
 		expect(JSON.parse(refused.stdout).error.message).toContain(
-			"L'archive de r\u00e9cup\u00e9ration ne contient pas la copie",
+			"L’archive de r\u00e9cup\u00e9ration ne contient pas la copie",
 		);
 		expect(await readFile(join(root, path), "utf8")).toBe("outside author bytes");
 		const restored = await runPraxityCli(

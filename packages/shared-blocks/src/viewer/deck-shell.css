@@ -559,7 +559,7 @@ dialog #deck-script [data-deck-segment] {
 	}
 }
 @media print {
-	.praxity-deck .deck-slide[hidden],
+	.praxity-deck [data-deck-slide][hidden],
 	.praxity-deck [data-deck-reading][hidden] {
 		display: block !important;
 	}

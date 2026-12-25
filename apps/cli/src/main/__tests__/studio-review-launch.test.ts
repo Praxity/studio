@@ -805,7 +805,7 @@ it.each(["en", "fr"])(
 		expect(result.stdout).not.toContain("#session=");
 		expect(result.stderr).toContain("review-comments.css");
 		expect(result.stderr).toContain(
-			locale === "fr" ? "Studio n'a pas démarré" : "Studio did not start",
+			locale === "fr" ? "Studio n’a pas démarré" : "Studio did not start",
 		);
 	},
 );

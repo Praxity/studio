@@ -17,6 +17,7 @@ import { hotspotGeometry } from "@praxity/shared-blocks/hotspot-geometry";
 import { labelWithSeparator } from "@praxity/shared-blocks/i18n/label-separator";
 import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
 import { imageFloatRegions } from "@praxity/shared-blocks/image-float";
+import { authorHiddenBlockIds, isHidden } from "@praxity/shared-blocks/logic/visibility";
 import { extractNarrationSegments, renderNarrationScript } from "@praxity/shared-blocks/narration";
 import { preparePageFootnotes } from "@praxity/shared-blocks/page-footnotes";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/split-pages";
@@ -264,7 +265,6 @@ function coursePdfLiteral(
 type Data = Record<string, unknown>;
 const record = (value: unknown): value is Data =>
 	!!value && typeof value === "object" && !Array.isArray(value);
-const hidden = (data: Data) => data.hide === true || data.hidden === true;
 const printableMarker = (node: DefaultTreeAdapterMap["childNode"]): boolean => {
 	if (!("tagName" in node) || ["script", "style", "template", "code", "pre"].includes(node.tagName))
 		return false;
@@ -612,6 +612,7 @@ export function buildCoursePdfSource(
 		const ids = new Set<string>();
 		const printedIds = new Set<string>();
 		const questionIds = new Set<string>();
+		const hiddenIds = new Set<string>();
 		const blockAliases = new Map<string, string[]>();
 		const anchor = (id: string) => pdfAnchor(lesson.id, id);
 		const linkTargets: InternalLink[] = [];
@@ -883,6 +884,7 @@ export function buildCoursePdfSource(
 		};
 		const select = (blocks: unknown): PraxityBlock[] => {
 			if (!Array.isArray(blocks)) return fail("Expected content blocks.");
+			for (const id of authorHiddenBlockIds(blocks)) hiddenIds.add(id);
 			return blocks.flatMap((source: PraxityBlock) => {
 				if (
 					!record(source) ||
@@ -896,31 +898,18 @@ export function buildCoursePdfSource(
 					);
 					return [];
 				}
-				if (source.visible === false || hidden(source.data)) return [];
+				if (source.visible === false || isHidden(source.data)) return [];
 				staticData(source.data, source.id);
-				if (
-					source.type === "assessment" &&
-					record(source.data.response) &&
-					Object.values(source.data.response).some(
-						(value) => Array.isArray(value) && value.some((entry) => entry === null),
-					)
-				) {
-					skip(source.id, "Invalid assessment records.");
-					return [];
-				}
-				if (invalidChartRows(source)) {
-					skip(source.id, "Chart data must contain complete numeric rows.");
-					return [];
-				}
 				let skippedPrompt = false;
 				const clean = (value: unknown, prompt = false): unknown => {
 					if (Array.isArray(value))
 						return value
-							.filter(
-								(item) =>
-									!record(item) ||
-									!(item.visible === false || hidden(record(item.data) ? item.data : item)),
-							)
+							.filter((item) => {
+								if (!record(item)) return true;
+								if (item.visible === false || isHidden(record(item.data) ? item.data : item))
+									return false;
+								return !inHiddenSection(item);
+							})
 							.filter((item) => {
 								if (!record(item) || !invalidChartRows(item)) return true;
 								if (prompt) skippedPrompt = true;
@@ -934,13 +923,22 @@ export function buildCoursePdfSource(
 							})
 							.map((item) => clean(item, prompt));
 					if (!record(value)) return value;
+					if (value.type === "logic")
+						fail(
+							"Logic needs a static version before PDF export.",
+							typeof value.id === "string" ? value.id : source.id,
+						);
 					if (Object.hasOwn(value, "visible")) staticData(value, source.id);
 					if (record(value.data) && typeof value.type === "string")
 						staticData(value.data, typeof value.id === "string" ? value.id : source.id);
 					else if (Object.hasOwn(value, "children") || Object.hasOwn(value, "front"))
 						staticData(value, source.id);
+					const faces =
+						record(value.backVisibility) && isHidden(value.backVisibility)
+							? { ...value, back: [] }
+							: value;
 					return Object.fromEntries(
-						Object.entries(value).map(([key, child]) => [
+						Object.entries(faces).map(([key, child]) => [
 							key,
 							isInlineProjectionMetadataKey(key, { keepDisplay: true })
 								? child
@@ -960,6 +958,28 @@ export function buildCoursePdfSource(
 						]),
 					);
 				};
+				const inHiddenSection = (block: Data): boolean => {
+					if (!hiddenIds.has(String(block.id))) return false;
+					const before = diagnostics.length;
+					clean(block);
+					diagnostics.length = before;
+					return true;
+				};
+				if (inHiddenSection(source as unknown as Data)) return [];
+				if (
+					source.type === "assessment" &&
+					record(source.data.response) &&
+					Object.values(source.data.response).some(
+						(value) => Array.isArray(value) && value.some((entry) => entry === null),
+					)
+				) {
+					skip(source.id, "Invalid assessment records.");
+					return [];
+				}
+				if (invalidChartRows(source)) {
+					skip(source.id, "Chart data must contain complete numeric rows.");
+					return [];
+				}
 				const start = diagnostics.length;
 				const cleaned = clean(source) as PraxityBlock;
 				if (skippedPrompt && ["assessment", "rating"].includes(source.type)) {
@@ -1028,7 +1048,7 @@ export function buildCoursePdfSource(
 		const renderBlockUnsafe = (block: PraxityBlock): string => {
 			if (!record(block) || !record(block.data) || typeof block.id !== "string" || !block.id)
 				return fail("Invalid content block.");
-			if (block.visible === false || hidden(block.data)) return "";
+			if (block.visible === false || isHidden(block.data)) return "";
 			const { data, id } = block;
 			staticData(data, id);
 			if (!inAnswers) {
@@ -1366,7 +1386,7 @@ export function buildCoursePdfSource(
 						record(block) &&
 						record(block.data) &&
 						block.visible !== false &&
-						!hidden(block.data)
+						!isHidden(block.data)
 					) {
 						staticData(block.data, block.id);
 						if (!inAnswers && ids.has(block.id)) fail("Duplicate block ID.", block.id);
@@ -1399,7 +1419,7 @@ export function buildCoursePdfSource(
 		let pageData: Record<string, unknown> = {};
 		let pageId = typeof pageData.id === "string" ? pageData.id : "first-page";
 		let pageBlocks: PraxityBlock[] = [];
-		let pageHidden = hidden(pageData);
+		let pageHidden = isHidden(pageData);
 		const fragments: Array<{ body: string; notes: string }> = [];
 		const pageContents: string[] = [];
 		const flushPage = () => {
@@ -1654,7 +1674,7 @@ export function buildCoursePdfSource(
 			pageBlocks = page.blocks;
 			pageData = page.boundary?.data ?? {};
 			pageId = page.boundary?.id ?? (typeof pageData.id === "string" ? pageData.id : "first-page");
-			pageHidden = hidden(pageData) || page.boundary?.visible === false;
+			pageHidden = isHidden(pageData) || page.boundary?.visible === false;
 			flushPage();
 		}
 		const grouped = new Set<string>();
@@ -1664,7 +1684,10 @@ export function buildCoursePdfSource(
 				!group.members.length ||
 				new Set(group.members).size !== group.members.length ||
 				group.members.some(
-					(id) => typeof id !== "string" || !questionIds.has(id) || grouped.has(id),
+					(id) =>
+						typeof id !== "string" ||
+						!(questionIds.has(id) || hiddenIds.has(id)) ||
+						grouped.has(id),
 				)
 			)
 				fail("Assessment group references missing or duplicate printed questions.", group.id);

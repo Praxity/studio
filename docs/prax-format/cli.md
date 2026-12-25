@@ -1384,8 +1384,9 @@ Lesson titles, block settings and rules that need attention have `code`, `severi
 `message` and `hint`. For rules, `unknown-logic-name`
 means a rule names a block that isn't published, a jump finds no other page to open, or a rule or
 text uses a variable that no published lesson declares. Each variable gets one warning.
-`logic-block-other-page` means a condition reads a block on another page.
-In a rule with `disableCompletion` and no `and:`, both stop `inspect` and a
+`logic-block-other-page` means a condition reads a block on another page, or a rule shows, hides
+or requires one there.
+In the condition of a rule with `disableCompletion` and no `and:`, both stop `inspect` and a
 whole-course export when Next could stay blocked for good.
 
 Schema `praxity-inspect/0` is experimental. Block `data` mirrors the parsed grammar
@@ -1600,9 +1601,10 @@ associates it with a matching source heading; otherwise both are `null`. An audi
 change script provenance. `unlinkedNarrationCount` reports entries that could
 not be attached; their scripts are not silently added to the resolved list.
 `unlinkedNarration` exposes their authored scripts and sidecar locations with
-`blockRef: null` and `pageRef: null`. `unresolvedAnchor` gives the saved kind, type,
-page number and label, not an asserted current link or raw internal AST. A missing
-script is an empty value; Studio does not invent a script from an unresolved anchor.
+`blockRef: null` and `pageRef: null`. `unresolvedTarget` gives the `id` and `role`
+saved in `narration.yaml` for a target that Studio could not find in the lesson. A
+missing script is an empty value; Studio does not invent a script for an unresolved
+target.
 
 #### Assessment evidence
 
@@ -1859,7 +1861,8 @@ The report covers:
 - `notPublished`: palette, colour, font, motion and custom CSS settings in later
   lessons, which exports don't apply.
 - `warnings`: the design warnings for `course.yaml` and the first lesson, such as
-  ignored font and `borderRadius` settings.
+  ignored font and `borderRadius` settings, and `blockSpacing`, `contentMaxWidth`,
+  `density`, `headingSize` and `lineHeight`, which have no effect.
 
 Without `course.yaml` or a readable lesson, the command refuses with exit code 1.
 

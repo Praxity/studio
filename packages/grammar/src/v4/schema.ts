@@ -2346,16 +2346,19 @@ export function validateCourse(
 		const targets = publishedNodes.get(name);
 		if (!targets || hasSourceError(targets[0].at.path)) return;
 		const [first] = targets;
-		const [firstOnPage] = targets
+		const onPage = targets
 			.map(({ node }) => node)
 			.filter((target) => pageOf.get(target) === pageOf.get(rule))
 			.sort((a, b) => a.span.start - b.span.start);
+		const [firstOnPage] = onPage.filter((target) => target.type !== "float");
 		const groupInsideBlock = !!firstOnPage && groupsInsideBlocks.has(firstOnPage);
-		if (!groupInsideBlock && !targets.every(({ node }) => canHoldNextForGood(node, downloadOnly)))
-			return;
+		const cannotComplete = targets.every(({ node }) => canHoldNextForGood(node, downloadOnly));
+		const float = onPage.length > 0 && !firstOnPage;
+		if (!groupInsideBlock && !float && !cannotComplete) return;
 		report(lesson, "require-not-completable", start, {
 			name,
 			groupInsideBlock,
+			float,
 			downloadOnly: descendants(first.node).some((node) => downloadOnly.has(node)),
 			type: first.node.type ?? first.node.kind,
 			targetPath: first.at.path,
@@ -2410,23 +2413,22 @@ export function validateCourse(
 			if (pages.includes(page as TreeNode) || !pages.some((candidate) => !isHidden(candidate)))
 				report(lesson, "unknown-logic-name", start, { name, kind: "page" });
 		};
-		const checkConditionPage = (
+		const checkBlockPage = (
 			name: string,
-			condition: string,
 			owner: TreeNode,
 			start: number,
-			holdsNext: boolean,
+			use: { condition: string; holdsNext: boolean } | { action: string },
 		) => {
 			const page = pageOf.get(owner);
 			const holders = namePages.get(name);
-			if (!page || !holders || holders.has(page) || selfCheckNames.has(name)) return;
+			if (!page || !holders || holders.has(page)) return;
+			if ("condition" in use && selfCheckNames.has(name)) return;
 			const holder = [...holders].find(([candidate]) => !isHidden(candidate));
 			if (!holder) return;
 			const [target, targetLesson] = holder;
 			report(lesson, "logic-block-other-page", start, {
 				name,
-				holdsNext,
-				condition,
+				...use,
 				page: String(target.subject?.value ?? ""),
 				pagePath: targetLesson.path,
 				pageLine: occurrence(targetLesson, target.span.start).line,
@@ -2449,7 +2451,8 @@ export function validateCourse(
 						(metWithoutValue.includes(condition.comparison) &&
 							!descendants(page).some((node) => setsVariable(node, match[2]))));
 				checkName(match[2], match[1] as "block" | "variable", start, holdsNext);
-				if (match[1] === "block") checkConditionPage(match[2], value, owner, start, holdsNext);
+				if (match[1] === "block")
+					checkBlockPage(match[2], owner, start, { condition: value, holdsNext });
 			} else report(lesson, "response-invariant", start, { rule: "valid-condition-required" });
 		};
 		for (const node of inline.get(lesson) ?? [])
@@ -2502,19 +2505,23 @@ export function validateCourse(
 					else {
 						const action = parseRuleAction(value);
 						for (const target of action?.targets ?? []) {
-							if (action?.type === "require") {
-								if (publishedNodes.get(target)?.some((named) => practiceOwners.has(named.node)))
-									report(lesson, "practice-no-tracking", part.span.start);
-								else checkRequire(target, node, lesson, part.span.start);
-							}
 							const named = publishedNodes.get(target);
+							const needsPractice =
+								action?.type === "require" &&
+								named?.some((entry) => practiceOwners.has(entry.node));
+							if (needsPractice) report(lesson, "practice-no-tracking", part.span.start);
+							else if (action?.type === "require")
+								checkRequire(target, node, lesson, part.span.start);
 							if (
-								(action?.type === "show" || action?.type === "hide") &&
+								action &&
+								["show", "hide", "require", "jumpToPage"].includes(action.type) &&
+								!needsPractice &&
 								named?.every((entry) => partOf.has(entry.node))
 							)
 								report(lesson, "item-visibility", part.span.start, {
 									name: target,
 									type: partOf.get(named[0].node) ?? "",
+									action: action.type,
 								});
 							if (action?.type === "jumpToPage") checkJump(target, node, part.span.start);
 							else
@@ -2523,6 +2530,8 @@ export function validateCourse(
 									action?.type === "setVariable" ? "variable" : "block",
 									part.span.start,
 								);
+							if (action && ["show", "hide", "require"].includes(action.type))
+								checkBlockPage(target, node, part.span.start, { action: action.type });
 						}
 					}
 				}
