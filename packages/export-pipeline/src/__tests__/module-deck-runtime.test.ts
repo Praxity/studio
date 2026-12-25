@@ -1283,6 +1283,35 @@ it("characterization: saved-state finality alone cannot release a restored pass 
 	);
 });
 
+it("lets a learner held by a hidden question go on from their saved progress", () => {
+	const { runtime } = setup(false);
+	const saved = { answers: { earlier: "kept" }, deck: { released: [] } };
+	runtime.getSuspendData.mockReturnValue(JSON.stringify(saved));
+	runtime.getVisitedPages.mockReturnValue(["slide-1"]);
+	const script = document.getElementById("praxity-config");
+	assert(script);
+	const config = JSON.parse(script.textContent ?? "{}");
+	config.deckPages[0].gates = deckPageData(
+		{
+			id: "slide-1",
+			title: "Slide 1",
+			blocks: [
+				{ id: "check", type: "assessment", data: { required: true, graded: true, hide: true } },
+			],
+		},
+		{},
+		"slide-1",
+		"first-module",
+		"en",
+	).gates;
+	script.textContent = JSON.stringify(config);
+	cleanup = initDeck();
+	document.getElementById("deck-next")?.click();
+	expect(location.hash).toBe("#slide-2");
+	for (const [written] of runtime.setSuspendData.mock.calls)
+		expect(JSON.parse(written)).toEqual(saved);
+});
+
 it.each([80, null])("deck completion displays the recorded runtime score %s", (raw) => {
 	const { runtime } = setup(false, 2);
 	const script = document.getElementById("praxity-config") as HTMLScriptElement;

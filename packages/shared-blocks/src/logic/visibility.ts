@@ -97,3 +97,12 @@ export function resolveShownBlockIds<T extends VisibilityBlock>(
 	);
 	return ids.filter((id) => !hidden.has(id));
 }
+
+export function unseenBlockIds(blocks: readonly PraxityBlock[]): Set<string> {
+	const unseen = initiallyHiddenBlockIds(blocks);
+	for (const block of flattenLogicBlocks(blocks)) {
+		if (!unseen.has(block.id)) continue;
+		for (const child of flattenLogicBlocks([block])) unseen.add(child.id);
+	}
+	return unseen;
+}

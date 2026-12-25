@@ -6,6 +6,7 @@ Studio 0.3.0 was the last desktop release.
 
 - When a rule or a `visible` condition shows a heading, a block or smaller heading in its section stays hidden if it has its own `hide`, a `visible` condition that is false, or a rule that hides it. Before, it appeared with the heading. If you put `hide` on both a heading and a block under it, and want both to appear together, remove `hide` from the block or add its name to the rule that shows the heading. Export the course again to get this change.
 - In a course with a pass mark, export and `praxity inspect` now also warn about a rule that hides a needed question when another rule shows the heading above it, because showing the heading no longer brings the question back.
+- In Guided slides, a required question or self-check that is hidden no longer blocks Next. Before, learners couldn't get past the slide, so they couldn't finish the course. Export the course again and replace the copy in your LMS. A learner who was stuck can then go on from where they were, if the LMS keeps their progress when you replace a course.
 
 ## 0.5.0
 

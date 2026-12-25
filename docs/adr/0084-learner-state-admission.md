@@ -208,6 +208,12 @@ An observation, a proposed write and a confirmed write carry different authority
 - `planPageRuntime`: A page loads the rules script when any block starts hidden, also with `hide`
   and no rule, so that the group can ask whether its question is hidden.
 
+### `packages/export-pipeline/src/module-deck.ts`
+
+- `shownPageGates`: Guided slides refuse rules and conditions, so a block that is hidden at the
+  start stays hidden, and the export can leave its gate out. A group's gate comes from the members
+  that show. Hiding a group hides only its title, so its members still count.
+
 ## Sources
 
 The comments and corresponding implementations in the files named above at commit
