@@ -47,6 +47,7 @@ async function open(
 		held = {} as Record<string, Promise<unknown>>,
 		stored = undefined as LearnerStateValue | undefined,
 		restored = "",
+		host = undefined as ((win: Window) => Promise<unknown>) | undefined,
 	} = {},
 ) {
 	const block = {
@@ -102,8 +103,9 @@ async function open(
 		set: (id: string, value: LearnerStateValue) => void values.set(id, value),
 		getPolicy: () => "device",
 	} as LearnerBlockStateRuntime;
-	selfCheckDocument(doc);
-	win.__praxityBlockState = provider;
+	selfCheckDocument(doc, !!host);
+	if (host) await host(win);
+	else win.__praxityBlockState = provider;
 	const failed = vi.fn();
 	win.addEventListener("praxity:islands-failed", failed);
 	await import("../../template/src/island-bootstrap");
@@ -185,5 +187,101 @@ it.each(["en", "fr"] as const)(
 		expect(page.reason()).toBe(partFailed[lang]);
 		expect(page.gateRetry()?.closest("[hidden]")).toBeNull();
 		expect(page.gateRetry()?.textContent).toBe(lang === "en" ? "Retry" : "Réessayer");
+	},
+);
+
+it.each(["scorm12", "scorm2004"] as const)(
+	"%s: ending the course keeps the answer on the page and writes nothing more",
+	async (format) => {
+		const values: Record<string, string> = {};
+		const calls: string[] = [];
+		const act = (name: string) => {
+			calls.push(name);
+			return "true";
+		};
+		const lms = {
+			Initialize: () => act("Initialize"),
+			Terminate: () => act("Terminate"),
+			Finish: () => act("Terminate"),
+			Commit: () => act("Commit"),
+			GetValue: (key: string) => values[key] ?? "",
+			SetValue: (key: string, value: string) => {
+				values[key] = value;
+				return act("SetValue");
+			},
+			GetLastError: () => "0",
+			GetErrorString: () => "",
+			GetDiagnostic: () => "",
+		};
+		const page = await open(["selfCheck"], {
+			host: async (win) => {
+				vi.stubGlobal("sessionStorage", win.sessionStorage);
+				Object.assign(win, {
+					API_1484_11: lms,
+					API: Object.fromEntries(Object.entries(lms).map(([name, run]) => [`LMS${name}`, run])),
+				});
+				for (const [id, value] of Object.entries({
+					"praxity-deployment-config": { format },
+					"praxity-host-config": {
+						version: 1,
+						courseId: "ended",
+						pageId: "one",
+						pageTitle: "One",
+						currentPage: 1,
+						totalPages: 1,
+						currentSlug: "one",
+						availableSlugs: ["one"],
+						pageIdMap: { one: "one" },
+						completionMethod: "allPages",
+						pageRole: "content",
+						blockStatePolicy: { check: "lms" },
+						strings: {},
+					},
+				})) {
+					const script = win.document.createElement("script");
+					script.id = id;
+					script.type = "application/json";
+					script.textContent = JSON.stringify(value);
+					win.document.body.append(script);
+				}
+				await (format === "scorm12"
+					? import("../../template/src/hosts/scorm12")
+					: import("../../template/src/hosts/scorm2004"));
+			},
+		});
+		const type = (text: string) => {
+			page.box.value = text;
+			page.box.dispatchEvent(new page.win.Event("input", { bubbles: true }));
+		};
+		type("My reason");
+		page.check();
+		await page.settle();
+		page.box
+			.closest("[data-self-check]")
+			?.querySelector<HTMLButtonElement>('[data-self-check-action="show-feedback"]')
+			?.click();
+		await page.settle();
+		expect(values["cmi.suspend_data"]).toContain("My reason");
+
+		const { navigatePageAction } = await import("@praxity/shared-blocks/viewer/navigate-page");
+		expect(
+			navigatePageAction("__end_lesson__", {
+				currentPage: 1,
+				currentSlug: "one",
+				pages: [{ slug: "one" }],
+				pageIdMap: { one: "one" },
+			}),
+		).toBe(true);
+		await page.settle();
+		expect(page.box.value).toBe("My reason");
+		expect(calls.at(-1)).toBe("Terminate");
+		const saved = { ...values };
+		type("My reason, and more");
+		await page.settle();
+		page.win.dispatchEvent(new page.win.PageTransitionEvent("pagehide"));
+		expect(page.box.value).toBe("My reason, and more");
+		expect(calls.at(-1)).toBe("Terminate");
+		expect(values).toEqual(saved);
+		expect(page.failed).not.toHaveBeenCalled();
 	},
 );
