@@ -170,7 +170,6 @@ export function attachWriteDistractors(doc: Document = document): () => void {
 				retry = button(activation.selfCheckRetry, "retry"),
 				reset = button(ui.clear, "start-over");
 			const destination = doc.createElement("p");
-			destination.className = "praxity-text-dimmed";
 			destination.dataset.distractorDestination = "";
 			const describeDestination = (text: string) => {
 				destination.textContent = withWrittenAnswerNotice(text, root.lang, doc);

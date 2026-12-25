@@ -1407,7 +1407,7 @@ function renderSelfCheck(
 	]
 		.map(
 			([action, label]) =>
-				`<button type="button" id="${escapeHtml(prefix)}-${action}" class="${action === "start-over" ? "praxity-btn" : "praxity-ag-submit-btn"}" data-praxity-js-control data-self-check-action="${action}">${escapeHtml(label)}</button>`,
+				`<button type="button" id="${escapeHtml(prefix)}-${action}" ${action === "start-over" ? 'class="praxity-button" data-variant="outline"' : 'class="praxity-ag-submit-btn"'} data-praxity-js-control data-self-check-action="${action}">${escapeHtml(label)}</button>`,
 		)
 		.join("");
 	const parts = prompt.data.content.parts
