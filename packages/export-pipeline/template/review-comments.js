@@ -1771,6 +1771,19 @@
 				"[data-review-ui],.prx-review-overlay,.prx-review-sidebar,.prx-review-toggle",
 			);
 		}
+		var printMedia = window.matchMedia?.("print");
+		var printFocus = null;
+		function returnPrintFocus() {
+			if (printMedia?.matches) return;
+			if (document.activeElement === document.body) printFocus?.focus({ preventScroll: true });
+			printFocus = null;
+		}
+		window.addEventListener("beforeprint", () => {
+			var active = document.activeElement;
+			printFocus = active && asReviewUI(active) ? active : null;
+		});
+		window.addEventListener("afterprint", returnPrintFocus);
+		printMedia?.addEventListener("change", returnPrintFocus);
 
 		function updateToggle() {
 			var restoreFocus = document.activeElement === toggle;
