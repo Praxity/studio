@@ -29,7 +29,7 @@ beforeAll(async () => {
 const roots: string[] = [];
 const versionAdvice = {
 	en: "This identity store uses canonical version 2. Open it with a Studio version that supports version-2 matching. Keep the identity files. No files changed.",
-	fr: "Ce stockage d'identité utilise la version canonique 2. Ouvrez-le avec une version de Studio qui prend en charge la correspondance de version 2. Conservez les fichiers d'identité. Aucun fichier modifié.",
+	fr: "Ce stockage d’identité utilise la version canonique 2. Ouvrez-le avec une version de Studio qui prend en charge la correspondance de version 2. Conservez les fichiers d’identité. Aucun fichier modifié.",
 };
 afterEach(async () => {
 	for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });

@@ -97,7 +97,7 @@ it.each([
 			`Ligne ${line} : jump @${name} ne trouve aucun bloc ni titre de ce nom sur une autre page publiée. Suivant ouvre donc la page qui suit`,
 		"Nommez un bloc ou un titre de la page à ouvrir, puis utilisez ce nom après jump.",
 		"Ligne 25 : aucun bloc publié ne porte le nom « absent »",
-		"Vérifiez l'orthographe et les majuscules, ou ajoutez ce nom au bloc.",
+		"Vérifiez l’orthographe et les majuscules, ou ajoutez ce nom au bloc.",
 	],
 ] as const)(
 	"warns in %s about rule targets that can't be found",
@@ -346,8 +346,8 @@ it.each([
 	],
 	[
 		"fr",
-		"Ligne 5 : aucune leçon publiée ne déclare la variable « score ». Le cours ne garde donc pas sa valeur quand l'apprenant quitte la page",
-		"Vérifiez l'orthographe et les majuscules. Si le nom est exact, ajoutez-le avec une valeur de départ sous « variables: », en haut de la leçon, par exemple « attempts: 0 » ou « ready: false ».",
+		"Ligne 5 : aucune leçon publiée ne déclare la variable « score ». Le cours ne garde donc pas sa valeur quand l’apprenant quitte la page",
+		"Vérifiez l’orthographe et les majuscules. Si le nom est exact, ajoutez-le avec une valeur de départ sous « variables: », en haut de la leçon, par exemple « attempts: 0 » ou « ready: false ».",
 	],
 ] as const)(
 	"warns once in %s when no published lesson declares a variable",
@@ -379,7 +379,7 @@ it.each([
 	],
 	[
 		"fr",
-		"Les diapositives guidées n'acceptent pas les variables. Retirez {{score}} du texte, ou retirez moduleDeck de course.yaml pour publier le cours en pages, puis déclarez la variable en haut de la leçon.",
+		"Les diapositives guidées n’acceptent pas les variables. Retirez {{score}} du texte, ou retirez moduleDeck de course.yaml pour publier le cours en pages, puis déclarez la variable en haut de la leçon.",
 	],
 ] as const)(
 	"tells the author of guided slides in %s to remove a variable from the text",

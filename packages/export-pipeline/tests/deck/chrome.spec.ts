@@ -310,3 +310,12 @@ test("successful local navigation clears a redirected sequence notice", async ({
 		await page.screenshot({ path: `${process.env.COURSE_AUDIT_SCREENSHOTS}/deck-status-390.png` });
 	await expect(page.locator("#deck-status")).toBeEmpty();
 });
+
+test("prints every slide and leaves out the hidden lesson complete screen", async ({ page }) => {
+	await page.goto(base + entries["en-light"]);
+	await expect(page.locator(".praxity-deck")).toHaveAttribute("data-ready", "true");
+	await page.emulateMedia({ media: "print" });
+	await expect(page.locator('[data-deck-slide="slide-1"]')).toBeVisible();
+	await expect(page.locator('[data-deck-slide="slide-2"]')).toBeVisible();
+	await expect(page.locator("#deck-completion")).toBeHidden();
+});

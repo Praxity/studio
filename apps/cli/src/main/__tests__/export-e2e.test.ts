@@ -464,12 +464,12 @@ describe("SCORM export end-to-end", () => {
 						expect(refusedExport.exitCode).toBe(1);
 						expect(JSON.parse(refusedInit.stdout).error.message).toBe(
 							locale === "fr"
-								? `Initialisation des identités refusée : lesson-1.prax:${line} est une page qui porte le même titre qu'une autre page ; Praxity ne peut pas savoir quelle page garde quel identifiant. Pour conserver les identifiants des pages, remettez la page où elle était, puis lancez praxity identity init '${course}'. Seulement si ce cours n'a jamais été publié, vous pouvez plutôt lancer praxity identity init '${course}' --rederive --confirm-unpublished ; ces pages recevront alors de nouveaux identifiants.`
+								? `Initialisation des identités refusée : lesson-1.prax:${line} est une page qui porte le même titre qu’une autre page ; Praxity ne peut pas savoir quelle page garde quel identifiant. Pour conserver les identifiants des pages, remettez la page où elle était, puis lancez praxity identity init '${course}'. Seulement si ce cours n’a jamais été publié, vous pouvez plutôt lancer praxity identity init '${course}' --rederive --confirm-unpublished ; ces pages recevront alors de nouveaux identifiants.`
 								: `Identity initialization refused: lesson-1.prax:${line} is a page with the same title as another page, so Praxity can't tell which page keeps which ID. To keep the page IDs, move the page back to where it was, then run praxity identity init '${course}'. Only if this course has never been published, you can instead run praxity identity init '${course}' --rederive --confirm-unpublished; those pages then get new IDs.`,
 						);
 						expect(JSON.parse(refusedExport.stdout).error.message).toBe(
 							locale === "fr"
-								? `Export refusé : lesson-1.prax:${line} est une page qui porte le même titre qu'une autre page ; Praxity ne peut pas savoir quelle page garde quel identifiant. Pour conserver les identifiants des pages, remettez la page où elle était, lancez praxity identity init '${course}', puis relancez l'export. Seulement si ce cours n'a jamais été publié, vous pouvez plutôt lancer praxity identity init '${course}' --rederive --confirm-unpublished ; ces pages recevront alors de nouveaux identifiants.`
+								? `Export refusé : lesson-1.prax:${line} est une page qui porte le même titre qu’une autre page ; Praxity ne peut pas savoir quelle page garde quel identifiant. Pour conserver les identifiants des pages, remettez la page où elle était, lancez praxity identity init '${course}', puis relancez l’export. Seulement si ce cours n’a jamais été publié, vous pouvez plutôt lancer praxity identity init '${course}' --rederive --confirm-unpublished ; ces pages recevront alors de nouveaux identifiants.`
 								: `Export refused: lesson-1.prax:${line} is a page with the same title as another page, so Praxity can't tell which page keeps which ID. To keep the page IDs, move the page back to where it was, run praxity identity init '${course}', then export again. Only if this course has never been published, you can instead run praxity identity init '${course}' --rederive --confirm-unpublished; those pages then get new IDs.`,
 						);
 						expect(await projectDiskSnapshot(course)).toEqual(bytes);
@@ -635,12 +635,12 @@ describe("SCORM export end-to-end", () => {
 			expect(refusedExport.exitCode).toBe(1);
 			expect(JSON.parse(refused.stdout).error.message).toBe(
 				locale === "fr"
-					? `Initialisation des identités refusée : lesson-1.prax:9 répète un bloc qui a déjà un identifiant ; Praxity ne peut pas savoir quelle copie le garde. Modifiez ou supprimez la copie en trop, puis lancez praxity identity init '${projectDir}'. La copie dont le texte n'a pas changé garde l'identifiant d'origine.`
+					? `Initialisation des identités refusée : lesson-1.prax:9 répète un bloc qui a déjà un identifiant ; Praxity ne peut pas savoir quelle copie le garde. Modifiez ou supprimez la copie en trop, puis lancez praxity identity init '${projectDir}'. La copie dont le texte n’a pas changé garde l’identifiant d’origine.`
 					: `Identity initialization refused: lesson-1.prax:9 repeats a block that already has an ID, so Praxity can't tell which copy keeps it. Change or remove the extra copy, then run praxity identity init '${projectDir}'. The copy with the unchanged text keeps the original ID.`,
 			);
 			expect(JSON.parse(refusedExport.stdout).error.message).toBe(
 				locale === "fr"
-					? `Export refusé : lesson-1.prax:9 répète un bloc qui a déjà un identifiant. Modifiez ou supprimez la copie en trop, lancez praxity identity init '${projectDir}', puis relancez l'export.`
+					? `Export refusé : lesson-1.prax:9 répète un bloc qui a déjà un identifiant. Modifiez ou supprimez la copie en trop, lancez praxity identity init '${projectDir}', puis relancez l’export.`
 					: `Export refused: lesson-1.prax:9 repeats a block that already has an ID. Change or remove the extra copy, run praxity identity init '${projectDir}', then export again.`,
 			);
 			expect(await projectDiskSnapshot(projectDir)).toEqual(bytes);
@@ -731,7 +731,7 @@ describe("SCORM export end-to-end", () => {
 			],
 			[
 				"fr",
-				`Exécutez praxity identity init '${projectDir}' pour enregistrer les identités des pages et des blocs, puis relancez l'export. Corrigez d'abord toute erreur de source ou d'identité signalée.`,
+				`Exécutez praxity identity init '${projectDir}' pour enregistrer les identités des pages et des blocs, puis relancez l’export. Corrigez d’abord toute erreur de source ou d’identité signalée.`,
 			],
 		]) {
 			const refused = await runPraxityCli([...args, "--lang", locale], runtime);
@@ -741,7 +741,7 @@ describe("SCORM export end-to-end", () => {
 			expect(refused.stderr).toContain(advice);
 			expect(JSON.parse(refused.stdout).error.message.split("\n")[0]).toBe(
 				locale === "fr"
-					? "Export refusé : les identités du cours doivent être enregistrées ou examinées avant l'export."
+					? "Export refusé : les identités du cours doivent être enregistrées ou examinées avant l’export."
 					: "Export refused: course identity must be recorded or reviewed before export.",
 			);
 			await expect(
@@ -892,7 +892,7 @@ describe("SCORM export end-to-end", () => {
 			expect(JSON.parse(exported.stdout).error.message).toBe(
 				locale === "en"
 					? `Export refused: lesson-1.prax:5 repeats a block that already has an ID. Change or remove the extra copy, run praxity identity init '${projectDir}', then export again.`
-					: `Export refusé : lesson-1.prax:5 répète un bloc qui a déjà un identifiant. Modifiez ou supprimez la copie en trop, lancez praxity identity init '${projectDir}', puis relancez l'export.`,
+					: `Export refusé : lesson-1.prax:5 répète un bloc qui a déjà un identifiant. Modifiez ou supprimez la copie en trop, lancez praxity identity init '${projectDir}', puis relancez l’export.`,
 			);
 			expect(exported.stderr).not.toContain("--rederive");
 			expect(exported.stderr).not.toContain('block "Repeated."');
@@ -1037,7 +1037,7 @@ describe("SCORM export end-to-end", () => {
 							expect(result.exitCode).toBe(1);
 							expect(
 								JSON.parse(result.stdout).error.message.replace(
-									/\s(?:No files were changed|Aucun fichier n'a été modifié)\..*/su,
+									/\s(?:No files were changed|Aucun fichier n’a été modifié)\..*/su,
 									"",
 								),
 							).toBe(
@@ -1046,8 +1046,8 @@ describe("SCORM export end-to-end", () => {
 										? `Identity initialization refused: existing blocks could not be matched. Run praxity identity init '${projectDir}' --rederive --confirm-unpublished only if this course has never been published.`
 										: `Export refused: course identity must be recorded or reviewed before export.\nExisting blocks could not be matched. Run praxity identity init '${projectDir}' --rederive --confirm-unpublished only if this course has never been published.\nlesson-1.prax:5: page "First", block "Unrelated replacement."`
 									: command === "init"
-										? `Initialisation des identités refusée : certains blocs existants n'ont pas pu être associés. Exécutez praxity identity init '${projectDir}' --rederive --confirm-unpublished uniquement si ce cours n'a jamais été publié.`
-										: `Export refusé : les identités du cours doivent être enregistrées ou examinées avant l'export.\nCertains blocs existants n'ont pas pu être associés. Exécutez praxity identity init '${projectDir}' --rederive --confirm-unpublished uniquement si ce cours n'a jamais été publié.\nlesson-1.prax:5 : page "First", bloc "Unrelated replacement."`,
+										? `Initialisation des identités refusée : certains blocs existants n’ont pas pu être associés. Exécutez praxity identity init '${projectDir}' --rederive --confirm-unpublished uniquement si ce cours n’a jamais été publié.`
+										: `Export refusé : les identités du cours doivent être enregistrées ou examinées avant l’export.\nCertains blocs existants n’ont pas pu être associés. Exécutez praxity identity init '${projectDir}' --rederive --confirm-unpublished uniquement si ce cours n’a jamais été publié.\nlesson-1.prax:5 : page "First", bloc "Unrelated replacement."`,
 							);
 						}
 						expect(await loadIdentityStore(projectDir)).toEqual(saved);
@@ -1317,7 +1317,7 @@ describe("SCORM export end-to-end", () => {
 		],
 		[
 			"fr",
-			"La redérivation attribue de nouveaux identifiants aux blocs. Les données des apprenants de toute version publiée auparavant ne correspondront plus aux nouveaux blocs. Utilisez --confirm-unpublished uniquement si ce cours n'a jamais été publié.",
+			"La redérivation attribue de nouveaux identifiants aux blocs. Les données des apprenants de toute version publiée auparavant ne correspondront plus aux nouveaux blocs. Utilisez --confirm-unpublished uniquement si ce cours n’a jamais été publié.",
 		],
 	])("rewritten unpublished course in %s", (locale, warning) => {
 		let runtime: { appVersion: string; exportAssetsDir: string };

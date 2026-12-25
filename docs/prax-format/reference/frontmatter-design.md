@@ -173,12 +173,15 @@ In windows below 360 px, sizes scale down further with the window width.
 
 Body text uses a line height of 1.55 and headings 1.2. The same sizes apply inside
 columns, notes, accordions, tab panels, and assessment cards. `headingSize` and
-`lineHeight` are kept in source with no published effect.
+`lineHeight` are kept in source with no published effect, and Studio reports
+`ignored-design-setting` for each.
 
 ## Spacing and layout
 
 The theme sets the default spacing, 66ch reading measure, corner radii and shadows.
-The following saved settings have no effect on these defaults.
+The following saved settings have no effect on these defaults. For `density`,
+`blockSpacing` and `contentMaxWidth`, inspection and export report
+`ignored-design-setting` once per authored course or lesson setting.
 
 - `density`: `compact | comfortable | spacious`
 - `blockSpacing`: `compact | default | spacious`

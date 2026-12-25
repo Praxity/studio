@@ -481,6 +481,7 @@ it("Guided slides list no notes on the module complete screen and the slide's no
 	const draft = "Link “Draft” goes to “#”, which is a placeholder address.";
 	toggle.click();
 	expect(toggle.textContent).toBe("Reviewer notes (0)");
+	expect(doc.querySelector(".prx-review-notes-list")?.getAttribute("role")).toBe("list");
 	next.click();
 	await Promise.resolve();
 	expect(toggle.textContent).toBe("Reviewer notes (1)");

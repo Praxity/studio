@@ -252,3 +252,90 @@ for (const layout of ["sidebar", "bottomBar"]) {
 		}
 	});
 }
+
+const printedCourse = `# First page
+
+A line of course content.
+
+::: choice Which bed gets the most sun?
+(x) The south bed
+( ) The north bed
+:::
+
+::: retrieval-sheet Garden recall
+:: Which month suits sowing?
+answer: April
+:: Which tool loosens soil?
+answer: A fork
+:::
+`;
+
+for (const deck of [false, true]) {
+	test(`prints ${deck ? "Guided slides" : "a page"} without review controls, or other answer keys beside a retrieval sheet`, async ({
+		page,
+	}) => {
+		const root = await mkdtemp(
+			join(process.env.PRAXITY_TEST_ARTIFACTS ?? tmpdir(), "review-print-"),
+		);
+		await writeFile(
+			join(root, "course.yaml"),
+			`title: Review print\n${deck ? "moduleDeck: true\n" : ""}lessons: [one.prax]\n`,
+		);
+		await writeFile(join(root, "one.prax"), printedCourse);
+		const result = await runPraxityCli(["studio", root, "--review", "--no-open"], {
+			appVersion: "0.3.0",
+			exportAssetsDir: resolve(import.meta.dirname, "../../resources/export-assets"),
+		});
+		try {
+			expect(result.exitCode, result.stderr).toBe(0);
+			await page.addInitScript(() => {
+				window.print = () => {};
+			});
+			await page.goto(result.stdout.trim());
+			const sidebar = page.locator(".prx-review-sidebar");
+			await expect(sidebar).toHaveCount(1);
+			await expect(page.locator("[data-retrieval-enhanced]")).toHaveCount(1);
+			await page
+				.locator(".prx-review-show-answers")
+				.first()
+				.evaluate((button: HTMLButtonElement) => button.click());
+			await page
+				.locator(".prx-review-toggle")
+				.evaluate((button: HTMLButtonElement) => button.click());
+			await expect(sidebar).not.toHaveClass(/--collapsed/);
+			const controls = page.locator(
+				".prx-review-sidebar, .prx-review-overlay, .prx-review-toggle, .prx-review-action, .prx-review-authoring",
+			);
+			const shown = () =>
+				controls.evaluateAll((nodes) =>
+					nodes.filter((node) => node.checkVisibility()).map((node) => node.className),
+				);
+			expect(await shown()).not.toEqual([]);
+
+			const key = page.locator("[data-praxity-answer-key]");
+			const sheet = page.locator("[data-retrieval-sheet]");
+			await page.emulateMedia({ media: "print" });
+			expect(await shown()).toEqual([]);
+			await expect(key).toBeVisible();
+			await expect(
+				page.getByText("A line of course content.", { exact: true }).first(),
+			).toBeVisible();
+			if (!deck)
+				await expect(page.locator(".praxity-layout-wrapper")).toHaveCSS("margin-right", "0px");
+
+			await page.emulateMedia({ media: "screen" });
+			await sheet
+				.locator(":scope > .praxity-button")
+				.evaluate((button: HTMLButtonElement) => button.click());
+			await expect(page.locator("html")).toHaveAttribute("data-praxity-retrieval-print");
+			await page.emulateMedia({ media: "print" });
+			await expect(sheet).toBeVisible();
+			await expect(key).toBeHidden();
+			expect(await shown()).toEqual([]);
+		} finally {
+			await page.goto("about:blank");
+			await result.studioServer?.close();
+			await rm(root, { recursive: true });
+		}
+	});
+}
