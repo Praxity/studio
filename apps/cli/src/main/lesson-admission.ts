@@ -32,7 +32,12 @@ export async function readLessonSource(
 		courseDir,
 		async (root) => {
 			const bytes = (await readFileWithin(root, join(root, filename))) as Buffer;
-			const source = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+			let source: string;
+			try {
+				source = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+			} catch (error) {
+				throw new Error(`Invalid UTF-8 in ${filename}`, { cause: error });
+			}
 			refuseGrammar3(filename, source, options.lessonReads);
 			return source;
 		},
