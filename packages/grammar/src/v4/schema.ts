@@ -57,6 +57,7 @@ import {
 import { hasSpacedAddress, tokenizeInline } from "./inline.ts";
 import { lineColumn, tokenizeLesson } from "./lex/index.ts";
 import { expectedValue } from "./tree/analyze.ts";
+import { spacedPart } from "./tree/body.ts";
 import { readHeaderSettings } from "./tree/build.ts";
 import type {
 	AnalysisDiagnostic,
@@ -112,6 +113,7 @@ export interface BlockDefinition extends BodyDefinition {
 	settings: Readonly<Record<string, SettingDefinition>>;
 	partLabels: Readonly<Record<string, string>>;
 	allowedChildren: readonly TreeKind[];
+	allowedBlocks?: readonly string[];
 	childCounts: readonly ChildConstraint[];
 	insertTemplate: string;
 	itemDefinition?: BlockDefinition;
@@ -385,6 +387,36 @@ const prose: readonly TreeKind[] = [
 	"part",
 	"recovery",
 ];
+const proseBlocks: readonly string[] = ["text", "float"];
+type ChildShape = Pick<TreeNode, "kind" | "type"> &
+	Partial<Pick<TreeNode, "children" | "settings">>;
+const onlyHoldsTable = ({ type, children, settings }: ChildShape) =>
+	type === "table" &&
+	children?.every(({ kind }) => kind === "table") &&
+	!settings?.some(({ name }) => name === "chart");
+export function allowsChild(definition: BlockDefinition, child: ChildShape): boolean {
+	return (
+		definition.allowedChildren.includes(child.kind) &&
+		(child.kind !== "block" ||
+			(definition.allowedBlocks?.includes(child.type ?? "") ?? true) ||
+			(definition.allowedChildren.includes("table") && onlyHoldsTable(child) === true))
+	);
+}
+function refusedChildren(definition: BlockDefinition, owner: TreeNode): TreeNode[] {
+	return owner.children.flatMap((child) => {
+		const inner = child.kind === "block" ? getDefinition(child.type ?? "") : undefined;
+		if (child.kind === "block" && !inner && definition.allowedChildren.includes("block")) return [];
+		if (!allowsChild(definition, child))
+			return child.kind === "body" && spacedPart(child.raw, definition) ? [] : [child];
+		if (
+			!definition.allowedBlocks ||
+			!inner?.allowedChildren.includes("block") ||
+			inner.allowedBlocks
+		)
+			return [];
+		return refusedChildren(definition, child).filter((nested) => nested.kind === "block");
+	});
+}
 function subject(
 	kind: SubjectDefinition["kind"] = "title",
 	required = false,
@@ -456,8 +488,10 @@ function constraints(
 				args: { type: node.type ?? node.kind, subject: definition.subject.kind },
 			});
 	}
-	for (const child of node.children) {
-		if (!definition.allowedChildren.includes(child.kind))
+	const reportsOwnChildren = node.type !== "group" && parent?.type !== "free-response";
+	const unclosed = node.kind === "block" && !node.closer;
+	for (const child of unclosed ? [] : refusedChildren(definition, node)) {
+		if (reportsOwnChildren || !definition.allowedChildren.includes(child.kind))
 			issues.push(
 				node.kind === "item" && parent?.type === "self-check" && child.raw.startsWith("model:")
 					? { code: "model-after-criterion", span: child.span }
@@ -467,6 +501,7 @@ function constraints(
 							args: {
 								type: node.type ?? node.kind,
 								child: child.type ?? child.kind,
+								childKind: child.kind,
 								...(child.kind === "body" && definition.literalText
 									? { rule: "continuation" }
 									: {}),
@@ -1007,7 +1042,7 @@ function media(type: "video" | "audio"): BlockDefinition {
 				end: numberSetting("end", 0),
 				...(type === "video" ? { autoplay: toggle("autoplay") } : {}),
 			},
-			allowedChildren: ["part", "body", "recovery"],
+			allowedChildren: ["part", "recovery"],
 		},
 	);
 }
@@ -1023,14 +1058,6 @@ export const ASSESSMENT_TYPES = [
 	"matrix",
 	"hotspot",
 ] as const;
-const groupContentTypes: readonly string[] = [
-	...ASSESSMENT_TYPES,
-	"text",
-	"heading",
-	"image",
-	"divider",
-	"table",
-];
 const assessmentSettings = {
 	...universal,
 	points: numberSetting("points", 0),
@@ -1211,16 +1238,22 @@ function responseConstraints(node: TreeNode): DefinitionIssue[] {
 			if (!String(entry.text?.value ?? "").trim()) fail("nonempty-response", entry);
 	};
 	if (node.type === "free-response") {
+		const definition = BLOCK_SCHEMA["free-response"];
 		const proseOnly = (owner: TreeNode) => {
 			for (const child of owner.children) {
 				if (child.kind === "part" || child.kind === "recovery") continue;
-				if (!["body", "list", "list-entry"].includes(child.kind) && child.type !== "text")
-					issues.push({
-						code: "disallowed-child",
-						span: child.header ?? child.span,
-						args: { type: "free-response", child: child.type ?? child.kind },
-					});
-				else if (child.kind === "body") {
+				if (child.kind !== "list-entry" && !allowsChild(definition, child)) {
+					if (owner !== node)
+						issues.push({
+							code: "disallowed-child",
+							span: child.header ?? child.span,
+							args: {
+								type: "free-response",
+								child: child.type ?? child.kind,
+								childKind: child.kind,
+							},
+						});
+				} else if (child.kind === "body") {
 					for (const line of tokenizeLesson(child.raw).lines) {
 						if (line.kind !== "code-fence" && line.kind !== "math-fence") continue;
 						issues.push({
@@ -1288,6 +1321,9 @@ function responseConstraints(node: TreeNode): DefinitionIssue[] {
 				const statements = listEntries(node, false);
 				empty(statements);
 				if (!statements.length) fail("matrix-statements-required");
+				for (const statement of statements)
+					for (const nested of statement.children.filter((c) => c.kind === "list"))
+						fail("flat-statements", nested);
 				if (node.children.find((c) => c.kind === "list")?.ordered !== true && numeric === undefined)
 					fail("scale-before-statements");
 			}
@@ -1407,7 +1443,10 @@ function responseConstraints(node: TreeNode): DefinitionIssue[] {
 		for (const child of node.children)
 			if (child.type === "self-check")
 				issues.push({ code: "self-check-in-group", span: child.header ?? child.span });
-			else if (child.kind === "block" && !groupContentTypes.includes(child.type ?? ""))
+			else if (
+				child.kind === "block" &&
+				!getDefinition("group")?.allowedBlocks?.includes(child.type ?? "")
+			)
 				fail("group-assessments-or-prose", child);
 		const nested = node.children
 			.filter((child) => child.type !== "group")
@@ -1451,7 +1490,10 @@ function responseConstraints(node: TreeNode): DefinitionIssue[] {
 }
 
 export const BLOCK_SCHEMA: Readonly<Record<string, BlockDefinition>> = {
-	text: block("text", "::: text\nText\n:::\n", { subject: subject("none") }),
+	text: block("text", "::: text\nText\n:::\n", {
+		subject: subject("none"),
+		allowedBlocks: proseBlocks,
+	}),
 	note: block("note", "::: note {tone=note}\nText\n:::\n", {
 		heading: true,
 		settings: {
@@ -1466,10 +1508,12 @@ export const BLOCK_SCHEMA: Readonly<Record<string, BlockDefinition>> = {
 			),
 		},
 		settingAliases: { color: "tone", colour: "tone" },
+		allowedBlocks: proseBlocks,
 	}),
 	quote: block("quote", "::: quote\nQuoted words\nspeaker: Speaker\n:::\n", {
 		subject: subject("none"),
 		parts: ["speaker", "work"],
+		allowedBlocks: proseBlocks,
 		settings: {
 			...universal,
 			style: vocabularySetting("quote", "style"),
@@ -1497,7 +1541,7 @@ export const BLOCK_SCHEMA: Readonly<Record<string, BlockDefinition>> = {
 		subject: subject("url", true, isSafeEmbedUrl),
 		parts: ["title"],
 		settings: { ...universal, height: numberSetting("height", 0, undefined, true, true) },
-		allowedChildren: ["part", "body", "recovery"],
+		allowedChildren: ["part", "recovery"],
 	}),
 	bookmark: block("bookmark", "::: bookmark [Resource](https://example.com)\n:::\n", {
 		subject: subject("link", true, linkSubject),
@@ -1518,13 +1562,14 @@ export const BLOCK_SCHEMA: Readonly<Record<string, BlockDefinition>> = {
 		body: "turns",
 		parts: ["caption"],
 		settings: { ...universal, style: vocabularySetting("dialogue", "style") },
-		allowedChildren: ["turn", "part", "body", "recovery"],
+		allowedChildren: ["turn", "part", "recovery"],
 	}),
 	table: block("table", "::: table\n| Heading | Value |\n| --- | --- |\n| Example | 1 |\n:::\n", {
 		subject: subject("none"),
 		body: "tables",
 		parts: ["title", "subtitle", "caption", "alt", "xLabel", "yLabel", "description"],
-		allowedChildren: ["table", "part", "body", "recovery"],
+		allowedChildren: ["table", "part", "recovery"],
+		childCounts: [{ kind: "table", min: 0, max: 1 }],
 		settings: {
 			...universal,
 			chart: vocabularySetting("table", "chart"),
@@ -1551,7 +1596,8 @@ export const BLOCK_SCHEMA: Readonly<Record<string, BlockDefinition>> = {
 		body: "tables",
 		parts: ["caption"],
 		settings: { ...universal, columns, size: vocabularySetting("stats", "size") },
-		allowedChildren: ["table", "part", "body", "recovery"],
+		allowedChildren: ["table", "part", "recovery"],
+		childCounts: [{ kind: "table", min: 0, max: 1 }],
 	}),
 	accordion: container("accordion", {
 		style: vocabularySetting("accordion", "style"),
@@ -1635,6 +1681,8 @@ export const BLOCK_SCHEMA: Readonly<Record<string, BlockDefinition>> = {
 			private: toggle("private"),
 		},
 		settingAliases: { downloadAs: "download" },
+		allowedChildren: ["body", "list", "block", "part", "recovery"],
+		allowedBlocks: ["text"],
 	}),
 	"write-distractors": block(
 		"write-distractors",
@@ -1797,13 +1845,14 @@ export const BLOCK_SCHEMA: Readonly<Record<string, BlockDefinition>> = {
 				pointsOverride: numberSetting("pointsOverride", 0),
 				deckGate: vocabularySetting("group", "deckGate"),
 			},
+			allowedBlocks: [...ASSESSMENT_TYPES, "text", "table"],
 		},
 	),
 	checklist: block("checklist", "::: checklist\n- [ ] First task\n:::\n", {
 		heading: true,
 		body: "tasks",
 		settings: { ...universal, required: toggle("required"), shuffle: toggle("shuffle") },
-		allowedChildren: ["task", "body", "recovery"],
+		allowedChildren: ["task", "recovery"],
 		childCounts: [{ kind: "task", min: 1 }],
 	}),
 	signature: block(
@@ -2071,6 +2120,16 @@ const completableTypes: readonly string[] = [
 	"signature",
 	"self-check",
 ];
+function oneConditionHoldsNext(rule: TreeNode): boolean {
+	return (
+		!rule.children.some((part) => part.name === "and") &&
+		rule.children.some(
+			(part) =>
+				part.name === "then" &&
+				parseRuleAction(String(part.value?.value ?? ""))?.type === "disableCompletion",
+		)
+	);
+}
 function conditionFields({ type = "" }: TreeNode): readonly string[] {
 	if (type === "cards") return BLOCK_FIELDS.card;
 	if (type === "self-check") return BLOCK_FIELDS.selfCheck;
@@ -2104,9 +2163,9 @@ export function validateCourse(
 	const nodes = new Map<CourseLesson, TreeNode[]>();
 	const pageOf = new Map<TreeNode, TreeNode>();
 	const namePages = new Map<string, Map<TreeNode, CourseLesson>>();
-	const isHidden = (page: TreeNode) =>
-		page.settings.some((s) => s.name === "hide" && s.value.value === true);
+	const isHidden = (page: TreeNode) => [true, "true"].includes(settingValue(page, "hide") ?? false);
 	const practiceAncestors = new Map<CourseLesson, ReadonlySet<TreeNode>>();
+	const publishedNames = new Set<string>();
 	const inline = new Map<CourseLesson, InlineNode[]>();
 	const metadata = new Map<CourseLesson, Record<string, unknown>>();
 	const occurrence = (lesson: CourseLesson, start: number): CourseOccurrence => ({
@@ -2176,7 +2235,10 @@ export function validateCourse(
 			namedNodes.set(name, [...(namedNodes.get(name) ?? []), node]);
 			const page = pageOf.get(node);
 			if (page) namePages.set(name, (namePages.get(name) ?? new Map()).set(page, lesson));
-			if (!first && node.type === "self-check") selfCheckNames.add(name);
+			if (!page || !isHidden(page)) {
+				if (!publishedNames.has(name) && node.type === "self-check") selfCheckNames.add(name);
+				publishedNames.add(name);
+			}
 			if (
 				isPrivateChoice(node) ||
 				["retrieval-sheet", "write-distractors", "highlight"].includes(node.type ?? "")
@@ -2293,9 +2355,14 @@ export function validateCourse(
 			...options.pageStyles,
 			...(data.pageStyles as Record<string, unknown> | undefined),
 		};
-		const checkName = (name: string, kind: "block" | "variable", start: number) => {
+		const checkName = (
+			name: string,
+			kind: "block" | "variable",
+			start: number,
+			holdsNext = false,
+		) => {
 			if (kind === "block" ? !names.has(name) : !Object.hasOwn(variables, name))
-				report(lesson, "unknown-logic-name", start, { name, kind });
+				report(lesson, "unknown-logic-name", start, { name, kind, holdsNext });
 		};
 		const checkJump = (name: string, rule: TreeNode, start: number) => {
 			const page = pageOf.get(rule);
@@ -2309,18 +2376,21 @@ export function validateCourse(
 			condition: string,
 			owner: TreeNode,
 			start: number,
+			holdsNext: boolean,
 		) => {
 			const page = pageOf.get(owner);
 			const holders = namePages.get(name);
 			if (!page || !holders || isHidden(page) || holders.has(page) || selfCheckNames.has(name))
 				return;
-			if ([...holders.keys()].every(isHidden)) {
-				report(lesson, "unknown-logic-name", start, { name, kind: "block" });
+			const holder = [...holders].find(([candidate]) => !isHidden(candidate));
+			if (!holder) {
+				report(lesson, "unknown-logic-name", start, { name, kind: "block", holdsNext });
 				return;
 			}
-			const [[target, targetLesson]] = holders;
+			const [target, targetLesson] = holder;
 			report(lesson, "logic-block-other-page", start, {
 				name,
+				holdsNext,
 				condition,
 				page: String(target.subject?.value ?? ""),
 				pagePath: targetLesson.path,
@@ -2335,8 +2405,11 @@ export function validateCourse(
 			else if (match?.[1] === "block")
 				checkField(match[2], condition.field ?? "", owner, lesson, start, span);
 			if (match && universal.name.accepts(match[2])) {
-				checkName(match[2], match[1] as "block" | "variable", start);
-				if (match[1] === "block") checkConditionPage(match[2], value, owner, start);
+				const page = pageOf.get(owner);
+				const holdsNext =
+					match[1] === "block" && !!page && !isHidden(page) && oneConditionHoldsNext(owner);
+				checkName(match[2], match[1] as "block" | "variable", start, holdsNext);
+				if (match[1] === "block") checkConditionPage(match[2], value, owner, start, holdsNext);
 			} else report(lesson, "response-invariant", start, { rule: "valid-condition-required" });
 		};
 		for (const node of inline.get(lesson) ?? [])
@@ -2487,16 +2560,19 @@ export const TURN_INTO: Readonly<Record<string, readonly ConversionDeclaration[]
 			conversionTargets(type).map((target) => conversion(type, target)),
 		]),
 	);
+const leafKinds = ["heading", "image", "divider"] as const satisfies readonly TreeKind[];
 export const WRAP_IN: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
 	Object.keys(BLOCK_SCHEMA).map((type) => [
 		type,
 		["page", "rule"].includes(type)
 			? []
-			: [
-					...itemConversions.filter((t) => t !== "cards"),
-					"note",
-					...(groupContentTypes.includes(type) ? ["group"] : []),
-				],
+			: [...itemConversions.filter((target) => target !== "cards"), "note", "group"].filter(
+					(target) => {
+						const { itemDefinition, ...definition } = BLOCK_SCHEMA[target];
+						const kind = leafKinds.find((leaf) => leaf === type) ?? "block";
+						return allowsChild(itemDefinition ?? definition, { kind, type });
+					},
+				),
 	]),
 );
 

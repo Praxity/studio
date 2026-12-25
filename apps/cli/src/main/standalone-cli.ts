@@ -95,6 +95,7 @@ const result = await runPraxityCli(args, {
 		),
 	writeNotice: (text) => process.stderr.write(text),
 	appVersion: process.env.PRAXITY_APP_VERSION ?? "unknown",
+	sourceRevision: process.env.PRAXITY_SOURCE_REVISION,
 	exportAssetsDir: path.join(path.dirname(fileURLToPath(import.meta.url)), "export-assets"),
 	expectedAppVersion: process.env.PRAXITY_APP_VERSION,
 	expectedViewerSourceHash: process.env.PRAXITY_VIEWER_SOURCE_HASH,

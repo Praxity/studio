@@ -5,7 +5,7 @@
 	"logicAdvice": {
 		"otherPage": {
 			"message": "Line {line}: the condition {condition} can't read the block \"{name}\", because that block is on another page (\"{page}\", {pagePath} line {pageLine}). The condition always treats it as unanswered",
-			"hint": "On that page, add a rule that reads \"{name}\" and sets a variable. Then test the variable in this condition."
+			"hint": "Under \"variables:\" at the top of the lesson, add a variable, for example \"ready: false\". On that other page, add a rule that reads \"{name}\" and sets the variable. Then test the variable in this condition."
 		},
 		"jump": {
 			"message": "Line {line}: jump @{name} finds no block or heading with that name on another published page, so Next opens the following page",
@@ -584,7 +584,7 @@
 		"orphaned": "The target was removed",
 		"escapes-range": "The text escapes this block",
 		"not-allowed": "This operation is not allowed here",
-		"source-invalid": "Fix the source errors in the selected lesson before editing.",
+		"source-invalid": "This lesson has an error, so Studio can’t change it here. Fix the error in the lesson file first.",
 		"bad-yaml": "Fix the YAML frontmatter in the selected lesson before editing.",
 		"identity-retirement-pending": "Review the course's removed content before editing.",
 		"invalid-args": "The operation values are invalid",

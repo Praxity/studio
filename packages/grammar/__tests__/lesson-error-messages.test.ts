@@ -105,8 +105,33 @@ describe("lesson error messages", () => {
 		],
 		[
 			"::: free-response Question?\n::: note\nText\n:::\n:::",
-			'This can’t go inside a "free-response" block. Move it out, or remove it.',
-			"Ceci ne peut pas aller dans un bloc « free-response ». Déplacez-le ailleurs ou retirez-le.",
+			'A "note" block can’t go inside a "free-response" block. Put it before or after the "free-response" block.',
+			"Un bloc « note » ne peut pas aller dans un bloc « free-response ». Placez-le avant ou après le bloc « free-response ».",
+		],
+		[
+			"::: note\nText\n\n::: checklist\n- [ ] Task\n:::\n:::",
+			'A "checklist" block can’t go inside a "note" block. Put it before or after the "note" block.',
+			"Un bloc « checklist » ne peut pas aller dans un bloc « note ». Placez-le avant ou après le bloc « note ».",
+		],
+		[
+			"::: checklist\nDo these first.\n\n- [ ] Task\n:::",
+			'This text can’t go inside a "checklist" block. Put it before or after the block.',
+			"Ce texte ne peut pas aller dans un bloc « checklist ». Placez-le avant ou après le bloc.",
+		],
+		[
+			"::: table\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n| C | D |\n| --- | --- |\n| 3 | 4 |\n:::",
+			'A "table" block needs at most 1 table. This one has 2.',
+			"Il faut au plus 1 tableau dans un bloc « table ». Ici, il y en a 2.",
+		],
+		[
+			"::: matrix Rate each one\n1. Low\n2. High\n\n- Clear\n  - Short\n:::",
+			"A statement can’t contain a nested list. Put every statement at the same level.",
+			"Un énoncé ne peut pas contenir de liste imbriquée. Mettez tous les énoncés au même niveau.",
+		],
+		[
+			"::: video /assets/a.mp4\ncaption : The exit\n:::",
+			'Remove the space before the colon. Write "caption:".',
+			"Retirez l’espace avant les deux-points. Écrivez « caption: ».",
 		],
 		[
 			"::: accordion {nosuch=1}\n:: One\nText\n:: Two\nText\n:::",

@@ -18,6 +18,33 @@ its `itemDefinition`, and `childDefinitions` holds other child-only types.
 A child definition is permitted only where its parent lists it in `allowedChildren`;
 `back` is allowed only in a cards item, at most once.
 
+## Blocks inside other blocks
+
+Studio refuses blocks and text that a block can't publish, with an error at the
+line.
+
+- Items of accordion, tabs, sequence, cards, comparison and columns can hold any
+  block. So can the back of a card and a float on the page.
+- A text, note or quote holds paragraphs, lists, headings, images, code, math,
+  tables and dividers. It can also hold a text or float block with the same kind
+  of content. Put a checklist, a question or any other block before or after it.
+  Images there need alt text or `decorative`, as everywhere, but their other
+  settings have no effect. A `table` block there can hold only the table: no
+  title, caption or other named part, and no `chart`. Its other settings have no
+  effect.
+- Checklist, table, stats, dialogue, video, audio and embed hold only the lines
+  their sections describe. Put introductory text before the block.
+- [Groups](blocks-assessments.md#group) and
+  [free-response questions](blocks-assessments.md#free-response) have their own
+  rules.
+
+In blocks.json, `allowedBlocks` lists the blocks that a definition can hold. When
+`allowedChildren` includes `block` and there is no `allowedBlocks`, any block fits.
+
+Write a part's colon directly after its name: `caption:`, not `caption :`. In a
+block that holds no loose text, a space before the colon is an error, because the
+line would not be published. Elsewhere it's a warning and the line stays text.
+
 ## Shared block settings
 
 These settings apply to blocks, images, headings, dividers, items and back faces when their reference section links here. Page and rule settings are listed separately. Keys are case-sensitive. Boolean keys can stand alone for true.

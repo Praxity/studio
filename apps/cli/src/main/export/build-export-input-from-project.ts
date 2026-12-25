@@ -432,7 +432,8 @@ async function prepareIdentity(
 	}
 	const lessonReads = options.identitySession?.lessonReads() ?? new Map<string, ReadLessonResult>();
 	const savedSources = new Map<string, string>();
-	if (options.lessonSource !== undefined) refuseGrammar3(options.lessonSource, lessonReads);
+	if (options.lessonSource !== undefined)
+		refuseGrammar3(options.lessonFilename ?? "lesson", options.lessonSource, lessonReads);
 	const { lessonFilesOnDisk } = await readExportManifest(options);
 	for (const filename of lessonFilesOnDisk)
 		savedSources.set(

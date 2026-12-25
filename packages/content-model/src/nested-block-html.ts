@@ -5,8 +5,11 @@ export function nestedBlockHtml(block: {
 	data?: Record<string, unknown> | null;
 }): string {
 	const data = block.data ?? {};
-	if (block.type === "image")
-		return `<img src="${escapeHtml(String(data.src ?? ""))}" alt="${escapeHtml(String(data.alt ?? ""))}">`;
+	if (block.type === "image") {
+		const src = String(data.src ?? "").replace(/^\/assets\//, "assets/");
+		const alt = data.decorative === true ? "" : String(data.alt ?? "");
+		return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}"${data.decorative === true ? ' role="presentation"' : ""}>`;
+	}
 	if (block.type === "code")
 		return `<pre><code>${escapeHtml(String(data.code ?? ""))}</code></pre>`;
 	return typeof data.content === "string" ? data.content : "";

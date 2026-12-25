@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { lessonPageBodyBlocks, lessonSourceText, type MessageRef } from "../src/index";
+import { lessonErrorMessage } from "../src/lesson-error-messages";
 import { readLesson, withLessonIds } from "../src/read-lesson";
 import * as lessonLex from "../src/v4/lex/index";
 import { BLOCK_SCHEMA } from "../src/v4/schema";
@@ -131,10 +132,12 @@ describe("grammar 4 reader", () => {
 		expect(parse).not.toHaveBeenCalled();
 		parse.mockRestore();
 	});
-	it("refuses grammar 3 firstPage metadata with conversion guidance", () => {
+	it("refuses grammar 3 firstPage metadata and names the Studio version to use", () => {
 		const lesson = readLesson('---\n"firstPage":\n  title: Old page\n---\n\n## Body\n\nText.\n');
 		expect(lesson.errors).toContainEqual(
-			expect.objectContaining({ message: expect.stringContaining("converter-v3-to-v4") }),
+			expect.objectContaining({
+				message: expect.stringContaining("use the version of Studio it was made with"),
+			}),
 		);
 		expect(lesson.pages).toEqual([]);
 	});
@@ -152,14 +155,12 @@ describe("grammar 4 reader", () => {
 		"when: score changes\nthen: show result",
 		"/assets/image.png\nalt: My image",
 		"https://example.org/movie.mp4",
-	])("refuses the complete legacy declaration %j with converter guidance", (legacy) => {
+	])("refuses the complete legacy declaration %j", (legacy) => {
 		const read = readLesson(`# First\n\n${legacy}\n`);
 		expect(read.hasErrors).toBe(true);
 		expect(read.blocks).toEqual([]);
 		expect(read.errors[0]).toMatchObject({ messageRef: { key: "grammar.v4.grammar-3" } });
-		expect(read.errors[0].message).toContain(
-			"convert <course-copy> --from 3 --out <new-output-directory>",
-		);
+		expect(read.errors[0].message).toContain("use the version of Studio it was made with");
 	});
 	it.each([
 		"```prax\nas:choice\nclose:card\n--- Second\n--\nvar: score = 0\nif: ready\nwhen: ready\ncard:back\n/assets/image.png\n```",
@@ -203,15 +204,17 @@ describe("grammar 4 reader", () => {
 		);
 		expect(lesson.tree.root.raw).toBe("# P\n::: choice Q\n(x) One\n(x) Two\n:::\n");
 	});
-	it("refuses grammar 3 with its conversion diagnostic", () => {
+	it("refuses grammar 3 in both languages", () => {
 		const lesson = readLesson("# P\nBody\nas: note\n");
 		expect(lesson.blocks).toEqual([]);
 		expect(lesson.hasErrors).toBe(true);
-		expect(lesson.errors[0].messageRef.args).toMatchObject({
-			command: expect.stringContaining(
-				"pnpm --dir ../praxity-converter --filter @praxity/convert convert <course-copy> --from 3 --out <new-output-directory>",
-			),
-		});
+		expect(lesson.errors[0].messageRef.key).toBe("grammar.v4.grammar-3");
+		expect(lessonErrorMessage("grammar-3", "en")).toBe(
+			"This lesson uses the old lesson format (grammar 3), which this version of Studio doesn’t read. To open or export this course, use the version of Studio it was made with.",
+		);
+		expect(lessonErrorMessage("grammar-3", "fr")).toBe(
+			"Cette leçon utilise l’ancien format de leçon (grammaire 3), que cette version de Studio ne lit pas. Pour ouvrir ou exporter ce cours, utilisez la version de Studio avec laquelle il a été créé.",
+		);
 	});
 	it("marks default IDs transient and keeps separate reads distinct", () => {
 		const first = readLesson("# P\nBody\n");

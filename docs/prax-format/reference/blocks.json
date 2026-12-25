@@ -19,6 +19,10 @@
       ],
       "childCounts": [],
       "insertTemplate": "::: text\nText\n:::\n",
+      "allowedBlocks": [
+        "text",
+        "float"
+      ],
       "subject": {
         "kind": "none",
         "required": false,
@@ -166,6 +170,10 @@
         "color": "tone",
         "colour": "tone"
       },
+      "allowedBlocks": [
+        "text",
+        "float"
+      ],
       "subject": {
         "kind": "title",
         "required": false,
@@ -375,8 +383,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.note"
     },
@@ -403,6 +410,10 @@
       ],
       "childCounts": [],
       "insertTemplate": "::: quote\nQuoted words\nspeaker: Speaker\n:::\n",
+      "allowedBlocks": [
+        "text",
+        "float"
+      ],
       "subject": {
         "kind": "none",
         "required": false,
@@ -580,8 +591,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.quote"
     },
@@ -719,8 +729,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.figure"
     },
@@ -906,7 +915,6 @@
       },
       "allowedChildren": [
         "part",
-        "body",
         "recovery"
       ],
       "childCounts": [],
@@ -1070,8 +1078,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.video"
     },
@@ -1089,7 +1096,6 @@
       },
       "allowedChildren": [
         "part",
-        "body",
         "recovery"
       ],
       "childCounts": [],
@@ -1245,8 +1251,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.audio"
     },
@@ -1260,7 +1265,6 @@
       },
       "allowedChildren": [
         "part",
-        "body",
         "recovery"
       ],
       "childCounts": [],
@@ -1397,8 +1401,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.embed"
     },
@@ -1536,8 +1539,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.bookmark"
     },
@@ -1720,8 +1722,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.button"
     },
@@ -1736,7 +1737,6 @@
       "allowedChildren": [
         "turn",
         "part",
-        "body",
         "recovery"
       ],
       "childCounts": [],
@@ -1884,8 +1884,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.dialogue"
     },
@@ -1912,10 +1911,15 @@
       "allowedChildren": [
         "table",
         "part",
-        "body",
         "recovery"
       ],
-      "childCounts": [],
+      "childCounts": [
+        {
+          "kind": "table",
+          "min": 0,
+          "max": 1
+        }
+      ],
       "insertTemplate": "::: table\n| Heading | Value |\n| --- | --- |\n| Example | 1 |\n:::\n",
       "body": "tables",
       "subject": {
@@ -2237,7 +2241,6 @@
         "accordion",
         "tabs",
         "sequence",
-        "note",
         "group"
       ],
       "label": "grammar.v4.type.table"
@@ -2253,10 +2256,15 @@
       "allowedChildren": [
         "table",
         "part",
-        "body",
         "recovery"
       ],
-      "childCounts": [],
+      "childCounts": [
+        {
+          "kind": "table",
+          "min": 0,
+          "max": 1
+        }
+      ],
       "insertTemplate": "::: stats {columns=2}\n| 3 | Examples |\n| 2 | Columns |\n:::\n",
       "body": "tables",
       "subject": {
@@ -2419,8 +2427,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.stats"
     },
@@ -2756,8 +2763,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.accordion"
     },
@@ -3098,8 +3104,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.tabs"
     },
@@ -3512,8 +3517,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.sequence"
     },
@@ -4095,8 +4099,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.cards"
     },
@@ -4373,8 +4376,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.comparison"
     },
@@ -4635,8 +4637,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.columns"
     },
@@ -4986,7 +4987,6 @@
         "accordion",
         "tabs",
         "sequence",
-        "note",
         "group"
       ],
       "label": "grammar.v4.type.choice"
@@ -5261,7 +5261,6 @@
         "accordion",
         "tabs",
         "sequence",
-        "note",
         "group"
       ],
       "label": "grammar.v4.type.match"
@@ -5569,7 +5568,6 @@
         "accordion",
         "tabs",
         "sequence",
-        "note",
         "group"
       ],
       "label": "grammar.v4.type.order"
@@ -5960,7 +5958,6 @@
         "accordion",
         "tabs",
         "sequence",
-        "note",
         "group"
       ],
       "label": "grammar.v4.type.categorize"
@@ -6261,7 +6258,6 @@
         "accordion",
         "tabs",
         "sequence",
-        "note",
         "group"
       ],
       "label": "grammar.v4.type.fill-blank"
@@ -6284,11 +6280,7 @@
       },
       "allowedChildren": [
         "body",
-        "heading",
-        "image",
-        "divider",
         "list",
-        "table",
         "block",
         "part",
         "recovery"
@@ -6299,6 +6291,9 @@
       "settingAliases": {
         "downloadAs": "download"
       },
+      "allowedBlocks": [
+        "text"
+      ],
       "subject": {
         "kind": "title",
         "required": true,
@@ -6577,7 +6572,6 @@
         "accordion",
         "tabs",
         "sequence",
-        "note",
         "group"
       ],
       "label": "grammar.v4.type.free-response"
@@ -6747,8 +6741,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.write-distractors"
     },
@@ -6950,8 +6943,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.highlight"
     },
@@ -7104,8 +7096,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.retrieval-sheet"
     },
@@ -7296,8 +7287,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.self-check"
     },
@@ -7653,7 +7643,6 @@
         "accordion",
         "tabs",
         "sequence",
-        "note",
         "group"
       ],
       "label": "grammar.v4.type.rating"
@@ -7981,7 +7970,6 @@
         "accordion",
         "tabs",
         "sequence",
-        "note",
         "group"
       ],
       "label": "grammar.v4.type.matrix"
@@ -8259,7 +8247,6 @@
         "accordion",
         "tabs",
         "sequence",
-        "note",
         "group"
       ],
       "label": "grammar.v4.type.hotspot"
@@ -8286,6 +8273,19 @@
       "childCounts": [],
       "insertTemplate": "::: group Check\nbutton: Submit answers\n::: choice Question\n(x) Yes\n( ) No\n:::\n:::\n",
       "heading": true,
+      "allowedBlocks": [
+        "choice",
+        "match",
+        "order",
+        "categorize",
+        "fill-blank",
+        "free-response",
+        "rating",
+        "matrix",
+        "hotspot",
+        "text",
+        "table"
+      ],
       "subject": {
         "kind": "title",
         "required": false,
@@ -8474,8 +8474,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.group"
     },
@@ -8485,7 +8484,6 @@
       "partLabels": {},
       "allowedChildren": [
         "task",
-        "body",
         "recovery"
       ],
       "childCounts": [
@@ -8663,8 +8661,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.checklist"
     },
@@ -8834,8 +8831,7 @@
       "wrapIn": [
         "accordion",
         "tabs",
-        "sequence",
-        "note"
+        "sequence"
       ],
       "label": "grammar.v4.type.signature"
     },

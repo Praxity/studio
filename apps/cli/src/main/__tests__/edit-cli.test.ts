@@ -775,6 +775,45 @@ it("O7 French copy and invalid arguments are structured without writes", async (
 	expect(await hashes(root)).toEqual(before);
 });
 
+it.each([
+	[
+		["setText", "--page", "Safety", "--block", "1", "--find", "Exit"],
+		"Say which block to edit with exactly one of --at, --line, --find, or --page together with --block.",
+		"Indiquez le bloc à modifier avec une seule de ces options : --at, --line, --find, ou --page accompagné de --block.",
+	],
+	[
+		["setTexte", "--find", "Exit"],
+		'"setTexte" isn\'t an edit operation. Run praxity inspect <course> --blocks --eligibility to see the operations each block accepts.',
+		"« setTexte » n'est pas une opération de modification. Exécutez praxity inspect <course> --blocks --eligibility pour voir les opérations que chaque bloc accepte.",
+	],
+	[
+		["setText", "--find", "Exit", "--arg", "field=content", "--arg", "text=Leave"],
+		"setText needs two arguments: --arg field=<field> --arg text=<new text>. The field is one of subject, value, text, answer, alt, source, speaker. Most fields hold one line. Text that is only a number, true, false or null needs JSON quotes, as in --arg text='\"2026\"'.",
+		"setText exige deux arguments : --arg field=<champ> --arg text=<nouveau texte>. Le champ est l'un des suivants : subject, value, text, answer, alt, source, speaker. La plupart des champs tiennent sur une ligne. Un texte composé seulement d'un nombre, de true, de false ou de null doit être entre guillemets JSON, comme dans --arg text='\"2026\"'.",
+	],
+	[
+		["setProperty", "--find", "Exit", "--arg", "tone=warning"],
+		"Check the argument names and values. setProperty takes these arguments: name, value. Give each one as --arg <argument>=<value>. Text that is only a number, true, false or null needs JSON quotes, as in --arg text='\"2026\"'.",
+		"Vérifiez les noms et les valeurs des arguments. setProperty accepte ces arguments : name, value. Indiquez chacun avec --arg <argument>=<valeur>. Un texte composé seulement d'un nombre, de true, de false ou de null doit être entre guillemets JSON, comme dans --arg text='\"2026\"'.",
+	],
+	[
+		["insertBlock", "--find", "Exit", "--arg", "type=note"],
+		"praxity edit changes one existing block, so it can't run insertBlock. Make this change in the lesson file, then run praxity identity init.",
+		"praxity edit modifie un seul bloc existant et ne peut donc pas exécuter insertBlock. Faites cette modification dans le fichier de la leçon, puis exécutez praxity identity init.",
+	],
+])("says how to correct the arguments of %j", async (args, en, fr) => {
+	const root = await fixture();
+	const before = await hashes(root);
+	for (const [language, message] of [
+		["en", en],
+		["fr", fr],
+	]) {
+		const result = await runPraxityCli(["edit", root, ...args, "--lang", language], runtime);
+		expect(result).toMatchObject({ exitCode: 2, stderr: `${message}\n` });
+	}
+	expect(await hashes(root)).toEqual(before);
+});
+
 it("O7 a new course plans without sidecars and installs identity through the service", async () => {
 	const root = await fixture(source, false);
 	const before = await hashes(root);
@@ -828,4 +867,60 @@ it("O7 block inspection localizes its own usage errors", async () => {
 		message:
 			"Utilisation : praxity inspect <course> <--blocks|--text-fields> [--eligibility avec --blocks] [--json] [--lang en|fr].",
 	});
+});
+
+const nestingMessage = {
+	en: 'A "checklist" block can’t go inside a "note" block. Put it before or after the "note" block.',
+	fr: "Un bloc «\u00a0checklist\u00a0» ne peut pas aller dans un bloc «\u00a0note\u00a0». Placez-le avant ou après le bloc «\u00a0note\u00a0».",
+};
+const checklist = "::: checklist\n- [ ] Task\n:::";
+it.each([
+	["wrapIn", ["--line", "lesson.prax:6-8", "--arg", "type=note"]],
+	["replaceBlock", ["--line", "lesson.prax:2-4", "--arg", `text=::: note\n${checklist}\n:::`]],
+	["editSource", ["--line", "lesson.prax:2-4", "--arg", `text=::: note\n${checklist}`]],
+])("%s refuses to put a block where it would not be published", async (operation, change) => {
+	const root = await fixture(`# Safety\n::: note\nText\n:::\n\n${checklist}\n`);
+	const before = await hashes(root);
+	const edit = (...options: string[]) =>
+		runPraxityCli(["edit", root, operation, ...change, ...options], runtime);
+	const [english, french, dryRun] = [
+		await edit(),
+		await edit("--lang", "fr"),
+		await edit("--dry-run", "--json"),
+	];
+	expect(english).toMatchObject({ exitCode: 6, stderr: `${nestingMessage.en}\n` });
+	expect(french).toMatchObject({ exitCode: 6, stderr: `${nestingMessage.fr}\n` });
+	expect(JSON.parse(dryRun.stdout)).toEqual({
+		schema: 1,
+		ok: false,
+		code: "not-allowed",
+		message: nestingMessage.en,
+	});
+	expect(await hashes(root)).toEqual(before);
+});
+
+it("says to fix a lesson that already holds such a block in its file", async () => {
+	const root = await fixture("# Safety\n::: note\nText\n:::\n");
+	await writeFile(join(root, "lesson.prax"), `# Safety\n::: note\nText\n\n${checklist}\n:::\n`);
+	const before = await hashes(root);
+	for (const [language, message] of [
+		[
+			"en",
+			"This lesson has an error, so Studio can’t change it here. Fix the error in the lesson file first.",
+		],
+		[
+			"fr",
+			"Cette leçon contient une erreur, alors Studio ne peut pas la modifier ici. Corrigez d’abord l’erreur dans le fichier de la leçon.",
+		],
+	] as const) {
+		const result = await runPraxityCli(
+			["edit", root, "deleteBlocks", "--line", "lesson.prax:5-7", "--lang", language],
+			runtime,
+		);
+		expect(result).toMatchObject({
+			exitCode: 14,
+			stderr: `${message}\nlesson.prax:5: ${nestingMessage[language]}\n`,
+		});
+	}
+	expect(await hashes(root)).toEqual(before);
 });

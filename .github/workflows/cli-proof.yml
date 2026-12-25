@@ -1,6 +1,6 @@
 name: Standalone CLI proof
 
-# Verify the shipped Intel CLI and macOS path handling on hosted macOS nightly and on demand.
+# Verify the shipped CLI and macOS path handling on hosted Intel and Apple Silicon Macs, nightly and on demand.
 on:
   schedule:
     - cron: "0 12 * * *"
@@ -16,7 +16,11 @@ concurrency:
 jobs:
   proof:
     if: github.repository == (vars.STUDIO_SOURCE_REPO || github.repository)
-    runs-on: macos-15-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
