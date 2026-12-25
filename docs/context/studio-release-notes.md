@@ -9,6 +9,9 @@ A published course gets these changes when you export it again.
 ### Fixes for learners
 
 - A lesson whose first page is hidden with `{hide=true}` now works like any other. Before, it lost its `kicker`, its `time`, its variables and, in Guided slides, its slide settings, and the course outline didn't group its pages under the lesson.
+- When you hide an accordion, tabs, sequence, comparison or columns block that has a title, only the block and its title are hidden. Before, everything up to the next heading of the same or a higher level was hidden too. In a course with a pass mark, that could hide a question the pass mark needs, so the learner never passed or failed.
+- A rule can now require an accordion, tabs, sequence, comparison or columns block that has a title. Before, such a rule blocked Next for good, even after the learner had done the activities in the block.
+- When a hidden section has a second hidden heading inside it, all of the section stays hidden. Before, a later part of it could show.
 
 ### Changes for authors
 
@@ -17,6 +20,7 @@ A published course gets these changes when you export it again.
 - Studio checks rules only on the pages that learners see. A rule on a hidden page, or in a lesson that `course.yaml` doesn't list, no longer stops the export because it names the wrong block. A syntax error there still does. [Errors and exit codes](../prax-format/cli.md#errors-and-exit-codes) says what `praxity inspect` reports about an unlisted lesson.
 - When a Guided slides course has variables, rules or conditions, which it can't use, the error names each variable and page, in English or French. It tells you to remove them, or to remove `moduleDeck` from `course.yaml` and publish the course as pages. `praxity inspect` also gives the file and line.
 - The export and `praxity inspect` warn you about a variable that no published lesson declares under `variables:`. The course doesn't keep the value of such a variable when the learner leaves the page. If the variable can block Next for good, the export stops; see the list below.
+- You can now keep the title of an accordion, tabs, sequence, comparison or columns block that has `hide`, `visible` or `name`. The 0.4.0 notes told you to remove it. The PDF export now accepts a block that has a title and a `name`. The 0.4.0 limits on question groups, Guided slides and hidden headings in a PDF still apply.
 
 A course that exported with 0.4.0 stops now if it has:
 
@@ -24,6 +28,7 @@ A course that exported with 0.4.0 stops now if it has:
 - a rule that can block Next for good, if Studio accepted it only because a hidden page or an unlisted lesson has a block with the same name. Name a block on a page that learners see
 - a rule that requires a `free-response` question with `download`, or a condition that reads one. The question has download buttons instead of Submit, so learners can't complete it. Remove `download`, or use another question. A `private` question that isn't scored still works. So does a question in a question group, unless the group is inside another block
 - a rule that keeps Next blocked until a variable changes, when no published lesson declares the variable and no rule on that page sets it. Declare the variable, and add a rule that sets it
+- a question that the pass mark or a required knowledge check needs, in the later part of a hidden section that used to show by mistake. Learners no longer see the question, so move it out of the hidden section
 
 ## 0.4.0
 
