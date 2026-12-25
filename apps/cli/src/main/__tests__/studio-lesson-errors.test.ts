@@ -156,7 +156,7 @@ it("starts again when the tab that began the build has gone", async () => {
 	expect(second.heading).toBe("Fix 1 error in this course");
 });
 
-it("lists an error that only the build finds", async () => {
+it("lists every error that only the build finds", async () => {
 	const { open, save } = await studio({ "a.prax": lesson("Text") }, "en\nmoduleDeck: true");
 	await save(
 		"a.prax",
@@ -165,7 +165,8 @@ it("lists an error that only the build finds", async () => {
 	const { response, document } = await open();
 	expect(response.status).toBe(200);
 	expect(texts(document, "li")).toEqual([
-		expect.stringMatching(/^Line 1 .*does not support branching/),
+		'Line 1 Guided slides can’t use variables. Remove "done" from the lesson’s variables, or remove moduleDeck from course.yaml to publish the course as pages.',
+		'Line 10 Guided slides can’t use rules, conditions or buttons with an action other than a link. Remove them from the page "Welcome", or remove moduleDeck from course.yaml to publish the course as pages.',
 	]);
 	expect(links(document)).toEqual([["Check again", "/"]]);
 });
