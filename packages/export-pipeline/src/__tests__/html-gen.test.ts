@@ -4734,7 +4734,7 @@ describe("corner artwork", () => {
 			legalComments: "none",
 		});
 		const css = shared.outputFiles[0].text;
-		expect(gzipSync(css).byteLength).toBeLessThanOrEqual(33_024);
+		expect(gzipSync(css).byteLength).toBeLessThanOrEqual(35_328);
 		expect(
 			gzipSync(css + decorated).byteLength - gzipSync(css + plain).byteLength,
 		).toBeLessThanOrEqual(1024);

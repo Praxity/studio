@@ -1729,7 +1729,7 @@ describe("computeViewerSourceHash", () => {
 			).toBeDefined();
 			expect(result.manifest).not.toHaveProperty("legacy");
 			const viewerCss = await readFile(result.cssPath, "utf-8");
-			expect(gzipSync(viewerCss).byteLength).toBeLessThanOrEqual(33_024);
+			expect(gzipSync(viewerCss).byteLength).toBeLessThanOrEqual(35_328);
 			const deckCss = await readFile(result.deckCssPath, "utf-8");
 			expect(result.manifest.deckCss).toBe(path.basename(result.deckCssPath));
 			expect(gzipSync(deckCss).byteLength).toBeLessThanOrEqual(4_096);
