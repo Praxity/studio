@@ -17,6 +17,7 @@ import {
 	shouldAttachIslandAutomatically,
 } from "@praxity/shared-blocks/self-check-consumers";
 import { afterSelfCheckFinalization } from "@praxity/shared-blocks/self-check-finalization";
+import { nameText } from "@praxity/shared-blocks/viewer/name-text";
 import type {
 	NarrationPlaylistItem,
 	NarrationStrings,
@@ -377,9 +378,7 @@ export function initDeck(): (() => void) | undefined {
 			const heading = gateHeading();
 			const title = heading?.matches(".praxity-sr-only")
 				? ""
-				: (
-						heading?.querySelector(".praxity-assessment-stem-content") ?? heading
-					)?.textContent?.trim();
+				: nameText(heading?.querySelector(".praxity-assessment-stem-content") ?? heading);
 			gateNotice.textContent = `${t.goToRequiredActivity}${title ? `: ${title}` : ""}`;
 		}
 	};

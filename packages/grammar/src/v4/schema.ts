@@ -1910,6 +1910,7 @@ export interface GlossaryDefinition extends CourseOccurrence {
 	term: string;
 	definition: string;
 }
+export type CourseGlossary = ReadonlyMap<string, string>;
 export interface CourseValidationResult {
 	diagnostics: CourseDiagnostic[];
 	glossary: ReadonlyMap<string, GlossaryDefinition>;
@@ -1963,6 +1964,12 @@ export function inlineText(nodes: readonly InlineNode[]): string {
 						: n.raw,
 		)
 		.join("");
+}
+const FORMULA =
+	/(?<![\w\\$])(?:\$\$(?:(?!\n\s*\n)[^$`])+\$\$|\$(?=[^\s)])(?:(?!\n\s*\n)[^$`])+(?<=[^\s(])\$(?![\w$]))/g;
+export const collapseSpace = (text: string) => text.replace(/\s+/gu, " ").trim();
+export function glossaryTerm(term: InlineTerm): string {
+	return collapseSpace(inlineText(term.children));
 }
 export function inlineAddressErrors(
 	tree: AnalyzedLessonTree,
@@ -2086,7 +2093,7 @@ export function validateCourse(
 	const selfCheckNames = new Set<string>();
 	const practiceNames = new Set<string>();
 	const practiceContainerNames = new Set<string>();
-	const mentions: { lesson: CourseLesson; node: Extract<InlineNode, { kind: "term" }> }[] = [];
+	const mentions: { lesson: CourseLesson; node: InlineTerm }[] = [];
 	const nodes = new Map<CourseLesson, TreeNode[]>();
 	const pageOf = new Map<TreeNode, TreeNode>();
 	const namePages = new Map<string, Map<TreeNode, CourseLesson>>();
@@ -2124,11 +2131,7 @@ export function validateCourse(
 		});
 	};
 	for (const lesson of lessons) {
-		diagnostics.push(
-			...lesson.tree.diagnostics
-				.filter((d) => d.code !== "conflicting-glossary-definitions")
-				.map((d) => ({ ...d, path: lesson.path })),
-		);
+		diagnostics.push(...lesson.tree.diagnostics.map((d) => ({ ...d, path: lesson.path })));
 		const all = descendants(lesson.tree.root);
 		nodes.set(lesson, all);
 		for (const page of lesson.tree.root.children)
@@ -2185,16 +2188,20 @@ export function validateCourse(
 		}
 		const leaves: InlineNode[] = [];
 		const seen = new Set<number>();
+		const formulas = [...lesson.tree.stream.source.matchAll(FORMULA)];
+		const inFormula = (start: number) =>
+			formulas.some(({ index, 0: text }) => index < start && start < index + text.length);
 		const visit = (children: readonly InlineNode[]) => {
 			for (const child of children) {
 				if (seen.has(child.start)) continue;
 				seen.add(child.start);
 				leaves.push(child);
-				if (child.kind === "term") {
-					const term = inlineText(child.children);
-					if (child.definition.value) {
+				if (child.kind === "term" && !inFormula(child.start)) {
+					const term = glossaryTerm(child);
+					const definition = child.definition.value;
+					if (definition.trim()) {
 						const first = glossary.get(term);
-						if (first && first.definition !== child.definition.value)
+						if (first && collapseSpace(first.definition) !== collapseSpace(definition))
 							report(lesson, "conflicting-glossary-definitions", child.start, {
 								term,
 								firstPath: first.path,
@@ -2206,7 +2213,7 @@ export function validateCourse(
 							glossary.set(term, {
 								...occurrence(lesson, child.start),
 								term,
-								definition: child.definition.value,
+								definition,
 							});
 					} else mentions.push({ lesson, node: child });
 				}
@@ -2221,19 +2228,32 @@ export function validateCourse(
 			(lesson) =>
 				lesson.path === path && lesson.tree.diagnostics.some((d) => d.severity === "error"),
 		);
-	const checkRequire = (name: string, lesson: CourseLesson, start: number) => {
+	const isGroupInsideBlock = (target: TreeNode) =>
+		target.type === "group" &&
+		[...nodes.values()].some((all) =>
+			all.some((owner) => ["item", "back"].includes(owner.kind) && owner.children.includes(target)),
+		);
+	const checkRequire = (name: string, rule: TreeNode, lesson: CourseLesson, start: number) => {
 		const targets = namedNodes.get(name);
 		const first = names.get(name);
-		if (!first || hasSourceError(first.path) || !targets?.every(canHoldNextForGood)) return;
+		if (!targets || !first || hasSourceError(first.path)) return;
+		const page = pageOf.get(rule);
+		const [firstOnPage] = targets
+			.filter((target) => pageOf.get(target) === page)
+			.sort((a, b) => a.span.start - b.span.start);
+		const groupInsideBlock =
+			!!page && !isHidden(page) && !!firstOnPage && isGroupInsideBlock(firstOnPage);
+		if (!groupInsideBlock && !targets.every(canHoldNextForGood)) return;
 		report(lesson, "require-not-completable", start, {
 			name,
+			groupInsideBlock,
 			type: targets[0].type ?? targets[0].kind,
 			targetPath: first.path,
 			targetLine: first.line,
 		});
 	};
 	for (const { lesson, node } of mentions) {
-		const term = inlineText(node.children);
+		const term = glossaryTerm(node);
 		if (!glossary.has(term)) report(lesson, "undefined-glossary-term", node.start, { term });
 	}
 	for (const lesson of lessons) {
@@ -2335,7 +2355,8 @@ export function validateCourse(
 						for (const target of action?.targets ?? []) {
 							if (action?.type === "require" && practiceContainerNames.has(target))
 								report(lesson, "practice-no-tracking", part.span.start);
-							else if (action?.type === "require") checkRequire(target, lesson, part.span.start);
+							else if (action?.type === "require")
+								checkRequire(target, node, lesson, part.span.start);
 							if (action?.type === "jumpToPage") checkJump(target, node, part.span.start);
 							else
 								checkName(

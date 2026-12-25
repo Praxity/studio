@@ -496,27 +496,71 @@ it("practice-only violations block export and full preview; startup opens fenced
 	expect(mocks.compileCourse).not.toHaveBeenCalled();
 });
 
-it("a rule that would block Next for good stops every export, and Studio opens and says why", async () => {
+it.each([
+	[
+		"a note",
+		"::: note Tip {name=tip}\nText.\n:::\n",
+		11,
+		"Learners can’t complete @tip (note, lesson.prax:6)",
+		"Les apprenants ne peuvent pas terminer @tip",
+	],
+	[
+		"a question group inside tabs",
+		"::: tabs\n:: One\n::: group Check {name=tip}\n::: choice Ready?\n(x) Yes\n( ) No\n:::\n:::\n:::\n",
+		17,
+		"The rule on line 17 requires @tip, a question group inside another block",
+		"La règle de la ligne 17 rend obligatoire @tip",
+	],
+])(
+	"a rule that requires %s stops every export, and Studio opens and says why",
+	async (_, block, line, en, fr) => {
+		const root = await fixture();
+		await writeFile(
+			path.join(root, "lesson.prax"),
+			`---\nvariables:\n  ready: true\n---\n# Page\n${block}::: rule\nif: ready is true\nthen: require @tip\n:::\n`,
+		);
+		for (const format of ["html", "scorm-1.2", "scorm-2004", "xapi", "pdf"] as const)
+			await expect(
+				exportProject({ ...options(root), adviceLocale: "fr", format }),
+			).rejects.toMatchObject({
+				code: "require-not-completable",
+				message: expect.stringContaining(fr),
+			});
+		const session = await createStudioProjectSession(root, preview(root));
+		sessions.push(session);
+		await expect(session.invoke("canvasPreviewBuild", {})).rejects.toMatchObject({
+			status: 422,
+			code: "practice_refused",
+			message: expect.stringContaining(en),
+			details: { diagnostics: [{ code: "require-not-completable", line }] },
+		});
+	},
+);
+
+it("a mention nobody defined stops every export, and Studio opens and says where it is", async () => {
 	const root = await fixture();
-	await writeFile(
-		path.join(root, "lesson.prax"),
-		"---\nvariables:\n  ready: true\n---\n# Page\n::: note Tip {name=tip}\nText.\n:::\n::: rule\nif: ready is true\nthen: require @tip\n:::\n",
-	);
+	await writeFile(path.join(root, "lesson.prax"), "# Page\n\nWear [PPE]{}.\n");
+	await persistFixtureIdentity(root);
 	for (const format of ["html", "scorm-1.2", "scorm-2004", "xapi", "pdf"] as const)
 		await expect(
 			exportProject({ ...options(root), adviceLocale: "fr", format }),
 		).rejects.toMatchObject({
-			code: "require-not-completable",
-			message: expect.stringContaining("Les apprenants ne peuvent pas terminer @tip"),
+			code: "undefined-glossary-term",
+			message: expect.stringContaining(
+				"lesson.prax:3:6: undefined-glossary-term: Aucune leçon de ce cours ne définit « PPE »",
+			),
 		});
 	const session = await createStudioProjectSession(root, preview(root));
 	sessions.push(session);
 	await expect(session.invoke("canvasPreviewBuild", {})).rejects.toMatchObject({
 		status: 422,
 		code: "practice_refused",
-		message: expect.stringContaining("Learners can’t complete @tip (note, lesson.prax:6)"),
-		details: { diagnostics: [{ code: "require-not-completable", line: 11 }] },
+		message: expect.stringContaining('No lesson in this course defines "PPE"'),
+		details: {
+			diagnostics: [{ code: "undefined-glossary-term", file: "lesson.prax", line: 3, column: 6 }],
+		},
 	});
+	expect(mocks.compileCourse).not.toHaveBeenCalled();
 });
 
 it("the real HTML CLI refuses a practice-only source violation", async () => {

@@ -258,8 +258,8 @@ const messages = {
 		fr: "Utilisez le même marqueur pour toutes les options : ( ) si une seule réponse est bonne, ou [ ] si plusieurs peuvent l’être.",
 	},
 	"conflicting-glossary-definitions": {
-		en: '"{term}" has two different definitions, on lines {firstLine} and {secondLine}. Keep one.',
-		fr: "« {term} » a deux définitions différentes, aux lignes {firstLine} et {secondLine}. Gardez-en une.",
+		en: '"{term}" already has a different definition at {firstPath}:{firstLine}. Keep one definition and write [{term}]{} everywhere else.',
+		fr: "« {term} » a déjà une définition différente à {firstPath}:{firstLine}. Gardez une seule définition et écrivez [{term}]{} partout ailleurs.",
 	},
 	"grammar-3": {
 		en: "This lesson uses the old lesson format (grammar 3), which Studio no longer reads. To convert a copy of the course, set up the converter from tag converter-v3-to-v4 as described in docs/context/converter-archive.md of the Praxity/studio repository on GitHub. Then run: {command}",
@@ -404,8 +404,14 @@ const messages = {
 		fr: "Les activités de pratique ne gardent aucun résultat que le cours peut utiliser. Retirez la règle, la condition, « required » ou « deckGate » qui dépend de cette activité ou d’un bloc qui la contient.",
 	},
 	"require-not-completable": {
-		en: "Learners can’t complete @{name} ({type}, {targetPath}:{targetLine}), so a rule can’t require it. Require a question, a group of questions, a self-check, a checklist, a signature or cards with a back, or a block that contains one of these.",
-		fr: "Les apprenants ne peuvent pas terminer @{name} ({type}, {targetPath}:{targetLine}). Une règle ne peut donc pas l’exiger. Exigez une question, un groupe de questions, une autoévaluation, une liste de vérification, une signature ou des cartes avec un verso, ou un bloc qui contient l’un de ces éléments.",
+		en: ({ groupInsideBlock, line, name, type, targetPath, targetLine }) =>
+			groupInsideBlock
+				? `The rule on line ${line} requires @${name}, a question group inside another block, so learners can’t go on. Require each question in the group instead, or move the group out of the block.`
+				: `Learners can’t complete @${name} (${type}, ${targetPath}:${targetLine}), so a rule can’t require it. Require a question, a group of questions, a self-check, a checklist, a signature or cards with a back, or a block that contains one of these.`,
+		fr: ({ groupInsideBlock, line, name, type, targetPath, targetLine }) =>
+			groupInsideBlock
+				? `La règle de la ligne ${line} rend obligatoire @${name}, un groupe de questions placé dans un autre bloc : les apprenants ne pourraient pas continuer. Rendez plutôt obligatoire chaque question du groupe, ou sortez le groupe de ce bloc.`
+				: `Les apprenants ne peuvent pas terminer @${name} (${type}, ${targetPath}:${targetLine}). Une règle ne peut donc pas l’exiger. Exigez une question, un groupe de questions, une autoévaluation, une liste de vérification, une signature ou des cartes avec un verso, ou un bloc qui contient l’un de ces éléments.`,
 	},
 	"unsupported-runtime": {
 		en: "A private choice needs explicit single-answer selection and device-only storage.",
@@ -497,8 +503,8 @@ const messages = {
 		fr: (args) => answerProblem(args, "fr"),
 	},
 	"undefined-glossary-term": {
-		en: "The glossary term has no definition.",
-		fr: "Le terme du glossaire n’a pas de définition.",
+		en: 'No lesson in this course defines "{term}". Define it once as [{term}]{its definition}, or remove the braces after it. Spelling and capital letters must match.',
+		fr: "Aucune leçon de ce cours ne définit « {term} ». Définissez ce terme une fois avec [{term}]{sa définition}, ou retirez les accolades qui le suivent. L’orthographe et les majuscules doivent correspondre.",
 	},
 	"unknown-cast-speaker": {
 		en: "The speaker is not in the course cast.",

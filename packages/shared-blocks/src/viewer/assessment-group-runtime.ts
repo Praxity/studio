@@ -18,6 +18,7 @@ import {
 	setSelfCheckTimeout,
 } from "../self-check-consumers";
 import type { AssessmentGroupBlockData, BlockLayoutMode, PraxityBlock } from "../types";
+import { nameText } from "./name-text";
 import type {} from "./navigate-page";
 import { scrollElementIntoView } from "./scroll-into-view";
 
@@ -240,11 +241,11 @@ export function resolveAssessmentGroupLayout(
 
 function getGroupName(group: AssessmentGroupMeta, root: HTMLElement, fallback: string): string {
 	return (
-		root
-			.querySelector<HTMLElement>(
+		nameText(
+			root.querySelector(
 				`[data-assessment-group-header="${CSS.escape(group.id)}"] .praxity-assessment-group-title`,
-			)
-			?.textContent?.trim() ||
+			),
+		) ||
 		group.groupName ||
 		fallback
 	);
@@ -256,12 +257,10 @@ function getQuestionLabel(
 	fallback: string,
 	reviewLabel?: string,
 ): string {
-	const stem =
+	const stemText = nameText(
 		memberEl.querySelector(".praxity-assessment-stem-content") ??
-		memberEl.querySelector(".praxity-assessment-stem");
-	const label = stem?.cloneNode(true) as HTMLElement | undefined;
-	label?.querySelectorAll(".praxity-required-indicator").forEach((indicator) => indicator.remove());
-	const stemText = label?.textContent?.trim() ?? "";
+			memberEl.querySelector(".praxity-assessment-stem"),
+	);
 	return stemText
 		? (reviewLabel?.replace("{index}", String(index + 1)).replace("{stem}", () => stemText) ??
 				stemText)
@@ -479,11 +478,17 @@ function showResults(
 			.replace("{completed}", String(completedCount))
 			.replace("{total}", String(members.length));
 	}
-	const submitted = members.filter((member) => requiredIds.has(member.id)).every(isSubmitted);
+	const needed = members.filter((member) => requiredIds.has(member.id));
+	const submitted = needed.every(isSubmitted);
+	const completed =
+		submitted &&
+		needed.every(
+			(member) => getCommittedResult(member.el).getAttribute("data-completed") === "true",
+		);
+	root
+		.querySelector(`[data-block-id="${CSS.escape(group.id)}"]`)
+		?.setAttribute("data-completed", String(completed));
 	if (!submitted) return false;
-	const completed = members
-		.filter((member) => requiredIds.has(member.id))
-		.every((member) => getCommittedResult(member.el).getAttribute("data-completed") === "true");
 	const container = root.querySelector<HTMLElement>(
 		`[data-assessment-group-submit="${CSS.escape(group.id)}"]`,
 	);

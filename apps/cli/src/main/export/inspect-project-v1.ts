@@ -664,9 +664,13 @@ async function inspectProjectSnapshot(
 	adviceLocale?: "en" | "fr",
 ): Promise<CourseInspectionV1> {
 	const data = await readCourseManifestData(projectDir, { requireManifest: true });
-	const { manifest, orderedLessons } = data;
+	const { manifest, orderedLessons, missingLessons } = data;
 	const narrationSource = await optionalSource(projectDir, "narration.yaml");
-	const identity = await resolvePublishableLessons(projectDir, adviceLocale);
+	const identity = await resolvePublishableLessons(
+		projectDir,
+		[...orderedLessons, ...missingLessons],
+		adviceLocale,
+	);
 	const preparation = orderedLessons.length
 		? await preparationWarnings(projectDir, identity, data, adviceLocale)
 		: [];

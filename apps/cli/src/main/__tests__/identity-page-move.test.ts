@@ -11,7 +11,8 @@ import { openReviewStore } from "../studio/review-store";
 
 const roots: string[] = [];
 const runtime = { appVersion: "test", exportAssetsDir: "unused" };
-const opening = "# Welcome\n\nStart with the safety briefing.\n";
+const opening =
+	"# Welcome\n\nStart with the safety briefing.\n\n---\n\nMeet your guide.\n\n# Your day\n\nLunch is at noon.\n";
 const page =
 	"# Set up your agent\n\nChoose one agent for the whole course.\n\n- Sign in\n- Pick a workspace\n";
 const removedList = "\n1. Install the old tool\n2. Restart the computer\n";

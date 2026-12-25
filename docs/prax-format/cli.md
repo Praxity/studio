@@ -155,9 +155,17 @@ name both places. These edits are refused when made in one go:
   on the same page, and putting a new one in its place;
 - rewording an answer option such as "Yes", and writing a new question elsewhere
   with the old wording as an option;
-- renumbering lessons and also editing them or adding a page or lesson, when the
-  lessons share a page title such as "Knowledge check", or repeat any block, such
-  as a divider, logo or closing line.
+- swapping two lesson files, or inserting a lesson and renumbering the files
+  after it;
+- moving half or more of a lesson's pages and blocks into a new lesson file;
+- copying a lesson, leaving the copy as it is, and adding text to the original;
+- giving two lessons with the same pages new front matter titles or settings;
+- exchanging pages between two short lessons, or moving half or more of a lesson
+  to one that also lost or changed saved text.
+
+Renaming a lesson file without changing anything in it is safe when the new name
+is free and no other lesson has exactly the same content. Renaming it and editing
+it in the same step is refused, with a message that doesn't name the two files.
 
 If you copied the text:
 
@@ -172,6 +180,18 @@ If you moved the text:
 1. Take out the new text that is now in its old place, and run
    `praxity identity init <course>`.
 2. Put the new text back and run `praxity identity init <course>` again.
+
+If you moved pages into a new lesson file:
+
+1. Put the pages back, give the new file one new page of its own, and run
+   `praxity identity init <course>`.
+2. Move the pages into the new file and run `praxity identity init <course>`
+   again. If you don't need the page you added in step 1, remove it with
+   `praxity edit deletePage`.
+
+For anything else, undo your changes, make them again one at a time, and run
+`praxity identity init <course>` after each one. For example, move one page at a
+time, or change the front matter of one lesson at a time.
 
 If you renamed or renumbered lesson files, follow these steps, and keep the
 `lessons` list in `course.yaml` in line with the file names. Added text can stay:
@@ -1357,9 +1377,13 @@ doesn't list, as export does.
 both. `line` and `column` start at 1. `block` is the closest block that Studio could read
 around that line, or `null` when there is none. `error.code` is `project_invalid`, or a more
 specific code when a question or activity can't be published as written, such as
-`require-not-completable` for a rule that requires a block learners can't complete. An error
-that belongs to the course and not to a lesson, such as a pass mark in a course without a
-scored question, has no `diagnostics`.
+`require-not-completable` for a rule that requires a block learners can't complete. A glossary
+mention without a definition is `undefined-glossary-term`, and a term with two different
+definitions is `conflicting-glossary-definitions`. Studio checks these two only in lessons that
+`course.yaml` lists. It reports a missing definition only when none of those lessons is
+missing or has a reading error, because that lesson may hold the definition. An error that
+belongs to the course and not to a lesson, such as a pass mark in a course without a scored
+question, has no `diagnostics`.
 
 | Status | Meaning |
 |---|---|

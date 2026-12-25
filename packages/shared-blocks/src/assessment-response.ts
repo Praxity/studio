@@ -1,7 +1,7 @@
 import { categorizeItems } from "./assessment-saved-state";
 import { interpolate, type LearnerStrings } from "./i18n/strings";
 import type { LearnerStateValue } from "./learner-state";
-import { htmlToPlainText } from "./sanitize";
+import { accessibleNameText, htmlToPlainText } from "./sanitize";
 import type { AssessmentBlockData, HotspotResponse, MatchingResponse } from "./types";
 
 const SHORTEST_LABEL = 12;
@@ -57,9 +57,9 @@ function answerEntries(
 			interpolate(strings.categoryChoiceFor, { item: item(cut), category: category(cut) });
 	switch (response.type) {
 		case "matching": {
-			const prompts = labelNames(response.pairs.map(({ prompt }) => htmlToPlainText(prompt)));
+			const prompts = labelNames(response.pairs.map(({ prompt }) => accessibleNameText(prompt)));
 			const options = matchingOptions(response.pairs, response.distractors);
-			const matches = labelNames(options.map(htmlToPlainText));
+			const matches = labelNames(options.map(accessibleNameText));
 			return response.pairs.flatMap(({ id }, index) => {
 				const match = options.indexOf(chosen[id]);
 				return match < 0 ? [] : [pair(prompts[index], matches[match])];
@@ -67,7 +67,7 @@ function answerEntries(
 		}
 		case "categorize": {
 			const items = categorizeItems(response.categories);
-			const names = labelNames(items.map(({ text }) => htmlToPlainText(text)));
+			const names = labelNames(items.map(({ text }) => accessibleNameText(text)));
 			const categories = labelNames(response.categories.map(({ name }) => name));
 			return items.flatMap(({ key }, index) => {
 				const category = response.categories.findIndex(({ id }) => id === chosen[key]);
@@ -75,7 +75,9 @@ function answerEntries(
 			});
 		}
 		case "matrix": {
-			const statements = labelNames(response.statements.map(({ text }) => htmlToPlainText(text)));
+			const statements = labelNames(
+				response.statements.map(({ text }) => accessibleNameText(text)),
+			);
 			const scale = labelNames(response.scalePoints.map(({ label }) => label));
 			return response.statements.flatMap(({ id }, index) => {
 				const values = (answer as Record<string, number[]>)[id] ?? [];
@@ -88,7 +90,7 @@ function answerEntries(
 			});
 		}
 		case "sequence": {
-			const names = labelNames(response.items.map(({ label }) => htmlToPlainText(label)));
+			const names = labelNames(response.items.map(({ label }) => accessibleNameText(label)));
 			return (answer as string[]).map((id, position) => (cut) => {
 				const item = response.items.findIndex((candidate) => candidate.id === id);
 				return `${position + 1}. ${names[item](cut)}`;
