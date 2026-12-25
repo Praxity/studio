@@ -119,6 +119,45 @@ export function createIdentityPlan(
 	};
 }
 
+function unclearLessons(
+	saved: ReadonlyMap<string, IdentitySnapshot>,
+	hashes: ReadonlyMap<string, string>,
+	descriptors: CanonicalDescriptor[],
+	exactKey: (node: IdentityNode | CanonicalDescriptor) => string,
+) {
+	const textKeys = (nodes: readonly (IdentityNode | CanonicalDescriptor)[]) =>
+		nodes
+			.filter(({ kind, canonical, label, matchText }) =>
+				kind === "lesson"
+					? JSON.parse(canonical).metadata?.length
+					: (kind === "page" && label) || (kind === "block" && matchText),
+			)
+			.map(exactKey);
+	const lessons = [...saved]
+		.map(([file, { nodes, lessonId, sourceHash }]) => {
+			const live = Object.values(nodes).filter(({ status }) => /^(active|pending)$/u.test(status));
+			return { file, lessonId, sourceHash, keys: textKeys(live) };
+		})
+		.sort((a, b) => (a.file < b.file ? -1 : 1));
+	const byFile = bucket(descriptors, ({ file }) => file);
+	const held = new Map(
+		[...hashes.keys()].map((file) => [file, new Set(textKeys(byFile.get(file) ?? []))]),
+	);
+	const intact = lessons.filter(
+		({ file, keys }) => keys.length && keys.every((key) => held.get(file)?.has(key)),
+	);
+	const rivals = [...held.keys()].filter((path) => !intact.some(({ file }) => file === path));
+	return lessons.flatMap(({ file, lessonId, sourceHash, keys }) => {
+		const renamed = !hashes.has(file) && [...hashes.values()].includes(sourceHash);
+		if (renamed || hashes.get(file) === sourceHash) return [];
+		const count = (path: string) => keys.filter((key) => held.get(path)?.has(key)).length;
+		const [other] = rivals
+			.filter((path) => path !== file && count(path) >= Math.max(count(file), 1))
+			.sort((a, b) => count(b) - count(a));
+		return other ? [{ lessonId, file, other }] : [];
+	});
+}
+
 export function resolveIdentity(
 	input: ResolveIdentityInput,
 	dependencies: IdentityDependencies,
@@ -1295,6 +1334,17 @@ function resolve(
 				),
 		);
 	});
+	if (input.activeHistoryIds !== undefined && !input.operations?.length) {
+		const hashes = new Map(
+			[...documents].map(([path, doc]) => [path, hash(doc.tree.stream.source)]),
+		);
+		for (const lesson of unclearLessons(priorByPath, hashes, descriptors, exactKey)) {
+			const [found, rival] = [lesson.other, lesson.file].map((file) => ({ file, path: [] }));
+			if (hashes.has(lesson.file)) contested.push({ id: lesson.lessonId, found, rival });
+			const place = boundAt.get(lesson.lessonId);
+			if (place) bindings.delete(place);
+		}
+	}
 	const placeKey = (d: CanonicalDescriptor, place: readonly number[]) =>
 		serializeIdentity([d.file, d.kind === "block" ? place.slice(0, 1) : place, d.kind, d.type]);
 	const unplaced = bucket(

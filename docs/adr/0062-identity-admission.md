@@ -143,6 +143,11 @@ Display identities and caller-owned objects cannot authorize persisted identity 
   explicit source deletion.
 - `identityWriteRetirements`: Recorded deletion covers descendants still live at its base, never
   earlier outside losses.
+- `identityWriteRetirements`: When two or more saved IDs compete for the same text, the write is
+  refused. It used to go ahead, and the pages or blocks lost their IDs even after the author undid
+  the change. One saved ID with an extra copy is still allowed, because its place is not in doubt once
+  the copy goes. IDs already saved as pending are allowed too, so `praxity edit` can still repair a
+  course that an older version damaged. Verification: `apps/cli/src/main/__tests__/identity-shared-text-edit.test.ts`.
 - `identityWriteRetirements`: A recorded owner edit covers its implicit reader parts, only while
   they are still live.
 - `previewCourseIdentityInitialization`: Inspect initialization without recovering a journal or
