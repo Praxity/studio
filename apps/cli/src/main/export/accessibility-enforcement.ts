@@ -69,6 +69,7 @@ export function logicWarnings(
 	files: readonly string[],
 	lessons: ReadonlyMap<string, ReadLessonResult>,
 	locale: string,
+	moduleDeck = false,
 ): AuthorWarning[] {
 	const t = createTranslator({
 		locale,
@@ -93,7 +94,10 @@ export function logicWarnings(
 				severity: "warning" as const,
 				file: path,
 				message: t(`${advice}.message`, { ...args, line: String(line) }),
-				hint: t(`${advice}.hint`, args),
+				hint: t(
+					moduleDeck && advice === "undeclaredVariable" ? `${advice}.slidesHint` : `${advice}.hint`,
+					args,
+				),
 			};
 		},
 	);

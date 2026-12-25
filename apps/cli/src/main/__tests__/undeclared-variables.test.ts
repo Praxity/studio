@@ -38,7 +38,7 @@ it("refuses a gate that waits for a variable nobody declares or sets", () => {
 			file: "01.prax",
 			line: 3,
 			message:
-				"The condition on line 3 reads the variable “ready”, but no published lesson declares it and no rule on this page sets it, so Next stays blocked for good. Check the spelling and capital letters. If the name is right, add it with a starting value under “variables:” at the top of the lesson, for example “attempts: 0” or “ready: false”, and add a rule that sets it.",
+				'The condition on line 3 reads the variable "ready", but no published lesson declares it and no rule on this page sets it, so Next stays blocked for good. Check the spelling and capital letters. If the name is right, add it with a starting value under "variables:" at the top of the lesson, for example "attempts: 0" or "ready: false", and add a rule that sets it.',
 		},
 	]);
 	expect(refusals([`# One\n${gate()}`], "fr")[0].message).toBe(

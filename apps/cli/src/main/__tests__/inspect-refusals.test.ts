@@ -836,6 +836,30 @@ describe("other reasons export refuses a lesson", () => {
 		},
 	);
 
+	it.each([
+		["a variable nobody declares", "ready isNot true"],
+		["a block nobody published", "@absent.isCompleted isNot true"],
+		["a block on another page", "@list.isCompleted isNot true"],
+	])(
+		"refuses guided slides with one message when a rule blocks Next until %s",
+		async (_, condition) => {
+			const source = `# One\n\n::: rule\nif: ${condition}\nthen: disableCompletion because "Wait."\n:::\n\n# Two\n\n::: checklist {name=list}\n- [ ] Read it\n:::\n`;
+			const root = await course({ "lesson.prax": source }, "moduleDeck: true\n");
+			await persistFixtureIdentity(root);
+			const message =
+				'Guided slides can’t use rules, conditions or buttons with an action other than a link. Remove them from the page "One", or remove moduleDeck from course.yaml to publish the course as pages.';
+			const html = await exported(root);
+			expect(html.exitCode).toBe(1);
+			expect(html.output.error.message).toBe(message);
+			const pdf = ["--format", "pdf", "--output", join(root, "course.pdf")];
+			expect((await run("export", root, ...pdf)).exitCode).toBe(1);
+			for (const { exitCode, output } of await inspected(root)) {
+				expect(exitCode).toBe(1);
+				expect(output.error.diagnostics).toMatchObject([{ line: 3, message }]);
+			}
+		},
+	);
+
 	it("inspect names each missing file and the file that asks for it", async () => {
 		const video = "::: video /assets/tour.mp4 {captions=/assets/tour.vtt}\ntranscript: Tour\n:::";
 		const root = await course(

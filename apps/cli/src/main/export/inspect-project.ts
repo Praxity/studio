@@ -25,6 +25,7 @@ import {
 } from "./accessibility-enforcement";
 import { readNarrationSidecar } from "./build-export-input-from-project";
 import {
+	gateCheckedLessons,
 	preparationWarnings,
 	resolvePublishableLessons,
 	unlistedLessonWarnings,
@@ -98,7 +99,7 @@ async function inspectProjectSnapshot(
 		[...orderedLessons, ...missingLessons],
 		adviceLocale,
 		"runtime",
-		missingLessons.length ? [] : orderedLessons,
+		gateCheckedLessons(data),
 	);
 	const preparation = orderedLessons.length
 		? await preparationWarnings(projectDir, identity, data, adviceLocale)
@@ -186,7 +187,14 @@ async function inspectProjectSnapshot(
 		});
 	}
 
-	warnings.push(...logicWarnings(orderedLessons, identity.lessons, manifest.locale ?? "en"));
+	warnings.push(
+		...logicWarnings(
+			orderedLessons,
+			identity.lessons,
+			manifest.locale ?? "en",
+			manifest.moduleDeck,
+		),
+	);
 	return {
 		schema: INSPECT_SCHEMA,
 		studioVersion,

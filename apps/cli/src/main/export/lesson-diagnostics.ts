@@ -167,6 +167,14 @@ function assertPublishableLessons(
 		);
 }
 
+export function gateCheckedLessons({
+	manifest,
+	orderedLessons,
+	missingLessons,
+}: ListedLessons & { manifest: { moduleDeck?: boolean } }): readonly string[] {
+	return manifest.moduleDeck || missingLessons.length ? [] : orderedLessons;
+}
+
 export async function resolvePublishableLessons(
 	projectDir: string,
 	listedLessons: readonly string[],

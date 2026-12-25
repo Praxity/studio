@@ -549,7 +549,7 @@ const messages = {
 		en: ({ line, name, kind, holdsNext }) => {
 			if (!holdsNext) return "The logic target is unknown.";
 			return kind === "variable"
-				? `The condition on line ${line} reads the variable “${name}”, but no published lesson declares it and no rule on this page sets it, so Next stays blocked for good. Check the spelling and capital letters. If the name is right, add it with a starting value under “variables:” at the top of the lesson, for example “attempts: 0” or “ready: false”, and add a rule that sets it.`
+				? `The condition on line ${line} reads the variable "${name}", but no published lesson declares it and no rule on this page sets it, so Next stays blocked for good. Check the spelling and capital letters. If the name is right, add it with a starting value under "variables:" at the top of the lesson, for example "attempts: 0" or "ready: false", and add a rule that sets it.`
 				: `The condition on line ${line} reads @${name}, but no published block has that name, so this rule could block Next for good. Check the spelling and capital letters, or add the name to the block.`;
 		},
 		fr: ({ line, name, kind, holdsNext }) => {
