@@ -143,7 +143,7 @@ The image is omitted in dark mode, forced colours and print. Keep local artwork 
 
 ## Errors
 
-Grammar 3 declarations are refused with the archived converter command. This includes `as:`, `close:`, titled `---` page breaks, `--` section breaks, `var:`, `when:`, standalone `if:`, `card: back`, bare media paths or media URLs, and legacy `firstPage` metadata. Whitespace after the colon is optional. Code fences, inline code, math, quotes and escaped lines shield examples. Body markers in frontmatter are metadata. The `if:` part inside a grammar 4 rule remains valid. Convert a legacy course with the command the refusal message prints.
+Grammar 3 declarations are refused. This includes `as:`, `close:`, titled `---` page breaks, `--` section breaks, `var:`, `when:`, standalone `if:`, `card: back`, bare media paths or media URLs, and legacy `firstPage` metadata. Whitespace after the colon is optional. Code fences, inline code, math, quotes and escaped lines shield examples. Body markers in frontmatter are metadata. The `if:` part inside a grammar 4 rule remains valid. To open or export a grammar 3 course, use the version of Studio it was made with.
 
 Diagnostics identify a source line and column. Invalid drafts retain their text for correction. Unknown settings do not become resolved settings. Orphan closers and items remain recovery text. A page boundary or end of file reports unclosed blocks. Fix errors before export.
 

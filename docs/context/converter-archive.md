@@ -48,8 +48,9 @@ pnpm --dir <converter-checkout> --filter @praxity/convert prove <course-copy> <n
 
 Use a Studio CLI built from the current main revision for HTML, SCORM 1.2, SCORM 2004 and PDF export checks. Overlay unchanged assets onto a separate copy of the staged payload for those checks. CLI export enforces critical accessibility checks by default. Keep both CLI provenance and narration status evidence with the staging report.
 
-Studio's grammar 3 refusal directs you to this staging command. Substitute the
-path of your prepared converter checkout:
+Studio's grammar 3 refusal doesn't mention the converter, because its tag isn't
+public. Maintainers run this staging command with the path of a prepared converter
+checkout:
 
 ```powershell
 pnpm --dir <converter-checkout> --filter @praxity/convert convert <course-copy> --from 3 --out <new-output-directory>

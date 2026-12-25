@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { readLesson } from "@praxity/grammar";
 import { afterEach, expect, test } from "vitest";
 import { persistFixtureIdentity, saveLessonFixture } from "../../test-utils/identity-fixture";
+import { runPraxityCli } from "../cli";
 import { buildCourseExportInput } from "../export/build-export-input-from-project";
 import { inspectProjectV1 } from "../export/inspect-project-v1";
 import { parseLessonSource, readLessonSource, resolveLessonSources } from "../lesson-source";
@@ -14,8 +15,7 @@ const roots: string[] = [];
 afterEach(async () => {
 	for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
 });
-const command =
-	"pnpm --dir ../praxity-converter --filter @praxity/convert convert <course-copy> --from 3 --out <new-output-directory>";
+const advice = "use the version of Studio it was made with";
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
 test("Studio opens a fresh grammar 4 project with durable I4 identity and unchanged source", async () => {
@@ -34,16 +34,47 @@ test("Studio opens a fresh grammar 4 project with durable I4 identity and unchan
 	}
 }, 15_000);
 
-test("X1 refuses grammar 3 with the archived converter command", async () => {
+test("X1 refuses grammar 3 and names the Studio version to use", async () => {
 	const source = "# Old lesson\n\n## Question\nas: choice\n\n(x) Yes\n( ) No\n";
 	expect(
 		readLesson(source).errors.find((error) => error.messageRef.key === "grammar.v4.grammar-3")
 			?.message,
-	).toContain(command);
+	).toContain(advice);
 	const root = await mkdtemp(join(tmpdir(), "x1-refuse-"));
 	roots.push(root);
 	await writeFile(join(root, "lesson.prax"), source);
-	await expect(readLessonSource(root, "lesson.prax")).rejects.toThrow(command);
+	await expect(readLessonSource(root, "lesson.prax")).rejects.toThrow(advice);
+});
+
+test.each([
+	["en", "This lesson uses the old lesson format"],
+	["fr", "Cette leçon utilise l’ancien format de leçon"],
+])("Studio and edit name every old lesson in %s and change nothing", async (language, text) => {
+	const root = await mkdtemp(join(tmpdir(), "x1-old-lessons-"));
+	roots.push(root);
+	const old = "# Old lesson\n\n## Question\nas: choice\n\n(x) Yes\n( ) No\n";
+	const files = {
+		"course.yaml": "title: Course\nlessons: [new.prax, one.prax, two.prax]\n",
+		"new.prax": "# New\n\nText\n",
+		"one.prax": old,
+		"two.prax": old,
+	};
+	for (const [file, source] of Object.entries(files)) await writeFile(join(root, file), source);
+	const runtime = { appVersion: "test", exportAssetsDir: "unused" };
+	const edit = ["setText", "--at", "new.prax#1", "--arg", "field=subject", "--arg", "text=Hi"];
+	for (const args of [
+		["studio", root, "--no-open"],
+		["edit", root, ...edit],
+	]) {
+		const result = await runPraxityCli([...args, "--lang", language], runtime);
+		await result.studioServer?.close();
+		expect(result.exitCode).toBe(1);
+		expect(result.stderr).toContain(`one.prax: ${text}`);
+		expect(result.stderr).toContain(`two.prax: ${text}`);
+		expect(result.stderr).not.toContain("new.prax");
+	}
+	for (const [file, source] of Object.entries(files))
+		expect(await readFile(join(root, file), "utf8")).toBe(source);
 });
 
 test("X1 reads and saves exact BOM and CRLF source bytes without source IDs", async () => {

@@ -19,8 +19,8 @@ import { isDisplayNodeId, type PraxityBlock, type PraxityPage } from "@praxity/s
 import { pageSlug } from "@praxity/shared-blocks/viewer/page-slug";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
-
 import type { NarrationVoice } from "./narration";
+import { OldFormatError } from "./old-format-error";
 import { NarrationTargetUnresolvedError } from "./project-write-errors";
 import {
 	type SelfCheckNarrationWarning,
@@ -81,10 +81,7 @@ export function parseNarrationSidecarV2(source: string, courseId?: string): Narr
 		return emptyNarrationReadView(courseId);
 	}
 	const parsed: unknown = parseYaml(normalizeLineEndings(source));
-	if (isRecord(parsed) && parsed.version === 1)
-		throw new Error(
-			"Narration version 1 cannot be opened for grammar 4. Run pnpm --dir ../praxity-converter --filter @praxity/convert convert <course-copy> --from 3 --out <new-output-directory>.",
-		);
+	if (isRecord(parsed) && parsed.version === 1) throw new OldFormatError("narration");
 	const root = object(
 		parsed,
 		["version", "courseId", "lessons"],

@@ -30,7 +30,7 @@ import {
 	resolveCourseIdentity,
 	resolveReadOperation,
 } from "../identity-store";
-import { readLessonSource } from "../lesson-source";
+import { admitLessonSources } from "../lesson-source";
 import { acknowledgeProjectWrite, withProjectFileTransaction } from "../project-file-transactions";
 
 import { admitCanvasText } from "./canvas-text-bindings";
@@ -275,10 +275,8 @@ export class OperationService {
 	private async snapshot(root: string, readOnly = false, identitySession = this.identitySession) {
 		const { lessonFilesOnDisk } = await readCourseManifestData(root);
 		const lessonReads = identitySession?.lessonReads() ?? new Map();
-		for (const file of lessonFilesOnDisk) {
-			lessonPath.parse(file);
-			await readLessonSource(root, file, { lessonReads });
-		}
+		for (const file of lessonFilesOnDisk) lessonPath.parse(file);
+		await admitLessonSources(root, lessonFilesOnDisk, { lessonReads });
 		return (readOnly ? readCourseIdentity : resolveCourseIdentity)(root, {
 			lessonPaths: lessonFilesOnDisk,
 			lessonReads,

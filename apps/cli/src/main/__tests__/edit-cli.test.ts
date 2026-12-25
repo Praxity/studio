@@ -775,6 +775,45 @@ it("O7 French copy and invalid arguments are structured without writes", async (
 	expect(await hashes(root)).toEqual(before);
 });
 
+it.each([
+	[
+		["setText", "--page", "Safety", "--block", "1", "--find", "Exit"],
+		"Say which block to edit with exactly one of --at, --line, --find, or --page together with --block.",
+		"Indiquez le bloc à modifier avec une seule de ces options : --at, --line, --find, ou --page accompagné de --block.",
+	],
+	[
+		["setTexte", "--find", "Exit"],
+		'"setTexte" isn\'t an edit operation. Run praxity inspect <course> --blocks --eligibility to see the operations each block accepts.',
+		"« setTexte » n'est pas une opération de modification. Exécutez praxity inspect <course> --blocks --eligibility pour voir les opérations que chaque bloc accepte.",
+	],
+	[
+		["setText", "--find", "Exit", "--arg", "field=content", "--arg", "text=Leave"],
+		"setText needs two arguments: --arg field=<field> --arg text=<new text>. The field is one of subject, value, text, answer, alt, source, speaker. Most fields hold one line. Text that is only a number, true, false or null needs JSON quotes, as in --arg text='\"2026\"'.",
+		"setText exige deux arguments : --arg field=<champ> --arg text=<nouveau texte>. Le champ est l'un des suivants : subject, value, text, answer, alt, source, speaker. La plupart des champs tiennent sur une ligne. Un texte composé seulement d'un nombre, de true, de false ou de null doit être entre guillemets JSON, comme dans --arg text='\"2026\"'.",
+	],
+	[
+		["setProperty", "--find", "Exit", "--arg", "tone=warning"],
+		"Check the argument names and values. setProperty takes these arguments: name, value. Give each one as --arg <argument>=<value>. Text that is only a number, true, false or null needs JSON quotes, as in --arg text='\"2026\"'.",
+		"Vérifiez les noms et les valeurs des arguments. setProperty accepte ces arguments : name, value. Indiquez chacun avec --arg <argument>=<valeur>. Un texte composé seulement d'un nombre, de true, de false ou de null doit être entre guillemets JSON, comme dans --arg text='\"2026\"'.",
+	],
+	[
+		["insertBlock", "--find", "Exit", "--arg", "type=note"],
+		"praxity edit changes one existing block, so it can't run insertBlock. Make this change in the lesson file, then run praxity identity init.",
+		"praxity edit modifie un seul bloc existant et ne peut donc pas exécuter insertBlock. Faites cette modification dans le fichier de la leçon, puis exécutez praxity identity init.",
+	],
+])("says how to correct the arguments of %j", async (args, en, fr) => {
+	const root = await fixture();
+	const before = await hashes(root);
+	for (const [language, message] of [
+		["en", en],
+		["fr", fr],
+	]) {
+		const result = await runPraxityCli(["edit", root, ...args, "--lang", language], runtime);
+		expect(result).toMatchObject({ exitCode: 2, stderr: `${message}\n` });
+	}
+	expect(await hashes(root)).toEqual(before);
+});
+
 it("O7 a new course plans without sidecars and installs identity through the service", async () => {
 	const root = await fixture(source, false);
 	const before = await hashes(root);

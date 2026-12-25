@@ -484,6 +484,9 @@ it.each([[], ["--arg", "answer=forged"]])(
 		expect(JSON.parse((await runPraxityCli(args, runtime)).stdout)).toMatchObject({
 			ok: false,
 			code: "invalid-args",
+			message: expect.stringContaining(
+				extra.length ? "setText needs two arguments" : "--expect-revision <sha256>",
+			),
 		});
 		expect(await hashes(root)).toEqual(before);
 	},

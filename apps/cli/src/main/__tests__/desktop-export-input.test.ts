@@ -96,7 +96,7 @@ describe("buildExportInputFromProject", () => {
 					manifestPolicy: "read-only",
 					inheritWorkspaceSettings: false,
 				}),
-			).rejects.toThrow("converter-v3-to-v4");
+			).rejects.toThrow("use the version of Studio it was made with");
 			expect((await loadIdentityStore(projectDir)).course).toBeNull();
 		},
 	);
@@ -161,7 +161,7 @@ describe("buildExportInputFromProject", () => {
 					completionThreshold: 80,
 					viewerVersionPath,
 				}),
-			).rejects.toThrow("convert <course-copy> --from 3 --out <new-output-directory>");
+			).rejects.toThrow("use the version of Studio it was made with");
 			expect((await loadIdentityStore(projectDir)).course).toBeNull();
 		},
 	);

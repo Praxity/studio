@@ -672,6 +672,9 @@ prints one schema-1 object. Success has `schema`, `ok: true`, `dryRun`, `operati
 `intent`, `mapping`, `summary`, `diagnostics` and `focus`. Those operation fields
 follow the shared operation contract. Refusal has `schema`, `ok: false`, `code`
 and localized `message`; operational failures also have `details.reason`.
+For `invalid-args`, `message` says what to change when the selector, the operation
+name or the operation's arguments are wrong. For `setText`, it lists the values
+`field` accepts.
 The strict consumer schema is `apps/cli/src/shared/edit-cli-schema.ts`.
 Transaction IDs and inverse records are omitted.
 Newly allocated identities can differ between dry runs.
@@ -1154,7 +1157,7 @@ don't change.
 
 Run `praxity inspect <project-dir> --schema 1` to check the lessons and read the parsed content. It exits with status 1 when a lesson has an error that stops export, and lists every such error with its lesson, line and block. Fix those errors, then read `warnings`. Some of them stop export too; [Errors and exit codes](#errors-and-exit-codes) lists which. Then run an HTML export and look at the affected pages in the result.
 
-Grammar 3 requires conversion before a grammar-4 host reads it. The converter is maintained separately from the authoring format. This reference describes grammar 4 only.
+This version of Studio doesn't read grammar 3. To open or export a grammar 3 course, use the version of Studio it was made with. This reference describes grammar 4 only.
 
 ## Machine-readable results
 
@@ -1230,7 +1233,10 @@ that uses the file starts. Warnings don't change the exit status or `accessibili
 Human-readable failures, PDF diagnostics, override warnings, and SCORM 1.2 storage
 warnings go to stderr.
 Export emits no progress messages and sends no telemetry. `--help` and `--version`
-return plain text.
+return plain text. `--version` prints the version and the commit it was built from,
+such as `0.4.0 (1a2b3c4d)`. A build that included uncommitted changes prints
+`0.4.0 (1a2b3c4d, uncommitted changes)`. The commit is stored in the package, so
+Git isn't needed to print it.
 
 Stable error codes are:
 
