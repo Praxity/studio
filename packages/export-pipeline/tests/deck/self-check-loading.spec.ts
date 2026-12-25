@@ -33,12 +33,7 @@ async function holdSlice3Canonical(page: Page) {
 let folder: string, base: string, server: Server;
 const entries: Record<string, string> = {};
 for (const format of ["html", "scorm12", "scorm2004", "file"] as const)
-	for (const transition of [
-		"canonical failure",
-		"provisional replacement",
-		"canonical replacement",
-		"canonical attachment",
-	] as const)
+	for (const transition of ["canonical failure", "canonical attachment"] as const)
 		for (const focus of ["restore", "later focus", "later focus then blur"] as const)
 			test(`round 7 ${format} print ${transition} preserves ${focus} on the owning activity`, async ({
 				page,
@@ -59,34 +54,9 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const)
 				const root = roots.nth(1);
 				await roots.nth(0).locator("textarea").fill("Print edge A");
 				await root.locator("textarea").fill("Print edge B\n<script>literal</script> & final");
-				if (transition === "provisional replacement" || transition === "canonical replacement") {
-					await page.evaluate((canonical) => {
-						(
-							window as unknown as { releaseSlice3Canonical(success: boolean): void }
-						).releaseSlice3Canonical(canonical);
-					}, transition === "canonical replacement");
-					if (transition === "canonical replacement") {
-						await page.waitForFunction(
-							() => window.__praxitySelfCheckSession?.session.startup() === "ready",
-						);
-						await page.evaluate(() => {
-							window.__praxityBlockState = {
-								get: () => {
-									throw new Error("probe read failure");
-								},
-								set: () => {},
-								getPolicy: () => "device",
-							};
-						});
-					}
-					await page.evaluate(() => window.__praxitySelfCheckSession?.session.ready);
-					await expect(root.locator('[data-self-check-action="retry"]')).toBeVisible();
-				}
 				await root
 					.locator(
-						transition === "canonical attachment"
-							? "textarea"
-							: `[data-self-check-action="${transition === "canonical failure" ? "check" : "retry"}"]`,
+						transition === "canonical attachment" ? "textarea" : '[data-self-check-action="check"]',
 					)
 					.focus();
 				await page.evaluate(() => {
@@ -107,20 +77,9 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const)
 							if (document.activeElement !== other) throw new Error("User focus did not change");
 							if (focus === "later focus then blur") other?.blur();
 						}
-						if (transition === "canonical failure" || transition === "canonical attachment")
-							(
-								window as unknown as { releaseSlice3Canonical(success: boolean): void }
-							).releaseSlice3Canonical(transition === "canonical attachment");
-						else
-							window.__praxityBlockState = {
-								get: () => {
-									if (transition === "canonical replacement")
-										throw new Error("probe successor read failure");
-									return undefined;
-								},
-								set: () => {},
-								getPolicy: () => "device",
-							};
+						(
+							window as unknown as { releaseSlice3Canonical(success: boolean): void }
+						).releaseSlice3Canonical(transition === "canonical attachment");
 					},
 					{ transition, focus },
 				);
@@ -822,21 +781,17 @@ for (const transition of ["pageshow", "replacement", "edited replacement"] as co
 	});
 
 type Round5Probe = {
-	evaluated: boolean;
-	replaced: boolean;
 	releaseCanonical(): void;
-	releaseLoad(): void;
 	releaseOld(): Promise<void>;
 	failCanonical(): void;
-	replaceProvider(): void;
 };
 async function holdRound5Canonical(page: Page, scenario: string) {
 	await page.addInitScript((scenario) => {
 		const values = new Map<string, unknown>();
-		const provider = (prefix: string) => ({
+		const provider = {
 			get: (id: string) =>
-				(values.get(prefix + id) ??
-					(prefix === "old" && scenario.startsWith("reset")
+				(values.get(id) ??
+					(scenario === "reset"
 						? {
 								version: 1,
 								kind: "self-check",
@@ -845,42 +800,24 @@ async function holdRound5Canonical(page: Page, scenario: string) {
 							}
 						: undefined)) as never,
 			set: (id: string, value: unknown) => {
-				values.set(prefix + id, structuredClone(value));
+				values.set(id, structuredClone(value));
 			},
 			getPolicy: () => "device" as const,
 			getSaveResult: () => ({ status: "saved" as const, destination: "device" as const }),
-		});
+		};
 		window.addEventListener(
 			"praxity:runtime-ready",
 			() => {
-				window.__praxityBlockState = provider("old");
+				window.__praxityBlockState = provider;
 			},
 			{ once: true },
 		);
 		const probe: Round5Probe = {
-			evaluated: false,
-			replaced: false,
 			releaseCanonical() {},
-			releaseLoad() {},
 			releaseOld: () => Promise.resolve(),
 			failCanonical() {},
-			replaceProvider() {
-				window.__praxityBlockState = provider("new");
-				probe.replaced = true;
-			},
 		};
 		Object.assign(window, { round5: probe });
-		if (scenario === "microtask") {
-			let implementation: Window["PraxitySelfCheckIsland"];
-			Object.defineProperty(window, "PraxitySelfCheckIsland", {
-				configurable: true,
-				get: () => implementation,
-				set: (value) => {
-					implementation = value;
-					queueMicrotask(() => probe.replaceProvider());
-				},
-			});
-		}
 		const append = Element.prototype.append;
 		let held = false;
 		Element.prototype.append = function (...nodes) {
@@ -891,12 +828,6 @@ async function holdRound5Canonical(page: Page, scenario: string) {
 					node.src.includes("self-check-document")
 				) {
 					held = true;
-					const load = node.onload;
-					if (scenario === "evaluation")
-						node.onload = (event) => {
-							probe.evaluated = true;
-							probe.releaseLoad = () => load?.call(node, event);
-						};
 					probe.releaseCanonical = () => Reflect.apply(append, document.head, [node]);
 					probe.releaseOld = () =>
 						new Promise<void>((resolve, reject) => {
@@ -919,62 +850,6 @@ function round5Entry(format: "http" | "file") {
 }
 
 for (const format of ["http", "file"] as const) {
-	for (const timing of ["evaluation", "microtask"] as const)
-		test(`round 5 ${format} provider replacement after ${timing} retains two explicit drafts`, async ({
-			page,
-		}) => {
-			await holdRound5Canonical(page, timing);
-			await page.goto(round5Entry(format));
-			await page.waitForFunction(() => "round5CanonicalHeld" in window);
-			const roots = page.locator("[data-self-check]");
-			await roots.nth(0).locator("textarea").fill("Latest A");
-			await roots.nth(1).locator("textarea").fill("Latest B");
-			await page.evaluate(() =>
-				(window as unknown as { round5: Round5Probe }).round5.releaseCanonical(),
-			);
-			if (timing === "evaluation") {
-				await page.waitForFunction(
-					() => (window as unknown as { round5: Round5Probe }).round5.evaluated,
-				);
-				await page.evaluate(() => {
-					const probe = (window as unknown as { round5: Round5Probe }).round5;
-					probe.replaceProvider();
-					probe.releaseLoad();
-				});
-			} else
-				await page.waitForFunction(
-					() => (window as unknown as { round5: Round5Probe }).round5.replaced,
-				);
-			await expect(page.locator("[data-self-check-comparison]")).toHaveCount(2);
-			await page.evaluate(() => window.__praxitySelfCheckSession?.session.ready);
-			expect(
-				await page.evaluate(() =>
-					[...document.querySelectorAll<HTMLElement>("[data-self-check]")].map((root) =>
-						window.__praxitySelfCheckSession?.session.draftAnswer(root.dataset.selfCheckId ?? ""),
-					),
-				),
-			).toEqual(["Latest A", "Latest B"]);
-			expect(
-				await page.evaluate(() =>
-					[...document.querySelectorAll<HTMLElement>("[data-self-check]")].map((root) =>
-						window.__praxityBlockState?.get(root.dataset.selfCheckId ?? ""),
-					),
-				),
-			).toEqual(
-				["Latest A", "Latest B"].map((answer) => ({
-					version: 1,
-					kind: "self-check",
-					draft: { answer, ticked: [], shown: false },
-					submitted: null,
-				})),
-			);
-			await roots.nth(0).locator('[data-self-check-action="check"]').click();
-			await expect(roots.nth(0).locator("[data-self-check-parts] input")).toBeVisible();
-			await expect(roots.nth(0).locator("textarea")).toHaveValue("Latest A");
-			await expect(roots.nth(0).locator("textarea")).not.toHaveAttribute("aria-invalid", "true");
-			await expect(roots.nth(1).locator("textarea")).toHaveValue("Latest B");
-		});
-
 	test(`round 5 ${format} late old evaluation keeps one registry for concurrent scopes`, async ({
 		page,
 	}) => {

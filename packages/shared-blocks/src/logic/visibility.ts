@@ -30,6 +30,7 @@ export function hiddenWithSections<T extends VisibilityBlock>(
 	const hidden = new Set<string>();
 	const hiddenLevels = new Map<string, number>();
 	for (const block of blocks) {
+		if (block.type === "pageBreak") hiddenLevels.clear();
 		const scope = block.logicScope ?? "root";
 		const level = headingLevel(block);
 		if (level !== null && level <= (hiddenLevels.get(scope) ?? 0)) hiddenLevels.delete(scope);
