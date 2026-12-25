@@ -836,6 +836,15 @@ describe("a group with a question that a rule can hide", () => {
 		]);
 	});
 
+	it("still counts a wrong answer when its tab closes before the group reports", async () => {
+		const { reported } = open("mode=all", choice("First", "required dontKnow=false"));
+		fireEvent.click(radio("First wrong"));
+		fireEvent.click(await screen.findByRole("button", { name: "Check all" }));
+		(document.querySelector("[data-block-type=assessment]") as HTMLElement).hidden = true;
+		await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
+		expect(reported).toEqual([expect.objectContaining({ shownCompleted: false })]);
+	});
+
 	it("reports a wrong answer that shows and has tries left as unfinished", async () => {
 		const { reported } = open(
 			"mode=all",

@@ -484,7 +484,7 @@ function showResults(
 		getCommittedResult(member.el).getAttribute("data-completed") === "true";
 	const completed = submitted && needed.every(isCompleted);
 	const shownCompleted = needed
-		.filter((member) => !member.el.closest("[hidden]"))
+		.filter((member) => window.__praxityLogicEngine?.isHidden?.(member.id) !== true)
 		.every(isCompleted);
 	root
 		.querySelector(`[data-block-id="${CSS.escape(group.id)}"]`)
