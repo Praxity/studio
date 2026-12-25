@@ -388,8 +388,9 @@ In the Pages layout, the visit that completes a course without a pass mark commi
 arrival, including a visit deferred until the page's self-checks are ready. Mobile
 browsers fire no `pagehide` when a learner switches apps and then closes the browser, so
 waiting for departure can lose the completion. Other visits send no commit on arrival,
-and neither does a course reopened after completion. Courses with a pass mark or
-`completionMethod: "quiz"` still wait for an answer or departure.
+and neither does a course reopened after completion, unless this launch refused a save as
+a page closed. Courses with a pass mark or `completionMethod: "quiz"` still wait for an
+answer or departure, with the same exception.
 
 If the LMS rejects a value during that save, the end page says "End of course" instead of
 "Course complete", and leaving the page tries the save again. If the LMS refuses the
@@ -627,7 +628,13 @@ history retains every attempt. Resume uses this same saved history for the compl
 gate. A later incorrect submitted retry can remove the passing result; it is not a
 highest-score policy.
 
-A refused Commit closes Studio communication for that API object's remaining
+A Commit refused during `beforeunload` or `pagehide` keeps communication open. Moodle
+sends those saves with `navigator.sendBeacon`, which browsers cap at 64 KiB of unfinished
+requests, so a course with many recorded answers can be refused while the LMS still holds
+the values. From then on, each content page commits on arrival in that launch, including a
+completion that a pass-mark course would hold for departure.
+
+Any other refused Commit closes Studio communication for that API object's remaining
 lifetime, including navigation through index and glossary opener windows. New
 documents publish the existing refusal receipt without Initialize or resume-entry
 reads. Assessments and groups disable Submit and show the EN/FR reopen notice;

@@ -6,6 +6,8 @@ export interface ScormSessionState extends RuntimeCommitPreparation {
 	closed: boolean;
 	terminationSucceeded: boolean;
 	commitRefused?: boolean;
+	leaving?: Event;
+	leavingRefused?: boolean;
 	startedAt?: number;
 	successTracked?: boolean;
 	courseFailure?: boolean;
@@ -45,6 +47,10 @@ export function commitScormSession(
 			return true;
 		}
 	} catch {}
+	if (state.leaving?.eventPhase) {
+		state.leavingRefused = true;
+		return false;
+	}
 	state.closed = state.commitRefused = true;
 	state.terminationSucceeded = false;
 	view?.dispatchEvent?.(
@@ -101,7 +107,7 @@ export function writeSessionState(
 	};
 	if (initialized && !state.initialized) {
 		state.startedAt = state.pendingCompletion = state.courseFailure = undefined;
-		state.viewOnlyMemory = state.completionUnsaved = undefined;
+		state.viewOnlyMemory = state.completionUnsaved = state.leavingRefused = undefined;
 	}
 	state.initialized = initialized && !state.closed;
 	storeSessionState(api, state, win);

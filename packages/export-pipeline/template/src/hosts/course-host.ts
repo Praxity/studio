@@ -206,7 +206,11 @@ export function initializeCourseHost(
 			runtime?.getCompletion() === "incomplete";
 		tracker?.trackPageVisit(page.pageId, bookmark);
 		try {
-			if (canComplete && runtime.getCompletion() === "completed") runtime.commit();
+			if (
+				(canComplete && runtime.getCompletion() === "completed") ||
+				runtime?.refusedSaveOnLeaving?.()
+			)
+				runtime.commit();
 		} catch (error) {
 			console.warn(error);
 		}
@@ -550,8 +554,16 @@ function installScormLifecycle(
 	const commit = () => {
 		if (!finished && !session?.closed) runtime.commit();
 	};
-	environment.win.addEventListener("beforeunload", commit);
-	environment.win.addEventListener("pagehide", commit);
+	for (const type of ["beforeunload", "pagehide"]) {
+		environment.win.addEventListener(
+			type,
+			(event) => {
+				if (session) session.leaving = event;
+			},
+			true,
+		);
+		environment.win.addEventListener(type, commit);
+	}
 	if (page.pageRole !== "content") return;
 	environment.win.__praxityFinishCourse = () => {
 		if (finished || session?.closed) return finished || session?.terminationSucceeded === true;

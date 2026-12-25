@@ -28,10 +28,11 @@ function launch(
 ) {
 	const calls: string[][] = [];
 	const values: Record<string, string> = { ...options.values };
+	const saved: Record<string, string> = {};
 	const storage = new JSDOM("", { url: "https://course.example/" });
 	documents.push(storage);
 	let lastError = "0";
-	let commitSucceeds = true;
+	let commitsAccepted = Number.POSITIVE_INFINITY;
 	let startRefusal: StartRefusal | undefined;
 	const record = (name: string, ...args: string[]) => {
 		calls.push([name, ...args]);
@@ -55,7 +56,9 @@ function launch(
 	};
 	const commit = () => {
 		record("commit");
-		return String(commitSucceeds);
+		if (commitsAccepted-- <= 0) return "false";
+		Object.assign(saved, values);
+		return "true";
 	};
 	const start = () => {
 		if (startRefusal === "throws") throw new Error("LMS refused");
@@ -128,6 +131,7 @@ function launch(
 	return {
 		calls,
 		values,
+		saved,
 		page,
 		storage: storage.window.localStorage,
 		endLaunch: () => {
@@ -140,10 +144,15 @@ function launch(
 			startRefusal = undefined;
 		},
 		failCommit: () => {
-			commitSucceeds = false;
+			commitsAccepted = 0;
 		},
 		allowCommit: () => {
-			commitSucceeds = true;
+			commitsAccepted = Number.POSITIVE_INFINITY;
+		},
+		leaveWithRoomFor: (saves: number, dom: JSDOM) => {
+			commitsAccepted = saves;
+			unload(dom);
+			commitsAccepted = Number.POSITIVE_INFINITY;
 		},
 		refuseStatus: (status?: string, throws = false) => {
 			refusedStatus = status;
@@ -269,25 +278,100 @@ describe.each(["scorm12", "scorm2004"] as const)("%s explicit finish host", (for
 		},
 	);
 
-	it("tells the next page that the LMS refused to save as the learner left", () => {
+	it("stops when the LMS still refuses the save on the next page", () => {
 		const course = launch(format);
 		const first = course.page();
 		course.failCommit();
-		unload(first.dom);
-		const calls = [...course.calls];
 		const told = vi.fn();
-		for (const slug of ["two", "one"])
-			course.page("content", slug, undefined, (win) =>
-				win.addEventListener("praxity:scorm-session-ended", told),
-			);
+		first.dom.window.addEventListener("praxity:scorm-session-ended", told);
+		unload(first.dom);
+		expect(told).not.toHaveBeenCalled();
+		const listen = (win: Window) => win.addEventListener("praxity:scorm-session-ended", told);
+		const next = course.page("content", "two", undefined, listen);
+		expect(told).toHaveBeenCalledOnce();
+		expect(next.state.getSaveResult?.("check")).toEqual({
+			status: "not-saved",
+			code: "commit-refused",
+		});
+		const calls = [...course.calls];
+		course.page("content", "one", undefined, listen);
 		expect(told).toHaveBeenCalledTimes(2);
 		expect(course.calls).toEqual(calls);
+	});
+
+	it.each([0, 1])(
+		"keeps saving when the browser has room for only %i saves as a page closes",
+		(room) => {
+			const course = launch(format);
+			const told = vi.fn();
+			const listen = (win: Window) => win.addEventListener("praxity:scorm-session-ended", told);
+			const first = course.page("content", "one", undefined, listen);
+			answer(first.dom, "first");
+			first.dom.window.addEventListener("beforeunload", () => answer(first.dom, "rating"));
+			course.leaveWithRoomFor(room, first.dom);
+
+			const last = course.page("content", "two", undefined, listen);
+			expect(course.saved).toEqual(course.values);
+			expect(
+				course.saved[format === "scorm12" ? "cmi.core.lesson_status" : "cmi.completion_status"],
+			).toBe("completed");
+			answer(last.dom, "second");
+			expect(course.saved).toEqual(course.values);
+			expect(last.runtime.getInteractions().map(({ id }) => id)).toEqual([
+				"first",
+				"rating",
+				"second",
+			]);
+			expect(last.state.getSaveResult?.("second")).toBeUndefined();
+			expect(told).not.toHaveBeenCalled();
+		},
+	);
+
+	describe.each([
+		["the learner cancels leaving", "beforeunload"],
+		["the browser brings the page back from its cache", "pagehide"],
+	])("when %s after a refused save", (_name, type) => {
+		const stay = () => {
+			const course = launch(format);
+			const told = vi.fn();
+			const opened = course.page("content", "one", undefined, (win) =>
+				win.addEventListener("praxity:scorm-session-ended", told),
+			);
+			const { window: win } = opened.dom;
+			course.failCommit();
+			win.dispatchEvent(new win.PageTransitionEvent(type, { persisted: true }));
+			if (type === "pagehide")
+				win.dispatchEvent(new win.PageTransitionEvent("pageshow", { persisted: true }));
+			expect(told).not.toHaveBeenCalled();
+			return { course, told, ...opened };
+		};
+
+		it("saves the next answer", () => {
+			const { course, told, dom, state } = stay();
+			course.allowCommit();
+			answer(dom, "check");
+			expect(course.saved).toEqual(course.values);
+			expect(state.getSaveResult?.("check")).toBeUndefined();
+			expect(told).not.toHaveBeenCalled();
+		});
+
+		it("stops at the next answer the LMS refuses", () => {
+			const { course, told, dom, state } = stay();
+			answer(dom, "check");
+			expect(told).toHaveBeenCalledOnce();
+			expect(state.getSaveResult?.("check")).toEqual({
+				status: "not-saved",
+				code: "commit-refused",
+			});
+			const calls = [...course.calls];
+			unload(dom);
+			expect(course.calls).toEqual(calls);
+		});
 	});
 
 	it.each([
 		["an answer", "praxity:assessment-response", { blockId: "check", correct: true }, "check"],
 		["a group", "praxity:assessment-group-complete", { groupId: "all", passed: true }, "all"],
-		["leaving the page", undefined, {}, undefined],
 	])("names the answer a refused save was for: %s", (_name, type, detail, answeredId) => {
 		const course = launch(format);
 		const refusals: unknown[] = [];
@@ -297,8 +381,7 @@ describe.each(["scorm12", "scorm2004"] as const)("%s explicit finish host", (for
 			),
 		);
 		course.failCommit();
-		if (type) dom.window.document.dispatchEvent(new dom.window.CustomEvent(type, { detail }));
-		else unload(dom);
+		dom.window.document.dispatchEvent(new dom.window.CustomEvent(type, { detail }));
 		expect(refusals).toEqual([answeredId]);
 	});
 
@@ -425,6 +508,34 @@ describe.each(["scorm12", "scorm2004"] as const)("%s completion on arrival", (fo
 		expect(lms.values[statusKey]).toBe("incomplete");
 		unload(last.dom);
 		expect(lms.values[statusKey]).toBe(format === "scorm12" ? "passed" : "completed");
+	});
+
+	it("saves a pass-mark completion on arrival once a save has failed as a page closed", () => {
+		const lms = launch(format, {
+			course: { passMark: 80, scoredAssessmentIds: ["check"] },
+		});
+		const first = lms.page();
+		answer(first.dom, "check");
+		lms.leaveWithRoomFor(0, first.dom);
+		const last = lms.page("content", "two");
+		lms.leaveWithRoomFor(0, last.dom);
+		expect(lms.saved[statusKey]).toBe(format === "scorm12" ? "passed" : "completed");
+	});
+
+	it("sends no completion on arrival while the scored question is unanswered", () => {
+		const lms = launch(format, {
+			course: {
+				passMark: 80,
+				scoredAssessmentIds: ["check"],
+				requiredAssessmentIds: ["check"],
+			},
+		});
+		lms.leaveWithRoomFor(0, lms.page().dom);
+		const last = lms.page("content", "two");
+		expect(commits(lms.calls)).toBe(3);
+		expect(lms.saved[statusKey]).toBe("incomplete");
+		answer(last.dom, "check");
+		expect(lms.saved[statusKey]).toBe(format === "scorm12" ? "passed" : "completed");
 	});
 
 	it.each(["completed", ...(format === "scorm12" ? ["passed"] : [])])(

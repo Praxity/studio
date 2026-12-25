@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Records existing behaviour without changing executable code. The view-only decision below, added on 2026-12-17, is new behaviour. So are the decisions on room for course records, refused written answers, failed page visits, compressed progress in every course and the export estimate, added on 2026-12-22 and 2026-12-23, and the decision on reported answers, added on 2026-12-24.
+Accepted. Records existing behaviour without changing executable code. The view-only decision below, added on 2026-12-17, is new behaviour. So are the decisions on room for course records, refused written answers, failed page visits, compressed progress in every course and the export estimate, added on 2026-12-22 and 2026-12-23, and the decisions on reported answers and on saves refused as a page closes, added on 2026-12-24.
 
 ## Context
 
@@ -64,9 +64,17 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
 - A page can complete before an assessment submits in the same save. Transfer status after its score; Cornerstone locks transcript score at completion. Governed code: `packages/export-pipeline/src/scorm/api/scorm12.ts`, `flushCompletion`.
 
-- In the Pages layout, commit on arrival when that visit completes a course without a pass mark. Mobile browsers fire no `pagehide` or `beforeunload` when a learner switches apps and then closes the browser, so a completion held for departure can be lost after the page has said "Course complete". Other visits send no commit on arrival. Courses with a pass mark, including `completionMethod: "quiz"`, keep waiting, because an early completion can lock the transcript score. While a completion has been sent without an accepted Commit, the end page doesn't claim completion. Governed code: `packages/export-pipeline/template/src/hosts/course-host.ts`, `recordVisit`; `packages/export-pipeline/src/scorm/api/session.ts`, `completionUnsaved`.
+- In the Pages layout, commit on arrival when that visit completes a course without a pass mark. Mobile browsers fire no `pagehide` or `beforeunload` when a learner switches apps and then closes the browser, so a completion held for departure can be lost after the page has said "Course complete". Other visits send no commit on arrival. Courses with a pass mark, including `completionMethod: "quiz"`, keep waiting, because an early completion can lock the transcript score. The next decision makes one exception, after a save refused as a page closed. While a completion has been sent without an accepted Commit, the end page doesn't claim completion. Governed code: `packages/export-pipeline/template/src/hosts/course-host.ts`, `recordVisit`; `packages/export-pipeline/src/scorm/api/session.ts`, `completionUnsaved`.
 
   Evidence: [MDN, pagehide](https://developer.mozilla.org/en-US/docs/Web/API/Window/pagehide_event).
+
+- A Commit refused during `beforeunload` or `pagehide` doesn't end the launch. Browsers block ordinary requests at that point, so Moodle hands the save to `navigator.sendBeacon`, and browsers hold at most 64 KiB of unfinished beacons. Moodle sends every recorded value each time, about 1.5 KB for a short SCORM 2004 question. The two saves of one departure passed the limit at about 25 questions on a connection with a 100 ms delay, and one save passes it at about 45. The LMS still holds the values, so keep the launch open and remember that it refuses such saves. From then on, commit on every arrival, after recording the visit, by an ordinary request. A refusal there, or at any time while the page is open, still ends the launch. That includes a page that stays open because the learner cancelled leaving, or that returns from the browser's back/forward cache.
+
+  Exception to the rule above: in that launch only, arrival also sends the completion of a course with a pass mark, once the course meets its completion rule. Waiting for departure would lose it, and a large course that ends on a text page would never complete. On an LMS that both refuses saves as pages close and locks the score at completion, a better score from a question the learner answers or retries on that last page would no longer count.
+
+  The first refusal can still lose the last visit, its time and unsent text when the learner closes the course at that moment. Keep both departure saves: Moodle reports a queued beacon as saved without knowing the result. Governed code: `packages/export-pipeline/src/scorm/api/session.ts`, `commitScormSession`, `leaving` and `leavingRefused`; `packages/export-pipeline/template/src/hosts/course-host.ts`, `installScormLifecycle` and `recordVisit`.
+
+  Evidence: [Fetch, keepalive limit](https://fetch.spec.whatwg.org/#http-network-or-cache-fetch); Moodle 5.3 `mod/scorm/request.js`, `DoRequest`, and `mod/scorm/datamodels/scorm_13.js`, `StoreData`; Moodle 5.3 runs in Chromium on 2026-12-24.
 
 - Persist the attempt across a window close; page navigation only commits. A failed attempt stays suspended so the learner can resume it and retry toward the pass mark. Governed code: `packages/export-pipeline/src/scorm/api/scorm12.ts`, `prepareExit`.
 
