@@ -103,8 +103,13 @@ test.beforeAll(async () => {
 			}
 			if (network.state === "partial") {
 				network.unfinished.push(response);
-				response.writeHead(200, { "Content-Length": bytes.length });
-				response.write(bytes.subarray(0, Math.floor(bytes.length * 0.6)));
+				const start = Number(/^bytes=(\d+)-/.exec(request.headers.range ?? "")?.[1] ?? 0);
+				response.writeHead(206, {
+					"Accept-Ranges": "bytes",
+					"Content-Length": bytes.length - start,
+					"Content-Range": `bytes ${start}-${bytes.length - 1}/${bytes.length}`,
+				});
+				response.write(bytes.subarray(start, Math.max(start, Math.floor(bytes.length * 0.6))));
 				return;
 			}
 		}
