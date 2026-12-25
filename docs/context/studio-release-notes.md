@@ -17,7 +17,7 @@ Studio is now a command-line tool, `praxity`. The desktop app and its text edito
 
 ### Before you upgrade
 
-- **Courses written in the 0.3.0 desktop app don't open in this version.** They use an older lesson format. Studio names each lesson it can't read and changes nothing. To edit or export one of those courses, use the version of Studio it was made with. The rest of these notes apply to courses in the current format, which the command-line version of 0.3.0 already opened.
+- **Courses written in the 0.3.0 desktop app don't open in this version.** They use an older lesson format. Studio names each lesson it can't read and changes nothing. To edit or export one of those courses, use the version of Studio it was made with, so keep the desktop app installed for as long as you need them. The rest of these notes apply to courses in the current format, which the command-line version of 0.3.0 already opened.
 - **Replace a course in the same LMS activity.** If your LMS keeps learners' progress when you do that, as Moodle does, learners carry on where they were in the new copy.
 - **Don't go back to an older SCORM 1.2 copy after learners have used the new one.** A copy exported before 0.4.0 may not be able to use progress that the new one saved. Learners may see no progress there, and what they do may not be saved. Their progress opens again when you restore the 0.4.0 copy.
 - **Check your pass mark if the course has a `praxity.json` file.** This file in the course folder holds export settings. Studio used to ignore the whole file if it left out `version`, `format` or `completionThreshold`. Now its settings apply, so the course may start to report passed or failed. A course with a pass mark needs at least one required, scored question, or the export stops.
@@ -102,14 +102,15 @@ A course that exported with an earlier version stops now if it has:
 - a lesson listed in `course.yaml` whose file is missing
 - a `praxity.json` file with a value Studio can't use, or with a pass mark when the course has no required, scored question
 - a link in an answer option, a fill-in-the-blank text or a bookmark whose address starts with `/` and isn't in `/assets/`
-- a link or media address of an unusual type, such as `file:` or `ftp:`
+- a button, bookmark, quote source, image, audio or video whose address is of an unusual type, such as `file:` or `ftp:`
 - a language that isn't a language code, such as `French` instead of `fr`
 - a glossary term that no lesson defines, or that has two different definitions
 - a rule that requires a block learners can't complete, such as a note
 - a rule or a `visible=` setting that reads a field its block doesn't have, such as `isComplete` instead of `isCompleted`, or any field of a question group. The rule never worked, and it could stop learners from going on
 - a rule that requires a question group placed inside an accordion, tabs, columns or cards
-- a block placed inside another where it isn't allowed. Studio used to leave it out of the course without telling you
+- a block or text placed inside a block that can't hold it, such as a checklist in a note, or loose text in a checklist. Studio used to leave it out of the course without telling you
 - a GIF that flashes quickly
+- for the PDF export only, a rating question whose text has a line of code too long for the page or, in a French course, a `$$` equation without a text alternative
 
 Other changes:
 
