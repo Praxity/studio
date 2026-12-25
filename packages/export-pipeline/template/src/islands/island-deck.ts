@@ -325,6 +325,7 @@ export function initDeck(): (() => void) | undefined {
 		target.addEventListener(event, handler, { signal: listeners.signal });
 	on(window, "pagehide", () => removeScormResumeCue(root));
 	const gateReleased = (gate: DeckPage["gates"][number]) => {
+		if (gate.hidden) return true;
 		const id = gate.id;
 		if (!selfCheckIds.has(id)) return released.has(id);
 		const activity = selfCheckConsumers()?.read(id);
@@ -1258,7 +1259,10 @@ export function initDeck(): (() => void) | undefined {
 		player?.pause();
 		if (event.defaultPrevented) return;
 		const gate = pages[current].gates.find((item) => item.id === detail?.groupId);
-		if (gate && gateSatisfied(gate.rule, detail.passed, detail?.completed === true)) {
+		if (
+			gate &&
+			gateSatisfied(gate.rule, detail.passed, detail?.shownCompleted ?? detail?.completed === true)
+		) {
 			released.add(gate.id);
 			save(owned);
 			refresh();

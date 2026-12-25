@@ -9,12 +9,12 @@ export interface VisibilityBlock {
 	logicScope?: string;
 }
 
+export function isHidden(data: Record<string, unknown>): boolean {
+	return data.hide === true || data.hidden === true;
+}
+
 export function startsHidden(data: Record<string, unknown>): boolean {
-	return (
-		(typeof data.visible === "string" && data.visible.trim().length > 0) ||
-		data.hide === true ||
-		data.hidden === true
-	);
+	return (typeof data.visible === "string" && data.visible.trim().length > 0) || isHidden(data);
 }
 
 function headingLevel(block: VisibilityBlock): number | null {
@@ -49,6 +49,13 @@ export function initiallyHiddenBlockIds(blocks: readonly PraxityBlock[]): Set<st
 			block.type === "variable" ||
 			block.visible === false ||
 			startsHidden(block.data ?? {}),
+	);
+}
+
+export function authorHiddenBlockIds(blocks: readonly PraxityBlock[]): Set<string> {
+	return hiddenWithSections(
+		flattenLogicBlocks(blocks),
+		(block) => block.visible === false || isHidden(block.data ?? {}),
 	);
 }
 
@@ -96,4 +103,13 @@ export function resolveShownBlockIds<T extends VisibilityBlock>(
 		(block) => block.id !== targetId && block.data?._titleOf !== targetId && hiddenItself(block),
 	);
 	return ids.filter((id) => !hidden.has(id));
+}
+
+export function unseenBlockIds(blocks: readonly PraxityBlock[]): Set<string> {
+	const unseen = initiallyHiddenBlockIds(blocks);
+	for (const block of flattenLogicBlocks(blocks)) {
+		if (!unseen.has(block.id)) continue;
+		for (const child of flattenLogicBlocks([block])) unseen.add(child.id);
+	}
+	return unseen;
 }

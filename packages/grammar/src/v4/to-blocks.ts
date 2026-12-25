@@ -561,6 +561,7 @@ export function toBlocks(
 						.map((category) => {
 							const entries = descendants(category, "list-entry");
 							return {
+								...visibility(category, node),
 								id: id(category),
 								name: termOnly(subject(category)),
 								...inlineHtmlFields({ items: entries.map((entry) => labelHtml(text(entry))) }),
