@@ -431,31 +431,21 @@ describe("planPageRuntime", () => {
 				type: "imageComparison",
 				data: { display: "slider", beforeImage: {}, afterImage: {} },
 			},
-			{
-				id: "graphic",
-				type: "labeledGraphic",
-				data: { imageSrc: "image.png", imageAlt: "", labels: [], reveal: "click" },
-			},
 		] as PraxityBlock[];
 
 		expect(planPageRuntime(staticConfig, page(blocks), true)).toEqual({
 			mode: "islands",
-			islands: ["imageComparison", "labeledGraphic"],
+			islands: ["imageComparison"],
 			legacyReasons: [],
 		});
 	});
 
-	it("keeps non-interactive comparison and labeled graphic variants static", () => {
+	it("keeps a non-interactive comparison static", () => {
 		const blocks = [
 			{
 				id: "comparison",
 				type: "imageComparison",
 				data: { display: "side-by-side", beforeImage: {}, afterImage: {} },
-			},
-			{
-				id: "graphic",
-				type: "labeledGraphic",
-				data: { imageSrc: "image.png", imageAlt: "", labels: [], reveal: "all" },
 			},
 		] as PraxityBlock[];
 

@@ -900,14 +900,6 @@ with the same task and criterion IDs and its matching revision. The prompt
 projection carries no content revision, so admission cannot prove its freshness
 against that caller's source. The project input bridge captures both together.
 
-Sequential labeled graphics display a localized order instruction with a block-specific
-ID. The graphic group and pin buttons reference it with `aria-describedby`. Future
-unrevealed pins stay natively disabled until the preceding pin is revealed. Revealed
-pins remain enabled for rereading, including after restoring partial progress; selecting
-a pin keeps focus there. The retained React projection follows the same availability
-and rereading rules. Unrestricted reveal keeps its existing caption, and the no-JavaScript
-ordered list still exposes every title and description.
-
 Pages outline checkmarks report recorded visits, including entry to an unanswered
 required activity. Their hidden text suffix is "Visited", or "Consultée" for a
 French page and "Consulté" for a French module. A literal space separates the
@@ -1231,11 +1223,9 @@ so choose-many retains one visible row ring instead of an additional inner input
 
 ## Motion and navigation updates
 
-Decorative labeled-graphic rings and lazy-block loading backgrounds run three
-1.5-second cycles, then stop. Rings animate opacity and transform; loading text
+Lazy-block loading backgrounds run three 1.5-second cycles, then stop. Loading text
 remains readable throughout and persists until the real block finishes loading.
-Each newly available sequential graphic label gets its own bounded cue. These
-decorations never determine loading completion or whether a label can be opened.
+The background never determines loading completion.
 
 Sidebar grid columns change immediately while the menu retains its transform
 transition. Scroll progress uses a full-width fill with `scaleX` and an origin at

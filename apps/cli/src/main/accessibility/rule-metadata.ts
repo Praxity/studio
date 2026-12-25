@@ -363,15 +363,7 @@ export const RULE_METADATA = {
 		nonText,
 		["Background images explicitly marked decorative do not require alt text."],
 	),
-	"labeled-graphic-alt": metadata(
-		"imageMedia",
-		"critical",
-		"blockSettings",
-		"conformance",
-		"high",
-		nonText,
-		["Background images explicitly marked decorative do not require alt text."],
-	),
+
 	"hotspot-region-labels": metadata(
 		"imageMedia",
 		"recommended",

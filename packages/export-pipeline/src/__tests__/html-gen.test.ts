@@ -381,7 +381,6 @@ const testIslandAssets = {
 		signature: "island-signature.js",
 		narration: "island-narration.js",
 		imageComparison: "island-image-comparison.js",
-		labeledGraphic: "island-labeled-graphic.js",
 		card: "island-card.js",
 		table: "island-table.js",
 		code: "island-code.js",

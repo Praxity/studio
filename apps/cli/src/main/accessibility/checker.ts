@@ -848,21 +848,6 @@ function checkBlockAccessibility(
 			break;
 		}
 
-		case "labeledGraphic": {
-			const imageAlt = readAltText({ alt: data.imageAlt });
-			if (!isDecorativeImage(data, block.a11y) && !imageAlt.trim()) {
-				addIssue(issues, {
-					severity: "critical",
-					rule: "labeled-graphic-alt",
-					message: "Labeled graphic background image is missing alt text.",
-					blockId: block.id,
-					pageId,
-					help: "https://www.w3.org/WAI/tutorials/images/decision-tree/",
-				});
-			}
-			break;
-		}
-
 		case "assessment": {
 			const response = data.response as
 				| { blanks?: unknown[]; pairs?: unknown[]; items?: unknown[] }

@@ -105,33 +105,6 @@ describe("canonical block contracts retained from the React projections", () => 
 			"Preferred description",
 		);
 	});
-	it.each(["all", "click", "sequential"])(
-		"retains decorative graphic alternatives in %s output",
-		(reveal) => {
-			for (const imageAlt of ["", "Annotated diagram"]) {
-				for (const flags of [
-					{ data: { decorative: true }, decorative: true },
-					{ data: {}, a11y: { decorative: true }, decorative: true },
-					{ data: {}, decorative: false },
-					{ data: { decorative: false }, decorative: false },
-					{ data: { decorative: "true" }, decorative: false },
-				]) {
-					const document = render(
-						"labeledGraphic",
-						{ imageSrc: "/picture.png", imageAlt, labels: [], reveal, ...flags.data },
-						flags.a11y,
-					);
-					const group = document.querySelector('.praxity-labeled-graphic[role="group"]');
-					const image = group?.querySelector("img");
-					expect(image?.getAttribute("alt")).toBe(
-						flags.decorative ? "" : imageAlt || "Labeled graphic",
-					);
-					expect(image?.getAttribute("role")).toBe(flags.decorative ? "presentation" : null);
-					expect(group?.getAttribute("aria-label")).toBe(imageAlt || "Labeled graphic");
-				}
-			}
-		},
-	);
 	it("retains dialogue speaker names, continuation and source positions", () => {
 		const document = render("dialogue", {
 			turns: [

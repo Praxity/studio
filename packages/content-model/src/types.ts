@@ -69,7 +69,6 @@ export type BlockType =
 	| "columns"
 	| "sequence"
 	| "card"
-	| "labeledGraphic"
 	| "checklist"
 	| "rating"
 	| "signature"
@@ -110,7 +109,6 @@ export const BLOCK_TYPES = [
 	"columns",
 	"sequence",
 	"card",
-	"labeledGraphic",
 	"checklist",
 	"rating",
 	"signature",
@@ -560,20 +558,6 @@ export interface SequenceContainerData extends BaseContainerData {
 	layout?: BlockLayoutMode;
 }
 
-export interface LabeledGraphicBlockData {
-	imageSrc: string;
-	imageAlt: string;
-	decorative?: boolean;
-	labels: {
-		id: string;
-		x: number;
-		y: number;
-		title: string;
-		body: string;
-	}[];
-	reveal?: "all" | "click" | "sequential";
-}
-
 export interface ChecklistBlockData {
 	title?: string;
 	items: { id: string; text: string }[];
@@ -953,7 +937,6 @@ const STATEFUL_BLOCK_TYPES = new Set<BlockType>([
 	"card",
 	"checklist",
 	"imageComparison",
-	"labeledGraphic",
 	"rating",
 	"sequence",
 	"signature",

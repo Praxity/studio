@@ -433,7 +433,6 @@ const WIDE_BLOCKS = new Set([
 	"image",
 	"table",
 	"imageComparison",
-	"labeledGraphic",
 	"heroCover",
 	"code",
 	"retrievalSheet",

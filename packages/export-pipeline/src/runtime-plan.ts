@@ -54,7 +54,6 @@ export type IslandName =
 	| "signature"
 	| "narration"
 	| "imageComparison"
-	| "labeledGraphic"
 	| "card"
 	| "code"
 	| "tooltip"
@@ -117,11 +116,6 @@ export function getBlockIsland(block: PraxityBlock): IslandName | undefined {
 	if (block.type === "imageComparison") {
 		return block.data.display === "slider" ? "imageComparison" : undefined;
 	}
-	if (block.type === "labeledGraphic") {
-		return block.data.reveal === "click" || block.data.reveal === "sequential"
-			? "labeledGraphic"
-			: undefined;
-	}
 	return ISLAND_BLOCK_MAP[block.type];
 }
 
@@ -166,7 +160,6 @@ const SUPPORTED_BLOCK_TYPES = new Set<PraxityBlock["type"]>([
 	"variable",
 	"rating",
 	"imageComparison",
-	"labeledGraphic",
 	"signature",
 	"selfCheck",
 	"retrievalSheet",

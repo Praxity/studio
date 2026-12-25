@@ -319,7 +319,6 @@ describe("checkCourseAccessibility", () => {
 			["comparison", "afterImage"],
 			["comparison", "images"],
 			["hotgraphic", "background"],
-			["labeledGraphic", "background"],
 			["hotspot", "background"],
 		])("checks decorative and informative %s %s images", (type, field) => {
 			for (const decorative of [undefined, false, true, "true"]) {
@@ -337,9 +336,7 @@ describe("checkCourseAccessibility", () => {
 						blocks: [{ id: "b1", type: type as PraxityBlock["type"], data }],
 					},
 				]).issues.filter((issue) =>
-					["image-alt", "hotgraphic-alt", "labeled-graphic-alt", "hotspot-image-alt"].includes(
-						issue.rule,
-					),
+					["image-alt", "hotgraphic-alt", "hotspot-image-alt"].includes(issue.rule),
 				);
 				expect(issues, String(decorative)).toHaveLength(decorative === true ? 0 : 1);
 				if (decorative !== true)
