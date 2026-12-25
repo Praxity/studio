@@ -175,7 +175,7 @@ function hotspotRegionWarnings(...[block, config]: ValidateArgs): ValidationErro
 						id: "hotspot-region-small",
 						level: "warning" as const,
 						message: config.frontmatter.lang?.startsWith("fr")
-							? `La zone ${index + 1} a une dimension inférieure à 8 % de l'image. Agrandissez-la pour faciliter la sélection.`
+							? `La zone ${index + 1} a une dimension inférieure à 8 % de l’image. Agrandissez-la pour faciliter la sélection.`
 							: `Spot ${index + 1} has a region with a dimension under 8% of the image. Enlarge it for easier selection.`,
 						blockId: block.id,
 						blockType: block.type,
