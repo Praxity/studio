@@ -714,6 +714,8 @@ export function initDeck(): (() => void) | undefined {
 			beforeSelect(index, reason, localTime = 0) {
 				const entry = playlist[index];
 				if (!entry) return false;
+				if (reason === "play" && [t.failed, t.stopped].includes(status.textContent ?? ""))
+					setStatus("");
 				if (reason === "advance") {
 					const slide = slides.find((element) => element.dataset.deckSlide === pages[current].id);
 					if (
@@ -777,7 +779,7 @@ export function initDeck(): (() => void) | undefined {
 				followStatus.textContent = suspended ? t.followSuspended : "";
 			},
 			onPlaybackError: () => {
-				setStatus(t.failed, "error");
+				if (status.textContent !== t.failed) setStatus(t.failed, "error");
 			},
 			onStop: () => {
 				setStatus(t.stopped, "paused");

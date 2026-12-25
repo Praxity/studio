@@ -49,6 +49,7 @@ export const outputCoverage = [
 			"corner-artwork",
 			"focus-contrast",
 			"module-deck",
+			"narration-playback",
 			"narration-regressions",
 			"resume-orientation",
 			"review-navigation",

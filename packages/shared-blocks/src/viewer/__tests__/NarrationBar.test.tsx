@@ -304,11 +304,9 @@ describe("NarrationBar", () => {
 				controller.current?.pause();
 				controller.current?.selectSegment(4);
 			});
-			expect(screen.getByRole("button", { name: strings.noNarration })).toHaveAttribute(
-				"aria-disabled",
-				"true",
-			);
-			act(() => expect(controller.current?.togglePlayback()).toBe(false));
+			expect(activeId).toHaveBeenLastCalledWith("unrecorded-tail");
+			start();
+			await waitFor(() => expect(activeId).toHaveBeenLastCalledWith("later-recorded"));
 			expect(activeId).not.toHaveBeenCalledWith("next-slide-recorded");
 		});
 	}
@@ -1361,6 +1359,286 @@ describe("NarrationBar", () => {
 			fireEvent.click(screen.getByRole("button", { name: strings.listen })),
 		).not.toThrow();
 		expect(unmount).not.toThrow();
+	});
+
+	it("requests a failed recording again once for each Play and continues where it stopped", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		const load = vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(function load(
+			this: HTMLMediaElement,
+		) {
+			Object.defineProperty(this, "error", { configurable: true, value: null });
+			Object.defineProperty(this, "readyState", { configurable: true, value: 0 });
+			this.currentTime = 0;
+		});
+		render(<NarrationBar items={recordedItems} strings={strings} alwaysExpanded />);
+		const audio = document.querySelector("audio") as HTMLAudioElement;
+		const fail = () => {
+			Object.defineProperty(audio, "error", { configurable: true, value: { code: 2 } });
+			fireEvent.error(audio);
+		};
+		loadPlayerMetadata(audio);
+		const transport = screen.getByRole("button", { name: strings.play });
+		transport.focus();
+		fireEvent.click(transport);
+		await screen.findByRole("button", { name: strings.pause });
+		audio.currentTime = 0.5;
+		fireEvent.timeUpdate(audio);
+		fail();
+		expect(transport).toHaveAccessibleName(strings.play);
+		expect(load).not.toHaveBeenCalled();
+
+		fireEvent.click(transport);
+		await waitFor(() => expect(transport).toHaveAccessibleName(strings.pause));
+		expect(load).toHaveBeenCalledTimes(1);
+		fail();
+		expect(transport).toHaveAccessibleName(strings.play);
+		expect(load).toHaveBeenCalledTimes(1);
+
+		fireEvent.click(transport);
+		await waitFor(() => expect(transport).toHaveAccessibleName(strings.pause));
+		expect(load).toHaveBeenCalledTimes(2);
+		loadPlayerMetadata(audio);
+		expect(audio.currentTime).toBe(0.5);
+		expect(transport).toHaveFocus();
+
+		fireEvent.click(transport);
+		fireEvent.click(transport);
+		await waitFor(() => expect(transport).toHaveAccessibleName(strings.pause));
+		expect(load).toHaveBeenCalledTimes(2);
+	});
+
+	it("starts a failed recording at the position chosen after the failure", () => {
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => undefined);
+		const probes = mockAudioProbes();
+		render(
+			<NarrationBar
+				items={[{ id: "body", src: "audio/body.mp3" }]}
+				strings={strings}
+				alwaysExpanded
+			/>,
+		);
+		return loadDurations(probes, [10]).then(() => {
+			const audio = document.querySelector("audio") as HTMLAudioElement;
+			Object.defineProperty(audio, "error", { configurable: true, value: { code: 4 } });
+			fireEvent.error(audio);
+			fireEvent.change(screen.getByRole("slider", { name: strings.seek }), {
+				target: { value: "6" },
+			});
+			fireEvent.click(screen.getByRole("button", { name: strings.play }));
+			loadPlayerMetadata(audio);
+			expect(audio.currentTime).toBe(6);
+		});
+	});
+
+	it("makes one request when Play is pressed twice quickly after a failure", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		const load = vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(function load(
+			this: HTMLMediaElement,
+		) {
+			Object.defineProperty(this, "error", { configurable: true, value: null });
+		});
+		render(<NarrationBar items={recordedItems} strings={strings} alwaysExpanded />);
+		const audio = document.querySelector("audio") as HTMLAudioElement;
+		Object.defineProperty(audio, "error", { configurable: true, value: { code: 4 } });
+		fireEvent.error(audio);
+		const transport = screen.getByRole("button", { name: strings.play });
+		act(() => {
+			transport.click();
+			transport.click();
+		});
+		await waitFor(() => expect(transport).toHaveAccessibleName(strings.pause));
+		expect(load).toHaveBeenCalledOnce();
+		expect(document.querySelectorAll("audio")).toHaveLength(1);
+		expect(audio).toHaveAttribute("src", recordedItems[0].src);
+	});
+
+	it("starts another recording at its beginning after one fails partway", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		const controller = createRef<NarrationController>();
+		render(
+			<NarrationBar
+				items={recordedItems}
+				strings={strings}
+				alwaysExpanded
+				controllerRef={controller}
+			/>,
+		);
+		const audio = document.querySelector("audio") as HTMLAudioElement;
+		loadPlayerMetadata(audio);
+		audio.currentTime = 0.5;
+		fireEvent.timeUpdate(audio);
+		Object.defineProperty(audio, "error", { configurable: true, value: { code: 2 } });
+		fireEvent.error(audio);
+		for (const index of [2, 0]) {
+			act(() => {
+				controller.current?.selectSegment(index);
+			});
+			Object.defineProperty(audio, "error", { configurable: true, value: null });
+			audio.currentTime = 0;
+			loadPlayerMetadata(audio);
+			expect(audio).toHaveAttribute("src", recordedItems[index].src);
+			expect(audio.currentTime).toBe(0);
+		}
+	});
+
+	it("goes past an answered question after replaying the recording before it", async () => {
+		const playlist = [
+			{ ...branchItems[0], authoredIndex: 0 },
+			{ ...branchItems[2], authoredIndex: 2 },
+		];
+		const bar = (eligible: string[]) => (
+			<NarrationBar
+				items={playlist}
+				strings={strings}
+				alwaysExpanded
+				eligibleIds={new Set(eligible)}
+				stopAfter={new Set([1])}
+			/>
+		);
+		const { rerender } = render(bar(["intro"]));
+		const audio = document.querySelector("audio") as HTMLAudioElement;
+		const transport = screen.getByRole("button", { name: strings.play });
+		loadPlayerMetadata(audio);
+		for (let pass = 0; pass < 2; pass += 1) {
+			fireEvent.click(transport);
+			await waitFor(() => expect(transport).toHaveAccessibleName(strings.pause));
+			expect(audio).toHaveAttribute("src", "audio/intro.mp3");
+			fireEvent.ended(audio);
+			expect(transport).toHaveAccessibleName(strings.play);
+		}
+		rerender(bar(["intro", "new"]));
+		fireEvent.click(transport);
+		await waitFor(() => expect(audio).toHaveAttribute("src", "audio/new.mp3"));
+	});
+
+	it("keeps the failed position when the learner leaves the page and changes speed before Play", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(function load(
+			this: HTMLMediaElement,
+		) {
+			Object.defineProperty(this, "error", { configurable: true, value: null });
+			Object.defineProperty(this, "readyState", { configurable: true, value: 0 });
+			this.currentTime = 0;
+		});
+		const hidden = vi.spyOn(document, "hidden", "get");
+		render(<NarrationBar items={recordedItems} strings={strings} alwaysExpanded />);
+		const audio = document.querySelector("audio") as HTMLAudioElement;
+		loadPlayerMetadata(audio);
+		audio.currentTime = 0.5;
+		fireEvent.timeUpdate(audio);
+		Object.defineProperty(audio, "error", { configurable: true, value: { code: 2 } });
+		fireEvent.error(audio);
+		hidden.mockReturnValue(true);
+		fireEvent(document, new Event("visibilitychange"));
+		hidden.mockReturnValue(false);
+		fireEvent.click(screen.getByRole("button", { name: `${strings.speed}: 1×` }));
+		fireEvent.click(screen.getByRole("button", { name: strings.play }));
+		loadPlayerMetadata(audio);
+		expect(audio.currentTime).toBe(0.5);
+	});
+
+	it("replays a card's front, not its unturned answer, from an unrecorded question", async () => {
+		const activeId = vi.fn();
+		const controller = createRef<NarrationController>();
+		const target = { containerId: "cards", itemIndex: 0 };
+		const playlist: NarrationPlaylistItem[] = [
+			{
+				id: "front",
+				src: "audio/front.mp3",
+				pageId: "slide",
+				cardTargets: [{ ...target, side: "front" }],
+			},
+			{
+				id: "back",
+				src: "audio/back.mp3",
+				pageId: "slide",
+				cardTargets: [{ ...target, side: "back" }],
+			},
+			{ id: "question", src: "", pageId: "slide" },
+		];
+		const contentRoot = document.createElement("div");
+		contentRoot.innerHTML =
+			'<div data-card-root data-block-id="cards"><div data-card-item data-card-index="0" data-flipped="false"></div></div>';
+		render(
+			<NarrationBar
+				items={playlist}
+				strings={strings}
+				alwaysExpanded
+				contentRoot={contentRoot}
+				controllerRef={controller}
+				onActiveSegment={(index) => activeId(playlist[index].id)}
+			/>,
+		);
+		act(() => {
+			controller.current?.selectSegment(2);
+		});
+		fireEvent.click(screen.getByRole("button", { name: strings.play }));
+		expect(activeId).toHaveBeenLastCalledWith("front");
+	});
+
+	it("replays the last recording when only a question follows it", async () => {
+		render(
+			<NarrationBar
+				items={[
+					{ ...recordedItems[0], authoredIndex: 0 },
+					{ ...recordedItems[1], authoredIndex: 1 },
+				]}
+				strings={strings}
+				alwaysExpanded
+				eligibleIds={new Set(["page-title", "heading"])}
+				stopAfter={new Set([2])}
+			/>,
+		);
+		const audio = document.querySelector("audio") as HTMLAudioElement;
+		loadPlayerMetadata(audio);
+		fireEvent.click(screen.getByRole("button", { name: strings.play }));
+		await screen.findByRole("button", { name: strings.pause });
+		fireEvent.ended(audio);
+		expect(audio).toHaveAttribute("src", recordedItems[1].src);
+		loadPlayerMetadata(audio);
+		audio.currentTime = 1.195;
+		for (let replay = 0; replay < 2; replay += 1) {
+			fireEvent.ended(audio);
+			const transport = screen.getByRole("button", { name: strings.play });
+			vi.mocked(HTMLMediaElement.prototype.play).mockClear();
+			fireEvent.click(transport);
+			await waitFor(() => expect(transport).toHaveAccessibleName(strings.pause));
+			expect(HTMLMediaElement.prototype.play).toHaveBeenCalledOnce();
+			expect(audio).toHaveAttribute("src", recordedItems[1].src);
+			expect(audio.currentTime).toBe(0);
+		}
+	});
+
+	it.each([
+		["the next slide has no recordings", { id: "next", src: "", pageId: "slide-2" }, true],
+		[
+			"an unrecorded question ends the slide",
+			{ id: "question", src: "", pageId: "slide-1" },
+			false,
+		],
+	])("replays a slide's last recording when %s", async (_case, following, pauseAfter) => {
+		render(
+			<NarrationBar
+				items={[{ ...recordedItems[0], pageId: "slide-1", pauseAfter }, following]}
+				strings={strings}
+				alwaysExpanded
+			/>,
+		);
+		const audio = document.querySelector("audio") as HTMLAudioElement;
+		const transport = screen.getByRole("button", { name: strings.play });
+		loadPlayerMetadata(audio);
+		fireEvent.click(transport);
+		await waitFor(() => expect(transport).toHaveAccessibleName(strings.pause));
+		fireEvent.ended(audio);
+		expect(transport).toHaveAccessibleName(strings.play);
+		vi.mocked(HTMLMediaElement.prototype.play).mockClear();
+		fireEvent.click(transport);
+		loadPlayerMetadata(audio);
+		await waitFor(() => expect(transport).toHaveAccessibleName(strings.pause));
+		expect(HTMLMediaElement.prototype.play).toHaveBeenCalledOnce();
+		expect(audio).toHaveAttribute("src", recordedItems[0].src);
+		expect(audio.currentTime).toBe(0);
 	});
 
 	it("plays a playlist and stops at the page end", async () => {
