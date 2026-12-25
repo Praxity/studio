@@ -29,6 +29,7 @@ A course that exported with 0.4.0 stops now if it has:
 - a rule that requires a `free-response` question with `download`, or a condition that reads one. The question has download buttons instead of Submit, so learners can't complete it. Remove `download`, or use another question. A `private` question that isn't scored still works. So does a question in a question group, unless the group is inside another block
 - a rule that keeps Next blocked until a variable changes, when no published lesson declares the variable and no rule on that page sets it. Declare the variable, and add a rule that sets it
 - a question that the pass mark or a required knowledge check needs, in the later part of a hidden section that used to show by mistake. Learners no longer see the question, so move it out of the hidden section
+- for the HTML and SCORM exports, `hide`, `visible` or a rule that hides or shows one item of an accordion, tabs, sequence, cards, comparison, columns or categorize block, or the back of a card. These never worked, so learners saw the item. Hide a block inside the item, or the whole block. `praxity inspect` reports this even if you only export a PDF
 
 ## 0.4.0
 

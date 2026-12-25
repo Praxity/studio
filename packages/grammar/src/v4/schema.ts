@@ -2192,6 +2192,7 @@ export function validateCourse(
 	const practiceOwners = new Set<TreeNode>();
 	const groupsInsideBlocks = new Set<TreeNode>();
 	const downloadOnly = new Set<TreeNode>();
+	const partOf = new Map<TreeNode, string>();
 	const mentions: { lesson: CourseLesson; node: InlineTerm }[] = [];
 	const nodes = new Map<CourseLesson, TreeNode[]>();
 	const pageOf = new Map<TreeNode, TreeNode>();
@@ -2244,6 +2245,8 @@ export function validateCourse(
 		const floatsInsideBlocks = new Set<TreeNode>();
 		for (const owner of all)
 			for (const node of owner.children) {
+				if (node.kind === "item") partOf.set(node, owner.type ?? "");
+				if (node.kind === "back") partOf.set(node, "cards");
 				if (["item", "back"].includes(owner.kind) || floatsInsideBlocks.has(owner)) {
 					if (node.type === "group") groupsInsideBlocks.add(node);
 					if (node.type === "float") floatsInsideBlocks.add(node);
@@ -2467,6 +2470,20 @@ export function validateCourse(
 					report(lesson, "practice-no-tracking", setting.span.start, {}, setting.span);
 			}
 			for (const setting of node.settings) {
+				const type = partOf.get(node);
+				if (
+					type !== undefined &&
+					["hide", "visible"].includes(setting.name) &&
+					String(setting.value.value) !== (setting.name === "hide" ? "false" : "true") &&
+					!isOnHiddenPage(node)
+				)
+					report(
+						lesson,
+						"item-visibility",
+						setting.span.start,
+						{ setting: setting.name, type },
+						setting.span,
+					);
 				if (setting.name === "visible" && !isOnHiddenPage(node))
 					checkCondition(String(setting.value.value), node, setting.span.start, setting.span);
 				if (
@@ -2490,6 +2507,15 @@ export function validateCourse(
 									report(lesson, "practice-no-tracking", part.span.start);
 								else checkRequire(target, node, lesson, part.span.start);
 							}
+							const named = publishedNodes.get(target);
+							if (
+								(action?.type === "show" || action?.type === "hide") &&
+								named?.every((entry) => partOf.has(entry.node))
+							)
+								report(lesson, "item-visibility", part.span.start, {
+									name: target,
+									type: partOf.get(named[0].node) ?? "",
+								});
 							if (action?.type === "jumpToPage") checkJump(target, node, part.span.start);
 							else
 								checkName(
@@ -2615,7 +2641,7 @@ export const WRAP_IN: Readonly<Record<string, readonly string[]>> = Object.fromE
 	]),
 );
 
-function publishedDefinition(definition: BlockDefinition): Record<string, unknown> {
+function publishedDefinition(definition: BlockDefinition, isPart = false): Record<string, unknown> {
 	const {
 		validate: _validate,
 		subject: subjectDefinition,
@@ -2628,12 +2654,11 @@ function publishedDefinition(definition: BlockDefinition): Record<string, unknow
 		...rest,
 		subject: publishedSubject,
 		settings: Object.fromEntries(
-			Object.entries(settings).map(([name, { accepts: _acceptsSetting, ...setting }]) => [
-				name,
-				setting,
-			]),
+			Object.entries(settings)
+				.filter(([name]) => !isPart || !["hide", "visible"].includes(name))
+				.map(([name, { accepts: _acceptsSetting, ...setting }]) => [name, setting]),
 		),
-		...(itemDefinition ? { itemDefinition: publishedDefinition(itemDefinition) } : {}),
+		...(itemDefinition ? { itemDefinition: publishedDefinition(itemDefinition, true) } : {}),
 	};
 }
 export function generateBlocksIndex() {
@@ -2648,7 +2673,7 @@ export function generateBlocksIndex() {
 				turnInto: TURN_INTO[id],
 				wrapIn: WRAP_IN[id],
 			})),
-			childDefinitions: { back: publishedDefinition(backDefinition) },
+			childDefinitions: { back: publishedDefinition(backDefinition, true) },
 			spotSettings: Object.fromEntries(
 				Object.entries(SPOT_SETTINGS).map(([name, { accepts: _accepts, ...setting }]) => [
 					name,
