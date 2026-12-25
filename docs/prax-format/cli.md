@@ -946,15 +946,23 @@ The merge keeps a deleted lesson's identity record, so its IDs are never used ag
 and a new lesson can use its file name.
 
 The command also reports a conflict if a branch deleted something and the merged
-sources still have its text, because the text would get a new ID and learners' saved
-answers would no longer match it. Take the text out of the `.prax` files to accept the
-deletion. The check compares exact text, so text you reword while resolving the merge
-can still get a new ID.
+sources still have it where a branch or the common base had it. It would get a new ID,
+and learners' saved answers would no longer match it. Take the text out of the `.prax`
+files to accept the deletion. In a course with a deleted lesson, the same text anywhere
+in the merged sources counts.
+
+On each branch, run `praxity identity init` and commit before you merge. Without that,
+text that a branch moved, reordered or partly deleted, or that is in a lesson it
+renamed, can still get a new ID without a message. So can text you reword or put in a
+new place while resolving the merge.
 
 If changing the `.prax` files can't settle a conflict, follow the steps printed after
 the conflicts. They take the whole course from one branch, finish the git merge, and
 then add the other branch's changes again with `identity init` and `praxity edit`. The
-branch you take keeps all its IDs. Start new work from the merged branch: merging the
+branch you take keeps all its IDs. To add an item to a list that was already there, run
+`praxity edit editSource` on the list with `--arg 'text=<the whole new list>'`. For an
+accordion or a note, run it on the item or paragraph just before the new one, and give
+the old and the new text together. Start new work from the merged branch: merging the
 other branch again later can be refused in the same way.
 
 A successful merge installs snapshots, their complete ancestry, and lesson heads

@@ -220,15 +220,29 @@ export function mergeIdentity(
 		if (!mappedIds.has(id) || !resolved || !equal(content(node), content(resolved)))
 			conflicts.push({ reason: "documents-mismatch", ids: [id], field: "content" });
 	}
-	const added = resolution.sourceMappings
-		.filter(({ id }) => !selected.has(id))
-		.map(({ id }) => content(resolvedNodes.get(id) as IdentityNode));
+	const files = new Map(resolution.sourceMappings.map(({ id, file }) => [id, file]));
+	const inPlace = (side: typeof b, id: string, old: string): boolean => {
+		const node = resolvedNodes.get(id);
+		const before = side.nodes.get(old);
+		if (!node?.parent || !before?.parent) return files.get(id) === side.paths.get(old);
+		return (
+			equal(content(node), content(before)) &&
+			(node.parent === before.parent || inPlace(side, node.parent, before.parent))
+		);
+	};
+	const added = [...files.keys()].filter((id) => !selected.has(id));
 	const lost = [b, o, t].flatMap((side) =>
 		[...side.nodes].filter(
-			([id, node]) =>
+			([old, node]) =>
 				node.status === "active" &&
-				selected.get(id)?.status === "retired" &&
-				added.some((text) => equal(text, content(node))),
+				selected.get(old)?.status === "retired" &&
+				added.some((id) =>
+					lessonDeleted
+						? equal(content(resolvedNodes.get(id) as IdentityNode), content(node))
+						: node.kind !== "page" &&
+							!node.type.startsWith("reader-role:") &&
+							inPlace(side, id, old),
+				),
 		),
 	);
 	for (const id of new Set(lost.map(([id]) => id)))

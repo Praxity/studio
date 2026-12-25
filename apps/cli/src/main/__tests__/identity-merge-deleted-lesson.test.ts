@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
@@ -18,8 +18,10 @@ afterEach(async () => {
 });
 
 async function course(start: Changes = {}, next: Changes = {}) {
-	const root = await mkdtemp(join(tmpdir(), "identity-merge-deleted-"));
-	roots.push(root);
+	const repository = await mkdtemp(join(tmpdir(), "identity-merge-deleted-"));
+	roots.push(repository);
+	const root = join(repository, "my course");
+	await mkdir(root);
 	const git = (...args: string[]) =>
 		execFileSync(
 			"git",
@@ -57,7 +59,7 @@ async function course(start: Changes = {}, next: Changes = {}) {
 			]),
 		);
 	};
-	git("init", "-b", "base");
+	git("init", "-b", "base", "..");
 	git("config", "core.autocrlf", "false");
 	git("config", "core.hooksPath", "/dev/null");
 	await writeFile(join(root, "course.yaml"), "title: Safety\n");
@@ -327,14 +329,84 @@ it("accepts the deletion when the author takes the paragraph out", async () => {
 	expect(await f.ids()).toEqual(ours);
 });
 
+const choice = (stem: string) => `\n::: choice ${stem}\n(x) Yes\n( ) No\n:::\n`;
+const summary = (text: string) => `\n# Summary\n\n${text}\n`;
+const repeated = "\nRead this twice before you start.\n";
+
+it.each<[string, string, string]>([
+	["question with the same options", choice("Is the ladder safe?"), choice("Is the hook closed?")],
+	["page with the same title", summary("Boxes are heavy."), summary("Cranes swing.")],
+	["copy of a repeated paragraph", repeated, repeated],
+])(
+	"merges when a branch without recorded IDs added another %s",
+	async (_, deletedText, addedText) => {
+		const f = await course({ "02.prax": boxes + deletedText });
+		await f.branch("ours", { "02.prax": boxes });
+		f.git("checkout", "-b", "theirs", "base");
+		await f.write({ "03.prax": cranes + addedText });
+		f.git("commit", "-am", "Without identity init");
+		f.merge();
+		const result = await f.identity("merge");
+		expect(result.exitCode, result.stderr).toBe(0);
+		const merged = await f.ids();
+		expect(merged).toMatchObject({
+			"01.prax": f.original["01.prax"],
+			"02.prax": f.original["02.prax"].filter((id) => merged["02.prax"].includes(id)),
+		});
+		expect(merged["03.prax"]).toEqual(expect.arrayContaining(f.original["03.prax"]));
+	},
+);
+
+const accordion = (...items: string[]) =>
+	`\n::: accordion\n${items.map((title) => `:: ${title}\nWords about ${title}.\n`).join("\n")}:::\n`;
+
+it("refuses when one branch deleted an accordion item and the other moved it to another accordion", async () => {
+	const start = {
+		"02.prax": boxes + accordion("lifting", "stacking"),
+		"03.prax": cranes + accordion("hooking", "turning"),
+	};
+	const without = { "02.prax": boxes + accordion("lifting") };
+	const theirs = { ...without, "03.prax": cranes + accordion("hooking", "turning", "stacking") };
+	const f = await course(start);
+	await f.branch("ours", without);
+	await f.branch("theirs", theirs);
+	f.merge();
+	await f.write(theirs);
+	const result = await f.identity("merge");
+	expect(result.exitCode, result.stderr).toBe(3);
+	expect(result.stderr).toContain("stacking");
+});
+
 it.each([
 	["Theirs, which kept the paragraph", "MERGE_HEAD"],
 	["Ours, which deleted it", "HEAD"],
 ])("finishes a refused merge by the printed steps, taking %s", async (_, source) => {
-	const f = await course({ "02.prax": three });
-	const washed = { "01.prax": `${page("apples")}\nWash them.\n` };
-	const ours = await f.branch("ours", { "02.prax": shorter, ...washed });
-	const theirs = await f.branch("theirs", { "02.prax": reordered, ...edited });
+	const list = "\n- Boots\n- Straps\n";
+	const question = choice("Is the ladder safe?");
+	const f = await course({ "01.prax": page("apples") + list + question, "02.prax": three });
+	const other = join(f.root, "../other");
+	const praxity = async (...args: string[]) => {
+		const result = await runPraxityCli(args, { appVersion: "test", exportAssetsDir: "unused" });
+		expect(result.exitCode, result.stderr).toBe(0);
+	};
+	const otherIds = async () =>
+		(await resolveCourseIdentity(other, { lessonPaths: ["01.prax"] })).identity.sourceMappings.map(
+			({ id }) => id,
+		);
+	const saveOther = async (source: string) => {
+		await writeFile(join(other, "01.prax"), source);
+		await praxity("identity", "init", other);
+		f.git("add", "-A", "..");
+		f.git("commit", "-m", "Other course");
+		return otherIds();
+	};
+	await mkdir(other);
+	await writeFile(join(other, "course.yaml"), "title: Other\n");
+	await saveOther(page("ropes"));
+	const ours = await f.branch("ours", { "02.prax": shorter });
+	const otherOurs = await saveOther(`${page("ropes")}\nOurs.\n`);
+	const theirs = await f.branch("theirs", { "02.prax": reordered });
+	const otherTheirs = await saveOther(`${page("ropes")}\nTheirs.\n`);
 	f.merge();
 	await f.write({ "02.prax": reordered, "notes.txt": "Not in git" });
 	const refused = await f.identity("merge");
@@ -344,27 +416,43 @@ it.each([
 	expect(commands).toHaveLength(3);
 	for (const command of commands)
 		f.git(...command.replace("=HEAD", `=${source}`).split(" ").slice(1));
+	await writeFile(join(other, "01.prax"), `${page("ropes")}\nOurs.\n\nTheirs.\n`);
+	await praxity("identity", "merge", other);
+	f.git("add", "../other");
 	f.git("commit", "-m", "Merge");
+	expect((await otherIds()).sort()).toEqual([...new Set([...otherOurs, ...otherTheirs])].sort());
 	expect(f.git("rev-list", "--merges", "--count", "HEAD").trim()).toBe("1");
 	expect(await readFile(join(f.root, "notes.txt"), "utf8")).toBe("Not in git");
 	const taken = source === "HEAD" ? ours : theirs;
 	expect(await f.ids()).toEqual(taken);
-	await f.write(source === "HEAD" ? edited : washed);
-	const init = await f.identity("init");
-	expect(init.exitCode, init.stderr).toBe(0);
-	const redone = await f.ids();
-	for (const [path, kept] of Object.entries(taken))
-		expect(redone[path]).toEqual(expect.arrayContaining(kept));
-	if (source === "HEAD") return;
-	const edit = printed.find((line) => line.startsWith("praxity edit ")) ?? "";
-	const [, ...args] = edit.split(" ");
-	const deletion = await runPraxityCli(
-		args.map((arg) => (arg === "<course>" ? f.root : arg === "'<address>'" ? "02.prax#1.1" : arg)),
-		{ appVersion: "test", exportAssetsDir: "unused" },
+	const all = async () => Object.values(await f.ids()).flat();
+	const kept = await all();
+	await f.write({ "03.prax": `${cranes}\nCheck the hook first.\n` });
+	await praxity("identity", "init", f.root);
+	expect(await all()).toEqual(expect.arrayContaining(kept));
+	const before = await all();
+	await f.write({
+		"01.prax": page("apples") + list,
+		"03.prax": `${cranes}\nCheck the hook first.\n${question}`,
+	});
+	await praxity("identity", "init", f.root);
+	expect((await all()).sort()).toEqual(before.sort());
+	await praxity(
+		...["edit", f.root, "editSource", "--at", "01.prax#1.2"],
+		...["--arg", "text=- Boots\n- Straps\n- Gloves"],
 	);
-	expect(deletion.exitCode, deletion.stderr).toBe(0);
+	expect(await all()).toEqual(expect.arrayContaining(before));
+	if (source === "HEAD") return;
+	const redone = (await f.ids())["02.prax"];
+	const edit = printed.find((line) => line.startsWith("praxity edit ")) ?? "";
+	await praxity(
+		...edit
+			.split(" ")
+			.slice(1)
+			.map((arg) => (arg === "<course>" ? f.root : arg === "'<address>'" ? "02.prax#1.1" : arg)),
+	);
 	expect(await readFile(join(f.root, "02.prax"), "utf8")).toBe(shorter);
-	const lost = redone["02.prax"].filter((id) => !ours["02.prax"].includes(id));
-	expect(lost).toHaveLength(1);
-	expect((await f.ids())["02.prax"]).toEqual(redone["02.prax"].filter((id) => id !== lost[0]));
+	const left = (await f.ids())["02.prax"];
+	expect(left).toEqual(redone.filter((id) => left.includes(id)));
+	expect(left).toHaveLength(redone.length - 1);
 });
