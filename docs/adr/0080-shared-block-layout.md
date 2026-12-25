@@ -138,14 +138,14 @@ Block CSS must preserve reading order, native activation and readable review sta
   property, so the viewer's zero-duration reduced-motion policy cannot turn the visibility swap into
   a transition.
 
-- `[data-praxity-root] .praxity-choice-key` and the tick boxes in choice questions and checklists:
-  Each box is centred on the small letters of the first line of text, and grows with the text size
-  (owner, 2026-12-23). This replaces the 2026-10-07 rule, which put the answer letter and the bottom
-  of the tick box on the text baseline and kept both boxes at a fixed size. `--drop` moves the box
-  down from the baseline until the two middles meet. The margins keep that move out of the row's
-  height. The answer letter is positioned absolutely so that the box's bottom edge, and not the
-  letter, is what sits on the baseline before the move. With forced colours the native radio button
-  replaces the answer letter and follows the same rule.
+- `[data-praxity-root] .praxity-choice-key` and the tick boxes in choice questions, checklists and
+  self-checks: Each box is centred on the small letters of the first line of text, and grows with
+  the text size (owner, 2026-12-23). This replaces the 2026-10-07 rule, which put the answer letter
+  and the bottom of the tick box on the text baseline and kept both boxes at a fixed size. `--drop`
+  moves the box down from the baseline until the two middles meet. The margins keep that move out of
+  the row's height. The answer letter is positioned absolutely so that the box's bottom edge, and
+  not the letter, is what sits on the baseline before the move. With forced colours the native radio
+  button replaces the answer letter and follows the same rule.
 
 - `@container (width < 11rem)` inside `@container course-shell (width < 480px)`, answer and
   checklist rows: On a 320px phone at 150% text or more, the text also uses the space under its box,
@@ -154,7 +154,8 @@ Block CSS must preserve reading order, native activation and readable review sta
   480px, so the outer query leaves narrow columns alone. Studio's Larger text setting stays above
   11rem on a 320px phone. Chromium applies the rule when the row is laid out at a new width, and not
   when only the root font size changes. `container-type` on `.praxity-checklist-items` makes the
-  inner query measure the checklist, as it does for answers.
+  inner query measure the checklist, as it does for answers. A self-check's list of parts
+  (`[data-self-check-parts]`) uses the checklist's rules for its rows and boxes.
 
   Long words are hyphenated in these rows. This narrows the rule against automatic hyphenation
   above, because a long word can be wider than the whole row. A long word may be hyphenated even
