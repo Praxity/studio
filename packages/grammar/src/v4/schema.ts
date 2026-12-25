@@ -4,6 +4,7 @@ import {
 	parseFillBlankContent,
 	splitUnescaped,
 } from "@praxity/content-model";
+import { BLOCK_FIELDS } from "@praxity/content-model/block-fields";
 import { SECTION_PALETTES } from "@praxity/content-model/constants";
 import type { InlineNode, InlineTerm } from "@praxity/content-model/inline-tree";
 import {
@@ -2070,6 +2071,12 @@ const completableTypes: readonly string[] = [
 	"signature",
 	"self-check",
 ];
+function conditionFields({ type = "" }: TreeNode): readonly string[] {
+	if (type === "cards") return BLOCK_FIELDS.card;
+	if (type === "self-check") return BLOCK_FIELDS.selfCheck;
+	if (type === "rating" || type === "checklist" || type === "signature") return BLOCK_FIELDS[type];
+	return ASSESSMENT_TYPES.some((name) => name === type) ? BLOCK_FIELDS.assessment : [];
+}
 function canHoldNextForGood(target: TreeNode): boolean {
 	return (
 		["block", "heading", "divider", "image"].includes(target.kind) &&
@@ -2252,6 +2259,25 @@ export function validateCourse(
 			targetLine: first.line,
 		});
 	};
+	const checkField = (
+		name: string,
+		field: string,
+		owner: TreeNode,
+		lesson: CourseLesson,
+		start: number,
+		span?: SourceSpan,
+	) => {
+		const targets = namedNodes.get(name);
+		const page = pageOf.get(owner);
+		if (!targets || (page && isHidden(page))) return;
+		const misspelled = (target: TreeNode) =>
+			target.kind === "block" && !getDefinition(target.type ?? "");
+		if (targets.some((target) => misspelled(target) || conditionFields(target).includes(field)))
+			return;
+		const type = targets[0].type ?? targets[0].kind;
+		const fields = conditionFields(targets[0]);
+		report(lesson, "unknown-block-field", start, { name, field, type, fields }, span);
+	};
 	for (const { lesson, node } of mentions) {
 		const term = glossaryTerm(node);
 		if (!glossary.has(term)) report(lesson, "undefined-glossary-term", node.start, { term });
@@ -2306,13 +2332,8 @@ export function validateCourse(
 			const match = /^(variable|block):(.+)$/.exec(condition.source);
 			if (match?.[1] === "block" && practiceNames.has(match[2]))
 				report(lesson, "practice-no-tracking", start, {}, span);
-			if (
-				match?.[1] === "block" &&
-				selfCheckNames.has(match[2]) &&
-				condition.field !== "isAttempted" &&
-				condition.field !== "isCompleted"
-			)
-				report(lesson, "self-check-no-correctness", start);
+			else if (match?.[1] === "block")
+				checkField(match[2], condition.field ?? "", owner, lesson, start, span);
 			if (match && universal.name.accepts(match[2])) {
 				checkName(match[2], match[1] as "block" | "variable", start);
 				if (match[1] === "block") checkConditionPage(match[2], value, owner, start);

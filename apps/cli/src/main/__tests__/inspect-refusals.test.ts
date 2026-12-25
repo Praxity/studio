@@ -177,10 +177,12 @@ const lessons: Record<Code, Refused | Accepted | Unreachable> = {
 			"::: choice Question? {name=ready}\n(x) Yes\n( ) No\n:::\n\n# Second\n\n::: rule\nif: @ready.isCompleted is true\nthen: show @more\n:::\n::: note Title {name=more}\nText\n:::",
 		),
 	},
-	"self-check-no-correctness": {
-		accepted: page(
-			`::: self-check Task {name=compare}\nmodel: Paris.\n${criterion}\n:::\n::: rule\nif: @compare.isCorrect is true\nthen: show @more\n:::\n::: note Title {name=more}\nText\n:::`,
+	"unknown-block-field": {
+		...at(
+			16,
+			`::: self-check Task {name=compare}\nmodel: Paris.\n${criterion}\n:::\n::: note Title {name=more}\nText\n:::\n::: rule\nif: @compare.isCorrect is true\nthen: show @more\n:::`,
 		),
+		publicationOnly: true,
 	},
 	"part-colon-spacing": {
 		unreachable: "always comes with the missing-part error for the part it misspells",

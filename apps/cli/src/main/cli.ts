@@ -410,6 +410,7 @@ async function errorExecution(
 				"unsupported-runtime",
 				"choice-invalid-attempts",
 				"require-not-completable",
+				"unknown-block-field",
 				"undefined-glossary-term",
 				"conflicting-glossary-definitions",
 			].includes(error.code) ||
