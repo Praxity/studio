@@ -14,9 +14,13 @@ import {
 	type PracticeSourceDiagnostic,
 	practiceAdmissionDiagnostics,
 	type ReadLessonResult,
+	readLessonsAt,
 } from "@praxity/grammar";
 import { normalizeDesktopAssetPath } from "@praxity/shared-blocks/desktop-asset-path";
 import { HighlightNarrationError } from "@praxity/shared-blocks/narration";
+import { createTranslator } from "use-intl/core";
+import cliEn from "../cli-messages/en.json" with { type: "json" };
+import cliFr from "../cli-messages/fr.json" with { type: "json" };
 import {
 	type IdentitySourceError,
 	identitySourceError,
@@ -123,7 +127,7 @@ export function lessonDiagnostics(
 	const files = [...identity.lessons.keys()];
 	const practice = [
 		...practiceAdmissionDiagnostics(
-			[...identity.lessons].map(([path, read]) => ({ path, read })),
+			readLessonsAt(listedLessons, identity.lessons),
 			locale,
 			format,
 			publishedCourse,
@@ -172,6 +176,28 @@ export async function resolvePublishableLessons(
 	const identity = await resolveLessonSources(projectDir);
 	assertPublishableLessons(identity, listedLessons, locale, format, publishedCourse);
 	return identity;
+}
+
+export function unlistedLessonWarnings(
+	unlistedLessons: readonly string[],
+	identity: ResolvedCourseIdentity,
+	locale: "en" | "fr" = "en",
+): AuthorWarning[] {
+	const t = createTranslator({
+		locale,
+		messages: locale === "fr" ? cliFr : cliEn,
+		namespace: "unlistedLesson",
+	});
+	return readLessonsAt(unlistedLessons, identity.lessons).flatMap((lesson) =>
+		practiceAdmissionDiagnostics([lesson], locale).map(({ code, file, line, message }) => ({
+			code,
+			severity: "warning" as const,
+			file,
+			line,
+			message,
+			hint: t("hint", { file }),
+		})),
+	);
 }
 
 export async function preparationWarnings(
