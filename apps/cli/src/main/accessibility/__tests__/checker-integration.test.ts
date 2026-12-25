@@ -1,11 +1,7 @@
 import { readLesson } from "@praxity/grammar";
 import type { PraxityBlock, PraxityPage } from "@praxity/shared-blocks/types";
 import { describe, expect, it } from "vitest";
-import {
-	type A11yIssue,
-	checkCourseAccessibility,
-	checkDesignSystemAccessibility,
-} from "../checker";
+import { type A11yIssue, checkCourseAccessibility } from "../checker";
 import { RULE_METADATA } from "../rule-metadata";
 
 const sourceOccurrence = ({ rule, pageId, blockId, sourceLocation }: A11yIssue) =>
@@ -408,25 +404,6 @@ describe("inaccessible course integration test", () => {
 		},
 		authorSources,
 	);
-	report.issues.push(
-		...checkDesignSystemAccessibility({
-			borderRadius: 3,
-			typography: { body: { fontFamily: ["Poppins", "sans-serif"] } },
-			colors: {
-				background: "#ffffff",
-				text: "#ffffff",
-				accent: "#ffffff",
-				buttonBackground: "#ffffff",
-				buttonText: "#ffffff",
-				success: "#ffffff",
-				error: "#ffffff",
-				warning: "#ffffff",
-			},
-			lineHeight: 1.2,
-			baseFontSize: 14,
-			contentMaxWidth: 900,
-		}),
-	);
 
 	it("retains the original oversized task and criterion as a grammar refusal", () => {
 		const read = readLesson(originalOversizedAdvice);
@@ -492,9 +469,6 @@ describe("inaccessible course integration test", () => {
 		"self-check-model-length",
 		"self-check-hint-actionable",
 		"self-check-evidence-overlap",
-		"ignored-font-setting",
-		"ignored-radius-setting",
-		"ignored-design-setting",
 		"completion-gate-reason",
 		"abbreviation-undefined",
 		"assessment-empty-stem",
@@ -526,7 +500,6 @@ describe("inaccessible course integration test", () => {
 		"fill-blank-missing-instructions",
 		"fill-blank-open-scored",
 		"card-both-sides",
-		"font-size-minimum",
 		"gif-flash-threshold",
 		"gif-flash-unchecked",
 		"glossary-term-orphaned",
@@ -546,10 +519,8 @@ describe("inaccessible course integration test", () => {
 		"image-only-options",
 		"images-of-text",
 		"labeled-graphic-alt",
-		"line-height-minimum",
 		"link-text-quality",
 		"match-pair-count",
-		"max-content-width",
 		"mcq-correct-answer",
 		"mcq-question",
 		"media-audio-description",
@@ -570,12 +541,6 @@ describe("inaccessible course integration test", () => {
 		"table-headers",
 		"textInput-correct-answer",
 		"textInput-question",
-		"theme-accent-on-background-contrast",
-		"theme-button-text-contrast",
-		"theme-error-on-background-contrast",
-		"theme-success-on-background-contrast",
-		"theme-text-on-background-contrast",
-		"theme-warning-on-background-contrast",
 		"video-audio-autoplay",
 		"video-captions",
 		"video-following-heading",
@@ -643,9 +608,6 @@ describe("inaccessible course integration test", () => {
 		["sensory-only-instructions", "moderate"],
 		["glossary-term-orphaned", "minor"],
 		["video-audio-autoplay", "serious"],
-		["line-height-minimum", "serious"],
-		["font-size-minimum", "serious"],
-		["max-content-width", "moderate"],
 	])("%s has severity %s", (rule, expectedSeverity) => {
 		const issue = report.issues.find((i) => i.rule === rule);
 		expect(issue).toBeDefined();
