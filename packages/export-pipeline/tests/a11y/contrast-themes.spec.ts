@@ -317,7 +317,10 @@ test.describe("theme variants", () => {
 					probe.remove();
 					return color;
 				});
-				await expect(arrows.first()).toHaveCSS("color", unavailable);
+				await expect(arrows.first().locator(".mantine-ActionIcon-icon")).toHaveCSS(
+					"color",
+					unavailable,
+				);
 				return;
 			}
 			expect(
