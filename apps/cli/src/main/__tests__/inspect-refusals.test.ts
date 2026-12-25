@@ -693,6 +693,60 @@ describe("gates that no answer can open", () => {
 			expect(exitCode, stderr).toBe(0);
 	});
 
+	const note = "::: note Tip {name=tips}\nText\n:::\n";
+	const mistakes = page(
+		`${note}::: rule\nif: @tips.isCompleted isNot true\nthen: disableCompletion because "Wait."\n:::\n::: rule\nif: go is 1\nthen: require @tips\n:::`,
+	);
+	const checklist = page("::: checklist {name=tips}\n- [ ] Task\n:::");
+
+	it.each([
+		[
+			"en",
+			"unlisted.prax isn’t listed in course.yaml, so this doesn’t stop the export. Fix it before you add the lesson to the course.",
+		],
+		[
+			"fr",
+			"unlisted.prax n’est pas dans la liste de course.yaml : ce problème n’empêche donc pas l’exportation. Corrigez-le avant d’ajouter la leçon au cours.",
+		],
+	])(
+		"exports a course with rule mistakes in an unlisted lesson, and inspect warns in %s",
+		async (lang, hint) => {
+			const root = await course({ "first.prax": checklist, "unlisted.prax": mistakes });
+			expect((await run("identity", "init", root)).exitCode).toBe(0);
+			const refusal = await exported(root, "--lang", lang);
+			expect(refusal.exitCode, refusal.stderr).toBe(0);
+			for (const schema of ["0", "1"]) {
+				const { exitCode, output, stderr } = await run(
+					"inspect",
+					root,
+					"--schema",
+					schema,
+					"--lang",
+					lang,
+				);
+				expect(exitCode, stderr).toBe(0);
+				const warnings = output.warnings.filter(
+					({ file }: { file?: string }) => file === "unlisted.prax",
+				);
+				expect(warnings).toMatchObject([
+					{ code: "unknown-block-field", severity: "warning", line: 10, hint },
+					{ code: "require-not-completable", severity: "warning", line: 15, hint },
+				]);
+			}
+		},
+	);
+
+	it("refuses rule mistakes in a listed lesson when an unlisted one has a block of that name", async () => {
+		const root = await course({ "first.prax": mistakes, "unlisted.prax": checklist });
+		for (const { exitCode, output } of [await exported(root), ...(await inspected(root))]) {
+			expect(exitCode).toBe(1);
+			expect(output.error.diagnostics).toMatchObject([
+				{ code: "unknown-block-field", file: "first.prax" },
+				{ code: "require-not-completable", file: "first.prax" },
+			]);
+		}
+	});
+
 	it("only warns about a missing name while a listed lesson is missing", async () => {
 		const root = await course({
 			"first.prax": first,

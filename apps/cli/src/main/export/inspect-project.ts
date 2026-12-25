@@ -24,7 +24,11 @@ import {
 	logicWarnings,
 } from "./accessibility-enforcement";
 import { readNarrationSidecar } from "./build-export-input-from-project";
-import { preparationWarnings, resolvePublishableLessons } from "./lesson-diagnostics";
+import {
+	preparationWarnings,
+	resolvePublishableLessons,
+	unlistedLessonWarnings,
+} from "./lesson-diagnostics";
 import { publicationWarnings } from "./publication-warnings";
 
 export const INSPECT_SCHEMA = "praxity-inspect/0";
@@ -103,6 +107,7 @@ async function inspectProjectSnapshot(
 	const lessons: InspectedLesson[] = [];
 	const warnings: CourseInspection["warnings"] = [
 		...(await missingLessonWarnings(projectDir, data, adviceLocale)),
+		...unlistedLessonWarnings(data.unlistedLessons, identity, adviceLocale),
 		...preparation,
 		...(manifest.castWarnings ?? []).map((message) => ({ blockId: "course.yaml", message })),
 	];

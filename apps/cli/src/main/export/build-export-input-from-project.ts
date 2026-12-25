@@ -23,6 +23,7 @@ import {
 	partitionLessonPages,
 	readCourseGlossary,
 	readLesson,
+	readLessonsAt,
 	readSelfCheckContent,
 	readWriteDistractorsContent,
 	refuseUnavailableLessonRuntime,
@@ -439,19 +440,22 @@ async function prepareIdentity(
 	const savedSources = new Map<string, string>();
 	if (options.lessonSource !== undefined)
 		refuseGrammar3(options.lessonFilename ?? "lesson", options.lessonSource, lessonReads);
-	const { lessonFilesOnDisk } = await readExportManifest(options);
+	const { lessonFilesOnDisk, orderedLessons } = await readExportManifest(options);
 	for (const filename of lessonFilesOnDisk)
 		savedSources.set(
 			filename,
 			await readLessonSource(options.projectDir, filename, { lessonReads }),
 		);
-	assertCoursePracticeAdmission(
+	const reads = new Map(
 		[...savedSources].map(([path, saved]) => {
 			const source = path === options.lessonFilename ? (options.lessonSource ?? saved) : saved;
 			const read = lessonReads.get(source) ?? readLesson(source);
 			refuseUnavailableLessonRuntime(read, path);
-			return { path, read };
+			return [path, read];
 		}),
+	);
+	assertCoursePracticeAdmission(
+		readLessonsAt(orderedLessons, reads),
 		undefined,
 		options.preparePdf ? "native-pdf" : "runtime",
 	);
@@ -511,7 +515,7 @@ async function buildLessonInputFromProject(
 	);
 	const lessonSource = options.lessonSource ?? savedSources.get(targetLesson);
 	assertCoursePracticeAdmission(
-		[...identity.lessons].map(([path, read]) => ({ path, read })),
+		readLessonsAt(orderedLessons, identity.lessons),
 		undefined,
 		options.preparePdf ? "native-pdf" : "runtime",
 	);
@@ -902,7 +906,7 @@ async function buildCourseInputSnapshot(
 	);
 	const { identity, savedSources } = await prepareIdentity(options, admitted);
 	assertCoursePracticeAdmission(
-		[...identity.lessons].map(([path, read]) => ({ path, read })),
+		readLessonsAt(orderedLessons, identity.lessons),
 		undefined,
 		options.preparePdf ? "native-pdf" : "runtime",
 	);

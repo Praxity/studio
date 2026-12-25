@@ -14,10 +14,12 @@ A published course gets these changes when you export it again.
 
 - A self-check or a write-distractors activity on a hidden page no longer stops the export.
 - The warning about SCORM 1.2 storage no longer counts questions on hidden pages.
+- Studio checks rules only on the pages that learners see. A rule on a hidden page, or in a lesson that `course.yaml` doesn't list, no longer stops the export because it names the wrong block. A syntax error there still does. [Errors and exit codes](../prax-format/cli.md#errors-and-exit-codes) says what `praxity inspect` reports about an unlisted lesson.
 
 A course that exported with 0.4.0 stops now if it has:
 
 - in Guided slides, a variable declared in a lesson whose first page is hidden. Guided slides can't use variables, and Studio missed these. Remove the variable, or remove `moduleDeck` from `course.yaml` to publish the course as pages
+- a rule that can block Next for good, if Studio accepted it only because a hidden page or an unlisted lesson has a block with the same name. Name a block on a page that learners see
 
 ## 0.4.0
 
