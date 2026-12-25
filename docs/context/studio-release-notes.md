@@ -21,6 +21,7 @@ A course that exported with 0.4.0 stops now if it has:
 
 - in Guided slides, a variable declared in a lesson whose first page is hidden. Guided slides can't use variables, and Studio missed these. Remove the variable, or remove `moduleDeck` from `course.yaml` to publish the course as pages
 - a rule that can block Next for good, if Studio accepted it only because a hidden page or an unlisted lesson has a block with the same name. Name a block on a page that learners see
+- a rule that requires a `free-response` question with `download`, or a condition that reads one. The question has download buttons instead of Submit, so learners can't complete it. Remove `download`, or use another question. A `private` question that isn't scored still works. So does a question in a question group, unless the group is inside another block
 
 ## 0.4.0
 
