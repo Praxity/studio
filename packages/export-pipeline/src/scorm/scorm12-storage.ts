@@ -120,11 +120,13 @@ function savedSelfCheck(block: PraxityBlock, seed: number) {
 }
 
 export function estimateScorm12Storage(course: { blocks: PraxityBlock[] }): Scorm12StorageEstimate {
-	const pages = splitBlocksIntoPages(course.blocks, "").map(({ id }) => id);
-	const policy = compileBlockStatePolicy(course.blocks);
-	const { countedRuleKeys = [], boundedVariableNames = [] } = scorm12SavedIds(course.blocks, []);
+	const shown = splitBlocksIntoPages(course.blocks, "");
+	const pages = shown.map(({ id }) => id);
+	const blocks = shown.flatMap((page) => page.blocks);
+	const policy = compileBlockStatePolicy(blocks);
+	const { countedRuleKeys = [], boundedVariableNames = [] } = scorm12SavedIds(blocks, []);
 	const ones = (names: string[]) => Object.fromEntries(names.map((name) => [name, 1]));
-	const saved = flattenLogicBlocks(course.blocks).flatMap((block, index): SavedRecord[] => {
+	const saved = flattenLogicBlocks(blocks).flatMap((block, index): SavedRecord[] => {
 		const row = { id: block.id, response: "", timestamp: ESTIMATED_TIMESTAMP };
 		if (block.type === "selfCheck" && policy[block.id] === "lms")
 			return [{ kind: "selfChecks", row, state: savedSelfCheck(block, index + 1) }];

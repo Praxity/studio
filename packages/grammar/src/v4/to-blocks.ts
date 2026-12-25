@@ -1164,10 +1164,11 @@ export function toBlocks(
 			};
 		});
 	const frontmatter = tree.root.children.find((node) => node.kind === "frontmatter");
-	if (frontmatter && pages[0]) {
-		const firstBlock = pages[0].blocks[0];
+	const firstShownPage = pages.find((page) => page.data?.hide !== true) ?? pages[0];
+	if (frontmatter && firstShownPage) {
+		const firstBlock = firstShownPage.blocks[0];
 		const declarationIndex = firstBlock?.type === "heading" && firstBlock.data.level === 1 ? 1 : 0;
-		pages[0].blocks.splice(
+		firstShownPage.blocks.splice(
 			declarationIndex,
 			0,
 			...Object.entries(options.variables ?? {}).map(
