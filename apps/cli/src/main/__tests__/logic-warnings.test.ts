@@ -237,6 +237,79 @@ it.each([
 	},
 );
 
+const crossPageActions = {
+	"start.prax": lesson(
+		"Start",
+		"# Start",
+		"::: checklist Here {name=here}",
+		"- [ ] Task",
+		":::",
+		...rule("block:here.isCompleted is true", "show @list, @here"),
+		...rule("block:here.isCompleted is true", "hide @list"),
+		...rule("block:here.isCompleted is true", "require @list"),
+	),
+	"second.prax": lesson("Second", "# Second", "::: checklist {name=list}", "- [ ] Task", ":::"),
+};
+
+it.each([
+	[
+		"en",
+		(line: number, action: string) =>
+			`Line ${line}: ${action} @list does nothing, because that block is on another page ("Second", second.prax line 4)`,
+		(action: string) =>
+			`Under "variables:" at the top of the lesson, add a variable, for example "ready: false". In this rule, set the variable instead of using @list, for example "then: set ready = true". On that other page, add a rule that tests the variable and has "then: ${action} @list".`,
+	],
+	[
+		"fr",
+		(line: number, action: string) =>
+			`Ligne ${line}\u00a0: ${action} @list ne fait rien, car ce bloc se trouve sur une autre page («\u00a0Second\u00a0», second.prax, ligne 4)`,
+		(action: string) =>
+			`Sous «\u00a0variables:\u00a0», en haut de la leçon, ajoutez une variable, par exemple «\u00a0ready: false\u00a0». Dans cette règle, définissez la variable au lieu d’utiliser @list, par exemple «\u00a0then: set ready = true\u00a0». Sur cette autre page, ajoutez une règle qui teste la variable et contient «\u00a0then: ${action} @list\u00a0».`,
+	],
+] as const)(
+	"warns in %s when a rule shows, hides or requires a block on another page",
+	async (locale, message, hint) => {
+		await course(locale, crossPageActions);
+		const expected = [
+			[10, "show"],
+			[14, "hide"],
+			[18, "require"],
+		].map(([line, action]) =>
+			warning(
+				"logic-block-other-page",
+				"start.prax",
+				message(Number(line), String(action)),
+				hint(String(action)),
+			),
+		);
+		expect(await inspected("0")).toEqual(expected);
+		expect(await inspected("1")).toEqual(expected);
+		expect(await exported("course")).toEqual(expected);
+	},
+);
+
+it("accepts the way out that the warning gives", async () => {
+	await course("en", {
+		"start.prax": lesson(
+			"Start",
+			"# Start",
+			"::: checklist Here {name=here}",
+			"- [ ] Task",
+			":::",
+			...rule("block:here.isCompleted is true", "set ready = true"),
+		).replace("\n---\n", "\nvariables:\n  ready: false\n---\n"),
+		"second.prax": lesson(
+			"Second",
+			"# Second",
+			"::: checklist {name=list}",
+			"- [ ] Task",
+			":::",
+			...rule("ready is true", "require @list"),
+		),
+	});
+	expect(await inspected("1")).toEqual([]);
+});
+
 it("says a condition's block isn't published when only a hidden page holds it", async () => {
 	await course("en", {
 		"start.prax": lesson(

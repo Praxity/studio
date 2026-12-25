@@ -194,6 +194,15 @@ An observation, a proposed write and a confirmed write carry different authority
   together and hiding the title hides no section. Only the block keeps the name, so
   `require` and conditions act on the block. In 0.4.0 both had the name, and rules found the title first.
 
+- `resolveShownBlockIds`: Showing a heading leaves out the parts of its section that are hidden
+  themselves, by `hide`, a false `visible` or a rule that names them, and the sections of smaller
+  headings hidden that way. The rules runtime remembers which blocks are hidden themselves, so the
+  order of the rules doesn't matter when a heading is shown. Hiding a heading still hides its whole
+  section, so a later rule that hides the heading also hides a part that an earlier rule showed.
+
+- `rulesHidingPassMarkQuestions` in `html-gen.ts`: A rule that shows a heading doesn't undo a rule
+  that hides a question under it, so the pass mark warning appears for that question.
+
 ### `packages/export-pipeline/src/runtime-plan.ts`
 
 - `planPageRuntime`: A page loads the rules script when any block starts hidden, also with `hide`

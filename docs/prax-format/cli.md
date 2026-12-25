@@ -1324,10 +1324,9 @@ The same manual-check item appears in the accessibility panel. Source practice
 checks also refuse duplicate misconception labels and overlong questions,
 answers, labels and options before packaging.
 
-`theme-text-on-background-contrast` and `theme-button-text-contrast` are advisory,
-not export blockers. Published body text and button text colours are corrected by
-the design token resolver at render time. Authored low-contrast colours alone do
-not refuse export.
+Studio doesn't warn about low-contrast theme colours, and they don't stop an
+export. When it publishes a course, Studio corrects the colours of body text and
+button text so that they stay readable.
 
 A refusal returns `accessibility_blocked`, the issues and a fix hint in the selected
 English or French advice language. Each issue has a `rule` and a `message`, and the lesson
@@ -1384,8 +1383,9 @@ Lesson titles, block settings and rules that need attention have `code`, `severi
 `message` and `hint`. For rules, `unknown-logic-name`
 means a rule names a block that isn't published, a jump finds no other page to open, or a rule or
 text uses a variable that no published lesson declares. Each variable gets one warning.
-`logic-block-other-page` means a condition reads a block on another page.
-In a rule with `disableCompletion` and no `and:`, both stop `inspect` and a
+`logic-block-other-page` means a condition reads a block on another page, or a rule shows, hides
+or requires one there.
+In the condition of a rule with `disableCompletion` and no `and:`, both stop `inspect` and a
 whole-course export when Next could stay blocked for good.
 
 Schema `praxity-inspect/0` is experimental. Block `data` mirrors the parsed grammar

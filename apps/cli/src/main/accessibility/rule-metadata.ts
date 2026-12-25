@@ -6,11 +6,10 @@ export type DisplayCategory =
 	| "tables"
 	| "contentQuality"
 	| "visualSemantic"
-	| "designSystem"
 	| "other";
 
 export type DisplaySeverity = "critical" | "recommended" | "minor";
-export type FixDomain = "content" | "blockSettings" | "designSystem" | "structural";
+export type FixDomain = "content" | "blockSettings" | "structural";
 export type RuleKind = "conformance" | "advisory" | "contentQuality";
 export type RuleConfidence = "high" | "medium" | "low";
 export type ExportPolicy = "block" | "review";
@@ -33,18 +32,6 @@ export interface RuleMetadata {
 	requirements: readonly Requirement[];
 	exportPolicy: ExportPolicy;
 }
-
-export const DISPLAY_CATEGORY_ORDER: DisplayCategory[] = [
-	"imageMedia",
-	"headingsStructure",
-	"linksNavigation",
-	"assessmentInteraction",
-	"tables",
-	"contentQuality",
-	"visualSemantic",
-	"designSystem",
-	"other",
-];
 
 const wcag = (criterion: string, level: Requirement["level"]): Requirement => ({
 	standard: "WCAG",
@@ -229,9 +216,6 @@ export const RULE_METADATA = {
 			"The library's annotation result omits a criterion's overlapping evidence. Whole-answer criteria intentionally have no individual mark.",
 		],
 	),
-	"ignored-font-setting": metadata("designSystem", "minor", "designSystem", "advisory", "high"),
-	"ignored-radius-setting": metadata("designSystem", "minor", "designSystem", "advisory", "high"),
-	"ignored-design-setting": metadata("designSystem", "minor", "designSystem", "advisory", "high"),
 	"image-alt": metadata("imageMedia", "critical", "blockSettings", "conformance", "high", nonText, [
 		"Images explicitly marked decorative do not require alt text, including nested images.",
 	]),
@@ -855,104 +839,6 @@ export const RULE_METADATA = {
 		"low",
 		[],
 		["The item limit is cognitive-load guidance."],
-	),
-
-	"theme-text-on-background-contrast": metadata(
-		"designSystem",
-		"critical",
-		"designSystem",
-		"advisory",
-		"high",
-		[wcag("1.4.3", "AA")],
-		[
-			"Published body and button text colours are corrected at render time by resolveDesignTokens; authored colours do not establish a rendered contrast failure.",
-		],
-	),
-	"theme-button-text-contrast": metadata(
-		"designSystem",
-		"critical",
-		"designSystem",
-		"advisory",
-		"high",
-		[wcag("1.4.3", "AA")],
-		[
-			"Published body and button text colours are corrected at render time by resolveDesignTokens; authored colours do not establish a rendered contrast failure.",
-		],
-	),
-	"theme-accent-on-background-contrast": metadata(
-		"designSystem",
-		"recommended",
-		"designSystem",
-		"advisory",
-		"low",
-		[wcag("1.4.11", "AA")],
-		["The accent token can be decorative; source colors do not establish its rendered purpose."],
-	),
-	"theme-success-on-background-contrast": metadata(
-		"designSystem",
-		"recommended",
-		"designSystem",
-		"conformance",
-		"medium",
-		[wcag("1.4.3", "AA"), wcag("1.4.11", "AA")],
-		[
-			"The token can be used for text, a required graphic, or decoration; rendered usage determines the applicable threshold.",
-		],
-	),
-	"theme-warning-on-background-contrast": metadata(
-		"designSystem",
-		"recommended",
-		"designSystem",
-		"conformance",
-		"medium",
-		[wcag("1.4.3", "AA"), wcag("1.4.11", "AA")],
-		[
-			"The token can be used for text, a required graphic, or decoration; rendered usage determines the applicable threshold.",
-		],
-	),
-	"theme-error-on-background-contrast": metadata(
-		"designSystem",
-		"recommended",
-		"designSystem",
-		"conformance",
-		"medium",
-		[wcag("1.4.3", "AA"), wcag("1.4.11", "AA")],
-		[
-			"The token can be used for text, a required graphic, or decoration; rendered usage determines the applicable threshold.",
-		],
-	),
-	"line-height-minimum": metadata(
-		"designSystem",
-		"recommended",
-		"designSystem",
-		"advisory",
-		"low",
-		[wcag("1.4.12", "AA")],
-		[
-			"A default line-height value does not test whether users can override text spacing without loss of content or functionality.",
-		],
-	),
-	"font-size-minimum": metadata(
-		"designSystem",
-		"recommended",
-		"designSystem",
-		"advisory",
-		"low",
-		[],
-		[
-			"WCAG does not prescribe a 16px minimum; browser zoom and rendered reflow require separate testing.",
-		],
-	),
-	"max-content-width": metadata(
-		"designSystem",
-		"recommended",
-		"designSystem",
-		"advisory",
-		"low",
-		[wcag("1.4.8", "AAA")],
-		[
-			"A pixel width does not establish the number of characters per line across fonts and viewport sizes.",
-		],
 	),
 } satisfies Record<string, RuleMetadata>;
 
