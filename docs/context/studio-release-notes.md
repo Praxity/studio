@@ -9,11 +9,16 @@ A published course gets these changes when you export it again.
 ### Fixes for learners
 
 - A lesson whose first page is hidden with `{hide=true}` now works like any other. Before, it lost its `kicker`, its `time`, its variables and, in Guided slides, its slide settings, and the course outline didn't group its pages under the lesson.
+- A SCORM 2004 course with a pass mark keeps the learner's result when they reopen it after passing. It opens with their own answers, for viewing only, and a note says that new answers aren't recorded. Before, Moodle opened the course empty, and new answers replaced the score and the pass. You no longer need "Force new attempt" in Moodle to protect the grade. Keep it if learners should be able to try again for a better score.
+- This also covers most learners who passed in a copy exported with 0.4.0 or earlier, once you replace that copy in your LMS. In Moodle, the course still opens empty the first time they reopen the new copy, but nothing they answer on that visit is recorded. From the second time, they see their first answers.
+- The exception is a learner who had already reopened the old copy after passing. Their first answers are lost, and Moodle shows their attempt as incomplete. If they gave no new answers in the old copy, the new one keeps their pass and score when they open it. If they answer scored questions again, the new answers count: the score can drop, and the pass is gone until they have answered every question that counts toward the pass mark and reached it.
+- When someone opens a SCORM 2004 course with a pass mark through the Preview button in Moodle, their answers aren't recorded. Before, they could change the recorded attempt.
 
 ### Changes for authors
 
 - A self-check or a write-distractors activity on a hidden page no longer stops the export.
 - The warning about SCORM 1.2 storage no longer counts questions on hidden pages.
+- If you add a pass mark to a SCORM 2004 course and replace the copy in Moodle, learners who had already finished it get their first visit to the new copy for viewing only. Scored answers count from their second visit. Until then their record stays as it was.
 - Studio checks rules only on the pages that learners see. A rule on a hidden page, or in a lesson that `course.yaml` doesn't list, no longer stops the export because it names the wrong block. A syntax error there still does. [Errors and exit codes](../prax-format/cli.md#errors-and-exit-codes) says what `praxity inspect` reports about an unlisted lesson.
 
 A course that exported with 0.4.0 stops now if it has:

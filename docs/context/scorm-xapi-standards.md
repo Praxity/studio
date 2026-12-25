@@ -284,7 +284,9 @@ An unfinished attempt can hold a pass without the answers behind it. Packages ex
 before this rule left that state when a learner reopened a passed course, and a second
 window that saves older data can leave it too. A visit then reports no result, but it
 doesn't replace `passed` with `unknown` while no scored answer is saved. The attempt stays
-unfinished and keeps recording. New scored answers count, and can lower the score.
+unfinished and keeps recording. New scored answers count and can lower the score. After the
+first one, optional scored questions included, success is `unknown` until every question
+behind the pass mark is answered again.
 
 The runtime decides once per LMS launch, after Initialize and before its first write
 or any device cleanup. The launch record carries the decision to later documents. A
