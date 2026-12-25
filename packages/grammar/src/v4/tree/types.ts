@@ -184,6 +184,7 @@ export type AnalysisDiagnosticCode =
 	| "private-choice-practice-only"
 	| "practice-no-tracking"
 	| "require-not-completable"
+	| "item-visibility"
 	| "unsupported-runtime"
 	| "missing-image-alt"
 	| "response-invariant"

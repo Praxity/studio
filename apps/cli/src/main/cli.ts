@@ -412,6 +412,7 @@ async function errorExecution(
 				"unsupported-runtime",
 				"choice-invalid-attempts",
 				"require-not-completable",
+				"item-visibility",
 				"unknown-block-field",
 				"unknown-logic-name",
 				"logic-block-other-page",

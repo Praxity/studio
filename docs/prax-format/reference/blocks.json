@@ -2663,17 +2663,6 @@
             "type": "name",
             "label": "grammar.v4.setting.name"
           },
-          "hide": {
-            "type": "boolean",
-            "helper": {
-              "kind": "toggle"
-            },
-            "label": "grammar.v4.setting.hide"
-          },
-          "visible": {
-            "type": "string",
-            "label": "grammar.v4.setting.visible"
-          },
           "entrance": {
             "type": "enum",
             "values": [
@@ -3003,17 +2992,6 @@
           "name": {
             "type": "name",
             "label": "grammar.v4.setting.name"
-          },
-          "hide": {
-            "type": "boolean",
-            "helper": {
-              "kind": "toggle"
-            },
-            "label": "grammar.v4.setting.hide"
-          },
-          "visible": {
-            "type": "string",
-            "label": "grammar.v4.setting.visible"
           },
           "entrance": {
             "type": "enum",
@@ -3404,17 +3382,6 @@
           "name": {
             "type": "name",
             "label": "grammar.v4.setting.name"
-          },
-          "hide": {
-            "type": "boolean",
-            "helper": {
-              "kind": "toggle"
-            },
-            "label": "grammar.v4.setting.hide"
-          },
-          "visible": {
-            "type": "string",
-            "label": "grammar.v4.setting.visible"
           },
           "entrance": {
             "type": "enum",
@@ -3955,17 +3922,6 @@
             "type": "name",
             "label": "grammar.v4.setting.name"
           },
-          "hide": {
-            "type": "boolean",
-            "helper": {
-              "kind": "toggle"
-            },
-            "label": "grammar.v4.setting.hide"
-          },
-          "visible": {
-            "type": "string",
-            "label": "grammar.v4.setting.visible"
-          },
           "entrance": {
             "type": "enum",
             "values": [
@@ -4311,17 +4267,6 @@
             "type": "name",
             "label": "grammar.v4.setting.name"
           },
-          "hide": {
-            "type": "boolean",
-            "helper": {
-              "kind": "toggle"
-            },
-            "label": "grammar.v4.setting.hide"
-          },
-          "visible": {
-            "type": "string",
-            "label": "grammar.v4.setting.visible"
-          },
           "entrance": {
             "type": "enum",
             "values": [
@@ -4562,17 +4507,6 @@
           "name": {
             "type": "name",
             "label": "grammar.v4.setting.name"
-          },
-          "hide": {
-            "type": "boolean",
-            "helper": {
-              "kind": "toggle"
-            },
-            "label": "grammar.v4.setting.hide"
-          },
-          "visible": {
-            "type": "string",
-            "label": "grammar.v4.setting.visible"
           },
           "entrance": {
             "type": "enum",
@@ -5868,17 +5802,6 @@
           "name": {
             "type": "name",
             "label": "grammar.v4.setting.name"
-          },
-          "hide": {
-            "type": "boolean",
-            "helper": {
-              "kind": "toggle"
-            },
-            "label": "grammar.v4.setting.hide"
-          },
-          "visible": {
-            "type": "string",
-            "label": "grammar.v4.setting.visible"
           },
           "entrance": {
             "type": "enum",
@@ -9561,17 +9484,6 @@
         "name": {
           "type": "name",
           "label": "grammar.v4.setting.name"
-        },
-        "hide": {
-          "type": "boolean",
-          "helper": {
-            "kind": "toggle"
-          },
-          "label": "grammar.v4.setting.hide"
-        },
-        "visible": {
-          "type": "string",
-          "label": "grammar.v4.setting.visible"
         },
         "entrance": {
           "type": "enum",

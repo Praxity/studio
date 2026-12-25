@@ -422,6 +422,20 @@ const messages = {
 					? `Les apprenants ne peuvent pas terminer @${name} (${type}, ${targetPath}:${targetLine}), car une question free-response avec « download » n’a pas de bouton Soumettre. Retirez « download », ou n’exigez pas ce bloc.`
 					: `Les apprenants ne peuvent pas terminer @${name} (${type}, ${targetPath}:${targetLine}). Une règle ne peut donc pas l’exiger. Exigez une question, un groupe de questions, une autoévaluation, une liste de vérification, une signature ou des cartes avec un verso, ou un bloc qui contient l’un de ces éléments.`,
 	},
+	"item-visibility": {
+		en: ({ setting, name, line, type }) => {
+			const inside = type !== "categorize";
+			return setting
+				? `Studio can’t show or hide one part of a block, so learners would see what "${setting}" on line ${line} is meant to hide. Put the setting ${inside ? "on a block inside that part, or " : ""}on the whole "${type}" block.`
+				: `The rule on line ${line} can’t show or hide @${name}, because it is one part of a block. Name ${inside ? "a block inside that part, or " : ""}the whole "${type}" block, and use that name.`;
+		},
+		fr: ({ setting, name, line, type }) => {
+			const inside = type !== "categorize";
+			return setting
+				? `Studio ne peut pas afficher ou masquer une seule partie d’un bloc. Les apprenants verraient donc ce que « ${setting} », à la ligne ${line}, doit masquer. Mettez ce réglage ${inside ? "sur un bloc placé dans cette partie, ou " : ""}sur le bloc « ${type} » entier.`
+				: `La règle de la ligne ${line} ne peut pas afficher ou masquer @${name}, car c’est une seule partie d’un bloc. Donnez un nom ${inside ? "à un bloc placé dans cette partie, ou " : ""}au bloc « ${type} » entier, et utilisez ce nom.`;
+		},
+	},
 	"unsupported-runtime": {
 		en: "A private choice needs explicit single-answer selection and device-only storage.",
 		fr: "Un choix privé nécessite une sélection explicite à réponse unique et un stockage sur l’appareil uniquement.",

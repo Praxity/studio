@@ -198,14 +198,16 @@ export function unlistedLessonWarnings(
 		namespace: "unlistedLesson",
 	});
 	return readLessonsAt(unlistedLessons, identity.lessons).flatMap((lesson) =>
-		practiceAdmissionDiagnostics([lesson], locale).map(({ code, file, line, message }) => ({
-			code,
-			severity: "warning" as const,
-			file,
-			line,
-			message,
-			hint: t("hint", { file }),
-		})),
+		practiceAdmissionDiagnostics([lesson], locale, "runtime", []).map(
+			({ code, file, line, message }) => ({
+				code,
+				severity: "warning" as const,
+				file,
+				line,
+				message,
+				hint: t("hint", { file }),
+			}),
+		),
 	);
 }
 

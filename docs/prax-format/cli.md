@@ -1429,7 +1429,8 @@ names that no block has, or that belong to another page, only once the lesson is
 both. `line` and `column` start at 1. `block` is the closest block that Studio could read
 around that line, or `null` when there is none. `error.code` is `project_invalid`, or a more
 specific code when a question or activity can't be published as written, such as
-`require-not-completable` for a rule that requires a block learners can't complete. A glossary
+`require-not-completable` for a rule that requires a block learners can't complete, or
+`item-visibility` for `hide`, `visible` or a rule on [one item of a block](reference/blocks.md#hide-part-of-a-block). A glossary
 mention without a definition is `undefined-glossary-term`, and a term with two different
 definitions is `conflicting-glossary-definitions`. Studio checks these two only in lessons that
 `course.yaml` lists. It reports a missing definition only when none of those lessons is

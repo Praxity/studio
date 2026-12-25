@@ -156,6 +156,10 @@ const lessons: Record<Code, Refused | Accepted | Unreachable> = {
 		),
 		publicationOnly: true,
 	},
+	"item-visibility": {
+		...at(9, "::: accordion\n:: First\nText\n:: Second {hide}\nText\n:::"),
+		publicationOnly: true,
+	},
 	"heading-level-clamped": {
 		accepted: page(
 			"## Section\n::: tabs Title {level=6}\n:: One\n::: group Quiz\n::: free-response Question?\n:::\n:::\n:::",
@@ -859,6 +863,33 @@ describe("other reasons export refuses a lesson", () => {
 			}
 		},
 	);
+
+	it("refuses a hidden item in web exports only, and warns about it in an unlisted lesson", async () => {
+		const hidden = page("::: tabs\n:: First\nText\n:: Second {hide}\nText\n:::");
+		const root = await course({ "lesson.prax": hidden });
+		await persistFixtureIdentity(root);
+		const as = (format: string) =>
+			run(
+				"export",
+				root,
+				"--format",
+				format,
+				"--output",
+				join(root, `${format}.${format === "pdf" ? "pdf" : "zip"}`),
+			);
+		for (const format of ["html", "scorm-1.2", "scorm-2004"])
+			expect((await as(format)).output.error.code).toBe("item-visibility");
+		expect((await as("pdf")).output.error?.code).not.toBe("item-visibility");
+		const draft = await course({ "lesson.prax": page("Text"), "unlisted.prax": hidden });
+		await persistFixtureIdentity(draft);
+		expect((await exported(draft)).exitCode).toBe(0);
+		for (const { exitCode, output } of await inspected(draft)) {
+			expect(exitCode).toBe(0);
+			expect(output.warnings).toContainEqual(
+				expect.objectContaining({ code: "item-visibility", file: "unlisted.prax", line: 9 }),
+			);
+		}
+	});
 
 	it("inspect names each missing file and the file that asks for it", async () => {
 		const video = "::: video /assets/tour.mp4 {captions=/assets/tour.vtt}\ntranscript: Tour\n:::";
