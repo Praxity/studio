@@ -358,7 +358,7 @@ Follow [use decorative images sparingly](../skill/learners.md#use-decorative-ima
 
 Separate sections within a page. See the [example](../examples/full-featured.prax).
 
-Write `---` on its own line, after the page begins. It separates content inside the page. A palette setting starts a coloured section band. It creates no page or playback stop.
+Write `---` on its own line, after the page begins. It separates content inside the page. It creates no page or playback stop. A palette setting does not colour the divider or the content after it.
 
 [Shared block settings](blocks.md#shared-block-settings) apply.
 
