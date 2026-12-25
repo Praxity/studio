@@ -75,9 +75,11 @@ export function compareValues(actual: unknown, comparison: string, expected: unk
 		case "isNotEmpty":
 			return actual !== undefined && actual !== "" && actual !== null;
 		case "isAnyOf":
-			return Array.isArray(expected) && expected.includes(actual);
+			return Array.isArray(expected) && expected.some((item) => compareValues(actual, "is", item));
 		case "isNotAnyOf":
-			return Array.isArray(expected) && !expected.includes(actual);
+			return (
+				Array.isArray(expected) && expected.every((item) => compareValues(actual, "isNot", item))
+			);
 		case "isEveryOf":
 			if (!Array.isArray(actual) || !Array.isArray(expected)) return false;
 			return expected.every((v) => (actual as unknown[]).includes(v));
