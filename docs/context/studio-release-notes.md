@@ -2,6 +2,10 @@
 
 Studio 0.3.0 was the last desktop release. Its workflow no longer publishes.
 
+## Unreleased
+
+- `praxity identity merge` now stops when one branch deleted something that the other branch only moved or reordered, and the merged course still has it. A question kept this way used to get a new ID without a message, so learners' saved answers no longer matched it. The message says how to finish the merge and keep the IDs. On each branch, run `praxity identity init` and commit before you merge.
+
 ## 0.4.0
 
 Published courses keep the old player until you export them again and replace the copy in your LMS. You can't export a course made with Studio 0.3.0 with this version; [Before you upgrade](#before-you-upgrade) says what to do.
