@@ -185,9 +185,7 @@ const lessons: Record<Code, Refused | Accepted | Unreachable> = {
 		),
 		publicationOnly: true,
 	},
-	"part-colon-spacing": {
-		unreachable: "always comes with the missing-part error for the part it misspells",
-	},
+	"part-colon-spacing": at(7, "::: stats\ncaption : Results\n| 3 | Sites |\n:::"),
 	"highlight-native-pdf-unsupported": {
 		unreachable: "depends on the PDF format, which inspect isn't told",
 	},
@@ -286,6 +284,28 @@ describe("lessons that export refuses", () => {
 				expect(stderr).toContain(expected[locale]);
 			}
 	});
+
+	it.each(["note", "quote", "text"])(
+		"names a question in a %s, not the rule that waits for it",
+		async (parent) => {
+			const root = await course({
+				"lesson.prax": page(
+					`::: ${parent}\n::: choice Ready? {name=quiz}\n(x) Yes\n( ) No\n:::\n:::\n\n::: rule\nif: @quiz.isCompleted isNot true\nthen: disableCompletion because "Answer first."\n:::`,
+				),
+			});
+			for (const { exitCode, output } of [await exported(root), await run("inspect", root)]) {
+				expect(exitCode).toBe(1);
+				expect(output.error.diagnostics).toEqual([
+					expect.objectContaining({
+						code: "disallowed-child",
+						file: "lesson.prax",
+						line: 7,
+						message: `A "choice" block can’t go inside a "${parent}" block. Put it before or after the "${parent}" block.`,
+					}),
+				]);
+			}
+		},
+	);
 
 	it.each(cases<Accepted>("accepted"))("inspect and export accept %s", async (_code, sample) => {
 		const root = await course({ "lesson.prax": sample.accepted });

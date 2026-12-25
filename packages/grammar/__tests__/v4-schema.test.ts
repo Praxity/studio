@@ -123,8 +123,48 @@ describe("G4 schema public interface", () => {
 		expect(walk(tree.root).find((n) => n.kind === "recovery")?.raw).toBe("color: warning\n");
 		expect(walk(tree.root).find((n) => n.kind === "body")?.raw).toContain("Remarque: Keep this");
 	});
+	it("reports each lost block at its own line, once", () => {
+		const errors = (source: string) =>
+			parse(`# P\n${source}`).diagnostics.map(({ code, span, message }) => [
+				source.slice(0, span.start - 4).split("\n").length + 1,
+				code,
+				message.args.type,
+				message.args.child,
+			]);
+		const choice = "::: choice Q\n(x) A\n( ) B\n:::\n";
+		expect(
+			errors(
+				`::: note\nText\n\n::: checklist\n- [ ] T\n:::\n\n${choice}\n::: group G\n${choice}:::\n:::\n`,
+			),
+		).toEqual([
+			[5, "disallowed-child", "note", "checklist"],
+			[9, "disallowed-child", "note", "choice"],
+			[14, "disallowed-child", "note", "group"],
+		]);
+		expect(errors(`::: note\n::: float\n![A](/assets/a.png)\n${choice}:::\n:::\n`)).toEqual([
+			[5, "disallowed-child", "note", "choice"],
+		]);
+		expect(errors(`::: free-response Q\n::: note\n${choice}:::\n:::\n`)).toEqual([
+			[3, "disallowed-child", "free-response", "note"],
+		]);
+		expect(
+			errors(`::: free-response Q\n::: text\n::: text\n${choice}:::\n:::\n:::\n`),
+		).toHaveLength(1);
+	});
+	it("reports only the missing closing line when a note is not closed", () => {
+		const unclosed = parse(
+			"# P\n::: note\nText\n\n::: checklist\n- [ ] T\n:::\n\n::: audio /assets/a.mp3\n:::\n",
+		);
+		expect(unclosed.diagnostics.map((d) => [d.code, d.line])).toEqual([["unclosed-block", 2]]);
+	});
+	it("refuses a spaced part colon in a block that would not publish the line", () => {
+		const tree = parse("# P\n::: video /assets/a.mp4\ncaption \u202f: Attention!\n:::");
+		expect(tree.diagnostics.map((d) => [d.code, d.severity])).toEqual([
+			["part-colon-spacing", "error"],
+		]);
+	});
 	it("warns on U+202F before a part colon and keeps prose", () => {
-		const source = "# P\n::: video /assets/a.mp4\ncaption \u202f: Attention!\n:::";
+		const source = "# P\n::: quote\nspeaker \u202f: Attention!\n:::";
 		const tree = parse(source);
 		expect(tree.diagnostics.map((d) => [d.code, d.severity])).toEqual([
 			["part-colon-spacing", "warning"],
@@ -132,7 +172,7 @@ describe("G4 schema public interface", () => {
 		expect(tree.root.status).toBe("resolved");
 		expect(walk(tree.root).filter((n) => n.kind === "part")).toEqual([]);
 		expect(walk(tree.root).find((n) => n.kind === "body")?.raw).toBe(
-			"caption \u202f: Attention!\n",
+			"speaker \u202f: Attention!\n",
 		);
 	});
 	it("offers the four card layouts and exposes helper metadata", () => {

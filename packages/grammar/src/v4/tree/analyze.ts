@@ -244,9 +244,16 @@ export function analyzeLessonTree(
 	}
 	interpretBodies(stream, tree.root, definitions, report);
 	deriveHeadings(stream, tree.root, options, report);
+	const misplaced = new Set<number>();
 	for (const node of nodes)
-		for (const issue of definitions.get(node)?.validate?.(node, parents.get(node)) ?? [])
-			report(issue.code, issue.span ?? node.header ?? node.span, issue.args, issue.severity);
+		for (const issue of definitions.get(node)?.validate?.(node, parents.get(node)) ?? []) {
+			const location = issue.span ?? node.header ?? node.span;
+			if (issue.code === "disallowed-child") {
+				if (misplaced.has(location.start)) continue;
+				misplaced.add(location.start);
+			}
+			report(issue.code, location, issue.args, issue.severity);
+		}
 	const finalNodes = [tree.root];
 	for (let index = 0; index < finalNodes.length; index++)
 		finalNodes.push(...finalNodes[index].children);

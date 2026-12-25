@@ -35,6 +35,8 @@ After Check, screen readers now get the feedback for every option a learner tick
 
 A phone link, or a link to a course file or another page, no longer stops the PDF export. Phone links work in the PDF, and a link to a course page goes to that page. A link to a file prints as its label, with a footnote saying that the file is available in the interactive course. In checklists, that note is now a footnote too. If a link still stops the export, the message names the lesson and the link, in English or French.
 
+Export now stops where it used to leave content out without saying so, such as a checklist, video or question inside a note, or loose text inside a checklist. The message gives the line: move that content before or after the block and export again. Images inside a note, text or quote block, which used to stop the export, are now published.
+
 ## Owner steps before the first public release
 
 The owner does these three once, before the first public Rubato pack:

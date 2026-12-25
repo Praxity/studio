@@ -177,7 +177,8 @@ and inverse as the move or deletion. Move evidence keeps the moved subtree; a
 separate `modify` evidence record retires the removed wrappers.
 
 `wrapIn` accepts only targets declared in the schema's `WRAP_IN` matrix and
-checks the target's child constraints. Item wrappers place each selected block
+checks the target's child constraints. A table with no title, caption, other
+named part or `chart` can also go in a note. Item wrappers place each selected block
 in its own item with a numbered title. A group needs at least one assessment.
 Members and their descendants keep their IDs; wrappers and items get new IDs.
 `unwrap: true` removes the wrapper and its item delimiters, retaining child order,
@@ -200,6 +201,13 @@ confirmation. The registry returns no confirmation dialog or rendered copy.
 A divider can turn into a page only at page level and with a nonempty one-line
 title. The divider's ID becomes the new page ID. Following blocks keep their
 bytes and IDs under the new page; existing page titles remain unchanged.
+
+An operation that would put a block inside one that can't publish it returns
+`not-allowed`. Examples are wrapping a checklist in a note, or turning an accordion
+that holds a question into text. The refusal's `reason` holds the diagnostic code
+and arguments of the [nesting error](blocks.md#blocks-inside-other-blocks). Other
+mistakes, such as inserting a second table in a `table` block, are applied, and
+Studio then reports an error in the lesson.
 
 `mergeBlocks` joins adjacent plain paragraphs in document order. Code, math,
 quotes, lists, dividers and containers cannot join this way. The earlier ID is

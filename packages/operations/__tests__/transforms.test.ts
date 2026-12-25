@@ -117,18 +117,17 @@ describe("O4 schema conversions", () => {
 		for (const old of f.identity.sourceMappings)
 			expect(r.mapping).toContainEqual({ oldId: old.id, newId: old.id, fate: "kept" });
 	});
-	it("flattening outer cards preserves nested cards and their back faces", () => {
+	it("refuses to flatten outer cards that hold a block a text block can’t publish", () => {
 		const f = fixture(
 			"# Page\n::: cards\n:: Outer\n::: cards\n:: Inner\nFront\n::: back\nNested back\n:::\n:::\n::: back\nOuter back\n:::\n:::\n",
 		);
-		const r = applied(f.run("turnInto", [f.target("cards")], { type: "text" }));
-		const source = verify(f, r);
-		expect(source).toContain("Nested back");
-		expect(source).not.toContain("Outer back");
-		expect(r.mapping).toContainEqual({
-			oldId: id(f.target("cards", 1)),
-			newId: id(f.target("cards", 1)),
-			fate: "kept",
+		expect(f.run("turnInto", [f.target("cards")], { type: "text" })).toMatchObject({
+			ok: false,
+			code: "not-allowed",
+			reason: {
+				diagnostic: "disallowed-child",
+				args: { type: "text", child: "cards", childKind: "block" },
+			},
 		});
 	});
 	it("plain paragraphs can turn into prose and wrap with identity kept", () => {
@@ -330,6 +329,25 @@ describe("O4 wrapping, merging and replacement", () => {
 			expect.objectContaining({ kind: "deleted", nodeId: id(f.target("body", 1)) }),
 		);
 	});
+	it("wraps a plain table in a note but refuses what a note would lose", () => {
+		const rows = "| A | B |\n| - | - |\n| 1 | 2 |\n";
+		for (const table of [rows, `::: table\n${rows}:::\n`]) {
+			const f = fixture(`# Page\n${table}`);
+			const result = applied(f.run("wrapIn", [f.target("table")], { type: "note" }));
+			expect(verify(f, result)).toBe(`# Page\n::: note\n${table}:::\n`);
+		}
+		const titled = fixture(`# Page\n::: table\ntitle: Sites\n${rows}:::\n`);
+		expect(titled.run("wrapIn", [titled.target("table")], { type: "note" })).toMatchObject({
+			ok: false,
+			reason: { diagnostic: "disallowed-child", args: { type: "note", child: "table" } },
+		});
+		const d = fixture("# Page\n::: float\n![A](a.png)\n::: checklist\n- [ ] Task\n:::\n:::\n");
+		expect(d.run("wrapIn", [d.target("float")], { type: "note" })).toMatchObject({
+			ok: false,
+			code: "not-allowed",
+			reason: { diagnostic: "disallowed-child", args: { type: "note", child: "checklist" } },
+		});
+	});
 	it("merge refuses literals and paragraphs across a divider", () => {
 		const f = fixture("# Page\n```\ncode\n```\n\nOther\n");
 		expect(f.run("mergeBlocks", [f.target("body"), f.target("body", 1)])).toMatchObject({
@@ -370,7 +388,7 @@ describe("O4 wrapping, merging and replacement", () => {
 					: operation === "replaceBlock"
 						? { type: "note" }
 						: operation === "wrapIn"
-							? { type: "note" }
+							? { type: WRAP_IN[pair.from].includes("note") ? "note" : "accordion" }
 							: {};
 			const r = applied(current.run(operation, selected, args));
 			const source = verify(current, r);

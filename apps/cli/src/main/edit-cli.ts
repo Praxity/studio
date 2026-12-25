@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import {
+	type OperationRefusal,
 	type OperationRefusalCode,
 	operationRefusalCodes,
 } from "@praxity/grammar/src/operations/contract.ts";
@@ -63,6 +64,7 @@ class EditRefusal extends Error {
 		readonly code: OperationRefusalCode | "failed",
 		readonly pageSelection?: RefusalMessage,
 		readonly sourceError?: SourceRefusal,
+		readonly reason?: OperationRefusal["reason"],
 	) {
 		super(code);
 	}
@@ -386,7 +388,8 @@ export async function runEditCli(args: string[]): Promise<CliExecution> {
 							: undefined,
 					});
 		}
-		if (!result.ok) throw new EditRefusal(result.code, undefined, result.sourceError);
+		if (!result.ok)
+			throw new EditRefusal(result.code, undefined, result.sourceError, result.reason);
 		const output = {
 			schema: 1,
 			ok: true,
@@ -473,13 +476,14 @@ function failure(
 ): CliExecution {
 	const code = error instanceof EditRefusal ? error.code : "failed";
 	const pageSelection = error instanceof EditRefusal ? error.pageSelection : undefined;
+	const reason = error instanceof EditRefusal ? error.reason : undefined;
 	const message = pageSelection
 		? messages[language][pageSelection.key].replace(/\{(\w+)\}/gu, (match, key) =>
 				String(pageSelection.params[key] ?? match),
 			)
 		: code === "invalid-args" && invalidMessage
 			? invalidMessage
-			: editRefusalCatalogue[code][language];
+			: ((reason && sourceErrorRepair(language, reason)) ?? editRefusalCatalogue[code][language]);
 	const exitCode = editExitCodes[code];
 	const candidates = pageSelection?.candidates;
 	const sourceError = error instanceof EditRefusal ? error.sourceError : undefined;

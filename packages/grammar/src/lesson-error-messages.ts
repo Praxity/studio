@@ -36,6 +36,7 @@ const units: Record<string, Record<Language, [one: string, many: string]>> = {
 	image: { en: ["image", "images"], fr: ["image", "images"] },
 	spot: { en: ["spot", "spots"], fr: ["zone", "zones"] },
 	task: { en: ["task", "tasks"], fr: ["tâche", "tâches"] },
+	table: { en: ["table", "tables"], fr: ["tableau", "tableaux"] },
 	back: { en: ['"::: back"', '"::: back"'], fr: ["« ::: back »", "« ::: back »"] },
 	item: { en: ['"::" item', '"::" items'], fr: ["élément « :: »", "éléments « :: »"] },
 };
@@ -113,6 +114,10 @@ const answerProblems: Record<string, Record<Language, Text>> = {
 	"flat-scale": {
 		en: "The labels of a scale can’t contain a nested list. Put every label at the same level.",
 		fr: "Les étiquettes d’une échelle ne peuvent pas contenir de liste imbriquée. Mettez-les toutes au même niveau.",
+	},
+	"flat-statements": {
+		en: "A statement can’t contain a nested list. Put every statement at the same level.",
+		fr: "Un énoncé ne peut pas contenir de liste imbriquée. Mettez tous les énoncés au même niveau.",
 	},
 	"matrix-statements-required": {
 		en: 'Write at least one statement to rate after the scale, such as "- Statement".',
@@ -282,8 +287,8 @@ const messages = {
 		fr: "Le niveau du titre dépasse les niveaux pris en charge.",
 	},
 	"part-colon-spacing": {
-		en: "Add a space after the part’s colon.",
-		fr: "Ajoutez une espace après les deux-points de la partie.",
+		en: 'Remove the space before the colon. Write "{name}:".',
+		fr: "Retirez l’espace avant les deux-points. Écrivez « {name}: ».",
 	},
 	"missing-part": {
 		en: 'Add a line that starts with "{name}:" to this activity.',
@@ -484,21 +489,29 @@ const messages = {
 		fr: "L’adresse de ce lien contient un espace ou un saut de ligne. Retirez tout espace ou titre avant ou après l’adresse, et écrivez %20 pour un espace à l’intérieur, par exemple /assets/mon%20guide.pdf. Si ce n’est pas un lien, écrivez \\[ pour afficher le crochet.",
 	},
 	"disallowed-child": {
-		en: ({ type, child, rule }) => {
+		en: ({ type, child, childKind, rule }) => {
 			if (rule === "image-first") return 'Start this "float" block with its image.';
 			if (rule === "caption-required") return "Write a caption under the image of this figure.";
 			if (rule === "continuation")
 				return "Studio can’t read this line here. If it continues the text above, start it with two spaces. Otherwise, remove it.";
 			if (child === "back") return 'Put "::: back" directly inside an item of a "cards" block.';
+			if (childKind === "block")
+				return `${capital(owner.en(child))} can’t go inside ${owner.en(type)}. Put it before or after the "${type}" block.`;
+			if (child === "body" && !Object.hasOwn(places, String(type)))
+				return `This text can’t go inside ${owner.en(type)}. Put it before or after the block.`;
 			return `This can’t go inside ${owner.en(type)}. Move it out, or remove it.`;
 		},
-		fr: ({ type, child, rule }) => {
+		fr: ({ type, child, childKind, rule }) => {
 			if (rule === "image-first") return "Commencez ce bloc « float » par son image.";
 			if (rule === "caption-required") return "Écrivez une légende sous l’image de cette figure.";
 			if (rule === "continuation")
 				return "Studio ne peut pas lire cette ligne ici. Si elle continue le texte au-dessus, commencez-la par deux espaces. Sinon, retirez-la.";
 			if (child === "back")
 				return "Placez « ::: back » directement dans un élément d’un bloc « cards ».";
+			if (childKind === "block")
+				return `${capital(owner.fr(child))} ne peut pas aller dans ${owner.fr(type)}. Placez-le avant ou après le bloc « ${type} ».`;
+			if (child === "body" && !Object.hasOwn(places, String(type)))
+				return `Ce texte ne peut pas aller dans ${owner.fr(type)}. Placez-le avant ou après le bloc.`;
 			return `Ceci ne peut pas aller dans ${owner.fr(type)}. Déplacez-le ailleurs ou retirez-le.`;
 		},
 	},
