@@ -584,7 +584,7 @@
 		"orphaned": "The target was removed",
 		"escapes-range": "The text escapes this block",
 		"not-allowed": "This operation is not allowed here",
-		"source-invalid": "Fix the source errors in the selected lesson before editing.",
+		"source-invalid": "This lesson has an error, so Studio can’t change it here. Fix the error in the lesson file first.",
 		"bad-yaml": "Fix the YAML frontmatter in the selected lesson before editing.",
 		"identity-retirement-pending": "Review the course's removed content before editing.",
 		"invalid-args": "The operation values are invalid",

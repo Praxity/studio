@@ -49,7 +49,7 @@
 		"unsupported-syntax": "Use inline text only.",
 		"list-marker": "This line would become a list item. Remove the list marker to keep it as text.",
 		"settings": "Braces would become heading settings. Remove the braces to keep this as text.",
-		"source-invalid": "Fix the source errors in the selected lesson before editing.",
+		"source-invalid": "This lesson has an error, so Studio can’t change it here. Fix the error in the lesson file first.",
 		"bad-yaml": "Fix the YAML frontmatter in the selected lesson before editing.",
 		"identity-retirement-pending": "The course has unrecorded content removals. Run praxity identity init to review them.",
 		"failed": "The operation failed. No successful edit was acknowledged.",

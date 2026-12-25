@@ -28,7 +28,7 @@ import type {
 } from "@praxity/grammar/src/operations/contract.ts";
 import { applyEdits, type SourceEdit } from "@praxity/grammar/src/source-edit.ts";
 import { type TokenStream, tokenizeLesson } from "@praxity/grammar/src/v4/lex/index.ts";
-import { getDefinition, TURN_INTO, WRAP_IN } from "@praxity/grammar/src/v4/schema.ts";
+import { allowsChild, getDefinition, TURN_INTO, WRAP_IN } from "@praxity/grammar/src/v4/schema.ts";
 import {
 	analyzeLessonTree,
 	definitionOf,
@@ -358,6 +358,7 @@ class Refused extends Error {
 	constructor(
 		readonly code: OperationRefusalCode,
 		readonly target?: OperationTarget,
+		readonly reason?: OperationRefusal["reason"],
 	) {
 		super(code);
 	}
@@ -369,6 +370,20 @@ const parse = (file: OperationSourceFile): ParsedDocument => ({
 	path: file.path,
 	tree: analyzeLessonTree(tokenizeLesson(file.source), { definition: getDefinition }),
 });
+const nestings = (document?: ParsedDocument) =>
+	document?.tree.diagnostics.filter((d) => d.code === "disallowed-child") ?? [];
+const refuseNesting = (
+	after: ParsedDocument,
+	target?: OperationTarget,
+	before?: ParsedDocument,
+) => {
+	const [first, ...rest] = nestings(after);
+	if (first && rest.length >= nestings(before).length)
+		throw new Refused("not-allowed", target, {
+			diagnostic: first.code,
+			args: first.message.args,
+		});
+};
 const samePath = (a: readonly number[], b: readonly number[]) =>
 	a.length === b.length && a.every((v, i) => b[i] === v);
 const below = (a: readonly number[], b: readonly number[]) =>
@@ -612,6 +627,7 @@ export function applyOperation(
 			transactionId: request.transactionId,
 			code: error.code,
 			message: { key: ["op", error.code].join(".") as `op.${string}`, params: {} },
+			...(error instanceof Refused && error.reason ? { reason: error.reason } : {}),
 			...(error.target
 				? {
 						file: error.target.file,
@@ -896,7 +912,10 @@ function apply(
 					: getDefinition(textArg(args, "type"))?.insertTemplate;
 			if (!text?.trim()) return refuse("invalid-args", target.target);
 			const raw = replacementText(text, findLineEnding(target.state.file.source) ?? "\n");
-			if (raw === null) return refuse("escapes-range", target.target);
+			if (raw === null) {
+				refuseNesting(parse({ path: target.target.file, source: `# _\n${text}` }), target.target);
+				return refuse("escapes-range", target.target);
+			}
 			const prefix = "# _\n";
 			const next = parse({ path: target.target.file, source: `${prefix}${raw}` }).tree.root
 				.children[0].children[0];
@@ -958,14 +977,21 @@ function apply(
 			const state = ordered[0].state;
 			const parent = ordered[0].entry.parent;
 			const definition = getDefinition(type);
-			const children = definition?.items
-				? definition.itemDefinition?.allowedChildren
-				: definition?.allowedChildren;
+			const wrapper = definition?.items ? definition.itemDefinition : definition;
+			const wraps = Object.values(WRAP_IN).some((types) => types.includes(type));
 			for (const [i, target] of ordered.entries()) {
+				const { kind: childKind, type: child } = target.entry.node;
+				if (wraps && wrapper && childKind === "block" && !allowsChild(wrapper, target.entry.node))
+					throw new Refused("not-allowed", target.target, {
+						diagnostic: "disallowed-child",
+						args: { type, child, childKind },
+					});
 				if (
-					!WRAP_IN[schemaType(target.entry)]?.includes(type) ||
+					!(schemaType(target.entry) === "table"
+						? wraps
+						: WRAP_IN[schemaType(target.entry)]?.includes(type)) ||
 					target.entry.parent !== parent ||
-					!children?.includes(target.entry.node.kind) ||
+					!wrapper?.allowedChildren.includes(childKind) ||
 					(i > 0 &&
 						parent?.node.children.indexOf(target.entry.node) !==
 							(parent?.node.children.indexOf(ordered[i - 1].entry.node) ?? -2) + 1)
@@ -988,7 +1014,10 @@ function apply(
 				if (!/[\r\n]$/u.test(text)) text += eol;
 			}
 			text += `:::${eol}`;
-			if (replacementText(text, eol) === null) return refuse("not-allowed", ordered[0].target);
+			if (replacementText(text, eol) === null) {
+				refuseNesting(parse({ path: state.file.path, source: `# _\n${text}` }), ordered[0].target);
+				return refuse("not-allowed", ordered[0].target);
+			}
 			const edit = {
 				start: ordered[0].entry.node.span.start,
 				end: (ordered.at(-1) as ResolvedTarget).entry.node.span.end,
@@ -1751,6 +1780,11 @@ function apply(
 				"escapes-range",
 				request.targets.find((t) => t.file === state.file.path),
 			);
+		refuseNesting(
+			after,
+			request.targets.find((t) => t.file === state.file.path),
+			state.document,
+		);
 		documents.push(after);
 	}
 	for (const head of context.identity.heads.filter((h) => !states.has(h.path))) {

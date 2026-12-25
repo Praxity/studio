@@ -690,7 +690,7 @@ and printed by `praxity edit --help`.
 | 3 | Target orphaned or not found, `orphaned` |
 | 4 | Ambiguous target, `ambiguous` |
 | 5 | Stale expected revision, `stale` |
-| 6 | Operation or target not allowed, `not-allowed` |
+| 6 | Operation or target not allowed, `not-allowed`. If the edit would put content where Studio can't publish it, `message` says which block can't go there |
 | 7 | Selected source changed, `conflict` |
 | 8 | Edit would escape the selected source range, `escapes-range` |
 | 9 | Empty text, `empty-text` |
@@ -698,7 +698,7 @@ and printed by `praxity edit --help`.
 | 11 | Text would change block structure, `unsupported-syntax` |
 | 12 | Text would become a list item, `list-marker` |
 | 13 | Braces would become heading settings, `settings` |
-| 14 | Selected lesson has invalid source, `source-invalid`. `details.reason` gives the file and line |
+| 14 | Selected lesson has invalid source, `source-invalid`. Fix it in the lesson file first. `details.reason` gives the file and line |
 | 15 | Selected lesson has malformed frontmatter, `bad-yaml` |
 | 16 | Saved content was removed without a recorded operation, `identity-retirement-pending` |
 

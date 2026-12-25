@@ -116,6 +116,7 @@ Other changes:
 
 - A glossary definition now appears on every page that mentions the term, in text, headings, captions, tables and questions. Labels, answer options and feedback show only the term.
 - A text link to a file in `/assets/` works in HTML and SCORM exports, and HTML code shown as text no longer stops the export.
+- Images inside a note, text or quote block no longer stop the export.
 - Phone links, and links to course files and pages, no longer stop the PDF export. A link to a file prints as its label with a footnote.
 - The PDF now includes a rating question's text and an order question's lists.
 - A lesson can show its own time, such as `time: About 12 minutes`.

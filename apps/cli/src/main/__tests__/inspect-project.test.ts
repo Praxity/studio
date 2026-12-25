@@ -78,7 +78,8 @@ describe("praxity inspect", () => {
 				"# Reflection\n::: free-response Reflect.\n::: note\nDESCRIPTIONMARK\n:::\n:::\n",
 			);
 			const result = await runPraxityCli(["inspect", projectDir, "--schema", schema], runtime);
-			const message = 'This can’t go inside a "free-response" block. Move it out, or remove it.';
+			const message =
+				'A "note" block can’t go inside a "free-response" block. Put it before or after the "free-response" block.';
 			expect(result.exitCode).toBe(1);
 			expect(JSON.parse(result.stdout)).toEqual({
 				ok: false,
