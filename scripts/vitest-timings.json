@@ -390,7 +390,6 @@
 		"packages/grammar/__tests__/nav-archetype-presets.test.ts": 21,
 		"packages/grammar/__tests__/operation-contract.test.ts": 3517,
 		"packages/grammar/__tests__/package-boundaries.test.ts": 1366,
-		"packages/grammar/__tests__/page-nav-overrides.test.ts": 20,
 		"packages/grammar/__tests__/page-style.test.ts": 58,
 		"packages/grammar/__tests__/pages.test.ts": 61,
 		"packages/grammar/__tests__/practice-admission.test.ts": 100,

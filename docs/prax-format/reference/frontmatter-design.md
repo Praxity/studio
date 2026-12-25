@@ -357,6 +357,8 @@ learner's selected appearance. Keep both files with the project.
   for styles introduced here; authors must validate that CSS. `praxity inspect --design`
   names it but doesn't apply it.
 - `componentDefaults` (object). Export warnings about block settings that change nothing cover lesson files, not these defaults.
+  Pages take no defaults: Studio ignores a `pageBreak` entry, and inspection and export report
+  `ignored-design-setting` for it.
 
 Component defaults apply to omitted block settings, including nested blocks.
 An explicit setting on a block takes precedence, even when it selects the normal

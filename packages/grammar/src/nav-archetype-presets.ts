@@ -188,34 +188,6 @@ const PRESETS: Record<Exclude<NavArchetype, "custom" | "steps">, NavToggleValues
 	},
 };
 
-export const NAV_PRESET_KEYS = Object.keys(PRESETS.sidebar) as (keyof NavToggleValues)[];
-
-export const BOOLEAN_NAV_KEYS = NAV_PRESET_KEYS.filter(
-	(
-		key,
-	): key is Exclude<
-		keyof NavToggleValues,
-		"navProgressStyle" | "navOutlinePosition" | "navPrevNextPosition" | "navReadingSupportPlacement"
-	> =>
-		key !== "navProgressStyle" &&
-		key !== "navOutlinePosition" &&
-		key !== "navPrevNextPosition" &&
-		key !== "navReadingSupportPlacement",
-);
-
-export const PROGRESS_STYLES: NavToggleValues["navProgressStyle"][] = [
-	"bar",
-	"dots",
-	"segments",
-	"none",
-];
-export const READING_SUPPORT_PLACEMENTS: NavToggleValues["navReadingSupportPlacement"][] = [
-	"topBar",
-	"bottomBar",
-	"sidebar",
-	"none",
-];
-
 export function getNavPreset(archetype: NavArchetype): NavToggleValues {
 	if (archetype === "custom" || archetype === "steps") return { ...PRESETS.sidebar };
 	return { ...PRESETS[archetype] };

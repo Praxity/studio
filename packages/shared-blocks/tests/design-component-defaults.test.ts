@@ -29,6 +29,16 @@ function sourceWithSetting(keyword: string, key: string, value?: string): string
 }
 
 describe("Design component default precedence", () => {
+	it("ignores defaults for page breaks and still applies the others", () => {
+		const page = { id: "page", type: "pageBreak" as const, data: { deckStop: true } };
+		const { blocks } = readBlockSource(sourceWithSetting("card", "width"));
+		const adapted = adaptGrammarPreviewBlocks([page, ...blocks], {
+			pageBreak: { nav: "minimal", focus: "on", duration: "show", style: "accent" },
+			card: { width: "narrow" },
+		});
+		expect(adapted[0].data).toEqual({ deckStop: true });
+		expect(adapted[1].data.layoutMode).toBe("narrow");
+	});
 	it.each(["choose-one", "choose-many"])(
 		"inherits %s scoring without overriding authored scoring",
 		(keyword) => {

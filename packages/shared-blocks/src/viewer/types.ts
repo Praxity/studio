@@ -69,7 +69,6 @@ export interface ViewerConfig {
 	pageIdMap: Record<string, string>;
 	navToggles: NavToggles;
 	navigationStyle: "sidebar" | "bottomBar" | "none" | string;
-	ignorePageNavOverrides?: boolean;
 	format: string;
 	basePath: string;
 	sourceLocale: string;

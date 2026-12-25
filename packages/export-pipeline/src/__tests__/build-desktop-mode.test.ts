@@ -134,14 +134,14 @@ describe("buildScormPackage desktop mode", () => {
 		"preserves base package bytes apart from schema notices without courseHomeUrl, moduleDeck=%s",
 		async (moduleDeck) => {
 			const baseline: Record<string, string> = {
-				"pages/html": "ed7e5ba4d2b8ba189e5bc63595e6446f546fbf814bc73f38c64598adfdde3de5",
-				"pages/scorm12": "bd3ebb934739070b85f20a1be5c4e9a3ac5b9743b0e81c9552b58c5ab3f9975b",
-				"pages/scorm2004": "44035c21dc769fedb9a10c2221d963b909f1092637bda934746ffe2bae5e2617",
-				"pages/xapi": "ff564bb2d87804f10c5973df54d0c30f3623545aabfa703858f1c2c02acaf200",
-				"guided/html": "ddd353c38a96d1dfa8cb1e39643c3daf919fee16e6d21df9dec9d30b13b2d50d",
-				"guided/scorm12": "ed133a39e03758ec9d23fc92060bcfcc2c6cd7b2d91c86c46418e31fb1f4c876",
-				"guided/scorm2004": "48ea3d310388c3ba3249dec29610703ef03e1c99f5f6c7ad168b69044ec5d8c8",
-				"guided/xapi": "6b6288a6ff5f98d0adc8e31ad99a6d6dc8d36ba4dd8da2a6ffc82a35e265dc99",
+				"pages/html": "bc87a1276f1a1c9cfa327118e68456295b600d1e3ead5795606d408c42f5e354",
+				"pages/scorm12": "935c10943a4fa1b70dbaa35c6973b749374b248764ce81a38e365a2ffafea03e",
+				"pages/scorm2004": "f7d331778ca1f43dcc61a70537626c576d33d3cd3d5fb1516fb4695bf56843f8",
+				"pages/xapi": "1b96f84ea39babf88a91720160f7d3e850e9a3984f8be2c53e446278afd15cf8",
+				"guided/html": "b061d18de12f16ea4095d195d49f14b2b3e95375c592ae3901590367b6e13b78",
+				"guided/scorm12": "143c989b1911803fac621a8e9e63579d0969180b18e2ee2cfe2040e150a8a767",
+				"guided/scorm2004": "c431ae796fcbce79dd70ec122e8637c93846911aafb59247b797dc5e7098eb0d",
+				"guided/xapi": "166a04df8b79301a72b2ae6301115cef1abc9127ed3ce685a0569a5a8afefd9e",
 			};
 			const input = createDesktopHtmlInput();
 			input.blocks = readSource("# End\n\nA [term]{A definition.}.\n").blocks;

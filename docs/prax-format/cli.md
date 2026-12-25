@@ -1861,7 +1861,7 @@ The report covers:
   lessons, which exports don't apply.
 - `warnings`: the design warnings for `course.yaml` and the first lesson, such as
   ignored font and `borderRadius` settings, and `blockSpacing`, `contentMaxWidth`,
-  `density`, `headingSize` and `lineHeight`, which have no effect.
+  `density`, `headingSize`, `lineHeight` and `componentDefaults.pageBreak`, which have no effect.
 
 Without `course.yaml` or a readable lesson, the command refuses with exit code 1.
 

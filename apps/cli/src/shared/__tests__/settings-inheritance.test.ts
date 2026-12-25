@@ -88,6 +88,44 @@ describe("design settings without effect", () => {
 	});
 });
 
+describe("page break defaults", () => {
+	it.each([
+		["en", "changes nothing in the published course. Delete the setting."],
+		["fr", "ne change rien dans le cours publié. Supprimez ce réglage."],
+	])("names them in the course and the lesson in %s", (locale, message) => {
+		const design = {
+			componentDefaults: { pageBreak: { nav: "minimal" }, note: { style: "outline" } },
+		};
+		const result = resolveDesignSettings(
+			null,
+			{ title: "Defaults", lessons: [], locale, design },
+			{ design },
+		);
+		expect(result.designWarnings).toEqual(
+			["course", "lesson"].map((source) => ({
+				code: "ignored-design-setting",
+				path: "design.componentDefaults.pageBreak",
+				source,
+				message: `design.componentDefaults.pageBreak ${message}`,
+			})),
+		);
+	});
+
+	it("says nothing about defaults for other blocks", () => {
+		expect(
+			resolveDesignSettings(
+				null,
+				{
+					title: "Defaults",
+					lessons: [],
+					design: { componentDefaults: { note: { style: "outline" } } },
+				},
+				{},
+			).designWarnings,
+		).toEqual([]);
+	});
+});
+
 describe("design font warnings", () => {
 	it.each([
 		[

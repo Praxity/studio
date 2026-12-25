@@ -182,7 +182,7 @@ export type DesignSettingWarning =
 	  }
 	| {
 			code: "ignored-design-setting";
-			path: `design.${(typeof NO_EFFECT_SETTINGS)[number]}`;
+			path: `design.${(typeof NO_EFFECT_SETTINGS)[number] | "componentDefaults.pageBreak"}`;
 	  }
 	| {
 			code: "ignored-lesson-layout-setting";
@@ -201,6 +201,11 @@ export function getDesignSettingWarnings(
 	for (const key of NO_EFFECT_SETTINGS)
 		if (Object.hasOwn(design, key))
 			warnings.push({ code: "ignored-design-setting", path: `design.${key}` });
+	if (isRecord(design.componentDefaults) && Object.hasOwn(design.componentDefaults, "pageBreak"))
+		warnings.push({
+			code: "ignored-design-setting",
+			path: "design.componentDefaults.pageBreak",
+		});
 	return warnings;
 }
 
