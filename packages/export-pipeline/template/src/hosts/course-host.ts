@@ -12,7 +12,7 @@ import { selfCheckEpochTicket } from "@praxity/shared-blocks/self-check-consumer
 import { isAbsoluteIri } from "../../../src/scorm/activity-id";
 import { getSessionState, readSessionState } from "../../../src/scorm/api/session";
 import type { XapiConfig } from "../../../src/scorm/api/xapi";
-import { findScormApi } from "../../../src/scorm/api-discovery";
+import { findScormApi, type WindowLike } from "../../../src/scorm/api-discovery";
 import { CourseTracker } from "../../../src/scorm/tracking";
 import {
 	assessmentInteraction,
@@ -562,11 +562,15 @@ function installScormLifecycle(
 	const commit = () => {
 		if (!finished && !session?.closed) runtime.commit();
 	};
+	const view: WindowLike = environment.win;
 	for (const type of ["beforeunload", "pagehide"]) {
 		environment.win.addEventListener(
 			type,
-			(event) => {
-				if (session) session.leaving = event;
+			() => {
+				view.__praxityLeaving = true;
+				environment.win.setTimeout(() => {
+					view.__praxityLeaving = false;
+				});
 			},
 			true,
 		);

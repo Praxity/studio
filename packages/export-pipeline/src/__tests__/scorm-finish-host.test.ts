@@ -333,7 +333,7 @@ describe.each(["scorm12", "scorm2004"] as const)("%s explicit finish host", (for
 		["the learner cancels leaving", "beforeunload"],
 		["the browser brings the page back from its cache", "pagehide"],
 	])("when %s after a refused save", (_name, type) => {
-		const stay = () => {
+		const stay = async () => {
 			const course = launch(format);
 			const told = vi.fn();
 			const opened = course.page("content", "one", undefined, (win) =>
@@ -341,15 +341,16 @@ describe.each(["scorm12", "scorm2004"] as const)("%s explicit finish host", (for
 			);
 			const { window: win } = opened.dom;
 			course.failCommit();
-			win.dispatchEvent(new win.PageTransitionEvent(type, { persisted: true }));
+			dispatchInChromium(opened.dom, new win.PageTransitionEvent(type, { persisted: true }));
 			if (type === "pagehide")
 				win.dispatchEvent(new win.PageTransitionEvent("pageshow", { persisted: true }));
+			await new Promise((resolve) => win.setTimeout(resolve));
 			expect(told).not.toHaveBeenCalled();
 			return { course, told, ...opened };
 		};
 
-		it("saves the next answer", () => {
-			const { course, told, dom, state } = stay();
+		it("saves the next answer", async () => {
+			const { course, told, dom, state } = await stay();
 			course.allowCommit();
 			answer(dom, "check");
 			expect(course.saved).toEqual(course.values);
@@ -357,8 +358,8 @@ describe.each(["scorm12", "scorm2004"] as const)("%s explicit finish host", (for
 			expect(told).not.toHaveBeenCalled();
 		});
 
-		it("stops at the next answer the LMS refuses", () => {
-			const { course, told, dom, state } = stay();
+		it("stops at the next answer the LMS refuses", async () => {
+			const { course, told, dom, state } = await stay();
 			answer(dom, "check");
 			expect(told).toHaveBeenCalledOnce();
 			expect(state.getSaveResult?.("check")).toEqual({
@@ -680,9 +681,13 @@ const answer = (dom: JSDOM, blockId: string, detail: Record<string, unknown> = {
 			detail: { blockId, responseText: "Answer", correct: true, score: 1, maxScore: 1, ...detail },
 		}),
 	);
+const dispatchInChromium = (dom: JSDOM, event: Event) => {
+	dom.window.dispatchEvent(event);
+	Object.defineProperty(event, "eventPhase", { value: 2 });
+};
 const unload = (dom: JSDOM) => {
-	dom.window.dispatchEvent(new dom.window.Event("beforeunload"));
-	dom.window.dispatchEvent(new dom.window.PageTransitionEvent("pagehide"));
+	dispatchInChromium(dom, new dom.window.Event("beforeunload"));
+	dispatchInChromium(dom, new dom.window.PageTransitionEvent("pagehide"));
 };
 const writes = (calls: string[][]) => calls.filter(([name]) => name === "set" || name === "commit");
 

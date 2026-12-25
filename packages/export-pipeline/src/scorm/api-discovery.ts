@@ -3,6 +3,7 @@ export interface WindowLike {
 	API?: unknown;
 	parent?: WindowLike | null;
 	opener?: WindowLike | null;
+	__praxityLeaving?: boolean;
 }
 
 export interface Scorm2004ApiLike {

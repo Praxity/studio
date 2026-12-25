@@ -6,7 +6,6 @@ export interface ScormSessionState extends RuntimeCommitPreparation {
 	closed: boolean;
 	terminationSucceeded: boolean;
 	commitRefused?: boolean;
-	leaving?: Event;
 	leavingRefused?: boolean;
 	startedAt?: number;
 	successTracked?: boolean;
@@ -47,7 +46,7 @@ export function commitScormSession(
 			return true;
 		}
 	} catch {}
-	if (state.leaving?.eventPhase) {
+	if (win?.__praxityLeaving) {
 		state.leavingRefused = true;
 		return false;
 	}
