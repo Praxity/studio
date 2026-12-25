@@ -152,11 +152,9 @@ it("reports each block a rule can't require, and leaves other actions and names 
 	).toEqual(["supplies", "intro"]);
 	expect(refusals(lesson(two, rule("hide @supplies, @intro")))).toEqual([]);
 	expect(refusals(lesson(two, rule("require @missing")))).toEqual([]);
-	const list = checklist.replace("checklist", `checklist ${name}`);
-	expect(refusals(lesson(`${two}${list}`))).toMatchObject([
-		{ messageRef: { args: { type: "note" } } },
-	]);
-	expect(refusals(lesson(`${list}${two}`))).toEqual([]);
+	expect(refusals(lesson(`${two}${checklist.replace("checklist", `checklist ${name}`)}`))).toEqual(
+		[],
+	);
 });
 
 it("leaves a mistyped or unclosed block to its own source error", () => {

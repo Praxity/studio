@@ -2161,7 +2161,7 @@ export function validateCourse(
 	const diagnostics: CourseDiagnostic[] = [];
 	const glossary = new Map<string, GlossaryDefinition>();
 	const names = new Map<string, CourseOccurrence>();
-	const namedNodes = new Map<string, { node: TreeNode; at: CourseOccurrence }[]>();
+	const publishedNodes = new Map<string, { node: TreeNode; at: CourseOccurrence }[]>();
 	const selfCheckNames = new Set<string>();
 	const practiceOwners = new Set<TreeNode>();
 	const mentions: { lesson: CourseLesson; node: InlineTerm }[] = [];
@@ -2173,17 +2173,7 @@ export function validateCourse(
 		const page = pageOf.get(node);
 		return !!page && isHidden(page);
 	};
-	const shownNodes = (name: string) =>
-		(namedNodes.get(name) ?? []).filter(({ node }) => !isOnHiddenPage(node));
-	const targetsOf = (name: string, owner: TreeNode) => {
-		const shown = shownNodes(name);
-		const [first] = shown
-			.filter(({ node }) => pageOf.get(node) === pageOf.get(owner))
-			.sort((a, b) => a.at.start - b.at.start);
-		return first ? [first] : shown;
-	};
 	const practiceAncestors = new Map<CourseLesson, ReadonlySet<TreeNode>>();
-	const publishedNames = new Set<string>();
 	const inline = new Map<CourseLesson, InlineNode[]>();
 	const metadata = new Map<CourseLesson, Record<string, unknown>>();
 	const occurrence = (lesson: CourseLesson, start: number): CourseOccurrence => ({
@@ -2245,15 +2235,14 @@ export function validateCourse(
 			if (!setting) continue;
 			const name = String(setting.value.value);
 			const first = names.get(name);
-			namedNodes.set(name, [
-				...(namedNodes.get(name) ?? []),
-				{ node, at: occurrence(lesson, setting.span.start) },
-			]);
 			const page = pageOf.get(node);
 			if (page) namePages.set(name, (namePages.get(name) ?? new Map()).set(page, lesson));
 			if (!page || !isHidden(page)) {
-				if (!publishedNames.has(name) && node.type === "self-check") selfCheckNames.add(name);
-				publishedNames.add(name);
+				if (!publishedNodes.has(name) && node.type === "self-check") selfCheckNames.add(name);
+				publishedNodes.set(name, [
+					...(publishedNodes.get(name) ?? []),
+					{ node, at: occurrence(lesson, setting.span.start) },
+				]);
 			}
 			if (first)
 				report(lesson, "duplicate-logic-name", setting.span.start, {
@@ -2313,11 +2302,14 @@ export function validateCourse(
 			all.some((owner) => ["item", "back"].includes(owner.kind) && owner.children.includes(target)),
 		);
 	const checkRequire = (name: string, rule: TreeNode, lesson: CourseLesson, start: number) => {
-		const targets = targetsOf(name, rule);
+		const targets = publishedNodes.get(name);
+		if (!targets || hasSourceError(targets[0].at.path)) return;
 		const [first] = targets;
-		if (!first || hasSourceError(first.at.path)) return;
-		const groupInsideBlock =
-			pageOf.get(first.node) === pageOf.get(rule) && isGroupInsideBlock(first.node);
+		const [firstOnPage] = targets
+			.map(({ node }) => node)
+			.filter((target) => pageOf.get(target) === pageOf.get(rule))
+			.sort((a, b) => a.span.start - b.span.start);
+		const groupInsideBlock = !!firstOnPage && isGroupInsideBlock(firstOnPage);
 		if (!groupInsideBlock && !targets.every(({ node }) => canHoldNextForGood(node))) return;
 		report(lesson, "require-not-completable", start, {
 			name,
@@ -2330,13 +2322,12 @@ export function validateCourse(
 	const checkField = (
 		name: string,
 		field: string,
-		owner: TreeNode,
 		lesson: CourseLesson,
 		start: number,
 		span?: SourceSpan,
 	) => {
-		const targets = targetsOf(name, owner).map(({ node }) => node);
-		if (!targets.length) return;
+		const targets = publishedNodes.get(name)?.map(({ node }) => node);
+		if (!targets) return;
 		const misspelled = (target: TreeNode) =>
 			target.kind === "block" && !getDefinition(target.type ?? "");
 		if (targets.some((target) => misspelled(target) || conditionFields(target).includes(field)))
@@ -2366,7 +2357,7 @@ export function validateCourse(
 			start: number,
 			holdsNext = false,
 		) => {
-			if (kind === "block" ? !publishedNames.has(name) : !Object.hasOwn(variables, name))
+			if (kind === "block" ? !publishedNodes.has(name) : !Object.hasOwn(variables, name))
 				report(lesson, "unknown-logic-name", start, { name, kind, holdsNext });
 		};
 		const checkJump = (name: string, rule: TreeNode, start: number) => {
@@ -2401,9 +2392,9 @@ export function validateCourse(
 			const condition = parseLogicConditionExpression(value);
 			const match = /^(variable|block):(.+)$/.exec(condition.source);
 			if (match?.[1] === "block") {
-				if (shownNodes(match[2]).some(({ node }) => isPractice(node)))
+				if (publishedNodes.get(match[2])?.some(({ node }) => isPractice(node)))
 					report(lesson, "practice-no-tracking", start, {}, span);
-				else checkField(match[2], condition.field ?? "", owner, lesson, start, span);
+				else checkField(match[2], condition.field ?? "", lesson, start, span);
 			}
 			if (match && universal.name.accepts(match[2])) {
 				const holdsNext = match[1] === "block" && pageOf.has(owner) && oneConditionHoldsNext(owner);
@@ -2447,7 +2438,7 @@ export function validateCourse(
 						const action = parseRuleAction(value);
 						for (const target of action?.targets ?? []) {
 							if (action?.type === "require") {
-								if (shownNodes(target).some((named) => practiceOwners.has(named.node)))
+								if (publishedNodes.get(target)?.some((named) => practiceOwners.has(named.node)))
 									report(lesson, "practice-no-tracking", part.span.start);
 								else checkRequire(target, node, lesson, part.span.start);
 							}

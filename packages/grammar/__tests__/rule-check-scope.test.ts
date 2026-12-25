@@ -17,19 +17,14 @@ const codes = (source: string) => {
 	return practiceAdmissionDiagnostics([{ path: "01.prax", read }]).map(({ code }) => code);
 };
 
-const elsewhere = { "a hidden": "# Other {hide=true}\n", "another shown": "# Other\n" };
-const scenarios = Object.entries(rules).flatMap(([rule, source]) =>
-	Object.entries(elsewhere).map(([where, page]) => ({ rule, source, where, page })),
-);
-
-it.each(scenarios)(
-	"refuses a $rule rule on a note when $where page has a checklist of that name",
-	({ rule, source, page }) => {
+it.each(Object.entries(rules))(
+	"refuses a %s rule on a note when only a hidden page has a checklist of that name",
+	(rule, source) => {
 		const code = rule === "gate" ? "unknown-block-field" : "require-not-completable";
 		const own = `# Own\n${named.note}${source}`;
-		const other = page + named.checklist;
-		expect(codes(lesson(own, other))).toEqual([code]);
-		expect(codes(lesson(other, own))).toEqual([code]);
+		const hidden = `# Other {hide=true}\n${named.checklist}`;
+		expect(codes(lesson(own, hidden))).toEqual([code]);
+		expect(codes(lesson(hidden, own))).toEqual([code]);
 	},
 );
 
@@ -65,8 +60,8 @@ it("ignores mistakes on a hidden page", () => {
 	}
 });
 
-it("names the block on the rule's own page in the refusal", () => {
-	const source = lesson(`# Other\n${named.note}`, `# Own\n${named.note}${required}`);
+it("names the published block in the refusal", () => {
+	const source = lesson(`# Other {hide=true}\n${named.note}`, `# Own\n${named.note}${required}`);
 	const [{ messageRef }] = practiceAdmissionDiagnostics([
 		{ path: "01.prax", read: readLesson(source) },
 	]);

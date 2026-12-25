@@ -44,7 +44,7 @@ Other blocks have no fields. For a `group`, read its questions, for example `blo
 
 If a rule with `disableCompletion` reads a block, the block must be on the rule's own page, or be a self-check. Otherwise Next could stay blocked for good, so exporting a whole course and `praxity inspect` refuse the rule: with `unknown-logic-name` when no published block has the name, and with `logic-block-other-page` when the block is on another page. In a rule with `and:`, and in rules with other actions, the same mistake gives a warning. Studio's preview still opens the course.
 
-When several blocks have the name in a rule, Studio checks the one on the rule's own page, and the first of them if that page has several, because that is the one the rule reads. Practice blocks that keep no result are stricter: a rule can't read or require a name that any of them has on a page that learners see. If that page has none, it checks the blocks with that name on other pages that learners see. Hidden pages and lessons that `course.yaml` doesn't list never count.
+Studio checks rules against the pages that learners see. A block on a hidden page, or in a lesson that `course.yaml` doesn't list, never counts. Give each block its own name: when several blocks have the name in a rule, Studio accepts the rule if any of them fits, but the course reads the first one on the rule's page. Practice blocks that keep no result are stricter: a rule can't read or require a name that any of them has.
 
 | Action | Form |
 |---|---|
