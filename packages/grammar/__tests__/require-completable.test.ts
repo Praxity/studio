@@ -119,6 +119,28 @@ it("checks the first block on the page when two have the name a rule requires", 
 	expect(refusals(lesson(named + items("tabs", group)))).toEqual([]);
 });
 
+it("refuses a name that Next would read from a block learners can't complete", () => {
+	const note = `::: note Tip ${name}\nText.\n:::\n`;
+	const list = checklist.replace("checklist", `checklist ${name}`);
+	expect(refusals(lesson(list + note))).toEqual([]);
+	expect(refusals(lesson(`::: note Tip\n## Head ${name}\n:::\n${list}`))).toEqual([]);
+	expect(refusals(lesson(note, `# Next\n${list}${rule()}`))).toEqual([]);
+	expect(refusals(lesson(`## Head ${name}\n${list}`))).toHaveLength(1);
+	expect(refusals(lesson(note + items("accordion", list)))).toHaveLength(1);
+	const lessons = [{ path: "01.prax", read: readLesson(lesson(note + list)) }];
+	expect(practiceAdmissionDiagnostics(lessons, "en")).toMatchObject([
+		{
+			code: "require-not-completable",
+			line: 15,
+			message:
+				"The rule on line 15 requires @supplies, but more than one block on its page has that name (lines 6, 9). Next waits for the first one, which learners can’t complete, so they can’t go on. Give each block its own name, and require the one that learners complete.",
+		},
+	]);
+	expect(practiceAdmissionDiagnostics(lessons, "fr")[0].message).toBe(
+		"La règle de la ligne 15 rend obligatoire @supplies, mais plusieurs blocs de la page portent ce nom (lignes 6, 9). Le bouton Suivant attend le premier, que les apprenants ne peuvent pas terminer. Ils ne peuvent donc pas continuer. Donnez à chaque bloc un nom différent, et rendez obligatoire celui que les apprenants terminent.",
+	);
+});
+
 it("names the rule's line and the group inside another block in English and French", () => {
 	const lessons = [{ path: "01.prax", read: readLesson(lesson(items("tabs", group))) }];
 	expect(practiceAdmissionDiagnostics(lessons, "en")).toMatchObject([
@@ -179,9 +201,6 @@ it("reports each block a rule can't require, and leaves other actions and names 
 	).toEqual(["supplies", "intro"]);
 	expect(refusals(lesson(two, rule("hide @supplies, @intro")))).toEqual([]);
 	expect(refusals(lesson(two, rule("require @missing")))).toEqual([]);
-	expect(refusals(lesson(`${two}${checklist.replace("checklist", `checklist ${name}`)}`))).toEqual(
-		[],
-	);
 });
 
 it("leaves a mistyped or unclosed block to its own source error", () => {

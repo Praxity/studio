@@ -2349,21 +2349,25 @@ export function validateCourse(
 		);
 	const checkRequire = (name: string, rule: TreeNode, lesson: CourseLesson, start: number) => {
 		const targets = publishedNodes.get(name);
-		if (!targets || hasSourceError(targets[0].at.path)) return;
-		const [first] = targets;
+		if (!targets) return;
+		const neverDone = ({ node }: (typeof targets)[number]) =>
+			canHoldNextForGood(node, downloadOnly);
 		const onPage = targets
-			.map(({ node }) => node)
-			.filter((target) => pageOf.get(target) === pageOf.get(rule))
-			.sort((a, b) => a.span.start - b.span.start);
-		const [firstOnPage] = onPage.filter((target) => target.type !== "float");
-		const groupInsideBlock = !!firstOnPage && groupsInsideBlocks.has(firstOnPage);
-		const cannotComplete = targets.every(({ node }) => canHoldNextForGood(node, downloadOnly));
-		const float = onPage.length > 0 && !firstOnPage;
+			.filter(({ node }) => pageOf.get(node) === pageOf.get(rule))
+			.sort((a, b) => a.node.span.start - b.node.span.start);
+		const blocks = onPage.filter(({ node }) => !partOf.has(node) && !proseHolder.has(node));
+		const [first = targets[0]] = blocks;
+		if (hasSourceError(first.at.path)) return;
+		const groupInsideBlock = blocks.length > 0 && groupsInsideBlocks.has(first.node);
+		const cannotComplete = blocks.length > 0 ? neverDone(first) : targets.every(neverDone);
+		const float = onPage.length > 0 && onPage.every(({ node }) => node.type === "float");
 		if (!groupInsideBlock && !float && !cannotComplete) return;
 		report(lesson, "require-not-completable", start, {
 			name,
 			groupInsideBlock,
 			float,
+			lines:
+				cannotComplete && !blocks.every(neverDone) ? blocks.map(({ at }) => String(at.line)) : [],
 			downloadOnly: descendants(first.node).some((node) => downloadOnly.has(node)),
 			type: first.node.type ?? first.node.kind,
 			targetPath: first.at.path,

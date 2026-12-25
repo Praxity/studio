@@ -48,7 +48,7 @@ If a rule with `disableCompletion` reads a block, the block must be on the rule'
 
 Declare each variable under `variables:` at the top of a lesson. One declared in any published lesson works in the whole course. The course doesn't keep the value of a variable that no published lesson declares when the learner leaves the page. If they come back, a rule with `disableCompletion` that reads it can block Next for good. Export and `praxity inspect` warn about it with `unknown-logic-name`. They refuse a rule with `disableCompletion` that waits for such a variable when no rule on the same page sets it, because Next would stay blocked for good. An example is `if: ready isNot true`.
 
-Studio checks rules against the pages that learners see. A block on a hidden page, or in a lesson that `course.yaml` doesn't list, never counts. Give each block its own name: when several blocks have the name in a rule, Studio accepts the rule if any of them fits, but the course reads the first one on the rule's page. Practice blocks that keep no result are stricter: a rule can't read or require a name that any of them has.
+Studio checks rules against the pages that learners see. A block on a hidden page, or in a lesson that `course.yaml` doesn't list, never counts. Give each block its own name: when several blocks have the name in a rule, the course uses the first one on the rule's page. Studio accepts a condition if any of them fits. It refuses a `require` rule with `require-not-completable` when learners can't complete the first one, and gives the lines that have the name. Practice blocks that keep no result are stricter: a rule can't read or require a name that any of them has.
 
 | Action | Form |
 |---|---|
