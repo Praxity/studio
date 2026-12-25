@@ -107,6 +107,7 @@ A course that exported with an earlier version stops now if it has:
 - a glossary term that no lesson defines, or that has two different definitions
 - a rule that requires a block learners can't complete, such as a note
 - a rule or a `visible=` setting that reads a field its block doesn't have, such as `isComplete` instead of `isCompleted`, or any field of a question group. The rule never worked, and it could stop learners from going on
+- a rule with `disableCompletion` that reads a name no published block has, or a question on another page. It could block Next for good. To wait for a question on another page, use a variable; the message explains how
 - a rule that requires a question group placed inside an accordion, tabs, columns or cards
 - a block or text placed inside a block that can't hold it, such as a checklist in a note, or loose text in a checklist. Studio used to leave it out of the course without telling you
 - a GIF that flashes quickly
