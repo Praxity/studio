@@ -14,6 +14,7 @@ export interface PracticeSourceDiagnostic {
 	code:
 		| "practice-no-tracking"
 		| "require-not-completable"
+		| "item-visibility"
 		| "unknown-block-field"
 		| "unknown-logic-name"
 		| "logic-block-other-page"
@@ -65,7 +66,7 @@ export function practiceAdmissionDiagnostics(
 	lessons: readonly PracticeAdmissionLesson[],
 	locale = "en",
 	format: "runtime" | "native-pdf" = "runtime",
-	publishedCourse: readonly string[] = [],
+	publishedCourse?: readonly string[],
 ): PracticeSourceDiagnostic[] {
 	const check = (checked: readonly PracticeAdmissionLesson[]) =>
 		validateCourse(
@@ -74,11 +75,14 @@ export function practiceAdmissionDiagnostics(
 				tree: "read" in lesson ? lesson.read.tree : lesson.tree,
 			})),
 		).diagnostics;
-	const published = publishedCourse.flatMap(
+	const published = (publishedCourse ?? []).flatMap(
 		(path) => lessons.find((lesson) => lesson.path === path) ?? [],
 	);
+	const refusesItems = publishedCourse !== undefined && format === "runtime";
 	const diagnostics: PracticeSourceDiagnostic[] = [
-		...check(lessons).filter(({ code }) => !gateCodes.includes(code)),
+		...check(lessons).filter(
+			({ code }) => !gateCodes.includes(code) && (code !== "item-visibility" || refusesItems),
+		),
 		...check(published).filter(
 			({ code, message }) => gateCodes.includes(code) && message.args.holdsNext,
 		),
@@ -86,6 +90,7 @@ export function practiceAdmissionDiagnostics(
 		if (
 			diagnostic.code !== "practice-no-tracking" &&
 			diagnostic.code !== "require-not-completable" &&
+			diagnostic.code !== "item-visibility" &&
 			diagnostic.code !== "unknown-block-field" &&
 			diagnostic.code !== "unknown-logic-name" &&
 			diagnostic.code !== "logic-block-other-page" &&

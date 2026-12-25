@@ -47,7 +47,7 @@ line would not be published. Elsewhere it's a warning and the line stays text.
 
 ## Shared block settings
 
-These settings apply to blocks, images, headings, dividers, items and back faces when their reference section links here. Page and rule settings are listed separately. Keys are case-sensitive. Boolean keys can stand alone for true.
+These settings apply to blocks, images, headings, dividers, items and back faces when their reference section links here. Page and rule settings are listed separately. Keys are case-sensitive. Boolean keys can stand alone for true. Items and back faces don't take `hide` or `visible`; see [Hide part of a block](#hide-part-of-a-block).
 
 | Setting | Values | Default | Purpose |
 |---|---|---|---|
@@ -57,6 +57,14 @@ These settings apply to blocks, images, headings, dividers, items and back faces
 | `visible` | string | Omitted | Visibility condition. Quote expressions containing spaces. |
 | `entrance` | `none`, `fade`, `slide`, `scale` | `none` | Entrance animation. |
 | `level` | integer, at least 1, at most 6 | Omitted | Heading level override. |
+
+In HTML and SCORM courses, hiding a heading hides its section: everything up to the next heading of the same or a higher level. Hiding an accordion, tabs, sequence, cards, comparison or columns block hides it with its title, and nothing else. This is true for `hide`, `visible` and rules.
+
+### Hide part of a block
+
+`hide`, `visible` and rules that show or hide a name work on whole blocks, not on one item of an accordion, tabs, sequence, cards, comparison, columns or categorize block, or on a card's back face. Learners would see the item, so an HTML or SCORM export refuses all three with `item-visibility`. The error gives the line. Put the setting on a block inside the item, or on the whole block. For a rule, name one of those instead.
+
+A PDF export leaves out an item that has `hide`, except in categorize, and prints a back face that has it. It doesn't support `visible` or rules. `praxity inspect` checks a course as a web course, so it refuses `hide` on an item even if you only export a PDF.
 
 ## Safe links and media URLs
 

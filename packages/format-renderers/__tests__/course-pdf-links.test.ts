@@ -200,3 +200,15 @@ it.skipIf(!process.env.PRAXITY_TEST_TYPST)(
 		expect(pdf.toString("latin1")).toContain("(tel:+18005550100)");
 	},
 );
+
+it("prints a block with a title and a name, and leaves out a hidden one with its title", () => {
+	const accordion = (settings: string) =>
+		page(`::: accordion Gloves ${settings}\n:: First\nInside.\n:::\n\nAfter.`);
+	const named = JSON.stringify(buildCoursePdfSource(course([accordion("{name=tips}")])));
+	expect(named).toContain("Gloves");
+	expect(named).toContain("Inside");
+	const hidden = JSON.stringify(buildCoursePdfSource(course([accordion("{hide name=tips}")])));
+	expect(hidden).not.toContain("Gloves");
+	expect(hidden).not.toContain("Inside");
+	expect(hidden).toContain("After");
+});

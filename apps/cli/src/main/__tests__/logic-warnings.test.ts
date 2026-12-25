@@ -24,10 +24,10 @@ const rule = (condition: string, action: string) => [
 	":::",
 ];
 
-async function course(locale: string, lessons: Record<string, string>) {
+async function course(locale: string, lessons: Record<string, string>, settings = "") {
 	await writeFile(
 		path.join(projectDir, "course.yaml"),
-		`title: Course\nlocale: ${locale}\nlessons: [${Object.keys(lessons).join(", ")}]\n`,
+		`title: Course\nlocale: ${locale}\nlessons: [${Object.keys(lessons).join(", ")}]\n${settings}`,
 	);
 	for (const [file, source] of Object.entries(lessons))
 		await writeFile(path.join(projectDir, file), source);
@@ -264,3 +264,59 @@ it("gives a French Canadian course its warnings in French", async () => {
 	await course("fr-ca", jumps);
 	expect((await inspected("1"))[0].message).toMatch(/^Ligne \d+ : jump @/u);
 });
+
+it.each([
+	[
+		"en",
+		`Line 5: no published lesson declares the variable "score", so the course doesn't keep its value when the learner leaves the page`,
+		'Check the spelling and capital letters. If the name is right, add it with a starting value under "variables:" at the top of the lesson, for example "attempts: 0" or "ready: false".',
+	],
+	[
+		"fr",
+		"Ligne 5 : aucune leçon publiée ne déclare la variable « score ». Le cours ne garde donc pas sa valeur quand l'apprenant quitte la page",
+		"Vérifiez l'orthographe et les majuscules. Si le nom est exact, ajoutez-le avec une valeur de départ sous « variables: », en haut de la leçon, par exemple « attempts: 0 » ou « ready: false ».",
+	],
+] as const)(
+	"warns once in %s when no published lesson declares a variable",
+	async (locale, message, hint) => {
+		const user = lesson(
+			"Start",
+			"# Start",
+			"Score: {{score}}",
+			...rule("score > 2", "set score = 0"),
+		);
+		await course(locale, { "start.prax": user, "end.prax": lesson("End", "# End", "Text.") });
+		const expected = [warning("unknown-logic-name", "start.prax", message, hint)];
+		expect(await inspected("0")).toEqual(expected);
+		expect(await inspected("1")).toEqual(expected);
+		expect(await exported("course")).toEqual(expected);
+		const declared = lesson("End", "# End", "Text.").replace(
+			"\n---\n",
+			"\nvariables:\n  score: 0\n---\n",
+		);
+		await course(locale, { "start.prax": user, "end.prax": declared });
+		expect(await inspected("0")).toEqual([]);
+	},
+);
+
+it.each([
+	[
+		"en",
+		"Guided slides can't use variables. Remove {{score}} from the text, or remove moduleDeck from course.yaml to publish the course as pages, then declare the variable at the top of the lesson.",
+	],
+	[
+		"fr",
+		"Les diapositives guidées n'acceptent pas les variables. Retirez {{score}} du texte, ou retirez moduleDeck de course.yaml pour publier le cours en pages, puis déclarez la variable en haut de la leçon.",
+	],
+] as const)(
+	"tells the author of guided slides in %s to remove a variable from the text",
+	async (locale, hint) => {
+		const text = lesson("Start", "# Start", "Score: {{score}}");
+		await course(locale, { "start.prax": text }, "moduleDeck: true\n");
+		const expected = [expect.objectContaining({ code: "unknown-logic-name", hint })];
+		expect(await inspected("0")).toEqual(expected);
+		expect(await inspected("1")).toEqual(expected);
+		expect(await exported("course")).toEqual(expected);
+		expect(await exported("lesson")).toEqual(expected);
+	},
+);

@@ -409,14 +409,32 @@ const messages = {
 		fr: "Les activités de pratique ne gardent aucun résultat que le cours peut utiliser. Retirez la règle, la condition, « required » ou « deckGate » qui dépend de cette activité ou d’un bloc qui la contient.",
 	},
 	"require-not-completable": {
-		en: ({ groupInsideBlock, line, name, type, targetPath, targetLine }) =>
+		en: ({ groupInsideBlock, downloadOnly, line, name, type, targetPath, targetLine }) =>
 			groupInsideBlock
 				? `The rule on line ${line} requires @${name}, a question group inside another block, so learners can’t go on. Require each question in the group instead, or move the group out of the block.`
-				: `Learners can’t complete @${name} (${type}, ${targetPath}:${targetLine}), so a rule can’t require it. Require a question, a group of questions, a self-check, a checklist, a signature or cards with a back, or a block that contains one of these.`,
-		fr: ({ groupInsideBlock, line, name, type, targetPath, targetLine }) =>
+				: downloadOnly
+					? `Learners can’t complete @${name} (${type}, ${targetPath}:${targetLine}), because a free-response with "download" has no Submit button. Remove "download", or don’t require this block.`
+					: `Learners can’t complete @${name} (${type}, ${targetPath}:${targetLine}), so a rule can’t require it. Require a question, a group of questions, a self-check, a checklist, a signature or cards with a back, or a block that contains one of these.`,
+		fr: ({ groupInsideBlock, downloadOnly, line, name, type, targetPath, targetLine }) =>
 			groupInsideBlock
 				? `La règle de la ligne ${line} rend obligatoire @${name}, un groupe de questions placé dans un autre bloc : les apprenants ne pourraient pas continuer. Rendez plutôt obligatoire chaque question du groupe, ou sortez le groupe de ce bloc.`
-				: `Les apprenants ne peuvent pas terminer @${name} (${type}, ${targetPath}:${targetLine}). Une règle ne peut donc pas l’exiger. Exigez une question, un groupe de questions, une autoévaluation, une liste de vérification, une signature ou des cartes avec un verso, ou un bloc qui contient l’un de ces éléments.`,
+				: downloadOnly
+					? `Les apprenants ne peuvent pas terminer @${name} (${type}, ${targetPath}:${targetLine}), car une question free-response avec « download » n’a pas de bouton Soumettre. Retirez « download », ou n’exigez pas ce bloc.`
+					: `Les apprenants ne peuvent pas terminer @${name} (${type}, ${targetPath}:${targetLine}). Une règle ne peut donc pas l’exiger. Exigez une question, un groupe de questions, une autoévaluation, une liste de vérification, une signature ou des cartes avec un verso, ou un bloc qui contient l’un de ces éléments.`,
+	},
+	"item-visibility": {
+		en: ({ setting, name, line, type }) => {
+			const inside = type !== "categorize";
+			return setting
+				? `Studio can’t show or hide one part of a block, so learners would see what "${setting}" on line ${line} is meant to hide. Put the setting ${inside ? "on a block inside that part, or " : ""}on the whole "${type}" block.`
+				: `The rule on line ${line} can’t show or hide @${name}, because it is one part of a block. Name ${inside ? "a block inside that part, or " : ""}the whole "${type}" block, and use that name.`;
+		},
+		fr: ({ setting, name, line, type }) => {
+			const inside = type !== "categorize";
+			return setting
+				? `Studio ne peut pas afficher ou masquer une seule partie d’un bloc. Les apprenants verraient donc ce que « ${setting} », à la ligne ${line}, doit masquer. Mettez ce réglage ${inside ? "sur un bloc placé dans cette partie, ou " : ""}sur le bloc « ${type} » entier.`
+				: `La règle de la ligne ${line} ne peut pas afficher ou masquer @${name}, car c’est une seule partie d’un bloc. Donnez un nom ${inside ? "à un bloc placé dans cette partie, ou " : ""}au bloc « ${type} » entier, et utilisez ce nom.`;
+		},
 	},
 	"unsupported-runtime": {
 		en: "A private choice needs explicit single-answer selection and device-only storage.",
@@ -427,6 +445,8 @@ const messages = {
 			const start = `The condition on line ${line} reads "${field}" from @${name}, but`;
 			if (type === "group")
 				return `${start} a question group has no fields that a condition can read. Use the questions in the group instead, for example "@name.isCompleted is true".`;
+			if (type === "free-response" && !list(fields))
+				return `${start} a free-response with "download" has no Submit button, so a condition can’t read it. Remove "download", or read another question.`;
 			return list(fields)
 				? `${start} ${owner.en(type)} has no field with that name. Use one of these: ${list(fields)}.`
 				: `${start} ${owner.en(type)} has no fields that a condition can read. Use a question or another activity instead.`;
@@ -435,6 +455,8 @@ const messages = {
 			const start = `La condition de la ligne ${line} lit « ${field} » dans @${name}, mais`;
 			if (type === "group")
 				return `${start} un groupe de questions n’a aucun champ qu’une condition peut lire. Utilisez plutôt les questions du groupe, par exemple « @nom.isCompleted is true ».`;
+			if (type === "free-response" && !list(fields))
+				return `${start} une question free-response avec « download » n’a pas de bouton Soumettre. Une condition ne peut donc pas la lire. Retirez « download », ou lisez une autre question.`;
 			return list(fields)
 				? `${start} ${owner.fr(type)} n’a pas de champ de ce nom. Utilisez l’un de ceux-ci : ${list(fields)}.`
 				: `${start} ${owner.fr(type)} n’a aucun champ qu’une condition peut lire. Utilisez plutôt une question ou une autre activité.`;
@@ -538,14 +560,18 @@ const messages = {
 		fr: "L’intervenant n’appartient pas à la distribution du cours.",
 	},
 	"unknown-logic-name": {
-		en: ({ line, name, holdsNext }) =>
-			holdsNext
-				? `The condition on line ${line} reads @${name}, but no published block has that name, so this rule could block Next for good. Check the spelling and capital letters, or add the name to the block.`
-				: "The logic target is unknown.",
-		fr: ({ line, name, holdsNext }) =>
-			holdsNext
-				? `La condition de la ligne ${line} lit @${name}, mais aucun bloc publié ne porte ce nom. Cette règle pourrait donc bloquer Suivant pour de bon. Vérifiez l’orthographe et les majuscules, ou ajoutez ce nom au bloc.`
-				: "La cible de la règle est inconnue.",
+		en: ({ line, name, kind, holdsNext }) => {
+			if (!holdsNext) return "The logic target is unknown.";
+			return kind === "variable"
+				? `The condition on line ${line} reads the variable "${name}", but no published lesson declares it and no rule on this page sets it, so Next stays blocked for good. Check the spelling and capital letters. If the name is right, add it with a starting value under "variables:" at the top of the lesson, for example "attempts: 0" or "ready: false", and add a rule that sets it.`
+				: `The condition on line ${line} reads @${name}, but no published block has that name, so this rule could block Next for good. Check the spelling and capital letters, or add the name to the block.`;
+		},
+		fr: ({ line, name, kind, holdsNext }) => {
+			if (!holdsNext) return "La cible de la règle est inconnue.";
+			return kind === "variable"
+				? `La condition de la ligne ${line} lit la variable « ${name} », mais aucune leçon publiée ne la déclare et aucune règle de cette page ne la définit. Suivant reste donc bloqué pour de bon. Vérifiez l’orthographe et les majuscules. Si le nom est exact, ajoutez-le avec une valeur de départ sous « variables: », en haut de la leçon, par exemple « attempts: 0 » ou « ready: false », et ajoutez une règle qui définit la variable.`
+				: `La condition de la ligne ${line} lit @${name}, mais aucun bloc publié ne porte ce nom. Cette règle pourrait donc bloquer Suivant pour de bon. Vérifiez l’orthographe et les majuscules, ou ajoutez ce nom au bloc.`;
+		},
 	},
 	"duplicate-logic-name": {
 		en: "The logic name is repeated.",

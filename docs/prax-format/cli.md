@@ -1382,10 +1382,11 @@ Dialogue blocks have `type: "dialogue"` and resolved turns in `data.turns`, incl
 missing lessons as `{ "code": "lesson-missing", "severity", "file", "message", "hint" }`.
 Lesson titles, block settings and rules that need attention have `code`, `severity`, `file`,
 `message` and `hint`. For rules, `unknown-logic-name`
-means a rule names a block that isn't published or a jump finds no other page to open.
+means a rule names a block that isn't published, a jump finds no other page to open, or a rule or
+text uses a variable that no published lesson declares. Each variable gets one warning.
 `logic-block-other-page` means a condition reads a block on another page.
 In a rule with `disableCompletion` and no `and:`, both stop `inspect` and a
-whole-course export, because Next could stay blocked for good.
+whole-course export when Next could stay blocked for good.
 
 Schema `praxity-inspect/0` is experimental. Block `data` mirrors the parsed grammar
 ([block reference](reference/blocks.json)) and may change between Studio versions.
@@ -1428,7 +1429,8 @@ names that no block has, or that belong to another page, only once the lesson is
 both. `line` and `column` start at 1. `block` is the closest block that Studio could read
 around that line, or `null` when there is none. `error.code` is `project_invalid`, or a more
 specific code when a question or activity can't be published as written, such as
-`require-not-completable` for a rule that requires a block learners can't complete. A glossary
+`require-not-completable` for a rule that requires a block learners can't complete, or
+`item-visibility` for `hide`, `visible` or a rule on [one item of a block](reference/blocks.md#hide-part-of-a-block). A glossary
 mention without a definition is `undefined-glossary-term`, and a term with two different
 definitions is `conflicting-glossary-definitions`. Studio checks these two only in lessons that
 `course.yaml` lists. It reports a missing definition only when none of those lessons is

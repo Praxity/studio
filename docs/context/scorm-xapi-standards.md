@@ -310,7 +310,7 @@ that answers aren't being recorded. Save confirmations, storage notices and trun
 notices don't appear. The end page says "End of course", because completion reads as
 `unknown`, and a Guided lesson ends with "End of" and its title instead of "You've finished".
 
-Four limits are accepted:
+Five limits are accepted:
 
 - Without required knowledge checks, opening the last page completes the course. A learner
   who leaves before answering there gets a view-only course next time, so that answer isn't
@@ -322,6 +322,10 @@ Four limits are accepted:
   can't tell it from a passed attempt. The launch after that records scored answers.
 - With legacy `completionMethod: "quiz"` and no scored question IDs, one right answer completes
   and passes the course, so the next launch is view-only.
+- Moodle's `scorm_13.js` sends only values that differ from those at launch. When an attempt
+  opens as `passed` without its answers and the learner earns the pass again in one launch,
+  Moodle stores the `unknown` in between but not the final `passed`. Score and completion are
+  right, and the next launch stores the pass.
 
 SCORM 1.2, xAPI, HTML exports and local preview are unchanged.
 

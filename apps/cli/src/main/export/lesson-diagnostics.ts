@@ -4,6 +4,7 @@ import {
 	MissingAssetError,
 	PassMarkQuestionError,
 	PracticeAdmissionError,
+	UnsupportedOnSlidesError,
 } from "@praxity/export-pipeline";
 import {
 	CoursePracticeAdmissionError,
@@ -166,6 +167,14 @@ function assertPublishableLessons(
 		);
 }
 
+export function gateCheckedLessons({
+	manifest,
+	orderedLessons,
+	missingLessons,
+}: ListedLessons & { manifest: { moduleDeck?: boolean } }): readonly string[] {
+	return manifest.moduleDeck || missingLessons.length ? [] : orderedLessons;
+}
+
 export async function resolvePublishableLessons(
 	projectDir: string,
 	listedLessons: readonly string[],
@@ -189,14 +198,16 @@ export function unlistedLessonWarnings(
 		namespace: "unlistedLesson",
 	});
 	return readLessonsAt(unlistedLessons, identity.lessons).flatMap((lesson) =>
-		practiceAdmissionDiagnostics([lesson], locale).map(({ code, file, line, message }) => ({
-			code,
-			severity: "warning" as const,
-			file,
-			line,
-			message,
-			hint: t("hint", { file }),
-		})),
+		practiceAdmissionDiagnostics([lesson], locale, "runtime", []).map(
+			({ code, file, line, message }) => ({
+				code,
+				severity: "warning" as const,
+				file,
+				line,
+				message,
+				hint: t("hint", { file }),
+			}),
+		),
 	);
 }
 
@@ -275,15 +286,21 @@ export async function preparationWarnings(
 	} catch (error) {
 		if (!(error instanceof Error)) throw error;
 		const { code, message } = publicationRefusal(error, adviceLocale);
+		const refusals =
+			error instanceof UnsupportedOnSlidesError
+				? error.refusals
+				: [{ blockId: "blockId" in error ? String(error.blockId) : error.message, message }];
 		const diagnostics = [...identity.lessons].flatMap(([file, read]) =>
-			refusedLines(read, error).map((line) => ({
-				code,
-				message,
-				file,
-				line,
-				column: 1,
-				block: lessonBlockAtLine(read, line),
-			})),
+			refusals.flatMap((refusal) =>
+				refusedLines(read, refusal.blockId).map((line) => ({
+					code,
+					message: refusal.message,
+					file,
+					line,
+					column: 1,
+					block: lessonBlockAtLine(read, line),
+				})),
+			),
 		);
 		if (diagnostics.length) throw new LessonDiagnosticsError(code, diagnostics, error);
 		throw new Error(message, { cause: error });
@@ -302,7 +319,6 @@ function publicationRefusal(error: Error, adviceLocale?: "en" | "fr") {
 	};
 }
 
-function refusedLines(read: ReadLessonResult, error: Error): number[] {
-	const named = "blockId" in error ? String(error.blockId) : error.message;
+function refusedLines(read: ReadLessonResult, named: string): number[] {
 	return [...read.spans].flatMap(([id, span]) => (named.includes(id) ? [span.startLine + 1] : []));
 }
