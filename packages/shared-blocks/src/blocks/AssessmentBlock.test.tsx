@@ -806,7 +806,9 @@ describe("assessment review states", () => {
 		expect(wrong).toHaveTextContent("Incorrect");
 		fireEvent.click(getRadio("Wrong answer"));
 		fireEvent.click(screen.getByRole("button", { name: "Check" }));
-		expect(container.querySelector('[data-node-id="b"]')).toHaveTextContent("Correct answer");
+		const missed = container.querySelector('[data-node-id="b"]');
+		expect(missed).toHaveTextContent("Correct answer");
+		expect(missed).toHaveAttribute("data-choice-result", "missed");
 		expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 	});
 	it("marks a correct chosen option with its word and icon", () => {

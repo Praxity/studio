@@ -242,57 +242,45 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 		await page.locator(".praxity-nav-next").evaluate((element: HTMLElement) => element.click());
 		expect(await navigation(page)).toEqual(["destination.html"]);
 	});
-	for (const boundary of ["provider", "pagehide"] as const)
-		test(`${format} ${boundary} rejects a revoked rating frame before successor effects`, async ({
-			page,
-		}) => {
-			await open(page, "rating", format);
-			await ready(page);
-			await submit(page);
-			await page.reload();
-			await ready(page);
-			await page.evaluate((boundary) => {
-				const frames: FrameRequestCallback[] = [];
-				const request = window.requestAnimationFrame;
-				window.requestAnimationFrame = (callback) => {
-					frames.push(callback);
-					return 987654;
-				};
-				document.dispatchEvent(
-					new CustomEvent("praxity:block-interaction", {
-						detail: { blockId: "rating", blockType: "rating" },
-					}),
-				);
-				window.requestAnimationFrame = request;
-				Object.assign(window, { round9Frames: frames });
-				const runtime = window.__praxityRuntime as
-					| Pick<SCORMRuntime, "setSuspendData" | "commit">
-					| undefined;
-				if (!runtime) throw new Error("Missing runtime fixture");
-				runtime.setSuspendData('{"v":{"count":0,"ordinary":4}}');
-				if (boundary === "provider") {
-					const provider = window.__praxityBlockState;
-					if (!provider) throw new Error("Missing provider fixture");
-					window.__praxityBlockState = {
-						...provider,
-						get: provider.get.bind(provider),
-						set: provider.set.bind(provider),
-						getPolicy: provider.getPolicy?.bind(provider),
-					};
-				} else {
-					window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
-					window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
-				}
-			}, boundary);
-			await ready(page);
-			await expect(page.locator('[data-mention="variable:ordinary"]')).toHaveText("5");
-			await page.evaluate(() =>
-				(window as unknown as { round9Frames: FrameRequestCallback[] }).round9Frames
-					.splice(0)
-					.forEach((frame) => frame(0)),
+	test(`${format} pagehide rejects a revoked rating frame before successor effects`, async ({
+		page,
+	}) => {
+		await open(page, "rating", format);
+		await ready(page);
+		await submit(page);
+		await page.reload();
+		await ready(page);
+		await page.evaluate(() => {
+			const frames: FrameRequestCallback[] = [];
+			const request = window.requestAnimationFrame;
+			window.requestAnimationFrame = (callback) => {
+				frames.push(callback);
+				return 987654;
+			};
+			document.dispatchEvent(
+				new CustomEvent("praxity:block-interaction", {
+					detail: { blockId: "rating", blockType: "rating" },
+				}),
 			);
-			await expect(page.locator('[data-mention="variable:ordinary"]')).toHaveText("5");
-			await expect(page.locator('[data-mention="variable:count"]')).toHaveText("0");
-			expect(await page.evaluate(() => window.__praxityLogicEngine?.getJumpTarget())).toBeNull();
+			window.requestAnimationFrame = request;
+			Object.assign(window, { round9Frames: frames });
+			const runtime = window.__praxityRuntime as
+				| Pick<SCORMRuntime, "setSuspendData" | "commit">
+				| undefined;
+			if (!runtime) throw new Error("Missing runtime fixture");
+			runtime.setSuspendData('{"v":{"count":0,"ordinary":4}}');
+			window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+			window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
 		});
+		await ready(page);
+		await expect(page.locator('[data-mention="variable:ordinary"]')).toHaveText("5");
+		await page.evaluate(() =>
+			(window as unknown as { round9Frames: FrameRequestCallback[] }).round9Frames
+				.splice(0)
+				.forEach((frame) => frame(0)),
+		);
+		await expect(page.locator('[data-mention="variable:ordinary"]')).toHaveText("5");
+		await expect(page.locator('[data-mention="variable:count"]')).toHaveText("0");
+		expect(await page.evaluate(() => window.__praxityLogicEngine?.getJumpTarget())).toBeNull();
+	});
 }

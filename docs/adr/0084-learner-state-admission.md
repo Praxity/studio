@@ -222,6 +222,9 @@ An observation, a proposed write and a confirmed write carry different authority
 - `shownCompleted` in `assessment-group-runtime.ts`: A hidden question that the learner already
   answered still counts in the group's result. The learner can't try it again, so the slide opens
   once the questions that show are finished, and the result stays as it is.
+- `data-unfinished` in `assessment-group-runtime.ts`: On a page, a rule can hide a submitted question
+  that is wrong and has tries left. The group lists such questions apart from `data-completed`, so
+  Next can pass over the hidden ones while the group's result and its event stay as they were.
 
 ## Sources
 
