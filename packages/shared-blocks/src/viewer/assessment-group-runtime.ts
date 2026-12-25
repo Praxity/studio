@@ -480,11 +480,12 @@ function showResults(
 	}
 	const needed = members.filter((member) => requiredIds.has(member.id));
 	const submitted = needed.every(isSubmitted);
-	const completed =
-		submitted &&
-		needed.every(
-			(member) => getCommittedResult(member.el).getAttribute("data-completed") === "true",
-		);
+	const isCompleted = (member: GroupMember) =>
+		getCommittedResult(member.el).getAttribute("data-completed") === "true";
+	const completed = submitted && needed.every(isCompleted);
+	const shownCompleted = needed
+		.filter((member) => !member.el.closest("[hidden]"))
+		.every(isCompleted);
 	root
 		.querySelector(`[data-block-id="${CSS.escape(group.id)}"]`)
 		?.setAttribute("data-completed", String(completed));
@@ -561,6 +562,7 @@ function showResults(
 						passed,
 						correct: hasCheckedMembers ? passed : undefined,
 						completed,
+						shownCompleted,
 						...(submission
 							? {
 									contentSignature: submission.contentSignature,

@@ -1312,6 +1312,54 @@ it("lets a learner held by a hidden question go on from their saved progress", (
 		expect(JSON.parse(written)).toEqual(saved);
 });
 
+it("keeps the way open when a question is hidden and shown again", () => {
+	const { runtime } = setup(false);
+	let saved = JSON.stringify({ deck: { released: ["check"] } });
+	runtime.getSuspendData.mockImplementation(() => saved);
+	runtime.setSuspendData.mockImplementation((next: string) => {
+		saved = next;
+	});
+	const script = document.getElementById("praxity-config");
+	assert(script);
+	const shown = script.textContent;
+	const config = JSON.parse(shown ?? "{}");
+	config.deckPages[0].gates[0].hidden = true;
+	config.deckPages[1].gates = [{ id: "later", rule: "attempt" }];
+	script.textContent = JSON.stringify(config);
+	cleanup = initDeck();
+	document.getElementById("deck-next")?.click();
+	document.dispatchEvent(
+		new CustomEvent("praxity:assessment-response", {
+			detail: { blockId: "later", submitted: true, correct: false },
+		}),
+	);
+	expect(JSON.parse(saved).deck.released).toEqual(["check", "later"]);
+	cleanup?.();
+	script.textContent = shown;
+	history.replaceState(null, "", "/");
+	cleanup = initDeck();
+	document.getElementById("deck-next")?.click();
+	expect(location.hash).toBe("#slide-2");
+});
+
+it.each([
+	[true, "#slide-2"],
+	[false, "#slide-1"],
+])(
+	"opens a group's slide once every question that shows is finished: %s",
+	(shownCompleted, hash) => {
+		setup(false);
+		cleanup = initDeck();
+		document.dispatchEvent(
+			new CustomEvent("praxity:assessment-group-complete", {
+				detail: { groupId: "check", passed: false, completed: false, shownCompleted },
+			}),
+		);
+		document.getElementById("deck-next")?.click();
+		expect(location.hash).toBe(hash);
+	},
+);
+
 it.each([80, null])("deck completion displays the recorded runtime score %s", (raw) => {
 	const { runtime } = setup(false, 2);
 	const script = document.getElementById("praxity-config") as HTMLScriptElement;

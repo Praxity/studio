@@ -191,15 +191,22 @@ export function validateModuleDeck(
 		throw new Error("Invalid module deck stops");
 }
 
-function shownPageGates(page: PraxityPage, options: ModuleDeckOptions) {
+function pageGates(
+	page: PraxityPage,
+	options: ModuleDeckOptions,
+): Array<ReturnType<typeof deckPageGates>[number] & { hidden?: true }> {
+	const blocks = flattenLogicBlocks(page.blocks);
 	const unseen = unseenBlockIds(page.blocks);
-	const shown = flattenLogicBlocks(page.blocks).flatMap((block): PraxityBlock[] => {
+	const shown = blocks.flatMap((block): PraxityBlock[] => {
 		if (block.type !== "assessmentGroup") return unseen.has(block.id) ? [] : [block];
 		const members = Array.isArray(block.data.memberBlockIds) ? block.data.memberBlockIds : [];
 		const memberBlockIds = members.filter((id) => !unseen.has(String(id)));
 		return memberBlockIds.length ? [{ ...block, data: { ...block.data, memberBlockIds } }] : [];
 	});
-	return deckPageGates(shown, options);
+	const shownGates = new Map(deckPageGates(shown, options).map((gate) => [gate.id, gate]));
+	return deckPageGates(blocks, options).map(
+		(gate) => shownGates.get(gate.id) ?? { ...gate, hidden: true },
+	);
 }
 
 export function deckPageData(
@@ -210,7 +217,7 @@ export function deckPageData(
 	locale: string,
 	sequentialLessons = false,
 ) {
-	const gates = shownPageGates(page, options);
+	const gates = pageGates(page, options);
 	const blocks = new Map(flattenLogicBlocks(page.blocks).map((block) => [block.id, block]));
 	const segments = (
 		Array.isArray(page.data?._narrationSegments)

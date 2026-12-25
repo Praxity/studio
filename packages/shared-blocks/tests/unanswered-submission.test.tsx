@@ -821,6 +821,34 @@ describe("a group with a question that a rule can hide", () => {
 		expect(results()).toHaveTextContent("1 of 2 correct · Score: 50%");
 	});
 
+	it("reports the questions that show as finished when a hidden one was answered wrong", async () => {
+		const { reported } = open(
+			"mode=all",
+			choice("First", "name=first required dontKnow=false"),
+			choice("Second", 'required dontKnow=false visible="block:first.isCorrect is false"'),
+		);
+		fireEvent.click(radio("First right"));
+		fireEvent.click(radio("Second wrong"));
+		await submitGroup("Check all");
+		expect(results()).toHaveTextContent("1 of 2 correct · Not passed");
+		expect(reported).toEqual([
+			expect.objectContaining({ passed: false, completed: false, shownCompleted: true }),
+		]);
+	});
+
+	it("reports a wrong answer that shows and has tries left as unfinished", async () => {
+		const { reported } = open(
+			"mode=all",
+			choice("First", "required dontKnow=false"),
+			choice("Second", `required dontKnow=false ${never}`),
+		);
+		fireEvent.click(radio("First wrong"));
+		await submitGroup("Check all");
+		expect(reported).toEqual([
+			expect.objectContaining({ passed: false, completed: false, shownCompleted: false }),
+		]);
+	});
+
 	it("leaves out the hidden question when the learner presses twice", async () => {
 		open(
 			"mode=all",
