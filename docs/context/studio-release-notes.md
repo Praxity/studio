@@ -222,21 +222,13 @@ The public `cli-release.yml` workflow supports only Studio SHAs from after the
 `apps/cli/package.json`. A pre-rename SHA uses the unsupported old layout and
 fails during archive building, before publication.
 
-A private `CLI candidate` builds only a full SHA on Studio main or the head of a
-branch in this repository. Admission refuses pull-request and fork refs, which
-GitHub also serves through this repository.
-Formal and private candidate builds run in private CI on a macOS runner
-under a non-admin account.
 To produce a public Rubato pack, dispatch its `main` revision with `ref` set to a
 full Studio SHA and `pack_version` set to a new stable version. The SHA must be
 an ancestor of Studio main, and its newest `CI` run must be a successful full
 main run with a successful `merge-gate`. Run `CI` on main first when necessary.
-Admission runs for every candidate, on the same Ubicloud runner class as PR CI.
-A private candidate then keeps its build/publish path.
 Before a public run, the owner must confirm Studio's Actions billing permits
 GitHub-hosted Linux and macOS jobs. With hosted billing blocked, native smokes
-and the public publisher cannot start. Fund those runners before dispatching;
-private candidates need no new hosted runner.
+and the public publisher cannot start. Fund those runners before dispatching.
 
 Leave `publish_pack` false for a dry run. The workflow builds and tests both Mac
 archives through the existing candidate script, creates the private candidate,
@@ -249,9 +241,8 @@ Rubato's `macos-install` job on GitHub-hosted `macos-15` must pass a native arm6
 install of the exact pack to publish, matched by SHA-256, before that refusal
 can be removed. Its current workflow installs the committed `pack.json` and
 cannot accept Studio's unpublished pack. Studio's archive smokes do not prove
-that pack install. Dry runs and private candidates still work; no PR runs the
-self-hosted Mac jobs. The owner's immutable-release, token and Windows ADL
-steps above remain required before the first formal release.
+that pack install. Dry runs still work. The owner's immutable-release, token and
+Windows ADL steps above remain required before the first formal release.
 
 Before the first real run, merge the Rubato publisher and provide
 `RUBATO_RELEASE_TOKEN`, scoped to Rubato with Contents write and Administration
@@ -284,42 +275,8 @@ release or tag, and never replaces its assets. A failed upload leaves an inactiv
 use a new version for a later attempt. Complete the Windows checks below for the
 same candidate revision before choosing public publication.
 
-Every push to main starts internal CLI build-ahead for that exact main SHA.
-Internal admission accepts successful full main CI or the merged PR's candidate CI.
-For a squash merge M of candidate head H, admission requires equal Git trees and
-M's first parent as H's ancestor and exact tested main base. Candidate CI records
-the fetched main SHA in a successful `Candidate base <SHA>` step, visible through
-the run's jobs API. The commit's merged PR association supplies H; PR and job
-lists are paginated. Missing associations or recorded-base evidence refuse.
-Older revisions can use a successful full `CI` dispatch on main. GitHub's REST run
-response does not expose dispatch inputs, so candidate identity uses the exact
-`CI candidate <H>` title and H's run metadata.
-The newest CI run for H must succeed with a successful `merge-gate`; a later
-failure blocks admission. Formal dry runs keep the full main-CI requirement.
-The installer uses the same internal-admission adapter, searches main's first 100
-first-parent revisions newest first, and reuses successful or running main-push
-internal candidates. It still requires a private draft prerelease for installation.
-The hourly `CLI candidate freshness` check on Ubicloud measures the oldest
-uncovered main push or merge using GitHub's server timestamps. After two hours,
-it fails with main's SHA unless that update or a newer main update has a successful
-or in-progress build-ahead. New merges do not reset the deadline. Queued runs do
-not count. Two hours cover capacity wait, build and setup; committer dates do not
-supply freshness evidence.
-
-Green-main build-ahead, requested internal installs, formal dry runs and
-private candidates use separate private CI concurrency groups. GitHub keeps one pending run per
-group and replaces it when another arrives, even with `cancel-in-progress: false`.
-Build-ahead must have its own group so it cannot cancel a pending internal install.
-The single runner serializes Mac jobs. See GitHub's
-[concurrency rules](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency).
-Builds wait up to 30 minutes for capacity. The 120-minute job budget covers that
-wait, the existing 75-minute build step and 15 minutes for setup and cleanup.
-CLI proof runs at 12:00 UTC, after the 07:00 macOS nightly's combined 270-minute
-job budget. Internal candidates' x64 archive
-receives native smoke; arm64 is build and packaging only until the owner's
-version/doctor installation gate. Build job outputs capture each archive name
-and SHA-256 before handoff. The private
-publisher checks handoff bytes against those outputs and returns its draft's
+Build job outputs capture each archive name and SHA-256 before handoff. The
+private publisher checks handoff bytes against those outputs and returns its draft's
 release ID. Both native smokes and the public publisher download assets by that
 ID and compare bytes to the build outputs. Downloaded checksums never supply
 the expected digests.
