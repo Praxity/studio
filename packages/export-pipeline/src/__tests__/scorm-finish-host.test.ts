@@ -542,19 +542,37 @@ describe.each(["scorm12", "scorm2004"] as const)("%s completion on arrival", (fo
 		},
 	);
 
-	it("leaves the save to the next answer when the page opens in a hidden tab", () => {
-		const lms = launch(format, { course: { totalPages: 3 } });
-		lms.leaveWithRoomFor(0, lms.page().dom);
+	it.each([
+		[
+			"the last page of a course with a pass mark",
+			{ passMark: 80, scoredAssessmentIds: ["check"] },
+		],
+		["a page partway through a course without one", { totalPages: 3 }],
+	])("saves once the learner returns to a hidden tab: %s", (_name, course) => {
+		vi.useFakeTimers({ toFake: ["setTimeout"] });
+		const lms = launch(format, { course });
+		const first = lms.page();
+		answer(first.dom, "check");
+		lms.leaveWithRoomFor(0, first.dom);
 		lms.failCommit();
 		const told = vi.fn();
-		const next = lms.page("content", "two", undefined, (win) => {
-			Object.defineProperty(win.document, "visibilityState", { value: "hidden" });
+		let visibility = "hidden";
+		const last = lms.page("content", "two", undefined, (win) => {
+			Object.defineProperty(win.document, "visibilityState", { get: () => visibility });
+			win.setTimeout = setTimeout as unknown as typeof win.setTimeout;
 			win.addEventListener("praxity:scorm-session-ended", told);
 		});
-		expect(told).not.toHaveBeenCalled();
+		visibility = "visible";
+		last.dom.window.document.dispatchEvent(new last.dom.window.Event("visibilitychange"));
 		lms.allowCommit();
-		answer(next.dom, "check");
+		vi.runAllTimers();
+		vi.useRealTimers();
+		expect(told).not.toHaveBeenCalled();
 		expect(lms.saved).toEqual(lms.values);
+		expect(JSON.parse(lms.saved["cmi.suspend_data"]).visitedPages).toEqual(["one", "two"]);
+		expect(lms.saved[statusKey]).toBe(
+			"totalPages" in course ? "incomplete" : format === "scorm12" ? "passed" : "completed",
+		);
 	});
 
 	it.each(["completed", ...(format === "scorm12" ? ["passed"] : [])])(

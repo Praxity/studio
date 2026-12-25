@@ -631,9 +631,10 @@ highest-score policy.
 A Commit refused during `beforeunload` or `pagehide` keeps communication open. Moodle
 sends those saves with `navigator.sendBeacon`, which browsers cap at 64 KiB of unfinished
 requests, so a course with many recorded answers can be refused while the LMS still holds
-the values. From then on, each content page commits on arrival in that launch, unless the
-page is hidden. That includes a completion that a pass-mark course would hold for departure,
-once the course has a passed or failed result.
+the values. From then on, each content page commits on arrival in that launch, or when the
+learner returns to a page that opened hidden. That includes a completion that a pass-mark
+course would hold for departure. A SCORM 2004 course that meets its page rule but has no
+passed or failed result yet sends no commit on arrival.
 
 Any other refused Commit closes Studio communication for that API object's remaining
 lifetime, including navigation through index and glossary opener windows. New

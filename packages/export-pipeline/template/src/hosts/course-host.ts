@@ -205,15 +205,20 @@ export function initializeCourseHost(
 			page.completionMethod !== "quiz" &&
 			runtime?.getCompletion() === "incomplete";
 		tracker?.trackPageVisit(page.pageId, bookmark);
+		if (!runtime) return;
 		try {
-			const completed = runtime?.getCompletion() === "completed";
+			const completed = runtime.getCompletion() === "completed";
+			const completesNow = canComplete && completed;
 			const awaitsResult =
 				completed && page.passMark !== undefined && runtime.getSuccess?.() === "unknown";
-			const savesOnArrival =
-				runtime?.refusedSaveOnLeaving?.() &&
-				!awaitsResult &&
-				environment.doc.visibilityState !== "hidden";
-			if ((canComplete && completed) || savesOnArrival) runtime?.commit();
+			const savesOnArrival = runtime.refusedSaveOnLeaving?.() === true && !awaitsResult;
+			if (savesOnArrival && !completesNow && environment.doc.visibilityState === "hidden") {
+				environment.doc.addEventListener(
+					"visibilitychange",
+					() => environment.win.setTimeout(() => runtime.commit()),
+					{ once: true },
+				);
+			} else if (completesNow || savesOnArrival) runtime.commit();
 		} catch (error) {
 			console.warn(error);
 		}
