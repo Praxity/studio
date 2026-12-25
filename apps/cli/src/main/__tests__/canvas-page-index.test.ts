@@ -49,7 +49,7 @@ async function fixture() {
 				pages: pages.map((p) => ({
 					...p,
 					title: p.id,
-					runtime: { mode: "islands", islands: ["deck"], legacyReasons: [] },
+					runtime: { mode: "islands", islands: ["deck"] },
 					statefulBlockIds: [],
 				})),
 				files: Object.entries(files).map(([path, text]) => ({
