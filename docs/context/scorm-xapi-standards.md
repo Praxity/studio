@@ -388,13 +388,14 @@ In the Pages layout, the visit that completes a course without a pass mark commi
 arrival, including a visit deferred until the page's self-checks are ready. Mobile
 browsers fire no `pagehide` when a learner switches apps and then closes the browser, so
 waiting for departure can lose the completion. Other visits send no commit on arrival,
-and neither does a course reopened after completion. Courses with a pass mark or
-`completionMethod: "quiz"` still wait for an answer or departure.
+and neither does a course reopened after completion, unless this launch refused a save as
+a page closed. Courses with a pass mark or `completionMethod: "quiz"` still wait for an
+answer or departure, with the same exception.
 
 If the LMS rejects a value during that save, the end page says "End of course" instead of
 "Course complete", and leaving the page tries the save again. If the LMS refuses the
 Commit itself, the end page also says "End of course", questions show the reopen notice,
-and Studio sends nothing more in that launch, as after any refused Commit.
+and Studio sends nothing more in that launch, as after any Commit refused while a page is open.
 
 This order follows Cornerstone's documented transcript score locking when completion
 is sent. It does not delay the course's completion rule until every future assessment
@@ -627,7 +628,17 @@ history retains every attempt. Resume uses this same saved history for the compl
 gate. A later incorrect submitted retry can remove the passing result; it is not a
 highest-score policy.
 
-A refused Commit closes Studio communication for that API object's remaining
+A Commit refused during `beforeunload` or `pagehide` keeps communication open. Moodle
+sends those saves with `navigator.sendBeacon`, which browsers cap at 64 KiB of unfinished
+requests, so a course with many recorded answers can be refused while the LMS still holds
+the values. From then on, in the Pages layout, each content page commits on arrival in that
+launch, or when the learner returns to a page that opened hidden. The visit that completes
+a course without a pass mark still commits at once. A commit on arrival includes a
+completion that a pass-mark course would hold for departure. A SCORM 2004 course that meets
+its page rule but has no passed or failed result yet sends no commit on arrival. A deck
+always commits on arrival, including then and when it opened hidden.
+
+Any other refused Commit closes Studio communication for that API object's remaining
 lifetime, including navigation through index and glossary opener windows. New
 documents publish the existing refusal receipt without Initialize or resume-entry
 reads. Assessments and groups disable Submit and show the EN/FR reopen notice;

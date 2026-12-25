@@ -273,8 +273,11 @@ function refused(format: "scorm12" | "scorm2004", frozen = false, pagehide = fal
 	window.__praxityBlockState?.set("earlier", { answer: "Saved before refusal" });
 	expect(runtime().commit()).toBe(true);
 	lms.fail("false");
-	if (pagehide) window.dispatchEvent(new Event("pagehide"));
-	else expect(runtime().commit()).toBe(false);
+	if (pagehide) {
+		window.dispatchEvent(new Event("pagehide"));
+		expect(window.__praxityBlockState?.getSaveResult?.("q")).toBeUndefined();
+		page(lms.player, format, false, {}, "next");
+	} else expect(runtime().commit()).toBe(false);
 	expect(window.__praxityBlockState?.getSaveResult?.("q")).toEqual({
 		status: "not-saved",
 		code: "commit-refused",
@@ -299,7 +302,7 @@ for (const format of ["scorm12", "scorm2004"] as const) {
 		expect(lms.calls).toEqual(lms.atRefusal);
 	});
 	for (const locale of ["en", "fr"] as const)
-		it(`${format} 3 ${locale} pagehide refusal publishes a ready next document`, () => {
+		it(`${format} 3 ${locale} refusal repeated after pagehide publishes a ready document`, () => {
 			const lms = refused(format, false, true);
 			page(lms.player, format, false, {}, "next");
 			expectRefused(locale);

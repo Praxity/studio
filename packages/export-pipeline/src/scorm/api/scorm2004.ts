@@ -432,6 +432,10 @@ export class Scorm2004Runtime implements SCORMRuntime {
 		}
 	}
 
+	refusedSaveOnLeaving(): boolean {
+		return this.session?.leavingRefused === true;
+	}
+
 	hasUnsavedCompletion(): boolean {
 		return this.session?.completionUnsaved === true;
 	}

@@ -12,7 +12,7 @@ import { selfCheckEpochTicket } from "@praxity/shared-blocks/self-check-consumer
 import { isAbsoluteIri } from "../../../src/scorm/activity-id";
 import { getSessionState, readSessionState } from "../../../src/scorm/api/session";
 import type { XapiConfig } from "../../../src/scorm/api/xapi";
-import { findScormApi } from "../../../src/scorm/api-discovery";
+import { findScormApi, type WindowLike } from "../../../src/scorm/api-discovery";
 import { CourseTracker } from "../../../src/scorm/tracking";
 import {
 	assessmentInteraction,
@@ -198,6 +198,25 @@ export function initializeCourseHost(
 				!adapter.isFallback?.(runtime),
 		});
 
+	const saveOnArrival = (runtime: SCORMRuntime, canComplete = false) => {
+		try {
+			const completed = runtime.getCompletion() === "completed";
+			const completesNow = canComplete && completed;
+			const awaitsResult =
+				completed && page.passMark !== undefined && runtime.getSuccess?.() === "unknown";
+			const savesOnArrival = runtime.refusedSaveOnLeaving?.() === true && !awaitsResult;
+			if (savesOnArrival && !completesNow && environment.doc.visibilityState === "hidden") {
+				environment.doc.addEventListener(
+					"visibilitychange",
+					() => environment.win.setTimeout(() => saveOnArrival(runtime)),
+					{ once: true },
+				);
+			} else if (completesNow || savesOnArrival) runtime.commit();
+		} catch (error) {
+			console.warn(error);
+		}
+	};
+
 	const recordVisit = (tracker: CourseTracker | undefined, bookmark: string) => {
 		const runtime = hostWindow.__praxityRuntime;
 		const canComplete =
@@ -205,11 +224,7 @@ export function initializeCourseHost(
 			page.completionMethod !== "quiz" &&
 			runtime?.getCompletion() === "incomplete";
 		tracker?.trackPageVisit(page.pageId, bookmark);
-		try {
-			if (canComplete && runtime.getCompletion() === "completed") runtime.commit();
-		} catch (error) {
-			console.warn(error);
-		}
+		if (runtime) saveOnArrival(runtime, canComplete);
 	};
 
 	const announce = (lifetime = owner?.lifetime()) => {
@@ -312,6 +327,7 @@ export function initializeCourseHost(
 							: `index.html?praxity-page=${encodeURIComponent(page.pageId)}`;
 					if (!page.deferVisits) recordVisit(tracker, bookmark);
 					else {
+						saveOnArrival(runtime);
 						provider.finalizeLearner = (pass) => {
 							if (owned() && pass.current()) recordVisit(tracker, bookmark);
 						};
@@ -550,8 +566,20 @@ function installScormLifecycle(
 	const commit = () => {
 		if (!finished && !session?.closed) runtime.commit();
 	};
-	environment.win.addEventListener("beforeunload", commit);
-	environment.win.addEventListener("pagehide", commit);
+	const view: WindowLike = environment.win;
+	for (const type of ["beforeunload", "pagehide"]) {
+		environment.win.addEventListener(
+			type,
+			() => {
+				view.__praxityLeaving = true;
+				environment.win.setTimeout(() => {
+					view.__praxityLeaving = false;
+				});
+			},
+			true,
+		);
+		environment.win.addEventListener(type, commit);
+	}
 	if (page.pageRole !== "content") return;
 	environment.win.__praxityFinishCourse = () => {
 		if (finished || session?.closed) return finished || session?.terminationSucceeded === true;

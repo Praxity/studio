@@ -362,6 +362,10 @@ export class Scorm12Runtime implements SCORMRuntime {
 		if (!this.suspendData.unreadable && this.session) this.session.pendingCompletion = status;
 	}
 
+	refusedSaveOnLeaving(): boolean {
+		return this.session?.leavingRefused === true;
+	}
+
 	hasUnsavedCompletion(): boolean {
 		return this.session?.completionUnsaved === true;
 	}

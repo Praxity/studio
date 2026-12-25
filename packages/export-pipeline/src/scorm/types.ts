@@ -32,6 +32,7 @@ export interface SCORMRuntime {
 	setCompletion(status: "incomplete" | "completed" | "passed" | "failed"): void;
 	getCompletion(): string;
 	hasUnsavedCompletion?(): boolean;
+	refusedSaveOnLeaving?(): boolean;
 	setSuccess?(status: "passed" | "failed" | "unknown"): void;
 	getSuccess?(): string;
 	setCourseFailure?(failed: boolean): void;

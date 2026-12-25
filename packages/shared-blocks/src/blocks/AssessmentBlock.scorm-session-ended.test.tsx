@@ -143,6 +143,7 @@ afterEach(() => {
 	cleanup();
 	delete (window as Window & { API?: unknown }).API;
 	delete (window as Window & { API_1484_11?: unknown }).API_1484_11;
+	delete (window as Window & { __praxityLeaving?: boolean }).__praxityLeaving;
 	vi.useRealTimers();
 	delete window.__praxityPrivacyBootstrap;
 });

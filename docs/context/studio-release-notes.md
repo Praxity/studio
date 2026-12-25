@@ -47,6 +47,7 @@ Answers and progress:
 - When the LMS refuses to start or save, the learner is told to close the course and open it again.
 - When part of a page doesn't load, a message above the activity says that answers may not be saved.
 - A failed save or a failed read no longer erases saved progress.
+- In Moodle, SCORM 2004 courses with many questions or long written answers now save to the end. In browsers based on Chromium, such as Chrome and Edge, a save could fail as the learner changed page. The next page then refused their answers until they reopened the course, and Moodle could leave a finished course incomplete.
 - When a learner opens the last page they still had to see, a course without a pass mark is reported complete at once. Before, closing the browser on a phone could lose the completion.
 - Pages you removed from a course no longer count toward completion.
 - A finished SCORM 2004 course without a pass mark reopens for viewing only, so the finished record in the LMS stays as it was. Answers given then aren't recorded. In such a course, opening the last page can finish it before the learner answers there, so put questions you need answered on earlier pages.
@@ -87,6 +88,10 @@ Screen readers, voice control and small screens:
 
 - Teachers can now read learners' answers to match, order, categorize, matrix, hotspot and fill-in-the-blank questions in the LMS report, and Moodle now records the SCORM 2004 answers it used to refuse. Answers already in the LMS don't change.
 - The LMS now receives learners' ratings, as answers that are neither right nor wrong.
+
+### Known limits
+
+- In Moodle, a SCORM 2004 course with a pass mark opens empty when a learner reopens it after passing. Moodle then shows the attempt as incomplete, and new answers replace the first ones. The grade and the activity's completion tick stay. The same course exported as SCORM 1.2 reopens with its answers, and its record in Moodle doesn't change. If learners will want to look back at such a course, export it as SCORM 1.2, which has less room for long written answers.
 
 ### Changes for authors
 
