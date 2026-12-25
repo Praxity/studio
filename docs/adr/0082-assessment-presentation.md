@@ -155,6 +155,14 @@ Assessment controls must preserve native semantics, question descriptions and de
   `docs/prax-format/reference/blocks-assessments.md#choice` gives what each answer reads, and
   `packages/shared-blocks/src/blocks/AssessmentBlock.feedback.test.tsx` checks every cell.
 
+- `ChoicePreview`: A right answer the learner didn't choose has its own result, `missed`: a grey
+  dashed outline, the tick and "Correct answer". With the green box of a chosen right answer, it
+  looked as if the learner had picked it. Once a question is checked, its options no longer react to
+  the pointer, because they can't be changed.
+
+  Evidence: `packages/export-pipeline/tests/a11y/activity-cards.spec.ts`, "marks survive retry and
+  reveal the final answer".
+
 - `PreviewAssessmentBlock`: When a question allows several answers, name each ticked option before
   its mark in the action's description, even when only one is ticked. The mark belongs to that
   option: "Correct" alone would sound like the result of a question that is still wrong. Focus stays

@@ -1924,7 +1924,7 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 
 .praxity-assessment-choice-option:has(input:disabled),
 .praxity-ag-radio-row:has(input:disabled) {
-	cursor: not-allowed;
+	cursor: default;
 }
 
 .praxity-assessment-choice-option:has(.mantine-Radio-radio:checked),
@@ -2243,6 +2243,9 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 .praxity-order-item {
 	position: relative;
 	padding: var(--praxity-spacing-xs, var(--space-2)) 0;
+}
+
+.praxity-order-item[draggable="true"] {
 	cursor: grab;
 }
 
@@ -2268,7 +2271,6 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 	display: flex;
 	align-items: center;
 	gap: var(--mantine-spacing-xs, var(--space-2));
-	cursor: default;
 }
 
 .praxity-order-baseline .praxity-order-position {
@@ -5657,7 +5659,7 @@ html:not(.praxity-js) [data-card-root] .praxity-slides-item {
 	counter-increment: praxity-choice-key;
 	transition: none;
 }
-[data-praxity-root] .praxity-assessment-choice-option:hover {
+[data-praxity-root] .praxity-assessment-choice-option:hover:where(:not(:has(input:disabled))) {
 	border-color: var(--line);
 	background: var(--paper-2);
 }
@@ -5722,14 +5724,14 @@ html:not(.praxity-js) [data-card-root] .praxity-slides-item {
 	block-size: 1.625rem;
 	margin: 0;
 	opacity: 0;
-	cursor: pointer;
+	cursor: inherit;
 }
 [data-praxity-root] .praxity-assessment-choice-option > input[type="checkbox"] {
 	appearance: none;
 	border: 0.09375rem solid var(--line);
 	border-radius: var(--radius-key);
 	background: var(--paper);
-	cursor: pointer;
+	cursor: inherit;
 }
 [data-praxity-root] .praxity-assessment-choice-option > input[type="checkbox"]::after {
 	content: "";
@@ -5855,14 +5857,23 @@ html:not(.praxity-js) [data-card-root] .praxity-slides-item {
 	inset-inline: -1px;
 	border-block-start: 1px solid var(--rule, var(--line));
 }
-[data-praxity-root] .praxity-assessment-choice-option[data-choice-result="unknown"] {
+[data-praxity-root]
+	.praxity-assessment-choice-option:is(
+		[data-choice-result="unknown"],
+		[data-choice-result="missed"]
+	) {
 	--choice-status-ink: var(--ink-2);
 	--choice-status-tint: var(--paper-2);
 }
-[data-praxity-root] .praxity-choice-status[data-result="unknown"] {
+[data-praxity-root] .praxity-assessment-choice-option[data-choice-result="missed"] {
+	border-style: dashed;
+}
+[data-praxity-root] .praxity-choice-status:is([data-result="unknown"], [data-result="missed"]) {
 	color: var(--ink-2);
 }
-[data-praxity-root] .praxity-assessment-choice-option[data-choice-result] .praxity-choice-key,
+[data-praxity-root]
+	.praxity-assessment-choice-option[data-choice-result]:not([data-choice-result="missed"])
+	.praxity-choice-key,
 [data-praxity-root]
 	.praxity-assessment-choice-option[data-choice-result]:has(input:checked)
 	.praxity-choice-key,
