@@ -220,6 +220,7 @@ export interface HeadingBlockData {
 	kicker?: string;
 	headingOffset?: number;
 	display?: "standard" | "chapter";
+	_titleOf?: string;
 }
 
 export type BlockLayoutMode = "narrow" | "wide" | "full" | "breakout";

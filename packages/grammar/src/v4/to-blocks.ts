@@ -1007,17 +1007,20 @@ export function toBlocks(
 							: {}),
 					},
 				);
-				return title && node.type !== "cards"
-					? [
-							block(
-								node,
-								"heading",
-								{ level: node.headingLevel, content: `<p>${inline(authoredSubject(node))}</p>` },
-								"title",
-							),
-							container,
-						]
-					: [container];
+				if (!title || node.type === "cards") return [container];
+				const { name, ...heading } = block(
+					node,
+					"heading",
+					{
+						level: node.headingLevel,
+						content: `<p>${inline(authoredSubject(node))}</p>`,
+						...(["hide", "visible", "name"].some((key) => s[key] !== undefined)
+							? { _titleOf: container.id }
+							: {}),
+					},
+					"title",
+				);
+				return [heading, container];
 			}
 			case "group": {
 				const members = children(node);
