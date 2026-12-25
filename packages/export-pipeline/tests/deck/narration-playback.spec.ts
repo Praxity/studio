@@ -106,7 +106,7 @@ test.beforeAll(async () => {
 				}
 				response.writeHead(200, { "Content-Length": bytes.length });
 				response.write(bytes.subarray(0, Math.floor(bytes.length / 5)), () =>
-					setTimeout(() => response.destroy(), 200),
+					setTimeout(() => response.destroy(), 1_500),
 				);
 				return;
 			}
@@ -200,7 +200,7 @@ for (const view of ["pages", "slides"] as const) {
 		const position = Number(
 			await page.getByRole("slider", { name: "Position in narration" }).inputValue(),
 		);
-		expect(position).toBeGreaterThan(0);
+		expect(position).toBeGreaterThan(0.2);
 		await audio.evaluate((element: HTMLAudioElement) =>
 			element.addEventListener(
 				"playing",
