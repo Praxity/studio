@@ -242,10 +242,11 @@ function mountDeck(win: Window & typeof globalThis) {
 }
 
 describe.each(["scorm12", "scorm2004"] as const)("%s commit preparation", (format) => {
-	it("preserves successful lifecycle writes and closes communication after refused Finish", () => {
+	it("preserves successful lifecycle writes and closes communication after refused Finish", async () => {
 		const lms = launch(format);
 		const { win, runtime } = lms.page();
 		for (const name of triggers.slice(0, -1)) trigger(name, win, runtime);
+		await new Promise((resolve) => win.setTimeout(resolve));
 		lms.failCommit();
 		const refused = win.__praxityFinishCourse?.();
 		const atRefusal = [...lms.writes];
