@@ -409,31 +409,43 @@ const messages = {
 		fr: "Les activités de pratique ne gardent aucun résultat que le cours peut utiliser. Retirez la règle, la condition, « required » ou « deckGate » qui dépend de cette activité ou d’un bloc qui la contient.",
 	},
 	"require-not-completable": {
-		en: ({ groupInsideBlock, downloadOnly, line, name, type, targetPath, targetLine }) =>
-			groupInsideBlock
-				? `The rule on line ${line} requires @${name}, a question group inside another block, so learners can’t go on. Require each question in the group instead, or move the group out of the block.`
-				: downloadOnly
-					? `Learners can’t complete @${name} (${type}, ${targetPath}:${targetLine}), because a free-response with "download" has no Submit button. Remove "download", or don’t require this block.`
-					: `Learners can’t complete @${name} (${type}, ${targetPath}:${targetLine}), so a rule can’t require it. Require a question, a group of questions, a self-check, a checklist, a signature or cards with a back, or a block that contains one of these.`,
-		fr: ({ groupInsideBlock, downloadOnly, line, name, type, targetPath, targetLine }) =>
-			groupInsideBlock
-				? `La règle de la ligne ${line} rend obligatoire @${name}, un groupe de questions placé dans un autre bloc : les apprenants ne pourraient pas continuer. Rendez plutôt obligatoire chaque question du groupe, ou sortez le groupe de ce bloc.`
-				: downloadOnly
-					? `Les apprenants ne peuvent pas terminer @${name} (${type}, ${targetPath}:${targetLine}), car une question free-response avec « download » n’a pas de bouton Soumettre. Retirez « download », ou n’exigez pas ce bloc.`
-					: `Les apprenants ne peuvent pas terminer @${name} (${type}, ${targetPath}:${targetLine}). Une règle ne peut donc pas l’exiger. Exigez une question, un groupe de questions, une autoévaluation, une liste de vérification, une signature ou des cartes avec un verso, ou un bloc qui contient l’un de ces éléments.`,
+		en: ({ float, groupInsideBlock, downloadOnly, line, name, type, targetPath, targetLine }) =>
+			float
+				? `The rule on line ${line} can’t require @${name}, because Next can’t wait for a float. Name each activity in the float, and require those instead.`
+				: groupInsideBlock
+					? `The rule on line ${line} requires @${name}, a question group inside another block, so learners can’t go on. Require each question in the group instead, or move the group out of the block.`
+					: downloadOnly
+						? `Learners can’t complete @${name} (${type}, ${targetPath}:${targetLine}), because a free-response with "download" has no Submit button. Remove "download", or don’t require this block.`
+						: `Learners can’t complete @${name} (${type}, ${targetPath}:${targetLine}), so a rule can’t require it. Require a question, a group of questions, a self-check, a checklist, a signature or cards with a back, or a block that contains one of these.`,
+		fr: ({ float, groupInsideBlock, downloadOnly, line, name, type, targetPath, targetLine }) =>
+			float
+				? `La règle de la ligne ${line} ne peut pas rendre obligatoire @${name}, car le bouton Suivant ne peut pas attendre un bloc « float ». Donnez un nom à chaque activité de ce bloc, et rendez-les plutôt obligatoires.`
+				: groupInsideBlock
+					? `La règle de la ligne ${line} rend obligatoire @${name}, un groupe de questions placé dans un autre bloc : les apprenants ne pourraient pas continuer. Rendez plutôt obligatoire chaque question du groupe, ou sortez le groupe de ce bloc.`
+					: downloadOnly
+						? `Les apprenants ne peuvent pas terminer @${name} (${type}, ${targetPath}:${targetLine}), car une question free-response avec « download » n’a pas de bouton Soumettre. Retirez « download », ou n’exigez pas ce bloc.`
+						: `Les apprenants ne peuvent pas terminer @${name} (${type}, ${targetPath}:${targetLine}). Une règle ne peut donc pas l’exiger. Exigez une question, un groupe de questions, une autoévaluation, une liste de vérification, une signature ou des cartes avec un verso, ou un bloc qui contient l’un de ces éléments.`,
 	},
 	"item-visibility": {
-		en: ({ setting, name, line, type }) => {
+		en: ({ setting, name, line, type, action }) => {
 			const inside = type !== "categorize";
+			const act =
+				action === "require" ? "require" : action === "jumpToPage" ? "jump to" : "show or hide";
 			return setting
 				? `Studio can’t show or hide one part of a block, so learners would see what "${setting}" on line ${line} is meant to hide. Put the setting ${inside ? "on a block inside that part, or " : ""}on the whole "${type}" block.`
-				: `The rule on line ${line} can’t show or hide @${name}, because it is one part of a block. Name ${inside ? "a block inside that part, or " : ""}the whole "${type}" block, and use that name.`;
+				: `The rule on line ${line} can’t ${act} @${name}, because it is one part of a block. Name ${inside ? "a block inside that part, or " : ""}the whole "${type}" block, and use that name.`;
 		},
-		fr: ({ setting, name, line, type }) => {
+		fr: ({ setting, name, line, type, action }) => {
 			const inside = type !== "categorize";
+			const act =
+				action === "require"
+					? "rendre obligatoire"
+					: action === "jumpToPage"
+						? "mener à"
+						: "afficher ou masquer";
 			return setting
 				? `Studio ne peut pas afficher ou masquer une seule partie d’un bloc. Les apprenants verraient donc ce que « ${setting} », à la ligne ${line}, doit masquer. Mettez ce réglage ${inside ? "sur un bloc placé dans cette partie, ou " : ""}sur le bloc « ${type} » entier.`
-				: `La règle de la ligne ${line} ne peut pas afficher ou masquer @${name}, car c’est une seule partie d’un bloc. Donnez un nom ${inside ? "à un bloc placé dans cette partie, ou " : ""}au bloc « ${type} » entier, et utilisez ce nom.`;
+				: `La règle de la ligne ${line} ne peut pas ${act} @${name}, car c’est une seule partie d’un bloc. Donnez un nom ${inside ? "à un bloc placé dans cette partie, ou " : ""}au bloc « ${type} » entier, et utilisez ce nom.`;
 		},
 	},
 	"unsupported-runtime": {

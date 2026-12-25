@@ -61,6 +61,29 @@ it("refuses a rule that shows or hides one item", () => {
 });
 
 it.each([
+	["require", "require", "rendre obligatoire"],
+	["jump", "jump to", "mener à"],
+])("refuses a rule that uses %s on one item", (action, english, french) => {
+	const source = declared(`${accordion("{name=tips}")}# Two\n${rule(`${action} @tips`)}`);
+	expect(refusals([source])).toEqual([
+		{
+			code: "item-visibility",
+			file: "01.prax",
+			line: 15,
+			message: `The rule on line 15 can’t ${english} @tips, because it is one part of a block. Name a block inside that part, or the whole "accordion" block, and use that name.`,
+		},
+	]);
+	expect(refusals([source], { locale: "fr" })[0].message).toBe(
+		`La règle de la ligne 15 ne peut pas ${french} @tips, car c’est une seule partie d’un bloc. Donnez un nom à un bloc placé dans cette partie, ou au bloc «\u00a0accordion\u00a0» entier, et utilisez ce nom.`,
+	);
+	expect(refusals([source], { format: "native-pdf" })).toEqual([]);
+	const list = "::: checklist {name=tips}\n- [ ] Read it\n:::\n";
+	expect(
+		refusals([declared(`${accordion("{name=tips}")}# Two\n${list}${rule(`${action} @tips`)}`)]),
+	).toEqual([]);
+});
+
+it.each([
 	["tabs", "::: tabs\n:: One {hide}\nText.\n:::\n", 3],
 	["sequence", "::: sequence\n:: One {hide}\nText.\n:::\n", 3],
 	["cards", "::: cards\n:: One {hide}\nText.\n:::\n", 3],
