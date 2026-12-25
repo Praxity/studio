@@ -235,6 +235,13 @@ function shuffleArray<T>(arr: T[]): T[] {
 	return shuffled;
 }
 
+function shuffleSequence(items: SequenceResponse["items"]): SequenceResponse["items"] {
+	const shuffled = shuffleArray(items);
+	if (shuffled.length > 1 && shuffled.every((item, index) => item.correctPosition === index))
+		[shuffled[0], shuffled[1]] = [shuffled[1], shuffled[0]];
+	return shuffled;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -811,7 +818,8 @@ function SequencePreview({
 								disabled={disabled}
 								aria-label={interpolate(s.moveUp, { label: item.label })}
 								style={{
-									color: "var(--praxity-color-accent-text, var(--praxity-color-accent, #228be6))",
+									"--ai-color":
+										"var(--praxity-color-accent-text, var(--praxity-color-accent, #228be6))",
 									"--ai-hover": "var(--praxity-color-background-alt, #f5f5f5)",
 									"--ai-hover-color":
 										"var(--praxity-color-accent-text, var(--praxity-color-accent, #228be6))",
@@ -830,7 +838,8 @@ function SequencePreview({
 								disabled={disabled}
 								aria-label={interpolate(s.moveDown, { label: item.label })}
 								style={{
-									color: "var(--praxity-color-accent-text, var(--praxity-color-accent, #228be6))",
+									"--ai-color":
+										"var(--praxity-color-accent-text, var(--praxity-color-accent, #228be6))",
 									"--ai-hover": "var(--praxity-color-background-alt, #f5f5f5)",
 									"--ai-hover-color":
 										"var(--praxity-color-accent-text, var(--praxity-color-accent, #228be6))",
@@ -1743,8 +1752,7 @@ export function PreviewAssessmentBlock({
 	// biome-ignore lint/correctness/useExhaustiveDependencies: shuffle once per mounted response
 	const sequenceItems = useMemo(() => {
 		if (assessmentType !== "sequence" || !response) return [];
-		const rawItems = (response as SequenceResponse).items ?? [];
-		return rawItems.length > 0 ? shuffleArray(rawItems) : rawItems;
+		return shuffleSequence((response as SequenceResponse).items ?? []);
 	}, [assessmentType, (response as SequenceResponse)?.items?.length]);
 	const choiceStateProvider =
 		typeof window === "undefined" ? undefined : window.__praxityBlockState;
@@ -1808,7 +1816,7 @@ export function PreviewAssessmentBlock({
 		: [];
 	const restoredRecord = isRecord(restoredAnswer) ? restoredAnswer : {};
 	const restoredSequence =
-		assessmentType === "sequence" && restoredIds.length > 0
+		assessmentType === "sequence" && (restored?.checked || restored?.interacted)
 			? restoredIds
 					.map((id) => (response as SequenceResponse).items.find((item) => item.id === id))
 					.filter((item): item is SequenceResponse["items"][number] => item !== undefined)
@@ -2406,7 +2414,7 @@ export function PreviewAssessmentBlock({
 						}}
 						stemText={stemName}
 						describedBy={describedBy}
-						disabled={Boolean(revealAnswers && isChecked)}
+						disabled={isChecked}
 					/>
 				);
 			case "textResponse":
@@ -2973,7 +2981,7 @@ export function PreviewAssessmentBlock({
 											setCategorizeAssignments({});
 											if (response && assessmentType === "sequence")
 												setSequenceOrder(
-													shuffleArray([...((response as SequenceResponse).items ?? [])]),
+													shuffleSequence((response as SequenceResponse).items ?? []),
 												);
 											setHasInteracted(false);
 										}}

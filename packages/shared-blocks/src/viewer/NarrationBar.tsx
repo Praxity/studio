@@ -414,19 +414,20 @@ export function NarrationBar({
 		(start: number) => items.findIndex((_, index) => index >= start && eligible(index)),
 		[eligible, items],
 	);
+	const playableOnPage = useCallback(
+		(index: number, pageIndex: number) =>
+			eligible(index) &&
+			Boolean(items[index].src) &&
+			!items[index].silent &&
+			items[index].pageId === items[pageIndex]?.pageId,
+		[eligible, items],
+	);
 	const nextPlayable = useCallback(
 		(start: number) =>
 			items[start]?.silent
 				? -1
-				: items.findIndex(
-						(item, index) =>
-							index >= start &&
-							eligible(index) &&
-							item.src &&
-							!item.silent &&
-							item.pageId === items[start]?.pageId,
-					),
-		[eligible, items],
+				: items.findIndex((_, index) => index >= start && playableOnPage(index, start)),
+		[items, playableOnPage],
 	);
 
 	const offsets = useMemo(() => {
@@ -454,7 +455,8 @@ export function NarrationBar({
 	const currentItem = items[currentIndex];
 	const silent =
 		currentItem?.silent === true ||
-		(currentItem?.pageId !== undefined && nextPlayable(currentIndex) < 0);
+		(currentItem?.pageId !== undefined &&
+			!items.some((_, index) => playableOnPage(index, currentIndex)));
 	useEffect(() => {
 		if (!silent || !silenceTooltipOpen) return;
 		const dismiss = (event: KeyboardEvent) => {
@@ -539,6 +541,7 @@ export function NarrationBar({
 			[]) {
 			if (media !== audio && !media.paused) media.pause();
 		}
+		if (audio.error) audio.load();
 		const request = ++playRequestRef.current;
 		const source = currentItem?.src ?? audio.currentSrc ?? audio.src;
 		audio.playbackRate = playbackRate;
@@ -575,7 +578,7 @@ export function NarrationBar({
 	const applyPendingMediaState = useCallback(
 		(audio: HTMLAudioElement) => {
 			if (audio.readyState < HTMLMediaElement.HAVE_METADATA) return;
-			if (pendingSeekRef.current !== null) {
+			if (pendingSeekRef.current !== null && !audio.error) {
 				audio.currentTime = pendingSeekRef.current;
 				pendingSeekRef.current = null;
 			}
@@ -652,6 +655,7 @@ export function NarrationBar({
 			const nextLocal = Math.max(0, nextLocalTime);
 			if (nextIndex === currentIndex) {
 				if (audioRef.current) audioRef.current.currentTime = nextLocal;
+				if (pendingSeekRef.current !== null) pendingSeekRef.current = nextLocal;
 				setLocalTime(nextLocal);
 				if (shouldPlay && pendingPlayRef.current && audioRef.current) {
 					pendingSeekRef.current = nextLocal;
@@ -688,6 +692,20 @@ export function NarrationBar({
 		],
 	);
 
+	const lastPlayable = useCallback(
+		(end: number) =>
+			items.reduce(
+				(last, item, index) =>
+					index <= end &&
+					playableOnPage(index, end) &&
+					!hasUncommittedAnswer(mediaRoot ?? root, item)
+						? index
+						: last,
+				-1,
+			),
+		[items, mediaRoot, playableOnPage, root],
+	);
+
 	const requestPlay = useCallback(() => {
 		setFollowSuspended(false);
 		browseUntilRef.current = 0;
@@ -696,14 +714,14 @@ export function NarrationBar({
 			const start = stoppedAtEndRef.current
 				? Math.min(currentIndex + 1, items.length - 1)
 				: currentIndex;
-			const target = nextPlayable(start);
+			const next = nextPlayable(start);
+			const target = next >= 0 ? next : lastPlayable(currentIndex);
 			if (target >= 0) selectSegment(target, 0, true, "play");
 			return;
 		}
 		if (eligibleIds !== undefined && (stoppedAtEndRef.current || !eligible(currentIndex))) {
-			const target = nextEligible(currentIndex + 1);
-			if (target < 0) return;
-			selectSegment(target, 0, true, "play");
+			const next = nextEligible(currentIndex + 1);
+			selectSegment(next < 0 ? currentIndex : next, 0, true, "play");
 			return;
 		}
 		if (stoppedAtEndRef.current) {
@@ -726,6 +744,7 @@ export function NarrationBar({
 		eligible,
 		eligibleIds,
 		items.length,
+		lastPlayable,
 		localTime,
 		nextEligible,
 		nextPlayable,
@@ -1797,6 +1816,7 @@ export function NarrationBar({
 				}}
 				onEnded={handleEnded}
 				onError={(event) => {
+					pendingSeekRef.current ??= localTime;
 					pause();
 					if (currentItem?.src) onPlaybackError?.();
 					console.error(

@@ -1273,8 +1273,8 @@ Human-readable failures, PDF diagnostics, override warnings, and SCORM 1.2 stora
 warnings go to stderr.
 Export emits no progress messages and sends no telemetry. `--help` and `--version`
 return plain text. `--version` prints the version and the commit it was built from,
-such as `0.4.0 (1a2b3c4d)`. A build that included uncommitted changes prints
-`0.4.0 (1a2b3c4d, uncommitted changes)`. The commit is stored in the package, so
+such as `0.5.0 (1a2b3c4d)`. A build that included uncommitted changes prints
+`0.5.0 (1a2b3c4d, uncommitted changes)`. The commit is stored in the package, so
 Git isn't needed to print it.
 
 Stable error codes are:

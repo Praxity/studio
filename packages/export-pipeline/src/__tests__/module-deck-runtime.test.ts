@@ -369,6 +369,29 @@ it.each(["seek", "play", "advance"] as const)(
 	},
 );
 
+it("clears a playback message on Play so a repeated failure is announced again", () => {
+	setup();
+	cleanup = initDeck();
+	const status = document.getElementById("deck-status");
+	const options = vi.mocked(mountDeckNarration).mock.calls[0][0];
+	const failed = "Playback stopped. Select Play to retry.";
+	options.onPlaybackError?.();
+	expect(status?.textContent).toBe(failed);
+	expect(options.beforeSelect?.(0, "play")).toBe(true);
+	expect(status?.textContent).toBe("");
+	options.onPlaybackError?.();
+	expect(status?.textContent).toBe(failed);
+	options.onStop?.();
+	expect(status?.textContent).toBe("Paused. Continue when you are ready.");
+	options.beforeSelect?.(0, "play");
+	expect(status?.textContent).toBe("");
+	expect(options.beforeSelect?.(1, "play")).toBe(false);
+	const locked = status?.textContent;
+	expect(locked).toBeTruthy();
+	options.beforeSelect?.(0, "play");
+	expect(status?.textContent).toBe(locked);
+});
+
 it.each(["popstate", "hashchange"])(
 	"%s restores the slide and title without taking transport focus",
 	(event) => {
