@@ -166,7 +166,7 @@ describe("native navigation island", () => {
 			},
 		});
 		document.body.innerHTML = `
-			<script id="praxity-config" type="application/json">{"courseTitle":"Course","currentPage":2,"totalPages":3,"currentSlug":"two","pageTitle":"Two","pageFocusDefault":false,"basePath":"/course","pages":[{"slug":"one"},{"slug":"two"},{"slug":"three"}],"pageIdMap":{"page-one":"one","page-two":"two","page-three":"three"}}</script>
+			<script id="praxity-config" type="application/json">{"courseTitle":"Course","currentPage":2,"totalPages":3,"currentSlug":"two","pageTitle":"Two","basePath":"/course","pages":[{"slug":"one"},{"slug":"two"},{"slug":"three"}],"pageIdMap":{"page-one":"one","page-two":"two","page-three":"three"}}</script>
 			<div id="praxity-live-region"></div>
 			<nav id="course-nav-sidebar" data-island="nav" data-native-outline>
 				<button data-sidebar-collapse></button><button data-nav-menu-close></button><a data-page-id="page-two" data-page-slug="two" href="two.html" aria-current="page"><span class="praxity-nav-progress-label" hidden></span>Two</a>

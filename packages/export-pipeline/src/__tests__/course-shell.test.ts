@@ -160,7 +160,7 @@ it("applies first-paint preferences and document behavior from inert config", ()
 	});
 	document.head.innerHTML = `
 		<script id="praxity-config" type="application/json">{"strings":{"next":"Continue"}}</script>
-		<script id="praxity-shell-config" type="application/json">{"version":1,"kind":"page","colorMode":"auto","pageFocusDefault":false,"enableJsNav":true,"entrance":"none","stagger":"none","keyboardArrows":true,"currentPage":1,"slugs":["page-1"],"sidebarPreferenceKey":"praxity-sidebar-Test Course"}</script>
+		<script id="praxity-shell-config" type="application/json">{"version":1,"kind":"page","colorMode":"auto","enableJsNav":true,"entrance":"none","stagger":"none","keyboardArrows":true,"currentPage":1,"slugs":["page-1"],"sidebarPreferenceKey":"praxity-sidebar-Test Course"}</script>
 	`;
 	document.body.innerHTML = `
 		<main data-praxity-root></main>
@@ -215,10 +215,10 @@ it("runs the shell when storage refuses to read the outline preference", () => {
 	expect(document.documentElement.classList.contains("praxity-js")).toBe(true);
 });
 
-it("honors an explicit guide-off choice over the page default before and after toolbar setup", () => {
+it("keeps the reading guide off for a learner who turned it off, before and after toolbar setup", () => {
 	localStorage.setItem("praxity-a11y", JSON.stringify({ focusChoice: false }));
 	document.head.innerHTML =
-		'<script id="praxity-shell-config" type="application/json">{"version":1,"kind":"page","pageFocusDefault":true}</script>';
+		'<script id="praxity-shell-config" type="application/json">{"version":1,"kind":"page"}</script>';
 	document.body.innerHTML =
 		'<main data-praxity-root>Content</main><div data-a11y-toolbar role="toolbar"><button data-a11y-action="focus">Reading guide</button></div>';
 
@@ -238,7 +238,7 @@ it("honors an explicit guide-off choice over the page default before and after t
 
 it("restores semantic navigation when the deferred runtime never starts", () => {
 	document.head.innerHTML = `
-		<script id="praxity-shell-config" type="application/json">{"version":1,"kind":"page","colorMode":"light","pageFocusDefault":false,"enableJsNav":true,"entrance":"none","stagger":"none","keyboardArrows":false,"currentPage":1,"slugs":["page-1"]}</script>
+		<script id="praxity-shell-config" type="application/json">{"version":1,"kind":"page","colorMode":"light","enableJsNav":true,"entrance":"none","stagger":"none","keyboardArrows":false,"currentPage":1,"slugs":["page-1"]}</script>
 	`;
 	document.body.innerHTML = '<nav data-island="nav" inert>Fallback navigation</nav>';
 
@@ -271,7 +271,7 @@ it("restores pending presentation when an external script cannot load", () => {
 it("reports reading preferences through pressed state without overwriting navigation speech", () => {
 	document.head.innerHTML = `
 		<script id="praxity-config" type="application/json">{"strings":{"a11yLargerTextEnabled":"Text enlarged","a11yFocusReadingEnabled":"Guide enabled"}}</script>
-		<script id="praxity-shell-config" type="application/json">{"version":1,"kind":"page","colorMode":"light","pageFocusDefault":false,"enableJsNav":false,"entrance":"none","stagger":"none","keyboardArrows":false,"currentPage":1,"slugs":["page-1"]}</script>
+		<script id="praxity-shell-config" type="application/json">{"version":1,"kind":"page","colorMode":"light","enableJsNav":false,"entrance":"none","stagger":"none","keyboardArrows":false,"currentPage":1,"slugs":["page-1"]}</script>
 	`;
 	document.body.innerHTML = `
 		<div id="praxity-live-region">Page 2 of 3: Lesson</div>
@@ -314,7 +314,7 @@ it("reports reading preferences through pressed state without overwriting naviga
 
 it("hands keyboard fallback navigation to an acknowledging host", () => {
 	document.head.innerHTML = `
-		<script id="praxity-shell-config" type="application/json">{"version":1,"kind":"page","colorMode":"light","pageFocusDefault":false,"enableJsNav":false,"entrance":"none","stagger":"none","keyboardArrows":true,"nextHref":"./page-2.html","currentPage":1,"slugs":["page-1","page-2"]}</script>
+		<script id="praxity-shell-config" type="application/json">{"version":1,"kind":"page","colorMode":"light","enableJsNav":false,"entrance":"none","stagger":"none","keyboardArrows":true,"nextHref":"./page-2.html","currentPage":1,"slugs":["page-1","page-2"]}</script>
 	`;
 	const navigate = vi.fn(() => true);
 	window.__praxityNavigatePageHref = navigate;
@@ -329,7 +329,7 @@ it("focuses and centers a block deep link in server-rendered content", () => {
 	vi.spyOn(document, "readyState", "get").mockReturnValue("loading");
 	history.replaceState(null, "", "/course/page-1.html#block-target");
 	document.head.innerHTML = `
-		<script id="praxity-shell-config" type="application/json">{"version":1,"kind":"page","colorMode":"light","pageFocusDefault":false,"enableJsNav":false,"entrance":"none","stagger":"none","keyboardArrows":false,"currentPage":1,"slugs":["page-1"]}</script>
+		<script id="praxity-shell-config" type="application/json">{"version":1,"kind":"page","colorMode":"light","enableJsNav":false,"entrance":"none","stagger":"none","keyboardArrows":false,"currentPage":1,"slugs":["page-1"]}</script>
 	`;
 
 	initializeCourseShell();

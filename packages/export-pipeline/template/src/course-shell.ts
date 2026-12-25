@@ -21,7 +21,6 @@ type PageShellConfig = {
 	version: 1;
 	kind: "page";
 	colorMode: "light" | "dark" | "auto";
-	pageFocusDefault: boolean;
 	enableJsNav: boolean;
 	entrance: "none" | "fade" | "slide" | "scale";
 	stagger: "none" | "sequential";
@@ -87,7 +86,6 @@ function readConfig(): CourseShellConfig | null {
 			version: 1,
 			kind: "page",
 			colorMode,
-			pageFocusDefault: value.pageFocusDefault === true,
 			enableJsNav: value.enableJsNav === true,
 			entrance,
 			stagger: value.stagger === "sequential" ? "sequential" : "none",
@@ -140,7 +138,7 @@ function applyColorMode(mode: PageShellConfig["colorMode"]): void {
 
 function applyFirstPaintPreferences(config: PageShellConfig): void {
 	const stored = readA11yPreferences();
-	applyA11yPreferences(stored.textSize ?? "default", stored.focusChoice ?? config.pageFocusDefault);
+	applyA11yPreferences(stored.textSize ?? "default", stored.focusChoice ?? false);
 	const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 	applyReducedMotion(motion?.matches ?? false);
 	motion?.addEventListener("change", (event) => applyReducedMotion(event.matches));
@@ -230,7 +228,7 @@ function installReadingPreferences(config: PageShellConfig): void {
 		let focusChoice = stored.focusChoice;
 
 		const sync = () => {
-			const focusMode = focusChoice ?? config.pageFocusDefault;
+			const focusMode = focusChoice ?? false;
 			applyA11yPreferences(textSize, focusMode);
 			writeA11yPreferences({ textSize, focusChoice });
 			for (const [button, active] of [
@@ -251,7 +249,7 @@ function installReadingPreferences(config: PageShellConfig): void {
 			sync();
 		});
 		focusButton?.addEventListener("click", () => {
-			focusChoice = !(focusChoice ?? config.pageFocusDefault);
+			focusChoice = !focusChoice;
 			sync();
 		});
 		toolbar.addEventListener("keydown", (event) => {

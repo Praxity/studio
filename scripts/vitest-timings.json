@@ -300,7 +300,6 @@
 		"packages/export-pipeline/tests/integration.test.ts": 4795,
 		"packages/export-pipeline/tests/learning-patterns-notices.test.ts": 82,
 		"packages/export-pipeline/tests/manifest.test.ts": 46,
-		"packages/export-pipeline/tests/page-nav-overrides.test.ts": 141,
 		"packages/export-pipeline/tests/pagespeed-sample-fixture.test.ts": 310,
 		"packages/export-pipeline/tests/parser-fidelity.test.ts": 1612,
 		"packages/export-pipeline/tests/published-output/assessment-group.test.ts": 1431,

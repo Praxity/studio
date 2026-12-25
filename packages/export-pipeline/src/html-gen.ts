@@ -13,7 +13,6 @@ import {
 	navArchetypeToLayoutClass,
 	toNavArchetype,
 } from "@praxity/grammar/src/nav-archetype-layout.ts";
-import { getPageFocusDefault } from "@praxity/grammar/src/page-nav-overrides.ts";
 import {
 	choiceFactError,
 	choiceStateQuestion,
@@ -1504,7 +1503,6 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	const slidesLayout = effectiveLayoutArchetype === "slides";
 	const stepsLayout = effectiveLayoutArchetype === "steps";
 	const persistentOutlineLayout = effectiveLayoutArchetype === "sidebar" || stepsLayout;
-	const pageFocusDefault = getPageFocusDefault(page.data) === true;
 
 	const runtimeBlocks = flattenLogicBlocks(page.blocks);
 	const logicBlocks = runtimeBlocks
@@ -1676,12 +1674,8 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 			: authoredLessonTime ||
 				interpolate(localeStrings.narrativeReadTime, { minutes: courseEstimatedMinutes }));
 
-	const pageDurationOverride =
-		typeof page.data?.duration === "string" ? page.data.duration : undefined;
-	const showPageDuration =
-		pageDurationOverride === "show" ||
-		(pageDurationOverride !== "hide" && pageNavToggles.navReadingTime === true);
-	const displayedReadingTimeMinutes = showPageDuration ? readingTimeMinutes : 0;
+	const displayedReadingTimeMinutes =
+		pageNavToggles.navReadingTime === true ? readingTimeMinutes : 0;
 	const durationInCourseOutline = showsCourseOutline(pageNavToggles, totalPages, pageRole);
 	const standaloneProgressDots =
 		nativeNav &&
@@ -1797,7 +1791,6 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		sectionCount,
 		readingTimeMinutes,
 		pageProgress,
-		pageFocusDefault,
 		sectionRhythm,
 		dividerStyle: "none",
 		texture: "none",
@@ -1867,7 +1860,6 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		version: 1,
 		kind: "page",
 		colorMode: config.colorMode ?? "light",
-		pageFocusDefault,
 		enableJsNav: !suppressNav && nativeNav,
 		entrance: shouldEmitHtmlOnlyNoJs ? "none" : (config.motionEntrance ?? "none"),
 		stagger: shouldEmitHtmlOnlyNoJs ? "none" : (config.motionStagger ?? "none"),
@@ -2849,7 +2841,7 @@ export function renderHtmlDocument(
 			const glossaryPage: PraxityPage = {
 				id: "glossary",
 				title: localeStrings.glossaryHeading,
-				data: { nav: "none", navKeyboardArrows: false },
+				data: { nav: "none" },
 				blocks: [
 					{
 						id: "glossary-heading",

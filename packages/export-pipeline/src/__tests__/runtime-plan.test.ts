@@ -699,6 +699,15 @@ describe("planPageRuntime", () => {
 		});
 	});
 
+	it("gives the glossary page no course navigation", () => {
+		const { effectiveLayoutArchetype, pageNavToggles } = resolvePageNavigation(
+			{ ...plainConfig, navigationStyle: "sidebar", navToggles: { navOutline: true } },
+			{ ...page(), data: { nav: "none" } },
+		);
+		expect(effectiveLayoutArchetype).toBe("none");
+		expect(pageNavToggles).toMatchObject({ navOutline: false, navTopBar: false });
+	});
+
 	it("resolves a course without an archetype to steps and keeps explicit archetypes", () => {
 		expect(resolvePageNavigation(plainConfig, page()).effectiveLayoutArchetype).toBe("steps");
 		expect(

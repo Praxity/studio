@@ -38,7 +38,6 @@ interface ViewerConfigLike {
 	pageIdMap?: Record<string, string>;
 	pageTitle?: string;
 	basePath?: string;
-	pageFocusDefault?: boolean;
 	pageRole?: string;
 	navSwipeGestures?: boolean;
 	navEdgeArrows?: boolean;
