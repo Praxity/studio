@@ -32,6 +32,7 @@ import {
 	blocksToText,
 	optionFeedbackHtml,
 	optionLabelHtml,
+	optionReport,
 	prepareAssessmentContent,
 	prepareAssessmentDescriptionHtml,
 	prepareAssessmentOptionHtml,
@@ -91,7 +92,7 @@ import {
 } from "../learner-block-state";
 import type { LearnerStateValue, SavedAssessmentState } from "../learner-state";
 import { processMathSpans } from "../math/process-math-spans";
-import { htmlToPlainText, sanitizeHtml } from "../sanitize";
+import { sanitizeHtml } from "../sanitize";
 import { SceneHeader } from "../scene-header";
 import type {
 	AssessmentBlockData,
@@ -1716,10 +1717,8 @@ export function PreviewAssessmentBlock({
 				: "standard";
 	const required = data.required ?? isGraded;
 	const shuffle = assessmentShuffle(data);
-	const { stemHtml, stemContent, stemPlainText, descriptionHtml } = prepareAssessmentContent(
-		data,
-		s.questionLabel,
-	);
+	const { stemHtml, stemContent, stemPlainText, stemName, descriptionHtml } =
+		prepareAssessmentContent(data, s.questionLabel);
 	const questionStemId = `assessment-question-${blockId}`;
 	const choiceHasKnownAnswer =
 		assessmentType === "choice" &&
@@ -1998,7 +1997,7 @@ export function PreviewAssessmentBlock({
 		return choiceInteractionReport(
 			response.options.map((option) => ({
 				id: option.id,
-				label: htmlToPlainText(optionLabelHtml(option as unknown as Record<string, unknown>)),
+				...optionReport(option as unknown as Record<string, unknown>),
 			})),
 			response.selectionMode === "multiple"
 				? choiceSelectedIds
@@ -2367,7 +2366,7 @@ export function PreviewAssessmentBlock({
 						data={data}
 						showVerdict={reviewedUnknown || (canAutoScore && (feedbackEnabled || revealAnswers))}
 						showAuthoredFeedback={authoredFeedbackEnabled}
-						stemText={stemPlainText}
+						stemText={stemName}
 						describedBy={joinIds(
 							describedBy,
 							choiceReviewPending ? `${blockId}-choice-history-notice` : undefined,
@@ -2384,7 +2383,7 @@ export function PreviewAssessmentBlock({
 						blockId={blockId}
 						response={response as MatchingResponse}
 						shuffle={shuffle}
-						stemText={stemPlainText}
+						stemText={stemName}
 						describedBy={describedBy}
 						required={effectiveRequired}
 						selections={matchingSelections}
@@ -2405,7 +2404,7 @@ export function PreviewAssessmentBlock({
 							handleNonChoiceInteraction();
 							setSequenceOrder(value);
 						}}
-						stemText={stemPlainText}
+						stemText={stemName}
 						describedBy={describedBy}
 						disabled={Boolean(revealAnswers && isChecked)}
 					/>
@@ -2424,7 +2423,7 @@ export function PreviewAssessmentBlock({
 								setAttemptCount(0);
 							}
 						}}
-						stemText={stemPlainText}
+						stemText={stemName}
 						describedBy={describedBy}
 						required={effectiveRequired}
 						savedAt={journal ? journalSavedAt : undefined}
@@ -2440,7 +2439,7 @@ export function PreviewAssessmentBlock({
 							handleNonChoiceInteraction();
 							setFillBlankValues(value);
 						}}
-						stemText={stemPlainText}
+						stemText={stemName}
 						describedBy={describedBy}
 						required={effectiveRequired}
 						checked={isChecked}
@@ -2456,7 +2455,7 @@ export function PreviewAssessmentBlock({
 						blockId={blockId}
 						response={response as CategorizeResponse}
 						shuffle={shuffle}
-						stemText={stemPlainText}
+						stemText={stemName}
 						describedBy={describedBy}
 						required={effectiveRequired}
 						assignments={categorizeAssignments}
@@ -2483,7 +2482,7 @@ export function PreviewAssessmentBlock({
 							hotspotResetRef.current = fn;
 						}}
 						disabled={isChecked}
-						stemText={stemPlainText}
+						stemText={stemName}
 						describedBy={describedBy}
 					/>
 				);
@@ -2709,7 +2708,9 @@ export function PreviewAssessmentBlock({
 		if (!revealAnswers || !isChecked || isCorrectAnswer || !response) return [];
 		switch (response.type) {
 			case "choice":
-				return response.options.filter((option) => option.isCorrect).map((option) => option.label);
+				return response.options
+					.filter((option) => option.isCorrect)
+					.map((option) => optionLabelHtml(option as unknown as Record<string, unknown>));
 			case "matching":
 				return response.pairs
 					.filter((pair) => matchingSelections[pair.id] !== pair.correctMatch)
@@ -2941,7 +2942,13 @@ export function PreviewAssessmentBlock({
 											<AnswerList>
 												{revealedAnswerLabels.map((label, index) => (
 													// biome-ignore lint/suspicious/noArrayIndexKey: answer order is fixed after submission
-													<li key={index}>{resolveOptionLabel({ label })}</li>
+													<li key={index}>
+														{resolveOptionLabel(
+															response?.type === "choice"
+																? { label, _inline: { label } }
+																: { label },
+														)}
+													</li>
 												))}
 											</AnswerList>
 										</div>

@@ -166,8 +166,8 @@ describe("course PDF preparation and host boundary", () => {
 			),
 		).typstSource;
 		expect(source).toContain("#footnote[A source\\.]");
-		expect(source).toContain("Term#footnote[Heading definition\\.]");
-		expect(source).toContain("word (Body definition\\.)");
+		expect(source).toContain("Term#context[#footnote[Heading definition\\.]]");
+		expect(source).toContain("word#context[ (Body definition\\.)]");
 		expect(source).not.toContain("Sources");
 		const narratedBlocks = readBlockSource(
 			"# Untitled {hideTitle}\n\n::: accordion\n:: Sources\n@sources\n:::\n",

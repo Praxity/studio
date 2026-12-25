@@ -537,6 +537,32 @@ it.each([
 	},
 );
 
+it("a mention nobody defined stops every export, and Studio opens and says where it is", async () => {
+	const root = await fixture();
+	await writeFile(path.join(root, "lesson.prax"), "# Page\n\nWear [PPE]{}.\n");
+	await persistFixtureIdentity(root);
+	for (const format of ["html", "scorm-1.2", "scorm-2004", "xapi", "pdf"] as const)
+		await expect(
+			exportProject({ ...options(root), adviceLocale: "fr", format }),
+		).rejects.toMatchObject({
+			code: "undefined-glossary-term",
+			message: expect.stringContaining(
+				"lesson.prax:3:6: undefined-glossary-term: Aucune leçon de ce cours ne définit « PPE »",
+			),
+		});
+	const session = await createStudioProjectSession(root, preview(root));
+	sessions.push(session);
+	await expect(session.invoke("canvasPreviewBuild", {})).rejects.toMatchObject({
+		status: 422,
+		code: "practice_refused",
+		message: expect.stringContaining('No lesson in this course defines "PPE"'),
+		details: {
+			diagnostics: [{ code: "undefined-glossary-term", file: "lesson.prax", line: 3, column: 6 }],
+		},
+	});
+	expect(mocks.compileCourse).not.toHaveBeenCalled();
+});
+
 it("the real HTML CLI refuses a practice-only source violation", async () => {
 	const root = await fixture();
 	await writeFile(

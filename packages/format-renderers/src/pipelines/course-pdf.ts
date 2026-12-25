@@ -787,8 +787,8 @@ export function buildCoursePdfSource(
 						if (!inAnswers && !glossary.has(term.toLocaleLowerCase(lesson.locale)))
 							glossary.set(term.toLocaleLowerCase(lesson.locale), { term, definition });
 						return headingIds.has(id)
-							? `${content}#footnote[${escapeTypst(definition)}]`
-							: `${content} (${escapeTypst(definition)})`;
+							? `${content}#context[#footnote[${escapeTypst(definition)}]]`
+							: `${content}#context[ (${escapeTypst(definition)})]`;
 					}
 					if (attr("data-math-latex") !== undefined) {
 						let ancestor: typeof node | typeof node.parentNode = node;

@@ -7,6 +7,7 @@ import {
 } from "@praxity/export-pipeline";
 import {
 	CoursePracticeAdmissionError,
+	courseGlossaryDiagnostics,
 	type DesignVariants,
 	lessonBlockAtLine,
 	lessonErrorMessage,
@@ -114,15 +115,19 @@ function sourceDiagnostics(
 
 export function lessonDiagnostics(
 	identity: ResolvedCourseIdentity,
+	listedLessons: readonly string[],
 	locale = "en",
 	format: "runtime" | "native-pdf" = "runtime",
 ): { practice: PracticeSourceDiagnostic[]; diagnostics: LessonDiagnostic[] } {
 	const files = [...identity.lessons.keys()];
-	const practice = practiceAdmissionDiagnostics(
-		[...identity.lessons].map(([path, read]) => ({ path, read })),
-		locale,
-		format,
-	);
+	const practice = [
+		...practiceAdmissionDiagnostics(
+			[...identity.lessons].map(([path, read]) => ({ path, read })),
+			locale,
+			format,
+		),
+		...courseGlossaryDiagnostics(listedLessons, identity.lessons, locale),
+	];
 	const diagnostics = [
 		...practice.map((diagnostic) => {
 			const read = identity.lessons.get(diagnostic.file);
@@ -135,10 +140,11 @@ export function lessonDiagnostics(
 
 function assertPublishableLessons(
 	identity: ResolvedCourseIdentity,
+	listedLessons: readonly string[],
 	locale?: string,
 	format?: "runtime" | "native-pdf",
 ): void {
-	const { practice, diagnostics } = lessonDiagnostics(identity, locale, format);
+	const { practice, diagnostics } = lessonDiagnostics(identity, listedLessons, locale, format);
 	if (diagnostics.length)
 		throw new LessonDiagnosticsError(
 			practice[0]?.code ?? "project_invalid",
@@ -149,11 +155,12 @@ function assertPublishableLessons(
 
 export async function resolvePublishableLessons(
 	projectDir: string,
+	listedLessons: readonly string[],
 	locale?: string,
 	format?: "runtime" | "native-pdf",
 ): Promise<ResolvedCourseIdentity> {
 	const identity = await resolveLessonSources(projectDir);
-	assertPublishableLessons(identity, locale, format);
+	assertPublishableLessons(identity, listedLessons, locale, format);
 	return identity;
 }
 
