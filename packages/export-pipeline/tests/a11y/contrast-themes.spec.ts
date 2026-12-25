@@ -332,6 +332,78 @@ test.describe("theme variants", () => {
 			expect(muted, "arrow is quieter than an available one").toBeLessThan(available * 0.7);
 		});
 
+	for (const [mode, forcedColors] of [
+		["light", "none"],
+		["dark", "none"],
+		["custom", "none"],
+		["light", "active"],
+	] as const)
+		test(`every disabled lesson button is pale with a muted label ${mode} ${forcedColors}`, async ({
+			page,
+		}) => {
+			await page.emulateMedia({ forcedColors });
+			if (forcedColors === "active")
+				test.skip(!(await forcedPalette(page)), "This engine does not emulate forced colours");
+			const baseUrl = readThemeVariantUrl(THEME_URLS[mode]);
+			expect(baseUrl, `Missing theme URL for '${mode}'`).toBeTruthy();
+			if (!baseUrl) return;
+			await page.goto(`${baseUrl}/page-3.html`, { waitUntil: "domcontentloaded" });
+			await waitForHydration(page);
+			await waitForAssessmentHydration(page);
+			const question = page
+				.locator('[data-island="assessment"]')
+				.filter({ has: page.locator("textarea") });
+			await question.locator("textarea").fill("Draft");
+			const submit = question.locator("[data-assessment-submit]");
+			await expect(submit).toBeEnabled();
+			const available = await computedContrast(submit, "backgroundColor");
+			await question.locator("textarea").fill("");
+			await expect(submit).toBeDisabled();
+			await submit.evaluate((button) => {
+				button.insertAdjacentHTML(
+					"afterend",
+					`<span class="praxity-text-response-downloads"><button class="praxity-btn" disabled>Download</button></span>
+					<button class="praxity-ag-submit-btn" disabled>Submit all</button>
+					<button class="praxity-button" disabled>Print</button>
+					<button class="praxity-button" data-variant="outline" aria-disabled="true">Check</button>
+					<span class="praxity-card-controls"><button disabled>Next</button></span>
+					<button class="praxity-sequence-scroll-button" style="position:static" aria-disabled="true">More</button>
+					<button class="praxity-button" data-variant="filled" aria-disabled="true" aria-pressed="true">Yes</button>`,
+				);
+			});
+			const buttons = question.locator(
+				':is(button:disabled, button[aria-disabled="true"]):not([aria-pressed="true"])',
+			);
+			await expect(buttons).toHaveCount(7);
+			const paints = await buttons.evaluateAll((elements) =>
+				elements.map((element) => {
+					const { backgroundColor, borderTopColor, color, opacity } = getComputedStyle(element);
+					return { backgroundColor, borderTopColor, color, opacity };
+				}),
+			);
+			for (const paint of paints) expect(paint).toEqual(paints[0]);
+			if (forcedColors === "active") {
+				const unavailable = await page.evaluate(() => {
+					const probe = document.body.appendChild(document.createElement("span"));
+					probe.style.color = "GrayText";
+					const { color } = getComputedStyle(probe);
+					probe.remove();
+					return color;
+				});
+				expect(paints[0].color).toBe(unavailable);
+				return;
+			}
+			expect(await computedContrast(submit, "backgroundColor"), "pale").toBeLessThan(1.3);
+			expect(available, "an available Submit is not pale").toBeGreaterThan(3);
+			const label = await computedContrast(submit);
+			expect(label, "label stays visible").toBeGreaterThanOrEqual(2.5);
+			expect(label, "label is muted").toBeLessThan(4.5);
+			await expect(question.locator('[aria-pressed="true"]')).not.toHaveCSS(
+				"background-color",
+				paints[0].backgroundColor,
+			);
+		});
+
 	for (const mode of ["light", "dark"] as const) {
 		for (const forcedColors of ["none", "active"] as const) {
 			test(`assessment controls retain contrast with their owning tokens ${mode} ${forcedColors}`, async ({
