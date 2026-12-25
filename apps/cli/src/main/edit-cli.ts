@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import {
+	type OperationRefusal,
 	type OperationRefusalCode,
 	operationRefusalCodes,
 } from "@praxity/grammar/src/operations/contract.ts";
 import { CourseSettingError } from "../shared/course-manifest";
+import { OldFormatError } from "../shared/old-format-error";
 import { projectIdentityRecoveryAdvice } from "../shared/project-write-errors";
 import type { CliExecution } from "./cli";
 import en from "./cli-messages/en.json" with { type: "json" };
@@ -63,6 +65,7 @@ class EditRefusal extends Error {
 		readonly code: OperationRefusalCode | "failed",
 		readonly pageSelection?: RefusalMessage,
 		readonly sourceError?: SourceRefusal,
+		readonly reason?: OperationRefusal["reason"],
 	) {
 		super(code);
 	}
@@ -324,7 +327,7 @@ export async function runEditCli(args: string[]): Promise<CliExecution> {
 			["--at", "--line", "--page", "--find"].filter((key) => options.has(key)).length !== 1 ||
 			options.has("--page") !== options.has("--block")
 		)
-			invalid();
+			throw new EditRefusal("invalid-args", { key: "oneSelector", params: {} });
 		if (options.has("--rendered") && (args[2] !== "setText" || !options.has("--at"))) invalid();
 		const expected = options.get("--expect-revision");
 		if (expected !== undefined && !/^[a-f0-9]{64}$/u.test(expected)) invalid();
@@ -350,8 +353,9 @@ export async function runEditCli(args: string[]): Promise<CliExecution> {
 			| Awaited<ReturnType<OperationService["apply"]>>;
 		const summary = messages[language].applied.replace("{operation}", args[2]);
 		if (field) {
-			if (!expected || Object.keys(values).some((key) => !["field", "text"].includes(key)))
-				invalid();
+			if (!expected) throw new EditRefusal("invalid-args", { key: "renderedUsage", params: {} });
+			if (Object.keys(values).some((key) => !["field", "text"].includes(key)))
+				throw new EditRefusal("invalid-args", await argumentsMessage("setText"));
 			const request = {
 				transactionId: randomUUID(),
 				operation: "setText",
@@ -386,7 +390,13 @@ export async function runEditCli(args: string[]): Promise<CliExecution> {
 							: undefined,
 					});
 		}
-		if (!result.ok) throw new EditRefusal(result.code, undefined, result.sourceError);
+		if (!result.ok)
+			throw new EditRefusal(
+				result.code,
+				result.code === "invalid-args" ? await argumentsMessage(args[2]) : undefined,
+				result.sourceError,
+				result.reason,
+			);
 		const output = {
 			schema: 1,
 			ok: true,
@@ -416,6 +426,18 @@ export async function runEditCli(args: string[]): Promise<CliExecution> {
 	} catch (error) {
 		return failure(error, language, json);
 	}
+}
+
+async function argumentsMessage(operation: string): Promise<RefusalMessage | undefined> {
+	const { operationRegistry, setTextFields } = await import("@praxity/operations");
+	if (!Object.hasOwn(operationRegistry, operation))
+		return { key: "unknownOperation", params: { operation } };
+	if (["insertBlock", "insertPage", "pasteBlocks", "mergeBlocks"].includes(operation))
+		return { key: "needsLessonFile", params: { operation } };
+	if (operation === "setText")
+		return { key: "setTextArguments", params: { fields: setTextFields.join(", ") } };
+	const names = operationRegistry[operation].join(", ");
+	return names ? { key: "operationArguments", params: { operation, arguments: names } } : undefined;
 }
 
 type BlockInspection = typeof import("./operations/block-inspection");
@@ -473,13 +495,14 @@ function failure(
 ): CliExecution {
 	const code = error instanceof EditRefusal ? error.code : "failed";
 	const pageSelection = error instanceof EditRefusal ? error.pageSelection : undefined;
+	const reason = error instanceof EditRefusal ? error.reason : undefined;
 	const message = pageSelection
 		? messages[language][pageSelection.key].replace(/\{(\w+)\}/gu, (match, key) =>
 				String(pageSelection.params[key] ?? match),
 			)
 		: code === "invalid-args" && invalidMessage
 			? invalidMessage
-			: editRefusalCatalogue[code][language];
+			: ((reason && sourceErrorRepair(language, reason)) ?? editRefusalCatalogue[code][language]);
 	const exitCode = editExitCodes[code];
 	const candidates = pageSelection?.candidates;
 	const sourceError = error instanceof EditRefusal ? error.sourceError : undefined;
@@ -489,7 +512,11 @@ function failure(
 					reason:
 						projectIdentityRecoveryAdvice(error, language) ??
 						(error instanceof Error
-							? (CourseSettingError.in(language, error) ?? error).message
+							? (
+									CourseSettingError.in(language, error) ??
+									OldFormatError.in(language, error) ??
+									error
+								).message
 							: String(error)),
 				}
 			: sourceError

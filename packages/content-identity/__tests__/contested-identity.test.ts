@@ -73,8 +73,8 @@ describe("a copy never takes the ID of a changed original", () => {
 		["other correct answer", lifting.replace("(x) C", "( ) C").replace("( ) At", "(x) At")],
 		["changed setting", lifting.replace("box?", "box? {attempts=3}")],
 		[
-			"question wrapped in a note",
-			lifting.replace(question, `::: note\n${question.replace("box", "bax")}:::\n`),
+			"question wrapped in an accordion",
+			lifting.replace(question, `::: accordion\n:: One\n${question.replace("box", "bax")}:::\n`),
 		],
 	];
 	it.each(

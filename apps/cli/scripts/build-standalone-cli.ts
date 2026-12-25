@@ -71,6 +71,13 @@ execFileSync(
 	],
 	{ stdio: "inherit" },
 );
+const sourceRevision = execFileSync("git", ["rev-parse", "HEAD"], {
+	cwd: repoDir,
+	encoding: "utf8",
+}).trim();
+const sourceTreeDirty = Boolean(
+	execFileSync("git", ["status", "--porcelain"], { cwd: repoDir, encoding: "utf8" }).trim(),
+);
 const bundle = await build({
 	entryPoints: { praxity: path.join(desktopDir, "src/main/standalone-cli.ts") },
 	outdir: outputDir,
@@ -90,6 +97,9 @@ const bundle = await build({
 	define: {
 		"process.env.NODE_ENV": '"production"',
 		"process.env.PRAXITY_APP_VERSION": JSON.stringify(version),
+		"process.env.PRAXITY_SOURCE_REVISION": JSON.stringify(
+			`${sourceRevision.slice(0, 8)}${sourceTreeDirty ? ", uncommitted changes" : ""}`,
+		),
 		"process.env.PRAXITY_VIEWER_SOURCE_HASH": JSON.stringify(metadata.viewerSourceHash),
 	},
 });
@@ -271,10 +281,6 @@ for (const file of [
 	"packages/export-pipeline/src/third-party-notices.ts",
 ])
 	await recordInput(path.join(repoDir, file), "private-build-tooling");
-const sourceRevision = execFileSync("git", ["rev-parse", "HEAD"], {
-	cwd: repoDir,
-	encoding: "utf8",
-}).trim();
 const inventory = {
 	schemaVersion: 1,
 	name: "@praxity/studio",
@@ -282,9 +288,7 @@ const inventory = {
 	distribution: "npm-tarball",
 	license: "MIT",
 	sourceRevision,
-	sourceTreeDirty: Boolean(
-		execFileSync("git", ["status", "--porcelain"], { cwd: repoDir, encoding: "utf8" }).trim(),
-	),
+	sourceTreeDirty,
 	node: STANDALONE_NODE_RANGE,
 	buildNode: process.version,
 	entrypoint: "praxity.mjs",

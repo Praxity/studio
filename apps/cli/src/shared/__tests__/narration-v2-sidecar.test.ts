@@ -7,6 +7,7 @@ import {
 	resolveLessonNarration,
 	serializeNarrationSidecarV2,
 } from "../narration-sidecar";
+import { OldFormatError } from "../old-format-error";
 
 const id = "00000000-0000-4000-8000-000000000001";
 describe("N1 v2 persistence", () => {
@@ -146,9 +147,17 @@ describe("N1 v2 persistence", () => {
 		expect(serializeNarrationSidecarV2(parseNarrationSidecarV2(bytes))).toBe(bytes);
 		expect(parseNarrationSidecarV2(bytes)).toEqual(value);
 	});
-	it("refuses v1 in the grammar 4 path with the conversion command", () => {
-		expect(() => parseNarrationSidecarV2("version: 1\nlessons: {}\n")).toThrow(
-			/pnpm --dir \.\.\/praxity-converter --filter @praxity\/convert convert/,
+	it("refuses v1 and names the Studio version to use in English and French", () => {
+		const read = () => parseNarrationSidecarV2("version: 1\nlessons: {}\n");
+		expect(read).toThrow("use the version of Studio it was made with");
+		let refusal: unknown;
+		try {
+			read();
+		} catch (error) {
+			refusal = error;
+		}
+		expect(OldFormatError.in("fr", refusal)?.message).toContain(
+			"utilisez la version de Studio avec laquelle il a été créé",
 		);
 	});
 	it.each(["role: invalid", "role: body\n          unexpected: true"])(

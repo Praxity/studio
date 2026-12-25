@@ -126,7 +126,7 @@ describe("content in a question's text", () => {
 			);
 			for (const view of views) {
 				const image = view?.querySelector("img");
-				expect(image?.getAttribute("src")).toBe("/assets/valve.png");
+				expect(image?.getAttribute("src")).toBe("assets/valve.png");
 				expect(image?.getAttribute("alt")).toBe('The "main" valve');
 			}
 		},

@@ -36,6 +36,7 @@ const units: Record<string, Record<Language, [one: string, many: string]>> = {
 	image: { en: ["image", "images"], fr: ["image", "images"] },
 	spot: { en: ["spot", "spots"], fr: ["zone", "zones"] },
 	task: { en: ["task", "tasks"], fr: ["tâche", "tâches"] },
+	table: { en: ["table", "tables"], fr: ["tableau", "tableaux"] },
 	back: { en: ['"::: back"', '"::: back"'], fr: ["« ::: back »", "« ::: back »"] },
 	item: { en: ['"::" item', '"::" items'], fr: ["élément « :: »", "éléments « :: »"] },
 };
@@ -113,6 +114,10 @@ const answerProblems: Record<string, Record<Language, Text>> = {
 	"flat-scale": {
 		en: "The labels of a scale can’t contain a nested list. Put every label at the same level.",
 		fr: "Les étiquettes d’une échelle ne peuvent pas contenir de liste imbriquée. Mettez-les toutes au même niveau.",
+	},
+	"flat-statements": {
+		en: "A statement can’t contain a nested list. Put every statement at the same level.",
+		fr: "Un énoncé ne peut pas contenir de liste imbriquée. Mettez tous les énoncés au même niveau.",
 	},
 	"matrix-statements-required": {
 		en: 'Write at least one statement to rate after the scale, such as "- Statement".',
@@ -262,8 +267,8 @@ const messages = {
 		fr: "« {term} » a déjà une définition différente à {firstPath}:{firstLine}. Gardez une seule définition et écrivez [{term}]{} partout ailleurs.",
 	},
 	"grammar-3": {
-		en: "This lesson uses the old lesson format (grammar 3), which Studio no longer reads. To convert a copy of the course, set up the converter from tag converter-v3-to-v4 as described in docs/context/converter-archive.md of the Praxity/studio repository on GitHub. Then run: {command}",
-		fr: "Cette leçon utilise l’ancien format de leçon (grammaire 3), que Studio ne lit plus. Pour convertir une copie du cours, installez le convertisseur depuis l’étiquette converter-v3-to-v4, comme l’explique docs/context/converter-archive.md dans le dépôt Praxity/studio sur GitHub. Exécutez ensuite : {command}",
+		en: "This lesson uses the old lesson format (grammar 3), which this version of Studio doesn’t read. To open or export this course, use the version of Studio it was made with.",
+		fr: "Cette leçon utilise l’ancien format de leçon (grammaire 3), que cette version de Studio ne lit pas. Pour ouvrir ou exporter ce cours, utilisez la version de Studio avec laquelle il a été créé.",
 	},
 	"detached-option-feedback": {
 		en: 'This feedback isn’t in the right place. Write "feedback:" on the line after its option, and "correct:" or "incorrect:" before the first option.',
@@ -282,8 +287,8 @@ const messages = {
 		fr: "Le niveau du titre dépasse les niveaux pris en charge.",
 	},
 	"part-colon-spacing": {
-		en: "Add a space after the part’s colon.",
-		fr: "Ajoutez une espace après les deux-points de la partie.",
+		en: 'Remove the space before the colon. Write "{name}:".',
+		fr: "Retirez l’espace avant les deux-points. Écrivez « {name}: ».",
 	},
 	"missing-part": {
 		en: 'Add a line that starts with "{name}:" to this activity.',
@@ -484,21 +489,29 @@ const messages = {
 		fr: "L’adresse de ce lien contient un espace ou un saut de ligne. Retirez tout espace ou titre avant ou après l’adresse, et écrivez %20 pour un espace à l’intérieur, par exemple /assets/mon%20guide.pdf. Si ce n’est pas un lien, écrivez \\[ pour afficher le crochet.",
 	},
 	"disallowed-child": {
-		en: ({ type, child, rule }) => {
+		en: ({ type, child, childKind, rule }) => {
 			if (rule === "image-first") return 'Start this "float" block with its image.';
 			if (rule === "caption-required") return "Write a caption under the image of this figure.";
 			if (rule === "continuation")
 				return "Studio can’t read this line here. If it continues the text above, start it with two spaces. Otherwise, remove it.";
 			if (child === "back") return 'Put "::: back" directly inside an item of a "cards" block.';
+			if (childKind === "block")
+				return `${capital(owner.en(child))} can’t go inside ${owner.en(type)}. Put it before or after the "${type}" block.`;
+			if (child === "body" && !Object.hasOwn(places, String(type)))
+				return `This text can’t go inside ${owner.en(type)}. Put it before or after the block.`;
 			return `This can’t go inside ${owner.en(type)}. Move it out, or remove it.`;
 		},
-		fr: ({ type, child, rule }) => {
+		fr: ({ type, child, childKind, rule }) => {
 			if (rule === "image-first") return "Commencez ce bloc « float » par son image.";
 			if (rule === "caption-required") return "Écrivez une légende sous l’image de cette figure.";
 			if (rule === "continuation")
 				return "Studio ne peut pas lire cette ligne ici. Si elle continue le texte au-dessus, commencez-la par deux espaces. Sinon, retirez-la.";
 			if (child === "back")
 				return "Placez « ::: back » directement dans un élément d’un bloc « cards ».";
+			if (childKind === "block")
+				return `${capital(owner.fr(child))} ne peut pas aller dans ${owner.fr(type)}. Placez-le avant ou après le bloc « ${type} ».`;
+			if (child === "body" && !Object.hasOwn(places, String(type)))
+				return `Ce texte ne peut pas aller dans ${owner.fr(type)}. Placez-le avant ou après le bloc.`;
 			return `Ceci ne peut pas aller dans ${owner.fr(type)}. Déplacez-le ailleurs ou retirez-le.`;
 		},
 	},
@@ -525,16 +538,28 @@ const messages = {
 		fr: "L’intervenant n’appartient pas à la distribution du cours.",
 	},
 	"unknown-logic-name": {
-		en: "The logic target is unknown.",
-		fr: "La cible de la règle est inconnue.",
+		en: ({ line, name, holdsNext }) =>
+			holdsNext
+				? `The condition on line ${line} reads @${name}, but no published block has that name, so this rule could block Next for good. Check the spelling and capital letters, or add the name to the block.`
+				: "The logic target is unknown.",
+		fr: ({ line, name, holdsNext }) =>
+			holdsNext
+				? `La condition de la ligne ${line} lit @${name}, mais aucun bloc publié ne porte ce nom. Cette règle pourrait donc bloquer Suivant pour de bon. Vérifiez l’orthographe et les majuscules, ou ajoutez ce nom au bloc.`
+				: "La cible de la règle est inconnue.",
 	},
 	"duplicate-logic-name": {
 		en: "The logic name is repeated.",
 		fr: "Le nom de la règle est répété.",
 	},
 	"logic-block-other-page": {
-		en: "The condition reads a block on another page.",
-		fr: "La condition lit un bloc d’une autre page.",
+		en: ({ line, name, page, pagePath, pageLine, holdsNext }) =>
+			holdsNext
+				? `The condition on line ${line} can’t read @${name}, because that block is on another page (“${page}”, ${pagePath}:${pageLine}), so this rule could block Next for good. Under “variables:” at the top of the lesson, add a variable, for example “ready: false”. On that other page, add a rule that reads @${name} and sets the variable. Then test the variable in this condition.`
+				: "The condition reads a block on another page.",
+		fr: ({ line, name, page, pagePath, pageLine, holdsNext }) =>
+			holdsNext
+				? `La condition de la ligne ${line} ne peut pas lire @${name}, car ce bloc se trouve sur une autre page (« ${page} », ${pagePath}:${pageLine}). Cette règle pourrait donc bloquer Suivant pour de bon. Sous «\u00a0variables:\u00a0», en haut de la leçon, ajoutez une variable, par exemple «\u00a0ready: false\u00a0». Sur cette autre page, ajoutez une règle qui lit @${name} et définit la variable. Testez ensuite la variable dans cette condition.`
+				: "La condition lit un bloc d’une autre page.",
 	},
 	"unknown-page-style": {
 		en: "The page style is unknown.",

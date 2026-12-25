@@ -167,6 +167,9 @@ describe("studio command", () => {
 	it("dispatches studio, retains existing commands and explains the foreground lifecycle", async () => {
 		expect((await runPraxityCli(["studio", "--help"], runtime)).stdout).toContain("--no-open");
 		expect((await runPraxityCli(["--version"], runtime)).stdout).toBe("0.3.0\n");
+		expect(
+			(await runPraxityCli(["--version"], { ...runtime, sourceRevision: "1a2b3c4d" })).stdout,
+		).toBe("0.3.0 (1a2b3c4d)\n");
 	});
 
 	it.each(

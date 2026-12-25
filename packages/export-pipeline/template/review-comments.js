@@ -1060,6 +1060,7 @@
 		var comments = [];
 		var loadVersion = 0;
 		var loading = false;
+		var threadsLoaded = false;
 		var posting = false;
 		var activePageId = config.pageId;
 		var pageHeading = "";
@@ -2293,6 +2294,7 @@
 				);
 				var changed =
 					initial ||
+					!threadsLoaded ||
 					merged.length !== comments.length ||
 					merged.some(
 						(thread, index) =>
@@ -2300,6 +2302,7 @@
 					);
 				var recovered = loadFailed;
 				loadFailed = false;
+				threadsLoaded = true;
 				pollDelay = 5000;
 				if (!stale.hidden) stale.hidden = true;
 				if (!changed) {

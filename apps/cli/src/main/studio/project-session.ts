@@ -20,6 +20,7 @@ import { z } from "zod";
 import { CourseSettingError } from "../../shared/course-manifest";
 import { parseEditorInput } from "../../shared/editor-session";
 import { lessonFilenameSchema, studioLessonFilenameSchema } from "../../shared/ipc-schemas";
+import { OldFormatError } from "../../shared/old-format-error";
 import { previewMessages } from "../../shared/preview-messages";
 import {
 	NarrationTargetUnresolvedError,
@@ -46,6 +47,7 @@ import {
 	type ResolvedCourseIdentity,
 } from "../identity-store";
 import {
+	admitLessonSources,
 	readLessonSource,
 	resolveLessonSources,
 	resolveLessonSourcesForWrite,
@@ -187,7 +189,7 @@ export async function createStudioProjectSession(
 		root,
 		async () => {
 			const data = await manifestData();
-			for (const filename of data.lessonFilesOnDisk) await readLessonSource(root, filename);
+			await admitLessonSources(root, data.lessonFilesOnDisk);
 			locale = data.manifest.locale?.startsWith("fr") ? "fr" : "en";
 			const candidate = await resolveLessonSourcesForWrite(root, {}, { identitySession });
 			const valid = identitySourceError(candidate) === undefined;
@@ -363,7 +365,8 @@ export async function createStudioProjectSession(
 					);
 				if (error instanceof IdentitySourceError)
 					throw new StudioSessionError(422, error.code, sourceErrorMessage(locale, error));
-				const refusedSetting = CourseSettingError.in(messageLocale, error);
+				const refusedSetting =
+					CourseSettingError.in(messageLocale, error) ?? OldFormatError.in(messageLocale, error);
 				if (refusedSetting)
 					throw new StudioSessionError(422, "project_invalid", refusedSetting.message);
 				if (error instanceof EmptyCourseError)

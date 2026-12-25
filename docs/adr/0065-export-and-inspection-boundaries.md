@@ -54,7 +54,7 @@ Author inspection, preview and publication have different identity and content r
   reference inside a block.
 - `prepareIdentity`: The caller holds the same admission that issued this identity. Recorded commits
   reuse their durable reader projections instead of reconciling twice.
-- `prepareIdentity`: Legacy source must report the converter before I4 publication or persistence
+- `prepareIdentity`: Legacy source must be refused before I4 publication or persistence
   checks.
 - `prepareIdentity`: Practice source refusals precede identity publication. A required container can
   be structurally unresolved and must still report its source-located practice error.

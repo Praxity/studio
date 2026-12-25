@@ -6,7 +6,7 @@ version: "4.0"
 
 # Author Praxity courses
 
-A course folder holds `course.yaml` (lesson order, shared design and cast) and one grammar-4 `.prax` file per lesson. Grammar 3 needs conversion, which this pack doesn't include; stop and tell the person. `praxity` below is Studio's CLI; through Rubato it is `~/.praxity/bin/praxity`.
+A course folder holds `course.yaml` (lesson order, shared design and cast) and one grammar-4 `.prax` file per lesson. Studio doesn't read grammar 3; stop and tell the person to use the version of Studio the course was made with. `praxity` below is Studio's CLI; through Rubato it is `~/.praxity/bin/praxity`.
 
 For a new course from a brief or a training problem, start with Rubato's [`composer` skill](https://github.com/Praxity/rubato/blob/main/skills/composer/SKILL.md). It owns the behaviour, barriers, pattern selection and outline, then hands source writing to this skill.
 

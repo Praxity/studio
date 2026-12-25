@@ -343,7 +343,7 @@ test("candidate dispatches run Chromium only; nightly and ordinary manual runs g
 	]) {
 		assert.deepEqual(engines("published_engines", event, inputs), allPublished);
 		assert.deepEqual(engines("deck_engines", event, inputs), allDeck);
-		assert.deepEqual(engines("editor_engines", event, inputs), ["chromium", "webkit"]);
+		assert.deepEqual(engines("editor_engines", event, inputs), ["chromium", "firefox", "webkit"]);
 	}
 	for (const [output, expected] of [
 		["published_engines", allPublished.slice(0, 3)],
