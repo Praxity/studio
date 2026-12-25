@@ -219,7 +219,3 @@
 .praxity-retrieval-sheet > .praxity-button {
 	margin-block-start: var(--space-6);
 }
-.praxity-retrieval-sheet > .praxity-button:disabled {
-	opacity: 0.55;
-	cursor: default;
-}
