@@ -537,6 +537,29 @@ it.each([
 	},
 );
 
+it("a condition on a field that its block doesn't have stops every export and the preview", async () => {
+	const root = await fixture();
+	await writeFile(
+		path.join(root, "lesson.prax"),
+		"# Page\n::: group Check {name=both}\n::: choice Ready?\n(x) Yes\n( ) No\n:::\n:::\n::: rule\nif: block:both.isCompleted isNot true\nthen: disableCompletion\n:::\n",
+	);
+	for (const format of ["html", "scorm-1.2", "scorm-2004", "xapi", "pdf"] as const)
+		await expect(
+			exportProject({ ...options(root), adviceLocale: "fr", format }),
+		).rejects.toMatchObject({
+			code: "unknown-block-field",
+			message: expect.stringContaining("dans @both, mais un groupe de questions n’a aucun champ"),
+		});
+	const session = await createStudioProjectSession(root, preview(root));
+	sessions.push(session);
+	await expect(session.invoke("canvasPreviewBuild", {})).rejects.toMatchObject({
+		status: 422,
+		code: "practice_refused",
+		message: expect.stringContaining("from @both, but a question group has no fields"),
+		details: { diagnostics: [{ code: "unknown-block-field", line: 9 }] },
+	});
+});
+
 it("a mention nobody defined stops every export, and Studio opens and says where it is", async () => {
 	const root = await fixture();
 	await writeFile(path.join(root, "lesson.prax"), "# Page\n\nWear [PPE]{}.\n");

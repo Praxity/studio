@@ -59,7 +59,7 @@ If SCORM 1.2 saved progress can't be read, Studio leaves it untouched and shows 
 
 Ticks express the learner's judgment; they do not give a score or establish correctness. Ordinary `free-response` keeps its existing behaviour.
 
-Self-checks never contribute to course pass marks, scored assessment lists or required knowledge checks. Logic predicates requesting correctness or a score are source-located errors, including in visibility settings and across lessons. `isAttempted` and `isCompleted` count only the learner's latest Show feedback. While saved progress is loading or can't be read, gates that depend on them stay closed.
+Self-checks never contribute to course pass marks, scored assessment lists or required knowledge checks. A condition that reads correctness or a score from a self-check stops the export with `unknown-block-field`, including in visibility settings and across lessons. `isAttempted` and `isCompleted` count only the learner's latest Show feedback. While saved progress is loading or can't be read, gates that depend on them stay closed.
 
 Unknown or duplicate settings, `deckGate=pass`, scoring, points, attempt limits, shuffle, correct/incorrect feedback, download and scenario settings are errors. Assessment groups cannot contain this block. Nested blocks, free prose, item settings, repeated named parts and a model after the first item are errors. Diagnostics identify the source line. No email context fields are supported. No Turn into targets or group wrapping are declared.
 

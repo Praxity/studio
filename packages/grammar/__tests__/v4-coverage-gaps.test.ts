@@ -29,7 +29,7 @@ describe("C1b grammar interface", () => {
 		"accepts hyphenated dialogue name %s and cast keys through rule resolution",
 		(name) => {
 			const lesson = readLesson(
-				`# Page\n::: dialogue {name=${name}}\n- Jean-Pierre: Bonjour\n:::\n::: rule\nif: block:${name}.completed is true\nthen: show @${name}\n:::\n`,
+				`# Page\n::: dialogue {name=${name}}\n- Jean-Pierre: Bonjour\n:::\n::: checklist {name=${name}-list}\n- [ ] Task\n:::\n::: rule\nif: block:${name}-list.isCompleted is true\nthen: show @${name}\n:::\n`,
 			);
 			expect(lesson.errors).toEqual([]);
 			expect(

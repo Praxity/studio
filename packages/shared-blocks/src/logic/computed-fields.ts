@@ -1,10 +1,16 @@
+import type { BLOCK_FIELDS } from "@praxity/content-model/block-fields";
+
 export interface ComputedFieldValues {
 	[fieldName: string]: string | number | boolean;
 }
 
-type BlockFieldComputer = (blockEl: Element) => ComputedFieldValues;
+type ComputedBlockType = Exclude<keyof typeof BLOCK_FIELDS, "selfCheck">;
 
-const computers: Record<string, BlockFieldComputer> = {
+const computers: {
+	[Type in ComputedBlockType]: (
+		blockEl: Element,
+	) => Record<(typeof BLOCK_FIELDS)[Type][number], string | number | boolean>;
+} = {
 	checklist: (el) => {
 		const items = el.querySelectorAll("[data-checklist-item]");
 		const checked = el.querySelectorAll("[data-checklist-item][data-checked]");
@@ -62,6 +68,7 @@ const computers: Record<string, BlockFieldComputer> = {
 };
 
 export function computeBlockFields(blockType: string, blockEl: Element): ComputedFieldValues {
-	const computer = computers[blockType];
-	return computer ? computer(blockEl) : {};
+	return Object.hasOwn(computers, blockType)
+		? computers[blockType as ComputedBlockType](blockEl)
+		: {};
 }
