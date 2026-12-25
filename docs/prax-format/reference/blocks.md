@@ -68,7 +68,7 @@ Showing a heading shows its section, except the parts that are hidden themselves
 
 They don't work on a [float](blocks-content.md#float) either, because Studio publishes its image and text as separate blocks. Use one of these instead:
 
-- Put the setting on the image and on each block inside the float, with loose text in a `text` block.
+- Put the setting on the image and on each block inside the float, with loose text and headings in a `text` block. For a question group, put it on each question too.
 - Put the float alone under a heading, and put the setting on that heading. The heading must have a higher level than any heading in the float. It also hides what follows the float, up to the next heading of the same or a higher level.
 
 For a rule that shows or hides, name those blocks or that heading. For a rule that jumps, name the image or a block inside the float. If the float is in a note, quote or text block, neither way works, because nothing inside such a block can be hidden or named by itself. Put the setting or the name on the whole note, quote or text block, or move the float out of it.

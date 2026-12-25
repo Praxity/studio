@@ -125,11 +125,11 @@ it("refuses hide and visible on a float in every export", () => {
 			file: "01.prax",
 			line: 2,
 			message:
-				'Studio can’t show or hide a float, so learners would see what "hide" on line 2 is meant to hide. Put the setting on the image and on each block inside the float, with loose text in a "text" block. Or put the float alone under a heading of a higher level than any heading in it, and put the setting on that heading.',
+				'Studio can’t show or hide a float, so learners would see what "hide" on line 2 is meant to hide. Put the setting on the image and on each block inside the float, with loose text and headings in a "text" block. Or put the float alone under a heading of a higher level than any heading in it, and put the setting on that heading.',
 		},
 	]);
 	expect(refusals([float("hide")], { locale: "fr" })[0].message).toBe(
-		"Studio ne peut pas afficher ou masquer un bloc «\u00a0float\u00a0». Les apprenants verraient donc ce que «\u00a0hide\u00a0», à la ligne 2, doit masquer. Mettez ce réglage sur l’image et sur chaque bloc placé dans le bloc «\u00a0float\u00a0», avec le texte libre dans un bloc «\u00a0text\u00a0». Ou placez le bloc «\u00a0float\u00a0» seul sous un titre de niveau supérieur à tous les titres qu’il contient, et mettez le réglage sur ce titre.",
+		"Studio ne peut pas afficher ou masquer un bloc «\u00a0float\u00a0». Les apprenants verraient donc ce que «\u00a0hide\u00a0», à la ligne 2, doit masquer. Mettez ce réglage sur l’image et sur chaque bloc placé dans le bloc «\u00a0float\u00a0», avec le texte libre et les titres dans un bloc «\u00a0text\u00a0». Ou placez le bloc «\u00a0float\u00a0» seul sous un titre de niveau supérieur à tous les titres qu’il contient, et mettez le réglage sur ce titre.",
 	);
 	expect(refusals([declared(float('visible="score > 5"'))])).toMatchObject([
 		{ code: "item-visibility", line: 6 },
@@ -148,8 +148,8 @@ it("refuses hide and visible on a float in every export", () => {
 it.each([
 	[
 		"show",
-		'can’t show or hide @boat, because it is a float. Name the image and each block inside the float, with loose text in a "text" block, and use those names. Or put the float alone under a heading of a higher level than any heading in it, and name that heading.',
-		"ne peut pas afficher ou masquer @boat, car c’est un bloc «\u00a0float\u00a0». Donnez un nom à l’image et à chaque bloc placé dans le bloc «\u00a0float\u00a0», avec le texte libre dans un bloc «\u00a0text\u00a0», et utilisez ces noms. Ou placez le bloc «\u00a0float\u00a0» seul sous un titre de niveau supérieur à tous les titres qu’il contient, et donnez un nom à ce titre.",
+		'can’t show or hide @boat, because it is a float. Name the image and each block inside the float, with loose text and headings in a "text" block, and use those names. Or put the float alone under a heading of a higher level than any heading in it, and name that heading.',
+		"ne peut pas afficher ou masquer @boat, car c’est un bloc «\u00a0float\u00a0». Donnez un nom à l’image et à chaque bloc placé dans le bloc «\u00a0float\u00a0», avec le texte libre et les titres dans un bloc «\u00a0text\u00a0», et utilisez ces noms. Ou placez le bloc «\u00a0float\u00a0» seul sous un titre de niveau supérieur à tous les titres qu’il contient, et donnez un nom à ce titre.",
 	],
 	[
 		"jump",

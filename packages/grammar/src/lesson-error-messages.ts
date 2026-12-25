@@ -441,7 +441,7 @@ const messages = {
 						: `${start} Name the whole "${holder}" block that holds the float, and use that name.`;
 				if (action === "jumpToPage")
 					return `${start} Name the image or a block inside the float, and use that name.`;
-				const loose = 'each block inside the float, with loose text in a "text" block';
+				const loose = 'each block inside the float, with loose text and headings in a "text" block';
 				const heading =
 					"put the float alone under a heading of a higher level than any heading in it";
 				return setting
@@ -470,7 +470,8 @@ const messages = {
 						: `${start} Donnez un nom au bloc « ${holder} » entier qui contient le bloc « float », et utilisez ce nom.`;
 				if (action === "jumpToPage")
 					return `${start} Donnez un nom à l’image ou à un bloc placé dans le bloc « float », et utilisez ce nom.`;
-				const loose = "placé dans le bloc « float », avec le texte libre dans un bloc « text »";
+				const loose =
+					"placé dans le bloc « float », avec le texte libre et les titres dans un bloc « text »";
 				const heading =
 					"placez le bloc « float » seul sous un titre de niveau supérieur à tous les titres qu’il contient";
 				return setting

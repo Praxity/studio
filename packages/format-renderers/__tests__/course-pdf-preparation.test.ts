@@ -311,7 +311,7 @@ describe("course PDF preparation and host boundary", () => {
 		],
 		[
 			"the hidden image and text inside a float",
-			"::: float {side=left}\n![SECRET](/assets/SECRET.png){size=small hide}\n\n::: text {hide}\nSECRET\n:::\n:::\n\n## Shown\n\nAfter\n",
+			"::: float {side=left}\n![SECRET](/assets/SECRET.png){size=small hide}\n\n::: text {hide}\n### SECRET\n\nSECRET\n:::\n:::\n\nShown After\n",
 		],
 		["a card's back face", "::: cards\n:: Shown\nAfter\n::: back {hide}\nSECRET\n:::\n:::\n"],
 		[

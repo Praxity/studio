@@ -17,9 +17,10 @@ afterEach(() => {
 const float = (image: string, body: string) =>
 	`::: float {side=left}\n![Boat](/assets/boat.png)${image}\n\n${body}\n:::\n\n`;
 const rule = (action: string) => `::: rule\nif: on is 1\nthen: ${action}\n:::\n\n`;
-const underHeading = (settings: string) => `## Boats {${settings}}\n\n${float("", "Beside.")}`;
+const underHeading = (settings: string) =>
+	`## Boats {${settings}}\n\n${float("", "### Sub\n\nBeside.")}## Next\n\nAfter.\n\n`;
 const inside = (image: string, text = image) =>
-	float(`{size=small ${image}}`, `::: text {${text}}\nBeside.\n:::`);
+	float(`{size=small ${image}}`, `::: text {${text}}\n### Sub\n\nBeside.\n:::`) + "After.\n\n";
 
 const shown = () =>
 	[...document.querySelectorAll<HTMLElement>("main img, main p")]
@@ -29,7 +30,7 @@ const shown = () =>
 
 async function open(body: string, moduleDeck?: Record<string, never>) {
 	const read = readLesson(
-		`${moduleDeck ? "" : "---\nvariables:\n  on: 1\n---\n"}# Page\n\nBefore.\n\n${body}## Next\n\nAfter.\n`,
+		`${moduleDeck ? "" : "---\nvariables:\n  on: 1\n---\n"}# Page\n\nBefore.\n\n${body}`,
 	);
 	expect(read.diagnostics).toEqual([]);
 	expect(
