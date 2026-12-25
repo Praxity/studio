@@ -2117,6 +2117,16 @@ test("no workflow names the retired Air runner label", () => {
 	assert.ok(!actionlintConfig["self-hosted-runner"].labels.includes("praxity-release"));
 });
 
+test("a lockfile change on main saves the pnpm store that PR jobs restore", () => {
+	const config = workflow("dependency-cache");
+	assert.deepEqual(config.on, { push: { branches: ["main"], paths: ["pnpm-lock.yaml"] } });
+	const setup = (job) =>
+		job.steps.filter((step) => /^(pnpm\/action-setup|actions\/setup-node)@/.test(step.uses ?? ""));
+	assert.equal(config.jobs.pnpm["runs-on"], ci.jobs["fast-checks"]["runs-on"]);
+	assert.deepEqual(setup(config.jobs.pnpm), setup(ci.jobs["fast-checks"]));
+	assert.ok(config.jobs.pnpm.steps.some((step) => step.run === "pnpm install --frozen-lockfile"));
+});
+
 test("formal releases retain both native hosted smoke gates and a separate queue", () => {
 	const config = workflow("cli-release");
 
