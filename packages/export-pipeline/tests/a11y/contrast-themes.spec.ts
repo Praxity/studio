@@ -406,7 +406,7 @@ test.describe("theme variants", () => {
 			expect(await computedContrast(submit, "backgroundColor"), "pale").toBeLessThan(1.3);
 			expect(available, "an available Submit is not pale").toBeGreaterThan(3);
 			const label = await computedContrast(submit);
-			expect(label, "label stays visible").toBeGreaterThanOrEqual(2.5);
+			expect(label, "label stays readable").toBeGreaterThanOrEqual(3);
 			expect(label, "label is muted").toBeLessThan(4.5);
 			await expect(question.locator('[aria-pressed="true"]')).not.toHaveCSS(
 				"background-color",

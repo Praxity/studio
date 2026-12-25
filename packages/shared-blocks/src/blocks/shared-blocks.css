@@ -3985,7 +3985,7 @@ button:is(
 	) !important;
 	color: color-mix(
 		in oklab,
-		var(--praxity-color-text) 50%,
+		var(--praxity-color-text) 55%,
 		var(--praxity-color-surface, var(--praxity-color-background))
 	) !important;
 	cursor: not-allowed;
