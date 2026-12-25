@@ -52,12 +52,6 @@ export async function verifyTrustedBase(root, base) {
 			path.join(directory, "learning-patterns-admission.mjs"),
 			git(repository, "show", `${revision}:${ownerPath}`),
 		);
-		const layoutPath = "scripts/studio-app-layout.mjs";
-		if (git(repository, "ls-tree", "--name-only", revision, "--", layoutPath).trim())
-			await writeFile(
-				path.join(directory, "studio-app-layout.mjs"),
-				git(repository, "show", `${revision}:${layoutPath}`),
-			);
 		const stdout = execFileSync(process.execPath, [trusted, "--root", root], {
 			encoding: "utf8",
 			stdio: ["ignore", "pipe", "inherit"],

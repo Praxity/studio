@@ -134,7 +134,6 @@ Ownership guards and equivalence checks must fail closed without confusing gener
 
 ### `scripts/learning-patterns-admission.mjs`
 
-- `apps/desktop` compatibility (removed 2026-12-25): the app folder was renamed to `apps/cli` on 2026-11-23, and the verifier now names only `apps/cli`. CI runs the verifier from the base commit, so the last pieces, `scripts/studio-app-layout.mjs` and the workflow step that copies it, can go only once a base no longer imports that module.
 - `admittedPath`: Pnpm's package-directory link is expected. Every component *inside* its real package must be an ordinary file/directory, including esbuild's helper inputs.
 - `inventoryLearningPatterns`: Parse source and bundle installed imports without evaluating upstream code.
 - `inventoryLearningPatterns`: Other workspace/type/bundler imports belong to their own gates.
