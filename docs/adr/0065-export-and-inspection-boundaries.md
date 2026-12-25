@@ -127,8 +127,8 @@ Author inspection, preview and publication have different identity and content r
   on one item or card back would leave the content on screen. Showing or hiding one item would need
   rules for the open tab, step counts, card progress, narration and scoring. Web exports and
   inspect refuse it instead. They also refuse a rule that requires an item or jumps to it, because
-  an item has no published block that Next or the page list could find. PDF export keeps leaving out an item with `hide`, and the local
-  preview still opens.
+  an item has no published block that Next or the page list could find. PDF export leaves out an
+  item or card back with `hide`, and the local preview still opens.
 - Inspect exits 1 for a lesson error that export refuses with no way to override it. It keeps exit
   0 and warns when files are missing, when narration has lost its block and when accessibility
   blocks export, because the lessons can still be read and other tools need that evidence.
