@@ -177,6 +177,17 @@ Assessment controls must preserve native semantics, question descriptions and de
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
 
+- `shared-blocks.css`: Text boxes, dropdowns, blanks and number rating boxes share one thin border,
+  `--praxity-color-activity-border`, which has at least 3:1 contrast with the page. Blanks and rating
+  boxes used `--line-mid`, which is too faint to show where to type or press. Every tick box
+  uses the checklist's 2px `--ink-2` border and one drawn tick. The empty circles in rating and
+  sorting tables, in a question group's picker and in a retrieval sheet's date choices use that
+  border too, so round and square choices look like one design. A table's tick box, which no grammar
+  4 lesson can produce, keeps Mantine's own tick. With forced colours, a chosen circle draws its dot
+  in the text colour. The browser removes the circle's own fill, so a light dot left it looking empty
+  until Submit. Chosen circles and ticked boxes set `print-color-adjust: exact`, because browsers
+  leave out backgrounds when they print and a white mark would vanish on white paper.
+
 ### `packages/shared-blocks/src/viewer/assessment-group-runtime.ts`
 
 - `showMissing`: Without `requireAll`, a group marks the answered questions, then shows the
