@@ -62,7 +62,7 @@ describe("SCORM 2004 unreadable suspend data", () => {
 		"refuses outcome reporting after prior completion %j through commit and explicit finish",
 		(completion, expectedCompletion) => {
 			const { runtime, values, writes } = fixture(truncated, completion);
-			expect(writes).toEqual(completion === "completed" ? [] : ["cmi.completion_status"]);
+			expect(writes).toEqual(completion === "completed" ? ["cmi.exit"] : ["cmi.completion_status"]);
 			writes.length = 0;
 			runtime.setCompletion("completed");
 			runtime.setCompletion("failed");

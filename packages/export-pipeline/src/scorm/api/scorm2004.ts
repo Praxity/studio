@@ -173,6 +173,8 @@ export class Scorm2004Runtime implements SCORMRuntime {
 			this.session.viewOnlyMemory = null;
 			return;
 		}
+		if (this.graded && mode !== "browse" && this.setLmsValue("cmi.exit", "suspend"))
+			this.api?.Commit("");
 		const suspended = this.readSuspendData() ?? "";
 		this.suspendData.unreadable = false;
 		this.session.viewOnlyMemory = new Map([["cmi.suspend_data", suspended]]);

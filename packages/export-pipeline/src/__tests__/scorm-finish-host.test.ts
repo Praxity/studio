@@ -719,6 +719,7 @@ const unload = (dom: JSDOM) => {
 	dispatchInChromium(dom, new dom.window.Event("beforeunload"));
 	dispatchInChromium(dom, new dom.window.PageTransitionEvent("pagehide"));
 };
+const keepAttempt = [["set", "cmi.exit", "suspend"], ["commit"]];
 const writes = (calls: string[][]) => calls.filter(([name]) => name === "set" || name === "commit");
 
 describe("SCORM 2004 view-only launch", () => {
@@ -839,13 +840,16 @@ describe("SCORM 2004 view-only launch", () => {
 	it.each([
 		["a pass mark", { passMark: 80, scoredAssessmentIds: ["check"] }],
 		["the legacy quiz rule", { completionMethod: "quiz" }],
-	])("sends nothing when a review of a course with %s has no saved data", (_name, course) => {
-		const lms = launch("scorm2004", { values: reviewLaunch, course });
-		const { dom, runtime } = lms.page();
-		answer(dom, "check", { correct: false, score: 0 });
-		runtime.commit();
-		expect(writes(lms.calls)).toEqual([]);
-	});
+	])(
+		"asks only to keep the attempt when a review of a course with %s has no saved data",
+		(_name, course) => {
+			const lms = launch("scorm2004", { values: reviewLaunch, course });
+			const { dom, runtime } = lms.page();
+			answer(dom, "check", { correct: false, score: 0 });
+			runtime.commit();
+			expect(writes(lms.calls)).toEqual(keepAttempt);
+		},
+	);
 
 	it.each([
 		["a scored answer still due", undefined],
@@ -984,12 +988,16 @@ describe("SCORM 2004 view-only launch", () => {
 			expect(state.get("reflection")).toBe("private answer");
 		});
 
-		it.each(["review", "browse"])("sends nothing to the LMS in a %s launch", (mode) => {
+		it.each([
+			["only a request to keep the attempt", "review", keepAttempt],
+			["nothing", "browse", []],
+		])("sends the LMS %s in a %s launch", (_name, mode, expected) => {
 			const lms = reopen(finish(), mode);
 			const { dom } = lms.page();
 			answer(dom, "check", { correct: false, score: 0 });
 			unload(dom);
-			expect(writes(lms.calls)).toEqual([]);
+			unload(lms.page("content", "two").dom);
+			expect(writes(lms.calls)).toEqual(expected);
 		});
 
 		it.each(["review", "browse"])("keeps private answers on the device in a %s launch", (mode) => {

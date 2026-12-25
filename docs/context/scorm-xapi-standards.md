@@ -286,7 +286,10 @@ launch that reaches `completed` partway stays a normal launch, so later answers,
 and exit still save. A new Initialize decides again.
 
 A view-only launch sends no SetValue and no Commit, including on unload and authored
-Finish. Authored Finish still calls `Terminate` once. Navigation, answers and retries
+Finish, with one exception. With a pass mark, or with legacy `completionMethod: "quiz"`,
+it sets `cmi.exit` to `suspend` and commits once at launch, except in `browse`. An
+attempt that an older package ended with `normal` then returns its answers from the next
+launch on, and other LMSs keep them after the first review. Authored Finish still calls `Terminate` once. Navigation, answers and retries
 work from page memory until the launch ends. Suspend data supplied at launch is
 read and shown, never written back. If that data includes the attempt ID, private
 self-checks show what the device already holds. Otherwise they open blank, as they do
