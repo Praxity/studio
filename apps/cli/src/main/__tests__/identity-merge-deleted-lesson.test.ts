@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { runPraxityCli } from "../cli";
 import { loadIdentityStore, resolveCourseIdentity } from "../identity-store";
 
@@ -17,11 +17,48 @@ afterEach(async () => {
 	await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
+const setups = new Map<string, ReturnType<typeof setUp>>();
+const setupRoots: string[] = [];
+afterAll(async () => {
+	await Promise.all(setupRoots.map((root) => rm(root, { recursive: true, force: true })));
+});
+
+const newFolder = () => mkdtemp(join(tmpdir(), "identity-merge-deleted-"));
+
 async function course(start: Changes = {}, next: Changes = {}) {
-	const repository = await mkdtemp(join(tmpdir(), "identity-merge-deleted-"));
-	roots.push(repository);
-	const root = join(repository, "my course");
+	const key = JSON.stringify([start, next]);
+	const setup = setups.get(key) ?? setUp(start, next);
+	setups.set(key, setup);
+	const { repository, started, original } = await setup;
+	return { ...(await copyOf(repository)), started, original };
+}
+
+async function copyOf(repository: string) {
+	const copy = await newFolder();
+	roots.push(copy);
+	await cp(repository, copy, { recursive: true });
+	return open(copy);
+}
+
+async function setUp(start: Changes, next: Changes) {
+	const repository = await newFolder();
+	setupRoots.push(repository);
+	const { root, git, save, commit, ids } = open(repository);
 	await mkdir(root);
+	git("init", "--template=", "-b", "base", "..");
+	git("config", "core.autocrlf", "false");
+	git("config", "core.hooksPath", "/dev/null");
+	git("config", "maintenance.auto", "false");
+	await writeFile(join(root, "course.yaml"), "title: Safety\n");
+	await save({ ...base, ...start });
+	const started = await ids();
+	await save(next);
+	commit();
+	return { repository, started, original: await ids() };
+}
+
+function open(repository: string) {
+	const root = join(repository, "my course");
 	const git = (...args: string[]) =>
 		execFileSync(
 			"git",
@@ -59,15 +96,6 @@ async function course(start: Changes = {}, next: Changes = {}) {
 			]),
 		);
 	};
-	git("init", "-b", "base", "..");
-	git("config", "core.autocrlf", "false");
-	git("config", "core.hooksPath", "/dev/null");
-	await writeFile(join(root, "course.yaml"), "title: Safety\n");
-	await save({ ...base, ...start });
-	const started = await ids();
-	await save(next);
-	commit();
-	const original = await ids();
 	const branch = async (name: string, ...steps: Changes[]) => {
 		git("checkout", "-b", name, "base");
 		for (const changes of steps) await save(changes);
@@ -100,13 +128,14 @@ async function course(start: Changes = {}, next: Changes = {}) {
 		};
 	};
 	return {
+		repository,
 		root,
 		git,
 		write,
-		started,
+		save,
+		commit,
 		identityFiles,
 		identity,
-		original,
 		branch,
 		merge,
 		ids,
@@ -337,6 +366,7 @@ it("accepts the deletion when the author takes the paragraph out", async () => {
 
 const choice = (stem: string) => `\n::: choice ${stem}\n(x) Yes\n( ) No\n:::\n`;
 const summary = (text: string) => `\n# Summary\n\n${text}\n`;
+const slow = { timeout: 20_000 };
 const repeated = "\nRead this twice before you start.\n";
 
 it.each<[string, string, string]>([
@@ -381,7 +411,7 @@ it("merges when a branch without recorded IDs replaced a page the other deleted 
 it.each([
 	["Theirs, which kept the paragraph", "MERGE_HEAD"],
 	["Ours, which deleted it", "HEAD"],
-])("finishes a refused merge by the printed steps, taking %s", async (_, source) => {
+])("finishes a refused merge by the printed steps, taking %s", slow, async (_, source) => {
 	const list = "\n- Boots\n- Straps\n";
 	const question = choice("Is the ladder safe?");
 	const f = await course({ "01.prax": page("apples") + list + question, "02.prax": three });
@@ -458,13 +488,15 @@ it.each([
 	expect(left).toHaveLength(redone.length - 1);
 });
 
-describe("a second copy of a deleted page from a branch without recorded IDs", () => {
+describe("a second copy of a deleted page from a branch without recorded IDs", slow, () => {
 	const instruction = "Answer each question, then press Check.\n";
 	const practice = (stem: string) => `\n# Practice\n\n${instruction}${choice(stem)}`;
 	const first = practice("Is the ladder safe?");
 	const second = practice("Is the hook closed?");
 
-	async function refusedMerge() {
+	let refusal: ReturnType<typeof refuse> | undefined;
+
+	async function refuse() {
 		const f = await course({ "02.prax": boxes + first });
 		const ours = await f.branch("ours", { "02.prax": boxes });
 		f.git("checkout", "-b", "theirs", "base");
@@ -475,6 +507,16 @@ describe("a second copy of a deleted page from a branch without recorded IDs", (
 		const refused = await f.identity("merge");
 		expect(refused.exitCode, refused.stderr).toBe(3);
 		expect(refused.stderr).toContain(JSON.stringify(instruction.trim()));
+		const repository = await newFolder();
+		setupRoots.push(repository);
+		await cp(f.repository, repository, { recursive: true });
+		return { repository, ours, refused };
+	}
+
+	async function refusedMerge() {
+		refusal ??= refuse();
+		const { repository, ours, refused } = await refusal;
+		const f = await copyOf(repository);
 		const pass = async (step: string) => {
 			const result = await f.identity(step);
 			expect(result.exitCode, result.stderr).toBe(0);
