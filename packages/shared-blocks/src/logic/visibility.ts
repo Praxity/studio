@@ -54,7 +54,7 @@ export function initiallyHiddenBlockIds(blocks: readonly PraxityBlock[]): Set<st
 
 export function authorHiddenBlockIds(blocks: readonly PraxityBlock[]): Set<string> {
 	return hiddenWithSections(
-		flattenLogicBlocks(blocks).filter(({ type }) => type !== "logic"),
+		flattenLogicBlocks(blocks),
 		(block) => block.visible === false || isHidden(block.data ?? {}),
 	);
 }

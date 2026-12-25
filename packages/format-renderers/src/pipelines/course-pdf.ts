@@ -898,35 +898,18 @@ export function buildCoursePdfSource(
 					);
 					return [];
 				}
-				if (hiddenIds.has(source.id)) return [];
+				if (source.visible === false || isHidden(source.data)) return [];
 				staticData(source.data, source.id);
-				if (
-					source.type === "assessment" &&
-					record(source.data.response) &&
-					Object.values(source.data.response).some(
-						(value) => Array.isArray(value) && value.some((entry) => entry === null),
-					)
-				) {
-					skip(source.id, "Invalid assessment records.");
-					return [];
-				}
-				if (invalidChartRows(source)) {
-					skip(source.id, "Chart data must contain complete numeric rows.");
-					return [];
-				}
 				let skippedPrompt = false;
 				const clean = (value: unknown, prompt = false): unknown => {
 					if (Array.isArray(value))
 						return value
-							.filter(
-								(item) =>
-									!record(item) ||
-									!(
-										hiddenIds.has(String(item.id)) ||
-										item.visible === false ||
-										isHidden(record(item.data) ? item.data : item)
-									),
-							)
+							.filter((item) => {
+								if (!record(item)) return true;
+								if (item.visible === false || isHidden(record(item.data) ? item.data : item))
+									return false;
+								return !inHiddenSection(item);
+							})
 							.filter((item) => {
 								if (!record(item) || !invalidChartRows(item)) return true;
 								if (prompt) skippedPrompt = true;
@@ -940,6 +923,8 @@ export function buildCoursePdfSource(
 							})
 							.map((item) => clean(item, prompt));
 					if (!record(value)) return value;
+					if (value.type === "logic")
+						fail("Logic needs a static version before PDF export.", source.id);
 					if (Object.hasOwn(value, "visible")) staticData(value, source.id);
 					if (record(value.data) && typeof value.type === "string")
 						staticData(value.data, typeof value.id === "string" ? value.id : source.id);
@@ -970,6 +955,28 @@ export function buildCoursePdfSource(
 						]),
 					);
 				};
+				const inHiddenSection = (block: Data): boolean => {
+					if (!hiddenIds.has(String(block.id))) return false;
+					const before = diagnostics.length;
+					clean(block);
+					diagnostics.length = before;
+					return true;
+				};
+				if (inHiddenSection(source as unknown as Data)) return [];
+				if (
+					source.type === "assessment" &&
+					record(source.data.response) &&
+					Object.values(source.data.response).some(
+						(value) => Array.isArray(value) && value.some((entry) => entry === null),
+					)
+				) {
+					skip(source.id, "Invalid assessment records.");
+					return [];
+				}
+				if (invalidChartRows(source)) {
+					skip(source.id, "Chart data must contain complete numeric rows.");
+					return [];
+				}
 				const start = diagnostics.length;
 				const cleaned = clean(source) as PraxityBlock;
 				if (skippedPrompt && ["assessment", "rating"].includes(source.type)) {

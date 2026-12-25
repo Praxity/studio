@@ -327,11 +327,17 @@ describe("course PDF preparation and host boundary", () => {
 		expect(() => buildCoursePdfSource(course(blocks))).toThrow("Conditional visibility");
 	});
 
-	it("still refuses a rule in the section under a hidden heading", () => {
+	const rule = "::: rule\nif: score > 0\nthen: show @more\n:::\n";
+	it.each([
+		["a rule", rule, "Logic needs a static version"],
+		["a rule in an accordion", `::: accordion\n:: One\nText.\n\n${rule}:::\n`, "Logic needs"],
+		["a block with a condition", '::: note {visible="score > 0"}\nText.\n:::\n', "Conditional"],
+		["a heading with a condition", '### Smaller {visible="score > 0"}\n\nText.\n', "Conditional"],
+	])("still refuses %s in the section under a hidden heading", (_name, body, message) => {
 		const { blocks } = readBlockSource(
-			"# Page {hideTitle}\n\n## More {hide name=more}\n\nText.\n\n::: rule\nif: score > 0\nthen: show @more\n:::\n",
+			`# Page {hideTitle}\n\n## More {hide name=more}\n\nText.\n\n${body}`,
 		);
-		expect(() => buildCoursePdfSource(course(blocks))).toThrow("Logic needs a static version");
+		expect(() => buildCoursePdfSource(course(blocks))).toThrow(message);
 	});
 
 	it("prints a question group without the questions under a hidden heading in it", () => {
