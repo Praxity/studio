@@ -34,7 +34,7 @@ export function hiddenWithSections<T extends VisibilityBlock>(
 		const level = headingLevel(block);
 		if (level !== null && level <= (hiddenLevels.get(scope) ?? 0)) hiddenLevels.delete(scope);
 		const isHidden = hiddenAtStart(block);
-		if (isHidden && level !== null) hiddenLevels.set(scope, level);
+		if (isHidden && level !== null && !block.data?._titleOf) hiddenLevels.set(scope, level);
 		if (isHidden || hiddenLevels.has(scope)) hidden.add(block.id);
 	}
 	return hidden;
@@ -64,9 +64,13 @@ export function resolveBlockRef(blocks: readonly VisibilityBlock[], ref: string)
 export function resolveBlockTargetIds(blocks: readonly VisibilityBlock[], ref: string): string[] {
 	const targetId = resolveBlockRef(blocks, ref);
 	const targetIndex = blocks.findIndex((block) => block.id === targetId);
-	const level = targetIndex < 0 ? null : headingLevel(blocks[targetIndex]);
-	if (level === null) return [targetId];
-	const scope = blocks[targetIndex].logicScope ?? "root";
+	const target = blocks[targetIndex];
+	const level = target && !target.data?._titleOf ? headingLevel(target) : null;
+	if (level === null) {
+		const title = blocks.find((block) => block.data?._titleOf === targetId);
+		return title ? [title.id, targetId] : [targetId];
+	}
+	const scope = target.logicScope ?? "root";
 	const ids = [targetId];
 	for (const block of blocks.slice(targetIndex + 1)) {
 		const blockScope = block.logicScope ?? "root";

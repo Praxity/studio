@@ -58,6 +58,8 @@ These settings apply to blocks, images, headings, dividers, items and back faces
 | `entrance` | `none`, `fade`, `slide`, `scale` | `none` | Entrance animation. |
 | `level` | integer, at least 1, at most 6 | Omitted | Heading level override. |
 
+In HTML and SCORM courses, hiding a heading hides its section: everything up to the next heading of the same or a higher level. Hiding an accordion, tabs, sequence, cards, comparison or columns block hides it with its title, and nothing else. This is true for `hide`, `visible` and rules.
+
 ## Safe links and media URLs
 
 Button and bookmark links, quote sources, and image, audio and video sources accept relative paths, fragments, and `http:`, `https:`, `mailto:` and `tel:` URLs. Image, audio and video sources also accept raster image `data:` URLs (`data:image/` followed by any type except `svg+xml`). Studio reads the scheme as browsers do, ignoring leading control characters and any tab or line break, and reports every other scheme as an error.

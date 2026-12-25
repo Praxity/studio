@@ -71,7 +71,7 @@ While its rule is true, `jump @name` makes Next open the page that holds the blo
 
 The optional because clause is a JSON double-quoted string. Escape quotes, backslashes and control characters with JSON escapes. The reason explains the unavailable Continue control. Without a reason, a localized fallback cannot describe your prerequisite.
 
-Conditional visibility uses braces, as in `::: note Hint {visible="attempts >= 3"}`. Put learner text in the body. Use hide for initially hidden content shown by rules.
+Conditional visibility uses braces, as in `::: note Hint {visible="attempts >= 3"}`. Put learner text in the body. Use hide for initially hidden content shown by rules. A heading is shown or hidden with its section, as [Shared block settings](blocks.md#shared-block-settings) explains.
 
 In a course with a pass mark, make sure every learner can answer the questions it needs. If a learner finishes while a rule hides one they haven't answered, the LMS gets no pass or fail. Export and `praxity inspect` [warn about such a rule](../cli.md#export-settings).
 

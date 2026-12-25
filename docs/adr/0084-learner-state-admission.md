@@ -181,6 +181,19 @@ An observation, a proposed write and a confirmed write carry different authority
   Reopening a course to review it writes nothing. The Submit button stays after a result that
   leaves questions out, because a grouped question has no button of its own and may still appear.
 
+### `packages/shared-blocks/src/logic/visibility.ts`
+
+- `hiddenWithSections`: Hiding a heading hides its section. Hiding a block with a title hides the
+  title and the block, nothing else. The export, the preview, narration and the rules runtime all
+  take this from here. The PDF export still has its own check, which leaves out a hidden heading
+  but not its section.
+
+- `resolveBlockTargetIds`: The title of an accordion, tabs, sequence, comparison or columns block is
+  published as a heading of its own, before the block. When the block has `hide`, `visible` or
+  `name`, the grammar puts the block's ID in the title's `_titleOf`, so the two are shown and hidden
+  together and hiding the title hides no section. Only the block keeps the name, so
+  `require` and conditions act on the block. In 0.4.0 both had the name, and rules found the title first.
+
 ### `packages/export-pipeline/src/runtime-plan.ts`
 
 - `planPageRuntime`: A page loads the rules script when any block starts hidden, also with `hide`
