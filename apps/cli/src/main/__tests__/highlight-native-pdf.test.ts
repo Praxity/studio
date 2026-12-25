@@ -188,7 +188,7 @@ it.each(cases)(
 				reason:
 					adviceLocale === "en"
 						? "Highlight is not supported in native PDF export. Use your browser's Print or Save as PDF."
-						: "Le surlignage n'est pas pris en charge dans l'export PDF natif. Utilisez Imprimer ou Enregistrer au format PDF dans votre navigateur.",
+						: "Le surlignage n’est pas pris en charge dans l’export PDF natif. Utilisez Imprimer ou Enregistrer au format PDF dans votre navigateur.",
 			}),
 		});
 		expect(await readdir(root)).toEqual(before);
@@ -210,7 +210,7 @@ it.each(cases)(
 		expect(error.stderr).toContain(
 			adviceLocale === "en"
 				? "Highlight is not supported in native PDF export. Use your browser's Print or Save as PDF."
-				: "Le surlignage n'est pas pris en charge dans l'export PDF natif. Utilisez Imprimer ou Enregistrer au format PDF dans votre navigateur.",
+				: "Le surlignage n’est pas pris en charge dans l’export PDF natif. Utilisez Imprimer ou Enregistrer au format PDF dans votre navigateur.",
 		);
 		await expect(stat(output)).rejects.toMatchObject({ code: "ENOENT" });
 		expect(await readdir(root)).toEqual(before);

@@ -185,14 +185,27 @@ An observation, a proposed write and a confirmed write carry different authority
 
 - `hiddenWithSections`: Hiding a heading hides its section. Hiding a block with a title hides the
   title and the block, nothing else. The export, the preview, narration and the rules runtime all
-  take this from here. The PDF export still has its own check, which leaves out a hidden heading
-  but not its section.
+  take this from here.
+
+- `authorHiddenBlockIds`: What a PDF leaves out: `hide` and the sections under hidden headings.
+  A PDF can't follow `visible` or a rule, so it stops for those. Either one in a section under a
+  hidden heading still counts, because on the web it can show content there. One inside a block that
+  has `hide` itself doesn't.
 
 - `resolveBlockTargetIds`: The title of an accordion, tabs, sequence, comparison or columns block is
   published as a heading of its own, before the block. When the block has `hide`, `visible` or
   `name`, the grammar puts the block's ID in the title's `_titleOf`, so the two are shown and hidden
   together and hiding the title hides no section. Only the block keeps the name, so
   `require` and conditions act on the block. In 0.4.0 both had the name, and rules found the title first.
+
+- `resolveShownBlockIds`: Showing a heading leaves out the parts of its section that are hidden
+  themselves, by `hide`, a false `visible` or a rule that names them, and the sections of smaller
+  headings hidden that way. The rules runtime remembers which blocks are hidden themselves, so the
+  order of the rules doesn't matter when a heading is shown. Hiding a heading still hides its whole
+  section, so a later rule that hides the heading also hides a part that an earlier rule showed.
+
+- `rulesHidingPassMarkQuestions` in `html-gen.ts`: A rule that shows a heading doesn't undo a rule
+  that hides a question under it, so the pass mark warning appears for that question.
 
 ### `packages/export-pipeline/src/runtime-plan.ts`
 

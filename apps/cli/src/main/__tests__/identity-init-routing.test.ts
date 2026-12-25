@@ -109,7 +109,7 @@ describe.each(["en", "fr"])("identity routing in %s", (locale) => {
 				expect(result.exitCode).toBe(1);
 				expect(
 					JSON.parse(result.stdout).error.message.replace(
-						/\s(?:No files were changed|Aucun fichier n'a été modifié)\..*/su,
+						/\s(?:No files were changed|Aucun fichier n’a été modifié)\..*/su,
 						"",
 					),
 				).toBe(
@@ -118,8 +118,8 @@ describe.each(["en", "fr"])("identity routing in %s", (locale) => {
 							? `Identity initialization refused: existing blocks could not be matched. Run praxity identity init '${root}' --rederive --confirm-unpublished only if this course has never been published.`
 							: `Export refused: course identity must be recorded or reviewed before export.\nExisting blocks could not be matched. Run praxity identity init '${root}' --rederive --confirm-unpublished only if this course has never been published.\n${file}:5: page "First", block "Unrelated replacement."`
 						: command === "init"
-							? `Initialisation des identités refusée : certains blocs existants n'ont pas pu être associés. Exécutez praxity identity init '${root}' --rederive --confirm-unpublished uniquement si ce cours n'a jamais été publié.`
-							: `Export refusé : les identités du cours doivent être enregistrées ou examinées avant l'export.\nCertains blocs existants n'ont pas pu être associés. Exécutez praxity identity init '${root}' --rederive --confirm-unpublished uniquement si ce cours n'a jamais été publié.\n${file}:5 : page "First", bloc "Unrelated replacement."`,
+							? `Initialisation des identités refusée : certains blocs existants n’ont pas pu être associés. Exécutez praxity identity init '${root}' --rederive --confirm-unpublished uniquement si ce cours n’a jamais été publié.`
+							: `Export refusé : les identités du cours doivent être enregistrées ou examinées avant l’export.\nCertains blocs existants n’ont pas pu être associés. Exécutez praxity identity init '${root}' --rederive --confirm-unpublished uniquement si ce cours n’a jamais été publié.\n${file}:5 : page "First", bloc "Unrelated replacement."`,
 				);
 				expect(await identityBytes(root)).toEqual(before);
 				expect(await readFile(join(root, file), "utf8")).toBe(source);
@@ -189,7 +189,7 @@ describe.each(["en", "fr"])("identity routing in %s", (locale) => {
 				expect(JSON.parse(result.stdout).error.message).toBe(
 					locale === "en"
 						? `${command === "init" ? "Identity initialization refused" : "Export refused"}: first.prax:5 repeats existing text. Make it unique, then run praxity identity init '${root}'. If other changes remain, run it with --rederive --confirm-unpublished only if this course has never been published.`
-						: `${command === "init" ? "Initialisation des identités refusée" : "Export refusé"} : first.prax:5 répète un texte existant. Rendez-le unique, puis lancez praxity identity init '${root}'. Si d'autres modifications restent à traiter, lancez cette commande avec --rederive --confirm-unpublished uniquement si ce cours n'a jamais été publié.`,
+						: `${command === "init" ? "Initialisation des identités refusée" : "Export refusé"} : first.prax:5 répète un texte existant. Rendez-le unique, puis lancez praxity identity init '${root}'. Si d’autres modifications restent à traiter, lancez cette commande avec --rederive --confirm-unpublished uniquement si ce cours n’a jamais été publié.`,
 				);
 				expect(result.stderr).not.toContain("Studio");
 				expect(result.stderr).not.toContain('block "Repeated."');
@@ -267,8 +267,8 @@ describe.each(["en", "fr"])("identity routing in %s", (locale) => {
 						? `Identity initialization refused: first.prax:7 repeats a block that already has an ID, so Praxity can't tell which copy keeps it. Change or remove the extra copy, then run praxity identity init '${root}'. The copy with the unchanged text keeps the original ID.`
 						: `Export refused: first.prax:7 repeats a block that already has an ID. Change or remove the extra copy, run praxity identity init '${root}', then export again.`
 					: command === "init"
-						? `Initialisation des identités refusée : first.prax:7 répète un bloc qui a déjà un identifiant ; Praxity ne peut pas savoir quelle copie le garde. Modifiez ou supprimez la copie en trop, puis lancez praxity identity init '${root}'. La copie dont le texte n'a pas changé garde l'identifiant d'origine.`
-						: `Export refusé : first.prax:7 répète un bloc qui a déjà un identifiant. Modifiez ou supprimez la copie en trop, lancez praxity identity init '${root}', puis relancez l'export.`,
+						? `Initialisation des identités refusée : first.prax:7 répète un bloc qui a déjà un identifiant ; Praxity ne peut pas savoir quelle copie le garde. Modifiez ou supprimez la copie en trop, puis lancez praxity identity init '${root}'. La copie dont le texte n’a pas changé garde l’identifiant d’origine.`
+						: `Export refusé : first.prax:7 répète un bloc qui a déjà un identifiant. Modifiez ou supprimez la copie en trop, lancez praxity identity init '${root}', puis relancez l’export.`,
 			);
 			expect(await identityBytes(root)).toEqual(before);
 		});
@@ -312,7 +312,7 @@ describe.each(["en", "fr"])("identity routing in %s", (locale) => {
 								"existing",
 								command === "export" ? "Existing" : "existing",
 							)
-						: `certains blocs existants n'ont pas pu être associés. Exécutez praxity identity init '${root}' --rederive --confirm-unpublished uniquement si ce cours n'a jamais été publié.`.replace(
+						: `certains blocs existants n’ont pas pu être associés. Exécutez praxity identity init '${root}' --rederive --confirm-unpublished uniquement si ce cours n’a jamais été publié.`.replace(
 								"certains",
 								command === "export" ? "Certains" : "certains",
 							),
@@ -485,7 +485,7 @@ describe.each(["en", "fr"])("identity routing in %s", (locale) => {
 			expect(JSON.parse(result.stdout).error.message.split("\n")[0]).toBe(
 				locale === "en"
 					? `${command === "init" ? "Identity initialization refused" : "Export refused"}: first.prax:3: several saved blocks had this text and fewer copies remain, so Praxity can't tell which you removed. Restore the removed copy, or put the old page title back if you changed a title in the file. ${command === "init" ? "Then run" : "Run"} praxity identity init '${fresh}'${command === "init" ? "." : ", then export again."} If this course has never been published, you can instead run it with --rederive --confirm-unpublished; these blocks then get new IDs. To change a page title after that, use:`
-					: `${command === "init" ? "Initialisation des identités refusée" : "Export refusé"} : first.prax:3 : plusieurs blocs enregistrés avaient ce texte et il reste moins de copies ; Praxity ne peut pas savoir laquelle vous avez supprimée. Restaurez la copie supprimée, ou remettez l'ancien titre de page si vous avez modifié un titre dans le fichier. ${command === "init" ? "Lancez ensuite" : "Lancez"} praxity identity init '${fresh}'${command === "init" ? "." : ", puis relancez l'export."} Si ce cours n'a jamais été publié, vous pouvez plutôt lancer cette commande avec --rederive --confirm-unpublished ; ces blocs recevront alors de nouveaux identifiants. Pour changer ensuite un titre de page, utilisez :`,
+					: `${command === "init" ? "Initialisation des identités refusée" : "Export refusé"} : first.prax:3 : plusieurs blocs enregistrés avaient ce texte et il reste moins de copies ; Praxity ne peut pas savoir laquelle vous avez supprimée. Restaurez la copie supprimée, ou remettez l’ancien titre de page si vous avez modifié un titre dans le fichier. ${command === "init" ? "Lancez ensuite" : "Lancez"} praxity identity init '${fresh}'${command === "init" ? "." : ", puis relancez l’export."} Si ce cours n’a jamais été publié, vous pouvez plutôt lancer cette commande avec --rederive --confirm-unpublished ; ces blocs recevront alors de nouveaux identifiants. Pour changer ensuite un titre de page, utilisez :`,
 			);
 			expect((await run(fresh, "init", locale)).exitCode).toBe(1);
 			expect(await identityBytes(fresh)).toEqual(before);

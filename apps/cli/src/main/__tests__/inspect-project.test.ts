@@ -53,7 +53,7 @@ describe("praxity inspect", () => {
 			const projectDir = await typedProject("# Read\n\nBody\n");
 			for (const [locale, message, hint] of [
 				["en", "Lesson has no title", "Add title: to the lesson frontmatter."],
-				["fr", "La leçon n'a pas de titre", "Ajoutez title: aux métadonnées de la leçon."],
+				["fr", "La leçon n’a pas de titre", "Ajoutez title: aux métadonnées de la leçon."],
 			]) {
 				await writeFile(
 					path.join(projectDir, "course.yaml"),

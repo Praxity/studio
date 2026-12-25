@@ -9,12 +9,12 @@ export interface VisibilityBlock {
 	logicScope?: string;
 }
 
+export function isHidden(data: Record<string, unknown>): boolean {
+	return data.hide === true || data.hidden === true;
+}
+
 export function startsHidden(data: Record<string, unknown>): boolean {
-	return (
-		(typeof data.visible === "string" && data.visible.trim().length > 0) ||
-		data.hide === true ||
-		data.hidden === true
-	);
+	return (typeof data.visible === "string" && data.visible.trim().length > 0) || isHidden(data);
 }
 
 function headingLevel(block: VisibilityBlock): number | null {
@@ -52,6 +52,13 @@ export function initiallyHiddenBlockIds(blocks: readonly PraxityBlock[]): Set<st
 	);
 }
 
+export function authorHiddenBlockIds(blocks: readonly PraxityBlock[]): Set<string> {
+	return hiddenWithSections(
+		flattenLogicBlocks(blocks),
+		(block) => block.visible === false || isHidden(block.data ?? {}),
+	);
+}
+
 export function resolveBlockRef(blocks: readonly VisibilityBlock[], ref: string): string {
 	const normalized = ref.startsWith("@") ? ref.slice(1) : ref;
 	return (
@@ -82,4 +89,18 @@ export function resolveBlockTargetIds(blocks: readonly VisibilityBlock[], ref: s
 		ids.push(block.id);
 	}
 	return ids;
+}
+
+export function resolveShownBlockIds<T extends VisibilityBlock>(
+	blocks: readonly T[],
+	ref: string,
+	hiddenItself: (block: T) => boolean,
+): string[] {
+	const targetId = resolveBlockRef(blocks, ref);
+	const ids = resolveBlockTargetIds(blocks, ref);
+	const hidden = hiddenWithSections(
+		blocks.filter(({ id }) => ids.includes(id)),
+		(block) => block.id !== targetId && block.data?._titleOf !== targetId && hiddenItself(block),
+	);
+	return ids.filter((id) => !hidden.has(id));
 }
