@@ -97,7 +97,11 @@ Assessment controls must preserve native semantics, question descriptions and de
   dark grey blocks. The background and the label change together: on the tint alone, Submit's usual
   label would vanish and a download would look available. The tint is mixed with the surface colour,
   not left transparent, because the sequence arrows sit on top of content. A pressed button keeps its
-  look when it locks, because it shows the learner's choice. Previous and Next keep their own style.
+  look when it locks, because it shows the learner's choice. The label is mixed from the text colour
+  rather than taken from the control border token, which becomes the full text colour when the learner
+  asks for more contrast. With forced colours the border is also dashed, so colour isn't the only
+  sign. Previous and Next keep their own style, and so do the markers of a labelled graphic that
+  reveals in order: a pale marker could vanish on the picture.
 
   Evidence: `packages/export-pipeline/tests/a11y/contrast-themes.spec.ts`, "every disabled lesson
   button is pale with a muted label" and "submitted sequence arrows look quietly unavailable".

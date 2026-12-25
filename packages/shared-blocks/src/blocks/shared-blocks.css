@@ -3974,7 +3974,8 @@ button:is(
 	.praxity-button,
 	.praxity-ag-submit-btn,
 	.praxity-sequence-scroll-button,
-	.praxity-card-controls > *
+	.praxity-card-controls > *,
+	.praxity-order-controls > *
 ):is(:disabled, [aria-disabled="true"]):not([aria-pressed="true"]) {
 	border-color: transparent !important;
 	background: color-mix(
@@ -3982,7 +3983,11 @@ button:is(
 		var(--praxity-color-text) 6%,
 		var(--praxity-color-surface, var(--praxity-color-background))
 	) !important;
-	color: var(--praxity-color-control-border) !important;
+	color: color-mix(
+		in oklab,
+		var(--praxity-color-text) 50%,
+		var(--praxity-color-surface, var(--praxity-color-background))
+	) !important;
 	cursor: not-allowed;
 }
 
@@ -3995,9 +4000,11 @@ button:is(
 				.praxity-button,
 				.praxity-ag-submit-btn,
 				.praxity-sequence-scroll-button,
-				.praxity-card-controls > *
+				.praxity-card-controls > *,
+				.praxity-order-controls > *
 			):is(:disabled, [aria-disabled="true"]):not([aria-pressed="true"]) {
 			border-color: GrayText !important;
+			border-style: dashed !important;
 			color: GrayText !important;
 		}
 	}

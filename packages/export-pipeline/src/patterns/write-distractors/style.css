@@ -26,6 +26,9 @@
 	inline-size: 100%;
 	box-sizing: border-box;
 }
+.praxity-write-distractors button[aria-disabled="true"] {
+	cursor: default;
+}
 .praxity-write-distractors [role="group"] {
 	margin-block: var(--space-4);
 }

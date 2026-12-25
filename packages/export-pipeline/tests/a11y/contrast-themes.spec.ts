@@ -332,16 +332,18 @@ test.describe("theme variants", () => {
 			expect(muted, "arrow is quieter than an available one").toBeLessThan(available * 0.7);
 		});
 
-	for (const [mode, forcedColors] of [
-		["light", "none"],
-		["dark", "none"],
-		["custom", "none"],
-		["light", "active"],
+	for (const [mode, forcedColors, contrast] of [
+		["light", "none", "no-preference"],
+		["dark", "none", "no-preference"],
+		["custom", "none", "no-preference"],
+		["light", "none", "more"],
+		["dark", "none", "more"],
+		["light", "active", "no-preference"],
 	] as const)
-		test(`every disabled lesson button is pale with a muted label ${mode} ${forcedColors}`, async ({
+		test(`every disabled lesson button is pale with a muted label ${mode} ${forcedColors} ${contrast}`, async ({
 			page,
 		}) => {
-			await page.emulateMedia({ forcedColors });
+			await page.emulateMedia({ forcedColors, contrast });
 			if (forcedColors === "active")
 				test.skip(!(await forcedPalette(page)), "This engine does not emulate forced colours");
 			const baseUrl = readThemeVariantUrl(THEME_URLS[mode]);
@@ -367,6 +369,7 @@ test.describe("theme variants", () => {
 					<button class="praxity-button" disabled>Print</button>
 					<button class="praxity-button" data-variant="outline" aria-disabled="true">Check</button>
 					<span class="praxity-card-controls"><button disabled>Next</button></span>
+					<span class="praxity-order-controls"><button disabled>Up</button></span>
 					<button class="praxity-sequence-scroll-button" style="position:static" aria-disabled="true">More</button>
 					<button class="praxity-button" data-variant="filled" aria-disabled="true" aria-pressed="true">Yes</button>`,
 				);
@@ -374,16 +377,21 @@ test.describe("theme variants", () => {
 			const buttons = question.locator(
 				':is(button:disabled, button[aria-disabled="true"]):not([aria-pressed="true"])',
 			);
-			await expect(buttons).toHaveCount(7);
+			await expect(buttons).toHaveCount(8);
 			const paints = await buttons.evaluateAll((elements) =>
 				elements.map((element) => {
-					const { backgroundColor, borderTopColor, color, opacity } = getComputedStyle(element);
-					return { backgroundColor, borderTopColor, color, opacity };
+					const { backgroundColor, borderTopColor, borderTopStyle, color, opacity } =
+						getComputedStyle(element);
+					return { backgroundColor, borderTopColor, borderTopStyle, color, opacity };
 				}),
 			);
-			const { backgroundColor, ...marks } = paints[0];
+			const { backgroundColor, borderTopStyle: _, ...marks } = paints[0];
 			for (const paint of paints)
-				expect(paint).toMatchObject(forcedColors === "active" ? marks : paints[0]);
+				expect(paint).toMatchObject(
+					forcedColors === "active"
+						? { ...marks, borderTopStyle: "dashed" }
+						: { ...marks, backgroundColor },
+				);
 			if (forcedColors === "active") {
 				const unavailable = await page.evaluate(() => {
 					const probe = document.body.appendChild(document.createElement("span"));
