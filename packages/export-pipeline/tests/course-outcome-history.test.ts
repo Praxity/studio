@@ -126,7 +126,7 @@ it("quiz retains main's unscored historical retry state", () => {
 
 for (const pageKind of ["utility", "deferred content", "resume redirect"] as const)
 	for (const success of ["unknown", "failed"] as const)
-		it(`characterization: no-history ${pageKind}, completed/${success}, keeps normal before tracked success`, () => {
+		it(`characterization: no-history ${pageKind}, completed/${success}, stays suspended before tracked success`, () => {
 			const { runtime, dom, values, writes } = launch("scorm2004", false);
 			values["cmi.completion_status"] = "completed";
 			values["cmi.success_status"] = success;
@@ -170,7 +170,7 @@ for (const pageKind of ["utility", "deferred content", "resume redirect"] as con
 			writes.length = 0;
 			dom.window.dispatchEvent(new dom.window.Event("pagehide"));
 			expect(writes.filter(([key]) => key !== "cmi.session_time")).toEqual([
-				["cmi.exit", "normal"],
+				["cmi.exit", "suspend"],
 			]);
 		});
 

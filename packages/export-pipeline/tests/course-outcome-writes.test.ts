@@ -154,7 +154,7 @@ function launch(format: Format, mode: Mode) {
 			: format === "scorm12"
 				? new Scorm12Runtime()
 				: format === "scorm2004"
-					? new Scorm2004Runtime(dom.window)
+					? new Scorm2004Runtime(dom.window, mode === "pass-mark" || mode === "quiz" || group)
 					: new XapiRuntime(
 							{
 								endpoint: "https://lrs.example/statements",

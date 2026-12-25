@@ -85,12 +85,12 @@ Saved member and group evidence uses the same short signature in every format.
 - `cmi.objectives.N.*` — objective tracking
 
 ### SCORM 2004
-- `cmi.mode`, `cmi.credit`: read at launch to decide whether a course without a pass mark opens view-only
+- `cmi.mode`, `cmi.credit`: read at launch to decide whether the course opens view-only
 - `cmi.completion_status` — completion state
 - `cmi.success_status` — pass/fail
 - `cmi.score.raw/min/max/scaled` — scoring with scaled [-1, 1]
 - `cmi.location` — bookmark
-- `cmi.exit` — suspend incomplete attempts or unresolved/failed tracked success; normal after completed and passed or ungraded
+- `cmi.exit` — with a pass mark, always `suspend`, so the LMS keeps the attempt's data for the next launch; without one, `suspend` until completed, then `normal`
 - `cmi.session_time` — cumulative wall time for the communication session
 - `cmi.suspend_data` — JSON state blob
 - `cmi.interactions.N.*` — interaction tracking (uses `learner_response`)
@@ -269,12 +269,24 @@ so accepting it also requires a successful read of `cmi.core.lesson_status`.
 
 ### View-only reopening in SCORM 2004
 
-A SCORM 2004 course without a pass mark opens view-only when any of these is true
-at launch:
+A SCORM 2004 course opens view-only when any of these is true at launch:
 
 - `cmi.mode` is `review` or `browse`.
 - `cmi.credit` is `no-credit`.
 - `cmi.completion_status` is already `completed`.
+
+A course with a pass mark, or with legacy `completionMethod: "quiz"`, has one exception.
+When the attempt is `completed` but `cmi.success_status` isn't `passed`, it opens
+view-only in `browse` alone. A scored answer can still be due there, and Moodle opens
+every completed attempt in `review`, passed or not, and accepts its writes.
+
+An unfinished attempt can hold a pass without the answers behind it. Packages exported
+before this rule left that state when a learner reopened a passed course, and a second
+window that saves older data can leave it too. A visit then reports no result, but it
+doesn't replace `passed` with `unknown` while no scored answer is saved. The attempt stays
+unfinished and keeps recording. New scored answers count and can lower the score. After the
+first one, optional scored questions included, success is `unknown` until every question
+behind the pass mark is answered again.
 
 The runtime decides once per LMS launch, after Initialize and before its first write
 or any device cleanup. The launch record carries the decision to later documents. A
@@ -282,7 +294,10 @@ launch that reaches `completed` partway stays a normal launch, so later answers,
 and exit still save. A new Initialize decides again.
 
 A view-only launch sends no SetValue and no Commit, including on unload and authored
-Finish. Authored Finish still calls `Terminate` once. Navigation, answers and retries
+Finish, with one exception. With a pass mark, or with legacy `completionMethod: "quiz"`,
+it sets `cmi.exit` to `suspend` and commits once at launch, except in `browse`. An
+attempt that an older package ended with `normal` then returns its answers from the next
+launch on, and other LMSs keep them after the first review. Authored Finish still calls `Terminate` once. Navigation, answers and retries
 work from page memory until the launch ends. Suspend data supplied at launch is
 read and shown, never written back. If that data includes the attempt ID, private
 self-checks show what the device already holds. Otherwise they open blank, as they do
@@ -295,19 +310,31 @@ that answers aren't being recorded. Save confirmations, storage notices and trun
 notices don't appear. The end page says "End of course", because completion reads as
 `unknown`, and a Guided lesson ends with "End of" and its title instead of "You've finished".
 
-Two limits are accepted. Without required knowledge checks, opening the last page
-completes the course. A learner who leaves before answering there gets a view-only
-course next time, so that answer isn't recorded. And on authored Finish, Moodle's own
-`Terminate` resets the stored total time of a reopened attempt, although the package
-sends nothing.
+Five limits are accepted:
 
-Courses with a pass mark, including legacy `completionMethod: "quiz"`, don't open
-view-only. SCORM 1.2, xAPI, HTML exports and local preview are unchanged.
+- Without required knowledge checks, opening the last page completes the course. A learner
+  who leaves before answering there gets a view-only course next time, so that answer isn't
+  recorded. With a pass mark, this applies after a pass, to questions that aren't scored.
+- On authored Finish, Moodle's own `Terminate` resets the stored total time of a reopened
+  attempt, although the package sends nothing.
+- When an author adds a pass mark to a course that learners finished without one, their next
+  launch in Moodle is view-only. Moodle opens it in `review` without its data, so the package
+  can't tell it from a passed attempt. The launch after that records scored answers.
+- With legacy `completionMethod: "quiz"` and no scored question IDs, one right answer completes
+  and passes the course, so the next launch is view-only.
+- Moodle's `scorm_13.js` sends only values that differ from those at launch. When an attempt
+  opens as `passed` without its answers and the learner earns the pass again in one launch,
+  Moodle stores the `unknown` in between but not the final `passed`. Score and completion are
+  right, and the next launch stores the pass.
+
+SCORM 1.2, xAPI, HTML exports and local preview are unchanged.
 
 Packages without a pass mark declare `completionSetByContent="true"` in the item's
 `imsss:deliveryControls`. Otherwise a sequencing LMS marks the activity complete when
 a view-only launch ends without reporting a status. `objectiveSetByContent` is left
-out, because it would change the success status these courses get. Existing packages
+out, because it would change the success status these courses get. Packages with a
+pass mark don't need the declaration: they open view-only on a finished attempt, whose
+status the LMS already holds, or in a launch that earns no credit. Existing packages
 need a new export to receive this policy.
 
 References: SCORM 2004 4th Edition RTE sections 4.2.4, 4.2.6 and 4.2.16, and SCORM 2004
@@ -357,19 +384,25 @@ sections 3.3.2.1 and 3.3.2.2. These are archived ADL specifications. ADL remains
 the authority; the archive and SCORM Cloud do not supply normative requirements.
 
 Except in a view-only launch, SCORM adapters write the exit state before each commit and
-explicit termination. Unfinished
-attempts use `suspend`, allowing the LMS to return `entry=resume` on the next launch and
-preserve the bookmark and answer state. Completed attempts use the version's normal exit
-value: an empty string in SCORM 1.2 and `normal` in SCORM 2004. SCORM 1.2 also treats
-`passed` as terminal. A retryable scored failure reports `incomplete`; an exhausted
+explicit termination.
+
+A SCORM 2004 course with a pass mark, or with legacy `completionMethod: "quiz"`, always
+uses `suspend`, finished or not. SCORM 2004 RTE section 4.2.8 lets an LMS discard the attempt's data
+after any other exit, and Moodle returns saved data only for a suspended attempt. After a
+`normal` exit, a passed course reopened blank. The course has already reported completion,
+success and score, so suspending doesn't change them.
+
+Without a pass mark, a completed SCORM 2004 attempt ends with `normal`. The course never
+reports success, and a sequencing LMS fills it in as satisfied only when the attempt ends
+without suspension (End Attempt Process UP.4). Such a course still reopens blank in Moodle,
+view-only, with its record unchanged.
+
+In SCORM 1.2, unfinished attempts use `suspend`, allowing the LMS to return `entry=resume`
+on the next launch and preserve the bookmark and answer state. Completed and passed
+attempts use an empty string. A retryable scored failure reports `incomplete`; an exhausted
 failure reports `failed`. Both keep `suspend`, preserving the exit matrix from the
 explicit-finish policy. Suspension alone does not guarantee that an LMS will resume
-a final `failed` attempt. SCORM 2004 uses its
-separate completion status; once a course pass mark reports a result, the attempt ends
-normally only when it is completed and passed. A tracked unknown result also
-suspends. Legacy `completionMethod: "quiz"` without a pass mark or scored question
-IDs records failed success through the same shared policy, so completed plus failed
-still suspends. Page navigation commits without terminating the shared LMS session.
+a final `failed` attempt. Page navigation commits without terminating the shared LMS session.
 When an ungraded assessment group saves only some answers, the runtime writes the partial
 group state to suspend data and then commits it. A resumed attempt can restore those answers
 without waiting for page navigation or unload.
@@ -596,8 +629,7 @@ SCORM 2004 suspend data now preserves and validates that metadata on resume.
 
 Score and success transfer before completion within a commit. Explicit Finish
 preserves retryable incomplete completion through the shared launch state.
-Exit remains `suspend` while incomplete or tracked success is failed or unknown,
-and `normal` when completed and passed or completed without tracked success.
+Exit is `suspend` throughout, including after a pass.
 Saved-page orientation still requires confirmed LMS resume. Existing packages
 need a new export to receive this policy.
 

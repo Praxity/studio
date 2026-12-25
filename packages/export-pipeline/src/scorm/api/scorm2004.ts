@@ -107,7 +107,7 @@ export class Scorm2004Runtime implements SCORMRuntime {
 
 	constructor(
 		win?: WindowLike,
-		private readonly reopensViewOnly = false,
+		private readonly graded = true,
 	) {
 		this.win =
 			win ??
@@ -160,15 +160,21 @@ export class Scorm2004Runtime implements SCORMRuntime {
 	}
 
 	private decideViewOnly(): void {
-		if (!this.reopensViewOnly || !this.session || this.session.viewOnlyMemory !== undefined) return;
+		if (!this.session || this.session.viewOnlyMemory !== undefined) return;
+		const mode = this.getLmsValue("cmi.mode");
+		const completed = this.getLmsValue("cmi.completion_status") === "completed";
+		const unfinished =
+			this.graded && completed && this.getLmsValue("cmi.success_status") !== "passed";
 		const viewOnly =
-			["review", "browse"].includes(this.getLmsValue("cmi.mode")) ||
-			this.getLmsValue("cmi.credit") === "no-credit" ||
-			this.getLmsValue("cmi.completion_status") === "completed";
+			mode === "browse" ||
+			(!unfinished &&
+				(completed || mode === "review" || this.getLmsValue("cmi.credit") === "no-credit"));
 		if (!viewOnly) {
 			this.session.viewOnlyMemory = null;
 			return;
 		}
+		if (this.graded && mode !== "browse" && this.setLmsValue("cmi.exit", "suspend"))
+			this.api?.Commit("");
 		const suspended = this.readSuspendData() ?? "";
 		this.suspendData.unreadable = false;
 		this.session.viewOnlyMemory = new Map([["cmi.suspend_data", suspended]]);
@@ -252,6 +258,7 @@ export class Scorm2004Runtime implements SCORMRuntime {
 
 	private prepareExit(): boolean {
 		const finished =
+			!this.graded &&
 			this.getLmsValue("cmi.completion_status") === "completed" &&
 			(!this.session?.successTracked || this.getLmsValue("cmi.success_status") === "passed");
 		return this.setLmsValue("cmi.exit", finished ? "normal" : "suspend");
@@ -450,6 +457,12 @@ export class Scorm2004Runtime implements SCORMRuntime {
 		if (this.suspendData.unreadable) return;
 		if (!this.initialized || !this.canCallLms()) return;
 		if (this.session) this.session.successTracked = true;
+		if (
+			status === "unknown" &&
+			this.getSuccess() === "passed" &&
+			!this.getInteractions().some(({ score }) => Number.isFinite(score))
+		)
+			return;
 		this.setValue("cmi.success_status", status);
 	}
 
