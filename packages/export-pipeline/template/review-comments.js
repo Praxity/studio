@@ -1216,6 +1216,7 @@
 			var notesButton = element("button", "prx-review-notes-toggle prx-review-action");
 			notesButton.type = "button";
 			var notesList = element("ul", "prx-review-notes-list");
+			notesList.setAttribute("role", "list");
 			notesList.id = "prx-review-notes-list";
 			notesList.hidden = true;
 			notesButton.setAttribute("aria-controls", notesList.id);
