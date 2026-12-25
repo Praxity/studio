@@ -33,7 +33,7 @@ test.beforeAll(async () => {
 				attempts: 1,
 				feedback: {},
 				stem: [{ id: "open-stem", type: "text", data: { content: "Describe the hazard" } }],
-				response: { type: "textResponse", inputType: "short" },
+				response: { type: "textResponse", inputType: "long" },
 			},
 		});
 		const artifact = await compileCourse({

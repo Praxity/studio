@@ -223,11 +223,6 @@ export function assessmentEvidence(data: Record<string, unknown>, ref: string): 
 			result.correctness = "open";
 			break;
 		case "textResponse":
-		case "fileUpload":
-		case "audioRecording":
-		case "videoRecording":
-		case "speech":
-		case "dictation":
 			result.correctness = "open";
 	}
 	const canAutoScore =

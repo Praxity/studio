@@ -2,7 +2,7 @@ import { categorizeItems } from "./assessment-saved-state";
 import { interpolate, type LearnerStrings } from "./i18n/strings";
 import type { LearnerStateValue } from "./learner-state";
 import { accessibleNameText, htmlToPlainText } from "./sanitize";
-import type { AssessmentBlockData, HotspotResponse, MatchingResponse } from "./types";
+import type { AssessmentBlockData, MatchingResponse } from "./types";
 
 const SHORTEST_LABEL = 12;
 
@@ -102,10 +102,7 @@ function answerEntries(
 				return value ? [(cut: Cut) => `${index + 1}. ${cut(value)}`] : [];
 			});
 		case "hotspot": {
-			const spots =
-				response.hotspots ??
-				(response as unknown as { regions?: HotspotResponse["hotspots"] }).regions ??
-				[];
+			const spots = response.hotspots ?? [];
 			const names = labelNames(
 				spots.map(({ label }) => label),
 				(index) => interpolate(strings.hotspotLabel, { index }),

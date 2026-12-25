@@ -324,11 +324,6 @@ export function projectText(
 				"textResponse",
 				"hotspot",
 				"matrix",
-				"fileUpload",
-				"audioRecording",
-				"videoRecording",
-				"speech",
-				"dictation",
 			].includes(String(adapted.response.type))
 				? "text"
 				: "unsupported";
@@ -535,8 +530,6 @@ async function projectMedia(
 		if (record(response)) {
 			if (response.type === "hotspot")
 				entries.push({ kind: "image", data: {}, source: response.image, alt: response.imageAlt });
-			if (response.type === "dictation")
-				entries.push({ kind: "audio", data: {}, source: response.audioSrc });
 			for (const item of [...records(response.options), ...records(response.categories)])
 				if (typeof item.image === "string")
 					entries.push({ kind: "image", data: {}, source: item.image, alt: item.imageAlt });

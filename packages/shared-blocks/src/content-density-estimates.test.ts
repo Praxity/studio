@@ -176,11 +176,6 @@ describe("estimateBlockTime", () => {
 		expect(estimateBlockTime(block, config)).toBe(2.0);
 	});
 
-	it("estimates assessment (audioRecording) as 2.0 minutes", () => {
-		const block = makeBlock("assessment", { assessmentType: "audioRecording" });
-		expect(estimateBlockTime(block, config)).toBe(2.0);
-	});
-
 	it("returns 0 for divider blocks", () => {
 		const block = makeBlock("divider", { dividerType: "line" });
 		expect(estimateBlockTime(block, config)).toBe(0);

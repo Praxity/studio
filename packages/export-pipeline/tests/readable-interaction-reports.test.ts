@@ -154,6 +154,7 @@ async function launch(
 	);
 	const win = dom.window;
 	Object.defineProperty(win.document, "readyState", { value: "complete" });
+	Object.defineProperty(win.document, "fonts", { value: new win.EventTarget() });
 	Object.assign(win, {
 		CSS: { escape: (value: string) => value },
 		reportFormat: format,
@@ -471,7 +472,7 @@ describe("readable interaction reports from a rendered course", () => {
 					],
 					gradingMode: "none",
 					required: false,
-					response: { type: "textResponse", inputType: "short" },
+					response: { type: "textResponse", inputType: "long" },
 				},
 			},
 		]);
@@ -609,7 +610,7 @@ it.each([
 					stem: [{ id: "stem", type: "text", data: { content: "Notes" } }],
 					gradingMode: "none",
 					private: true,
-					response: { type: "textResponse", inputType: "short" },
+					response: { type: "textResponse", inputType: "long" },
 				},
 			},
 		],

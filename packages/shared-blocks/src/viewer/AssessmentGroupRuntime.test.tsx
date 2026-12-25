@@ -7,6 +7,8 @@ import { getStrings } from "../i18n/strings";
 import type { BlockLayoutMode, PraxityBlock } from "../types";
 import { initAssessmentGroups } from "./assessment-group-runtime";
 
+Object.defineProperty(document, "fonts", { configurable: true, value: new EventTarget() });
+
 afterEach(cleanup);
 
 const journalBlocks = [
@@ -25,7 +27,7 @@ const journalBlocks = [
 		data: {
 			assessmentType: "textResponse",
 			stem: [{ id: `${id}-stem`, type: "text", data: { content: `<p>${id}</p>` } }],
-			response: { type: "textResponse", inputType: "short", downloadAs: "both" },
+			response: { type: "textResponse", inputType: "long", downloadAs: "both" },
 			feedback: {},
 			gradingMode: "none",
 			required: true,

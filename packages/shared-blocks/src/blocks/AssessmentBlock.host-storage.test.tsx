@@ -16,6 +16,8 @@ import { LocaleContext } from "../i18n/locale-context";
 import type { AssessmentBlockData } from "../types";
 import { PreviewAssessmentBlock } from "./AssessmentBlock";
 
+Object.defineProperty(document, "fonts", { configurable: true, value: new EventTarget() });
+
 const data: AssessmentBlockData = {
 	assessmentType: "choice",
 	gradingMode: "exact",
@@ -262,7 +264,7 @@ it.each(
 						...data,
 						assessmentType,
 						gradingMode: "none",
-						response: { type: "textResponse", inputType: "short" },
+						response: { type: "textResponse", inputType: "long" },
 					};
 		try {
 			render(
@@ -330,7 +332,7 @@ it.each(
 			attempts: 1,
 			feedback: {},
 			stem: [{ id: "stem", type: "text", data: { content: "Describe the hazard" } }],
-			response: { type: "textResponse", inputType: "short" },
+			response: { type: "textResponse", inputType: "long" },
 		};
 		const mount = () =>
 			render(
@@ -440,7 +442,7 @@ it.each(
 			stem: [{ id: "stem", type: "text", data: { content: "Describe the hazard" } }],
 			response:
 				assessmentType === "textResponse"
-					? { type: "textResponse", inputType: "short" }
+					? { type: "textResponse", inputType: "long" }
 					: {
 							type: "fillBlank",
 							style: "inline-inputs",

@@ -62,7 +62,7 @@ describe("module deck compiler", () => {
 		expect(metadata.lessonTitle).toBe("First & lesson");
 	});
 
-	it.each(["textResponse", "fileUpload", "matrix", "likert"])(
+	it.each(["textResponse", "matrix"])(
 		"rejects an individual Pass on %s while allowing Attempt",
 		(assessmentType) => {
 			const pages = [
@@ -78,7 +78,7 @@ describe("module deck compiler", () => {
 			expect(() => validateModuleDeck({ gates: { question: "attempt" } }, pages)).not.toThrow();
 		},
 	);
-	it.each(["textResponse", "fileUpload", "matrix", "likert"])(
+	it.each(["textResponse", "matrix"])(
 		"retains all/oneOf group answer constraints with a %s member",
 		(assessmentType) => {
 			const group = {
