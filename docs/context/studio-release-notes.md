@@ -10,9 +10,11 @@ Studio is now a command-line tool, `praxity`. The desktop app and its text edito
 
 ### Install
 
+This version was tested on Macs with Intel and Apple silicon processors, and on Linux. It wasn't tested on Windows.
+
 1. Install Node 24.22.1 or a later version 24, or Node 26. `node --version` shows the version you have.
 2. In the folder that holds the Studio package, run `npm install -g ./praxity-studio-0.4.0.tgz`.
-3. Run `praxity --version`. It prints 0.4.0 and an identifier for the exact build.
+3. Run `praxity --version`. It prints 0.4.0 and an identifier for the exact build. Include both when you report a problem.
 4. To export PDFs, also install [Typst 0.15.1](https://github.com/typst/typst/releases/tag/v0.15.1).
 
 ### Before you upgrade
@@ -20,7 +22,7 @@ Studio is now a command-line tool, `praxity`. The desktop app and its text edito
 - **Courses made with Studio 0.3.0 don't open in this version.** That is true for the desktop app and for the command-line version of 0.3.0, because both use an older lesson format. Studio names each lesson it can't read and changes nothing. To edit or export one of those courses, use 0.3.0, and keep it installed for as long as you need them. You can still [download Studio 0.3.0 for Mac](https://github.com/Praxity/desktop/releases/tag/v0.3.0). The rest of these notes are about courses in the current format. In them, "an earlier version" means a command-line version built after 0.3.0.
 - **Replace a course in the same LMS activity.** If your LMS keeps learners' progress when you do that, as Moodle does, learners carry on where they were in the new copy.
 - **Don't go back to an older SCORM 1.2 copy after learners have used the new one.** A copy exported before 0.4.0 may not be able to use progress that the new one saved. Learners may see no progress there, and what they do may not be saved. Their progress opens again when you restore the 0.4.0 copy.
-- **Check your pass mark if the course has a `praxity.json` file.** This file in the course folder holds export settings. Studio used to ignore the whole file if it left out `version`, `format` or `completionThreshold`. Now its settings apply, so the course may start to report passed or failed. A course with a pass mark needs at least one required, scored question, or the export stops.
+- **Check your pass mark if the course has a `praxity.json` file.** This file in the course folder holds export settings. Studio used to ignore the whole file if it left out `version`, `format` or `completionThreshold`. Now its settings apply, so the course may start to report passed or failed.
 - **Look for unsaved drafts.** If you edited text in the browser with an earlier command-line version, `praxity recovery list <course>` lists drafts it kept, and `praxity recovery export-drafts <course> <new-folder>` copies each one to a text file. Copy the text you want into the lesson yourself.
 
 ### What looks different
@@ -59,7 +61,7 @@ Questions:
 - A learner can't use up a try by submitting an empty answer, and a question group says which question still needs an answer.
 - When a learner submits a match, categorize, matrix or fill-in-the-blank question with a part left empty, the answer is still there when they come back.
 - A question group gives its result even when a rule keeps one of its required questions hidden.
-- A question group with a pass mark but no scored questions now passes at that mark. It used to pass only when every answer was right.
+- A question group with a pass mark but no scored questions now passes when the share of right answers reaches that mark. It used to pass only when every answer was right.
 
 Moving through the course:
 
@@ -69,7 +71,7 @@ Moving through the course:
 - Arrow keys stay inside a question on a card, and scroll a wide table on a slide.
 - In Guided slides, a link to a later slide opens that slide alone, even if an earlier required self-check isn't done.
 - A rule that adds or subtracts points counts once each time its condition becomes true. It could count the same answer more than once.
-- A rule that jumps to a block now opens the page that holds it.
+- When a rule jumps to a block, Next now opens the page that holds it.
 - Links in checklist items work.
 
 Screen readers, voice control and small screens:
@@ -83,7 +85,7 @@ Screen readers, voice control and small screens:
 
 ### Changes in LMS reports
 
-- Teachers can now read learners' answers to match, order, categorize, matrix, hotspot and fill-blank questions in the LMS report, and Moodle now records the SCORM 2004 answers it used to refuse. Answers already in the LMS don't change.
+- Teachers can now read learners' answers to match, order, categorize, matrix, hotspot and fill-in-the-blank questions in the LMS report, and Moodle now records the SCORM 2004 answers it used to refuse. Answers already in the LMS don't change.
 - The LMS now receives learners' ratings, as answers that are neither right nor wrong.
 
 ### Changes for authors
@@ -94,12 +96,16 @@ Before you export:
 - `praxity inspect <course>` and a refused export list the same lesson errors, each with its file, its line and what to change, in English or French. If a script runs `inspect`, note that it now exits with status 1 for every lesson error. A few other problems that stop the export, such as a missing lesson file, are warnings with status 0.
 - The export warns you about a missing image or linked file, a recording that may no longer match its text, a style setting that has no effect, such as `style` on a note, and a rule that can hide a question the pass mark needs.
 - `praxity studio <course> --review` opens the course with a comments panel, a way to show the right answers to multiple-choice questions, and a list of problems on each page, such as an image without alt text.
+
+When you edit or merge:
+
 - `praxity edit` says what to correct when it can't read your command.
 - Studio keeps an ID for each page and question, so that learners' saved answers stay with the right one. When an edit would lose an ID, `praxity identity init` now explains how to keep it. It also stops, and says what to do, when you copied a question and then changed the original. An export tells you when you need to run it.
 - If you renumbered or swapped lesson files and Studio can't tell which lesson is which, `praxity identity init`, the export and `praxity edit` stop and say what to do. An earlier version could give one lesson's IDs to another, so learners saw their saved answers on the wrong content. To insert or reorder lessons, change the `lessons` list in `course.yaml` and leave the file names alone.
 - `praxity edit` also stops if you renamed a page by hand and another page had the same title, such as "Knowledge check". Both pages used to lose their IDs. Run `praxity identity init` to see how to keep them.
 - When two authors merge their work with Git, `praxity identity merge` combines the IDs from both versions. It now also works in a course with a deleted lesson, unless one author changed the lesson that the other deleted. If Git leaves conflict markers in the files in `.praxity/identity/`, Studio now names this command and says when to run it.
-- `praxity identity merge` also stops when one author deleted something that the other only moved or reordered, and the merged course still has it. A question kept this way used to get a new ID without a message, so learners' saved answers no longer matched it. The message says how to finish the merge and keep the IDs. On each branch, run `praxity identity init` and commit before you merge.
+- Before you merge, run `praxity identity init` on each branch and commit. If one author deleted a question and the other only moved it, `praxity identity merge` now stops and says how to finish the merge and keep the IDs. Before, the question could get a new ID without a message, and learners' saved answers no longer matched it.
+- If two authors each add a page with the same name and merge their work with Git, Studio still opens the course.
 
 A course that exported with an earlier version stops now if it has:
 
@@ -119,16 +125,19 @@ A course that exported with an earlier version stops now if it has:
 
 Other changes:
 
+- Studio 0.3.0 could generate narration. This version can't, but you can add your own recording to a text block:
+  1. Put the recording in the course's `assets` folder, and set `narrationEnabled: true` in `course.yaml`.
+  2. Run `praxity identity init <course>`, so that each block keeps its ID.
+  3. Run `praxity inspect <course> --blocks --json` and find the text block. Its ID is the `nodeId`.
+  4. Run `praxity narration attach <nodeId>:body assets/<recording> --project <course>`.
 - A glossary definition now appears on every page that mentions the term, in text, headings, captions, tables and questions. Labels, answer options and feedback show only the term.
 - A text link to a file in `/assets/` works in HTML and SCORM exports, and HTML code shown as text no longer stops the export.
 - Images inside a note, text or quote block no longer stop the export.
 - Phone links, and links to course files and pages, no longer stop the PDF export. A link to a file prints as its label with a footnote.
 - The PDF now includes a rating question's text and an order question's lists.
 - A lesson can show its own time, such as `time: About 12 minutes`.
-- The address where `praxity studio` opens each course on your computer has changed once. Comments you typed but never sent in an earlier version stay at the old address. [Open Studio](../prax-format/cli.md#open-studio) says how to reach them.
-- Narration pauses after a heading that has its own recording, from the next export. Generated narration reads headings as complete sentences, once you record the lesson again.
-- If two authors each add a page with the same name and merge their work with Git, Studio still opens the course.
-- `praxity --version` also prints an identifier for the exact build. Include it when you report a problem.
+- `praxity studio` opens each course at a different address on your computer than earlier versions did. Comments you typed but never sent in an earlier version stay at the old address. [Open Studio](../prax-format/cli.md#open-studio) says how to reach them.
+- Narration pauses after a heading that has its own recording, from the next export.
 - Studio and the exported course player are under the MIT licence.
 
 ## Owner steps before the first public release
