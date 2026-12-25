@@ -1,4 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
+import { forcedPalette } from "../focus-assertions";
+import { brightness } from "./contrast-helpers";
 import { LONG_MATCH } from "./fixtures/activity-bugs-fixture";
 import { readTestEnv, waitForSettledStyles } from "./helpers";
 
@@ -322,6 +324,47 @@ test("matching displays the full selected answer with a separate chevron", async
 		expect(geometry.height).toBeGreaterThanOrEqual(44);
 		await matching.scrollIntoViewIfNeeded();
 		await capture(page, `matching-${width}`);
+	}
+});
+
+test("a ticked checklist box keeps all four sides of its border with forced colours", async ({
+	page,
+}) => {
+	await page.emulateMedia({ forcedColors: "active", colorScheme: "light" });
+	test.skip(!(await forcedPalette(page)), "This engine does not emulate forced colours");
+	await open(page);
+	const box = page.locator('[data-block-type="checklist"]').getByRole("checkbox").first();
+	await box.check();
+	await page.mouse.move(0, 0);
+	const { width, height, at } = await brightness(box);
+	const outer = [0, 1, 2];
+	for (const [side, pixels] of Object.entries({
+		top: outer.map((step) => at(width / 2, step)),
+		bottom: outer.map((step) => at(width / 2, height - 1 - step)),
+		left: outer.map((step) => at(step, height / 2)),
+		right: outer.map((step) => at(width - 1 - step, height / 2)),
+	}))
+		expect(Math.min(...pixels), side).toBeLessThan(128);
+});
+
+test("a chosen circle in a table shows its dot with forced colours before Submit", async ({
+	page,
+}) => {
+	await page.emulateMedia({ forcedColors: "active", colorScheme: "light" });
+	test.skip(!(await forcedPalette(page)), "This engine does not emulate forced colours");
+	await open(page);
+	const row = page
+		.locator('[data-island="assessment"][data-block-id="categorize"] tbody tr')
+		.first();
+	const [chosen, empty] = await row.getByRole("radio").all();
+	await chosen.check();
+	await page.mouse.move(0, 0);
+	for (const [circle, dot] of [
+		[chosen, true],
+		[empty, false],
+	] as const) {
+		const { width, height, at } = await brightness(circle);
+		expect(at(width / 2, height / 2) < 128, dot ? "chosen" : "empty").toBe(dot);
 	}
 });
 

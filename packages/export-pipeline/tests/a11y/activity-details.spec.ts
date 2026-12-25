@@ -466,8 +466,14 @@ for (const locale of ["en", "fr"] as const) {
 						.getByRole("radio")
 						.nth(index < 3 ? 0 : 1)
 						.check();
+				const circle = categorize.getByRole("radio").first();
+				const dot = categorize.locator(".mantine-Radio-icon").first();
+				const dotColor = () => dot.evaluate((node) => getComputedStyle(node).color);
+				await expect.soft(circle).toHaveCSS("print-color-adjust", "exact");
+				const chosenColor = await dotColor();
 				await categorize.locator("[data-assessment-submit]").click();
 				await expect.soft(categorize.locator("[data-row-result]")).toHaveCount(4);
+				expect.soft(await dotColor(), "the dot keeps its colour after Submit").toBe(chosenColor);
 				await expect.soft(categorize.locator("[data-row-result] svg")).toHaveCount(4);
 				await expect
 					.soft(categorize.locator("[data-row-summary]"))
