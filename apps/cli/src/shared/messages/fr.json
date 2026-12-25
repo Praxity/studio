@@ -14,6 +14,10 @@
 		"unknownBlock": {
 			"message": "Ligne {line} : aucun bloc publié ne porte le nom « {name} »",
 			"hint": "Vérifiez l'orthographe et les majuscules, ou ajoutez ce nom au bloc."
+		},
+		"undeclaredVariable": {
+			"message": "Ligne {line} : aucune leçon publiée ne déclare la variable « {name} ». Le cours perd donc sa valeur quand l'apprenant ouvre une autre page",
+			"hint": "Vérifiez l'orthographe et les majuscules. Pour garder la valeur, ajoutez la variable sous « variables: », en haut de la leçon, par exemple « {name}: false »."
 		}
 	},
 	"a11yAudit": {

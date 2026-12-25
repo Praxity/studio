@@ -546,14 +546,18 @@ const messages = {
 		fr: "L’intervenant n’appartient pas à la distribution du cours.",
 	},
 	"unknown-logic-name": {
-		en: ({ line, name, holdsNext }) =>
-			holdsNext
-				? `The condition on line ${line} reads @${name}, but no published block has that name, so this rule could block Next for good. Check the spelling and capital letters, or add the name to the block.`
-				: "The logic target is unknown.",
-		fr: ({ line, name, holdsNext }) =>
-			holdsNext
-				? `La condition de la ligne ${line} lit @${name}, mais aucun bloc publié ne porte ce nom. Cette règle pourrait donc bloquer Suivant pour de bon. Vérifiez l’orthographe et les majuscules, ou ajoutez ce nom au bloc.`
-				: "La cible de la règle est inconnue.",
+		en: ({ line, name, kind, holdsNext }) => {
+			if (!holdsNext) return "The logic target is unknown.";
+			return kind === "variable"
+				? `The condition on line ${line} reads the variable “${name}”, but no published lesson declares it and no rule on this page sets it, so Next stays blocked for good. Check the spelling and capital letters. If the name is right, add the variable under “variables:” at the top of the lesson, for example “${name}: false”, and add a rule that sets it.`
+				: `The condition on line ${line} reads @${name}, but no published block has that name, so this rule could block Next for good. Check the spelling and capital letters, or add the name to the block.`;
+		},
+		fr: ({ line, name, kind, holdsNext }) => {
+			if (!holdsNext) return "La cible de la règle est inconnue.";
+			return kind === "variable"
+				? `La condition de la ligne ${line} lit la variable « ${name} », mais aucune leçon publiée ne la déclare et aucune règle de cette page ne la définit. Suivant reste donc bloqué pour de bon. Vérifiez l’orthographe et les majuscules. Si le nom est exact, ajoutez la variable sous « variables: », en haut de la leçon, par exemple « ${name}: false », et ajoutez une règle qui la définit.`
+				: `La condition de la ligne ${line} lit @${name}, mais aucun bloc publié ne porte ce nom. Cette règle pourrait donc bloquer Suivant pour de bon. Vérifiez l’orthographe et les majuscules, ou ajoutez ce nom au bloc.`;
+		},
 	},
 	"duplicate-logic-name": {
 		en: "The logic name is repeated.",

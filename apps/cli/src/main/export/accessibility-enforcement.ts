@@ -82,7 +82,9 @@ export function logicWarnings(
 					? "otherPage"
 					: message.args.kind === "page"
 						? "jump"
-						: "unknownBlock";
+						: message.args.kind === "variable"
+							? "undeclaredVariable"
+							: "unknownBlock";
 			const args = Object.fromEntries(
 				Object.entries(message.args).map(([key, value]) => [key, String(value)]),
 			);

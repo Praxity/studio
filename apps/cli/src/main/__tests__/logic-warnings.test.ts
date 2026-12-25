@@ -264,3 +264,37 @@ it("gives a French Canadian course its warnings in French", async () => {
 	await course("fr-ca", jumps);
 	expect((await inspected("1"))[0].message).toMatch(/^Ligne \d+ : jump @/u);
 });
+
+it.each([
+	[
+		"en",
+		'Line 5: no published lesson declares the variable "score", so the course loses its value when the learner opens another page',
+		'Check the spelling and capital letters. To keep the value, add the variable under "variables:" at the top of the lesson, for example "score: false".',
+	],
+	[
+		"fr",
+		"Ligne 5 : aucune leçon publiée ne déclare la variable « score ». Le cours perd donc sa valeur quand l'apprenant ouvre une autre page",
+		"Vérifiez l'orthographe et les majuscules. Pour garder la valeur, ajoutez la variable sous « variables: », en haut de la leçon, par exemple « score: false ».",
+	],
+] as const)(
+	"warns once in %s when no published lesson declares a variable",
+	async (locale, message, hint) => {
+		const user = lesson(
+			"Start",
+			"# Start",
+			"Score: {{score}}",
+			...rule("score > 2", "set score = 0"),
+		);
+		await course(locale, { "start.prax": user, "end.prax": lesson("End", "# End", "Text.") });
+		const expected = [warning("unknown-logic-name", "start.prax", message, hint)];
+		expect(await inspected("0")).toEqual(expected);
+		expect(await inspected("1")).toEqual(expected);
+		expect(await exported("course")).toEqual(expected);
+		const declared = lesson("End", "# End", "Text.").replace(
+			"\n---\n",
+			"\nvariables:\n  score: 0\n---\n",
+		);
+		await course(locale, { "start.prax": user, "end.prax": declared });
+		expect(await inspected("0")).toEqual([]);
+	},
+);

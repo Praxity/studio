@@ -2144,6 +2144,24 @@ function oneConditionHoldsNext(rule: TreeNode): boolean {
 		)
 	);
 }
+const metWithoutValue: readonly string[] = [
+	"isNot",
+	"isEmpty",
+	"isNotAnyOf",
+	"doesNotContain",
+	"doesNotStartWith",
+	"doesNotEndWith",
+];
+function setsVariable(rule: TreeNode, name: string): boolean {
+	return (
+		rule.type === "rule" &&
+		rule.children.some((part) => {
+			const action =
+				part.name === "then" ? parseRuleAction(String(part.value?.value ?? "")) : undefined;
+			return action?.type === "setVariable" && action.targets.includes(name);
+		})
+	);
+}
 function conditionFields({ type = "" }: TreeNode): readonly string[] {
 	if (type === "cards") return BLOCK_FIELDS.card;
 	if (type === "self-check") return BLOCK_FIELDS.selfCheck;
@@ -2183,6 +2201,11 @@ export function validateCourse(
 		const page = pageOf.get(node);
 		return !!page && isHidden(page);
 	};
+	const isInHiddenText = (lesson: CourseLesson, start: number) =>
+		lesson.tree.root.children.some(
+			(node) =>
+				node.kind === "page" && isHidden(node) && node.span.start <= start && start < node.span.end,
+		);
 	const practiceAncestors = new Map<CourseLesson, ReadonlySet<TreeNode>>();
 	const inline = new Map<CourseLesson, InlineNode[]>();
 	const metadata = new Map<CourseLesson, Record<string, unknown>>();
@@ -2358,13 +2381,13 @@ export function validateCourse(
 		const term = glossaryTerm(node);
 		if (!glossary.has(term)) report(lesson, "undefined-glossary-term", node.start, { term });
 	}
+	const variables = new Set(Object.keys(options.variables ?? {}));
+	for (const lesson of lessons)
+		if (lesson.tree.root.children.some((node) => node.kind === "page" && !isHidden(node)))
+			for (const name of Object.keys(metadata.get(lesson)?.variables ?? {})) variables.add(name);
 	for (const lesson of lessons) {
 		const data = metadata.get(lesson) ?? {};
 		const castKeys = new Set(Object.keys(options.cast ?? {}).map((key) => key.toLowerCase()));
-		const variables = {
-			...options.variables,
-			...(data.variables as Record<string, unknown> | undefined),
-		};
 		const pageStyles = {
 			...options.pageStyles,
 			...(data.pageStyles as Record<string, unknown> | undefined),
@@ -2375,7 +2398,7 @@ export function validateCourse(
 			start: number,
 			holdsNext = false,
 		) => {
-			if (kind === "block" ? !publishedNodes.has(name) : !Object.hasOwn(variables, name))
+			if (kind === "block" ? !publishedNodes.has(name) : !variables.has(name))
 				report(lesson, "unknown-logic-name", start, { name, kind, holdsNext });
 		};
 		const checkJump = (name: string, rule: TreeNode, start: number) => {
@@ -2415,13 +2438,20 @@ export function validateCourse(
 				else checkField(match[2], condition.field ?? "", lesson, start, span);
 			}
 			if (match && universal.name.accepts(match[2])) {
-				const holdsNext = match[1] === "block" && pageOf.has(owner) && oneConditionHoldsNext(owner);
+				const page = pageOf.get(owner);
+				const holdsNext =
+					!!page &&
+					oneConditionHoldsNext(owner) &&
+					(match[1] === "block" ||
+						(metWithoutValue.includes(condition.comparison) &&
+							!descendants(page).some((node) => setsVariable(node, match[2]))));
 				checkName(match[2], match[1] as "block" | "variable", start, holdsNext);
 				if (match[1] === "block") checkConditionPage(match[2], value, owner, start, holdsNext);
 			} else report(lesson, "response-invariant", start, { rule: "valid-condition-required" });
 		};
 		for (const node of inline.get(lesson) ?? [])
-			if (node.kind === "variable") checkName(node.name.value, "variable", node.start);
+			if (node.kind === "variable" && !isInHiddenText(lesson, node.start))
+				checkName(node.name.value, "variable", node.start);
 		for (const node of nodes.get(lesson) ?? []) {
 			if (node.kind === "turn" && !castKeys.has(String(node.speaker?.value ?? "").toLowerCase()))
 				report(lesson, "unknown-cast-speaker", node.speaker?.range.start ?? node.span.start, {

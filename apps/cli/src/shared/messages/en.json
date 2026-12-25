@@ -14,6 +14,10 @@
 		"unknownBlock": {
 			"message": "Line {line}: no published block has the name \"{name}\"",
 			"hint": "Check the spelling and capital letters, or add the name to the block."
+		},
+		"undeclaredVariable": {
+			"message": "Line {line}: no published lesson declares the variable \"{name}\", so the course loses its value when the learner opens another page",
+			"hint": "Check the spelling and capital letters. To keep the value, add the variable under \"variables:\" at the top of the lesson, for example \"{name}: false\"."
 		}
 	},
 	"a11yAudit": {
