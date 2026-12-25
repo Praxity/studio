@@ -579,6 +579,31 @@ describe.each(["scorm12", "scorm2004"] as const)("%s completion on arrival", (fo
 		);
 	});
 
+	it("sends no completion without a result when the learner returns to a hidden tab", () => {
+		vi.useFakeTimers({ toFake: ["setTimeout"] });
+		const lms = launch(format, {
+			course: { passMark: 80, scoredAssessmentIds: ["check"], deferVisits: true },
+		});
+		const visit = (state: LearnerBlockStateRuntime) =>
+			state.finalizeLearner?.({ current: () => true } as never);
+		const first = lms.page();
+		visit(first.state);
+		lms.leaveWithRoomFor(0, first.dom);
+		let visibility = "hidden";
+		const last = lms.page("content", "two", undefined, (win) => {
+			Object.defineProperty(win.document, "visibilityState", { get: () => visibility });
+			win.setTimeout = setTimeout as unknown as typeof win.setTimeout;
+		});
+		visit(last.state);
+		visibility = "visible";
+		last.dom.window.document.dispatchEvent(new last.dom.window.Event("visibilitychange"));
+		vi.runAllTimers();
+		vi.useRealTimers();
+		expect(lms.saved[statusKey] ?? "incomplete").toBe("incomplete");
+		answer(last.dom, "check");
+		expect(lms.saved[statusKey]).toBe(format === "scorm12" ? "passed" : "completed");
+	});
+
 	it.each(["completed", ...(format === "scorm12" ? ["passed"] : [])])(
 		"sends no commit on arrival when the LMS reopens a %s course",
 		(status) => {

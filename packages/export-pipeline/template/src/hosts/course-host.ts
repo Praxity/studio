@@ -208,7 +208,7 @@ export function initializeCourseHost(
 			if (savesOnArrival && !completesNow && environment.doc.visibilityState === "hidden") {
 				environment.doc.addEventListener(
 					"visibilitychange",
-					() => environment.win.setTimeout(() => runtime.commit()),
+					() => environment.win.setTimeout(() => saveOnArrival(runtime)),
 					{ once: true },
 				);
 			} else if (completesNow || savesOnArrival) runtime.commit();
