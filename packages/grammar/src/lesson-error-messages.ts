@@ -427,15 +427,32 @@ const messages = {
 						: `Les apprenants ne peuvent pas terminer @${name} (${type}, ${targetPath}:${targetLine}). Une règle ne peut donc pas l’exiger. Exigez une question, un groupe de questions, une autoévaluation, une liste de vérification, une signature ou des cartes avec un verso, ou un bloc qui contient l’un de ces éléments.`,
 	},
 	"item-visibility": {
-		en: ({ setting, name, line, type, action }) => {
+		en: ({ setting, name, line, type, action, holder }) => {
 			const inside = type !== "categorize";
 			const act =
 				action === "require" ? "require" : action === "jumpToPage" ? "jump to" : "show or hide";
+			if (type === "float") {
+				const start = setting
+					? `Studio can’t show or hide a float, so learners would see what "${setting}" on line ${line} is meant to hide.`
+					: `The rule on line ${line} can’t ${act} @${name}, because it is a float.`;
+				if (holder)
+					return setting
+						? `${start} Put the setting on the whole "${holder}" block that holds the float, or move the float out of that block.`
+						: `${start} Name the whole "${holder}" block that holds the float, and use that name.`;
+				if (action === "jumpToPage")
+					return `${start} Name the image or a block inside the float, and use that name.`;
+				const loose = 'each block inside the float, with loose text and headings in a "text" block';
+				const heading =
+					"put the float alone under a heading of a higher level than any heading in it";
+				return setting
+					? `${start} Put the setting on the image and on ${loose}. Or ${heading}, and put the setting on that heading.`
+					: `${start} Name the image and ${loose}, and use those names. Or ${heading}, and name that heading.`;
+			}
 			return setting
 				? `Studio can’t show or hide one part of a block, so learners would see what "${setting}" on line ${line} is meant to hide. Put the setting ${inside ? "on a block inside that part, or " : ""}on the whole "${type}" block.`
 				: `The rule on line ${line} can’t ${act} @${name}, because it is one part of a block. Name ${inside ? "a block inside that part, or " : ""}the whole "${type}" block, and use that name.`;
 		},
-		fr: ({ setting, name, line, type, action }) => {
+		fr: ({ setting, name, line, type, action, holder }) => {
 			const inside = type !== "categorize";
 			const act =
 				action === "require"
@@ -443,6 +460,24 @@ const messages = {
 					: action === "jumpToPage"
 						? "mener à"
 						: "afficher ou masquer";
+			if (type === "float") {
+				const start = setting
+					? `Studio ne peut pas afficher ou masquer un bloc « float ». Les apprenants verraient donc ce que « ${setting} », à la ligne ${line}, doit masquer.`
+					: `La règle de la ligne ${line} ne peut pas ${act} @${name}, car c’est un bloc « float ».`;
+				if (holder)
+					return setting
+						? `${start} Mettez ce réglage sur le bloc « ${holder} » entier qui contient le bloc « float », ou sortez le bloc « float » de ce bloc.`
+						: `${start} Donnez un nom au bloc « ${holder} » entier qui contient le bloc « float », et utilisez ce nom.`;
+				if (action === "jumpToPage")
+					return `${start} Donnez un nom à l’image ou à un bloc placé dans le bloc « float », et utilisez ce nom.`;
+				const loose =
+					"placé dans le bloc « float », avec le texte libre et les titres dans un bloc « text »";
+				const heading =
+					"placez le bloc « float » seul sous un titre de niveau supérieur à tous les titres qu’il contient";
+				return setting
+					? `${start} Mettez ce réglage sur l’image et sur chaque bloc ${loose}. Ou ${heading}, et mettez le réglage sur ce titre.`
+					: `${start} Donnez un nom à l’image et à chaque bloc ${loose}, et utilisez ces noms. Ou ${heading}, et donnez un nom à ce titre.`;
+			}
 			return setting
 				? `Studio ne peut pas afficher ou masquer une seule partie d’un bloc. Les apprenants verraient donc ce que « ${setting} », à la ligne ${line}, doit masquer. Mettez ce réglage ${inside ? "sur un bloc placé dans cette partie, ou " : ""}sur le bloc « ${type} » entier.`
 				: `La règle de la ligne ${line} ne peut pas ${act} @${name}, car c’est une seule partie d’un bloc. Donnez un nom ${inside ? "à un bloc placé dans cette partie, ou " : ""}au bloc « ${type} » entier, et utilisez ce nom.`;
