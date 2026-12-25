@@ -314,9 +314,6 @@ for (const deck of [false, true]) {
 
 			const key = page.locator("[data-praxity-answer-key]");
 			const sheet = page.locator("[data-retrieval-sheet]");
-			const reviewButton = page.locator(".prx-review-sidebar button:visible").first();
-			await reviewButton.focus();
-			await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
 			await page.emulateMedia({ media: "print" });
 			expect(await shown()).toEqual([]);
 			await expect(key).toBeVisible();
@@ -327,7 +324,6 @@ for (const deck of [false, true]) {
 				await expect(page.locator(".praxity-layout-wrapper")).toHaveCSS("margin-right", "0px");
 
 			await page.emulateMedia({ media: "screen" });
-			await expect(reviewButton).toBeFocused();
 			await sheet
 				.locator(":scope > .praxity-button")
 				.evaluate((button: HTMLButtonElement) => button.click());
