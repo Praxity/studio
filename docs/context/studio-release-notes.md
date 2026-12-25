@@ -4,7 +4,7 @@ Studio 0.3.0 was the last desktop release. Its workflow no longer publishes.
 
 ## 0.4.0
 
-Published courses keep the old player until you export them again and replace the copy in your LMS.
+Published courses keep the old player until you export them again and replace the copy in your LMS. You can't export a course made with Studio 0.3.0 with this version; [Before you upgrade](#before-you-upgrade) says what to do.
 
 Studio is now a command-line tool, `praxity`. The desktop app and its text editor are gone. You read and review the course in your browser with `praxity studio <course>`, and change the text in the lesson files or with `praxity edit`. [The command reference](../prax-format/cli.md) covers both, and `praxity export`, which makes the HTML, SCORM and PDF files.
 
@@ -17,7 +17,7 @@ Studio is now a command-line tool, `praxity`. The desktop app and its text edito
 
 ### Before you upgrade
 
-- **Courses made with Studio 0.3.0 don't open in this version.** That is true for the desktop app and for the command-line version of 0.3.0, because both use an older lesson format. Studio names each lesson it can't read and changes nothing. To edit or export one of those courses, use 0.3.0, and keep it installed for as long as you need them. You can still [download Studio 0.3.0 for Mac](https://github.com/Praxity/desktop/releases/tag/v0.3.0). The rest of these notes are about courses in the current format.
+- **Courses made with Studio 0.3.0 don't open in this version.** That is true for the desktop app and for the command-line version of 0.3.0, because both use an older lesson format. Studio names each lesson it can't read and changes nothing. To edit or export one of those courses, use 0.3.0, and keep it installed for as long as you need them. You can still [download Studio 0.3.0 for Mac](https://github.com/Praxity/desktop/releases/tag/v0.3.0). The rest of these notes are about courses in the current format. In them, "an earlier version" means a command-line version built after 0.3.0.
 - **Replace a course in the same LMS activity.** If your LMS keeps learners' progress when you do that, as Moodle does, learners carry on where they were in the new copy.
 - **Don't go back to an older SCORM 1.2 copy after learners have used the new one.** A copy exported before 0.4.0 may not be able to use progress that the new one saved. Learners may see no progress there, and what they do may not be saved. Their progress opens again when you restore the 0.4.0 copy.
 - **Check your pass mark if the course has a `praxity.json` file.** This file in the course folder holds export settings. Studio used to ignore the whole file if it left out `version`, `format` or `completionThreshold`. Now its settings apply, so the course may start to report passed or failed. A course with a pass mark needs at least one required, scored question, or the export stops.
