@@ -58,7 +58,7 @@ These settings apply to blocks, images, headings, dividers, items and back faces
 | `entrance` | `none`, `fade`, `slide`, `scale` | `none` | Entrance animation. |
 | `level` | integer, at least 1, at most 6 | Omitted | Heading level override. |
 
-Hiding a heading hides its section: everything up to the next heading of the same or a higher level. Hiding an accordion, tabs, sequence, cards, comparison or columns block hides it with its title, and nothing else. This is true for `hide`, `visible` and rules. A PDF export leaves out what `hide` hides, and stops if the course uses `visible` or rules.
+Hiding a heading hides its section: everything up to the next heading of the same or a higher level, or to the end of the page or slide. Hiding an accordion, tabs, sequence, cards, comparison or columns block hides it with its title, and nothing else. This is true for `hide`, `visible` and rules. A PDF export leaves out what `hide` hides, and stops if the course uses `visible` or rules.
 
 Showing a heading shows its section, except the parts that are hidden themselves: a block or smaller heading with its own `hide`, with a `visible` condition that is false, or hidden by a rule that names it. Such a part appears only when its own condition is true or a rule shows it by name. Leave `hide` off a block that should appear with its heading.
 
