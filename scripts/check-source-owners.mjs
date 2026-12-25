@@ -458,12 +458,6 @@ const learnerSchedulerExceptions = [
 		expression: "window.requestIdleCallback",
 		reason: "Metadata next() checks its lifetime current() and cancelled flag before work.",
 	},
-	{
-		path: "packages/shared-blocks/src/blocks/video-player/use-youtube-player.ts",
-		expression: "setInterval",
-		reason:
-			"The YouTube poll checks destroyed, playerRef and readyRef before UI-only time updates.",
-	},
 ];
 export function checkLifetimeOwners(path, source, program) {
 	path = path.replaceAll("\\", "/");
