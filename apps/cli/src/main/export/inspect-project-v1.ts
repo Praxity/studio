@@ -670,6 +670,8 @@ async function inspectProjectSnapshot(
 		projectDir,
 		[...orderedLessons, ...missingLessons],
 		adviceLocale,
+		"runtime",
+		missingLessons.length ? [] : orderedLessons,
 	);
 	const preparation = orderedLessons.length
 		? await preparationWarnings(projectDir, identity, data, adviceLocale)

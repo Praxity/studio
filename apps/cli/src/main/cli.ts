@@ -411,6 +411,8 @@ async function errorExecution(
 				"choice-invalid-attempts",
 				"require-not-completable",
 				"unknown-block-field",
+				"unknown-logic-name",
+				"logic-block-other-page",
 				"undefined-glossary-term",
 				"conflicting-glossary-definitions",
 			].includes(error.code) ||

@@ -538,16 +538,28 @@ const messages = {
 		fr: "L’intervenant n’appartient pas à la distribution du cours.",
 	},
 	"unknown-logic-name": {
-		en: "The logic target is unknown.",
-		fr: "La cible de la règle est inconnue.",
+		en: ({ line, name, holdsNext }) =>
+			holdsNext
+				? `The condition on line ${line} reads @${name}, but no published block has that name, so this rule could block Next for good. Check the spelling and capital letters, or add the name to the block.`
+				: "The logic target is unknown.",
+		fr: ({ line, name, holdsNext }) =>
+			holdsNext
+				? `La condition de la ligne ${line} lit @${name}, mais aucun bloc publié ne porte ce nom. Cette règle pourrait donc bloquer Suivant pour de bon. Vérifiez l’orthographe et les majuscules, ou ajoutez ce nom au bloc.`
+				: "La cible de la règle est inconnue.",
 	},
 	"duplicate-logic-name": {
 		en: "The logic name is repeated.",
 		fr: "Le nom de la règle est répété.",
 	},
 	"logic-block-other-page": {
-		en: "The condition reads a block on another page.",
-		fr: "La condition lit un bloc d’une autre page.",
+		en: ({ line, name, page, pagePath, pageLine, holdsNext }) =>
+			holdsNext
+				? `The condition on line ${line} can’t read @${name}, because that block is on another page (“${page}”, ${pagePath}:${pageLine}), so this rule could block Next for good. Under “variables:” at the top of the lesson, add a variable, for example “ready: false”. On that other page, add a rule that reads @${name} and sets the variable. Then test the variable in this condition.`
+				: "The condition reads a block on another page.",
+		fr: ({ line, name, page, pagePath, pageLine, holdsNext }) =>
+			holdsNext
+				? `La condition de la ligne ${line} ne peut pas lire @${name}, car ce bloc se trouve sur une autre page (« ${page} », ${pagePath}:${pageLine}). Cette règle pourrait donc bloquer Suivant pour de bon. Sous «\u00a0variables:\u00a0», en haut de la leçon, ajoutez une variable, par exemple «\u00a0ready: false\u00a0». Sur cette autre page, ajoutez une règle qui lit @${name} et définit la variable. Testez ensuite la variable dans cette condition.`
+				: "La condition lit un bloc d’une autre page.",
 	},
 	"unknown-page-style": {
 		en: "The page style is unknown.",
