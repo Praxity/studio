@@ -301,6 +301,12 @@ it.each<[string, Changes, Changes, Changes]>([
 		{ "02.prax": shorter, "03.prax": `${cranes}\nCheck the straps.\n` },
 	],
 	["left alone", { "02.prax": three }, edited, { ...edited, "02.prax": three }],
+	[
+		"moved with its page to another lesson",
+		{ "02.prax": `${shorter}\n# straps\n\nCheck the straps.\n` },
+		{ "02.prax": shorter, "03.prax": `${cranes}\n# straps\n\nCheck the straps.\n` },
+		{ "02.prax": shorter, "03.prax": `${cranes}\n# straps\n\nCheck the straps.\n` },
+	],
 ])(
 	"refuses without writing when one branch deleted a paragraph, the other %s it, and the merge keeps it",
 	async (_, start, theirs, chosen) => {
@@ -357,24 +363,19 @@ it.each<[string, string, string]>([
 	},
 );
 
-const accordion = (...items: string[]) =>
-	`\n::: accordion\n${items.map((title) => `:: ${title}\nWords about ${title}.\n`).join("\n")}:::\n`;
-
-it("refuses when one branch deleted an accordion item and the other moved it to another accordion", async () => {
-	const start = {
-		"02.prax": boxes + accordion("lifting", "stacking"),
-		"03.prax": cranes + accordion("hooking", "turning"),
-	};
-	const without = { "02.prax": boxes + accordion("lifting") };
-	const theirs = { ...without, "03.prax": cranes + accordion("hooking", "turning", "stacking") };
-	const f = await course(start);
-	await f.branch("ours", without);
-	await f.branch("theirs", theirs);
+it("merges when a branch without recorded IDs replaced a page the other deleted with one of the same title", async () => {
+	const f = await course({ "02.prax": boxes + summary("Boxes are heavy.") });
+	await f.branch("ours", { "02.prax": boxes });
+	f.git("checkout", "-b", "theirs", "base");
+	await f.write(edited);
+	f.git("commit", "-am", "Without identity init");
 	f.merge();
-	await f.write(theirs);
+	await f.write({ "02.prax": boxes + summary("Straps wear out.") });
 	const result = await f.identity("merge");
-	expect(result.exitCode, result.stderr).toBe(3);
-	expect(result.stderr).toContain("stacking");
+	expect(result.exitCode, result.stderr).toBe(0);
+	expect((await f.ids())["02.prax"]).toEqual(
+		expect.arrayContaining(f.original["02.prax"].slice(0, 3)),
+	);
 });
 
 it.each([

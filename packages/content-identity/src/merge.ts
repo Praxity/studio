@@ -220,17 +220,17 @@ export function mergeIdentity(
 		if (!mappedIds.has(id) || !resolved || !equal(content(node), content(resolved)))
 			conflicts.push({ reason: "documents-mismatch", ids: [id], field: "content" });
 	}
-	const files = new Map(resolution.sourceMappings.map(({ id, file }) => [id, file]));
 	const inPlace = (side: typeof b, id: string, old: string): boolean => {
 		const node = resolvedNodes.get(id);
 		const before = side.nodes.get(old);
-		if (!node?.parent || !before?.parent) return files.get(id) === side.paths.get(old);
 		return (
+			!!node?.parent &&
+			!!before?.parent &&
 			equal(content(node), content(before)) &&
 			(node.parent === before.parent || inPlace(side, node.parent, before.parent))
 		);
 	};
-	const added = [...files.keys()].filter((id) => !selected.has(id));
+	const added = [...mappedIds].filter((id) => !selected.has(id));
 	const lost = [b, o, t].flatMap((side) =>
 		[...side.nodes].filter(
 			([old, node]) =>

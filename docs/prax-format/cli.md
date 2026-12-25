@@ -952,9 +952,14 @@ files to accept the deletion. In a course with a deleted lesson, the same text a
 in the merged sources counts.
 
 On each branch, run `praxity identity init` and commit before you merge. Without that,
-text that a branch moved, reordered or partly deleted, or that is in a lesson it
-renamed, can still get a new ID without a message. So can text you reword or put in a
-new place while resolving the merge.
+if one branch deletes something and the other changes it in any way, such as fixing a
+typo, moving it or renaming its lesson, the text you keep can still get a new ID without
+a message. So can text you reword or put in a new place while resolving the merge.
+
+If the other branch, without that step, added a second copy of the deleted text on the
+same page, or on a page with the same title in the same lesson, the command reports a
+conflict although no ID is lost. Take the copy out, run `identity merge`, put the copy
+back, then run `identity init`.
 
 If changing the `.prax` files can't settle a conflict, follow the steps printed after
 the conflicts. They take the whole course from one branch, finish the git merge, and

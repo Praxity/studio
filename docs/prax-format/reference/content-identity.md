@@ -229,7 +229,7 @@ supplies order, spans and subtree revisions. Retirement survives an unchanged
 branch. If the merge retires a block or part that the base or a branch had active, and
 the merged source still has its exact content under the same parent as there, the merge
 reports a conflict instead of giving it a new ID. A new parent counts as the same if its
-own content and place match, up to the lesson file. When the merged identities include a
+own content and place match. When the merged identities include a
 deleted lesson, the place doesn't matter. Other restored content receives a new ID. A
 deleted lesson keeps its record after the merge. If a current lesson has its file
 name, the record's path becomes `retired-<lesson-id>.prax`, as in initialization.
