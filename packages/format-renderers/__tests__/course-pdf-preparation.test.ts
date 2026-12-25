@@ -296,6 +296,54 @@ describe("course PDF preparation and host boundary", () => {
 		expect(result.typstSource).toContain("Visible");
 	});
 
+	it.each([
+		[
+			"the section under a hidden heading",
+			"## SECRET {hide}\n\nSECRET\n\n### SECRET\n\nSECRET\n\n## Shown\n\nAfter\n",
+		],
+		[
+			"the rest of an accordion item under a hidden heading",
+			"::: accordion\n:: Shown\nBefore\n\n#### SECRET {hide}\n\nSECRET\n\n:: Second\nAfter\n:::\n",
+		],
+		["a card's back face", "::: cards\n:: Shown\nAfter\n::: back {hide}\nSECRET\n:::\n:::\n"],
+		[
+			"a category and its items",
+			"::: categorize Sort these {level=2}\n:: Shown\n- After\n:: SECRET {hide}\n- SECRET\n:::\n",
+		],
+	])("leaves out %s", (_name, body) => {
+		const { blocks } = readBlockSource(`# Page {hideTitle}\n\n${body}`);
+		for (const includeAnswerSheet of [false, true]) {
+			const { typstSource } = buildCoursePdfSource(course(blocks, { includeAnswerSheet }));
+			expect(typstSource).not.toContain("SECRET");
+			expect(typstSource).toContain("Shown");
+			expect(typstSource).toContain("After");
+		}
+	});
+
+	it("refuses a category with a visible condition", () => {
+		const { blocks } = readBlockSource(
+			'# Page {hideTitle}\n\n::: categorize Sort {level=2}\n:: One\n- A\n:: Two {visible="score > 0"}\n- B\n:::\n',
+		);
+		expect(() => buildCoursePdfSource(course(blocks))).toThrow("Conditional visibility");
+	});
+
+	it("still refuses a rule in the section under a hidden heading", () => {
+		const { blocks } = readBlockSource(
+			"# Page {hideTitle}\n\n## More {hide name=more}\n\nText.\n\n::: rule\nif: score > 0\nthen: show @more\n:::\n",
+		);
+		expect(() => buildCoursePdfSource(course(blocks))).toThrow("Logic needs a static version");
+	});
+
+	it("prints a question group without the questions under a hidden heading in it", () => {
+		const { blocks } = readBlockSource(
+			"# Page {hideTitle}\n\n::: group Practice {mode=all}\n::: choice Shown\n(x) Yes\n( ) No\n:::\n\n### SECRET {hide}\n\n::: choice SECRET\n(x) Yes\n( ) No\n:::\n:::\n",
+		);
+		const { typstSource, questionCount } = buildCoursePdfSource(course(blocks));
+		expect(typstSource).toContain("Shown");
+		expect(typstSource).not.toContain("SECRET");
+		expect(questionCount).toBe(1);
+	});
+
 	it("prints custom narration, not derived repetitions or disabled scripts", () => {
 		const input = course([
 			block("custom", "text", {
