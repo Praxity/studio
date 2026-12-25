@@ -2103,7 +2103,7 @@ describe("checkCourseAccessibility", () => {
 	});
 
 	describe("card-both-sides", () => {
-		it("flags card with empty back side, case 1", () => {
+		it("flags card with empty back side", () => {
 			const pages: PraxityPage[] = [
 				{
 					id: "p1",
@@ -2188,36 +2188,6 @@ describe("checkCourseAccessibility", () => {
 			const report = checkCourseAccessibility(pages);
 			const issue = report.issues.find((i) => i.rule === "card-both-sides");
 			expect(issue).toBeUndefined();
-		});
-
-		it("flags card with empty back side, case 2", () => {
-			const pages: PraxityPage[] = [
-				{
-					id: "p1",
-					title: "Cards",
-					blocks: [
-						{
-							id: "b1",
-							type: "card" as PraxityBlock["type"],
-							data: {
-								layout: "single",
-								items: [
-									{
-										front: [{ id: "t1", type: "text", data: { content: "<p>What is a11y?</p>" } }],
-										back: [],
-									},
-								],
-							},
-						},
-					],
-				},
-			];
-			const report = checkCourseAccessibility(pages);
-			const issue = report.issues.find(
-				(i) => i.rule === "card-both-sides" && i.message.includes("back-side"),
-			);
-			expect(issue).toBeDefined();
-			expect(issue?.severity).toBe("serious");
 		});
 
 		it("does not flag card with empty back when layout is grid", () => {

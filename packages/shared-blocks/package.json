@@ -18,7 +18,6 @@
 		"./journal": "./src/journal.ts",
 		"./scene-header": "./src/scene-header.tsx",
 		"./dialogue-turns": "./src/dialogue-turns.ts",
-		"./child-records": "./src/child-records.ts",
 		".": "./src/index.ts",
 		"./types": "./src/types.ts",
 		"./desktop-asset-path": "./src/desktop-asset-path.ts",
@@ -69,10 +68,6 @@
 		"./sanitize": "./src/sanitize.ts",
 		"./section-grouping": "./src/section-grouping.ts",
 		"./video-url-utils": "./src/blocks/video-player/url-utils.ts",
-		"./viewer": {
-			"types": "./src/viewer/index.ts",
-			"default": "./src/viewer/index.ts"
-		},
 		"./viewer/name-text": "./src/viewer/name-text.ts",
 		"./viewer/page-slug": "./src/viewer/page-slug.ts",
 		"./viewer/split-pages": "./src/viewer/split-pages.ts",
@@ -98,7 +93,6 @@
 		"./logic/evaluate": "./src/logic/evaluate.ts",
 		"./logic/visibility": "./src/logic/visibility.ts",
 		"./logic/self-check-dependencies": "./src/logic/self-check-dependencies.ts",
-		"./doodle-utils": "./src/doodle-utils.ts",
 		"./external-link-utils": "./src/lib/external-link-utils.tsx",
 		"./file-link-utils": "./src/lib/file-link-utils.ts",
 		"./i18n": "./src/i18n/index.ts",
@@ -113,7 +107,6 @@
 		"./viewer/mantine-island-provider": "./src/viewer/MantineIslandProvider.tsx",
 		"./math": "./src/math/index.ts",
 		"./styles": "./src/blocks/shared-blocks.css",
-		"./section-gap": "./src/section-gap.ts",
 		"./themes/reading-palettes": "./src/themes/reading-palettes.ts",
 		"./themes/resolve-design-tokens": "./src/themes/resolve-design-tokens.ts",
 		"./themes/resolve-theme": "./src/themes/resolve-theme.ts"
@@ -147,8 +140,6 @@
 		"@praxity/grammar": "workspace:*",
 		"@tabler/icons-react": "^3.46.0",
 		"@vimeo/player": "^2.30.3",
-		"echarts": "^6.1.0",
-		"echarts-for-react": "^3.0.6",
 		"fflate": "^0.8.2",
 		"isomorphic-dompurify": "^3.22.0",
 		"katex": "0.18.2",

@@ -901,6 +901,18 @@ describe("other reasons export refuses a lesson", () => {
 		}
 	});
 
+	it("refuses a hidden float in PDF exports too", async () => {
+		const root = await course({
+			"lesson.prax": page("::: float {side=left hide}\n![Boat](/assets/boat.png)\n\nText\n:::"),
+		});
+		await persistFixtureIdentity(root);
+		const pdf = await run("export", root, "--format", "pdf", "--output", join(root, "course.pdf"));
+		expect(pdf.output.error).toMatchObject({
+			code: "item-visibility",
+			diagnostics: [{ file: "lesson.prax", line: 6 }],
+		});
+	});
+
 	it("inspect names each missing file and the file that asks for it", async () => {
 		const video = "::: video /assets/tour.mp4 {captions=/assets/tour.vtt}\ntranscript: Tour\n:::";
 		const root = await course(

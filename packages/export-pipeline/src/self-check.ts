@@ -239,11 +239,18 @@ export function bindSelfCheckDocument(
 				rules.flatMap((rule) => selfCheckDependencies(blocks, [...rules, ...writers], rule)),
 			);
 			for (const block of local)
-				if (block.type === "selfCheck" && blockRequiresPageGate(block as PraxityBlock))
+				if (
+					block.type === "selfCheck" &&
+					!config.deckPages &&
+					blockRequiresPageGate(block as PraxityBlock)
+				)
 					dependencies.add(block.id);
 			for (const page of config.deckPages ?? [])
 				for (const gate of page.gates)
-					if (blocks.some((block) => block.id === gate.id && block.type === "selfCheck"))
+					if (
+						!gate.hidden &&
+						blocks.some((block) => block.id === gate.id && block.type === "selfCheck")
+					)
 						dependencies.add(gate.id);
 			const selected = new Set([
 				...dependencies,
