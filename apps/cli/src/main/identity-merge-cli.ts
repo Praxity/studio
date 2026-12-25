@@ -12,6 +12,7 @@ import {
 } from "@praxity/content-identity";
 import { OldFormatError } from "../shared/old-format-error";
 import {
+	hasLessonIdentityConflictMarkers,
 	type ProjectWriteResult,
 	projectIdentityRecoveryAdvice,
 	projectPlainStoreMessage,
@@ -210,7 +211,7 @@ export async function runIdentityMergeCli(args: string[]): Promise<CliExecution>
 			);
 		return result(0, "", bilingual("success"), merged.writeResult);
 	} catch (error) {
-		const advice = (["en", "fr"] as const)
+		const advice = (hasLessonIdentityConflictMarkers(error) ? [] : (["en", "fr"] as const))
 			.map((locale) => projectIdentityRecoveryAdvice(error, locale))
 			.filter((message) => message !== undefined);
 		if (advice.length) return result(1, "EIDENTITY", advice.join("\n"));

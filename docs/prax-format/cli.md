@@ -952,6 +952,14 @@ In a course with a deleted lesson, whenever it was deleted, the command also rep
 a conflict if the merged sources still have text from deleted content that would get
 new IDs.
 
+When both branches changed the same lesson, git can leave conflict markers in the
+files in `.praxity/identity/`. Don't fix them by hand. This command rewrites those
+files from both branches, during a git merge that isn't committed yet. Until it runs,
+commands that read those files refuse the course.
+
+If both branches ran `identity init` for the first time, they have different course
+IDs and can't be merged.
+
 A successful merge installs snapshots, their complete ancestry, and lesson heads
 in one durable file transaction, with heads installed last. Source bytes and line
 endings stay unchanged. The command uses only read-only git commands. It leaves
