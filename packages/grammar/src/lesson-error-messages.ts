@@ -581,11 +581,11 @@ const messages = {
 		en: ({ line, name, page, pagePath, pageLine, holdsNext }) =>
 			holdsNext
 				? `The condition on line ${line} can’t read @${name}, because that block is on another page (“${page}”, ${pagePath}:${pageLine}), so this rule could block Next for good. Under “variables:” at the top of the lesson, add a variable, for example “ready: false”. On that other page, add a rule that reads @${name} and sets the variable. Then test the variable in this condition.`
-				: "The condition reads a block on another page.",
+				: "The rule or condition uses a block on another page.",
 		fr: ({ line, name, page, pagePath, pageLine, holdsNext }) =>
 			holdsNext
 				? `La condition de la ligne ${line} ne peut pas lire @${name}, car ce bloc se trouve sur une autre page (« ${page} », ${pagePath}:${pageLine}). Cette règle pourrait donc bloquer Suivant pour de bon. Sous «\u00a0variables:\u00a0», en haut de la leçon, ajoutez une variable, par exemple «\u00a0ready: false\u00a0». Sur cette autre page, ajoutez une règle qui lit @${name} et définit la variable. Testez ensuite la variable dans cette condition.`
-				: "La condition lit un bloc d’une autre page.",
+				: "La règle ou la condition utilise un bloc d’une autre page.",
 	},
 	"unknown-page-style": {
 		en: "The page style is unknown.",

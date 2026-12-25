@@ -25,7 +25,7 @@ then: disableCompletion because "Submit a correct answer before continuing."
 :::
 ```
 
-Conditions accept is, isNot, >, <, >=, <=, contains, isEmpty, isNotEmpty and isAnyOf. Block fields use `block:name.field`. A condition reads blocks on its own page, plus self-checks on any page. A rule with `add` or `subtract` that reads a self-check must be on the self-check's own page; on a later page it doesn't count. To use another question's result on a later page, declare a variable under `variables:` at the top of the lesson, add a rule on the question's page that sets it, then test that variable on the later page. Variable names start with an ASCII letter and continue with letters, digits or hyphens. Names are case-sensitive. Values can be strings, numbers or booleans.
+Conditions accept is, isNot, >, <, >=, <=, contains, isEmpty, isNotEmpty and isAnyOf. Separate the values after isAnyOf with commas, as in `attempts isAnyOf 1, 2`. Block fields use `block:name.field`. A condition reads blocks on its own page, plus self-checks on any page. A rule with `add` or `subtract` that reads a self-check must be on the self-check's own page; on a later page it doesn't count. To use another question's result on a later page, declare a variable under `variables:` at the top of the lesson, add a rule on the question's page that sets it, then test that variable on the later page. Variable names start with an ASCII letter and continue with letters, digits or hyphens. Names are case-sensitive. Values can be strings, numbers or booleans.
 
 A condition can read these fields:
 
@@ -59,6 +59,8 @@ Studio checks rules against the pages that learners see. A block on a hidden pag
 | Change a number | add attempts + 1; subtract attempts - 1 |
 | Gate forward navigation | disableCompletion because "Complete the check before continuing." |
 
+`show`, `hide` and `require` work only on blocks on the rule's own page. On a block of another page they do nothing, and export and `praxity inspect` warn with `logic-block-other-page`. To act on another page, set a variable in this rule, then test the variable in a rule on the block's page.
+
 `add` and `subtract` run once each time the rule's condition becomes true. While the condition stays true, other answers on the page, Next and reopening the page don't run them again. If the condition turns false and then true again, they run again. For example, with `if: block:safetyCheck.result is "incorrect"` and `then: add attempts + 1`, each wrong answer counts once, because Try again clears the result. The other actions apply for as long as the condition is true.
 
 A card set named in `require` holds Next until the learner has turned every card that has a back, in any layout. A set with no backs never holds Next.
@@ -75,4 +77,4 @@ Conditional visibility uses braces, as in `::: note Hint {visible="attempts >= 3
 
 In a course with a pass mark, make sure every learner can answer the questions it needs. If a learner finishes while a rule hides one they haven't answered, the LMS gets no pass or fail. Export and `praxity inspect` [warn about such a rule](../cli.md#export-settings).
 
-Course validation checks referenced variables, block names and fields. Unknown actions fail visibly. Export and `praxity inspect` still succeed, with a warning, when a rule names a block that isn't published, a rule or text uses a variable that isn't declared, a jump finds no other page to open, or a condition reads a block on another page, unless the rule has `disableCompletion` and could block Next. Use the [Continue gate pattern](../examples/patterns/continue-gate.prax) and [scenario feedback pattern](../examples/patterns/scenario-feedback.prax) for complete examples. Guided module decks and static PDF workbooks refuse unsupported dynamic logic.
+Course validation checks referenced variables, block names and fields. Unknown actions fail visibly. Export and `praxity inspect` still succeed, with a warning, when a rule names a block that isn't published, a rule or text uses a variable that isn't declared, a jump finds no other page to open, a rule shows, hides or requires a block on another page, or a condition reads a block on another page, unless the rule has `disableCompletion` and could block Next. Use the [Continue gate pattern](../examples/patterns/continue-gate.prax) and [scenario feedback pattern](../examples/patterns/scenario-feedback.prax) for complete examples. Guided module decks and static PDF workbooks refuse unsupported dynamic logic.

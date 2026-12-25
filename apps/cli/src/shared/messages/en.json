@@ -7,6 +7,10 @@
 			"message": "Line {line}: the condition {condition} can't read the block \"{name}\", because that block is on another page (\"{page}\", {pagePath} line {pageLine}). The condition always treats it as unanswered",
 			"hint": "Under \"variables:\" at the top of the lesson, add a variable, for example \"ready: false\". On that other page, add a rule that reads \"{name}\" and sets the variable. Then test the variable in this condition."
 		},
+		"otherPageAction": {
+			"message": "Line {line}: {action} @{name} does nothing, because that block is on another page (\"{page}\", {pagePath} line {pageLine})",
+			"hint": "Under \"variables:\" at the top of the lesson, add a variable, for example \"ready: false\". In this rule, set the variable instead of using @{name}, for example \"then: set ready = true\". On that other page, add a rule that tests the variable and has \"then: {action} @{name}\"."
+		},
 		"jump": {
 			"message": "Line {line}: jump @{name} finds no block or heading with that name on another published page, so Next opens the following page",
 			"hint": "Name a block or heading on the page you want to open, then use that name after jump."
