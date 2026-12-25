@@ -502,12 +502,6 @@
 	display: none;
 }
 
-.praxity-sequence-scroll-button[aria-disabled="true"] {
-	opacity: 0.65;
-	cursor: default;
-	box-shadow: none;
-}
-
 .praxity-sequence-scroll-button--start {
 	inset-inline-start: var(--praxity-sequence-scroll-button-inset);
 }
@@ -528,12 +522,6 @@
 			background: ButtonFace;
 			color: ButtonText;
 			box-shadow: none;
-		}
-
-		.praxity-sequence-scroll-button[aria-disabled="true"] {
-			border-color: GrayText;
-			color: GrayText;
-			opacity: 1;
 		}
 	}
 }
@@ -1780,11 +1768,6 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 	line-height: 1;
 }
 
-.praxity-card-controls > button:disabled {
-	cursor: not-allowed;
-	opacity: 0.55;
-}
-
 .praxity-card-progress {
 	gap: var(--space-1);
 }
@@ -2303,8 +2286,6 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 
 .praxity-order-controls {
 	flex-shrink: 0;
-	--mantine-color-disabled: color-mix(in oklab, var(--praxity-color-text) 6%, transparent);
-	--mantine-color-disabled-color: var(--praxity-color-control-border);
 }
 
 .praxity-block-assessment .praxity-order-controls .mantine-ActionIcon-icon {
@@ -3853,10 +3834,6 @@ pre:not([class]) {
 	cursor: pointer;
 }
 
-.praxity-text-response-downloads .praxity-btn:disabled {
-	cursor: default;
-}
-
 .praxity-text-response-downloads .praxity-btn {
 	background: var(--paper);
 	border: 1px solid var(--line-mid);
@@ -3988,6 +3965,49 @@ html.praxity-assessment-group-ready [data-group-oneof-unselected] {
 .praxity-ag-submit-btn:focus-visible {
 	outline: var(--focus-width) solid var(--accent);
 	outline-offset: var(--focus-offset);
+}
+
+button:is(
+	.mantine-Button-root,
+	.mantine-ActionIcon-root,
+	.praxity-btn,
+	.praxity-button,
+	.praxity-ag-submit-btn,
+	.praxity-sequence-scroll-button,
+	.praxity-card-controls > *,
+	.praxity-order-controls > *
+):is(:disabled, [aria-disabled="true"]):not([aria-pressed="true"]) {
+	border-color: transparent !important;
+	background: color-mix(
+		in oklab,
+		var(--praxity-color-text) 6%,
+		var(--praxity-color-surface, var(--praxity-color-background))
+	) !important;
+	color: color-mix(
+		in oklab,
+		var(--praxity-color-text) 55%,
+		var(--praxity-color-surface, var(--praxity-color-background))
+	) !important;
+	cursor: not-allowed;
+}
+
+@supports (forced-color-adjust: auto) {
+	@media (forced-colors: active) {
+		button:is(
+				.mantine-Button-root,
+				.mantine-ActionIcon-root,
+				.praxity-btn,
+				.praxity-button,
+				.praxity-ag-submit-btn,
+				.praxity-sequence-scroll-button,
+				.praxity-card-controls > *,
+				.praxity-order-controls > *
+			):is(:disabled, [aria-disabled="true"]):not([aria-pressed="true"]) {
+			border-color: GrayText !important;
+			border-style: dashed !important;
+			color: GrayText !important;
+		}
+	}
 }
 
 .praxity-block-assessment .mantine-Checkbox-input,
