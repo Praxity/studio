@@ -185,8 +185,12 @@ An observation, a proposed write and a confirmed write carry different authority
 
 - `hiddenWithSections`: Hiding a heading hides its section. Hiding a block with a title hides the
   title and the block, nothing else. The export, the preview, narration and the rules runtime all
-  take this from here. The PDF export still has its own check, which leaves out a hidden heading
-  but not its section.
+  take this from here.
+
+- `authorHiddenBlockIds`: What a PDF leaves out: `hide` and the sections under hidden headings.
+  A PDF can't follow `visible` or a rule, so it stops for those. Either one in a section under a
+  hidden heading still counts, because on the web it can show content there. One inside a block that
+  has `hide` itself doesn't.
 
 - `resolveBlockTargetIds`: The title of an accordion, tabs, sequence, comparison or columns block is
   published as a heading of its own, before the block. When the block has `hide`, `visible` or
