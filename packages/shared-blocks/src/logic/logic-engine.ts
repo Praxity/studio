@@ -21,7 +21,7 @@ import {
 import type { LearnerTracker } from "./learner-tracker.ts";
 import { type DependencyRule, selfCheckDependencies } from "./self-check-dependencies";
 import type { VariableStore } from "./variable-store.ts";
-import { resolveBlockRef, resolveBlockTargetIds } from "./visibility.ts";
+import { hiddenWithSections, resolveBlockRef, resolveBlockTargetIds } from "./visibility.ts";
 
 interface LogicBlockConfig {
 	blockId: string;
@@ -336,41 +336,15 @@ export class LogicEngine {
 	}
 
 	private getInitialVisibleBlockIds(): Set<string> {
-		const visible = new Set<string>();
-		const hiddenHeadingLevels = new Map<string, number>();
-		for (const block of this.pageBlocks) {
-			const scope = block.logicScope ?? "root";
-			let hiddenHeadingLevel = hiddenHeadingLevels.get(scope) ?? null;
-			const data = block.data ?? {};
-			const headingLevel = getHeadingLevel(block);
-			if (
-				hiddenHeadingLevel !== null &&
-				headingLevel !== null &&
-				headingLevel <= hiddenHeadingLevel
-			) {
-				hiddenHeadingLevel = null;
-				hiddenHeadingLevels.delete(scope);
-			}
-			const isHidden = block.visible === false || data.hide === true || data.hidden === true;
-			if (isHidden && headingLevel !== null) {
-				hiddenHeadingLevel = headingLevel;
-				hiddenHeadingLevels.set(scope, headingLevel);
-			}
-			if (!isHidden && hiddenHeadingLevel === null) {
-				visible.add(block.id);
-			}
-		}
-		return visible;
+		const hidden = hiddenWithSections(
+			this.pageBlocks,
+			({ visible, data }) => visible === false || data?.hide === true || data?.hidden === true,
+		);
+		return new Set(this.pageBlocks.map(({ id }) => id).filter((id) => !hidden.has(id)));
 	}
 }
 
 function restoreAttribute(element: HTMLElement, name: string, value: string | null): void {
 	if (value === null) element.removeAttribute(name);
 	else element.setAttribute(name, value);
-}
-
-function getHeadingLevel(block: LogicPageBlock): number | null {
-	if (block.type !== "heading") return null;
-	const level = Number(block.data?.level ?? 2);
-	return Number.isFinite(level) ? level : 2;
 }

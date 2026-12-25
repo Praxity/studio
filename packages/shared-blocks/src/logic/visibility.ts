@@ -1,4 +1,3 @@
-import { normalizeHeadingLevel } from "../heading-styles";
 import type { PraxityBlock } from "../types";
 import { flattenLogicBlocks } from "./flatten-blocks";
 
@@ -18,34 +17,38 @@ export function startsHidden(data: Record<string, unknown>): boolean {
 	);
 }
 
-export function initiallyHiddenBlockIds(blocks: readonly PraxityBlock[]): Set<string> {
+function headingLevel(block: VisibilityBlock): number | null {
+	if (block.type !== "heading") return null;
+	const level = Number(block.data?.level ?? 2);
+	return Number.isFinite(level) ? level : 2;
+}
+
+export function hiddenWithSections<T extends VisibilityBlock>(
+	blocks: readonly T[],
+	hiddenAtStart: (block: T) => boolean,
+): Set<string> {
 	const hidden = new Set<string>();
-	const hiddenHeadingLevels = new Map<string, number>();
-	for (const block of flattenLogicBlocks(blocks)) {
-		let hiddenHeadingLevel = hiddenHeadingLevels.get(block.logicScope) ?? null;
-		const data =
-			block.data && typeof block.data === "object" && !Array.isArray(block.data) ? block.data : {};
-		const headingLevel =
-			block.type === "heading"
-				? normalizeHeadingLevel(typeof data.level === "number" ? data.level : 2, 2)
-				: null;
-		if (
-			hiddenHeadingLevel !== null &&
-			headingLevel !== null &&
-			headingLevel <= hiddenHeadingLevel
-		) {
-			hiddenHeadingLevel = null;
-			hiddenHeadingLevels.delete(block.logicScope);
-		}
-		const metadata = block.type === "logic" || block.type === "variable";
-		const hiddenAtStart = block.visible === false || startsHidden(data);
-		if (hiddenAtStart && headingLevel !== null) {
-			hiddenHeadingLevel = headingLevel;
-			hiddenHeadingLevels.set(block.logicScope, headingLevel);
-		}
-		if (metadata || hiddenAtStart || hiddenHeadingLevel !== null) hidden.add(block.id);
+	const hiddenLevels = new Map<string, number>();
+	for (const block of blocks) {
+		const scope = block.logicScope ?? "root";
+		const level = headingLevel(block);
+		if (level !== null && level <= (hiddenLevels.get(scope) ?? 0)) hiddenLevels.delete(scope);
+		const isHidden = hiddenAtStart(block);
+		if (isHidden && level !== null) hiddenLevels.set(scope, level);
+		if (isHidden || hiddenLevels.has(scope)) hidden.add(block.id);
 	}
 	return hidden;
+}
+
+export function initiallyHiddenBlockIds(blocks: readonly PraxityBlock[]): Set<string> {
+	return hiddenWithSections(
+		flattenLogicBlocks(blocks),
+		(block) =>
+			block.type === "logic" ||
+			block.type === "variable" ||
+			block.visible === false ||
+			startsHidden(block.data ?? {}),
+	);
 }
 
 export function resolveBlockRef(blocks: readonly VisibilityBlock[], ref: string): string {
@@ -61,21 +64,16 @@ export function resolveBlockRef(blocks: readonly VisibilityBlock[], ref: string)
 export function resolveBlockTargetIds(blocks: readonly VisibilityBlock[], ref: string): string[] {
 	const targetId = resolveBlockRef(blocks, ref);
 	const targetIndex = blocks.findIndex((block) => block.id === targetId);
-	if (targetIndex < 0 || blocks[targetIndex].type !== "heading") return [targetId];
-	const rawLevel = Number(blocks[targetIndex].data?.level ?? 2);
-	const level = Number.isFinite(rawLevel) ? rawLevel : 2;
+	const level = targetIndex < 0 ? null : headingLevel(blocks[targetIndex]);
+	if (level === null) return [targetId];
 	const scope = blocks[targetIndex].logicScope ?? "root";
 	const ids = [targetId];
-	for (let index = targetIndex + 1; index < blocks.length; index++) {
-		const block = blocks[index];
+	for (const block of blocks.slice(targetIndex + 1)) {
 		const blockScope = block.logicScope ?? "root";
 		const sameScope = blockScope === scope;
 		if (!sameScope && !blockScope.startsWith(`${scope}/`)) break;
-		if (sameScope && block.type === "heading") {
-			const rawNextLevel = Number(block.data?.level ?? 2);
-			const nextLevel = Number.isFinite(rawNextLevel) ? rawNextLevel : 2;
-			if (nextLevel <= level) break;
-		}
+		const nextLevel = sameScope ? headingLevel(block) : null;
+		if (nextLevel !== null && nextLevel <= level) break;
 		ids.push(block.id);
 	}
 	return ids;
