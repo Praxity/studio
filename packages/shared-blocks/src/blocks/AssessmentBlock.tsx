@@ -42,6 +42,7 @@ import {
 	assessmentAnswerText,
 	assessmentResponseDetail,
 	assessmentSubmissionOutcome,
+	choiceAnswerText,
 	matchingOptions,
 } from "../assessment-response";
 import {
@@ -2051,6 +2052,14 @@ export function PreviewAssessmentBlock({
 		}
 	})();
 
+	function choiceWords(): string | null {
+		return response?.type === "choice" &&
+			answerTextLimit !== undefined &&
+			choiceReport()?.needsWords
+			? choiceAnswerText(response, savedAnswer as string[], s, answerTextLimit)
+			: null;
+	}
+
 	function currentResponseText(): string | null {
 		if (assessmentType === "choice") return choiceReport()?.responseText ?? "";
 		if (assessmentType === "textResponse") return textResponseValue;
@@ -2272,7 +2281,8 @@ export function PreviewAssessmentBlock({
 			if (!atomicSubmission) containerCtx?.onChildComplete(blockId);
 		}
 
-		const responseText = currentResponseText();
+		const words = choiceWords();
+		const responseText = words ?? currentResponseText();
 		if (atomicSubmission || choiceRestore) {
 			const next = {
 				...JSON.parse(serializedBlockState),
@@ -2300,6 +2310,7 @@ export function PreviewAssessmentBlock({
 				assessmentResponseDetail({
 					blockId,
 					responseText,
+					answerInWords: words !== null,
 					stemPlainText,
 					reportTitle,
 					descriptionHtml,
