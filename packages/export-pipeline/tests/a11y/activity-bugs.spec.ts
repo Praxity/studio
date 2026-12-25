@@ -269,10 +269,11 @@ for (const locale of ["en", "fr"]) {
 				const wrong = rows.locator("[data-row-result='incorrect']");
 				await expect(wrong).toHaveCount(type === "categorize" ? 2 : 1);
 				for (const result of await wrong.all()) {
-					await expect(result).toHaveText(
+					await expect(result).toHaveText("Incorrect");
+					await expect(result.locator("svg")).toHaveCount(1);
+					await expect(result.locator("xpath=following-sibling::span")).toHaveText(
 						locale === "en" ? "Should be: Unhelpful" : "Réponse attendue : Unhelpful",
 					);
-					await expect(result.locator("svg")).toHaveCount(1);
 				}
 				for (const width of [1440, 390]) {
 					await page.setViewportSize({ width, height: 900 });

@@ -664,7 +664,7 @@
 			'[aria-live]:not([aria-live="off"]),[role~="status"],[role~="alert"],[role~="log"],[role~="timer"],.mantine-VisuallyHidden-root',
 			"[data-rating-feedback],[data-self-check-comparison],[data-self-check-count],[data-self-check-status],[data-self-check-report],[data-self-check-part-state]",
 			"[data-assessment-feedback],[data-assessment-correct-answers],[data-assessment-status],[data-option-feedback],.praxity-assessment-result,.praxity-choice-feedback",
-			".praxity-fill-blank-response,.praxity-matching-answer,.praxity-order-item,.praxity-hotspot-caption,[data-mention],[data-signature-status],[data-retrieval-date-line]",
+			".praxity-fill-blank-response,.praxity-matching-answer,.praxity-order-item,.praxity-hotspot-caption,.praxity-hotspot-results,.praxity-row-answer,[data-mention],[data-signature-status],[data-retrieval-date-line]",
 		].join(",");
 		function asElement(node) {
 			return node?.nodeType === 1 ? node : node?.parentElement;

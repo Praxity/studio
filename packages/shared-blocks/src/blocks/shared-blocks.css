@@ -3118,10 +3118,7 @@ img:not([class], [style]) {
 	border-color: var(--praxity-color-error-text, var(--praxity-color-error)) !important;
 }
 
-.praxity-matching-result {
-	display: flex;
-	align-items: center;
-	gap: var(--space-1);
+.praxity-answer-result {
 	margin-block-start: var(--space-1);
 	font-size: var(--type-small);
 	font-weight: var(--weight-strong);
@@ -4109,8 +4106,11 @@ button:is(
 
 .praxity-assessment-result {
 	display: flex;
-	align-items: center;
+	align-items: baseline;
 	gap: var(--space-1);
+}
+.praxity-assessment-result > svg {
+	align-self: center;
 }
 
 .praxity-choice-feedback {
@@ -4605,26 +4605,22 @@ select.praxity-fill-blank-input {
 
 .praxity-fill-blank-response {
 	display: inline-flex;
-	align-items: baseline;
-	gap: 0.35em;
+	flex-direction: column;
+	align-items: flex-start;
 }
 
 .praxity-fill-blank-response:has(select) {
 	max-width: 100%;
-	flex-wrap: wrap;
 }
 
 .praxity-fill-blank-status {
+	margin-inline-start: 0.25em;
+	white-space: nowrap;
+}
+
+.praxity-row-answer {
+	display: block;
 	font-size: var(--type-small);
-	font-weight: var(--weight-strong);
-}
-
-.praxity-fill-blank-status[data-result="correct"] {
-	color: var(--praxity-color-success);
-}
-
-.praxity-fill-blank-status[data-result="incorrect"] {
-	color: var(--praxity-color-error);
 }
 
 .praxity-fill-blank-input {
@@ -6055,6 +6051,30 @@ html:not(.praxity-js) [data-card-root] .praxity-slides-item {
 	background: var(--accent) !important;
 	color: var(--on-accent) !important;
 	outline-color: var(--accent);
+}
+.praxity-hotspot-region button[aria-pressed="true"] + span[data-result] {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-1);
+	background: var(--paper) !important;
+	color: var(--success-ink) !important;
+	outline: 2px solid currentColor;
+}
+.praxity-hotspot-region button[aria-pressed="true"] + span[data-result="incorrect"] {
+	color: var(--error-ink) !important;
+}
+.praxity-hotspot-results {
+	align-self: stretch;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.praxity-hotspot-results > li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	column-gap: var(--space-2);
 }
 .praxity-hotspot-region button[aria-disabled="true"] {
 	cursor: default;
