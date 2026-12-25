@@ -68,6 +68,8 @@ import {
 	projectIdentityRecoveryMessage,
 } from "../shared/project-write-errors";
 import { parseReviewRun, parseReviewState } from "../shared/review/model";
+import { readCourseManifestData } from "./course-manifest-io";
+import { admitLessonSources } from "./lesson-admission";
 import {
 	openFileWithin,
 	readFileWithin,
@@ -991,11 +993,13 @@ async function loadStoreWithin(
 			options.established ||
 			options.expectedCourseId ||
 			(!options.approvedConversion && evidence.some(Boolean))
-		)
+		) {
+			await admitLessonSources(root, (await readCourseManifestData(root)).lessonFilesOnDisk);
 			throw new IdentityStoreError(
 				{ key: "desktop.identity.missingEstablished", args: {} },
 				projectIdentityRecoveryMessage("en"),
 			);
+		}
 		return {
 			store: { course: null, heads: [], snapshots: [] } satisfies IdentityStore,
 			activeHistoryIds: new Set(),

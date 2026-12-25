@@ -32,6 +32,17 @@ export function projectIdentityRecoveryMessage(locale: "en" | "fr"): string {
 		: "Identity: missing .praxity/identity/course.json for an established course. To keep block IDs, restore the missing or corrupt files. Restore the complete .praxity/identity/ folder from a backup, then reopen. Retained .praxity-write-* folders may contain copies: use praxity recovery list <project-dir>, then praxity recovery extract <project-dir> <archive> <new-directory> to inspect and preserve them. For each chosen file, use praxity recovery restore <project-dir> <archive> original <path> to restore its original copy, or replace original with replacement for its replacement copy. Restore keeps the archive and backs up displaced bytes. An archive may not contain every required file. Existing .praxity/review evidence is kept; edits no longer write it. If narration.yaml, .praxity/review or .praxity/content-identity.json exists without course.json, restore the corresponding identity files too. Removing an archive with praxity recovery resolve <project-dir> <archive> restores no files and does not clear those fences. Deliberate new identity: copy course.yaml, .prax sources and assets into a new folder without .praxity/, narration.yaml or .praxity-write-* folders. Block IDs will be new. Keep the original folder. In the original folder, use resolve only after restoration or when no retained identity is needed. Retrying without identity files or fences creates new block IDs.";
 }
 
+export function hasLessonIdentityConflictMarkers(error: unknown): boolean {
+	const ref = (
+		error as { messageRef?: { key?: unknown; args?: { reason?: unknown; path?: unknown } } } | null
+	)?.messageRef;
+	return (
+		ref?.key === "desktop.identity.invalidFile" &&
+		ref.args?.reason === "Identity: conflict markers" &&
+		ref.args.path !== ".praxity/identity/course.json"
+	);
+}
+
 export function projectIdentityRecoveryAdvice(
 	error: unknown,
 	locale: "en" | "fr",
@@ -43,6 +54,10 @@ export function projectIdentityRecoveryAdvice(
 			return locale === "fr"
 				? "Ce stockage d'identité utilise la version canonique 2. Ouvrez-le avec une version de Studio qui prend en charge la correspondance de version 2. Conservez les fichiers d'identité. Aucun fichier modifié."
 				: "This identity store uses canonical version 2. Open it with a Studio version that supports version-2 matching. Keep the identity files. No files changed.";
+		if (hasLessonIdentityConflictMarkers(error))
+			return locale === "fr"
+				? "Git a laissé des marqueurs de conflit dans les fichiers de .praxity/identity/. Aucun fichier modifié. Ne corrigez pas ces fichiers à la main. Pendant un git merge qui n'est pas encore enregistré dans un commit, résolvez d'abord les conflits dans les fichiers .prax, puis exécutez praxity identity merge <course>. Cette commande réécrit les fichiers d'identité à partir des deux branches. Dans tous les autres cas, restaurez le dossier .praxity/identity/ complet depuis une sauvegarde."
+				: "Git left conflict markers in the files in .praxity/identity/. No files changed. Do not fix these files by hand. During a git merge that isn't committed yet, first resolve any conflicts in the .prax files, then run praxity identity merge <course>. It rewrites the identity files from both branches. In any other case, restore the complete .praxity/identity/ folder from a backup.";
 		const ref = (error as { messageRef?: { key?: unknown } }).messageRef;
 		if (ref?.key === "desktop.identity.missingEstablished")
 			return projectIdentityRecoveryMessage(locale);

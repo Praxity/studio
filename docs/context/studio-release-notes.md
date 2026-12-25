@@ -13,7 +13,7 @@ Studio is now a command-line tool, `praxity`. The desktop app and its text edito
 1. Install Node 24.22.1 or a later version 24, or Node 26. `node --version` shows the version you have.
 2. In the folder that holds the Studio package, run `npm install -g ./praxity-studio-0.4.0.tgz`.
 3. Run `praxity --version`. It prints 0.4.0 and an identifier for the exact build.
-4. To export PDFs, also install Typst 0.15.1.
+4. To export PDFs, also install [Typst 0.15.1](https://github.com/typst/typst/releases/tag/v0.15.1).
 
 ### Before you upgrade
 
@@ -96,6 +96,7 @@ Before you export:
 - Studio keeps an ID for each page and question, so that learners' saved answers stay with the right one. When an edit would lose an ID, `praxity identity init` now explains how to keep it. It also stops, and says what to do, when you copied a question and then changed the original. An export tells you when you need to run it.
 - If you renumbered or swapped lesson files and Studio can't tell which lesson is which, `praxity identity init`, the export and `praxity edit` stop and say what to do. An earlier version could give one lesson's IDs to another, so learners saw their saved answers on the wrong content. To insert or reorder lessons, change the `lessons` list in `course.yaml` and leave the file names alone.
 - `praxity edit` also stops if you renamed a page by hand and another page had the same title, such as "Knowledge check". Both pages used to lose their IDs. Run `praxity identity init` to see how to keep them.
+- When two authors merge their work with Git, `praxity identity merge` combines the IDs from both versions. It now also works in a course with a deleted lesson, unless one author changed the lesson that the other deleted. If Git leaves conflict markers in the files in `.praxity/identity/`, Studio now names this command and says when to run it.
 
 A course that exported with an earlier version stops now if it has:
 

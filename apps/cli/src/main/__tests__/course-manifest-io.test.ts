@@ -131,6 +131,13 @@ describe("course manifest and lesson files", () => {
 			expect(await readFile(join(courseDir, "test.prax"), "utf-8")).toBe(result);
 		});
 
+		it("names a lesson that isn't UTF-8", async () => {
+			await writeFile(join(courseDir, "test.prax"), Buffer.from("# Caf\xe9\n", "latin1"));
+			await expect(readLessonSource(courseDir, "test.prax")).rejects.toThrow(
+				"Invalid UTF-8 in test.prax",
+			);
+		});
+
 		it("writes a lesson file", async () => {
 			await writeLessonFile("test.prax", "Original.");
 			await saveLessonFixture(courseDir, "test.prax", "# Test\nUpdated.");
