@@ -81,7 +81,6 @@ it("selects synchronous highlight CSS only from the explicit runtime plan", asyn
 	const runtimePlan = {
 		mode: "islands" as const,
 		islands: ["highlight" as const],
-		legacyReasons: [] as [],
 	};
 	expect(() => generateHtmlPage({ ...base, runtimePlan })).toThrow(
 		"Required highlight stylesheet unavailable",
@@ -105,7 +104,6 @@ it("preview document options select the existing prepared highlight stylesheet",
 	prepared.pageRuntimePlans.set("p", {
 		mode: "islands",
 		islands: ["highlight"],
-		legacyReasons: [],
 	});
 	const html = renderHtmlDocument(prepared, prepared.firstSlug, {}, () => "<p>Baseline</p>");
 	expect(html).toContain('<link rel="stylesheet" href="highlight.css" />');

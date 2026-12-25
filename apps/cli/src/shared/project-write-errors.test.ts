@@ -35,7 +35,7 @@ it("preserves French accents in both recovery messages", () => {
 	const recovery = projectIdentityRecoveryMessage("fr");
 	expect(recovery).toContain("octets remplacés");
 	expect(recovery).toContain("fichiers nécessaires");
-	expect(recovery).toContain("fichiers d'identité");
+	expect(recovery).toContain("fichiers d’identité");
 	expect(message + recovery).not.toMatch(/\p{L}\?\p{L}/u);
 });
 

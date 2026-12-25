@@ -105,9 +105,9 @@ it("defaults to the current directory and reports French notices and help", asyn
 	const result = await runPraxityCli(["init", "--lang", "fr"], runtime);
 	expect(result.exitCode).toBe(0);
 	expect(result.stdout).toContain("Fichier .vscode/settings.json mis à jour");
-	expect(result.stdout).toContain("Ce dossier n'est pas dans un dépôt Git");
+	expect(result.stdout).toContain("Ce dossier n’est pas dans un dépôt Git");
 	expect(result.stdout).toContain(".praxity masqué dans les fichiers et la recherche de VS Code");
-	expect(result.stdout).toContain("Init n'exclut pas .praxity de Git");
+	expect(result.stdout).toContain("Init n’exclut pas .praxity de Git");
 	for (const lang of ["en", "fr"]) {
 		const help = await runPraxityCli(["init", "--help", "--lang", lang], runtime);
 		expect(help.stdout).toContain("praxity init [<course-dir>]");

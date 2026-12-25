@@ -21,7 +21,12 @@ import {
 import type { LearnerTracker } from "./learner-tracker.ts";
 import { type DependencyRule, selfCheckDependencies } from "./self-check-dependencies";
 import type { VariableStore } from "./variable-store.ts";
-import { hiddenWithSections, resolveBlockRef, resolveBlockTargetIds } from "./visibility.ts";
+import {
+	hiddenWithSections,
+	resolveBlockRef,
+	resolveBlockTargetIds,
+	resolveShownBlockIds,
+} from "./visibility.ts";
 
 interface LogicBlockConfig {
 	blockId: string;
@@ -51,6 +56,7 @@ export class LogicEngine {
 	private jumpTarget: string | null = null;
 	private provider: DataProvider;
 	private visibleBlockIds: Set<string>;
+	private hiddenThemselves: Set<string>;
 	private requiredEffects = new Map<HTMLElement, RequiredEffect>();
 	private completionBlocked = false;
 	private settled = false;
@@ -69,6 +75,7 @@ export class LogicEngine {
 		private dependencyRules: DependencyRule[] = [],
 	) {
 		this.returning = !!learnerTracker?.getMetric("visitCount", "page");
+		this.hiddenThemselves = this.getInitiallyHiddenThemselves();
 		this.visibleBlockIds = this.getInitialVisibleBlockIds();
 		this.provider = provider ?? this.createDomDataProvider();
 	}
@@ -86,6 +93,7 @@ export class LogicEngine {
 		const retry = origin === "retry";
 		if (!retry) {
 			this.jumpTarget = null;
+			this.hiddenThemselves = this.getInitiallyHiddenThemselves();
 			this.visibleBlockIds = this.getInitialVisibleBlockIds();
 			for (const effect of this.requiredEffects.values()) effect.active = false;
 			this.completionBlocked = false;
@@ -242,14 +250,21 @@ export class LogicEngine {
 
 			switch (type) {
 				case "show":
-				case "hide": {
 					for (const t of targets) {
-						for (const blockId of resolveBlockTargetIds(this.pageBlocks, t)) {
-							this.visibleBlockIds[type === "show" ? "add" : "delete"](blockId);
-						}
+						this.hiddenThemselves.delete(resolveBlockRef(this.pageBlocks, t));
+						for (const blockId of resolveShownBlockIds(this.pageBlocks, t, (block) =>
+							this.isHiddenItself(block),
+						))
+							this.visibleBlockIds.add(blockId);
 					}
 					break;
-				}
+				case "hide":
+					for (const t of targets) {
+						this.hiddenThemselves.add(resolveBlockRef(this.pageBlocks, t));
+						for (const blockId of resolveBlockTargetIds(this.pageBlocks, t))
+							this.visibleBlockIds.delete(blockId);
+					}
+					break;
 				case "jumpToPage":
 					this.jumpTarget = targets[0] ? resolveBlockRef(this.pageBlocks, targets[0]) : null;
 					break;
@@ -335,11 +350,23 @@ export class LogicEngine {
 		effect.indicator?.remove();
 	}
 
-	private getInitialVisibleBlockIds(): Set<string> {
-		const hidden = hiddenWithSections(
-			this.pageBlocks,
-			({ visible, data }) => visible === false || data?.hide === true || data?.hidden === true,
+	private getInitiallyHiddenThemselves(): Set<string> {
+		return new Set(
+			this.pageBlocks
+				.filter(
+					({ visible, data }) => visible === false || data?.hide === true || data?.hidden === true,
+				)
+				.map(({ id }) => id),
 		);
+	}
+
+	private isHiddenItself({ id, data }: LogicPageBlock): boolean {
+		const { _titleOf } = data ?? {};
+		return this.hiddenThemselves.has(typeof _titleOf === "string" ? _titleOf : id);
+	}
+
+	private getInitialVisibleBlockIds(): Set<string> {
+		const hidden = hiddenWithSections(this.pageBlocks, (block) => this.isHiddenItself(block));
 		return new Set(this.pageBlocks.map(({ id }) => id).filter((id) => !hidden.has(id)));
 	}
 }

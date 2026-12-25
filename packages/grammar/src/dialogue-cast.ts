@@ -35,7 +35,7 @@ export function normalizeDialogueCast(
 			cast: {},
 			warnings: [
 				fr
-					? "cast doit être une table de clés d'interlocuteurs."
+					? "cast doit être une table de clés d’interlocuteurs."
 					: "cast must be a map of speaker keys.",
 			],
 		};
@@ -52,7 +52,7 @@ export function normalizeDialogueCast(
 		}
 		if (!isRecord(value) || typeof value.name !== "string" || !value.name.trim()) {
 			warnings.push(
-				fr ? `L'interlocuteur cast « ${key} » doit avoir un nom.` : `cast "${key}" needs a name.`,
+				fr ? `L’interlocuteur cast « ${key} » doit avoir un nom.` : `cast "${key}" needs a name.`,
 			);
 			continue;
 		}
@@ -68,7 +68,7 @@ export function normalizeDialogueCast(
 		if (avatar && !isProjectAvatar(avatar))
 			warnings.push(
 				fr
-					? `L'avatar cast « ${key} » doit être un fichier du projet : ${avatar}`
+					? `L’avatar cast « ${key} » doit être un fichier du projet : ${avatar}`
 					: `cast "${key}" avatar must be a project asset path: ${avatar}`,
 			);
 		cast[key.toLowerCase()] = {
@@ -178,7 +178,7 @@ export function formatDialogueWarning(
 		message:
 			warning.code === "invalid-avatar"
 				? locale.startsWith("fr")
-					? `L'avatar « ${warning.avatar} » de ${speaker} doit être un fichier du projet dans le dialogue ${blockId}`
+					? `L’avatar « ${warning.avatar} » de ${speaker} doit être un fichier du projet dans le dialogue ${blockId}`
 					: `Avatar "${warning.avatar}" for ${speaker} must be a project asset in dialogue ${blockId}`
 				: warning.code === "invalid-side"
 					? locale.startsWith("fr")

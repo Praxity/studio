@@ -213,6 +213,16 @@ describe("compareValues", () => {
 		});
 	});
 
+	it.each([
+		[2, ["1", "2"], true],
+		[3, ["1", "2"], false],
+		[true, ["true"], true],
+		[false, ["true"], false],
+	])("compares %s with the list %j as it does with one value", (actual, list, listed) => {
+		expect(compareValues(actual, "isAnyOf", list)).toBe(listed);
+		expect(compareValues(actual, "isNotAnyOf", list)).toBe(!listed);
+	});
+
 	describe("isNotAnyOf", () => {
 		it("returns false when value is in array", () => {
 			expect(compareValues("b", "isNotAnyOf", ["a", "b", "c"])).toBe(false);

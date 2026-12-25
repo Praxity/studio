@@ -2180,6 +2180,12 @@ function canHoldNextForGood(target: TreeNode, downloadOnly: ReadonlySet<TreeNode
 	);
 }
 
+function inPublishedOrder(node: TreeNode): TreeNode[] {
+	const backs = node.children.filter(({ kind }) => kind === "back");
+	const rest = node.children.filter(({ kind }) => kind !== "back");
+	return [node, ...[...rest, ...backs].flatMap(inPublishedOrder)];
+}
+
 export function validateCourse(
 	lessons: readonly CourseLesson[],
 	options: CourseValidationOptions = {},
@@ -2193,6 +2199,7 @@ export function validateCourse(
 	const groupsInsideBlocks = new Set<TreeNode>();
 	const downloadOnly = new Set<TreeNode>();
 	const partOf = new Map<TreeNode, string>();
+	const mergedInto = new Map<TreeNode, string>();
 	const mentions: { lesson: CourseLesson; node: InlineTerm }[] = [];
 	const nodes = new Map<CourseLesson, TreeNode[]>();
 	const pageOf = new Map<TreeNode, TreeNode>();
@@ -2247,6 +2254,12 @@ export function validateCourse(
 			for (const node of owner.children) {
 				if (node.kind === "item") partOf.set(node, owner.type ?? "");
 				if (node.kind === "back") partOf.set(node, "cards");
+				if (node.type === "float") partOf.set(node, "float");
+				const merges =
+					getDefinition(owner.type ?? "")?.allowedBlocks === proseBlocks ||
+					(node.kind === "image" && ["figure", "hotspot"].includes(owner.type ?? ""));
+				const holder = mergedInto.get(owner) ?? (merges ? owner.type : undefined);
+				if (holder) mergedInto.set(node, holder);
 				if (["item", "back"].includes(owner.kind) || floatsInsideBlocks.has(owner)) {
 					if (node.type === "group") groupsInsideBlocks.add(node);
 					if (node.type === "float") floatsInsideBlocks.add(node);
@@ -2342,20 +2355,34 @@ export function validateCourse(
 			(lesson) =>
 				lesson.path === path && lesson.tree.diagnostics.some((d) => d.severity === "error"),
 		);
+	const namedOnPage = (name: string, rule: TreeNode) => {
+		const targets = publishedNodes.get(name) ?? [];
+		const page = pageOf.get(rule);
+		return (page ? inPublishedOrder(page) : []).flatMap((node) =>
+			targets.filter((target) => target.node === node),
+		);
+	};
+	const isPublishedBlock = ({ node }: { node: TreeNode }) =>
+		!partOf.has(node) && !mergedInto.has(node);
 	const checkRequire = (name: string, rule: TreeNode, lesson: CourseLesson, start: number) => {
 		const targets = publishedNodes.get(name);
-		if (!targets || hasSourceError(targets[0].at.path)) return;
-		const [first] = targets;
-		const [firstOnPage] = targets
-			.map(({ node }) => node)
-			.filter((target) => pageOf.get(target) === pageOf.get(rule))
-			.sort((a, b) => a.span.start - b.span.start);
-		const groupInsideBlock = !!firstOnPage && groupsInsideBlocks.has(firstOnPage);
-		if (!groupInsideBlock && !targets.every(({ node }) => canHoldNextForGood(node, downloadOnly)))
-			return;
+		if (!targets) return;
+		const neverDone = ({ node }: (typeof targets)[number]) =>
+			canHoldNextForGood(node, downloadOnly);
+		const onPage = namedOnPage(name, rule);
+		const blocks = onPage.filter(isPublishedBlock);
+		const [first = targets[0]] = blocks;
+		if (hasSourceError(first.at.path)) return;
+		const groupInsideBlock = blocks.length > 0 && groupsInsideBlocks.has(first.node);
+		const cannotComplete = blocks.length > 0 ? neverDone(first) : targets.every(neverDone);
+		const float = onPage.length > 0 && onPage.every(({ node }) => node.type === "float");
+		if (!groupInsideBlock && !float && !cannotComplete) return;
 		report(lesson, "require-not-completable", start, {
 			name,
 			groupInsideBlock,
+			float,
+			lines:
+				cannotComplete && !blocks.every(neverDone) ? blocks.map(({ at }) => String(at.line)) : [],
 			downloadOnly: descendants(first.node).some((node) => downloadOnly.has(node)),
 			type: first.node.type ?? first.node.kind,
 			targetPath: first.at.path,
@@ -2367,18 +2394,26 @@ export function validateCourse(
 		field: string,
 		lesson: CourseLesson,
 		start: number,
+		owner: TreeNode,
 		span?: SourceSpan,
 	) => {
-		const targets = publishedNodes.get(name)?.map(({ node }) => node);
+		const targets = publishedNodes.get(name);
 		if (!targets) return;
 		const misspelled = (target: TreeNode) =>
 			target.kind === "block" && !getDefinition(target.type ?? "");
 		const fieldsOf = (target: TreeNode) =>
 			downloadOnly.has(target) ? [] : conditionFields(target);
-		if (targets.some((target) => misspelled(target) || fieldsOf(target).includes(field))) return;
-		const type = targets[0].type ?? targets[0].kind;
-		const fields = fieldsOf(targets[0]);
-		report(lesson, "unknown-block-field", start, { name, field, type, fields }, span);
+		const fits = ({ node }: { node: TreeNode }) =>
+			misspelled(node) || fieldsOf(node).includes(field);
+		const blocks = oneConditionHoldsNext(owner)
+			? namedOnPage(name, owner).filter(isPublishedBlock)
+			: [];
+		const [first = targets[0]] = blocks;
+		if (blocks.length > 0 ? fits(first) : targets.some(fits)) return;
+		const type = first.node.type ?? first.node.kind;
+		const fields = fieldsOf(first.node);
+		const lines = blocks.some(fits) ? blocks.map(({ at }) => String(at.line)) : [];
+		report(lesson, "unknown-block-field", start, { name, field, type, fields, lines }, span);
 	};
 	for (const { lesson, node } of mentions) {
 		const term = glossaryTerm(node);
@@ -2410,23 +2445,22 @@ export function validateCourse(
 			if (pages.includes(page as TreeNode) || !pages.some((candidate) => !isHidden(candidate)))
 				report(lesson, "unknown-logic-name", start, { name, kind: "page" });
 		};
-		const checkConditionPage = (
+		const checkBlockPage = (
 			name: string,
-			condition: string,
 			owner: TreeNode,
 			start: number,
-			holdsNext: boolean,
+			use: { condition: string; holdsNext: boolean } | { action: string },
 		) => {
 			const page = pageOf.get(owner);
 			const holders = namePages.get(name);
-			if (!page || !holders || holders.has(page) || selfCheckNames.has(name)) return;
+			if (!page || !holders || holders.has(page)) return;
+			if ("condition" in use && selfCheckNames.has(name)) return;
 			const holder = [...holders].find(([candidate]) => !isHidden(candidate));
 			if (!holder) return;
 			const [target, targetLesson] = holder;
 			report(lesson, "logic-block-other-page", start, {
 				name,
-				holdsNext,
-				condition,
+				...use,
 				page: String(target.subject?.value ?? ""),
 				pagePath: targetLesson.path,
 				pageLine: occurrence(targetLesson, target.span.start).line,
@@ -2438,7 +2472,7 @@ export function validateCourse(
 			if (match?.[1] === "block") {
 				if (publishedNodes.get(match[2])?.some(({ node }) => isPractice(node)))
 					report(lesson, "practice-no-tracking", start, {}, span);
-				else checkField(match[2], condition.field ?? "", lesson, start, span);
+				else checkField(match[2], condition.field ?? "", lesson, start, owner, span);
 			}
 			if (match && universal.name.accepts(match[2])) {
 				const page = pageOf.get(owner);
@@ -2449,7 +2483,8 @@ export function validateCourse(
 						(metWithoutValue.includes(condition.comparison) &&
 							!descendants(page).some((node) => setsVariable(node, match[2]))));
 				checkName(match[2], match[1] as "block" | "variable", start, holdsNext);
-				if (match[1] === "block") checkConditionPage(match[2], value, owner, start, holdsNext);
+				if (match[1] === "block")
+					checkBlockPage(match[2], owner, start, { condition: value, holdsNext });
 			} else report(lesson, "response-invariant", start, { rule: "valid-condition-required" });
 		};
 		for (const node of inline.get(lesson) ?? [])
@@ -2481,7 +2516,7 @@ export function validateCourse(
 						lesson,
 						"item-visibility",
 						setting.span.start,
-						{ setting: setting.name, type },
+						{ setting: setting.name, type, holder: mergedInto.get(node) ?? "" },
 						setting.span,
 					);
 				if (setting.name === "visible" && !isOnHiddenPage(node))
@@ -2502,19 +2537,28 @@ export function validateCourse(
 					else {
 						const action = parseRuleAction(value);
 						for (const target of action?.targets ?? []) {
-							if (action?.type === "require") {
-								if (publishedNodes.get(target)?.some((named) => practiceOwners.has(named.node)))
-									report(lesson, "practice-no-tracking", part.span.start);
-								else checkRequire(target, node, lesson, part.span.start);
-							}
 							const named = publishedNodes.get(target);
+							const needsPractice =
+								action?.type === "require" &&
+								named?.some((entry) => practiceOwners.has(entry.node));
+							if (needsPractice) report(lesson, "practice-no-tracking", part.span.start);
+							else if (action?.type === "require")
+								checkRequire(target, node, lesson, part.span.start);
+							const partNode = named?.every((entry) => partOf.has(entry.node))
+								? (named.find((entry) => entry.node.type !== "float") ?? named[0]).node
+								: undefined;
 							if (
-								(action?.type === "show" || action?.type === "hide") &&
-								named?.every((entry) => partOf.has(entry.node))
+								partNode &&
+								action &&
+								["show", "hide", "require", "jumpToPage"].includes(action.type) &&
+								!needsPractice &&
+								!(action.type === "require" && partNode.type === "float")
 							)
 								report(lesson, "item-visibility", part.span.start, {
 									name: target,
-									type: partOf.get(named[0].node) ?? "",
+									type: partOf.get(partNode) ?? "",
+									holder: mergedInto.get(partNode) ?? "",
+									action: action.type,
 								});
 							if (action?.type === "jumpToPage") checkJump(target, node, part.span.start);
 							else
@@ -2523,6 +2567,8 @@ export function validateCourse(
 									action?.type === "setVariable" ? "variable" : "block",
 									part.span.start,
 								);
+							if (action && ["show", "hide", "require"].includes(action.type))
+								checkBlockPage(target, node, part.span.start, { action: action.type });
 						}
 					}
 				}
