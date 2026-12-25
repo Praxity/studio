@@ -10,6 +10,7 @@ import {
 	isDurableIdentity,
 	serializeIdentity,
 } from "@praxity/content-identity";
+import { OldFormatError } from "../shared/old-format-error";
 import {
 	type ProjectWriteResult,
 	projectIdentityRecoveryAdvice,
@@ -25,6 +26,7 @@ import {
 	mergeCourseIdentity,
 	readIdentityRevision,
 } from "./identity-store";
+import { admitLessonSources } from "./lesson-admission";
 
 const execute = promisify(execFile);
 const catalogs = [en.identityMerge, fr.identityMerge];
@@ -159,6 +161,10 @@ export async function runIdentityMergeCli(args: string[]): Promise<CliExecution>
 		const path = relative(root, course).replaceAll("\\", "/");
 		if (isAbsolute(path) || path === ".." || path.startsWith("../"))
 			throw new Error(bilingual("outsideRepository"));
+		const { orderedLessons, lessonFilesOnDisk } = await readCourseManifestData(course, {
+			requireManifest: true,
+		});
+		await admitLessonSources(course, lessonFilesOnDisk);
 		const prefix = path ? `${path}/` : "";
 		const revision = async (ref: string) => {
 			const files = new Map<string, string>();
@@ -190,9 +196,6 @@ export async function runIdentityMergeCli(args: string[]): Promise<CliExecution>
 			theirs: await revision(theirs),
 		};
 		const states = [revisions.base, revisions.ours, revisions.theirs].map(readIdentityRevision);
-		const { orderedLessons, lessonFilesOnDisk } = await readCourseManifestData(course, {
-			requireManifest: true,
-		});
 		const merged = await mergeCourseIdentity(course, revisions, [
 			...new Set([...orderedLessons, ...lessonFilesOnDisk]),
 		]);
@@ -216,6 +219,12 @@ export async function runIdentityMergeCli(args: string[]): Promise<CliExecution>
 				["en", "fr"]
 					.map((locale) => projectPlainStoreMessage(path, locale as "en" | "fr"))
 					.join("\n"),
+			);
+		if (error instanceof OldFormatError)
+			return result(
+				1,
+				"project_invalid",
+				["en", "fr"].map((locale) => OldFormatError.in(locale, error)?.message).join("\n"),
 			);
 		if (error instanceof Error && error.message === "Identity: source conflict markers")
 			return result(3, "identity_conflicts", bilingual("sourceConflicts"));

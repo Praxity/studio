@@ -13,7 +13,7 @@ Studio is now a command-line tool, `praxity`. The desktop app and its text edito
 1. Install Node 24.22.1 or a later version 24, or Node 26. `node --version` shows the version you have.
 2. In the folder that holds the Studio package, run `npm install -g ./praxity-studio-0.4.0.tgz`.
 3. Run `praxity --version`. It prints 0.4.0 and an identifier for the exact build.
-4. To export PDFs, also install Typst 0.15.1.
+4. To export PDFs, also install [Typst 0.15.1](https://github.com/typst/typst/releases/tag/v0.15.1).
 
 ### Before you upgrade
 
