@@ -14,10 +14,12 @@ A published course gets these changes when you export it again.
 
 - A self-check or a write-distractors activity on a hidden page no longer stops the export.
 - The warning about SCORM 1.2 storage no longer counts questions on hidden pages.
+- Studio checks rules only on the pages that learners see. A rule on a hidden page, or in a lesson that `course.yaml` doesn't list, no longer stops the export because it names the wrong block. A syntax error there still does. [Errors and exit codes](../prax-format/cli.md#errors-and-exit-codes) says what `praxity inspect` reports about an unlisted lesson.
 
 A course that exported with 0.4.0 stops now if it has:
 
 - in Guided slides, a variable declared in a lesson whose first page is hidden. Guided slides can't use variables, and Studio missed these. Remove the variable, or remove `moduleDeck` from `course.yaml` to publish the course as pages
+- a rule that can block Next for good, if Studio accepted it only because a hidden page or an unlisted lesson has a block with the same name. Name a block on a page that learners see
 
 ## 0.4.0
 
@@ -108,7 +110,7 @@ Screen readers, voice control and small screens:
 
 ### Known limits
 
-- In Moodle, a SCORM 2004 course with a pass mark opens empty when a learner reopens it after passing. Moodle then shows the attempt as incomplete, and new answers replace the first ones. The grade and the activity's completion tick stay. The same course exported as SCORM 1.2 reopens with its answers, and its record in Moodle doesn't change. If learners will want to look back at such a course, export it as SCORM 1.2, which has less room for long written answers.
+- In Moodle, a SCORM 2004 course with a pass mark opens empty when a learner reopens it after passing. If they answer the questions again, the new answers and score replace the first ones, in the gradebook too: a learner who answers everything wrong goes from 100 to 0 and from passed to failed. If they close the course without answering, the grade and the pass stay, but Moodle shows the attempt as incomplete and the course no longer has their saved answers. They must also redo any required self-check before Next works. The activity's completion tick stays. To protect the grade, export the course as SCORM 1.2, which has less room for long written answers. It reopens with the learner's answers, and its record in Moodle doesn't change. If you need SCORM 2004, set these in the activity's settings in Moodle: "Force new attempt" to "When previous attempt completed, passed or failed", and "Attempts grading" to "Highest attempt".
 - Don't use `hide`, `visible` or `name` on an accordion, tabs, sequence, comparison or columns block that has a title. Hiding the block also hides what follows it, up to the next heading of the same or a higher level. A rule that requires it can block Next for good, and PDF export refuses a block with a title and a name. Remove the block's title and put a heading above it instead. That heading stays visible when the block is hidden.
 - Hiding a question group hides only its title. Its questions stay visible. Hiding a heading above the group hides the questions, but not the button that checks or submits the whole group. If you want to hide questions, don't group them. Put a heading above them and hide that heading, which hides everything up to the next heading of the same or a higher level.
 - In guided slides, a hidden heading at the end of a slide can also hide the next slide's content if that slide uses `hideTitle`. Show the next slide's title, or remove the hidden section.

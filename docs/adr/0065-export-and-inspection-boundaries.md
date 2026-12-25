@@ -116,10 +116,13 @@ Author inspection, preview and publication have different identity and content r
 
 ### src/main/export/lesson-diagnostics.ts
 
-- `resolvePublishableLessons`: Export and both inspect schemas decide here whether lessons are valid.
-  The source decision is `identitySourceError`, which `identity init` also uses. Rules that need the
-  whole course, such as `require-not-completable`, apply only to export and inspect, because
-  recording identity doesn't publish anything.
+- `resolvePublishableLessons`: Export and both inspect schemas decide here whether lessons are
+  valid. The source decision is `identitySourceError`, which `identity init` also uses. Rules that
+  need the whole course, such as `require-not-completable`, apply only to export and inspect,
+  because recording identity doesn't publish anything. They read only listed lessons and shown
+  pages, so a draft can't hide a mistake or cause a refusal in the course that learners get. Inspect
+  checks each unlisted lesson by itself and warns. A lesson with a syntax or setting error still
+  stops both, listed or not, because every lesson file gets recorded IDs.
 - Inspect exits 1 for a lesson error that export refuses with no way to override it. It keeps exit
   0 and warns when files are missing, when narration has lost its block and when accessibility
   blocks export, because the lessons can still be read and other tools need that evidence.

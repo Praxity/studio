@@ -1,6 +1,7 @@
 import type { DesktopExportInput } from "@praxity/export-pipeline";
 import {
 	type ReadLessonResult,
+	readLessonsAt,
 	ruleTargetDiagnostics,
 	settingsWithoutEffect,
 } from "@praxity/grammar";
@@ -74,28 +75,26 @@ export function logicWarnings(
 		messages: resolveLocale(locale) === "fr" ? fr : en,
 		namespace: "logicAdvice",
 	});
-	const published = files.flatMap((path) => {
-		const read = lessons.get(path);
-		return read ? [{ path, read }] : [];
-	});
-	return ruleTargetDiagnostics(published).map(({ code, path, line, message }) => {
-		const advice =
-			code === "logic-block-other-page"
-				? "otherPage"
-				: message.args.kind === "page"
-					? "jump"
-					: "unknownBlock";
-		const args = Object.fromEntries(
-			Object.entries(message.args).map(([key, value]) => [key, String(value)]),
-		);
-		return {
-			code,
-			severity: "warning" as const,
-			file: path,
-			message: t(`${advice}.message`, { ...args, line: String(line) }),
-			hint: t(`${advice}.hint`, args),
-		};
-	});
+	return ruleTargetDiagnostics(readLessonsAt(files, lessons)).map(
+		({ code, path, line, message }) => {
+			const advice =
+				code === "logic-block-other-page"
+					? "otherPage"
+					: message.args.kind === "page"
+						? "jump"
+						: "unknownBlock";
+			const args = Object.fromEntries(
+				Object.entries(message.args).map(([key, value]) => [key, String(value)]),
+			);
+			return {
+				code,
+				severity: "warning" as const,
+				file: path,
+				message: t(`${advice}.message`, { ...args, line: String(line) }),
+				hint: t(`${advice}.hint`, args),
+			};
+		},
+	);
 }
 
 export const ACCESSIBILITY_EXPORT_ERROR_PREFIX = "export_accessibility_blocked";
