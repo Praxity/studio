@@ -90,6 +90,15 @@ Assessment controls must preserve native semantics, question descriptions and de
 
   Evidence: `packages/shared-blocks/tests/ordering-question.test.tsx`, "a checked ordering question".
 
+- `shared-blocks.css`: The disabled order arrows and text-download buttons set their own disabled
+  colours, a faint tint of the text colour and a muted arrow. Mantine's disabled background is
+  `--mantine-color-gray-2`, which the player maps to its border colour, so these buttons showed as
+  dark grey blocks. Rejected: changing the colour for every disabled button, because a disabled
+  Submit keeps its button text colour and would be white on a near-white tint.
+
+  Evidence: `packages/export-pipeline/tests/a11y/contrast-themes.spec.ts`, "submitted sequence
+  arrows look quietly unavailable".
+
 - `SequencePreview`: Drag is the enhancement; the arrow buttons stay the single-pointer path WCAG
   2.5.7 requires.
 

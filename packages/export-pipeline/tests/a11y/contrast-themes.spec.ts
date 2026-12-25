@@ -273,6 +273,62 @@ test.describe("theme variants", () => {
 		);
 	});
 
+	for (const [variant, forcedColors] of [
+		["theme-light", "none"],
+		["theme-dark", "none"],
+		["theme-light", "active"],
+	] as const)
+		test(`submitted sequence arrows look quietly unavailable ${variant} ${forcedColors}`, async ({
+			page,
+		}) => {
+			await page.emulateMedia({ forcedColors });
+			if (forcedColors === "active")
+				test.skip(!(await forcedPalette(page)), "This engine does not emulate forced colours");
+			const baseUrl = readFullFixtureVariantUrl(variant);
+			expect(baseUrl, `Missing full fixture URL for '${variant}'`).toBeTruthy();
+			if (!baseUrl) return;
+			await page.goto(`${baseUrl}/page-4.html`, { waitUntil: "domcontentloaded" });
+			await waitForHydration(page);
+			const question = page
+				.locator('[data-island="assessment"]')
+				.filter({ has: page.locator(".praxity-order-item") })
+				.first();
+			const arrows = question.locator(".praxity-order-controls button");
+			await arrows.first().click();
+			await page.mouse.move(0, 0);
+			const offsets = () =>
+				arrows.evaluateAll((buttons) =>
+					buttons.map((button) => {
+						const row = button.closest(".praxity-order-item")?.getBoundingClientRect();
+						const box = button.getBoundingClientRect();
+						return [box.x, box.y - (row?.y ?? 0), box.width, box.height].map(Math.round);
+					}),
+				);
+			const before = await offsets();
+			const available = await computedContrast(arrows.first());
+			await question.locator("[data-assessment-submit]").click();
+			for (const arrow of await arrows.all()) await expect(arrow).toBeDisabled();
+			expect(await offsets(), "arrows stay in place").toEqual(before);
+			if (forcedColors === "active") {
+				const unavailable = await page.evaluate(() => {
+					const probe = document.body.appendChild(document.createElement("span"));
+					probe.style.color = "GrayText";
+					const { color } = getComputedStyle(probe);
+					probe.remove();
+					return color;
+				});
+				await expect(arrows.first()).toHaveCSS("color", unavailable);
+				return;
+			}
+			expect(
+				await computedContrast(arrows.first(), "backgroundColor"),
+				"no block behind the arrow",
+			).toBeLessThan(1.3);
+			const muted = await computedContrast(arrows.first());
+			expect(muted, "arrow stays visible").toBeGreaterThanOrEqual(2.5);
+			expect(muted, "arrow is quieter than an available one").toBeLessThan(available * 0.7);
+		});
+
 	for (const mode of ["light", "dark"] as const) {
 		for (const forcedColors of ["none", "active"] as const) {
 			test(`assessment controls retain contrast with their owning tokens ${mode} ${forcedColors}`, async ({

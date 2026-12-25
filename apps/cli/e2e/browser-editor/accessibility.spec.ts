@@ -10,7 +10,11 @@ test("Read is accessible without browser editor chrome", async ({ page }) => {
 	try {
 		await page.goto(process.env.PRAXITY_BROWSER_READY_URL ?? "");
 		for (const next of [false, true]) {
-			if (next) await page.locator("a.praxity-nav-next").click();
+			if (next) {
+				await page.locator("a.praxity-nav-next").click();
+				await expect(page.getByRole("heading", { name: "Second page", exact: true })).toBeVisible();
+				await page.waitForLoadState();
+			}
 			expect(
 				(
 					await new AxeBuilder({ page })

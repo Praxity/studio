@@ -818,7 +818,8 @@ function SequencePreview({
 								disabled={disabled}
 								aria-label={interpolate(s.moveUp, { label: item.label })}
 								style={{
-									color: "var(--praxity-color-accent-text, var(--praxity-color-accent, #228be6))",
+									"--ai-color":
+										"var(--praxity-color-accent-text, var(--praxity-color-accent, #228be6))",
 									"--ai-hover": "var(--praxity-color-background-alt, #f5f5f5)",
 									"--ai-hover-color":
 										"var(--praxity-color-accent-text, var(--praxity-color-accent, #228be6))",
@@ -837,7 +838,8 @@ function SequencePreview({
 								disabled={disabled}
 								aria-label={interpolate(s.moveDown, { label: item.label })}
 								style={{
-									color: "var(--praxity-color-accent-text, var(--praxity-color-accent, #228be6))",
+									"--ai-color":
+										"var(--praxity-color-accent-text, var(--praxity-color-accent, #228be6))",
 									"--ai-hover": "var(--praxity-color-background-alt, #f5f5f5)",
 									"--ai-hover-color":
 										"var(--praxity-color-accent-text, var(--praxity-color-accent, #228be6))",

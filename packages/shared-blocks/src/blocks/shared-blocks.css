@@ -2305,6 +2305,12 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 	flex-shrink: 0;
 }
 
+.praxity-order-controls,
+.praxity-text-response-downloads {
+	--mantine-color-disabled: color-mix(in oklab, var(--praxity-color-text) 6%, transparent);
+	--mantine-color-disabled-color: var(--praxity-color-control-border);
+}
+
 .praxity-block-assessment .praxity-order-controls .mantine-ActionIcon-icon {
 	transition: none;
 }

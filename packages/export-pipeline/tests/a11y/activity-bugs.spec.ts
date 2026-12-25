@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { computedContrast } from "./contrast-helpers";
 import { LONG_MATCH } from "./fixtures/activity-bugs-fixture";
 import { readTestEnv, waitForSettledStyles } from "./helpers";
 
@@ -385,6 +386,16 @@ test("journal has localized secondary text downloads", async ({ page }) => {
 			"data-hydrated",
 			"",
 		);
+		const downloads = journal.locator(".praxity-text-response-downloads button");
+		await expect(downloads).toHaveCount(2);
+		for (const button of await downloads.all()) {
+			await expect(button).toBeDisabled();
+			expect(
+				await computedContrast(button, "backgroundColor"),
+				"no dark block before the learner writes",
+			).toBeLessThan(1.3);
+			expect(await computedContrast(button)).toBeGreaterThanOrEqual(4.5);
+		}
 		await journal.getByRole("textbox").fill("My response");
 		for (const name of locale === "en"
 			? ["Download as text", "Download as Word"]
