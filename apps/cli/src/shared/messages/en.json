@@ -14,6 +14,11 @@
 		"unknownBlock": {
 			"message": "Line {line}: no published block has the name \"{name}\"",
 			"hint": "Check the spelling and capital letters, or add the name to the block."
+		},
+		"undeclaredVariable": {
+			"message": "Line {line}: no published lesson declares the variable \"{name}\", so the course doesn't keep its value when the learner leaves the page",
+			"hint": "Check the spelling and capital letters. If the name is right, add it with a starting value under \"variables:\" at the top of the lesson, for example \"attempts: 0\" or \"ready: false\".",
+			"slidesHint": "Guided slides can't use variables. Remove '{{'{name}'}}' from the text, or remove moduleDeck from course.yaml to publish the course as pages, then declare the variable at the top of the lesson."
 		}
 	},
 	"a11yAudit": {

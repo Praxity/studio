@@ -612,7 +612,7 @@ async function buildLessonInputFromProject(
 		warnings,
 		authorWarnings: [
 			...lessonAuthorWarnings(parsedLesson, targetLesson, resolved.locale, options.preparePdf),
-			...logicWarnings([targetLesson], identity.lessons, resolved.locale),
+			...logicWarnings([targetLesson], identity.lessons, resolved.locale, manifest.moduleDeck),
 			...(options.preparePdf
 				? []
 				: outdatedRecordingWarnings(
@@ -989,7 +989,7 @@ async function buildCourseInputSnapshot(
 		designWarnings,
 		authorWarnings: [
 			...authorWarnings,
-			...logicWarnings(orderedLessons, identity.lessons, combinedLocale),
+			...logicWarnings(orderedLessons, identity.lessons, combinedLocale, manifest.moduleDeck),
 		],
 		selfCheckContents,
 		writeDistractorsContents,

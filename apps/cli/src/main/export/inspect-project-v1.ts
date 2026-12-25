@@ -38,6 +38,7 @@ import {
 	strings,
 } from "./inspection-evidence";
 import {
+	gateCheckedLessons,
 	preparationWarnings,
 	resolvePublishableLessons,
 	unlistedLessonWarnings,
@@ -675,7 +676,7 @@ async function inspectProjectSnapshot(
 		[...orderedLessons, ...missingLessons],
 		adviceLocale,
 		"runtime",
-		missingLessons.length ? [] : orderedLessons,
+		gateCheckedLessons(data),
 	);
 	const preparation = orderedLessons.length
 		? await preparationWarnings(projectDir, identity, data, adviceLocale)
@@ -919,7 +920,14 @@ async function inspectProjectSnapshot(
 			unlinkedNarrationCount: narration.unlinked.length,
 		});
 	}
-	warnings.push(...logicWarnings(orderedLessons, identity.lessons, manifest.locale ?? "en"));
+	warnings.push(
+		...logicWarnings(
+			orderedLessons,
+			identity.lessons,
+			manifest.locale ?? "en",
+			manifest.moduleDeck,
+		),
+	);
 	await assets.finish();
 	const course: CourseInspectionV1["course"] = {
 		id: identity.identity.course.courseId,

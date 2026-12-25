@@ -14,6 +14,11 @@
 		"unknownBlock": {
 			"message": "Ligne {line} : aucun bloc publié ne porte le nom « {name} »",
 			"hint": "Vérifiez l'orthographe et les majuscules, ou ajoutez ce nom au bloc."
+		},
+		"undeclaredVariable": {
+			"message": "Ligne {line} : aucune leçon publiée ne déclare la variable « {name} ». Le cours ne garde donc pas sa valeur quand l'apprenant quitte la page",
+			"hint": "Vérifiez l'orthographe et les majuscules. Si le nom est exact, ajoutez-le avec une valeur de départ sous « variables: », en haut de la leçon, par exemple « attempts: 0 » ou « ready: false ».",
+			"slidesHint": "Les diapositives guidées n'acceptent pas les variables. Retirez '{{'{name}'}}' du texte, ou retirez moduleDeck de course.yaml pour publier le cours en pages, puis déclarez la variable en haut de la leçon."
 		}
 	},
 	"a11yAudit": {

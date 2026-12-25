@@ -69,6 +69,7 @@ export function logicWarnings(
 	files: readonly string[],
 	lessons: ReadonlyMap<string, ReadLessonResult>,
 	locale: string,
+	moduleDeck = false,
 ): AuthorWarning[] {
 	const t = createTranslator({
 		locale,
@@ -82,7 +83,9 @@ export function logicWarnings(
 					? "otherPage"
 					: message.args.kind === "page"
 						? "jump"
-						: "unknownBlock";
+						: message.args.kind === "variable"
+							? "undeclaredVariable"
+							: "unknownBlock";
 			const args = Object.fromEntries(
 				Object.entries(message.args).map(([key, value]) => [key, String(value)]),
 			);
@@ -91,7 +94,10 @@ export function logicWarnings(
 				severity: "warning" as const,
 				file: path,
 				message: t(`${advice}.message`, { ...args, line: String(line) }),
-				hint: t(`${advice}.hint`, args),
+				hint: t(
+					moduleDeck && advice === "undeclaredVariable" ? `${advice}.slidesHint` : `${advice}.hint`,
+					args,
+				),
 			};
 		},
 	);

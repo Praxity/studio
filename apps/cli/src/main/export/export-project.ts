@@ -44,7 +44,11 @@ import {
 	type ProjectExportInput,
 } from "./build-export-input-from-project";
 import { hiddenQuestionWarnings, missingAssetWarnings } from "./export-warnings";
-import { LessonDiagnosticsError, resolvePublishableLessons } from "./lesson-diagnostics";
+import {
+	gateCheckedLessons,
+	LessonDiagnosticsError,
+	resolvePublishableLessons,
+} from "./lesson-diagnostics";
 import { resolvePdfAssets } from "./resolve-pdf-assets";
 import { resolveTypstExecutable } from "./resolve-typst-executable";
 
@@ -263,7 +267,7 @@ export async function exportProject(
 					manifest.orderedLessons,
 					options.adviceLocale,
 					options.format === "pdf" ? "native-pdf" : "runtime",
-					options.scope === "course" ? manifest.orderedLessons : [],
+					options.scope === "course" ? gateCheckedLessons(manifest) : [],
 				);
 				lessons = admission.lessons;
 				const selectedLesson =

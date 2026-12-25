@@ -514,7 +514,7 @@ const publication: {
 		body: "::: checklist {name=list}\n- [ ] Read it\n:::\n::: rule\nif: @list.isCompleted is true\nthen: show @more\n:::\n::: note Title {name=more}\nText\n:::",
 		manifest: "moduleDeck: true\n",
 		expected: [{ code: "project_invalid", line: 9 }],
-		message: "does not support branching or conditional blocks",
+		message: "Guided slides can’t use rules",
 	},
 	{
 		name: "a hidden question that the course requires",
@@ -783,6 +783,82 @@ describe("other reasons export refuses a lesson", () => {
 			).toEqual(sample.expected);
 		}
 	});
+
+	it.each([
+		[
+			"en",
+			(name: string) =>
+				`Guided slides can’t use variables. Remove "${name}" from the lesson’s variables, or remove moduleDeck from course.yaml to publish the course as pages.`,
+			(title: string) =>
+				`Guided slides can’t use rules, conditions or buttons with an action other than a link. Remove them from the page "${title}", or remove moduleDeck from course.yaml to publish the course as pages.`,
+		],
+		[
+			"fr",
+			(name: string) =>
+				`Les diapositives guidées n’acceptent pas les variables. Retirez «\u00a0${name}\u00a0» des variables de la leçon, ou retirez moduleDeck de course.yaml pour publier le cours en pages.`,
+			(title: string) =>
+				`Les diapositives guidées n’acceptent ni les règles, ni les conditions, ni les boutons dont l’action n’est pas un lien. Retirez-les de la page «\u00a0${title}\u00a0», ou retirez moduleDeck de course.yaml pour publier le cours en pages.`,
+		],
+	] as const)(
+		"names in %s every variable, rule and condition that guided slides can't use, and accepts them on pages",
+		async (locale, variable, logic) => {
+			const rule = "::: rule\nif: score > 1\nthen: set tries = 2\n:::\n";
+			const source = `---\ntitle: Lesson\nvariables:\n  score: 0\n  tries: 1\n---\n# One\n\n${rule}\n${rule}\n# Two\n\n::: accordion\n:: Item\n::: note Tip {visible="score > 1"}\nText.\n:::\n:::\n`;
+			const deck = `locale: ${locale}\nmoduleDeck: true\n`;
+			const root = await course({ "lesson.prax": source }, deck);
+			await persistFixtureIdentity(root);
+			const { output } = await exported(root);
+			expect(output.error.message.split("\n")).toEqual([
+				variable("score"),
+				variable("tries"),
+				logic("One"),
+				logic("Two"),
+			]);
+			for (const { output } of await inspected(root))
+				expect(
+					output.error.diagnostics.map(({ line, message }: { line: number; message: string }) => ({
+						line,
+						message,
+					})),
+				).toEqual([
+					{ line: 1, message: variable("score") },
+					{ line: 1, message: variable("tries") },
+					{ line: 9, message: logic("One") },
+					{ line: 14, message: logic("One") },
+					{ line: 23, message: logic("Two") },
+				]);
+			const manifest = join(root, "course.yaml");
+			await writeFile(
+				manifest,
+				(await readFile(manifest, "utf8")).replace("moduleDeck: true\n", ""),
+			);
+			expect((await exported(root)).exitCode).toBe(0);
+		},
+	);
+
+	it.each([
+		["a variable nobody declares", "ready isNot true"],
+		["a block nobody published", "@absent.isCompleted isNot true"],
+		["a block on another page", "@list.isCompleted isNot true"],
+	])(
+		"refuses guided slides with one message when a rule blocks Next until %s",
+		async (_, condition) => {
+			const source = `# One\n\n::: rule\nif: ${condition}\nthen: disableCompletion because "Wait."\n:::\n\n# Two\n\n::: checklist {name=list}\n- [ ] Read it\n:::\n`;
+			const root = await course({ "lesson.prax": source }, "moduleDeck: true\n");
+			await persistFixtureIdentity(root);
+			const message =
+				'Guided slides can’t use rules, conditions or buttons with an action other than a link. Remove them from the page "One", or remove moduleDeck from course.yaml to publish the course as pages.';
+			const html = await exported(root);
+			expect(html.exitCode).toBe(1);
+			expect(html.output.error.message).toBe(message);
+			const pdf = ["--format", "pdf", "--output", join(root, "course.pdf")];
+			expect((await run("export", root, ...pdf)).exitCode).toBe(1);
+			for (const { exitCode, output } of await inspected(root)) {
+				expect(exitCode).toBe(1);
+				expect(output.error.diagnostics).toMatchObject([{ line: 3, message }]);
+			}
+		},
+	);
 
 	it("inspect names each missing file and the file that asks for it", async () => {
 		const video = "::: video /assets/tour.mp4 {captions=/assets/tour.vtt}\ntranscript: Tour\n:::";
