@@ -58,6 +58,36 @@ describe("design radius warnings", () => {
 	});
 });
 
+describe("design settings without effect", () => {
+	it.each([
+		["en", "changes nothing in the published course. Delete the setting."],
+		["fr", "ne change rien dans le cours publié. Supprimez ce réglage."],
+	])("names each one in the course and the lesson in %s", (locale, message) => {
+		const settings = {
+			blockSpacing: "compact",
+			contentMaxWidth: 900,
+			density: "compact",
+			headingSize: 1.4,
+			lineHeight: 1.2,
+		};
+		const result = resolveDesignSettings(
+			null,
+			{ title: "Spacing", lessons: [], locale, design: settings },
+			{ design: { density: "spacious" } },
+		);
+		expect(result.designWarnings).toEqual(
+			[...Object.keys(settings).map((key) => [key, "course"]), ["density", "lesson"]].map(
+				([key, source]) => ({
+					code: "ignored-design-setting",
+					path: `design.${key}`,
+					source,
+					message: `design.${key} ${message}`,
+				}),
+			),
+		);
+	});
+});
+
 describe("design font warnings", () => {
 	it.each([
 		[

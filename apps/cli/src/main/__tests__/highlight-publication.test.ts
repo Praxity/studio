@@ -219,7 +219,7 @@ it.each(["en", "fr"] as const)(
 			expect(result.stderr).toContain(
 				locale === "en"
 					? "Highlight is not supported in native PDF export."
-					: "Le surlignage n'est pas pris en charge dans l'export PDF natif.",
+					: "Le surlignage n’est pas pris en charge dans l’export PDF natif.",
 			);
 			expect(await readFile(output, "utf8")).toBe("PREVIOUS OUTPUT");
 		}

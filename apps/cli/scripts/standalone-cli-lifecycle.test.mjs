@@ -378,7 +378,7 @@ child.once('exit', (code) => process.exit(code ?? 1));
 		});
 		assert.deepEqual(await again.exited, [0, null]);
 		assert.match(again.stdout(), /settings.json inchangé/);
-		assert.match(again.stdout(), /Ce dossier n'est pas dans un dépôt Git/);
+		assert.match(again.stdout(), /Ce dossier n’est pas dans un dépôt Git/);
 		assert.match(again.stdout(), /\.praxity déjà masqué/);
 		assert.equal(await readFile(path.join(course, ".vscode/settings.json"), "utf8"), settings);
 		assert.deepEqual((await readdir(course)).sort(), [".vscode"]);
