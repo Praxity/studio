@@ -81,6 +81,10 @@
 				"title": "Ignored corner radius setting",
 				"description": "{path} is ignored. Courses use look v2 corner radii."
 			},
+			"ignored-design-setting": {
+				"title": "Design setting without effect",
+				"description": "{path} changes nothing in the published course. Delete the setting."
+			},
 			"ignored-lesson-layout-setting": {
 				"title": "Ignored lesson layout",
 				"description": "{path} in this lesson is ignored, because the steps layout applies to a whole course. {reason, select, lessonSteps {To use steps for the whole course, set design.navArchetype: steps in course.yaml.} courseSteps {This course selects steps in course.yaml.} other {To restore the previous layouts, set design.navLayout: sidebar in course.yaml.}}"

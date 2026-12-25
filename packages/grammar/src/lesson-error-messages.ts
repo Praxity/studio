@@ -376,7 +376,7 @@ const messages = {
 	},
 	"highlight-native-pdf-unsupported": {
 		en: "Highlight is not supported in native PDF export. Use your browser's Print or Save as PDF.",
-		fr: "Le surlignage n'est pas pris en charge dans l'export PDF natif. Utilisez Imprimer ou Enregistrer au format PDF dans votre navigateur.",
+		fr: "Le surlignage n’est pas pris en charge dans l’export PDF natif. Utilisez Imprimer ou Enregistrer au format PDF dans votre navigateur.",
 	},
 	"retrieval-sheet-invalid": {
 		en: "Studio can’t use the content of this activity. Check the title, the questions and the answers.",
