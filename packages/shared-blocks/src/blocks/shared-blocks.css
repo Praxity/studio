@@ -2303,6 +2303,8 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 
 .praxity-order-controls {
 	flex-shrink: 0;
+	--mantine-color-disabled: color-mix(in oklab, var(--praxity-color-text) 6%, transparent);
+	--mantine-color-disabled-color: var(--praxity-color-control-border);
 }
 
 .praxity-block-assessment .praxity-order-controls .mantine-ActionIcon-icon {
