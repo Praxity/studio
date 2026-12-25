@@ -421,7 +421,7 @@ const messages = {
 			targetLine,
 		}) =>
 			list(lines)
-				? `The rule on line ${line} requires @${name}, but more than one block on its page has that name (lines ${list(lines)}). Next waits for the first one, which learners can’t complete, so they can’t go on. Give each block its own name, and require the one that learners complete.`
+				? `The rule on line ${line} requires @${name}, but more than one block on its page has that name (lines ${list(lines)}). The course uses the first one, which learners can’t complete, so the rule can’t work. Give each block its own name, and require the one that learners complete.`
 				: float
 					? `The rule on line ${line} can’t require @${name}, because Next can’t wait for a float. Name each activity in the float, and require those instead.`
 					: groupInsideBlock
@@ -441,7 +441,7 @@ const messages = {
 			targetLine,
 		}) =>
 			list(lines)
-				? `La règle de la ligne ${line} rend obligatoire @${name}, mais plusieurs blocs de la page portent ce nom (lignes ${list(lines)}). Le bouton Suivant attend le premier, que les apprenants ne peuvent pas terminer. Ils ne peuvent donc pas continuer. Donnez à chaque bloc un nom différent, et rendez obligatoire celui que les apprenants terminent.`
+				? `La règle de la ligne ${line} rend obligatoire @${name}, mais plusieurs blocs de la page portent ce nom (lignes ${list(lines)}). Le cours utilise le premier, que les apprenants ne peuvent pas terminer. La règle ne peut donc pas fonctionner. Donnez à chaque bloc un nom différent, et rendez obligatoire celui que les apprenants terminent.`
 				: float
 					? `La règle de la ligne ${line} ne peut pas rendre obligatoire @${name}, car le bouton Suivant ne peut pas attendre un bloc « float ». Donnez un nom à chaque activité de ce bloc, et rendez-les plutôt obligatoires.`
 					: groupInsideBlock

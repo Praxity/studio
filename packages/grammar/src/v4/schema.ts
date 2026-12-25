@@ -2193,7 +2193,8 @@ export function validateCourse(
 	const groupsInsideBlocks = new Set<TreeNode>();
 	const downloadOnly = new Set<TreeNode>();
 	const partOf = new Map<TreeNode, string>();
-	const proseHolder = new Map<TreeNode, string>();
+	const mergedInto = new Map<TreeNode, string>();
+	const backCardEnd = new Map<TreeNode, number>();
 	const mentions: { lesson: CourseLesson; node: InlineTerm }[] = [];
 	const nodes = new Map<CourseLesson, TreeNode[]>();
 	const pageOf = new Map<TreeNode, TreeNode>();
@@ -2249,9 +2250,14 @@ export function validateCourse(
 				if (node.kind === "item") partOf.set(node, owner.type ?? "");
 				if (node.kind === "back") partOf.set(node, "cards");
 				if (node.type === "float") partOf.set(node, "float");
-				const isProse = getDefinition(owner.type ?? "")?.allowedBlocks === proseBlocks;
-				const holder = proseHolder.get(owner) ?? (isProse ? owner.type : undefined);
-				if (holder) proseHolder.set(node, holder);
+				const merges =
+					getDefinition(owner.type ?? "")?.allowedBlocks === proseBlocks ||
+					(node.kind === "image" && ["figure", "hotspot"].includes(owner.type ?? ""));
+				const holder = mergedInto.get(owner) ?? (merges ? owner.type : undefined);
+				if (holder) mergedInto.set(node, holder);
+				const cardEnd =
+					backCardEnd.get(owner) ?? (node.kind === "back" ? owner.span.end : undefined);
+				if (cardEnd !== undefined) backCardEnd.set(node, cardEnd);
 				if (["item", "back"].includes(owner.kind) || floatsInsideBlocks.has(owner)) {
 					if (node.type === "group") groupsInsideBlocks.add(node);
 					if (node.type === "float") floatsInsideBlocks.add(node);
@@ -2354,8 +2360,12 @@ export function validateCourse(
 			canHoldNextForGood(node, downloadOnly);
 		const onPage = targets
 			.filter(({ node }) => pageOf.get(node) === pageOf.get(rule))
-			.sort((a, b) => a.node.span.start - b.node.span.start);
-		const blocks = onPage.filter(({ node }) => !partOf.has(node) && !proseHolder.has(node));
+			.sort(
+				({ node: a }, { node: b }) =>
+					(backCardEnd.get(a) ?? a.span.start) - (backCardEnd.get(b) ?? b.span.start) ||
+					a.span.start - b.span.start,
+			);
+		const blocks = onPage.filter(({ node }) => !partOf.has(node) && !mergedInto.has(node));
 		const [first = targets[0]] = blocks;
 		if (hasSourceError(first.at.path)) return;
 		const groupInsideBlock = blocks.length > 0 && groupsInsideBlocks.has(first.node);
@@ -2493,7 +2503,7 @@ export function validateCourse(
 						lesson,
 						"item-visibility",
 						setting.span.start,
-						{ setting: setting.name, type, holder: proseHolder.get(node) ?? "" },
+						{ setting: setting.name, type, holder: mergedInto.get(node) ?? "" },
 						setting.span,
 					);
 				if (setting.name === "visible" && !isOnHiddenPage(node))
@@ -2534,7 +2544,7 @@ export function validateCourse(
 								report(lesson, "item-visibility", part.span.start, {
 									name: target,
 									type: partOf.get(partNode) ?? "",
-									holder: proseHolder.get(partNode) ?? "",
+									holder: mergedInto.get(partNode) ?? "",
 									action: action.type,
 								});
 							if (action?.type === "jumpToPage") checkJump(target, node, part.span.start);
