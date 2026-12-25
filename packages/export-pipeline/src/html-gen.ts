@@ -46,6 +46,7 @@ import {
 	initiallyHiddenBlockIds,
 	resolveBlockRef,
 	resolveBlockTargetIds,
+	unseenBlockIds,
 } from "@praxity/shared-blocks/logic/visibility";
 import {
 	narrationDisplayText,
@@ -919,11 +920,7 @@ export function collectRequiredAssessmentIds(
 	const requiredIds = new Set<string>();
 	for (const page of pages) {
 		const blocks = flattenLogicBlocks(page.blocks);
-		const hiddenIds = initiallyHiddenBlockIds(page.blocks);
-		for (const block of blocks) {
-			if (!hiddenIds.has(block.id)) continue;
-			for (const child of flattenLogicBlocks([block])) hiddenIds.add(child.id);
-		}
+		const hiddenIds = unseenBlockIds(page.blocks);
 		const autoScored = (block: (typeof blocks)[number]) => {
 			if (block.type !== "assessment") return false;
 			const data = block.data;
