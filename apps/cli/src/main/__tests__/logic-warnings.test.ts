@@ -264,7 +264,7 @@ it.each([
 		(line: number, action: string) =>
 			`Ligne ${line}\u00a0: ${action} @list ne fait rien, car ce bloc se trouve sur une autre page («\u00a0Second\u00a0», second.prax, ligne 4)`,
 		(action: string) =>
-			`Sous «\u00a0variables:\u00a0», en haut de la leçon, ajoutez une variable, par exemple «\u00a0ready: false\u00a0». Dans cette règle, définissez la variable au lieu d'utiliser @list, par exemple «\u00a0then: set ready = true\u00a0». Sur cette autre page, ajoutez une règle qui teste la variable et contient «\u00a0then: ${action} @list\u00a0».`,
+			`Sous «\u00a0variables:\u00a0», en haut de la leçon, ajoutez une variable, par exemple «\u00a0ready: false\u00a0». Dans cette règle, définissez la variable au lieu d’utiliser @list, par exemple «\u00a0then: set ready = true\u00a0». Sur cette autre page, ajoutez une règle qui teste la variable et contient «\u00a0then: ${action} @list\u00a0».`,
 	],
 ] as const)(
 	"warns in %s when a rule shows, hides or requires a block on another page",
