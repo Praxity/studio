@@ -49,6 +49,5 @@ Scripts live in the root `package.json`. Use pnpm, never npm or yarn.
 - CLI setup and browser journeys → `docs/context/desktop-dev-setup.md` and `docs/context/testing-strategy.md`
 - Accessibility, any task → invoke `/a11y` first. Detailed rules live in `docs/rules/a11y-checklist.md`.
 - SCORM or xAPI → `docs/context/scorm-xapi-standards.md`
-- PostHog analytics queries → `docs/context/posthog-analytics.md`
 - Product releases or the public Studio changelog → `docs/context/studio-release-notes.md`. Maintainers: read `AGENTS.local.md` before release operations.
 - Less common areas → `docs/context/context-routing.md` (full routing map)
