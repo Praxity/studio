@@ -16,6 +16,8 @@ A published course gets these changes when you export it again.
 - When you hide an accordion, tabs, sequence, comparison or columns block that has a title, only the block and its title are hidden. Before, everything up to the next heading of the same or a higher level was hidden too. In a course with a pass mark, that could hide a question the pass mark needs, so the learner never passed or failed.
 - A rule can now require an accordion, tabs, sequence, comparison or columns block that has a title. Before, such a rule blocked Next for good, even after the learner had done the activities in the block.
 - When a hidden section has a second hidden heading inside it, all of the section stays hidden. Before, a later part of it could show.
+- An ordering question no longer starts with its steps already in the right order. Before, it sometimes did, and the learner had to move a step away and back to get the Submit button.
+- After learners submit an ordering question, they can't move its steps until they choose Try again. Before, moving a step could make the result disappear from the page when they reopened it.
 
 ### Changes for authors
 

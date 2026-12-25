@@ -71,6 +71,25 @@ Assessment controls must preserve native semantics, question descriptions and de
   many are already correct", pins the announcement text. It does not establish actual screen-reader
   speech.
 
+- `PreviewAssessmentBlock`: The steps of an ordering question never start in the order that marking
+  accepts, compared by step ID. When the shuffle lands on it, the first two steps swap, at the start
+  and after Try again. A question that starts right would have no Submit until the learner moved a
+  step away and back. A reopened question with no moved step and no result is shuffled again, because
+  an earlier version could save the right order after Try again. Rejected: showing Submit before any
+  move, because Submit all in a group would then mark an ordering question the learner skipped as
+  wrong and use an attempt. Remaining limit: a learner who believes a wrong starting order is right
+  must move a step before Submit appears.
+
+  Evidence: `packages/shared-blocks/tests/ordering-question.test.tsx`, "an ordering question the
+  learner has not answered".
+
+- `SequencePreview`: The list locks once the question is checked, as the other question types do, and
+  unlocks on Try again. Moving a step after Submit used to save the new order beside the old result,
+  and a reopened page drops a result that doesn't match its order. The steps and their positions stay
+  in the reading order; only the move buttons are disabled.
+
+  Evidence: `packages/shared-blocks/tests/ordering-question.test.tsx`, "a checked ordering question".
+
 - `SequencePreview`: Drag is the enhancement; the arrow buttons stay the single-pointer path WCAG
   2.5.7 requires.
 
