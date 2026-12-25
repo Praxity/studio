@@ -122,6 +122,14 @@ import {
 	renderBlockHtml as renderSemanticBlockHtml,
 } from "./render-block-html.ts";
 
+function moduleBlocks(pages: readonly PraxityPage[]): PraxityBlock[] {
+	return pages.flatMap((page, index): PraxityBlock[] =>
+		index === 0
+			? page.blocks
+			: [{ id: `${page.id}:start`, type: "pageBreak", data: {} }, ...page.blocks],
+	);
+}
+
 export function publishedPageTitle(page: Pick<PraxityPage, "title">): string {
 	return fullyDecodeEntities(page.title);
 }
@@ -2810,7 +2818,7 @@ export function renderHtmlDocument(
 			deckPages,
 			overrideBodyHtml: deckBody,
 			pageContentHtml: deckPages ? undefined : render(page),
-			page: deckPages ? { ...page, blocks: members.flatMap((member) => member.blocks) } : page,
+			page: deckPages ? { ...page, blocks: moduleBlocks(members) } : page,
 			index: i,
 			currentSlug: slug,
 			slugList,
