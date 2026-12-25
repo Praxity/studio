@@ -226,8 +226,11 @@ retired-ID reuse and source that omits or changes selected entities require
 resolution. Identity merge does not choose a branch to settle these conflicts.
 Lineage and historical aliases retain both sides' entries; the merged source
 supplies order, spans and subtree revisions. Retirement survives an unchanged
-branch, and restored content receives a new ID. When the merged identities include
-a deleted lesson, restored text that a branch or the base still had is a conflict instead. A
+branch. If the merge retires a block or part that the base or a branch had active, and
+the merged source still has its exact content under the same parent as there, the merge
+reports a conflict instead of giving it a new ID. A new parent counts as the same if its
+own content and place match. When the merged identities include a
+deleted lesson, the place doesn't matter. Other restored content receives a new ID. A
 deleted lesson keeps its record after the merge. If a current lesson has its file
 name, the record's path becomes `retired-<lesson-id>.prax`, as in initialization.
 Each merged lesson snapshot

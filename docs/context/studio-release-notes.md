@@ -98,6 +98,7 @@ Before you export:
 - If you renumbered or swapped lesson files and Studio can't tell which lesson is which, `praxity identity init`, the export and `praxity edit` stop and say what to do. An earlier version could give one lesson's IDs to another, so learners saw their saved answers on the wrong content. To insert or reorder lessons, change the `lessons` list in `course.yaml` and leave the file names alone.
 - `praxity edit` also stops if you renamed a page by hand and another page had the same title, such as "Knowledge check". Both pages used to lose their IDs. Run `praxity identity init` to see how to keep them.
 - When two authors merge their work with Git, `praxity identity merge` combines the IDs from both versions. It now also works in a course with a deleted lesson, unless one author changed the lesson that the other deleted. If Git leaves conflict markers in the files in `.praxity/identity/`, Studio now names this command and says when to run it.
+- `praxity identity merge` also stops when one author deleted something that the other only moved or reordered, and the merged course still has it. A question kept this way used to get a new ID without a message, so learners' saved answers no longer matched it. The message says how to finish the merge and keep the IDs. On each branch, run `praxity identity init` and commit before you merge.
 
 A course that exported with an earlier version stops now if it has:
 

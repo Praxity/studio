@@ -948,9 +948,30 @@ both. If a branch deleted a lesson in any other way, the command reports a confl
 The merge keeps a deleted lesson's identity record, so its IDs are never used again,
 and a new lesson can use its file name.
 
-In a course with a deleted lesson, whenever it was deleted, the command also reports
-a conflict if the merged sources still have text from deleted content that would get
-new IDs.
+The command also reports a conflict if a branch deleted something and the merged
+sources still have it where a branch or the common base had it. It would get a new ID,
+and learners' saved answers would no longer match it. Take the text out of the `.prax`
+files to accept the deletion. In a course with a deleted lesson, the same text anywhere
+in the merged sources counts.
+
+On each branch, run `praxity identity init` and commit before you merge. Without that,
+if one branch deletes something and the other changes it in any way, such as fixing a
+typo, moving it or renaming its lesson, the text you keep can still get a new ID without
+a message. So can text you reword or put in a new place while resolving the merge.
+
+If the other branch, without that step, added a second copy of the deleted text on the
+same page, or on a page with the same title in the same lesson, the command reports a
+conflict although no ID is lost. Take the copy out, run `identity merge`, put the copy
+back, then run `identity init`.
+
+If changing the `.prax` files can't settle a conflict, follow the steps printed after
+the conflicts. They take the whole course from one branch, finish the git merge, and
+then add the other branch's changes again with `identity init` and `praxity edit`. The
+branch you take keeps all its IDs. To add an item to a list that was already there, run
+`praxity edit editSource` on the list with `--arg 'text=<the whole new list>'`. For an
+accordion or a note, run it on the item or paragraph just before the new one, and give
+the old and the new text together. Start new work from the merged branch: merging the
+other branch again later can be refused in the same way.
 
 When both branches changed the same lesson, git can leave conflict markers in the
 files in `.praxity/identity/`. Don't fix them by hand. This command rewrites those
