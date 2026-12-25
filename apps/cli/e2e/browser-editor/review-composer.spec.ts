@@ -3,6 +3,8 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { drawnText } from "../../../../packages/export-pipeline/tests/drawn-text";
+import { forcedPalette } from "../../../../packages/export-pipeline/tests/focus-assertions";
 import { runPraxityCli } from "../../src/main/cli";
 import type { StudioServer } from "../../src/main/studio/server";
 import { servedReview } from "./review-fixture";
@@ -329,6 +331,43 @@ test("review dialogs coexist with the deck More disclosure", async ({ page }) =>
 	}
 });
 
+test("forced colours draw the label of a pressed review button and mark it", async ({ page }) => {
+	const fixture = await servedReview("en");
+	try {
+		await page.emulateMedia({ forcedColors: "active" });
+		await page.goto(fixture.url);
+		const pin = page.locator(".prx-review-pin");
+		const choose = page.locator(".prx-review-choose");
+		await pin.click();
+		await expect(pin).toHaveAttribute("aria-pressed", "true");
+		await page.mouse.move(2, 890);
+		const marked: boolean[] = [];
+		for (const button of [pin, choose]) {
+			const { edge, surface, label } = await button.evaluate((node) => {
+				const box = node.getBoundingClientRect();
+				const words = document.createRange();
+				words.selectNodeContents(node.querySelector("span:last-child") ?? node);
+				const { x, y, width, height } = words.getBoundingClientRect();
+				const middle = box.y + box.height / 2;
+				return {
+					edge: { x: box.x + 3, y: middle },
+					surface: { x: box.x + 7, y: middle },
+					label: { x, y, width, height },
+				};
+			});
+			const text = await drawnText(page, surface, label);
+			expect(text.surfaceShare, "the label sits on its button").toBeGreaterThan(0.2);
+			expect(text.contrast, "the label against its button").toBeGreaterThanOrEqual(4.5);
+			const border = await drawnText(page, edge, { ...surface, width: 1, height: 1 });
+			marked.push(border.surface !== text.surface);
+		}
+		if (await forcedPalette(page)) expect(marked).toEqual([true, false]);
+	} finally {
+		await page.goto("about:blank");
+		await fixture.close();
+	}
+});
+
 test("touch pinning captures a link without navigating", async ({ browser }) => {
 	const fixture = await servedReview("en");
 	const context = await browser.newContext({
@@ -495,11 +534,11 @@ test("C8 visual states in English and French, light and dark, desktop and phone"
 						await page.emulateMedia({ forcedColors: "active" });
 						const pressed = await page
 							.locator(".prx-review-pin")
-							.evaluate((button) => getComputedStyle(button).backgroundColor);
+							.evaluate((button) => getComputedStyle(button).borderTopWidth);
 						const normal = await page
 							.locator(".prx-review-choose")
-							.evaluate((button) => getComputedStyle(button).backgroundColor);
-						expect(pressed).not.toBe(normal);
+							.evaluate((button) => getComputedStyle(button).borderTopWidth);
+						if (await forcedPalette(page)) expect(pressed).not.toBe(normal);
 						await page.emulateMedia({ forcedColors: "none" });
 					}
 					expect(

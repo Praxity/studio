@@ -2,10 +2,6 @@
 
 Studio 0.3.0 was the last desktop release. Its workflow no longer publishes.
 
-## Unreleased
-
-- `praxity identity merge` now stops when one branch deleted something that the other branch only moved or reordered, and the merged course still has it. A question kept this way used to get a new ID without a message, so learners' saved answers no longer matched it. The message says how to finish the merge and keep the IDs. On each branch, run `praxity identity init` and commit before you merge.
-
 ## 0.4.0
 
 Published courses keep the old player until you export them again and replace the copy in your LMS. You can't export a course made with Studio 0.3.0 with this version; [Before you upgrade](#before-you-upgrade) says what to do.
@@ -82,6 +78,7 @@ Screen readers, voice control and small screens:
 - Voice control users can say the words shown on Previous and Next.
 - Pages in languages such as `fr-ca` are read with the right voice.
 - Long lines of code wrap or scroll in their own box, so the page no longer scrolls sideways on a phone.
+- In high-contrast mode, the number of the current page stays readable when the learner collapses the course outline.
 - A written answer downloaded as a Word file has a real heading.
 
 ### Changes in LMS reports
@@ -102,6 +99,7 @@ Before you export:
 - If you renumbered or swapped lesson files and Studio can't tell which lesson is which, `praxity identity init`, the export and `praxity edit` stop and say what to do. An earlier version could give one lesson's IDs to another, so learners saw their saved answers on the wrong content. To insert or reorder lessons, change the `lessons` list in `course.yaml` and leave the file names alone.
 - `praxity edit` also stops if you renamed a page by hand and another page had the same title, such as "Knowledge check". Both pages used to lose their IDs. Run `praxity identity init` to see how to keep them.
 - When two authors merge their work with Git, `praxity identity merge` combines the IDs from both versions. It now also works in a course with a deleted lesson, unless one author changed the lesson that the other deleted. If Git leaves conflict markers in the files in `.praxity/identity/`, Studio now names this command and says when to run it.
+- `praxity identity merge` also stops when one author deleted something that the other only moved or reordered, and the merged course still has it. A question kept this way used to get a new ID without a message, so learners' saved answers no longer matched it. The message says how to finish the merge and keep the IDs. On each branch, run `praxity identity init` and commit before you merge.
 
 A course that exported with an earlier version stops now if it has:
 

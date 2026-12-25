@@ -1389,9 +1389,9 @@ body.praxity-layout-steps .praxity-top-bar .praxity-sidebar-expand {
 			.praxity-native-outline
 			ol
 			a[aria-current="page"]::before {
-			border-color: HighlightText;
-			background: Highlight;
-			color: HighlightText;
+			border: 3px solid Highlight;
+			background: Canvas;
+			color: CanvasText;
 		}
 	}
 }
