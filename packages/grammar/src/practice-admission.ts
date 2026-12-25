@@ -14,6 +14,7 @@ export interface PracticeSourceDiagnostic {
 	code:
 		| "practice-no-tracking"
 		| "require-not-completable"
+		| "unknown-block-field"
 		| "choice-invalid-attempts"
 		| "private-choice-practice-only"
 		| "unsupported-runtime"
@@ -60,6 +61,7 @@ export function practiceAdmissionDiagnostics(
 		if (
 			diagnostic.code !== "practice-no-tracking" &&
 			diagnostic.code !== "require-not-completable" &&
+			diagnostic.code !== "unknown-block-field" &&
 			diagnostic.code !== "private-choice-practice-only"
 		)
 			return [];

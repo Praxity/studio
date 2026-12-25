@@ -417,9 +417,23 @@ const messages = {
 		en: "A private choice needs explicit single-answer selection and device-only storage.",
 		fr: "Un choix privé nécessite une sélection explicite à réponse unique et un stockage sur l’appareil uniquement.",
 	},
-	"self-check-no-correctness": {
-		en: "Self-check has no correctness or score. Remove this condition.",
-		fr: "L'autoévaluation n'a ni résultat correct ni score. Retirez cette condition.",
+	"unknown-block-field": {
+		en: ({ line, name, field, type, fields }) => {
+			const start = `The condition on line ${line} reads "${field}" from @${name}, but`;
+			if (type === "group")
+				return `${start} a question group has no fields that a condition can read. Use the questions in the group instead, for example "@name.isCompleted is true".`;
+			return list(fields)
+				? `${start} ${owner.en(type)} has no field with that name. Use one of these: ${list(fields)}.`
+				: `${start} ${owner.en(type)} has no fields that a condition can read. Use a question or another activity instead.`;
+		},
+		fr: ({ line, name, field, type, fields }) => {
+			const start = `La condition de la ligne ${line} lit « ${field} » dans @${name}, mais`;
+			if (type === "group")
+				return `${start} un groupe de questions n’a aucun champ qu’une condition peut lire. Utilisez plutôt les questions du groupe, par exemple « @nom.isCompleted is true ».`;
+			return list(fields)
+				? `${start} ${owner.fr(type)} n’a pas de champ de ce nom. Utilisez l’un de ceux-ci : ${list(fields)}.`
+				: `${start} ${owner.fr(type)} n’a aucun champ qu’une condition peut lire. Utilisez plutôt une question ou une autre activité.`;
+		},
 	},
 	"missing-subject": {
 		en: ({ type, subject }) => {

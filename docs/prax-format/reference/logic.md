@@ -27,6 +27,21 @@ then: disableCompletion because "Submit a correct answer before continuing."
 
 Conditions accept is, isNot, >, <, >=, <=, contains, isEmpty, isNotEmpty and isAnyOf. Block fields use `block:name.field`. A condition reads blocks on its own page, plus self-checks on any page. A rule with `add` or `subtract` that reads a self-check must be on the self-check's own page; on a later page it doesn't count. To use another question's result on a later page, add a rule on the question's page that sets a variable, then test that variable on the later page. Variable names start with an ASCII letter and continue with letters, digits or hyphens. Names are case-sensitive. Values can be strings, numbers or booleans.
 
+A condition can read these fields:
+
+| Block | Fields |
+|---|---|
+| Questions: `choice`, `match`, `order`, `categorize`, `fill-blank`, `free-response`, `matrix`, `hotspot` | `isAttempted`, `isCompleted`, `isCorrect`, `passed`, `result`, `score`, `selectedOption` |
+| `rating` | `isAttempted`, `isCompleted`, `value` (`ratingScore` is the same number) |
+| `checklist` | `isAttempted`, `isCompleted` (`allChecked` is the same), `completedCount`, `selectedOptions` |
+| `cards` | `isAttempted`, `isCompleted`, `flippedCount`, `flippedPercentage` |
+| `signature` | `isAttempted`, `isCompleted`, `isSigned` and `signed`, all true once the learner has signed |
+| `self-check` | `isAttempted` and `isCompleted`, both true once the learner has shown the feedback |
+
+For a question with a right answer, `result` is `"correct"` or `"incorrect"` once the learner submits. It is empty before that and again after Try again. After "I don't know", the result of any question is `"unknown"`. A question with no right answer to check, such as a `free-response`, a `matrix` or a `choice` with no option marked correct, otherwise keeps `result` empty and `isCorrect` false after the learner submits. To hold Next until the learner submits one of these, read `isCompleted`. `isCompleted` is true once the answer is right or has no tries left, or once the learner has submitted a question with no right answer to check. `score` and `passed` change only on scored questions. `selectedOption` isn't empty once the learner has picked an answer to a single-answer `choice`.
+
+Other blocks have no fields. For a `group`, read its questions, for example `block:safetyCheck.isCompleted`. Export and `praxity inspect` refuse a condition on a field that its block doesn't have, with `unknown-block-field`, because the rule could never work and could block Next for good.
+
 | Action | Form |
 |---|---|
 | Show or hide named blocks | show @name, @other; hide @name, @other |
