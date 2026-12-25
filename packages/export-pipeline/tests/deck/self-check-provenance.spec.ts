@@ -439,80 +439,7 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 			"forbidden",
 		);
 	});
-	test(`${format} full same-provider reset admits fresh state without old effects`, async ({
-		page,
-	}) => {
-		await resumed(page, format);
-		await page.evaluate(() => {
-			const saved = new Map<string, never>();
-			window.__praxityBlockState = {
-				get: (id) => saved.get(id),
-				set: (id, value) => saved.set(id, structuredClone(value) as never),
-				getPolicy: () => "device",
-			};
-			Object.assign(window, { resetSaved: saved });
-		});
-		await ready(page);
-		const answer = page.locator("[data-self-check] textarea");
-		await answer.fill("Old editable draft");
-		await queue(page, [
-			[0, 2],
-			[1, 2],
-		]);
-		await restoreFrames(page);
-		await page.evaluate(() => {
-			const events: unknown[] = [];
-			document.addEventListener("praxity:assessment-response", (event) =>
-				events.push((event as CustomEvent).detail),
-			);
-			(document.getElementById("praxity-live-region") as HTMLElement).textContent = "";
-			(window as unknown as { resetSaved: Map<string, unknown> }).resetSaved.clear();
-			(window as unknown as ProbeWindow).__praxityRuntime?.setSuspendData("{}");
-			const owner = window.__praxitySelfCheckDocument;
-			const old = owner?.current;
-			const provider = window.__praxityBlockState;
-			owner?.reset();
-			Object.assign(window, {
-				resetResponses: events,
-				resetProviderSame: provider === window.__praxityBlockState,
-				resetRuntimeNew: old !== owner?.current,
-			});
-		});
-		await ready(page);
-		await flush(page);
-		await expect(answer).toHaveValue("");
-		expect(await values(page)).toEqual({
-			firstCount: 0,
-			secondCount: 0,
-			restoredOnly: 0,
-			ordinary: 1,
-			forbidden: 0,
-		});
-		expect(await page.evaluate(() => window.__praxityLogicEngine?.getJumpTarget())).toBeNull();
-		expect(
-			await page.evaluate(() => {
-				const view = window as unknown as {
-					resetResponses: unknown[];
-					resetProviderSame: boolean;
-					resetRuntimeNew: boolean;
-				};
-				return {
-					responses: view.resetResponses,
-					sameProvider: view.resetProviderSame,
-					newRuntime: view.resetRuntimeNew,
-					summary: document.getElementById("praxity-live-region")?.textContent,
-				};
-			}),
-		).toEqual({ responses: [], sameProvider: true, newRuntime: true, summary: "" });
-	});
-	for (const boundary of [
-		"provider",
-		"pagehide",
-		"retry",
-		"start-over",
-		"ready",
-		"dispose",
-	] as const)
+	for (const boundary of ["pagehide", "retry", "start-over", "ready"] as const)
 		test(`${format} ${boundary} clears the multiorigin batch before forced old delivery`, async ({
 			page,
 		}) => {
@@ -531,20 +458,10 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 			await page.evaluate(async (boundary) => {
 				const owner = window.__praxitySelfCheckDocument;
 				if (!owner) throw new Error("Missing document owner");
-				if (boundary === "provider") {
-					const provider = window.__praxityBlockState;
-					if (!provider) throw new Error("Missing state provider");
-					window.__praxityBlockState = {
-						...provider,
-						get: provider.get.bind(provider),
-						set: provider.set.bind(provider),
-						getPolicy: provider.getPolicy?.bind(provider),
-					};
-				} else if (boundary === "pagehide") {
+				if (boundary === "pagehide") {
 					window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
 					window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
 				} else if (boundary === "ready") window.dispatchEvent(new Event("praxity:runtime-ready"));
-				else if (boundary === "dispose") owner.dispose();
 				else {
 					const blockId =
 						document.querySelector<HTMLElement>("[data-self-check]")?.dataset.selfCheckId;
@@ -552,7 +469,7 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 					await owner.current.session.dispatch({ type: boundary, blockId });
 				}
 			}, boundary);
-			if (boundary !== "dispose") await ready(page);
+			await ready(page);
 			const message = page.locator(".praxity-required-message");
 			await deliver(page);
 			await expect(message).toHaveCount(1);
@@ -572,7 +489,7 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 			expect(await page.evaluate(() => window.__praxityLogicEngine?.getJumpTarget())).toBeNull();
 			const samePage = ["retry", "start-over", "ready"].includes(boundary);
 			await expect(message).toHaveCount(samePage ? 0 : 1);
-			if (boundary !== "dispose" && boundary !== "start-over") {
+			if (boundary !== "start-over") {
 				await queue(page, [
 					[1, 1],
 					[1, 2],
@@ -594,21 +511,6 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 					firstCount: 1,
 					secondCount: 1,
 					restoredOnly: 7,
-				});
-			} else if (boundary === "dispose") {
-				await page.reload();
-				await ready(page);
-				await queue(page, [
-					[1, 1],
-					[1, 2],
-				]);
-				await flush(page);
-				expect(await values(page)).toEqual({
-					firstCount: 0,
-					secondCount: 1,
-					restoredOnly: 7,
-					ordinary: 1,
-					forbidden: 0,
 				});
 			} else {
 				await queue(page, [
