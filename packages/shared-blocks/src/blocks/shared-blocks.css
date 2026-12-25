@@ -1981,12 +1981,14 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 }
 
 [data-checklist-item] :is(.mantine-Checkbox-labelWrapper, .mantine-Checkbox-label),
-.praxity-checklist-items [data-checklist-item] > label {
+.praxity-checklist-items [data-checklist-item] > label,
+[data-self-check-parts] label {
 	min-inline-size: 0;
 	overflow-wrap: anywhere;
 }
 
-.praxity-checklist-items [data-checklist-item] > label {
+.praxity-checklist-items [data-checklist-item] > label,
+[data-self-check-parts] label {
 	display: flex;
 	align-items: baseline;
 	line-height: var(--leading-body);
@@ -2001,7 +2003,7 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 	min-inline-size: 0;
 }
 
-.praxity-checklist-items input[type="checkbox"] {
+:is(.praxity-checklist-items, [data-self-check-parts]) input[type="checkbox"] {
 	appearance: none;
 	display: grid;
 	place-items: center;
@@ -2011,12 +2013,12 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 	flex: 0 0 auto;
 }
 
-.praxity-checklist-items input[type="checkbox"]:checked {
+:is(.praxity-checklist-items, [data-self-check-parts]) input[type="checkbox"]:checked {
 	border-color: var(--accent);
 	background: var(--accent);
 }
 
-.praxity-checklist-items input[type="checkbox"]:checked::before {
+:is(.praxity-checklist-items, [data-self-check-parts]) input[type="checkbox"]:checked::before {
 	content: "✓";
 	position: absolute;
 	line-height: 1;
@@ -2025,17 +2027,17 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 
 @supports (forced-color-adjust: auto) {
 	@media (forced-colors: active) {
-		.praxity-checklist-items input[type="checkbox"] {
+		:is(.praxity-checklist-items, [data-self-check-parts]) input[type="checkbox"] {
 			border-color: CanvasText;
 			background: Canvas;
 		}
-		.praxity-checklist-items input[type="checkbox"]:checked::before {
+		:is(.praxity-checklist-items, [data-self-check-parts]) input[type="checkbox"]:checked::before {
 			color: CanvasText;
 		}
 	}
 }
 
-.praxity-checklist-items input[type="checkbox"]:focus-visible {
+:is(.praxity-checklist-items, [data-self-check-parts]) input[type="checkbox"]:focus-visible {
 	outline: var(--focus-width) solid var(--accent);
 	outline-offset: var(--focus-offset);
 	box-shadow: none;
@@ -2374,7 +2376,8 @@ input.praxity-comparison-slider-control::-moz-range-thumb {
 [data-assessment-reveal] {
 	margin-block-start: calc(0px - var(--mantine-spacing-md, var(--space-4)));
 }
-[data-assessment-reveal] > .praxity-reveal-clip {
+[data-assessment-reveal] > .praxity-reveal-clip,
+[data-self-check] [data-content-reveal] > .praxity-reveal-clip {
 	padding: calc(var(--focus-control-width) + var(--focus-offset));
 	margin: calc(0px - var(--focus-control-width) - var(--focus-offset));
 }
@@ -5506,13 +5509,6 @@ html:not(.praxity-js) [data-card-root] .praxity-slides-item {
 	min-inline-size: 0;
 	margin-block: var(--space-4);
 }
-.praxity-self-check fieldset label {
-	display: flex;
-	align-items: center;
-	gap: var(--space-3);
-	min-block-size: 44px;
-	overflow-wrap: anywhere;
-}
 .praxity-self-check :is(textarea, input):focus-visible {
 	outline: var(--focus-width) solid var(--accent);
 	outline-offset: var(--focus-offset);
@@ -5654,7 +5650,7 @@ html:not(.praxity-js) [data-card-root] .praxity-slides-item {
 }
 [data-praxity-root] .praxity-choice-key,
 [data-praxity-root] .praxity-assessment-choice-option > input[type="checkbox"],
-[data-praxity-root] .praxity-checklist-items input {
+[data-praxity-root] :is(.praxity-checklist-items, [data-self-check-parts]) input {
 	--box: 1.375rem;
 	--drop: calc(var(--box) / 2 - 0.5ex);
 	position: relative;
@@ -5747,12 +5743,13 @@ html:not(.praxity-js) [data-card-root] .praxity-slides-item {
 [data-praxity-root] .praxity-choice-label {
 	display: block;
 }
-.praxity-checklist-items {
+.praxity-checklist-items,
+[data-self-check-parts] {
 	container-type: inline-size;
 }
 @container course-shell (width < 480px) {
 	@container (width < 11rem) {
-		[data-praxity-root] .praxity-checklist-items label {
+		[data-praxity-root] :is(.praxity-checklist-items, [data-self-check-parts]) label {
 			display: grid;
 		}
 		[data-praxity-root] :is(.praxity-choice-text, .praxity-checklist-label) {

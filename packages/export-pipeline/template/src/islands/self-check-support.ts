@@ -184,7 +184,9 @@ export function enhance(
 			input.value = part.id;
 			input.checked = result.state?.draft.ticked.includes(part.id) ?? false;
 			label.htmlFor = input.id;
-			label.append(input, doc.createTextNode(part.label));
+			const text = element("span", part.label);
+			text.className = "praxity-checklist-label";
+			label.append(input, text);
 			target.replaceChildren(label);
 			fieldset.append(target);
 		}

@@ -54,6 +54,7 @@ Questions:
 
 - The page now shows code, equations, images and lists that you put between a question and its answers.
 - An option's feedback appears only when the learner chose that option.
+- The tick boxes in a self-check look like the ones in a checklist. Safari drew them so pale that they almost disappeared on a white page.
 - Fill-in-the-blank answers are right whichever style of apostrophe or quotation mark the learner types.
 - A hotspot question with several right spots can now be answered correctly.
 - A learner can't use up a try by submitting an empty answer, and a question group says which question still needs an answer.
