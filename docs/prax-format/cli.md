@@ -1324,10 +1324,9 @@ The same manual-check item appears in the accessibility panel. Source practice
 checks also refuse duplicate misconception labels and overlong questions,
 answers, labels and options before packaging.
 
-`theme-text-on-background-contrast` and `theme-button-text-contrast` are advisory,
-not export blockers. Published body text and button text colours are corrected by
-the design token resolver at render time. Authored low-contrast colours alone do
-not refuse export.
+Studio doesn't warn about low-contrast theme colours, and they don't stop an
+export. When it publishes a course, Studio corrects the colours of body text and
+button text so that they stay readable.
 
 A refusal returns `accessibility_blocked`, the issues and a fix hint in the selected
 English or French advice language. Each issue has a `rule` and a `message`, and the lesson
