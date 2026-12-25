@@ -45,7 +45,7 @@ Answers and progress:
 - When the LMS refuses to start or save, the learner is told to close the course and open it again.
 - When part of a page doesn't load, a message above the activity says that answers may not be saved.
 - A failed save or a failed read no longer erases saved progress.
-- Longer SCORM 2004 courses now save to the end in Moodle. With about 25 questions, or a few long written answers, a save could fail as the learner changed page. The next page then refused their answers until they reopened the course, and Moodle could leave a finished course incomplete.
+- In Moodle, SCORM 2004 courses with many questions or long written answers now save to the end. In Chromium-based browsers, a save could fail as the learner changed page. The next page then refused their answers until they reopened the course, and Moodle could leave a finished course incomplete.
 - When a learner opens the last page they still had to see, a course without a pass mark is reported complete at once. Before, closing the browser on a phone could lose the completion.
 - Pages you removed from a course no longer count toward completion.
 - A finished SCORM 2004 course without a pass mark reopens for viewing only, so the finished record in the LMS stays as it was. Answers given then aren't recorded. In such a course, opening the last page can finish it before the learner answers there, so put questions you need answered on earlier pages.
