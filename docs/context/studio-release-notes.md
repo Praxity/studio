@@ -1,35 +1,77 @@
 # Studio release notes
 
-Studio 0.3.0 was the last desktop release. Its workflow no longer publishes.
+Studio 0.3.0 was the last desktop release.
 
-## Unreleased
+## 0.5.0
 
-A published course gets these changes when you export it again.
+This is the first public release since Studio 0.3.0. Version 0.4.0 was never released. If you used Studio 0.3.0, read both sections, 0.5.0 and 0.4.0: everything in the 0.4.0 section is part of 0.5.0 too, except two limits that it names.
+
+Studio is now a command-line tool, `praxity`. The desktop app and its text editor are gone. You read and review the course in your browser with `praxity studio <course>`, and change the text in the lesson files or with `praxity edit`. [The command reference](https://github.com/Praxity/studio/blob/v0.5.0/docs/prax-format/cli.md) covers both, and `praxity export`, which makes the HTML, SCORM and PDF files.
+
+### Install
+
+This version was tested on Macs with Intel and Apple silicon processors, and on Linux. It wasn't tested on Windows.
+
+1. Install [Node.js](https://nodejs.org/en/download) 24.22.1 or a later version 24, or version 26. `node --version` shows the version you have.
+2. Run `npm install -g https://github.com/Praxity/studio/releases/download/v0.5.0/praxity-studio-0.5.0.tgz`. If npm reports a permission error, don't use `sudo`. Set npm's global folder to one in your home directory, add its `bin` folder to your PATH and try again. [npm's guide to permission errors](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally/) has the commands.
+3. Run `praxity --version`. It prints 0.5.0 and an identifier for the exact build. Include both when you report a problem.
+4. To export PDFs, also install [Typst 0.15.1](https://github.com/typst/typst/releases/tag/v0.15.1).
+
+### Before you upgrade
+
+If you used Studio 0.3.0:
+
+- **Courses made with Studio 0.3.0 don't open in this version, and Studio can't convert them.** This version uses a newer lesson format. Studio names each lesson it can't read and changes nothing. To edit or export one of those courses, use 0.3.0, and keep it installed for as long as you need it. You can still [download Studio 0.3.0 for Mac](https://github.com/Praxity/desktop/releases/tag/v0.3.0).
+- **SCORM 2004 courses you published with 0.3.0 need two settings in Moodle to protect grades.** If the course has a pass mark, a learner who passed can lower their grade by reopening it and answering again. In the activity's settings in Moodle, set "Force new attempt" to "When previous attempt completed, passed or failed", and "Attempts grading" to "Highest attempt". The settings don't bring back a grade that has already dropped. SCORM 1.2 courses don't have this problem.
+- **Learners' old answers don't carry over if you make one of those courses again.** When the new copy replaces the old one in the same LMS activity, learners who haven't finished must answer again. That includes learners who have passed but not opened every page: in Moodle, their pass is gone until they answer the questions again and reach the pass mark. Learners who had finished and passed keep their result. If they had already reopened the old copy after passing, new answers can still lower it. It is safer to wait until everyone has finished, or to put the new copy in a separate activity.
+- **The Export panel is gone.** To set a pass mark, add a `praxity.json` file to the course folder. [Export settings](https://github.com/Praxity/studio/blob/v0.5.0/docs/prax-format/cli.md#export-settings) shows what to write in it.
+- **This version can't generate narration.** You can add your own recordings. The steps are at the end of the 0.4.0 section, under "Other changes".
+
+If you built Studio from its source code after 0.3.0, your courses are already in the current format:
+
+- **Export each course again to get these changes.** A published course keeps the old player until you replace the copy in your LMS.
+- **Learners keep their progress when you replace one of these courses.** Replace it in the same LMS activity. If your LMS keeps learners' progress when you do that, as Moodle does, learners carry on where they were in the new copy.
+- **Check your pass mark if the course has a `praxity.json` file.** This file in the course folder holds export settings. Before 0.4.0, Studio ignored the whole file if it left out `version`, `format` or `completionThreshold`. Now its settings apply, so the course may start to report passed or failed.
+- **Look for unsaved drafts.** If you edited text in the browser, `praxity recovery list <course>` lists drafts it kept, and `praxity recovery export-drafts <course> <new-folder>` copies each one to a text file. Copy the text you want into the lesson yourself.
+
+Whichever version you used, don't go back to an older SCORM 1.2 copy after learners have used the new one. A copy exported before 0.4.0 may not be able to use progress that the new one saved. Learners may see no progress there, and what they do may not be saved. Their progress opens again when you restore the 0.5.0 copy.
+
+### Known limits
+
+- In a SCORM 2004 course, a question left for a later visit may never be recorded, because a finished course reopens for viewing only. Without a pass mark, a course can finish as soon as the learner opens the last page. With one, it can finish once the learner has passed and opened every page. Put the questions you need answered before the last page. In Moodle, a finished course without a pass mark opens without the learner's answers, but its record stays.
+- Hiding a question group hides only its title. Its questions stay visible. Hiding a heading above the group hides the questions, but not the button that checks or submits the whole group. If you want to hide questions, don't group them. Put a heading above them and hide that heading, which hides everything up to the next heading of the same or a higher level.
+- Guided slides, which `moduleDeck: true` in `course.yaml` turns on, can't use variables, rules or conditions.
+- In Guided slides, a hidden heading at the end of a slide can also hide the next slide's content if that slide uses `hideTitle`. Show the next slide's title, or remove the hidden section.
+- PDF export prints the section under a heading that has `hide`. Only the heading itself is left out. Hidden questions print too. Remove the section from the lesson before you export a PDF.
 
 ### Fixes for learners
 
+"Before" in this section means 0.4.0. Apart from the lowered grades, we didn't check which of these faults 0.3.0 has. In these notes, a rule is a condition you write in a lesson, such as one that hides a block or requires it.
+
 - A lesson whose first page is hidden with `{hide=true}` now works like any other. Before, it lost its `kicker`, its `time`, its variables and, in Guided slides, its slide settings, and the course outline didn't group its pages under the lesson.
-- A SCORM 2004 course with a pass mark keeps the learner's result when they reopen it after passing. It opens with their own answers, for viewing only, and a note says that new answers aren't recorded. Before, Moodle opened the course empty, and new answers replaced the score and the pass. Apart from the exception described two items below, you no longer need "Force new attempt" in Moodle to protect the grade. Keep it if learners should be able to try again for a better score.
-- This also covers most learners who passed in a copy exported with 0.4.0 or earlier, once you replace that copy in your LMS. In Moodle, the course still opens empty the first time they reopen the new copy, but nothing they answer on that visit is recorded. From the second time, they see their first answers. If you had to remake a Studio 0.3.0 course for this version, the record stays the same, but the old answers can't be shown.
-- The exception is a learner who had already reopened the old copy after passing. Their first answers are lost, and Moodle shows their attempt as incomplete. If they answered again in the old copy, Moodle already holds that newer result, and the new copy continues from it. If they gave no new answers there, the new copy keeps their pass and score when they open it. But if they then answer scored questions again, the new answers count: the score can drop, and the pass is gone until they have answered every question that counts toward the pass mark and reached it. Moodle may show that new pass only after they open the course once more.
+- A SCORM 2004 course with a pass mark keeps the learner's result when they reopen it after passing and opening every page. It opens with their own answers, for viewing only, and a note says that new answers aren't recorded. A learner who passed but hasn't opened every page can carry on and finish, whether "Force new attempt" is on or off in Moodle. In 0.3.0 and 0.4.0, Moodle opened the course empty, and new answers replaced the score and the pass. For grades earned in a 0.5.0 copy, you no longer need "Force new attempt" in Moodle. Keep it if learners should be able to try again for a better score: a learner who has finished then starts a new attempt instead of reopening the old one. We tested this in Moodle 5.3, not in other LMSs.
+- This also protects most learners who had passed and opened every page in a copy exported with 0.3.0, 0.4.0 or a version between them, once you replace that copy in your LMS. If "Force new attempt" is on in Moodle, they start a new attempt. If it's off, the course still opens empty the first time they reopen it, but the same note appears and nothing they answer on that visit is recorded. From the second time, they see their first answers. If you made a Studio 0.3.0 course again for this version, their record also stays the same. With "Force new attempt" off, the course opens empty and for viewing only every time.
+- The exception is a learner who had already reopened the old copy after passing. The new copy can't bring back their first answers. In a Studio 0.3.0 course you made again, no old answers show at all. Moodle shows their attempt as incomplete. If they answered again in the old copy, Moodle already holds that newer result, and the new copy continues from it. If they gave no new answers there, the new copy keeps their pass and score when they open it. But if they then answer scored questions again, the new answers count: the score can drop, and the pass is gone until they have answered every question that counts toward the pass mark and reached it. Moodle may show that new pass only after they open the course once more.
 - When someone opens a SCORM 2004 course with a pass mark through the Preview button in Moodle, their answers aren't recorded. Before, a preview could change that person's own recorded attempt.
 - When you hide an accordion, tabs, sequence, comparison or columns block that has a title, only the block and its title are hidden. Before, everything up to the next heading of the same or a higher level was hidden too. In a course with a pass mark, that could hide a question the pass mark needs, so the learner never passed or failed.
 - A rule can now require an accordion, tabs, sequence, comparison or columns block that has a title. Before, such a rule blocked Next for good, even after the learner had done the activities in the block.
 - When a hidden section has a second hidden heading inside it, all of the section stays hidden. Before, a later part of it could show.
 - An ordering question no longer starts with its steps already in the right order. Before, it sometimes did, and the learner had to move a step away and back to get the Submit button.
 - After learners submit an ordering question, they can't move its steps until they choose Try again. Before, moving a step could make the result disappear from the page when they reopened it.
+- When a recording fails to load, the learner can press Play to try again. It continues from where it stopped. Before, they had to reload the page.
+- When a question follows the last recording on a page or slide, Play repeats that recording. Before, Play could do nothing.
 
 ### Changes for authors
 
 - A self-check or a write-distractors activity on a hidden page no longer stops the export.
 - The warning about SCORM 1.2 storage no longer counts questions on hidden pages.
 - If you add a pass mark to a SCORM 2004 course and replace the copy in Moodle, learners who had already finished it get their first visit to the new copy for viewing only. Scored answers count from their second visit. Until then their record stays as it was.
-- Studio checks rules only on the pages that learners see. A rule on a hidden page, or in a lesson that `course.yaml` doesn't list, no longer stops the export because it names the wrong block. A syntax error there still does. [Errors and exit codes](../prax-format/cli.md#errors-and-exit-codes) says what `praxity inspect` reports about an unlisted lesson.
+- Studio checks rules only on the pages that learners see. A rule on a hidden page, or in a lesson that `course.yaml` doesn't list, no longer stops the export because it names the wrong block. A syntax error there still does. [Errors and exit codes](https://github.com/Praxity/studio/blob/v0.5.0/docs/prax-format/cli.md#errors-and-exit-codes) says what `praxity inspect` reports about an unlisted lesson.
 - When a Guided slides course has variables, rules or conditions, which it can't use, the error names each variable and page, in English or French. It tells you to remove them, or to remove `moduleDeck` from `course.yaml` and publish the course as pages. `praxity inspect` also gives the file and line.
 - The export and `praxity inspect` warn you about a variable that no published lesson declares under `variables:`. The course doesn't keep the value of such a variable when the learner leaves the page. If the variable can block Next for good, the export stops; see the list below.
-- You can now keep the title of an accordion, tabs, sequence, comparison or columns block that has `hide`, `visible` or `name`. The 0.4.0 notes told you to remove it. The PDF export now accepts a block that has a title and a `name`. The 0.4.0 limits on question groups, Guided slides and hidden headings in a PDF still apply.
+- You can now keep the title of an accordion, tabs, sequence, comparison or columns block that has `hide`, `visible` or `name`. The PDF export now accepts a block that has a title and a `name`.
 
-A course that exported with 0.4.0 stops now if it has:
+The 0.4.0 section lists what stops an export. In 0.5.0, an export also stops if the course has:
 
 - in Guided slides, a variable declared in a lesson whose first page is hidden. Guided slides can't use variables, and Studio missed these. Remove the variable, or remove `moduleDeck` from `course.yaml` to publish the course as pages
 - a rule that can block Next for good, if Studio accepted it only because a hidden page or an unlisted lesson has a block with the same name. Name a block on a page that learners see
@@ -40,26 +82,7 @@ A course that exported with 0.4.0 stops now if it has:
 
 ## 0.4.0
 
-Published courses keep the old player until you export them again and replace the copy in your LMS. You can't export a course made with Studio 0.3.0 with this version; [Before you upgrade](#before-you-upgrade) says what to do.
-
-Studio is now a command-line tool, `praxity`. The desktop app and its text editor are gone. You read and review the course in your browser with `praxity studio <course>`, and change the text in the lesson files or with `praxity edit`. [The command reference](../prax-format/cli.md) covers both, and `praxity export`, which makes the HTML, SCORM and PDF files.
-
-### Install
-
-This version was tested on Macs with Intel and Apple silicon processors, and on Linux. It wasn't tested on Windows.
-
-1. Install Node 24.22.1 or a later version 24, or Node 26. `node --version` shows the version you have.
-2. In the folder that holds the Studio package, run `npm install -g ./praxity-studio-0.4.0.tgz`.
-3. Run `praxity --version`. It prints 0.4.0 and an identifier for the exact build. Include both when you report a problem.
-4. To export PDFs, also install [Typst 0.15.1](https://github.com/typst/typst/releases/tag/v0.15.1).
-
-### Before you upgrade
-
-- **Courses made with Studio 0.3.0 don't open in this version.** That is true for the desktop app and for the command-line version of 0.3.0, because both use an older lesson format. Studio names each lesson it can't read and changes nothing. To edit or export one of those courses, use 0.3.0, and keep it installed for as long as you need them. You can still [download Studio 0.3.0 for Mac](https://github.com/Praxity/desktop/releases/tag/v0.3.0). The rest of these notes are about courses in the current format. In them, "an earlier version" means a command-line version built after 0.3.0.
-- **Replace a course in the same LMS activity.** If your LMS keeps learners' progress when you do that, as Moodle does, learners carry on where they were in the new copy.
-- **Don't go back to an older SCORM 1.2 copy after learners have used the new one.** A copy exported before 0.4.0 may not be able to use progress that the new one saved. Learners may see no progress there, and what they do may not be saved. Their progress opens again when you restore the 0.4.0 copy.
-- **Check your pass mark if the course has a `praxity.json` file.** This file in the course folder holds export settings. Studio used to ignore the whole file if it left out `version`, `format` or `completionThreshold`. Now its settings apply, so the course may start to report passed or failed.
-- **Look for unsaved drafts.** If you edited text in the browser with an earlier command-line version, `praxity recovery list <course>` lists drafts it kept, and `praxity recovery export-drafts <course> <new-folder>` copies each one to a text file. Copy the text you want into the lesson yourself.
+This version was never released, but all of it is in 0.5.0. This section compares 0.4.0 with the versions that people could build from Studio's source code after 0.3.0: "before" and "an earlier version" mean one of those. If you only know 0.3.0, read it as a description of how Studio works now. We didn't check which of these faults 0.3.0 has.
 
 ### What looks different
 
@@ -74,8 +97,6 @@ This version was tested on Macs with Intel and Apple silicon processors, and on 
 
 ### Fixes for learners
 
-In these notes, a rule is a condition you write in a lesson, such as one that hides a block or requires it.
-
 Answers and progress:
 
 - Long written answers no longer stop a SCORM 1.2 course from saving progress and completing.
@@ -86,7 +107,7 @@ Answers and progress:
 - In Moodle, SCORM 2004 courses with many questions or long written answers now save to the end. In browsers based on Chromium, such as Chrome and Edge, a save could fail as the learner changed page. The next page then refused their answers until they reopened the course, and Moodle could leave a finished course incomplete.
 - When a learner opens the last page they still had to see, a course without a pass mark is reported complete at once. Before, closing the browser on a phone could lose the completion.
 - Pages you removed from a course no longer count toward completion.
-- A finished SCORM 2004 course without a pass mark reopens for viewing only, so the finished record in the LMS stays as it was. Answers given then aren't recorded. In such a course, opening the last page can finish it before the learner answers there, so put questions you need answered on earlier pages.
+- A finished SCORM 2004 course without a pass mark reopens for viewing only, so the finished record in the LMS stays as it was. Answers given then aren't recorded.
 
 Questions:
 
@@ -125,13 +146,12 @@ Screen readers, voice control and small screens:
 - Teachers can now read learners' answers to match, order, categorize, matrix, hotspot and fill-in-the-blank questions in the LMS report, and Moodle now records the SCORM 2004 answers it used to refuse. Answers already in the LMS don't change.
 - The LMS now receives learners' ratings, as answers that are neither right nor wrong.
 
-### Known limits
+### Limits that 0.5.0 removed
 
-- In Moodle, a SCORM 2004 course with a pass mark opens empty when a learner reopens it after passing. If they answer the questions again, the new answers and score replace the first ones, in the gradebook too: a learner who answers everything wrong goes from 100 to 0 and from passed to failed. If they close the course without answering, the grade and the pass stay, but Moodle shows the attempt as incomplete and the course no longer has their saved answers. They must also redo any required self-check before Next works. The activity's completion tick stays. To protect the grade, export the course as SCORM 1.2, which has less room for long written answers. It reopens with the learner's answers, and its record in Moodle doesn't change. If you need SCORM 2004, set these in the activity's settings in Moodle: "Force new attempt" to "When previous attempt completed, passed or failed", and "Attempts grading" to "Highest attempt".
-- Don't use `hide`, `visible` or `name` on an accordion, tabs, sequence, comparison or columns block that has a title. Hiding the block also hides what follows it, up to the next heading of the same or a higher level. A rule that requires it can block Next for good, and PDF export refuses a block with a title and a name. Remove the block's title and put a heading above it instead. That heading stays visible when the block is hidden.
-- Hiding a question group hides only its title. Its questions stay visible. Hiding a heading above the group hides the questions, but not the button that checks or submits the whole group. If you want to hide questions, don't group them. Put a heading above them and hide that heading, which hides everything up to the next heading of the same or a higher level.
-- In guided slides, a hidden heading at the end of a slide can also hide the next slide's content if that slide uses `hideTitle`. Show the next slide's title, or remove the hidden section.
-- PDF export prints the section under a heading that has `hide`. Only the heading itself is left out. Remove the section from the lesson before you export a PDF.
+- In Moodle, a SCORM 2004 course with a pass mark opened empty when a learner reopened it after passing, and new answers could lower the grade.
+- Hiding an accordion, tabs, sequence, comparison or columns block that had a title also hid what followed it. A rule that required such a block could block Next for good.
+
+What still applies is under "Known limits" in the 0.5.0 section.
 
 ### Changes for authors
 
@@ -181,7 +201,7 @@ Other changes:
 - Phone links, and links to course files and pages, no longer stop the PDF export. A link to a file prints as its label with a footnote.
 - The PDF now includes a rating question's text and an order question's lists.
 - A lesson can show its own time, such as `time: About 12 minutes`.
-- `praxity studio` opens each course at a different address on your computer than earlier versions did. Comments you typed but never sent in an earlier version stay at the old address. [Open Studio](../prax-format/cli.md#open-studio) says how to reach them.
+- `praxity studio` opens each course at a different address on your computer than earlier versions did. Comments you typed but never sent in an earlier version stay at the old address. [Open Studio](https://github.com/Praxity/studio/blob/v0.5.0/docs/prax-format/cli.md#open-studio) says how to reach them.
 - Narration pauses after a heading that has its own recording, from the next export.
 - Studio and the exported course player are under the MIT licence.
 
