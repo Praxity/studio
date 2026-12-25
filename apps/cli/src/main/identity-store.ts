@@ -1747,8 +1747,13 @@ export function identityWriteRetirements(
 		),
 	);
 	const { ambiguous } = identityInitialization(result);
+	const contenders = result.identity.unresolved
+		.map(({ candidates }) => candidates.filter((id) => prior.get(id)?.status === "active"))
+		.filter((ids) => ids.length > 1);
+	const competing = new Set(contenders.flat());
 	return identityRetirements(result).filter((node) => {
-		if (ambiguous.has(node.id) || baseline.options.removedPaths?.includes(node.file)) return false;
+		if (baseline.options.removedPaths?.includes(node.file)) return false;
+		if (ambiguous.has(node.id)) return competing.has(node.id);
 		let owner: string | undefined = node.id;
 		while (owner) {
 			if (recorded.has(owner) && (owner === node.id || liveBefore.has(node.id))) return false;
