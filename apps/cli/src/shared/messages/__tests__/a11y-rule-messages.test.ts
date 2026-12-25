@@ -2,6 +2,7 @@ import { lessonErrorMessage } from "@praxity/grammar";
 import { createTranslator } from "use-intl";
 import { describe, expect, it } from "vitest";
 import { RULE_METADATA } from "../../../main/accessibility/rule-metadata";
+import cliFr from "../../../main/cli-messages/fr.json";
 import en from "../en.json";
 import fr from "../fr.json";
 
@@ -10,6 +11,11 @@ const messageAt = (messages: unknown, path: string[]) =>
 		(node, key) => (node as Record<string, unknown> | undefined)?.[key],
 		messages,
 	);
+
+it("writes French apostrophes as ’ outside commands", () => {
+	const text = JSON.stringify([fr, cliFr]).replace("title=L'urgence", "");
+	expect(text.match(/.{0,30}\p{L}'\p{L}.{0,30}/gu)).toBeNull();
+});
 
 describe("messages looked up by rule", () => {
 	const rules = [

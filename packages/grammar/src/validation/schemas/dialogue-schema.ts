@@ -36,7 +36,7 @@ export const dialogueSchema: BlockSchema = {
 							"dialogue-local-speaker-shape",
 							"warning",
 							fr
-								? `L'interlocuteur ${key} doit être un objet.`
+								? `L’interlocuteur ${key} doit être un objet.`
 								: `Speaker ${key} must be an object.`,
 						);
 						continue;
@@ -51,7 +51,7 @@ export const dialogueSchema: BlockSchema = {
 							"dialogue-local-speaker-shape",
 							"warning",
 							fr
-								? `Les champs de l'interlocuteur ${key} doivent être du texte.`
+								? `Les champs de l’interlocuteur ${key} doivent être du texte.`
 								: `Speaker ${key} fields must be strings.`,
 						);
 					if ("side" in speaker && speaker.side !== "start" && speaker.side !== "end")
@@ -59,7 +59,7 @@ export const dialogueSchema: BlockSchema = {
 							"dialogue-local-speaker-side",
 							"warning",
 							fr
-								? `Le côté de l'interlocuteur ${key} doit être start ou end.`
+								? `Le côté de l’interlocuteur ${key} doit être start ou end.`
 								: `Speaker ${key} side must be start or end.`,
 						);
 				}
@@ -69,7 +69,7 @@ export const dialogueSchema: BlockSchema = {
 				"dialogue-empty",
 				"error",
 				fr
-					? "Ce dialogue n'a aucune réplique. Ajoutez des éléments comme - Alex : Bonjour."
+					? "Ce dialogue n’a aucune réplique. Ajoutez des éléments comme - Alex : Bonjour."
 					: "This dialogue has no turns. Add list items like - Alex: Hello.",
 			);
 		} else {
@@ -102,7 +102,7 @@ export const dialogueSchema: BlockSchema = {
 						"dialogue-speaker-shape",
 						"warning",
 						fr
-							? `L'interlocuteur de la réplique ${index + 1} doit être du texte.`
+							? `L’interlocuteur de la réplique ${index + 1} doit être du texte.`
 							: `Turn ${index + 1} speaker must be a string.`,
 						index,
 					);
@@ -113,7 +113,7 @@ export const dialogueSchema: BlockSchema = {
 					"dialogue-turn-speaker",
 					"error",
 					fr
-						? `La réplique ${index + 1} n'a pas d'interlocuteur. Commencez-la par une clé d'interlocuteur suivie de deux-points.`
+						? `La réplique ${index + 1} n’a pas d’interlocuteur. Commencez-la par une clé d’interlocuteur suivie de deux-points.`
 						: `Turn ${index + 1} has no speaker. Start it with a speaker key and a colon.`,
 					index,
 				);

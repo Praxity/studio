@@ -60,6 +60,8 @@ These settings apply to blocks, images, headings, dividers, items and back faces
 
 In HTML and SCORM courses, hiding a heading hides its section: everything up to the next heading of the same or a higher level. Hiding an accordion, tabs, sequence, cards, comparison or columns block hides it with its title, and nothing else. This is true for `hide`, `visible` and rules.
 
+Showing a heading shows its section, except the parts that are hidden themselves: a block or smaller heading with its own `hide`, with a `visible` condition that is false, or hidden by a rule that names it. Such a part appears only when its own condition is true or a rule shows it by name. Leave `hide` off a block that should appear with its heading.
+
 ### Hide part of a block
 
 `hide`, `visible` and rules that show or hide a name work on whole blocks, not on one item of an accordion, tabs, sequence, cards, comparison, columns or categorize block, or on a card's back face. Learners would see the item, so an HTML or SCORM export refuses all three with `item-visibility`. The error gives the line. Put the setting on a block inside the item, or on the whole block. For a rule, name one of those instead.

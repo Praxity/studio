@@ -21,7 +21,7 @@ export const previewMessages = {
 			"Des problèmes d’accessibilité empêchent l’exportation. Corrigez les problèmes signalés, puis réessayez.",
 		sourceLocation: "{file}, ligne {line}, colonne {column} : {message}",
 		identityReviewPending:
-			"Ce cours a été modifié hors de Studio, et du contenu enregistré a été retiré. Examinez les modifications avant de modifier. Copiez d'abord votre texte si vous voulez le garder.",
+			"Ce cours a été modifié hors de Studio, et du contenu enregistré a été retiré. Examinez les modifications avant de modifier. Copiez d’abord votre texte si vous voulez le garder.",
 		lessonErrors: {
 			title: "Corrigez {count} erreurs dans ce cours",
 			titleOne: "Corrigez 1 erreur dans ce cours",

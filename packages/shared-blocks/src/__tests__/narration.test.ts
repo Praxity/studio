@@ -308,6 +308,67 @@ describe("block narration model", () => {
 		]);
 	});
 
+	it("leaves out a part with its own hide when only its heading can appear", () => {
+		const segments = (target: string) =>
+			extractNarrationSegments("", {}, [
+				{
+					id: "head",
+					type: "heading",
+					data: { level: 2, hide: true, name: "scene", content: "A" },
+				},
+				{ id: "line", type: "text", data: { content: "Follow-up" } },
+				{ id: "secret", type: "text", data: { content: "Secret", hide: true, name: "secret" } },
+				{
+					id: "rule",
+					type: "logic",
+					data: {
+						conditions: { operator: "and", rules: [] },
+						actions: [{ type: "show", targets: ["@scene", target] }],
+					},
+				},
+			] as PraxityBlock[]).flatMap(({ blockId }) => blockId ?? []);
+		expect(segments("@scene")).toEqual(["head", "line"]);
+		expect(segments("@secret")).toEqual(["head", "line", "secret"]);
+	});
+
+	it("leaves out text under a hidden heading inside a block that can appear", () => {
+		const segments = extractNarrationSegments("", {}, [
+			{ id: "head", type: "heading", data: { level: 2, hide: true, name: "scene", content: "A" } },
+			{
+				id: "panels",
+				type: "accordion",
+				data: {
+					items: [
+						{
+							id: "one",
+							label: "Panel",
+							children: [
+								{ id: "open", type: "text", data: { content: "Open words" } },
+								{
+									id: "secret",
+									type: "heading",
+									data: { level: 4, hide: true, content: "Secret" },
+								},
+								{ id: "under", type: "text", data: { content: "Hidden words" } },
+							],
+						},
+					],
+				},
+			},
+			{
+				id: "rule",
+				type: "logic",
+				data: {
+					conditions: { operator: "and", rules: [] },
+					actions: [{ type: "show", targets: ["@scene"] }],
+				},
+			},
+		] as PraxityBlock[]);
+		const scripts = segments.map(({ script }) => script).join("\n");
+		expect(scripts).toContain("Open words");
+		expect(scripts).not.toContain("Hidden words");
+	});
+
 	it("does not attach a hidden matching heading to the page title clip", () => {
 		const blocks = [
 			{

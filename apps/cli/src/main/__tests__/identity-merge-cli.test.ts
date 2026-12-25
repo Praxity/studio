@@ -199,7 +199,7 @@ describe("identity merge CLI on real git repositories", { timeout: 60_000 }, () 
 			expect(JSON.parse(result.stdout).error.code).toBe("EIDENTITY");
 			expect(result.stderr).toContain("Studio needs a plain copy of .praxity/identity/course.json");
 			expect(result.stderr).toContain(
-				"Studio a besoin d'une copie ordinaire de .praxity/identity/course.json",
+				"Studio a besoin d’une copie ordinaire de .praxity/identity/course.json",
 			);
 			expect(result.stderr).toContain("cp -R -L");
 			expect(result.stderr).toContain("Copy-Item -LiteralPath");
