@@ -155,6 +155,8 @@ it("reads repeated names in the order that the course publishes them", () => {
 	expect(readLesson(backFirst(note, list)).hasErrors).toBe(false);
 	expect(refusals(backFirst(note, list))).toEqual([]);
 	expect(refusals(backFirst(list, note))).toHaveLength(1);
+	const nested = `::: cards\n:: In\n::: back\n${note}:::\n${list}:::\n`;
+	expect(refusals(backFirst(nested, "Front.\n"))).toEqual([]);
 });
 
 it("names the rule's line and the group inside another block in English and French", () => {

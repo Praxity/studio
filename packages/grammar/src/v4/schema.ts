@@ -2180,6 +2180,12 @@ function canHoldNextForGood(target: TreeNode, downloadOnly: ReadonlySet<TreeNode
 	);
 }
 
+function inPublishedOrder(node: TreeNode): TreeNode[] {
+	const backs = node.children.filter(({ kind }) => kind === "back");
+	const rest = node.children.filter(({ kind }) => kind !== "back");
+	return [node, ...[...rest, ...backs].flatMap(inPublishedOrder)];
+}
+
 export function validateCourse(
 	lessons: readonly CourseLesson[],
 	options: CourseValidationOptions = {},
@@ -2194,7 +2200,6 @@ export function validateCourse(
 	const downloadOnly = new Set<TreeNode>();
 	const partOf = new Map<TreeNode, string>();
 	const mergedInto = new Map<TreeNode, string>();
-	const backCardEnd = new Map<TreeNode, number>();
 	const mentions: { lesson: CourseLesson; node: InlineTerm }[] = [];
 	const nodes = new Map<CourseLesson, TreeNode[]>();
 	const pageOf = new Map<TreeNode, TreeNode>();
@@ -2255,9 +2260,6 @@ export function validateCourse(
 					(node.kind === "image" && ["figure", "hotspot"].includes(owner.type ?? ""));
 				const holder = mergedInto.get(owner) ?? (merges ? owner.type : undefined);
 				if (holder) mergedInto.set(node, holder);
-				const cardEnd =
-					backCardEnd.get(owner) ?? (node.kind === "back" ? owner.span.end : undefined);
-				if (cardEnd !== undefined) backCardEnd.set(node, cardEnd);
 				if (["item", "back"].includes(owner.kind) || floatsInsideBlocks.has(owner)) {
 					if (node.type === "group") groupsInsideBlocks.add(node);
 					if (node.type === "float") floatsInsideBlocks.add(node);
@@ -2358,13 +2360,10 @@ export function validateCourse(
 		if (!targets) return;
 		const neverDone = ({ node }: (typeof targets)[number]) =>
 			canHoldNextForGood(node, downloadOnly);
-		const onPage = targets
-			.filter(({ node }) => pageOf.get(node) === pageOf.get(rule))
-			.sort(
-				({ node: a }, { node: b }) =>
-					(backCardEnd.get(a) ?? a.span.start) - (backCardEnd.get(b) ?? b.span.start) ||
-					a.span.start - b.span.start,
-			);
+		const page = pageOf.get(rule);
+		const onPage = (page ? inPublishedOrder(page) : []).flatMap((node) =>
+			targets.filter((target) => target.node === node),
+		);
 		const blocks = onPage.filter(({ node }) => !partOf.has(node) && !mergedInto.has(node));
 		const [first = targets[0]] = blocks;
 		if (hasSourceError(first.at.path)) return;
