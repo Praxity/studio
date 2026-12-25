@@ -132,7 +132,7 @@ async function running(
 				pageCount: 3,
 				pages: pages.map((page) => ({
 					...page,
-					runtime: { mode: "islands", islands: [], legacyReasons: [] },
+					runtime: { mode: "islands", islands: [] },
 					statefulBlockIds: [],
 				})),
 				files: [
