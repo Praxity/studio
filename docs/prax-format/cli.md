@@ -923,10 +923,13 @@ block and each branch's changes in English and French. A conflict writes nothing
 
 A lesson deleted on one branch merges if the other branch left it exactly as it
 was. A lesson deleted on both branches merges if all its content was deleted on
-both. The merge keeps the lesson's identity record, so its IDs are never used again,
-and a new lesson can use its file name. In any other case, the command reports a
-conflict. It also reports one if the merged sources still have text from deleted
-content that would get new IDs.
+both. If a branch deleted a lesson in any other way, the command reports a conflict.
+The merge keeps a deleted lesson's identity record, so its IDs are never used again,
+and a new lesson can use its file name.
+
+In a course with a deleted lesson, whenever it was deleted, the command also reports
+a conflict if the merged sources still have text from deleted content that would get
+new IDs.
 
 A successful merge installs snapshots, their complete ancestry, and lesson heads
 in one durable file transaction, with heads installed last. Source bytes and line

@@ -250,3 +250,29 @@ it.each<[string, Changes, Changes, Changes, Changes]>([
 		expect(await f.identityFiles()).toEqual(before);
 	},
 );
+
+it("refuses new IDs for the original wording of a paragraph both branches deleted", async () => {
+	const f = await course();
+	await f.branch("ours", { "02.prax": boxes.replace("Words", "Many words") }, gone);
+	await f.branch("theirs", gone);
+	f.merge();
+	await f.write({ "03.prax": `${cranes}\nWords about boxes.\n` });
+	const result = await f.identity("merge");
+	expect(result.exitCode, result.stderr).toBe(3);
+	expect(result.stderr).toContain('"Words about boxes."');
+});
+
+it("still refuses an edited paragraph both branches deleted when no lesson was deleted", async () => {
+	const f = await course(added);
+	await f.branch(
+		"ours",
+		{ "02.prax": boxes.replace("Words", "Many words") },
+		{ "02.prax": "# boxes\n" },
+	);
+	await f.branch("theirs", { "02.prax": "# boxes\n\nAdded.\n" });
+	f.merge();
+	await f.write({ "02.prax": "# boxes\n\nAdded.\n" });
+	const result = await f.identity("merge");
+	expect(result.exitCode, result.stderr).toBe(3);
+	expect(result.stderr).toContain('"Many words about boxes."');
+});

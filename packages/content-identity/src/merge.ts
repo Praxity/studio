@@ -82,6 +82,9 @@ export function mergeIdentity(
 		return before;
 	};
 	const selected = new Map<string, IdentityNode>();
+	const lessonDeleted = [o, t].some((side) =>
+		[...side.paths.keys()].some((id) => side.nodes.get(id)?.status === "retired"),
+	);
 	for (const id of new Set([...b.nodes.keys(), ...o.nodes.keys(), ...t.nodes.keys()])) {
 		const before = b.nodes.get(id);
 		const left = o.nodes.get(id);
@@ -105,7 +108,7 @@ export function mergeIdentity(
 		}
 		if (before.status === "retired" && (left.status !== "retired" || right.status !== "retired"))
 			conflicts.push({ reason: "retired-id", ids: [id] });
-		if (left.status === "retired" && right.status === "retired") {
+		if (lessonDeleted && left.status === "retired" && right.status === "retired") {
 			const node = structuredClone(left);
 			node.lineage = union(left.lineage, right.lineage);
 			if (node.kind === "page") node.aliases = union(left.aliases ?? [], right.aliases ?? []);
@@ -217,18 +220,21 @@ export function mergeIdentity(
 		if (!mappedIds.has(id) || !resolved || !equal(content(node), content(resolved)))
 			conflicts.push({ reason: "documents-mismatch", ids: [id], field: "content" });
 	}
-	const gone = [...selected].filter(
-		([id, node]) =>
-			deleted.length > 0 &&
-			node.status === "retired" &&
-			[b, o, t].some((side) => side.nodes.get(id)?.status === "active"),
-	);
-	const added = resolution.sourceMappings
-		.filter(({ id }) => !selected.has(id))
-		.map(({ id }) => content(resolvedNodes.get(id) as IdentityNode));
-	for (const [id, node] of gone)
-		if (added.some((text) => equal(text, content(node))))
+	if (lessonDeleted) {
+		const added = resolution.sourceMappings
+			.filter(({ id }) => !selected.has(id))
+			.map(({ id }) => content(resolvedNodes.get(id) as IdentityNode));
+		const lost = [b, o, t].flatMap((side) =>
+			[...side.nodes].filter(
+				([id, node]) =>
+					node.status === "active" &&
+					selected.get(id)?.status === "retired" &&
+					added.some((text) => equal(text, content(node))),
+			),
+		);
+		for (const id of new Set(lost.map(([id]) => id)))
 			conflicts.push({ reason: "divergent-change", ids: [id], field: "deleted-text" });
+	}
 	for (const unresolved of resolution.unresolved) {
 		conflicts.push({
 			reason: unresolved.candidates.length > 1 ? "two-ids-for-entity" : "documents-mismatch",
