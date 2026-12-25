@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { saveLessonFixture } from "../../test-utils/identity-fixture";
+import { persistFixtureIdentity } from "../../test-utils/identity-fixture";
 import { runPraxityCli } from "../cli";
 import {
 	buildCourseExportInput,
@@ -166,10 +166,10 @@ it.each(["en", "fr"])(
 		const before = await files(root);
 		const result = await runPraxityCli(["identity", "init", root, "--lang", locale], runtime);
 		expect(result.exitCode).toBe(1);
-		expect(result.stderr).toBe(
+		expect(result.stderr.split("\n")[0]).toBe(
 			locale === "fr"
-				? `Initialisation des identités refusée : first.prax:3 : plusieurs blocs enregistrés avaient ce texte et il reste moins de copies ; Praxity ne peut pas savoir laquelle vous avez supprimée. Restaurez la copie supprimée, puis lancez praxity identity init '${root}'. Si ce cours n'a jamais été publié, vous pouvez plutôt lancer cette commande avec --rederive --confirm-unpublished ; ces blocs recevront alors de nouveaux identifiants.\n`
-				: `Identity initialization refused: first.prax:3: several saved blocks had this text and fewer copies remain, so Praxity can't tell which you removed. Restore the removed copy, then run praxity identity init '${root}'. If this course has never been published, you can instead run it with --rederive --confirm-unpublished; these blocks then get new IDs.\n`,
+				? `Initialisation des identités refusée : first.prax:3 : plusieurs blocs enregistrés avaient ce texte et il reste moins de copies ; Praxity ne peut pas savoir laquelle vous avez supprimée. Restaurez la copie supprimée, ou remettez l'ancien titre de page si vous avez modifié un titre dans le fichier. Lancez ensuite praxity identity init '${root}'. Si ce cours n'a jamais été publié, vous pouvez plutôt lancer cette commande avec --rederive --confirm-unpublished ; ces blocs recevront alors de nouveaux identifiants. Pour changer ensuite un titre de page, utilisez :`
+				: `Identity initialization refused: first.prax:3: several saved blocks had this text and fewer copies remain, so Praxity can't tell which you removed. Restore the removed copy, or put the old page title back if you changed a title in the file. Then run praxity identity init '${root}'. If this course has never been published, you can instead run it with --rederive --confirm-unpublished; these blocks then get new IDs. To change a page title after that, use:`,
 		);
 		expect(await files(root)).toEqual(before);
 	},
@@ -215,9 +215,7 @@ describe.each([false, true])("duplicate re-derivation, saved pending=%s", (saved
 		);
 		await writeFile(join(root, "first.prax"), "# First\n\nRepeated.\n");
 		if (savedPending) {
-			const studio = await createStudioProjectSession(root);
-			await saveLessonFixture(root, "first.prax", "# First\n\nRepeated.\n");
-			await studio.close();
+			await persistFixtureIdentity(root);
 			expect(
 				(await loadIdentityStore(root)).snapshots.some((snapshot) =>
 					Object.values(snapshot.nodes).some((node) => node.status === "pending"),

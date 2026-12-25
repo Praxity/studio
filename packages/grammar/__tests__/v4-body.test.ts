@@ -70,11 +70,6 @@ describe("G3 every FORMAT-NEXT 6.3 row", () => {
 		["setting-on-body-line", "# P\n::: note\ncolor: warning\n:::", { name: "color" }],
 		["mixed-option-markers", "# P\n::: choice Q\n(x) Yes\n[ ] No\n:::", { marker: "single" }],
 		["content-before-page", "Before\n# P", { replacement: "# Page title" }],
-		[
-			"conflicting-glossary-definitions",
-			"# P\n[PPE]{First}\n[PPE]{Second}",
-			{ term: "PPE", firstLine: 2, secondLine: 3 },
-		],
 		["grammar-3", "--- Old page\n# Old page\n## Q\nas: choice\n(x) Yes", {}],
 	])("%s has a message key, arguments and source location", (code, source, args) => {
 		const tree = parse(source);

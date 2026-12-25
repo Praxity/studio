@@ -739,7 +739,9 @@ as other routes.
 `GET /launch` redirects to `/launch?canvas=read#` with no-store and no-referrer
 headers. Read compilation requires a one-use admission and local Fetch Metadata.
 The final redirect uses an explicit empty fragment before crossing to the separate
-learner listener. Generic browser RPC, session snapshot, event-stream and identity
+learner listener. When a lesson has an error that stops export, a browser navigation gets a page
+that lists the errors, with a link to the built course; other requests keep the redirect or the
+JSON refusal. Generic browser RPC, session snapshot, event-stream and identity
 confirmation routes are removed. Review comments use their own learner-origin
 routes and capability.
 
@@ -824,6 +826,8 @@ Stable course, lesson, page, and block identities address learner state across r
 ## Glossary
 
 Glossary entries are derived, never authored separately. `[term]{definition}` in grammar source becomes a `<span class="inline-tooltip-trigger" data-tooltip-content>` in `inlineMarkdown()` (`packages/shared-blocks/src/inline-markdown.ts`). Grammar 4 saves retain source bytes, including definitions; rendered HTML is never serialized back into source.
+
+`readCourseGlossary()` (`packages/grammar/src/practice-admission.ts`) collects the definitions of the lessons listed in `course.yaml` and refuses undefined mentions and conflicting definitions. `lessonDisplayBlocks()` is the only place that resolves a `[term]{}` mention: it adds the definition where the popover can open and leaves only the term elsewhere. Identity, narration and inspection read the lesson without the glossary, so block IDs, recordings and inspection output don't change when a definition does. See ADR 0002.
 
 `collectGlossaryTerms()` (`packages/export-pipeline/src/glossary-page.ts`) walks page block data for those spans and dedupes case-insensitively. `buildScormPackage()` calls it once, after page splitting, so desktop and web inputs are both covered — do not aggregate at a caller. Populated terms then drive three things in `html-gen.ts`: the `glossary.html` page, `glossaryEnabled` in the published config (which shows the course-menu link), and `pageRole: "glossary"`.
 

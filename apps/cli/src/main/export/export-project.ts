@@ -43,7 +43,7 @@ import {
 	NarrationUnlinkedError,
 	type ProjectExportInput,
 } from "./build-export-input-from-project";
-import { missingAssetWarnings } from "./export-warnings";
+import { hiddenQuestionWarnings, missingAssetWarnings } from "./export-warnings";
 import { LessonDiagnosticsError, resolvePublishableLessons } from "./lesson-diagnostics";
 import { resolvePdfAssets } from "./resolve-pdf-assets";
 import { resolveTypstExecutable } from "./resolve-typst-executable";
@@ -260,6 +260,7 @@ export async function exportProject(
 				await assertListedLessons(options.projectDir, manifest, options.adviceLocale);
 				const admission = await resolvePublishableLessons(
 					options.projectDir,
+					manifest.orderedLessons,
 					options.adviceLocale,
 					options.format === "pdf" ? "native-pdf" : "runtime",
 				);
@@ -414,6 +415,7 @@ export async function exportProject(
 		baseInput.authorWarnings = [
 			...(baseInput.authorWarnings ?? []),
 			...missingAssetWarnings(artifact.missingAssets, lessons, options.adviceLocale),
+			...hiddenQuestionWarnings(artifact.hiddenPassMarkQuestions, lessons, options.adviceLocale),
 		];
 		const format = toPipelineFormat(options.format);
 		const target: CoursePackageDeploymentTarget = {

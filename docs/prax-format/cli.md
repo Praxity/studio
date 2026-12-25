@@ -82,6 +82,56 @@ When a duplicate accompanies other unmatched edits, make the duplicated text
 unique, then rerun. The remaining edits require `--rederive --confirm-unpublished`
 only if the course has never been published.
 
+### Insert, reorder or remove lessons
+
+Leave the file names alone and change the `lessons` list in `course.yaml`. The
+list sets the order, so a new lesson can go anywhere in it under any unused file
+name. Then run `praxity identity init <course>` before you edit other lessons. The
+existing lessons keep their IDs. If you delete a page or question from another
+lesson in the same step, a new lesson with the same question can take its ID. If
+the new lesson is a copy, follow [Copy or move content](#copy-or-move-content).
+
+To remove a lesson from a published course, take it off the list and keep its
+file. Exports leave it out, and its saved IDs don't change. If you delete the file,
+`identity init` refuses, because the lesson's IDs would be retired.
+
+### Change titles, wording and questions
+
+Change a page title with `praxity edit setPageTitle`. The page and its title keep
+their IDs. Each command changes one title:
+
+```sh
+praxity edit my-course setPageTitle --at week-4.prax#3 --arg 'title=Quick recall from week 3'
+```
+
+`praxity inspect my-course --blocks` lists each page with its address, such as
+`week-4.prax#3`, its title as the `label` and its line in the file as `startLine`.
+Addresses change when you delete or move something, so list them again after that.
+When you renumber a course, run one command for each page title that has a number.
+You don't need `identity init` between them. Put a title that is only a number, or `true` or `false`, in double
+quotes: `--arg 'title="2027"'`. For a title with an apostrophe, use
+`--arg "title=What's next"`.
+
+If you changed titles or other saved content in the files, `identity init` and
+export often refuse. First put the old titles and text back, and put moved or removed
+content back in its old place. `praxity edit` usually refuses until you do. Then make each
+change with `praxity edit`:
+
+- `setPageTitle` for a page title;
+- `setText` for wording, with `--arg field=text` and `--arg 'text=<new text>'`. Use
+  `field=subject` for a question and `field=value` for a `nav:` label;
+- `deleteBlocks` to remove a block, an answer option or a `nav:` label;
+- `movePage` to move a page, with `--arg direction=up` or `--arg direction=down`;
+- `deletePage` to remove a page.
+
+No command changes page settings such as `{hideTitle}`.
+
+For a question, use `setText` if it is still the same question. It keeps the ID,
+and a returning learner's old answer can still show, except in multiple choice.
+Use `replaceBlock` if it is a new question. It gets a new ID.
+
+### Copy or move content
+
 To copy a lesson or page safely, change the copy first and leave the original
 alone. Run `praxity identity init <course>`. Then change the original with
 `praxity edit`. The original keeps its saved IDs, so the copy can't take learners'
@@ -105,9 +155,17 @@ name both places. These edits are refused when made in one go:
   on the same page, and putting a new one in its place;
 - rewording an answer option such as "Yes", and writing a new question elsewhere
   with the old wording as an option;
-- renumbering lessons and also editing them or adding a page or lesson, when the
-  lessons share a page title such as "Knowledge check", or repeat any block, such
-  as a divider, logo or closing line.
+- swapping two lesson files, or inserting a lesson and renumbering the files
+  after it;
+- moving half or more of a lesson's pages and blocks into a new lesson file;
+- copying a lesson, leaving the copy as it is, and adding text to the original;
+- giving two lessons with the same pages new front matter titles or settings;
+- exchanging pages between two short lessons, or moving half or more of a lesson
+  to one that also lost or changed saved text.
+
+Renaming a lesson file without changing anything in it is safe when the new name
+is free and no other lesson has exactly the same content. Renaming it and editing
+it in the same step is refused, with a message that doesn't name the two files.
 
 If you copied the text:
 
@@ -117,15 +175,38 @@ If you copied the text:
    `deleteBlocks` to remove an option.
 2. Put the copy back and run `praxity identity init <course>` again.
 
-If you moved the text or renumbered lessons:
+If you moved the text:
 
-1. Put the files back as they were.
-2. Make only the move, then run `praxity identity init <course>`. Rename lesson
-   files one at a time, last file first, and run the command after each rename.
-   If a name is already taken, for example when you swap two lessons, use a
-   temporary name first.
-3. Add the new text and run `praxity identity init <course>` again. If you also
-   reworded saved text, redo that with `praxity edit setText`.
+1. Take out the new text that is now in its old place, and run
+   `praxity identity init <course>`.
+2. Put the new text back and run `praxity identity init <course>` again.
+
+If you moved pages into a new lesson file:
+
+1. Put the pages back, give the new file one new page of its own, and run
+   `praxity identity init <course>`.
+2. Move the pages into the new file and run `praxity identity init <course>`
+   again. If you don't need the page you added in step 1, remove it with
+   `praxity edit deletePage`.
+
+For anything else, undo your changes, make them again one at a time, and run
+`praxity identity init <course>` after each one. For example, move one page at a
+time, or change the front matter of one lesson at a time.
+
+If you renamed or renumbered lesson files, follow these steps, and keep the
+`lessons` list in `course.yaml` in line with the file names. Added text can stay:
+
+1. Take new lessons out of the folder, give each file its old name back, and put
+   back any saved text, page title, `nav:` label or page setting you changed. Run
+   `praxity identity init <course>`.
+2. Rename one file at a time, last file first, and run
+   `praxity identity init <course>` after each rename. If a name is already taken,
+   for example when you swap two lessons, use a temporary name first.
+3. Change the page titles with `praxity edit setPageTitle`.
+4. Put the new lessons back and run `praxity identity init <course>`.
+
+If a step still refuses, undo your change to the saved text and make it with
+`praxity edit`, as described above.
 
 In these cases Praxity does not refuse, and the copy silently takes the saved IDs:
 
@@ -384,6 +465,13 @@ praxity studio <course> [--review] [--port <n>] [--no-open]
 Studio prints its ready URL and serves the learner page in Read mode. `--no-open`
 prints the URL without opening a browser. `--port` accepts a loopback port from
 1 to 65535. An explicit `--port` always wins; a busy `--port` refuses startup.
+
+When a lesson has an error, the ready URL first shows a page that lists every error by lesson and
+line, in the course's language, with the same text as `praxity inspect`. Accessibility problems that
+stop the export aren't on this page. `praxity inspect` lists them as warnings.
+"Check again" reads the lessons again, and opens the course once nothing is left to fix. "Open the
+preview anyway" opens the course with its errors. That link is left out when Studio can't build the
+course. An open course page never changes to the error page, even when it is reloaded.
 
 Without `--port`, Studio derives a Studio port in 28000–28999 from the canonical
 course directory, using the first four SHA-256 bytes as an unsigned big-endian
@@ -1042,6 +1130,14 @@ export shows the result to the learner. You can set the pass mark before you wri
 questions: Studio opens the course, and the export stops until the course has at least one
 such question.
 
+With a pass mark, `praxity inspect` and HTML and SCORM exports add a `scored-question-hidden`
+warning at each rule whose `then: hide` names a question the pass mark needs, or a section or
+block that contains it. For a group, there is one warning, and only when the page's rules
+together can hide every scored question in it. The warning doesn't judge the rule's condition,
+so it also appears for a rule that only holds the question back for a while. If every learner
+gets to answer the question, no change is needed. There is no warning when another rule on the
+page shows again what the rule hides.
+
 If `praxity.json` isn't valid JSON, or one of these fields has an unusable value, HTML and
 SCORM exports stop and Studio doesn't open the course. The message names each field and
 what to write. PDF exports don't read the file.
@@ -1128,8 +1224,8 @@ uses tab storage for the same course, learner and damaged attempt, including
 self-check drafts whose comparison remains unavailable. Completion and
 score reporting are suppressed until a readable launch.
 
-The success JSON has a `warnings` array when the author should check something. `asset-missing`
-and `narration-outdated` warnings are
+The success JSON has a `warnings` array when the author should check something. `asset-missing`,
+`narration-outdated` and `scored-question-hidden` warnings are
 `{ "code", "severity": "warning", "file", "line", "message", "hint" }`, and their message and hint
 also go to stderr. `line` is present on `asset-missing` when Studio knows where the content
 that uses the file starts. Warnings don't change the exit status or `accessibility.status`.
@@ -1287,9 +1383,13 @@ doesn't list, as export does.
 both. `line` and `column` start at 1. `block` is the closest block that Studio could read
 around that line, or `null` when there is none. `error.code` is `project_invalid`, or a more
 specific code when a question or activity can't be published as written, such as
-`require-not-completable` for a rule that requires a block learners can't complete. An error
-that belongs to the course and not to a lesson, such as a pass mark in a course without a
-scored question, has no `diagnostics`.
+`require-not-completable` for a rule that requires a block learners can't complete. A glossary
+mention without a definition is `undefined-glossary-term`, and a term with two different
+definitions is `conflicting-glossary-definitions`. Studio checks these two only in lessons that
+`course.yaml` lists. It reports a missing definition only when none of those lessons is
+missing or has a reading error, because that lesson may hold the definition. An error that
+belongs to the course and not to a lesson, such as a pass mark in a course without a scored
+question, has no `diagnostics`.
 
 | Status | Meaning |
 |---|---|

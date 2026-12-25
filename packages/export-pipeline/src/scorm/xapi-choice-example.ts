@@ -6,10 +6,7 @@ import {
 	DONT_KNOW,
 	resolveAssessmentDontKnow,
 } from "@praxity/shared-blocks/assessment-choice";
-import {
-	optionLabelHtml,
-	prepareAssessmentContent,
-} from "@praxity/shared-blocks/assessment-content";
+import { optionReport, prepareAssessmentContent } from "@praxity/shared-blocks/assessment-content";
 import {
 	assessmentResponseDetail,
 	assessmentSubmissionOutcome,
@@ -19,7 +16,6 @@ import { getStrings } from "@praxity/shared-blocks/i18n/strings";
 import { prepareInlineBlocks } from "@praxity/shared-blocks/inline-markdown";
 import { flattenLogicBlocks } from "@praxity/shared-blocks/logic/flatten-blocks";
 import { preparePageFootnotes } from "@praxity/shared-blocks/page-footnotes";
-import { htmlToPlainText } from "@praxity/shared-blocks/sanitize";
 import type {
 	AssessmentBlockData,
 	ChoiceResponse,
@@ -101,7 +97,7 @@ export function xapiChoiceExample(input: {
 	const question = choiceStateQuestion(data, dontKnow);
 	const options = response.options.map((candidate) => ({
 		id: candidate.id,
-		label: htmlToPlainText(optionLabelHtml(candidate as unknown as Record<string, unknown>)),
+		...optionReport(candidate as unknown as Record<string, unknown>),
 	}));
 	const report = choiceInteractionReport(
 		options,

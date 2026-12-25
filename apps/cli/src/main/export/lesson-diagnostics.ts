@@ -7,6 +7,7 @@ import {
 } from "@praxity/export-pipeline";
 import {
 	CoursePracticeAdmissionError,
+	courseGlossaryDiagnostics,
 	type DesignVariants,
 	lessonBlockAtLine,
 	lessonErrorMessage,
@@ -27,7 +28,11 @@ import { listProjectAssets } from "../project-assets";
 import { passMarkQuestionMessage, resolveCompletionSettings } from "../project-config";
 import type { AuthorWarning } from "./accessibility-enforcement";
 import { buildAdmittedCoursePreviewInput } from "./build-export-input-from-project";
-import { requiredAssetWarnings, unreadableAssetsWarning } from "./export-warnings";
+import {
+	hiddenQuestionWarnings,
+	requiredAssetWarnings,
+	unreadableAssetsWarning,
+} from "./export-warnings";
 
 export interface LessonDiagnostic
 	extends Partial<Pick<PracticeSourceDiagnostic, "messageRef" | "span">> {
@@ -108,17 +113,21 @@ function sourceDiagnostics(
 	});
 }
 
-function assertPublishableLessons(
+export function lessonDiagnostics(
 	identity: ResolvedCourseIdentity,
+	listedLessons: readonly string[],
 	locale = "en",
 	format: "runtime" | "native-pdf" = "runtime",
-): void {
+): { practice: PracticeSourceDiagnostic[]; diagnostics: LessonDiagnostic[] } {
 	const files = [...identity.lessons.keys()];
-	const practice = practiceAdmissionDiagnostics(
-		[...identity.lessons].map(([path, read]) => ({ path, read })),
-		locale,
-		format,
-	);
+	const practice = [
+		...practiceAdmissionDiagnostics(
+			[...identity.lessons].map(([path, read]) => ({ path, read })),
+			locale,
+			format,
+		),
+		...courseGlossaryDiagnostics(listedLessons, identity.lessons, locale),
+	];
 	const diagnostics = [
 		...practice.map((diagnostic) => {
 			const read = identity.lessons.get(diagnostic.file);
@@ -126,6 +135,16 @@ function assertPublishableLessons(
 		}),
 		...sourceDiagnostics(identity, practice, locale),
 	].sort((a, b) => files.indexOf(a.file) - files.indexOf(b.file) || a.line - b.line);
+	return { practice, diagnostics };
+}
+
+function assertPublishableLessons(
+	identity: ResolvedCourseIdentity,
+	listedLessons: readonly string[],
+	locale?: string,
+	format?: "runtime" | "native-pdf",
+): void {
+	const { practice, diagnostics } = lessonDiagnostics(identity, listedLessons, locale, format);
 	if (diagnostics.length)
 		throw new LessonDiagnosticsError(
 			practice[0]?.code ?? "project_invalid",
@@ -136,11 +155,12 @@ function assertPublishableLessons(
 
 export async function resolvePublishableLessons(
 	projectDir: string,
+	listedLessons: readonly string[],
 	locale?: string,
 	format?: "runtime" | "native-pdf",
 ): Promise<ResolvedCourseIdentity> {
 	const identity = await resolveLessonSources(projectDir);
-	assertPublishableLessons(identity, locale, format);
+	assertPublishableLessons(identity, listedLessons, locale, format);
 	return identity;
 }
 
@@ -173,8 +193,8 @@ export async function preparationWarnings(
 		const warnings = assets ? [] : [unreadableAssetsWarning(adviceLocale)];
 		for (;;) {
 			try {
-				await assertCoursePublication(input);
-				return warnings;
+				const hidden = await assertCoursePublication(input);
+				return [...warnings, ...hiddenQuestionWarnings(hidden, identity.lessons, adviceLocale)];
 			} catch (error) {
 				if (
 					missingLessons.length &&

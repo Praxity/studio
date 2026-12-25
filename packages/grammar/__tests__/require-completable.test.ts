@@ -76,6 +76,64 @@ it.each(["accordion", "tabs", "columns", "comparison", "sequence"])(
 	},
 );
 
+const question = (id: string) => `::: choice ${id} {name=${id}}\n(x) Yes\n( ) No\n:::\n`;
+const questions = question("first") + question("second");
+const group = `::: group Check ${name}\n${questions}:::\n`;
+
+const items = (type: string, inside: string, settings = "") =>
+	`::: ${type} ${settings}\n:: One\n${inside}:: Two\nText.\n:::\n`;
+
+it.each(["accordion", "tabs", "columns", "comparison", "sequence", "cards"])(
+	"a rule can't require a group inside %s, but can require its questions or the block",
+	(type) => {
+		expect(readLesson(lesson(items(type, group))).hasErrors).toBe(false);
+		expect(refusals(lesson(items(type, group)))).toMatchObject([
+			{ messageRef: { args: { name: "supplies", type: "group", groupInsideBlock: true } } },
+		]);
+		const unnamed = group.replace(` ${name}`, "");
+		expect(refusals(lesson(items(type, unnamed), rule("require @first, @second")))).toEqual([]);
+		expect(refusals(lesson(items(type, unnamed, name)))).toEqual([]);
+	},
+);
+
+it("a rule can't require a group on the back of a card", () => {
+	const back = `::: cards\n:: One\nFront.\n\n::: back\n${group}:::\n:::\n`;
+	expect(readLesson(lesson(back)).hasErrors).toBe(false);
+	expect(refusals(lesson(back))).toHaveLength(1);
+});
+
+it("a rule can require a group under a heading, and does nothing to one on another page", () => {
+	expect(refusals(lesson(`## Part\n${group}`))).toEqual([]);
+	expect(refusals(lesson(items("tabs", group), `# Next\n${rule()}`))).toEqual([]);
+});
+
+it("refuses each copy of a lesson with a group inside a block, but not a hidden page", () => {
+	const copy = lesson(items("tabs", group));
+	expect(refusals(copy, copy).map(({ file }) => file)).toEqual(["01.prax", "02.prax"]);
+	expect(refusals(copy.replace("# Supplies", "# Supplies {hide}"))).toEqual([]);
+});
+
+it("checks the first block on the page when two have the name a rule requires", () => {
+	const named = checklist.replace("checklist", `checklist ${name}`);
+	expect(refusals(lesson(items("tabs", group) + named))).toHaveLength(1);
+	expect(refusals(lesson(named + items("tabs", group)))).toEqual([]);
+});
+
+it("names the rule's line and the group inside another block in English and French", () => {
+	const lessons = [{ path: "01.prax", read: readLesson(lesson(items("tabs", group))) }];
+	expect(practiceAdmissionDiagnostics(lessons, "en")).toMatchObject([
+		{
+			file: "01.prax",
+			line: 24,
+			message:
+				"The rule on line 24 requires @supplies, a question group inside another block, so learners can’t go on. Require each question in the group instead, or move the group out of the block.",
+		},
+	]);
+	expect(practiceAdmissionDiagnostics(lessons, "fr")[0].message).toBe(
+		"La règle de la ligne 24 rend obligatoire @supplies, un groupe de questions placé dans un autre bloc : les apprenants ne pourraient pas continuer. Rendez plutôt obligatoire chaque question du groupe, ou sortez le groupe de ce bloc.",
+	);
+});
+
 it("refuses a rule that can never fire, and one about a block on another page or lesson", () => {
 	const note = `::: note Tip ${name}\nText.\n:::\n`;
 	expect(refusals(lesson(note, rule(undefined, "ready is 7")))).toHaveLength(1);

@@ -27,6 +27,21 @@ then: disableCompletion because "Submit a correct answer before continuing."
 
 Conditions accept is, isNot, >, <, >=, <=, contains, isEmpty, isNotEmpty and isAnyOf. Block fields use `block:name.field`. A condition reads blocks on its own page, plus self-checks on any page. A rule with `add` or `subtract` that reads a self-check must be on the self-check's own page; on a later page it doesn't count. To use another question's result on a later page, add a rule on the question's page that sets a variable, then test that variable on the later page. Variable names start with an ASCII letter and continue with letters, digits or hyphens. Names are case-sensitive. Values can be strings, numbers or booleans.
 
+A condition can read these fields:
+
+| Block | Fields |
+|---|---|
+| Questions: `choice`, `match`, `order`, `categorize`, `fill-blank`, `free-response`, `matrix`, `hotspot` | `isAttempted`, `isCompleted`, `isCorrect`, `passed`, `result`, `score`, `selectedOption` |
+| `rating` | `isAttempted`, `isCompleted`, `value` (`ratingScore` is the same number) |
+| `checklist` | `isAttempted`, `isCompleted` (`allChecked` is the same), `completedCount`, `selectedOptions` |
+| `cards` | `isAttempted`, `isCompleted`, `flippedCount`, `flippedPercentage` |
+| `signature` | `isAttempted`, `isCompleted`, `isSigned` and `signed`, all true once the learner has signed |
+| `self-check` | `isAttempted` and `isCompleted`, both true once the learner has shown the feedback |
+
+For a question with a right answer, `result` is `"correct"` or `"incorrect"` once the learner submits. It is empty before that and again after Try again. After "I don't know", the result of any question is `"unknown"`. A question with no right answer to check, such as a `free-response`, a `matrix` or a `choice` with no option marked correct, otherwise keeps `result` empty and `isCorrect` false after the learner submits. To hold Next until the learner submits one of these, read `isCompleted`. `isCompleted` is true once the answer is right or has no tries left, or once the learner has submitted a question with no right answer to check. `score` and `passed` change only on scored questions. `selectedOption` isn't empty once the learner has picked an answer to a single-answer `choice`.
+
+Other blocks have no fields. For a `group`, read its questions, for example `block:safetyCheck.isCompleted`. Export and `praxity inspect` refuse a condition on a field that its block doesn't have, with `unknown-block-field`, because the rule could never work and could block Next for good.
+
 | Action | Form |
 |---|---|
 | Show or hide named blocks | show @name, @other; hide @name, @other |
@@ -40,7 +55,7 @@ Conditions accept is, isNot, >, <, >=, <=, contains, isEmpty, isNotEmpty and isA
 
 A card set named in `require` holds Next until the learner has turned every card that has a back, in any layout. A set with no backs never holds Next.
 
-`require` accepts blocks that learners can complete: a question or rating, a group of questions, a self-check, a checklist, a signature or a card set. It also accepts a block that contains one of these, such as an accordion with a checklist in it. Next is held until every self-check in that block is done or, if it has none, until one of its activities is done. Learners can't complete a note, a heading or an accordion that holds only text, so a rule that required one could block Next for good. Export and `praxity inspect` refuse that rule with `require-not-completable`, whatever its condition. The message gives the block's name and line. A card set inside another block counts only if one of its cards has a back.
+`require` accepts blocks that learners can complete: a question or rating, a group of questions, a self-check, a checklist, a signature or a card set. It also accepts a block that contains one of these, such as an accordion with a checklist in it. Next is held until every self-check in that block is done or, if it has none, until one of its activities is done. A question holds Next until the learner has submitted a right answer or has no tries left. A question group follows the same rule: the learner has to submit it, and every question it needs must be right or have no tries left. A question with no right answer to check, such as a free response, is done once it is submitted. After editing a private free response, the learner has to submit it again. A group inside another block, such as an accordion, tabs or columns, has no submit button for the whole group, so a rule on the same page can't require it. Require each of its questions instead, or move the group out of the block. While rules hide every activity in the block, it doesn't hold Next. When a rule shows one again, it does. Learners can't complete a note, a heading or an accordion that holds only text, so a rule that required one could block Next for good. Export and `praxity inspect` refuse both rules with `require-not-completable`, whatever their condition. The message gives the block's name and line, or the rule's line when the block is a question group inside another block. A card set inside another block counts only if one of its cards has a back.
 
 To calculate a total from the current answers instead, put a rule that sets the variable above the rules that add to it. Each time `set` runs, the `add` and `subtract` rules below it whose conditions are true apply again to the new value.
 
@@ -49,5 +64,7 @@ While its rule is true, `jump @name` makes Next open the page that holds the blo
 The optional because clause is a JSON double-quoted string. Escape quotes, backslashes and control characters with JSON escapes. The reason explains the unavailable Continue control. Without a reason, a localized fallback cannot describe your prerequisite.
 
 Conditional visibility uses braces, as in `::: note Hint {visible="attempts >= 3"}`. Put learner text in the body. Use hide for initially hidden content shown by rules.
+
+In a course with a pass mark, make sure every learner can answer the questions it needs. If a learner finishes while a rule hides one they haven't answered, the LMS gets no pass or fail. Export and `praxity inspect` [warn about such a rule](../cli.md#export-settings).
 
 Course validation checks referenced variables, block names and fields. Unknown actions fail visibly. Export and `praxity inspect` still succeed, with a warning, when a rule names a block that isn't published, a jump finds no other page to open, or a condition reads a block on another page. Use the [Continue gate pattern](../examples/patterns/continue-gate.prax) and [scenario feedback pattern](../examples/patterns/scenario-feedback.prax) for complete examples. Guided module decks and static PDF workbooks refuse unsupported dynamic logic.

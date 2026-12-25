@@ -197,18 +197,29 @@ cannot suppress later current subscribers or turn admission into failure.
 Passive restoration writes no state and reports no response.
 
 The lightweight document owner loads before privacy support and host discovery.
-Rating-bearing documents load that external classic script synchronously in the
-head, before the parser exposes native rating controls. Input capture covers
-radios and the visible range control. Click capture binds to controls already
-parsed. Focus entering a later control or pointer-down on it or its label binds
-its activation listener before the native click, including clicks that leave
-focus unchanged. Containers and document keep no click listener.
-Pending choices survive the first provider install from the initial, undefined
-provider. That admission gives only those choices a current ticket before
-publishing the provider lifetime; the initial ticket itself stays revoked.
-Reset, hide and later provider replacement discard pending choices. Attachment
-consumes a current choice once through the rating's normal interaction and save
-path, or restores the current provider when no choice remains.
+On a page with a rating it loads synchronously in the head. The course shell, also
+in the head of every page, records checklist ticks, ratings and a signature's
+typed name given before their scripts attach (`early-answers.ts`). It listens to
+`click` on the checkbox or radio itself, bound when focus enters it, when the
+pointer goes down on it or its label, and for the rest when the page is parsed. A
+typed name counts only after focus or a pointer has reached the field, and in
+Firefox so does a slider. Containers and document keep no click listener.
+An activity starts with its saved answers only. The script loader then enters the
+recorded answers as ordinary clicks and typing, one per animation frame, so the
+rules run between them. On a page without rules that happens as soon as the
+activity starts. On a page with rules, the loader first waits until every script it
+has asked for has arrived or failed and, where rules read a self-check, until the
+rules have run once. If the rules' or the self-check's own script failed, or the
+self-check's arrived after the page had given up on it, the rules can't run, so it
+doesn't wait for that run. Early ticks are added to the saved ones; an early rating replaces
+the saved one; an early name never replaces a saved signature. Anything the learner
+does in the started activity wins over the recorded answer, and an answer to an
+activity that a rule has hidden is dropped. A script that neither arrives nor fails
+keeps the answer waiting, and so does a hidden tab, because browsers draw no frames
+there. Leaving the page during the wait loses the answer.
+On a page with a document owner, recorded answers survive the first provider install
+from the initial, undefined provider. Reset, hide and later provider replacement
+discard them, and the loader enters nothing once its lifetime is revoked.
 Every activation has a distinct revocable lifetime. Hide invalidates it before
 session cancellation; persisted return admits once, including held startup.
 Provider replacement and explicit same-provider reset use fresh admission.
@@ -768,10 +779,8 @@ Support remains deferred until saved-state admission or a learner Check.
 The catalog stays in JavaScript and canonical startup remains eager.
 
 Rating-only documents also start the lightweight document/provider owner before the
-host. Native radio input before rating attachment belongs to the captured lifetime;
-attachment consumes a current choice once through the normal save path. Reset or
-provider replacement discards the old gesture. Rating's asset closure includes the
-owner entry without the self-check implementation or support code.
+host. Rating's asset closure includes the owner entry without the self-check
+implementation or support code.
 
 `shared-blocks/src/self-check-session.ts` owns restore membership, admission,
 explicit edits, Show feedback, Start over and retry generations. Its injected lazy
@@ -1549,7 +1558,7 @@ Authored `disableCompletion` gates block forward progress, including Next, short
 
 P27 uses heading-wrapped buttons and following panels for accordions and media transcripts. Server HTML contains visible content and a plain heading label, with its prepared button hidden. An enhancer installs its handler, moves the plain label into the working button, exposes that button and synchronizes `aria-expanded`. It then collapses the panel unless the learner has already focused content inside it. Reader mode or a failed script therefore retains readable content. Buttons reference stable panel IDs through `aria-controls`; accordion trigger IDs keep their existing `-summary-` form for older links.
 
-The accordion island retains authored heading levels, region policy, single-open settings, arrow navigation and narration reveal. State graphics are centered decorative SVGs. Panel collapse uses display styling rather than `[hidden]`, because the required-activity gate uses that attribute for authored concealment. Required activities inside collapsed panels remain eligible. When one holds Next, `showActivity` in `required-blocks.ts` sends the reveal event from inside the innermost hidden section and works outwards, so accordion sections and tabs open and a slides set moves to the right slide. Only the learner turns a card. If a back is still closed, the message and focus go to that card's own turn button, outermost card first, and the back stays closed. Each card uses only the turn button that belongs to it, not one in a set inside it. The gate sends nothing when the activity is already visible. Print CSS expands accordion and transcript panels without changing the learner's screen state.
+The accordion island retains authored heading levels, region policy, single-open settings, arrow navigation and narration reveal. State graphics are centered decorative SVGs. Panel collapse uses display styling rather than `[hidden]`, because the required-activity gate uses that attribute for authored concealment. Required activities inside collapsed panels remain eligible. A block that a `require` rule names doesn't hold Next while the rules runtime reports every activity in it, or a block around each activity, as hidden. For a question group, the activities are its questions, and it is complete when the group runtime's `completed` result is true, even if the LMS refuses to save that result. The runtime copies the result to `data-completed` on the group's block. The group runtime starts only for groups at the top level of a page. The message that asks for an activity goes away once that activity no longer holds Next. The field that gets the focus is never one that a rule hides. When one holds Next, `showActivity` in `required-blocks.ts` sends the reveal event from inside the innermost hidden section and works outwards, so accordion sections and tabs open and a slides set moves to the right slide. Only the learner turns a card. If a back is still closed, the message and focus go to that card's own turn button, outermost card first, and the back stays closed. Each card uses only the turn button that belongs to it, not one in a set inside it. The gate sends nothing when the activity is already visible. Print CSS expands accordion and transcript panels without changing the learner's screen state.
 
 Narration Follow sends reveal events to the owning custom disclosure island and opens native `<details>` ancestors retained in older content. Both paths leave focus on the learner's control and respect Follow being off. Concealed or ineligible dialogue remains closed when Follow resumes and receives no reveal event.
 

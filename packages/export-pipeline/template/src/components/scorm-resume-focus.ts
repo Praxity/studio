@@ -1,3 +1,4 @@
+import { nameText } from "@praxity/shared-blocks/viewer/name-text";
 import { resumeFocusTarget } from "./navigation-content-focus";
 
 export { resumeFocusTarget } from "./navigation-content-focus";
@@ -24,7 +25,7 @@ export function presentScormResumeCue(
 	const useHeading =
 		heading !== content &&
 		!heading.matches("[aria-label],[aria-labelledby]") &&
-		heading.textContent?.trim() === options.pageTitle.trim();
+		nameText(heading) === options.pageTitle.trim();
 	const node = content.ownerDocument.createElement(useHeading ? "span" : "p");
 	node.className = useHeading ? "praxity-resume-prefix" : "praxity-resume-summary";
 	node.textContent = useHeading

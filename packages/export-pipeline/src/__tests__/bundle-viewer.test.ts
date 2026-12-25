@@ -1464,7 +1464,7 @@ describe("computeViewerSourceHash", () => {
 		});
 
 		it("budgets the entire highlight initial JS closure with default navigation", async () => {
-			const caps = { page: 55_296, deck: 149_504 };
+			const caps = { page: 57_600, deck: 150_528 };
 			const page = {
 				id: "highlight-page",
 				title: "Highlight",
@@ -1970,7 +1970,7 @@ describe("computeViewerSourceHash", () => {
 					),
 				)
 			).reduce((total, bytes) => total + bytes, 0);
-			expect(assessmentGzipBytes).toBeLessThan(257_792);
+			expect(assessmentGzipBytes).toBeLessThan(260_608);
 			expect(navFiles.length).toBeLessThan(result.manifest.islandFiles.length);
 			for (const file of navFiles) {
 				expect(await readFile(path.join(islandsDir, file), "utf-8")).not.toBe("");

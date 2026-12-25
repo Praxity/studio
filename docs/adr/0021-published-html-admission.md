@@ -18,6 +18,8 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
 - The two runtime normalizers disagree on malformed target arrays. Conservatively inspect every string operand from either spelling. Governed code: `packages/export-pipeline/src/html-gen.ts`, `assertPracticeLogic`.
 
+- With a pass mark, warn about a rule that can hide a counted question, and don't refuse it or judge its condition. A check that compared the condition with each way an activity can end refused courses that always report a result, because other rules, points and group settings also decide what the learner sees. Governed code: `packages/export-pipeline/src/html-gen.ts`, `rulesHidingPassMarkQuestions`.
+
 - A oneOf group scores only the member the learner picks, so an unscored option would leave the course result undecided forever. Governed code: `packages/export-pipeline/src/html-gen.ts`, `collectRequiredAssessmentIds`.
 
 - Narration segments hold raw block source and the page runtime never reads those segments; the generated playlist is their only learner-facing output. Governed code: `packages/export-pipeline/src/html-gen.ts`, `generateHtmlPage`.

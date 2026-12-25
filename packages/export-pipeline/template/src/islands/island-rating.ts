@@ -9,7 +9,9 @@ import {
 	setSelfCheckTimeout,
 	shouldAttachIslandAutomatically,
 } from "@praxity/shared-blocks/self-check-consumers";
+import { nameText } from "@praxity/shared-blocks/viewer/name-text";
 import { bindDeckControls } from "../components/deck-control-activation";
+import type {} from "../early-answers";
 
 type RatingBlockState = { value: number };
 
@@ -107,8 +109,7 @@ function enhanceRatingRoot(root: HTMLElement): () => void {
 	};
 	const settle = (value: number, current: () => boolean) => {
 		clearTimeout(reportTimer);
-		const title = fieldset.querySelector("legend")?.cloneNode(true) as HTMLElement | undefined;
-		title?.querySelector(".praxity-required-indicator")?.remove();
+		const title = nameText(fieldset.querySelector("legend"));
 		pendingReport = () => {
 			if (value === reportedValue || !current()) return;
 			reportedValue = value;
@@ -116,7 +117,7 @@ function enhanceRatingRoot(root: HTMLElement): () => void {
 				blockId,
 				assessmentType: "rating",
 				responseText: String(value),
-				questionText: `${title?.textContent?.trim() ?? ""} (1–${options.length})`.trim(),
+				questionText: `${title} (1–${options.length})`.trim(),
 				language: root.ownerDocument.documentElement.lang,
 			});
 		};
@@ -166,7 +167,11 @@ function enhanceRatingRoot(root: HTMLElement): () => void {
 		slider.disabled = false;
 		const optionGroup = fieldset.querySelector<HTMLElement>(".praxity-rating-options");
 		if (optionGroup) optionGroup.hidden = true;
+		const dropEarly = () => window.__praxityEarlyAnswers?.answers.delete(root);
+		slider.addEventListener("pointerdown", dropEarly);
+		cleanups.push(() => slider.removeEventListener("pointerdown", dropEarly));
 		const choose = () => {
+			if (window.__praxityEarlyAnswers?.answers.has(root)) return;
 			const selected = options.find((option) => option.value === slider.value);
 			if (!selected) return;
 			selected.checked = true;
@@ -179,6 +184,7 @@ function enhanceRatingRoot(root: HTMLElement): () => void {
 		const keydown = (event: KeyboardEvent) => {
 			if (event.key === "Enter" || event.key === " ") {
 				event.preventDefault();
+				dropEarly();
 				choose();
 			}
 		};
@@ -189,16 +195,12 @@ function enhanceRatingRoot(root: HTMLElement): () => void {
 	fieldset.addEventListener("pointerleave", resetPreview);
 	cleanups.push(() => fieldset.removeEventListener("pointerleave", resetPreview));
 
-	const pending =
-		root.ownerDocument.defaultView?.__praxitySelfCheckDocument?.takePendingRating(root);
 	for (const option of options) option.checked = false;
-	const restoredValue = pending ? Number(pending.value) : readRestoredRatingValue(blockId, options);
+	if (slider) slider.value = slider.defaultValue;
+	const restoredValue = readRestoredRatingValue(blockId, options);
 	if (restoredValue !== undefined) {
 		const restored = options.find((option) => Number(option.value) === restoredValue);
-		if (restored) {
-			restored.checked = true;
-			if (pending) choose(restored, pending.current);
-		}
+		if (restored) restored.checked = true;
 	}
 	sync();
 	root.setAttribute("data-hydrated", "");

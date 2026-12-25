@@ -11,11 +11,17 @@ import {
 	writeDistractorsContentInput,
 } from "@praxity/export-pipeline";
 import type { CoursePdfLesson } from "@praxity/format-renderers/pipelines/course-pdf";
-import type { DesignVariants, GrammarFrontmatter, ReadLessonResult } from "@praxity/grammar";
+import type {
+	CourseGlossary,
+	DesignVariants,
+	GrammarFrontmatter,
+	ReadLessonResult,
+} from "@praxity/grammar";
 import {
 	assertCoursePracticeAdmission,
 	lessonSourceText,
 	partitionLessonPages,
+	readCourseGlossary,
 	readLesson,
 	readSelfCheckContent,
 	readWriteDistractorsContent,
@@ -478,7 +484,7 @@ async function buildLessonInputFromProject(
 	options: BuildExportInputFromProjectOptions,
 	admitted?: ResolvedCourseIdentity,
 ): Promise<ProjectExportInput> {
-	const { manifest, orderedLessons } = await readExportManifest(options);
+	const { manifest, orderedLessons, missingLessons } = await readExportManifest(options);
 	if (orderedLessons.length === 0) {
 		throw new Error("No lesson files found for export.");
 	}
@@ -506,6 +512,11 @@ async function buildLessonInputFromProject(
 	if (lessonSource === undefined) throw new Error(`Lesson file not found: ${targetLesson}`);
 	const parsedLesson = await parseLessonSource(options.projectDir, targetLesson, lessonSource, {
 		cast: manifest.cast,
+		glossary: readCourseGlossary(
+			[...orderedLessons, ...missingLessons],
+			identity.lessons,
+			options.adviceLocale,
+		),
 		identity,
 	});
 	const workspace = await readWorkspaceConfig(
@@ -521,6 +532,7 @@ async function buildLessonInputFromProject(
 	const sidecar = await readNarrationSidecar(options.projectDir, identity.identity.course.courseId);
 	const narration = resolveLessonNarration({
 		read: parsedLesson,
+		displayBlocks: parsedLesson.displayBlocks,
 		courseId: parsedLesson.courseId,
 		lessonId: parsedLesson.lessonId,
 		sidecar,
@@ -661,6 +673,7 @@ interface CourseLessonPreparationInput {
 	lessonSource: string;
 	manifest: Awaited<ReturnType<typeof readExportManifest>>["manifest"];
 	workspace: WorkspaceConfig | null;
+	glossary: CourseGlossary;
 	identity: ResolvedCourseIdentity;
 	sidecar: NarrationSidecarV2;
 }
@@ -672,6 +685,7 @@ async function prepareCourseLesson({
 	lessonSource,
 	manifest,
 	workspace,
+	glossary,
 	identity,
 	sidecar,
 }: CourseLessonPreparationInput) {
@@ -680,6 +694,7 @@ async function prepareCourseLesson({
 	const pageStyles: Record<string, SlideStyleDef> = {};
 	const parsedLesson = await parseLessonSource(options.projectDir, filename, lessonSource, {
 		cast: manifest.cast,
+		glossary,
 		identity,
 	});
 	const resolved = resolveDesignSettings(
@@ -689,6 +704,7 @@ async function prepareCourseLesson({
 	);
 	const narration = resolveLessonNarration({
 		read: parsedLesson,
+		displayBlocks: parsedLesson.displayBlocks,
 		courseId: parsedLesson.courseId,
 		lessonId: parsedLesson.lessonId,
 		sidecar: sidecar,
@@ -803,6 +819,7 @@ async function retainedCourseLesson(input: CourseLessonPreparationInput) {
 		input.identity.identity.course.courseId,
 		input.identity.identity.heads.find((head) => head.path === input.filename),
 		input.manifest,
+		input.glossary,
 		input.workspace,
 		input.sidecar,
 		input.options.mode ?? "export",
@@ -868,7 +885,7 @@ async function buildCourseInputSnapshot(
 		return buildLessonInputFromProject(options, admitted);
 	}
 
-	const { manifest, orderedLessons } = await readExportManifest(options);
+	const { manifest, orderedLessons, missingLessons } = await readExportManifest(options);
 	if (orderedLessons.length === 0) {
 		throw new Error("No lesson files found for export.");
 	}
@@ -882,6 +899,11 @@ async function buildCourseInputSnapshot(
 		[...identity.lessons].map(([path, read]) => ({ path, read })),
 		undefined,
 		options.preparePdf ? "native-pdf" : "runtime",
+	);
+	const glossary = readCourseGlossary(
+		[...orderedLessons, ...missingLessons],
+		identity.lessons,
+		options.adviceLocale,
 	);
 	const narrationSidecar = await readNarrationSidecar(
 		options.projectDir,
@@ -913,6 +935,7 @@ async function buildCourseInputSnapshot(
 			lessonSource,
 			manifest,
 			workspace,
+			glossary,
 			identity,
 			sidecar: narrationSidecar,
 		});

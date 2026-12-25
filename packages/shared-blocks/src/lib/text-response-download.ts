@@ -1,4 +1,5 @@
 import { strToU8, zipSync } from "fflate";
+import { nameText, withoutDefinitions } from "../viewer/name-text";
 
 export type TextResponseDownloadFormat = "txt" | "docx";
 
@@ -104,11 +105,13 @@ export function downloadAssessmentGroup(
 		members.map((member, index) => ({
 			savedDate: member.querySelector("[data-journal-saved-date]")?.textContent?.trim(),
 			question: [
-				member
-					.querySelector(".praxity-assessment-stem-content, .praxity-assessment-stem")
-					?.textContent?.trim()
-					.replace(/\s*required$/i, "") || fallback.replace("{index}", String(index + 1)),
-				...[...(member.querySelector(".praxity-assessment-stem-body")?.childNodes ?? [])]
+				nameText(
+					member.querySelector(".praxity-assessment-stem-content, .praxity-assessment-stem"),
+				) || fallback.replace("{index}", String(index + 1)),
+				...[
+					...(withoutDefinitions(member.querySelector(".praxity-assessment-stem-body"))
+						?.childNodes ?? []),
+				]
 					.map((paragraph) => paragraph.textContent?.trim())
 					.filter((paragraph): paragraph is string => Boolean(paragraph)),
 			].join("\n\n"),

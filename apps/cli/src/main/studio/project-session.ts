@@ -8,6 +8,7 @@ import {
 } from "@praxity/export-pipeline";
 import {
 	assertCoursePracticeAdmission,
+	CoursePracticeAdmissionError,
 	lessonSourceText,
 	lineColumn,
 	readLesson as parseLesson,
@@ -29,6 +30,11 @@ import cliEn from "../cli-messages/en.json" with { type: "json" };
 import cliFr from "../cli-messages/fr.json" with { type: "json" };
 import { readCourseManifestData } from "../course-manifest-io";
 import { buildAdmittedCoursePreviewInput } from "../export/build-export-input-from-project";
+import {
+	LessonDiagnosticsError,
+	lessonDiagnostics,
+	preparationWarnings,
+} from "../export/lesson-diagnostics";
 import { ProjectAssetInventory } from "../export/project-asset-inventory";
 import {
 	CourseIdentitySession,
@@ -53,6 +59,7 @@ import {
 } from "../project-config";
 import { withProjectFileTransaction } from "../project-file-transactions";
 import { sourceErrorMessage } from "./identity-review";
+import type { LessonErrorReport } from "./lesson-error-page";
 import {
 	type CanvasPracticeDiagnostic,
 	canvasPracticeDiagnostics,
@@ -60,6 +67,7 @@ import {
 } from "./preview-diagnostics";
 
 const emptyArgs = z.object({}).strict();
+const lessonErrorsArgs = z.object({ buildFailed: z.boolean() }).strict();
 export class StudioSessionError extends Error {
 	constructor(
 		readonly status: number,
@@ -201,7 +209,12 @@ export async function createStudioProjectSession(
 					await previewInput(identity, practice.length ? allFiles : undefined),
 				);
 			} catch (error) {
-				if (!(error instanceof PracticeAdmissionError)) throw error;
+				if (
+					!(
+						error instanceof PracticeAdmissionError || error instanceof CoursePracticeAdmissionError
+					)
+				)
+					throw error;
 				await createCourseContext(await previewInput(identity, allFiles));
 			}
 		},
@@ -226,6 +239,36 @@ export async function createStudioProjectSession(
 					{ diagnostics },
 				);
 			}
+		});
+		methods.set("canvasLessonErrors", async (args): Promise<LessonErrorReport> => {
+			const { buildFailed } = parseEditorInput(lessonErrorsArgs, args);
+			return withProjectFileTransaction(
+				root,
+				async () => {
+					const { manifest, orderedLessons } = await manifestData();
+					const locale = manifest.locale?.startsWith("fr") ? "fr" : "en";
+					const identity = await resolveLessonSources(root, {}, { identitySession });
+					let { diagnostics } = lessonDiagnostics(identity, orderedLessons, locale);
+					if (buildFailed && !diagnostics.length)
+						try {
+							await preparationWarnings(
+								root,
+								identity,
+								{ missingLessons: [], orderedLessons },
+								locale,
+							);
+						} catch (error) {
+							if (!(error instanceof LessonDiagnosticsError)) throw error;
+							diagnostics = error.diagnostics;
+						}
+					const inCourseOrder = [...new Set([...orderedLessons, ...identity.lessons.keys()])];
+					return {
+						locale,
+						errors: inCourseOrder.flatMap((file) => diagnostics.filter((d) => d.file === file)),
+					};
+				},
+				"read",
+			);
 		});
 	}
 	const watcher = watch(root, {

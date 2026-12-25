@@ -313,6 +313,34 @@ it.skipIf(!process.env.PRAXITY_TEST_TYPST)(
 );
 
 it.skipIf(!process.env.PRAXITY_TEST_TYPST)(
+	"keeps definitions out of the bookmarks and prints them",
+	async () => {
+		const { pdf } = await exportCoursePdf({
+			title: "Course",
+			locale: "en",
+			lessons: [
+				{
+					id: "one",
+					title: "One",
+					locale: "en",
+					blocks: readBlockSource(
+						"# The [PPE]{Protective gear} rule\n\nText.\n\n::: choice Why [mask]{Face cover}?\n(x) Yes\n( ) No\n:::\n",
+					).blocks,
+				},
+			],
+			executablePath: process.env.PRAXITY_TEST_TYPST as string,
+		});
+		const bookmarks = [...decodedPdf(pdf).matchAll(/\/Title\s*\(([^)]*)\)/g)].map(([, title]) =>
+			title.trim(),
+		);
+		expect(bookmarks).toEqual(expect.arrayContaining(["Q1 Why mask?", "The PPE rule"]));
+		const text = execFileSync("pdftotext", ["-", "-"], { encoding: "utf8", input: pdf });
+		expect(text).toContain("Why mask (Face cover)?");
+		expect(text).toContain("Protective gear");
+	},
+);
+
+it.skipIf(!process.env.PRAXITY_TEST_TYPST)(
 	"exports math with a theme font when the compiler is outside the asset directory",
 	async () => {
 		const original = process.env.PRAXITY_TEST_TYPST as string;

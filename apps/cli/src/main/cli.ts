@@ -342,8 +342,11 @@ async function errorExecution(
 					) ?? []);
 		const message = [
 			...(contested || pending ? [] : [messages.exportRefused]),
-			formatIdentityAdvice(advice, course, contested ?? pending),
+			formatIdentityAdvice(advice, course, contested ?? pending, messages),
 			...locations,
+			...(initialization?.rederive && !contested && !pending
+				? [formatIdentityAdvice(messages.keepIds, course, undefined, messages)]
+				: []),
 		].join("\n");
 		return errorExecution(
 			new CliError(error === identityError ? "EIDENTITY" : "project_invalid", message, 1),
@@ -408,6 +411,9 @@ async function errorExecution(
 				"unsupported-runtime",
 				"choice-invalid-attempts",
 				"require-not-completable",
+				"unknown-block-field",
+				"undefined-glossary-term",
+				"conflicting-glossary-definitions",
 			].includes(error.code) ||
 			error.code.startsWith("highlight-");
 		return jsonExecution(

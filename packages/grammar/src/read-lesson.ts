@@ -1,4 +1,5 @@
 import { isInlineProjectionMetadataKey } from "@praxity/content-model/inline-fields";
+import { prepareInlineBlocks } from "@praxity/content-model/inline-preparation";
 import { intendedLanguageTag, languageTag } from "@praxity/content-model/language-tag";
 import type { HighlightContent, PraxityBlock } from "@praxity/content-model/types";
 import { validateContent as validateHighlightContent } from "learning-patterns/patterns/highlight/logic.js";
@@ -19,7 +20,9 @@ import { lessonErrorMessage } from "./lesson-error-messages.ts";
 import type { GrammarFrontmatter } from "./types.ts";
 import { lineColumn, tokenizeLesson } from "./v4/lex/index.ts";
 import {
+	type CourseGlossary,
 	getDefinition,
+	glossaryTerm,
 	highlightContent,
 	inlineAddressErrors,
 	isSettingName,
@@ -358,12 +361,13 @@ export function readLesson(source: string, options: ReadLessonOptions = {}) {
 function projectLesson(
 	tree: AnalyzedLessonTree,
 	frontmatter: GrammarFrontmatter,
-	options: ReadLessonOptions,
+	options: ReadLessonOptions & { glossary?: CourseGlossary },
 ) {
 	const source = tree.stream.source;
 	const adapted = toBlocks(tree, {
 		ids: options.ids ?? createTransientIdAllocator(),
 		cast: frontmatter.cast as Record<string, unknown> | undefined,
+		glossary: options.glossary,
 		variables:
 			frontmatter.variables &&
 			typeof frontmatter.variables === "object" &&
@@ -537,6 +541,21 @@ export function withLessonIds(read: ReadLessonResult, ids: LessonIdAllocator): R
 		ids,
 		formatMessage: (message) => messages.get(message) ?? message.key,
 	});
+}
+
+export function lessonDisplayBlocks(
+	read: ReadLessonResult,
+	glossary: CourseGlossary,
+): PraxityBlock[] {
+	if (read.hasErrors) return read.blocks;
+	const ids = new Map<TreeNode, Map<string | undefined, string>>();
+	for (const { id, node, role } of read.nodes.values())
+		ids.set(node, (ids.get(node) ?? new Map()).set(role, id));
+	const { blocks } = projectLesson(read.tree, read.frontmatter, {
+		ids: (node, role) => ids.get(node)?.get(role) ?? "",
+		glossary,
+	});
+	return prepareInlineBlocks(blocks, (term) => glossary.get(glossaryTerm(term)));
 }
 
 export function lessonNodeAtLine(read: ReadLessonResult, line: number) {

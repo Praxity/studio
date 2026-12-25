@@ -295,7 +295,7 @@ it.each([
 		document.body.innerHTML = ids.map((id) => assessmentMember(id, true)).join("");
 		const stems = document.querySelectorAll(".praxity-assessment-stem");
 		for (const [index, stem] of [...stems].entries()) {
-			stem.innerHTML = `${index === 1 ? question : `<span class="praxity-assessment-stem-content">${question}</span>`}<span class="praxity-required-indicator">${locale === "en" ? "Required" : "Obligatoire"}</span>`;
+			stem.innerHTML = `${index === 1 ? question : `<span class="praxity-assessment-stem-content">${question}<span class="inline-tooltip-fallback"> (Gear)</span><span class="praxity-definition-cue"> definition</span></span>`}<span class="praxity-required-indicator">${locale === "en" ? "Required" : "Obligatoire"}</span>`;
 		}
 		for (const [index, card] of [
 			...document.querySelectorAll<HTMLElement>("[data-assessment-display]"),
@@ -413,7 +413,7 @@ it("offers one journal download control for two configured responses", async () 
 			},
 		})),
 	] as PraxityBlock[];
-	document.body.innerHTML = `<div data-assessment-group-header="group"><h2 class="praxity-assessment-group-title">Journal</h2></div>${["q1", "q2"].map((id, index) => `<div class="praxity-block praxity-block-assessment" data-block-id="${id}"><div class="praxity-block-assessment" data-block-id="${id}" data-assessment-display="standard"><p class="praxity-assessment-stem">${index ? "Action plan" : "Reflection"}</p><div class="praxity-assessment-stem-body"><p>${index ? "Choose one step." : "Consider the day."}</p><p>${index ? "Name a date." : "Name a change."}</p></div><textarea>${index ? "Act tomorrow" : "Think today"}</textarea><div class="praxity-text-response-downloads"><button>TXT</button><button>DOCX</button></div></div></div>`).join("")}`;
+	document.body.innerHTML = `<div data-assessment-group-header="group"><h2 class="praxity-assessment-group-title">Journal<span class="inline-tooltip-fallback"> (Diary)</span><span class="praxity-definition-cue"> definition</span></h2></div>${["q1", "q2"].map((id, index) => `<div class="praxity-block praxity-block-assessment" data-block-id="${id}"><div class="praxity-block-assessment" data-block-id="${id}" data-assessment-display="standard"><p class="praxity-assessment-stem">${index ? "Action plan" : "Reflection"}</p><div class="praxity-assessment-stem-body"><p>${index ? "Choose one step." : "Consider the day."}<span class="inline-tooltip-fallback"> (Diary)</span></p><p>${index ? "Name a date." : "Name a change."}</p></div><textarea>${index ? "Act tomorrow" : "Think today"}</textarea><div class="praxity-text-response-downloads"><button>TXT</button><button>DOCX</button></div></div></div>`).join("")}`;
 	const dispose = initAssessmentGroups({ blocks, root: document.body });
 	await vi.waitFor(() =>
 		expect(document.querySelectorAll("[data-assessment-group-download] button")).toHaveLength(2),
@@ -431,7 +431,7 @@ it("offers one journal download control for two configured responses", async () 
 	).toHaveLength(2);
 	expect(
 		document.querySelector<HTMLButtonElement>(
-			'[data-assessment-group-download] button[aria-label*="Journal"]',
+			'[data-assessment-group-download] button[aria-label$="Journal"]',
 		),
 	).not.toBeNull();
 	let blob: Blob | undefined;

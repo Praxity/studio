@@ -15,7 +15,8 @@ import {
 	resolveNarrationV2,
 	updateNarrationV2Entry,
 } from "@praxity/shared-blocks/narration";
-import { isDisplayNodeId, type PraxityPage } from "@praxity/shared-blocks/types";
+import { isDisplayNodeId, type PraxityBlock, type PraxityPage } from "@praxity/shared-blocks/types";
+import { pageSlug } from "@praxity/shared-blocks/viewer/page-slug";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 
@@ -187,6 +188,7 @@ export type ProjectNarrationWarning = (
 
 export function resolveLessonNarration(input: {
 	read: import("@praxity/grammar").ReadLessonResult;
+	displayBlocks?: PraxityBlock[];
 	courseId: string;
 	lessonId: string;
 	sidecar: NarrationSidecarV2;
@@ -207,17 +209,23 @@ export function resolveLessonNarration(input: {
 	const resolved = resolveNarrationV2({ ...input, pages });
 	const warnings = selfCheckNarrationAdvice(input.read, resolved);
 	const lesson = input.sidecar.lessons[input.lessonId];
+	const blocks = input.displayBlocks ?? input.read.blocks;
+	const displayTitles = splitBlocksIntoPages(blocks, "").map(({ title }) => title);
 	for (const [index, page] of pages.entries()) {
-		const boundary = input.read.blocks.find(
+		const boundary = blocks.find(
 			(block) => block.type === "pageBreak" && block.data.id === page.id,
 		);
 		if (!boundary) throw new Error(`Narration page has no grammar 4 boundary: ${page.id}`);
+		const authored = boundary.data.title ?? boundary.data.label;
+		const keepsFileName = pageSlug(displayTitles[index], index) === pageSlug(page.title, index);
+		if (displayTitles[index] !== page.title && !(authored && keepsFileName))
+			boundary.data._pageTitle = page.title;
 		boundary.data._narrationEnabled = resolved.pages[index].enabled;
 		boundary.data._narrationSegments = resolved.pages[index].segments;
 	}
 	return {
 		warnings,
-		blocks: input.read.blocks,
+		blocks,
 		frontmatter: {
 			...input.read.frontmatter,
 			narrationEnabled: resolveNarrationEnabled(input.enabled, lesson?.enabled),
