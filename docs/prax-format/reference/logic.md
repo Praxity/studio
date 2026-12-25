@@ -25,7 +25,7 @@ then: disableCompletion because "Submit a correct answer before continuing."
 :::
 ```
 
-Conditions accept is, isNot, >, <, >=, <=, contains, isEmpty, isNotEmpty and isAnyOf. Block fields use `block:name.field`. A condition reads blocks on its own page, plus self-checks on any page. A rule with `add` or `subtract` that reads a self-check must be on the self-check's own page; on a later page it doesn't count. To use another question's result on a later page, add a rule on the question's page that sets a variable, then test that variable on the later page. Variable names start with an ASCII letter and continue with letters, digits or hyphens. Names are case-sensitive. Values can be strings, numbers or booleans.
+Conditions accept is, isNot, >, <, >=, <=, contains, isEmpty, isNotEmpty and isAnyOf. Block fields use `block:name.field`. A condition reads blocks on its own page, plus self-checks on any page. A rule with `add` or `subtract` that reads a self-check must be on the self-check's own page; on a later page it doesn't count. To use another question's result on a later page, declare a variable under `variables:` at the top of the lesson, add a rule on the question's page that sets it, then test that variable on the later page. Variable names start with an ASCII letter and continue with letters, digits or hyphens. Names are case-sensitive. Values can be strings, numbers or booleans.
 
 A condition can read these fields:
 
@@ -41,6 +41,8 @@ A condition can read these fields:
 For a question with a right answer, `result` is `"correct"` or `"incorrect"` once the learner submits. It is empty before that and again after Try again. After "I don't know", the result of any question is `"unknown"`. A question with no right answer to check, such as a `free-response`, a `matrix` or a `choice` with no option marked correct, otherwise keeps `result` empty and `isCorrect` false after the learner submits. To hold Next until the learner submits one of these, read `isCompleted`. `isCompleted` is true once the answer is right or has no tries left, or once the learner has submitted a question with no right answer to check. `score` and `passed` change only on scored questions. `selectedOption` isn't empty once the learner has picked an answer to a single-answer `choice`.
 
 Other blocks have no fields. For a `group`, read its questions, for example `block:safetyCheck.isCompleted`. Export and `praxity inspect` refuse a condition on a field that its block doesn't have, with `unknown-block-field`, because the rule could never work and could block Next for good.
+
+If a rule with `disableCompletion` reads a block, the block must be on the rule's own page, or be a self-check. Otherwise Next could stay blocked for good, so exporting a whole course and `praxity inspect` refuse the rule: with `unknown-logic-name` when no published block has the name, and with `logic-block-other-page` when the block is on another page. In a rule with `and:`, and in rules with other actions, the same mistake gives a warning. Studio's preview still opens the course.
 
 | Action | Form |
 |---|---|
@@ -67,4 +69,4 @@ Conditional visibility uses braces, as in `::: note Hint {visible="attempts >= 3
 
 In a course with a pass mark, make sure every learner can answer the questions it needs. If a learner finishes while a rule hides one they haven't answered, the LMS gets no pass or fail. Export and `praxity inspect` [warn about such a rule](../cli.md#export-settings).
 
-Course validation checks referenced variables, block names and fields. Unknown actions fail visibly. Export and `praxity inspect` still succeed, with a warning, when a rule names a block that isn't published, a jump finds no other page to open, or a condition reads a block on another page. Use the [Continue gate pattern](../examples/patterns/continue-gate.prax) and [scenario feedback pattern](../examples/patterns/scenario-feedback.prax) for complete examples. Guided module decks and static PDF workbooks refuse unsupported dynamic logic.
+Course validation checks referenced variables, block names and fields. Unknown actions fail visibly. Export and `praxity inspect` still succeed, with a warning, when a rule names a block that isn't published, a jump finds no other page to open, or a condition reads a block on another page, unless the rule has `disableCompletion` and could block Next. Use the [Continue gate pattern](../examples/patterns/continue-gate.prax) and [scenario feedback pattern](../examples/patterns/scenario-feedback.prax) for complete examples. Guided module decks and static PDF workbooks refuse unsupported dynamic logic.

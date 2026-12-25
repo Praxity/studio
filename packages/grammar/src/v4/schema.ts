@@ -2120,6 +2120,16 @@ const completableTypes: readonly string[] = [
 	"signature",
 	"self-check",
 ];
+function oneConditionHoldsNext(rule: TreeNode): boolean {
+	return (
+		!rule.children.some((part) => part.name === "and") &&
+		rule.children.some(
+			(part) =>
+				part.name === "then" &&
+				parseRuleAction(String(part.value?.value ?? ""))?.type === "disableCompletion",
+		)
+	);
+}
 function conditionFields({ type = "" }: TreeNode): readonly string[] {
 	if (type === "cards") return BLOCK_FIELDS.card;
 	if (type === "self-check") return BLOCK_FIELDS.selfCheck;
@@ -2153,9 +2163,9 @@ export function validateCourse(
 	const nodes = new Map<CourseLesson, TreeNode[]>();
 	const pageOf = new Map<TreeNode, TreeNode>();
 	const namePages = new Map<string, Map<TreeNode, CourseLesson>>();
-	const isHidden = (page: TreeNode) =>
-		page.settings.some((s) => s.name === "hide" && s.value.value === true);
+	const isHidden = (page: TreeNode) => [true, "true"].includes(settingValue(page, "hide") ?? false);
 	const practiceAncestors = new Map<CourseLesson, ReadonlySet<TreeNode>>();
+	const publishedNames = new Set<string>();
 	const inline = new Map<CourseLesson, InlineNode[]>();
 	const metadata = new Map<CourseLesson, Record<string, unknown>>();
 	const occurrence = (lesson: CourseLesson, start: number): CourseOccurrence => ({
@@ -2225,7 +2235,10 @@ export function validateCourse(
 			namedNodes.set(name, [...(namedNodes.get(name) ?? []), node]);
 			const page = pageOf.get(node);
 			if (page) namePages.set(name, (namePages.get(name) ?? new Map()).set(page, lesson));
-			if (!first && node.type === "self-check") selfCheckNames.add(name);
+			if (!page || !isHidden(page)) {
+				if (!publishedNames.has(name) && node.type === "self-check") selfCheckNames.add(name);
+				publishedNames.add(name);
+			}
 			if (
 				isPrivateChoice(node) ||
 				["retrieval-sheet", "write-distractors", "highlight"].includes(node.type ?? "")
@@ -2342,9 +2355,14 @@ export function validateCourse(
 			...options.pageStyles,
 			...(data.pageStyles as Record<string, unknown> | undefined),
 		};
-		const checkName = (name: string, kind: "block" | "variable", start: number) => {
+		const checkName = (
+			name: string,
+			kind: "block" | "variable",
+			start: number,
+			holdsNext = false,
+		) => {
 			if (kind === "block" ? !names.has(name) : !Object.hasOwn(variables, name))
-				report(lesson, "unknown-logic-name", start, { name, kind });
+				report(lesson, "unknown-logic-name", start, { name, kind, holdsNext });
 		};
 		const checkJump = (name: string, rule: TreeNode, start: number) => {
 			const page = pageOf.get(rule);
@@ -2358,18 +2376,21 @@ export function validateCourse(
 			condition: string,
 			owner: TreeNode,
 			start: number,
+			holdsNext: boolean,
 		) => {
 			const page = pageOf.get(owner);
 			const holders = namePages.get(name);
 			if (!page || !holders || isHidden(page) || holders.has(page) || selfCheckNames.has(name))
 				return;
-			if ([...holders.keys()].every(isHidden)) {
-				report(lesson, "unknown-logic-name", start, { name, kind: "block" });
+			const holder = [...holders].find(([candidate]) => !isHidden(candidate));
+			if (!holder) {
+				report(lesson, "unknown-logic-name", start, { name, kind: "block", holdsNext });
 				return;
 			}
-			const [[target, targetLesson]] = holders;
+			const [target, targetLesson] = holder;
 			report(lesson, "logic-block-other-page", start, {
 				name,
+				holdsNext,
 				condition,
 				page: String(target.subject?.value ?? ""),
 				pagePath: targetLesson.path,
@@ -2384,8 +2405,11 @@ export function validateCourse(
 			else if (match?.[1] === "block")
 				checkField(match[2], condition.field ?? "", owner, lesson, start, span);
 			if (match && universal.name.accepts(match[2])) {
-				checkName(match[2], match[1] as "block" | "variable", start);
-				if (match[1] === "block") checkConditionPage(match[2], value, owner, start);
+				const page = pageOf.get(owner);
+				const holdsNext =
+					match[1] === "block" && !!page && !isHidden(page) && oneConditionHoldsNext(owner);
+				checkName(match[2], match[1] as "block" | "variable", start, holdsNext);
+				if (match[1] === "block") checkConditionPage(match[2], value, owner, start, holdsNext);
 			} else report(lesson, "response-invariant", start, { rule: "valid-condition-required" });
 		};
 		for (const node of inline.get(lesson) ?? [])
