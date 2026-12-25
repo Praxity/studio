@@ -126,7 +126,7 @@ A course that exported with an earlier version stops now if it has:
 Other changes:
 
 - Studio 0.3.0 could generate narration. This version can't, but you can add your own recording to a text block:
-  1. Put the recording in the course's `assets` folder, and set `narrationEnabled: true` in `course.yaml`.
+  1. Put the recording in the course's `assets` folder, and set `narrationEnabled: true` in `course.yaml`. Use an MP3 file, which all current browsers play. Studio doesn't check the type of file.
   2. Run `praxity identity init <course>`, so that each block keeps its ID.
   3. Run `praxity inspect <course> --blocks --json` and find the text block. Its ID is the `nodeId`.
   4. Run `praxity narration attach <nodeId>:body assets/<recording> --project <course>`.
