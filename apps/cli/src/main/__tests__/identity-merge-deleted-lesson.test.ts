@@ -366,7 +366,7 @@ it("accepts the deletion when the author takes the paragraph out", async () => {
 
 const choice = (stem: string) => `\n::: choice ${stem}\n(x) Yes\n( ) No\n:::\n`;
 const summary = (text: string) => `\n# Summary\n\n${text}\n`;
-const slow = { timeout: 20_000 };
+const slow = { timeout: 20_000 }; // timeout: https://github.com/Praxity/studio/actions/runs/51717245196
 const repeated = "\nRead this twice before you start.\n";
 
 it.each<[string, string, string]>([
@@ -488,7 +488,7 @@ it.each([
 	expect(left).toHaveLength(redone.length - 1);
 });
 
-describe("a second copy of a deleted page from a branch without recorded IDs", slow, () => {
+describe("a second copy of a deleted page from a branch without recorded IDs", () => {
 	const instruction = "Answer each question, then press Check.\n";
 	const practice = (stem: string) => `\n# Practice\n\n${instruction}${choice(stem)}`;
 	const first = practice("Is the ladder safe?");
@@ -537,7 +537,7 @@ describe("a second copy of a deleted page from a branch without recorded IDs", s
 		return { ...f, refused, pass, restore, keepsEveryId };
 	}
 
-	it("keeps every ID by the printed sentence about a new copy", async () => {
+	it("keeps every ID by the printed sentence about a new copy", slow, async () => {
 		const f = await refusedMerge();
 		const sentence = f.refused.stderr.split("\n").find((line) => line.includes("a new copy")) ?? "";
 		const steps = [...sentence.matchAll(/praxity identity (\w+) <course>/gu)].map(
