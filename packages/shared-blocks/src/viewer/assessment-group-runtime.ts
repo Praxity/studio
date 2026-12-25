@@ -1177,6 +1177,11 @@ function initAssessmentGroupLifetime(
 						member.el.toggleAttribute("data-group-last", selected);
 						member.el.toggleAttribute("data-group-has-footer", selected);
 					});
+					markUnfinished(
+						group,
+						members.filter((member) => member.id === id),
+						root,
+					);
 				};
 
 				members.forEach((member, index) => {
