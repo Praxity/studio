@@ -125,11 +125,11 @@ it("refuses hide and visible on a float in every export", () => {
 			file: "01.prax",
 			line: 2,
 			message:
-				'Studio can’t show or hide a float, so learners would see what "hide" on line 2 is meant to hide. Put the float under its own heading and put the setting on that heading. Or put it on the image and on each block inside the float, with loose text in a "text" block.',
+				'Studio can’t show or hide a float, so learners would see what "hide" on line 2 is meant to hide. Put the setting on the image and on each block inside the float, with loose text in a "text" block. Or put the float alone under a heading of a higher level than any heading in it, and put the setting on that heading.',
 		},
 	]);
 	expect(refusals([float("hide")], { locale: "fr" })[0].message).toBe(
-		"Studio ne peut pas afficher ou masquer un bloc «\u00a0float\u00a0». Les apprenants verraient donc ce que «\u00a0hide\u00a0», à la ligne 2, doit masquer. Placez ce bloc sous son propre titre et mettez le réglage sur ce titre. Ou mettez-le sur l’image et sur chaque bloc placé dans le bloc «\u00a0float\u00a0», avec le texte libre dans un bloc «\u00a0text\u00a0».",
+		"Studio ne peut pas afficher ou masquer un bloc «\u00a0float\u00a0». Les apprenants verraient donc ce que «\u00a0hide\u00a0», à la ligne 2, doit masquer. Mettez ce réglage sur l’image et sur chaque bloc placé dans le bloc «\u00a0float\u00a0», avec le texte libre dans un bloc «\u00a0text\u00a0». Ou placez le bloc «\u00a0float\u00a0» seul sous un titre de niveau supérieur à tous les titres qu’il contient, et mettez le réglage sur ce titre.",
 	);
 	expect(refusals([declared(float('visible="score > 5"'))])).toMatchObject([
 		{ code: "item-visibility", line: 6 },
@@ -148,8 +148,8 @@ it("refuses hide and visible on a float in every export", () => {
 it.each([
 	[
 		"show",
-		'can’t show or hide @boat, because it is a float. Put the float under its own heading and name that heading. Or name the image and each block inside the float, with loose text in a "text" block. Then use those names.',
-		"ne peut pas afficher ou masquer @boat, car c’est un bloc «\u00a0float\u00a0». Placez ce bloc sous son propre titre et donnez un nom à ce titre. Ou donnez un nom à l’image et à chaque bloc placé dans le bloc «\u00a0float\u00a0», avec le texte libre dans un bloc «\u00a0text\u00a0». Utilisez ensuite ces noms.",
+		'can’t show or hide @boat, because it is a float. Name the image and each block inside the float, with loose text in a "text" block, and use those names. Or put the float alone under a heading of a higher level than any heading in it, and name that heading.',
+		"ne peut pas afficher ou masquer @boat, car c’est un bloc «\u00a0float\u00a0». Donnez un nom à l’image et à chaque bloc placé dans le bloc «\u00a0float\u00a0», avec le texte libre dans un bloc «\u00a0text\u00a0», et utilisez ces noms. Ou placez le bloc «\u00a0float\u00a0» seul sous un titre de niveau supérieur à tous les titres qu’il contient, et donnez un nom à ce titre.",
 	],
 	[
 		"jump",
@@ -187,4 +187,34 @@ it("refuses a name that only an item and a float have, but not one that a block 
 		{ code: "item-visibility" },
 	]);
 	expect(refusals([declared(`${both}${note}# Two\n${rule("jump @tips")}`)])).toEqual([]);
+});
+
+it("offers only the whole block for a float in a note, quote or text block", () => {
+	const inNote = (settings: string) =>
+		`# One\n::: note Tip\n${float(settings).replace("# One\n", "")}:::\n`;
+	expect(refusals([inNote("hide")])[0].message).toBe(
+		'Studio can’t show or hide a float, so learners would see what "hide" on line 3 is meant to hide. Put the setting on the whole "note" block that holds the float, or move the float out of that block.',
+	);
+	expect(refusals([inNote("hide")], { locale: "fr" })[0].message).toMatch(
+		/ Mettez ce réglage sur le bloc «\u00a0note\u00a0» entier qui contient le bloc «\u00a0float\u00a0», ou sortez le bloc «\u00a0float\u00a0» de ce bloc\.$/,
+	);
+	const nested = `# One\n::: quote\n::: text\n${float("name=boat").replace("# One\n", "")}:::\n:::\n`;
+	for (const [page, action] of [
+		["", "hide"],
+		["# Two\n", "jump"],
+	]) {
+		const source = declared(`${nested}${page}${rule(`${action} @boat`)}`);
+		expect(refusals([source])[0].message).toMatch(
+			/ Name the whole "quote" block that holds the float, and use that name\.$/,
+		);
+		expect(refusals([source], { locale: "fr" })[0].message).toMatch(
+			/ Donnez un nom au bloc «\u00a0quote\u00a0» entier qui contient le bloc «\u00a0float\u00a0», et utilisez ce nom\.$/,
+		);
+	}
+});
+
+it("leaves a rule that requires a float to its own message", () => {
+	const broken = "::: choice Pick\n:::\n";
+	const source = declared(`${float("name=boat")}${broken}${rule("require @boat")}`);
+	expect(refusals([source])).toEqual([]);
 });

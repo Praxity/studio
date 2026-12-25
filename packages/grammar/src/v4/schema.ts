@@ -2193,6 +2193,7 @@ export function validateCourse(
 	const groupsInsideBlocks = new Set<TreeNode>();
 	const downloadOnly = new Set<TreeNode>();
 	const partOf = new Map<TreeNode, string>();
+	const proseHolder = new Map<TreeNode, string>();
 	const mentions: { lesson: CourseLesson; node: InlineTerm }[] = [];
 	const nodes = new Map<CourseLesson, TreeNode[]>();
 	const pageOf = new Map<TreeNode, TreeNode>();
@@ -2248,6 +2249,9 @@ export function validateCourse(
 				if (node.kind === "item") partOf.set(node, owner.type ?? "");
 				if (node.kind === "back") partOf.set(node, "cards");
 				if (node.type === "float") partOf.set(node, "float");
+				const isProse = getDefinition(owner.type ?? "")?.allowedBlocks === proseBlocks;
+				const holder = proseHolder.get(owner) ?? (isProse ? owner.type : undefined);
+				if (holder) proseHolder.set(node, holder);
 				if (["item", "back"].includes(owner.kind) || floatsInsideBlocks.has(owner)) {
 					if (node.type === "group") groupsInsideBlocks.add(node);
 					if (node.type === "float") floatsInsideBlocks.add(node);
@@ -2345,7 +2349,7 @@ export function validateCourse(
 		);
 	const checkRequire = (name: string, rule: TreeNode, lesson: CourseLesson, start: number) => {
 		const targets = publishedNodes.get(name);
-		if (!targets || hasSourceError(targets[0].at.path)) return false;
+		if (!targets || hasSourceError(targets[0].at.path)) return;
 		const [first] = targets;
 		const onPage = targets
 			.map(({ node }) => node)
@@ -2355,7 +2359,7 @@ export function validateCourse(
 		const groupInsideBlock = !!firstOnPage && groupsInsideBlocks.has(firstOnPage);
 		const cannotComplete = targets.every(({ node }) => canHoldNextForGood(node, downloadOnly));
 		const float = onPage.length > 0 && !firstOnPage;
-		if (!groupInsideBlock && !float && !cannotComplete) return false;
+		if (!groupInsideBlock && !float && !cannotComplete) return;
 		report(lesson, "require-not-completable", start, {
 			name,
 			groupInsideBlock,
@@ -2365,7 +2369,6 @@ export function validateCourse(
 			targetPath: first.at.path,
 			targetLine: first.at.line,
 		});
-		return true;
 	};
 	const checkField = (
 		name: string,
@@ -2486,7 +2489,7 @@ export function validateCourse(
 						lesson,
 						"item-visibility",
 						setting.span.start,
-						{ setting: setting.name, type },
+						{ setting: setting.name, type, holder: proseHolder.get(node) ?? "" },
 						setting.span,
 					);
 				if (setting.name === "visible" && !isOnHiddenPage(node))
@@ -2512,18 +2515,22 @@ export function validateCourse(
 								action?.type === "require" &&
 								named?.some((entry) => practiceOwners.has(entry.node));
 							if (needsPractice) report(lesson, "practice-no-tracking", part.span.start);
-							const cannotRequire =
-								needsPractice ||
-								(action?.type === "require" && checkRequire(target, node, lesson, part.span.start));
+							else if (action?.type === "require")
+								checkRequire(target, node, lesson, part.span.start);
+							const partNode = named?.every((entry) => partOf.has(entry.node))
+								? (named.find((entry) => entry.node.type !== "float") ?? named[0]).node
+								: undefined;
 							if (
+								partNode &&
 								action &&
 								["show", "hide", "require", "jumpToPage"].includes(action.type) &&
-								!cannotRequire &&
-								named?.every((entry) => partOf.has(entry.node))
+								!needsPractice &&
+								!(action.type === "require" && partNode.type === "float")
 							)
 								report(lesson, "item-visibility", part.span.start, {
 									name: target,
-									type: partOf.get(named[0].node) ?? "",
+									type: partOf.get(partNode) ?? "",
+									holder: proseHolder.get(partNode) ?? "",
 									action: action.type,
 								});
 							if (action?.type === "jumpToPage") checkJump(target, node, part.span.start);
