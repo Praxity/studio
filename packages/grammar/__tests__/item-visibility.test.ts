@@ -35,6 +35,8 @@ it("refuses hide and visible on one item, with the line and what to do", () => {
 		"Studio ne peut pas afficher ou masquer une seule partie d’un bloc. Les apprenants verraient donc ce que «\u00a0hide\u00a0», à la ligne 5, doit masquer. Mettez ce réglage sur un bloc placé dans cette partie, ou sur le bloc «\u00a0accordion\u00a0» entier.",
 	);
 	expect(refusals([accordion("{hide=false}")])).toEqual([]);
+	expect(refusals([accordion("{visible=true}")])).toEqual([]);
+	expect(refusals([accordion("{visible=false}")])).toMatchObject([{ code: "item-visibility" }]);
 	expect(refusals([accordion("{name=tips}")])).toEqual([]);
 });
 

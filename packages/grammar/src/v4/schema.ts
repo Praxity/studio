@@ -2474,7 +2474,7 @@ export function validateCourse(
 				if (
 					type !== undefined &&
 					["hide", "visible"].includes(setting.name) &&
-					![false, "false"].includes(setting.value.value) &&
+					String(setting.value.value) !== (setting.name === "hide" ? "false" : "true") &&
 					!isOnHiddenPage(node)
 				)
 					report(
