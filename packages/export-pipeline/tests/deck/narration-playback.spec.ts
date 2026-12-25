@@ -1,4 +1,4 @@
-import { createServer, type Server } from "node:http";
+import { createServer, type Server, type ServerResponse } from "node:http";
 import { expect, type Page, test } from "@playwright/test";
 import { readLesson } from "@praxity/grammar";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
@@ -7,12 +7,15 @@ import { type CourseExportInput, compileCourse, deployCourse } from "../../src/b
 import { serveFixtureBytes } from "../fixtures/http-bytes";
 import { silentWav } from "../fixtures/silent-audio";
 
-type Network = "working" | "unavailable" | "drops";
+type Network = "working" | "unavailable" | "partial";
 type View = "pages" | "slides";
 
 const files = new Map<string, Buffer>();
 const entries = new Map<View, string>();
-const networks = new Map<string, { state: Network; requests: number }>();
+const networks = new Map<
+	string,
+	{ state: Network; requests: number; unfinished: ServerResponse[] }
+>();
 let server: Server;
 let origin: string;
 
@@ -46,7 +49,6 @@ function course(view: View): CourseExportInput {
 }
 
 test.beforeAll(async () => {
-	test.setTimeout(120_000);
 	const audio = silentWav(20);
 	const originalFetch = globalThis.fetch;
 	globalThis.fetch = (input, options) =>
@@ -99,15 +101,10 @@ test.beforeAll(async () => {
 				response.writeHead(503).end();
 				return;
 			}
-			if (network.state === "drops") {
-				if (request.headers.range && !/^bytes=0-/.test(request.headers.range)) {
-					response.destroy();
-					return;
-				}
+			if (network.state === "partial") {
+				network.unfinished.push(response);
 				response.writeHead(200, { "Content-Length": bytes.length });
-				response.write(bytes.subarray(0, Math.floor(bytes.length / 5)), () =>
-					setTimeout(() => response.destroy(), 1_500),
-				);
+				response.write(bytes.subarray(0, Math.floor(bytes.length * 0.6)));
 				return;
 			}
 		}
@@ -123,7 +120,7 @@ test.afterAll(async () => {
 
 async function open(page: Page, view: View, state: Network) {
 	const key = crypto.randomUUID();
-	const network = { state, requests: 0 };
+	const network = { state, requests: 0, unfinished: [] as ServerResponse[] };
 	networks.set(key, network);
 	await page.goto(`${origin}/${key}${entries.get(view)}`);
 	if (view === "slides")
@@ -188,14 +185,17 @@ for (const view of ["pages", "slides"] as const) {
 	});
 
 	test(`${view}: Play continues a recording that lost its connection partway`, async ({ page }) => {
-		const { network, audio, transport } = await open(page, view, "drops");
+		const { network, audio, transport } = await open(page, view, "partial");
 		await transport.focus();
 		await page.keyboard.press("Enter");
 		await expect
-			.poll(() => audio.evaluate((element: HTMLAudioElement) => element.error?.code ?? 0), {
-				timeout: 30_000,
-			})
-			.toBeGreaterThan(0);
+			.poll(() => audio.evaluate((element: HTMLAudioElement) => element.currentTime))
+			.toBeGreaterThan(0.6);
+		network.state = "unavailable";
+		for (const response of network.unfinished) response.destroy();
+		await page.waitForFunction(
+			() => document.querySelector<HTMLAudioElement>("audio[data-narration-player]")?.error,
+		);
 		await expect(transport).toHaveAccessibleName("Play");
 		const position = Number(
 			await page.getByRole("slider", { name: "Position in narration" }).inputValue(),
