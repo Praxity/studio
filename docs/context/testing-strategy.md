@@ -554,9 +554,6 @@ missing required fixtures, and await the target lazy island before interacting.
 Visual option cases check computed appearance and geometry with the compiled CSS.
 
 The Electron app, its QA suite and launch scripts have been deleted.
-Formal dry runs of `cli-release.yml` retain shipped CLI and headless browser
-journeys. Public publication refuses during hosted admission and again in the
-publisher until Rubato checks the exact pack on native arm64.
 `ci-minutes.test.mjs` scans every workflow and refuses self-hosted runners, paid
 runner labels and runner expressions it can't resolve. It also checks shared
 runner routing. The native release and preview workflows have retired.
