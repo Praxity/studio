@@ -924,7 +924,10 @@ export function buildCoursePdfSource(
 							.map((item) => clean(item, prompt));
 					if (!record(value)) return value;
 					if (value.type === "logic")
-						fail("Logic needs a static version before PDF export.", source.id);
+						fail(
+							"Logic needs a static version before PDF export.",
+							typeof value.id === "string" ? value.id : source.id,
+						);
 					if (Object.hasOwn(value, "visible")) staticData(value, source.id);
 					if (record(value.data) && typeof value.type === "string")
 						staticData(value.data, typeof value.id === "string" ? value.id : source.id);

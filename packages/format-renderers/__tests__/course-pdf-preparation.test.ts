@@ -340,6 +340,15 @@ describe("course PDF preparation and host boundary", () => {
 		expect(() => buildCoursePdfSource(course(blocks))).toThrow(message);
 	});
 
+	it("names the rule, not the block that holds it", () => {
+		const holder = block("holder", "accordion", {
+			items: [{ id: "item", children: [block("rule", "logic", { actions: [] })] }],
+		});
+		expect(() => buildCoursePdfSource(course([holder]))).toThrow(
+			expect.objectContaining({ blockId: "rule" }),
+		);
+	});
+
 	it("prints a question group without the questions under a hidden heading in it", () => {
 		const { blocks } = readBlockSource(
 			"# Page {hideTitle}\n\n::: group Practice {mode=all}\n::: choice Shown\n(x) Yes\n( ) No\n:::\n\n### SECRET {hide}\n\n::: choice SECRET\n(x) Yes\n( ) No\n:::\n:::\n",
