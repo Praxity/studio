@@ -94,6 +94,8 @@ Before you export:
 - `praxity studio <course> --review` opens the course with a comments panel, a way to show the right answers to multiple-choice questions, and a list of problems on each page, such as an image without alt text.
 - `praxity edit` says what to correct when it can't read your command.
 - Studio keeps an ID for each page and question, so that learners' saved answers stay with the right one. When an edit would lose an ID, `praxity identity init` now explains how to keep it. It also stops, and says what to do, when you copied a question and then changed the original. An export tells you when you need to run it.
+- If you renumbered or swapped lesson files and Studio can't tell which lesson is which, `praxity identity init`, the export and `praxity edit` stop and say what to do. An earlier version could give one lesson's IDs to another, so learners saw their saved answers on the wrong content. To insert or reorder lessons, change the `lessons` list in `course.yaml` and leave the file names alone.
+- `praxity edit` also stops if you renamed a page by hand and another page had the same title, such as "Knowledge check". Both pages used to lose their IDs. Run `praxity identity init` to see how to keep them.
 
 A course that exported with an earlier version stops now if it has:
 
@@ -104,6 +106,7 @@ A course that exported with an earlier version stops now if it has:
 - a language that isn't a language code, such as `French` instead of `fr`
 - a glossary term that no lesson defines, or that has two different definitions
 - a rule that requires a block learners can't complete, such as a note
+- a rule or a `visible=` setting that reads a field its block doesn't have, such as `isComplete` instead of `isCompleted`, or any field of a question group. The rule never worked, and it could stop learners from going on
 - a rule that requires a question group placed inside an accordion, tabs, columns or cards
 - a block placed inside another where it isn't allowed. Studio used to leave it out of the course without telling you
 - a GIF that flashes quickly
