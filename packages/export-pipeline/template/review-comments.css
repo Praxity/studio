@@ -1105,7 +1105,7 @@ html[data-praxity-mode="dark"] {
 	}
 }
 
-html.prx-review-answers
+html.prx-review-answers:not([data-praxity-retrieval-print])
 	.praxity-block:not([hidden], [data-group-oneof-unselected])
 	+ .prx-answer-key {
 	display: block !important;
@@ -1192,5 +1192,19 @@ body.praxity-nav-open > .prx-review-authoring {
 			background: Canvas;
 			border-color: CanvasText;
 		}
+	}
+}
+
+@media print {
+	html {
+		--prx-review-panel-width: 0px !important;
+		--praxity-scroll-overlay-end: 0px !important;
+	}
+
+	.prx-review-sidebar,
+	.prx-review-overlay,
+	.prx-review-toggle,
+	[data-review-ui] {
+		display: none !important;
 	}
 }
