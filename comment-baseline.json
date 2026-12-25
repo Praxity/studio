@@ -3,6 +3,7 @@
 	"files": {
 		"docs/prax-format/scripts/generate-block-index.mjs": 1,
 		"apps/cli/src/main/accessibility/checker.ts": 1,
+		"apps/cli/src/main/__tests__/identity-merge-deleted-lesson.test.ts": 1,
 		"packages/format-renderers/__tests__/retrieval-sheet-pdf.test.ts": 1
 	}
 }
