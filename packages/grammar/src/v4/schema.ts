@@ -2355,16 +2355,22 @@ export function validateCourse(
 			(lesson) =>
 				lesson.path === path && lesson.tree.diagnostics.some((d) => d.severity === "error"),
 		);
+	const namedOnPage = (name: string, rule: TreeNode) => {
+		const targets = publishedNodes.get(name) ?? [];
+		const page = pageOf.get(rule);
+		return (page ? inPublishedOrder(page) : []).flatMap((node) =>
+			targets.filter((target) => target.node === node),
+		);
+	};
+	const isPublishedBlock = ({ node }: { node: TreeNode }) =>
+		!partOf.has(node) && !mergedInto.has(node);
 	const checkRequire = (name: string, rule: TreeNode, lesson: CourseLesson, start: number) => {
 		const targets = publishedNodes.get(name);
 		if (!targets) return;
 		const neverDone = ({ node }: (typeof targets)[number]) =>
 			canHoldNextForGood(node, downloadOnly);
-		const page = pageOf.get(rule);
-		const onPage = (page ? inPublishedOrder(page) : []).flatMap((node) =>
-			targets.filter((target) => target.node === node),
-		);
-		const blocks = onPage.filter(({ node }) => !partOf.has(node) && !mergedInto.has(node));
+		const onPage = namedOnPage(name, rule);
+		const blocks = onPage.filter(isPublishedBlock);
 		const [first = targets[0]] = blocks;
 		if (hasSourceError(first.at.path)) return;
 		const groupInsideBlock = blocks.length > 0 && groupsInsideBlocks.has(first.node);
@@ -2388,18 +2394,26 @@ export function validateCourse(
 		field: string,
 		lesson: CourseLesson,
 		start: number,
+		owner: TreeNode,
 		span?: SourceSpan,
 	) => {
-		const targets = publishedNodes.get(name)?.map(({ node }) => node);
+		const targets = publishedNodes.get(name);
 		if (!targets) return;
 		const misspelled = (target: TreeNode) =>
 			target.kind === "block" && !getDefinition(target.type ?? "");
 		const fieldsOf = (target: TreeNode) =>
 			downloadOnly.has(target) ? [] : conditionFields(target);
-		if (targets.some((target) => misspelled(target) || fieldsOf(target).includes(field))) return;
-		const type = targets[0].type ?? targets[0].kind;
-		const fields = fieldsOf(targets[0]);
-		report(lesson, "unknown-block-field", start, { name, field, type, fields }, span);
+		const fits = ({ node }: { node: TreeNode }) =>
+			misspelled(node) || fieldsOf(node).includes(field);
+		const blocks = oneConditionHoldsNext(owner)
+			? namedOnPage(name, owner).filter(isPublishedBlock)
+			: [];
+		const [first = targets[0]] = blocks;
+		if (blocks.length > 0 ? fits(first) : targets.some(fits)) return;
+		const type = first.node.type ?? first.node.kind;
+		const fields = fieldsOf(first.node);
+		const lines = blocks.some(fits) ? blocks.map(({ at }) => String(at.line)) : [];
+		report(lesson, "unknown-block-field", start, { name, field, type, fields, lines }, span);
 	};
 	for (const { lesson, node } of mentions) {
 		const term = glossaryTerm(node);
@@ -2458,7 +2472,7 @@ export function validateCourse(
 			if (match?.[1] === "block") {
 				if (publishedNodes.get(match[2])?.some(({ node }) => isPractice(node)))
 					report(lesson, "practice-no-tracking", start, {}, span);
-				else checkField(match[2], condition.field ?? "", lesson, start, span);
+				else checkField(match[2], condition.field ?? "", lesson, start, owner, span);
 			}
 			if (match && universal.name.accepts(match[2])) {
 				const page = pageOf.get(owner);

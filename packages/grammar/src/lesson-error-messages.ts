@@ -512,7 +512,9 @@ const messages = {
 		fr: "Un choix privé nécessite une sélection explicite à réponse unique et un stockage sur l’appareil uniquement.",
 	},
 	"unknown-block-field": {
-		en: ({ line, name, field, type, fields }) => {
+		en: ({ line, lines, name, field, type, fields }) => {
+			if (list(lines))
+				return `The condition on line ${line} reads @${name}, but more than one block on its page has that name (lines ${list(lines)}). The course reads the first one, which has no “${field}”, so the rule can’t work. Give each block its own name, and read the one that has “${field}”.`;
 			const start = `The condition on line ${line} reads "${field}" from @${name}, but`;
 			if (type === "group")
 				return `${start} a question group has no fields that a condition can read. Use the questions in the group instead, for example "@name.isCompleted is true".`;
@@ -522,7 +524,9 @@ const messages = {
 				? `${start} ${owner.en(type)} has no field with that name. Use one of these: ${list(fields)}.`
 				: `${start} ${owner.en(type)} has no fields that a condition can read. Use a question or another activity instead.`;
 		},
-		fr: ({ line, name, field, type, fields }) => {
+		fr: ({ line, lines, name, field, type, fields }) => {
+			if (list(lines))
+				return `La condition de la ligne ${line} lit @${name}, mais plusieurs blocs de la page portent ce nom (lignes ${list(lines)}). Le cours lit le premier, qui n’a pas de champ « ${field} ». La règle ne peut donc pas fonctionner. Donnez à chaque bloc un nom différent, et lisez celui qui a « ${field} ».`;
 			const start = `La condition de la ligne ${line} lit « ${field} » dans @${name}, mais`;
 			if (type === "group")
 				return `${start} un groupe de questions n’a aucun champ qu’une condition peut lire. Utilisez plutôt les questions du groupe, par exemple « @nom.isCompleted is true ».`;
