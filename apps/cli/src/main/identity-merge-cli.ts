@@ -11,7 +11,7 @@ import {
 	serializeIdentity,
 } from "@praxity/content-identity";
 import {
-	identityConflictMarkerFile,
+	hasLessonIdentityConflictMarkers,
 	type ProjectWriteResult,
 	projectIdentityRecoveryAdvice,
 	projectPlainStoreMessage,
@@ -205,8 +205,7 @@ export async function runIdentityMergeCli(args: string[]): Promise<CliExecution>
 			);
 		return result(0, "", bilingual("success"), merged.writeResult);
 	} catch (error) {
-		const committedMarkers = identityConflictMarkerFile(error) !== undefined;
-		const advice = (committedMarkers ? [] : (["en", "fr"] as const))
+		const advice = (hasLessonIdentityConflictMarkers(error) ? [] : (["en", "fr"] as const))
 			.map((locale) => projectIdentityRecoveryAdvice(error, locale))
 			.filter((message) => message !== undefined);
 		if (advice.length) return result(1, "EIDENTITY", advice.join("\n"));

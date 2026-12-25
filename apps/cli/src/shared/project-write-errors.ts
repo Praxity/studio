@@ -32,54 +32,15 @@ export function projectIdentityRecoveryMessage(locale: "en" | "fr"): string {
 		: "Identity: missing .praxity/identity/course.json for an established course. To keep block IDs, restore the missing or corrupt files. Restore the complete .praxity/identity/ folder from a backup, then reopen. Retained .praxity-write-* folders may contain copies: use praxity recovery list <project-dir>, then praxity recovery extract <project-dir> <archive> <new-directory> to inspect and preserve them. For each chosen file, use praxity recovery restore <project-dir> <archive> original <path> to restore its original copy, or replace original with replacement for its replacement copy. Restore keeps the archive and backs up displaced bytes. An archive may not contain every required file. Existing .praxity/review evidence is kept; edits no longer write it. If narration.yaml, .praxity/review or .praxity/content-identity.json exists without course.json, restore the corresponding identity files too. Removing an archive with praxity recovery resolve <project-dir> <archive> restores no files and does not clear those fences. Deliberate new identity: copy course.yaml, .prax sources and assets into a new folder without .praxity/, narration.yaml or .praxity-write-* folders. Block IDs will be new. Keep the original folder. In the original folder, use resolve only after restoration or when no retained identity is needed. Retrying without identity files or fences creates new block IDs.";
 }
 
-export function identityConflictMarkerFile(error: unknown): string | undefined {
+export function hasLessonIdentityConflictMarkers(error: unknown): boolean {
 	const ref = (
-		error as { messageRef?: { key?: unknown; args?: { reason?: unknown; path?: string } } } | null
+		error as { messageRef?: { key?: unknown; args?: { reason?: unknown; path?: unknown } } } | null
 	)?.messageRef;
-	return ref?.key === "desktop.identity.invalidFile" &&
-		ref.args?.reason === "Identity: conflict markers"
-		? ref.args.path
-		: undefined;
-}
-
-function identityConflictMarkerMessage(path: string, locale: "en" | "fr"): string {
-	if (path === ".praxity/identity/course.json")
-		return locale === "fr"
-			? `Les deux branches ont des identifiants de cours différents, et les réponses enregistrées des apprenants sont liées aux identifiants de la branche publiée. Studio ne peut pas fusionner ces deux séries d'identifiants. Aucun fichier modifié. Pour garder les identifiants d'une branche :
-1. Copiez hors du dossier du cours tout travail de cette fusion ou de ce rebase que vous voulez garder. L'étape 2 le supprime.
-2. Exécutez git status. Cette commande indique si une fusion ou un rebase est en cours. Pour arrêter une fusion, exécutez :
-   git merge --abort
-   Pour arrêter un rebase, exécutez :
-   git rebase --abort
-3. Passez à la branche qui a servi à publier le cours. Si aucune des deux n'est publiée, prenez l'une ou l'autre.
-4. Refaites-y les changements de l'autre branche dans les fichiers .prax, puis exécutez praxity identity init <course>. Ne fusionnez pas de nouveau l'autre branche, car le même conflit reviendrait.
-Si la fusion est déjà enregistrée dans un commit, l'étape 2 n'a aucun effet. Si cette fusion est votre dernier commit et que vous ne l'avez pas envoyée (push), exécutez plutôt cette commande à l'étape 2 :
-   git reset --keep HEAD~1
-Sinon, restaurez le dossier .praxity/identity/ complet depuis une sauvegarde.`
-			: `The two branches have different course IDs, and learners' saved answers belong to the IDs of the published branch. Studio can't merge the two sets of IDs. No files changed. To keep the IDs of one branch:
-1. Copy any work you want to keep from this merge or rebase to a folder outside the course. Step 2 discards it.
-2. Run git status. It says whether a merge or a rebase is under way. To stop a merge, run:
-   git merge --abort
-   To stop a rebase, run:
-   git rebase --abort
-3. Switch to the branch the course was published from. If neither branch is published, either one will do.
-4. Make the other branch's changes again there in the .prax files, then run praxity identity init <course>. Don't merge the other branch again, because the same conflict comes back.
-If the merge is already committed, step 2 does nothing. If that merge is your latest commit and you haven't pushed it, run this command instead of step 2:
-   git reset --keep HEAD~1
-Otherwise, restore the complete .praxity/identity/ folder from a backup.`;
-	return locale === "fr"
-		? `Git a laissé des marqueurs de conflit dans les fichiers de .praxity/identity/. Aucun fichier modifié. Ne corrigez pas ces fichiers à la main.
-Pendant un git merge qui n'est pas encore enregistré dans un commit, résolvez d'abord les conflits dans les fichiers .prax, puis exécutez praxity identity merge <course>. Cette commande réécrit les fichiers d'identité à partir des deux branches.
-Pendant un rebase, un cherry-pick, une fusion squash ou un git stash pop, cette commande ne peut pas fonctionner. Arrêtez l'opération et intégrez les changements avec git merge.
-Si la fusion est votre dernier commit et que vous ne l'avez pas envoyée (push), exécutez cette commande, puis refaites la fusion :
-   git reset --keep HEAD~1
-Sinon, restaurez le dossier .praxity/identity/ complet depuis une sauvegarde.`
-		: `Git left conflict markers in the files in .praxity/identity/. No files changed. Do not fix these files by hand.
-During a git merge that isn't committed yet, first resolve any conflicts in the .prax files, then run praxity identity merge <course>. It rewrites the identity files from both branches.
-During a rebase, cherry-pick, squash merge or git stash pop, that command can't run. Stop the operation and bring the changes in with git merge.
-If the merge is already committed, is your latest commit and isn't pushed, run this command, then merge again:
-   git reset --keep HEAD~1
-Otherwise, restore the complete .praxity/identity/ folder from a backup.`;
+	return (
+		ref?.key === "desktop.identity.invalidFile" &&
+		ref.args?.reason === "Identity: conflict markers" &&
+		ref.args.path !== ".praxity/identity/course.json"
+	);
 }
 
 export function projectIdentityRecoveryAdvice(
@@ -93,8 +54,10 @@ export function projectIdentityRecoveryAdvice(
 			return locale === "fr"
 				? "Ce stockage d'identité utilise la version canonique 2. Ouvrez-le avec une version de Studio qui prend en charge la correspondance de version 2. Conservez les fichiers d'identité. Aucun fichier modifié."
 				: "This identity store uses canonical version 2. Open it with a Studio version that supports version-2 matching. Keep the identity files. No files changed.";
-		const file = identityConflictMarkerFile(error);
-		if (file !== undefined) return identityConflictMarkerMessage(file, locale);
+		if (hasLessonIdentityConflictMarkers(error))
+			return locale === "fr"
+				? "Git a laissé des marqueurs de conflit dans les fichiers de .praxity/identity/. Aucun fichier modifié. Ne corrigez pas ces fichiers à la main. Pendant un git merge qui n'est pas encore enregistré dans un commit, résolvez d'abord les conflits dans les fichiers .prax, puis exécutez praxity identity merge <course>. Cette commande réécrit les fichiers d'identité à partir des deux branches. Dans tous les autres cas, restaurez le dossier .praxity/identity/ complet depuis une sauvegarde."
+				: "Git left conflict markers in the files in .praxity/identity/. No files changed. Do not fix these files by hand. During a git merge that isn't committed yet, first resolve any conflicts in the .prax files, then run praxity identity merge <course>. It rewrites the identity files from both branches. In any other case, restore the complete .praxity/identity/ folder from a backup.";
 		const ref = (error as { messageRef?: { key?: unknown } }).messageRef;
 		if (ref?.key === "desktop.identity.missingEstablished")
 			return projectIdentityRecoveryMessage(locale);
