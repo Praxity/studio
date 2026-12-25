@@ -278,8 +278,11 @@ describe.each(["scorm12", "scorm2004"] as const)("%s explicit finish host", (for
 		},
 	);
 
-	it("stops when the LMS still refuses the save on the next page", () => {
-		const course = launch(format);
+	it.each([
+		["records its visit at once", {}],
+		["waits for an earlier self-check", { deferVisits: true }],
+	])("stops when the LMS still refuses the save on a next page that %s", (_name, options) => {
+		const course = launch(format, { course: options });
 		const first = course.page();
 		course.failCommit();
 		const told = vi.fn();

@@ -198,14 +198,7 @@ export function initializeCourseHost(
 				!adapter.isFallback?.(runtime),
 		});
 
-	const recordVisit = (tracker: CourseTracker | undefined, bookmark: string) => {
-		const runtime = hostWindow.__praxityRuntime;
-		const canComplete =
-			page.passMark === undefined &&
-			page.completionMethod !== "quiz" &&
-			runtime?.getCompletion() === "incomplete";
-		tracker?.trackPageVisit(page.pageId, bookmark);
-		if (!runtime) return;
+	const saveOnArrival = (runtime: SCORMRuntime, canComplete = false) => {
 		try {
 			const completed = runtime.getCompletion() === "completed";
 			const completesNow = canComplete && completed;
@@ -222,6 +215,16 @@ export function initializeCourseHost(
 		} catch (error) {
 			console.warn(error);
 		}
+	};
+
+	const recordVisit = (tracker: CourseTracker | undefined, bookmark: string) => {
+		const runtime = hostWindow.__praxityRuntime;
+		const canComplete =
+			page.passMark === undefined &&
+			page.completionMethod !== "quiz" &&
+			runtime?.getCompletion() === "incomplete";
+		tracker?.trackPageVisit(page.pageId, bookmark);
+		if (runtime) saveOnArrival(runtime, canComplete);
 	};
 
 	const announce = (lifetime = owner?.lifetime()) => {
@@ -324,6 +327,7 @@ export function initializeCourseHost(
 							: `index.html?praxity-page=${encodeURIComponent(page.pageId)}`;
 					if (!page.deferVisits) recordVisit(tracker, bookmark);
 					else {
+						saveOnArrival(runtime);
 						provider.finalizeLearner = (pass) => {
 							if (owned() && pass.current()) recordVisit(tracker, bookmark);
 						};
