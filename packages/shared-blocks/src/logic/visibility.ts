@@ -83,3 +83,17 @@ export function resolveBlockTargetIds(blocks: readonly VisibilityBlock[], ref: s
 	}
 	return ids;
 }
+
+export function resolveShownBlockIds<T extends VisibilityBlock>(
+	blocks: readonly T[],
+	ref: string,
+	hiddenItself: (block: T) => boolean,
+): string[] {
+	const targetId = resolveBlockRef(blocks, ref);
+	const ids = resolveBlockTargetIds(blocks, ref);
+	const hidden = hiddenWithSections(
+		blocks.filter(({ id }) => ids.includes(id)),
+		(block) => block.id !== targetId && block.data?._titleOf !== targetId && hiddenItself(block),
+	);
+	return ids.filter((id) => !hidden.has(id));
+}

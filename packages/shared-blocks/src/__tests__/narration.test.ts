@@ -309,6 +309,29 @@ describe("block narration model", () => {
 		]);
 	});
 
+	it("leaves out a part with its own hide when only its heading can appear", () => {
+		const segments = (target: string) =>
+			extractNarrationSegments("", {}, [
+				{
+					id: "head",
+					type: "heading",
+					data: { level: 2, hide: true, name: "scene", content: "A" },
+				},
+				{ id: "line", type: "text", data: { content: "Follow-up" } },
+				{ id: "secret", type: "text", data: { content: "Secret", hide: true, name: "secret" } },
+				{
+					id: "rule",
+					type: "logic",
+					data: {
+						conditions: { operator: "and", rules: [] },
+						actions: [{ type: "show", targets: ["@scene", target] }],
+					},
+				},
+			] as PraxityBlock[]).flatMap(({ blockId }) => blockId ?? []);
+		expect(segments("@scene")).toEqual(["head", "line"]);
+		expect(segments("@secret")).toEqual(["head", "line", "secret"]);
+	});
+
 	it("does not attach a hidden matching heading to the page title clip", () => {
 		const blocks = [
 			{

@@ -579,6 +579,16 @@ describe("rules that hide a question the pass mark needs", () => {
 			rating + question("quiz") + rule("hide @quiz") + rule("hide @quiz"),
 			[1, 2],
 		],
+		[
+			"the question, when a rule can show the heading above it",
+			`${rating}## Part {name=part}\n\n${question("quiz")}${rule("hide @quiz")}${rule("show @part")}`,
+			[1],
+		],
+		[
+			"its section, but not when a rule can show the question or its heading again",
+			`${rating}## Part {name=part}\n\n${question("quiz")}${rule("hide @part")}${rule("show @quiz")}\n## More {name=more}\n\n${question("other")}${rule("hide @more")}${rule("show @more")}`,
+			[],
+		],
 		["every scored question of a group", rating + group + rule("hide @first, @second"), [1]],
 		[
 			"every scored question of a group, in two rules",
