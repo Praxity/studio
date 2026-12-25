@@ -177,6 +177,99 @@ const french = {
 	hotspot: "A-B | A_B",
 };
 
+const ordinary: Array<[string, string, string, string]> = [
+	["fr", "Arrêter le travail", "Continuer", "arreter-le-travail"],
+	["en", "Stop work and isolate the hazard", "Go on", "stop-work-and-isolate-the-hazard"],
+	["fr", "Fichier > Enregistrer", "Fichier > Fermer", "fichier-enregistrer"],
+	["en", "Phase 1 -> 2", "Phase 2 -> 3", "phase-1-2"],
+	["en", "10,000 people", "$1,000", "10-000-people"],
+	["fr", "10 $-20 $", "21 $-30 $", "10-20"],
+	["fr", "25.12.2026", "26.12.2026", "25-12-2026"],
+	["en", "10 – 20 °C", "24/7", "10-20-c"],
+	["en", "x = -3", "x = 4", "x-3"],
+	["fr", "Environ 2,5 heures", "Environ 4 heures", "environ-2-5-heures"],
+];
+const alike = {
+	en: "Tell your supervisor about the incident and then fill in the report",
+	fr: "Prévenir la personne responsable de l’équipe puis remplir le rapport",
+};
+const unclear: Array<[string, string, string]> = [
+	["en", "5 > 3", "5 < 3"],
+	["fr", "pêcheur", "pécheur"],
+	["en", "5 kΩ", "10 kΩ"],
+	["fr", "+", "Plus tard"],
+	["en", "-10 °C", "20 °C"],
+	["en", "- 10 °C", "20 °C"],
+	["fr", "− 10 °C", "20 °C"],
+	["fr", "≥ 5", "4"],
+	["en", "$-\\frac{1}{2}$", "$\\frac{3}{4}$"],
+	["en", "$1,234.50", "$1,500"],
+	["en", ".5 mg", "5 mg"],
+	["fr", "2,5 mg", "25 mg"],
+	["fr", "1 234,50 $", "1 500 $"],
+];
+
+function chooseFirst(format: ReportingFormat, locale: string, options: string[], settings = "") {
+	const [block] = read(
+		`::: choice Choose${settings}\n${options.map((label, index) => `(${index ? " " : "x"}) ${label}`).join("\n")}\n:::`,
+	);
+	const reporting = openReportingCourse(format);
+	course = reporting;
+	const { container } = render(<Question block={block} format={format} locale={locale} />);
+	return (position = 0) => {
+		fireEvent.click([...container.querySelectorAll("input")].at(position) as HTMLElement);
+		fireEvent.click(container.querySelector("[data-assessment-submit]") as HTMLElement);
+		return reporting.reported()[0];
+	};
+}
+
+describe.each(REPORTING_FORMATS)("choices reported in %s", (format) => {
+	const slugType = { scorm12: "performance", scorm2004: "choice", xapi: "choice" }[format];
+	const wordType = { scorm12: "performance", scorm2004: "other", xapi: "choice" }[format];
+	const separator = format === "scorm2004" ? "_" : "-";
+	const unsureResult = format === "xapi" ? "incorrect" : "neutral";
+
+	it.each(ordinary)("keeps the identifier in %s for %s", (locale, label, other, slug) => {
+		expect(chooseFirst(format, locale, [label, other])()).toMatchObject({
+			type: slugType,
+			text: slug.replaceAll("-", separator),
+			result: "correct",
+		});
+	});
+
+	it.each(unclear)("sends the words in %s for %s", (locale, label, other) => {
+		const { type, text, result } = chooseFirst(format, locale, [label, other])();
+		expect({ type, result }).toEqual({ type: wordType, result: "correct" });
+		if (format === "xapi") expect(text).toMatch(/^[a-z0-9-]+$/);
+		else expect(text).toBe(label);
+	});
+
+	it.each(["en", "fr"] as const)("tells apart long options that start alike in %s", (locale) => {
+		const labels = [`${alike[locale]} A`, `${alike[locale]} B`, "C", "D"];
+		const { type, text } = chooseFirst(format, locale, labels)(1);
+		if (format === "scorm12")
+			expect({ type, text }).toEqual({ type: "performance", text: labels[1] });
+		else expect(text).toMatch(/[-_]b$/);
+	});
+
+	it.each([
+		["en", "I don't know"],
+		["fr", "Je ne sais pas"],
+	])("words an unsure answer in %s only beside worded options", (locale, unsure) => {
+		const known = chooseFirst(format, locale, ["Yes", "No"], " {dontKnow=true}")(-1);
+		expect(known).toMatchObject({
+			text: `dont${separator}know`,
+			type: slugType,
+			result: unsureResult,
+		});
+		cleanup();
+		course?.close();
+		const worded = chooseFirst(format, locale, ["5 > 3", "5 < 3"], " {dontKnow=true}")(-1);
+		expect(worded).toMatchObject({ type: wordType, result: unsureResult });
+		expect(worded.text).toBe(format === "xapi" ? "dont-know" : unsure);
+	});
+});
+
 describe.each(REPORTING_FORMATS)("answers reported in %s", (format) => {
 	const worded = { scorm12: "performance", scorm2004: "other", xapi: "other" }[format];
 	const blanks = { scorm12: "fill-in", scorm2004: "long-fill-in", xapi: "long-fill-in" }[format];
