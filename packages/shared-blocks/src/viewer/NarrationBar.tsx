@@ -429,14 +429,6 @@ export function NarrationBar({
 				: items.findIndex((_, index) => index >= start && playableOnPage(index, start)),
 		[items, playableOnPage],
 	);
-	const lastPlayable = useCallback(
-		(end: number) =>
-			items.reduce(
-				(last, _, index) => (index <= end && playableOnPage(index, end) ? index : last),
-				-1,
-			),
-		[items, playableOnPage],
-	);
 
 	const offsets = useMemo(() => {
 		let elapsed = 0;
@@ -464,8 +456,7 @@ export function NarrationBar({
 	const silent =
 		currentItem?.silent === true ||
 		(currentItem?.pageId !== undefined &&
-			nextPlayable(currentIndex) < 0 &&
-			lastPlayable(currentIndex) < 0);
+			!items.some((_, index) => playableOnPage(index, currentIndex)));
 	useEffect(() => {
 		if (!silent || !silenceTooltipOpen) return;
 		const dismiss = (event: KeyboardEvent) => {
@@ -587,7 +578,7 @@ export function NarrationBar({
 	const applyPendingMediaState = useCallback(
 		(audio: HTMLAudioElement) => {
 			if (audio.readyState < HTMLMediaElement.HAVE_METADATA) return;
-			if (pendingSeekRef.current !== null) {
+			if (pendingSeekRef.current !== null && !audio.error) {
 				audio.currentTime = pendingSeekRef.current;
 				pendingSeekRef.current = null;
 			}
@@ -699,6 +690,20 @@ export function NarrationBar({
 			pause,
 			play,
 		],
+	);
+
+	const lastPlayable = useCallback(
+		(end: number) =>
+			items.reduce(
+				(last, item, index) =>
+					index <= end &&
+					playableOnPage(index, end) &&
+					!hasUncommittedAnswer(mediaRoot ?? root, item)
+						? index
+						: last,
+				-1,
+			),
+		[items, mediaRoot, playableOnPage, root],
 	);
 
 	const requestPlay = useCallback(() => {

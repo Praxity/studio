@@ -200,13 +200,24 @@ for (const view of ["pages", "slides"] as const) {
 		const position = Number(
 			await page.getByRole("slider", { name: "Position in narration" }).inputValue(),
 		);
+		expect(position).toBeGreaterThan(0);
+		await audio.evaluate((element: HTMLAudioElement) =>
+			element.addEventListener(
+				"playing",
+				() => {
+					element.dataset.resumedAt = String(element.currentTime);
+				},
+				{ once: true },
+			),
+		);
 		network.state = "working";
 		await page.keyboard.press("Enter");
 		await expect(transport).toHaveAccessibleName("Pause");
+		await expect(audio).toHaveAttribute("data-resumed-at", /\d/);
+		expect(Number(await audio.getAttribute("data-resumed-at"))).toBeGreaterThan(position - 0.1);
 		await expect
 			.poll(() => audio.evaluate((element: HTMLAudioElement) => element.currentTime))
-			.toBeGreaterThan(position);
-		expect(position).toBeGreaterThan(0);
+			.toBeGreaterThan(position + 0.2);
 		await expect(transport).toBeFocused();
 	});
 

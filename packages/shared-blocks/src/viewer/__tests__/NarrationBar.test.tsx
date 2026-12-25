@@ -1512,6 +1512,71 @@ describe("NarrationBar", () => {
 		await waitFor(() => expect(audio).toHaveAttribute("src", "audio/new.mp3"));
 	});
 
+	it("keeps the failed position when the learner leaves the page and changes speed before Play", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(function load(
+			this: HTMLMediaElement,
+		) {
+			Object.defineProperty(this, "error", { configurable: true, value: null });
+			Object.defineProperty(this, "readyState", { configurable: true, value: 0 });
+			this.currentTime = 0;
+		});
+		const hidden = vi.spyOn(document, "hidden", "get");
+		render(<NarrationBar items={recordedItems} strings={strings} alwaysExpanded />);
+		const audio = document.querySelector("audio") as HTMLAudioElement;
+		loadPlayerMetadata(audio);
+		audio.currentTime = 0.5;
+		fireEvent.timeUpdate(audio);
+		Object.defineProperty(audio, "error", { configurable: true, value: { code: 2 } });
+		fireEvent.error(audio);
+		hidden.mockReturnValue(true);
+		fireEvent(document, new Event("visibilitychange"));
+		hidden.mockReturnValue(false);
+		fireEvent.click(screen.getByRole("button", { name: `${strings.speed}: 1×` }));
+		fireEvent.click(screen.getByRole("button", { name: strings.play }));
+		loadPlayerMetadata(audio);
+		expect(audio.currentTime).toBe(0.5);
+	});
+
+	it("replays a card's front, not its unturned answer, from an unrecorded question", async () => {
+		const activeId = vi.fn();
+		const controller = createRef<NarrationController>();
+		const target = { containerId: "cards", itemIndex: 0 };
+		const playlist: NarrationPlaylistItem[] = [
+			{
+				id: "front",
+				src: "audio/front.mp3",
+				pageId: "slide",
+				cardTargets: [{ ...target, side: "front" }],
+			},
+			{
+				id: "back",
+				src: "audio/back.mp3",
+				pageId: "slide",
+				cardTargets: [{ ...target, side: "back" }],
+			},
+			{ id: "question", src: "", pageId: "slide" },
+		];
+		const contentRoot = document.createElement("div");
+		contentRoot.innerHTML =
+			'<div data-card-root data-block-id="cards"><div data-card-item data-card-index="0" data-flipped="false"></div></div>';
+		render(
+			<NarrationBar
+				items={playlist}
+				strings={strings}
+				alwaysExpanded
+				contentRoot={contentRoot}
+				controllerRef={controller}
+				onActiveSegment={(index) => activeId(playlist[index].id)}
+			/>,
+		);
+		act(() => {
+			controller.current?.selectSegment(2);
+		});
+		fireEvent.click(screen.getByRole("button", { name: strings.play }));
+		expect(activeId).toHaveBeenLastCalledWith("front");
+	});
+
 	it("replays the last recording when only a question follows it", async () => {
 		render(
 			<NarrationBar

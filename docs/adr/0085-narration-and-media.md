@@ -141,7 +141,8 @@ Narration must retain authored identity and privacy while media adapters respect
 - `NarrationBar`: Play goes to the next recording after a stop. When the page or slide has nothing
   left to play, for example because a question ends it, Play repeats the last recording, as it does
   on a page that ends with its recording. A slide says it has no narration only when it has no
-  recordings.
+  recordings. When a required activity locks the next narrated slide, Play still shows the notice that
+  names the activity instead of repeating the recording.
 
 - `NarrationBar`: Keep the narration disclosure before grouped transport controls in both DOM and
   visual order. The accepted design dated 2026-08-31 puts Listen, Play, position and options in that

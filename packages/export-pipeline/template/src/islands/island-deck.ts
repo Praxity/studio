@@ -779,7 +779,7 @@ export function initDeck(): (() => void) | undefined {
 				followStatus.textContent = suspended ? t.followSuspended : "";
 			},
 			onPlaybackError: () => {
-				setStatus(t.failed, "error");
+				if (status.textContent !== t.failed) setStatus(t.failed, "error");
 			},
 			onStop: () => {
 				setStatus(t.stopped, "paused");
