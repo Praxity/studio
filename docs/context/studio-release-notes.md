@@ -77,6 +77,7 @@ Screen readers, voice control and small screens:
 - Voice control users can say the words shown on Previous and Next.
 - Pages in languages such as `fr-ca` are read with the right voice.
 - Long lines of code wrap or scroll in their own box, so the page no longer scrolls sideways on a phone.
+- In high-contrast mode, the number of the current page stays readable when the learner collapses the course outline.
 - A written answer downloaded as a Word file has a real heading.
 
 ### Changes in LMS reports

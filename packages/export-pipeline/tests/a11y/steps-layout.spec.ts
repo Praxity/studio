@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { drawnText } from "../drawn-text";
 import { expectForcedEmulationInert, forcedPalette } from "../focus-assertions";
 import { STEPS_LESSONS } from "./fixtures/steps-layout-fixture";
 import { readTestEnv, seedPageProgress, waitForHydration } from "./helpers";
@@ -460,6 +461,39 @@ test.describe("folded steps outline at 1280x800", () => {
 		await expect(fold).toBeFocused();
 		await expect(fold).toHaveAccessibleName("Collapse sidebar");
 		expect(await sidebar.evaluate((element) => element.getBoundingClientRect().width)).toBe(260);
+	});
+
+	test("forced colours draw every page number and mark the current page", async ({ page }) => {
+		await page.emulateMedia({ forcedColors: "active" });
+		await open(page, "short-page");
+		await seedPageProgress(page, { "Long page": "done" });
+		await page.reload();
+		await waitForHydration(page);
+		await foldOutline(page);
+		const links = page.locator("#course-nav-sidebar a[data-page-id]");
+		await expect(links).toHaveCount(pageTitles.length);
+		const edges: string[] = [];
+		for (const [index, title] of pageTitles.entries()) {
+			const box = await links.nth(index).boundingBox();
+			if (!box) throw new Error(`Missing ${title} in the strip`);
+			const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+			const number = await drawnText(
+				page,
+				{ x: middle.x - 11, y: middle.y },
+				{ x: middle.x - 4, y: middle.y - 6, width: 8, height: 12 },
+			);
+			expect(number.surfaceShare, `${title}: the number sits on its square`).toBeGreaterThan(0.2);
+			expect(number.contrast, `${title}: the number against its square`).toBeGreaterThanOrEqual(
+				4.5,
+			);
+			const edge = await drawnText(
+				page,
+				{ x: middle.x - 14, y: middle.y },
+				{ x: middle.x - 11, y: middle.y, width: 1, height: 1 },
+			);
+			if (edge.contrast >= 3) edges.push(title);
+		}
+		if (await forcedPalette(page)) expect(edges).toEqual(["Short page"]);
 	});
 
 	test("a reload keeps the fold and the page does not shift on load", async ({ page }) => {
