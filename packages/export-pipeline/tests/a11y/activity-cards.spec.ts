@@ -332,6 +332,19 @@ for (const locale of ["en", "fr"] as const) {
 	test(`marks survive retry and reveal the final answer ${locale}`, async ({ page }) => {
 		await page.emulateMedia({ reducedMotion: "reduce" });
 		await page.goto(`${readTestEnv().url}/activity-cards-${locale}-light/index.html`);
+		const ignoresPointer = async (row: Locator) => {
+			await page.mouse.move(0, 0);
+			const paint = () =>
+				row.evaluate((element) => {
+					const { backgroundColor, borderTopColor } = getComputedStyle(element);
+					return { backgroundColor, borderTopColor };
+				});
+			const rest = await paint();
+			await row.hover();
+			expect(await paint(), "a checked option ignores the pointer").toEqual(rest);
+			await expect(row).toHaveCSS("cursor", "default");
+			await expect(row.locator("input")).toHaveCSS("cursor", "default");
+		};
 		for (const id of ["choice", "multiple"]) {
 			const island = page.locator(`[data-island="assessment"][data-block-id="${id}"]`);
 			await island.scrollIntoViewIfNeeded();
@@ -339,6 +352,9 @@ for (const locale of ["en", "fr"] as const) {
 			const rows = island.locator(".praxity-assessment-choice-option");
 			await rows.nth(1).locator("input").check();
 			await island.locator("[data-assessment-submit]").click();
+			const unmarked = rows.first();
+			await expect(unmarked).not.toHaveAttribute("data-choice-result");
+			await ignoresPointer(unmarked);
 			const wrong = rows.nth(1);
 			await expect(wrong).toHaveAttribute("data-choice-result", "incorrect");
 			await expect(wrong.locator(".praxity-choice-status")).toHaveText("Incorrect");
@@ -375,19 +391,7 @@ for (const locale of ["en", "fr"] as const) {
 			await expect(missed).toHaveCSS("border-top-style", "dashed");
 			await expect(wrong).toHaveCSS("border-top-style", "solid");
 			await expect(missed).toHaveCSS("border-top-color", await token(missed, "color", "--ink-2"));
-			for (const row of await rows.all()) {
-				await page.mouse.move(0, 0);
-				const paint = () =>
-					row.evaluate((element) => {
-						const { backgroundColor, borderTopColor } = getComputedStyle(element);
-						return { backgroundColor, borderTopColor };
-					});
-				const rest = await paint();
-				await row.hover();
-				expect(await paint(), "a checked option ignores the pointer").toEqual(rest);
-				await expect(row).toHaveCSS("cursor", "default");
-				await expect(row.locator("input")).toHaveCSS("cursor", "default");
-			}
+			for (const row of await rows.all()) await ignoresPointer(row);
 		}
 	});
 }
