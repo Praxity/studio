@@ -395,7 +395,7 @@ Write `# Title` to start a page. The title is required. Put `nav:` directly belo
 | Setting | Values | Default | Purpose |
 |---|---|---|---|
 | `style` | name | Omitted | Select the style. |
-| `hide` | `true`, `false` | Omitted | Hide the block initially. |
+| `hide` | `true`, `false` | Omitted | Leave the page out of the published course. |
 | `deckStop` | `true`, `false` | Omitted | Pause after the page's final narration segment. |
 | `hideTitle` | `true`, `false` | Omitted | Keep the page name and H1 scope without showing the title. |
 

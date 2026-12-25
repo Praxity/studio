@@ -23,6 +23,7 @@ import {
 	partitionLessonPages,
 	readCourseGlossary,
 	readLesson,
+	readLessonsAt,
 	readSelfCheckContent,
 	readWriteDistractorsContent,
 	refuseUnavailableLessonRuntime,
@@ -184,7 +185,7 @@ function authoredContentInputs(read: ReadLessonResult) {
 		for (const [key, child] of Object.entries(value))
 			if (!isInlineProjectionMetadataKey(key, { keepDisplay: true })) collect(child);
 	};
-	collect(read.blocks);
+	for (const page of splitBlocksIntoPages(read.blocks, "")) collect(page.blocks);
 	return {
 		selfCheckContents,
 		writeDistractorsContents,
@@ -370,6 +371,11 @@ function narrationRuntimeData(
 	};
 }
 
+function firstShownBoundary(blocks: PraxityBlock[]) {
+	const pages = partitionLessonPages(blocks);
+	return (pages.find(({ boundary }) => boundary?.data.hide !== true) ?? pages[0])?.boundary;
+}
+
 function withNarrationRuntime(
 	blocks: PraxityBlock[],
 	runtime: Record<string, unknown>,
@@ -434,19 +440,22 @@ async function prepareIdentity(
 	const savedSources = new Map<string, string>();
 	if (options.lessonSource !== undefined)
 		refuseGrammar3(options.lessonFilename ?? "lesson", options.lessonSource, lessonReads);
-	const { lessonFilesOnDisk } = await readExportManifest(options);
+	const { lessonFilesOnDisk, orderedLessons } = await readExportManifest(options);
 	for (const filename of lessonFilesOnDisk)
 		savedSources.set(
 			filename,
 			await readLessonSource(options.projectDir, filename, { lessonReads }),
 		);
-	assertCoursePracticeAdmission(
+	const reads = new Map(
 		[...savedSources].map(([path, saved]) => {
 			const source = path === options.lessonFilename ? (options.lessonSource ?? saved) : saved;
 			const read = lessonReads.get(source) ?? readLesson(source);
 			refuseUnavailableLessonRuntime(read, path);
-			return { path, read };
+			return [path, read];
 		}),
+	);
+	assertCoursePracticeAdmission(
+		readLessonsAt(orderedLessons, reads),
 		undefined,
 		options.preparePdf ? "native-pdf" : "runtime",
 	);
@@ -506,7 +515,7 @@ async function buildLessonInputFromProject(
 	);
 	const lessonSource = options.lessonSource ?? savedSources.get(targetLesson);
 	assertCoursePracticeAdmission(
-		[...identity.lessons].map(([path, read]) => ({ path, read })),
+		readLessonsAt(orderedLessons, identity.lessons),
 		undefined,
 		options.preparePdf ? "native-pdf" : "runtime",
 	);
@@ -588,7 +597,7 @@ async function buildLessonInputFromProject(
 		narration.frontmatter,
 		lessonId,
 	);
-	const firstBoundary = narration.blocks.find((block) => block.type === "pageBreak");
+	const firstBoundary = firstShownBoundary(narration.blocks);
 	if (firstBoundary)
 		firstBoundary.data = {
 			...lessonMetadata,
@@ -773,7 +782,7 @@ async function prepareCourseLesson({
 		page.data.pageStyle = scopedName;
 	}
 
-	const leadingBoundary = partitionLessonPages(narration.blocks)[0]?.boundary;
+	const leadingBoundary = firstShownBoundary(narration.blocks);
 	if (leadingBoundary) {
 		leadingBoundary.data = withLessonIdentity(
 			{
@@ -897,7 +906,7 @@ async function buildCourseInputSnapshot(
 	);
 	const { identity, savedSources } = await prepareIdentity(options, admitted);
 	assertCoursePracticeAdmission(
-		[...identity.lessons].map(([path, read]) => ({ path, read })),
+		readLessonsAt(orderedLessons, identity.lessons),
 		undefined,
 		options.preparePdf ? "native-pdf" : "runtime",
 	);

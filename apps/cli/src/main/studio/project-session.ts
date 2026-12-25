@@ -13,6 +13,7 @@ import {
 	lineColumn,
 	readLesson as parseLesson,
 	practiceAdmissionDiagnostics,
+	readLessonsAt,
 } from "@praxity/grammar";
 import { watch } from "chokidar";
 import { createTranslator } from "use-intl/core";
@@ -157,9 +158,13 @@ export async function createStudioProjectSession(
 	}
 
 	let locale: "en" | "fr" = "en";
-	async function previewInput(identity: ResolvedCourseIdentity, fencedFiles?: ReadonlySet<string>) {
+	async function previewInput(
+		identity: ResolvedCourseIdentity,
+		orderedLessons: readonly string[],
+		fencedFiles?: ReadonlySet<string>,
+	) {
 		if (!fencedFiles)
-			assertCoursePracticeAdmission([...identity.lessons].map(([path, read]) => ({ path, read })));
+			assertCoursePracticeAdmission(readLessonsAt(orderedLessons, identity.lessons));
 		const lessons = new Map(identity.lessons);
 		for (const [file, read] of lessons) {
 			if (fencedFiles?.has(file)) {
@@ -203,12 +208,12 @@ export async function createStudioProjectSession(
 			rememberSources(identity);
 			await configRead();
 			const practice = practiceAdmissionDiagnostics(
-				[...identity.lessons].map(([path, read]) => ({ path, read })),
+				readLessonsAt(data.orderedLessons, identity.lessons),
 			);
 			const allFiles = new Set(identity.lessons.keys());
 			try {
 				await createCourseContext(
-					await previewInput(identity, practice.length ? allFiles : undefined),
+					await previewInput(identity, data.orderedLessons, practice.length ? allFiles : undefined),
 				);
 			} catch (error) {
 				if (
@@ -217,7 +222,7 @@ export async function createStudioProjectSession(
 					)
 				)
 					throw error;
-				await createCourseContext(await previewInput(identity, allFiles));
+				await createCourseContext(await previewInput(identity, data.orderedLessons, allFiles));
 			}
 		},
 		"write",

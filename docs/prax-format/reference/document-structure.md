@@ -44,6 +44,8 @@ Write `kicker` and `time` as YAML strings in the lesson's language. Numbers, boo
 
 Write time as a phrase that makes sense read aloud, such as "About 12 minutes, including the lab" or "Environ 12 minutes". Avoid abbreviations and symbols such as `~`; screen readers read them literally.
 
+If you hide the lesson's first page with `{hide=true}`, both lines and the lesson's variables move to the first page that learners see.
+
 Both lines use the theme's muted text colour. Accent and ink slide backgrounds use a contrasting foreground instead. Text wraps within the page; neither line uses opacity to reduce contrast.
 
 The single-lesson sidebar also keeps the lesson kicker above its lesson title as a navigation label. It uses the authored `time` instead of a computed duration unless an explicit course duration is supplied. In a course with several lessons, the sidebar shows an estimate computed from the content, but only while no lesson sets `time`.

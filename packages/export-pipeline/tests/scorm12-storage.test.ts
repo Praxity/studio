@@ -20,6 +20,18 @@ function choice(id: string, data: Record<string, unknown> = {}): PraxityBlock {
 }
 
 describe("estimateScorm12Storage", () => {
+	it("doesn't count the questions or variables on a hidden page", () => {
+		const shown = [pageBreak(1), text("t"), choice("q")];
+		const hidden = [
+			{ ...pageBreak(2), data: { id: pageId(2), hide: true } },
+			choice("old"),
+			{ id: "v", type: "variable", data: { variableName: "old", dataType: "number" } },
+		] as PraxityBlock[];
+		expect(estimateScorm12Storage({ blocks: [...shown, ...hidden] })).toEqual(
+			estimateScorm12Storage({ blocks: shown }),
+		);
+	});
+
 	it("budgets the saved choice and its row, rather than just the row", () => {
 		const block = choice("q", {
 			response: {
