@@ -969,16 +969,6 @@ describe("O1 public registry", () => {
 		);
 		expect(result.diagnostics.map((diagnostic) => diagnostic.message)).toEqual([]);
 	});
-	it("pasting a valid self-check has no publication refusal", () => {
-		const f = fixture("# Page\n::: note\nOriginal\n:::\n");
-		const at = boundary(f, "page", id(f.target("note")), null);
-		const valid = "::: self-check Task\nmodel: Model\n:: Criterion\nmissed: Hint\n:::\n";
-		const result = applied(f.run("pasteBlocks", [at], { text: valid }));
-		expect(result.diagnostics.map((diagnostic) => diagnostic.message)).toEqual([]);
-		expect(f.run("pasteBlocks", [at], { text: valid.replace("model: Model\n", "") })).toMatchObject(
-			{ ok: false, code: "escapes-range" },
-		);
-	});
 	it("replaces a block with a valid self-check template", () => {
 		const f = fixture("# Page\n::: note\nOriginal\n:::\n");
 		const result = applied(f.run("replaceBlock", [f.target("note")], { type: "self-check" }));

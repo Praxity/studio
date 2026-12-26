@@ -54,10 +54,6 @@ snapshots with the source edits. Unchanged surrounding nodes carry separate
 | `turnInto` | One or more nodes | `type`; `title` required for divider to page |
 | `mergeBlocks` | Two or more adjacent plain paragraphs in one file | None |
 | `replaceBlock` | One node | `text`, or `type` for its schema template |
-| `cutBlocks` | Blocks on one page, in source order | None |
-| `copyBlocks` | Blocks in one lesson | None |
-| `pasteBlocks` | One insertion point in a page or container | `text`, clipboard source |
-| `discardCut` | One insertion point in the cut lesson | None |
 | `insertPage` | One file-root insertion point | `title`, one nonempty inline line |
 | `movePage` | Pages in one lesson and a file-root insertion point in any lesson | None |
 | `movePage` | Pages among lesson siblings | `direction`, `up` or `down` |
@@ -222,7 +218,9 @@ evidence.
 `praxity edit`, including `--rendered`, uses the shared operation service.
 Studio's Read preview no longer exposes `operationApply`, `operationResolve`
 or `historyApply` browser RPCs, following the 2026-11-22 editor retirement.
-No operation undoes a saved edit, and `applyInverse` refuses with `not-allowed`.
+No operation undoes a saved edit. There is no cut, copy or paste either: use
+`moveBlocks` or `duplicateBlocks`. The retired names `applyInverse`, `cutBlocks`,
+`copyBlocks`, `pasteBlocks` and `discardCut` refuse with `not-allowed`.
 The shared service still plans, applies and guards source operations for CLI callers.
 Every node target must supply `expectedText`. A stale request rebases by UUID
 only when the current owned slice matches that text. Without an ID, the
@@ -271,9 +269,8 @@ External ambiguous duplicates keep provisional IDs and remain unresolved through
 later edits. Unchanged source placements cannot resolve that ambiguity.
 
 Structural operations also own the item and container delimiters they remove
-or add. If a move inserts at a
-removed container's boundary, that insertion takes precedence over removing an
-adjacent blank line.
+or add. If a move inserts at a removed container's boundary, that insertion takes
+precedence over removing an adjacent blank line.
 
 The registry refuses stale revisions, mismatched expected text, ambiguous
 references, overlapping targets and unsupported arguments before returning
@@ -281,27 +278,10 @@ edits. Keyboard moves stay among siblings and leave their parent at its ends.
 Leaving a column places the block outside the columns container. Cross-file
 moves return edits for both lessons in one transaction. Every source or identity
 participant needs its own base revision; a stale second lesson refuses the whole
-result before identity allocation. Hosts apply source, snapshots and clipboard
+result before identity allocation. Hosts apply source and snapshots
 through their durable transaction service.
 
-## Clipboard and pages
-
-The context may include a cut record `{file, text, nodeIds, nodes}`. `nodes` holds
-the recorded source mappings for the cut subtree, including descendants absent
-from the current source. The result's `clipboard` is the next record or null.
-Cut removes source and marks every removed identity `cut`; export omits them
-without becoming blocked. The same source text returns in `clipboardText`.
-Copy returns `clipboardText` without inserting or allocating source nodes.
-Copy, another Cut, and Discard retire a waiting cut and preserve that retirement
-in the operation's identity evidence. Duplicate does not replace the clipboard.
-
-Paste compares its text with the record. A match restores the cut IDs with move
-intent, consumes the record and requires both lesson bases for a cross-file paste.
-The recorded canonical content and subtree revision must also match. Paste without
-a matching record uses copy intent and allocates all IDs. A differing paste leaves
-the existing cut waiting. Host storage may serialize the record across reloads.
-Operations do not access the system clipboard or narration/state storage; consumers
-follow the returned identity fates and unchanged IDs.
+## Pages
 
 Page insertion and moves use file-root boundaries with `parentId: null`; their
 neighbors are page IDs. Existing frontmatter remains before the first page.
@@ -320,6 +300,5 @@ its page ID into the previous page and keeps all blocks in order with their IDs.
 It adds a blank separator when deleting the title would join adjacent paragraphs.
 Delete retires the page and its subtree. The first page cannot merge backward.
 
-A successful result also carries `history`, containing original identity and
-clipboard state, source snapshots and logical focus. The registry returns
-only an in-memory plan.
+A successful result also carries `history`, containing the source of every file
+before and after the edit. The registry returns only an in-memory plan.

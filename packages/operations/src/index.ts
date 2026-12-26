@@ -4,18 +4,11 @@ import type {
 	IdentityOperation,
 	IdentityResolution,
 	ParsedDocument,
-	SourceMapping,
 } from "@praxity/content-identity";
-import {
-	createIdentityPlan,
-	describeDocument,
-	lexicalScore,
-	serializeIdentity,
-} from "@praxity/content-identity";
+import { createIdentityPlan, lexicalScore, serializeIdentity } from "@praxity/content-identity";
 import { assessmentFeedbackText } from "@praxity/content-model";
 import { findLineEnding, preserveLineEndings } from "@praxity/grammar/src/line-endings.ts";
 import type {
-	FocusTarget,
 	NodeRef,
 	OperationIntent,
 	OperationRefusal,
@@ -212,18 +205,9 @@ export function canvasTextRefusal(
 		: syntaxRefusal;
 }
 
-export interface CutRecord {
-	file: string;
-	text: string;
-	nodeIds: string[];
-	nodes: SourceMapping[];
-}
 export interface OperationHistory {
-	focus: FocusTarget;
 	before: OperationSourceFile[];
 	after: OperationSourceFile[];
-	identity: IdentityResolution;
-	clipboard: CutRecord | null;
 }
 export interface OperationSourceFile {
 	path: string;
@@ -233,7 +217,6 @@ export interface OperationContext extends IdentityDependencies {
 	identity: IdentityResolution;
 	activeHistoryIds?: ReadonlySet<string>;
 	readerRoles?: boolean;
-	clipboard?: CutRecord | null;
 }
 
 export const operationRegistry: Readonly<Record<string, readonly string[]>> = {
@@ -241,10 +224,6 @@ export const operationRegistry: Readonly<Record<string, readonly string[]>> = {
 	editSource: ["text"],
 	insertBlock: ["text", "type"],
 	deleteBlocks: [],
-	cutBlocks: [],
-	copyBlocks: [],
-	pasteBlocks: ["text"],
-	discardCut: [],
 	insertPage: ["title"],
 	movePage: ["direction"],
 	setPageTitle: ["title"],
@@ -277,8 +256,6 @@ export const setTextFields = [
 export interface AppliedOperation extends OperationResult {
 	identity: IdentityResolution;
 	evidence: IdentityOperation[];
-	clipboard: CutRecord | null;
-	clipboardText?: string;
 	history: OperationHistory;
 }
 export interface OperationIdentityBinding {
@@ -668,12 +645,7 @@ function apply(
 	const roots: RootPlacement[] = [];
 	let preservesTextStructure = false;
 	const removed = new Set<string>();
-	const cutIds = new Set<string>();
-	let clipboard = context.clipboard ?? null;
-	let clipboardText: string | undefined;
-	let pastedCount: number | undefined;
 	let inlineCount: number | undefined;
-	let retiredCuts = 0;
 	const absorbed = new Map<string, string>();
 	const conversionLosses = new Set<string>();
 	let losesAnswers = false;
@@ -756,14 +728,6 @@ function apply(
 		}
 	};
 
-	const endCut = () => {
-		if (!clipboard) return;
-		if (!states.has(clipboard.file)) return refuse("invalid-args");
-		retiredCuts = clipboard.nodeIds.length;
-		for (const id of clipboard.nodeIds) removed.add(id);
-		clipboard = null;
-	};
-	if (["cutBlocks", "copyBlocks", "discardCut"].includes(request.operation)) endCut();
 	switch (request.operation) {
 		case "editInline": {
 			intent = "modify";
@@ -1051,22 +1015,6 @@ function apply(
 			});
 			break;
 		}
-		case "copyBlocks": {
-			intent = "copy";
-			if (
-				targets.length !== request.targets.length ||
-				new Set(targets.map((t) => t.target.file)).size !== 1
-			)
-				return refuse("invalid-args");
-			clipboardText = [...targets]
-				.sort((a, b) => a.entry.node.span.start - b.entry.node.span.start)
-				.map((t) => t.entry.node.raw)
-				.join("\n");
-			break;
-		}
-		case "discardCut":
-			intent = "delete";
-			break;
 		case "setPageTitle": {
 			intent = "modify";
 			const target = one();
@@ -1372,7 +1320,6 @@ function apply(
 			});
 			break;
 		}
-		case "cutBlocks":
 		case "deletePage":
 		case "deleteBlocks":
 			intent = "delete";
@@ -1380,35 +1327,11 @@ function apply(
 			for (const target of targets) {
 				target.state.edits.push({ ...deletionRange(target.entry), text: "" });
 				removed.add(target.id);
-				if (request.operation === "cutBlocks") cutIds.add(target.id);
 				if (request.operation === "deletePage" && target.entry.node.kind !== "page")
 					return refuse("not-allowed");
 			}
-			if (request.operation === "cutBlocks") {
-				if (
-					new Set(targets.map((t) => t.target.file)).size !== 1 ||
-					targets.some(
-						(t) => !(getDefinition("page")?.allowedChildren ?? []).includes(t.entry.node.kind),
-					) ||
-					new Set(targets.map((t) => t.entry.path[0])).size !== 1
-				)
-					return refuse("not-allowed");
-				const ordered = [...targets].sort(
-					(a, b) => a.entry.node.span.start - b.entry.node.span.start,
-				);
-				clipboard = {
-					file: ordered[0].target.file,
-					text: ordered.map((t) => t.entry.node.raw).join("\n"),
-					nodeIds: ordered.map((t) => t.id),
-					nodes: context.identity.sourceMappings.filter((m) =>
-						ordered.some((t) => m.file === t.target.file && below(m.path, t.entry.path)),
-					),
-				};
-				clipboardText = clipboard.text;
-			}
 			break;
 		case "insertPage":
-		case "pasteBlocks":
 		case "insertBlock": {
 			intent = "insert";
 			if (request.targets.length !== 1 || targets.length) return refuse("invalid-args");
@@ -1430,67 +1353,6 @@ function apply(
 				)
 					return refuse("not-allowed");
 			} else if (point.parent.node.kind === "lesson") return refuse("not-allowed");
-			if (request.operation === "pasteBlocks") {
-				const fragment = parse({ path: target.file, source: `# Fragment\n${text}` });
-				if (
-					fragment.tree.root.children.length !== 1 ||
-					fragment.tree.diagnostics.some((d) => d.severity === "error")
-				)
-					return refuse("escapes-range");
-				const descriptors = describeDocument(fragment).filter((d) => d.path.length === 2);
-				pastedCount = descriptors.length;
-				if (!descriptors.length) return refuse("invalid-args");
-				const definition = definitionOf(
-					point.parent.node,
-					point.parent.parent?.node,
-					getDefinition,
-				);
-				const children = fragment.tree.root.children[0].children;
-				if (
-					definition &&
-					children.some((child) => !definition.allowedChildren.includes(child.kind))
-				)
-					return refuse("not-allowed", target);
-				const moving = clipboard?.text === text;
-				if (moving && clipboard) {
-					if (!states.has(clipboard.file)) return refuse("invalid-args");
-					if (
-						descriptors.length !== clipboard.nodeIds.length ||
-						new Set(clipboard.nodeIds).size !== clipboard.nodeIds.length
-					)
-						return refuse("conflict");
-					for (const [i, d] of descriptors.entries()) {
-						const id = clipboard.nodeIds[i];
-						const node = context.identity.snapshots.find((s) => s.nodes[id])?.nodes[id];
-						if (
-							!node ||
-							node.canonical !== d.canonical ||
-							node.revision !== context.digest(d.revisionContent)
-						)
-							return refuse("conflict");
-					}
-					if (
-						clipboard.nodeIds.some(
-							(id) => !context.identity.snapshots.some((s) => s.nodes[id]?.status === "cut"),
-						)
-					)
-						return refuse("conflict");
-				}
-				intent = moving ? "move" : "copy";
-				const added = insertion(state, point.offset, text, true);
-				descriptors.forEach((d, i) =>
-					roots.push({
-						file: target.file,
-						oldId: moving ? (clipboard?.nodeIds[i] ?? null) : null,
-						start: point.offset + added.rootOffset + d.span.start - "# Fragment\n".length,
-						insert: added.edit,
-						fate: moving ? "kept" : "new",
-						preserveDescendants: moving,
-					}),
-				);
-				if (moving) clipboard = null;
-				break;
-			}
 			const added = insertion(state, point.offset, text);
 			roots.push({
 				file: target.file,
@@ -1853,12 +1715,9 @@ function apply(
 		place(root.file, candidate.path, root.oldId, root.fate);
 		writtenRoots.push({ file: root.file, path: candidate.path });
 		if ((intent === "move" || root.preserveDescendants) && root.oldId) {
-			const donorMappings = context.identity.sourceMappings.some((m) => m.id === root.oldId)
-				? context.identity.sourceMappings
-				: (context.clipboard?.nodes ?? []);
-			const oldMap = donorMappings.find((m) => m.id === root.oldId);
+			const oldMap = context.identity.sourceMappings.find((m) => m.id === root.oldId);
 			if (oldMap)
-				for (const old of donorMappings.filter(
+				for (const old of context.identity.sourceMappings.filter(
 					(m) => m.file === oldMap.file && below(m.path, oldMap.path) && m.id !== root.oldId,
 				)) {
 					const path = [...candidate.path, ...old.path.slice(oldMap.path.length)];
@@ -1868,7 +1727,7 @@ function apply(
 		}
 	}
 	for (const id of removed) {
-		mapping.push({ oldId: id, newId: null, fate: cutIds.has(id) ? "cut" : "retired" });
+		mapping.push({ oldId: id, newId: null, fate: "retired" });
 		claimed.add(id);
 	}
 	for (const [id, survivor] of absorbed) {
@@ -1950,8 +1809,7 @@ function apply(
 	const groups = new Map<OperationIntent, number[]>();
 	mapping.forEach((m, index) => {
 		const part =
-			(m.fate === "retired" || m.fate === "cut") &&
-			(intent === "copy" || intent === "insert" || intent === "move")
+			m.fate === "retired" && (intent === "copy" || intent === "insert" || intent === "move")
 				? "delete"
 				: m.fate === "kept" && ["copy", "insert", "delete", "replace"].includes(intent)
 					? "modify"
@@ -1990,7 +1848,6 @@ function apply(
 				(m) => m.file === wrapper?.file && samePath(m.path, wrapper.path),
 			)?.id ?? null;
 	}
-	if (request.operation === "copyBlocks") focusId = targets[0]?.id ?? null;
 	if (request.operation === "editInline") focusId = targets[0]?.id ?? null;
 	if (intent === "delete" && targets.length) {
 		const focused = targets[0];
@@ -2024,11 +1881,7 @@ function apply(
 		summary: {
 			key: ["op", request.operation].join(".") as `op.${string}`,
 			params: {
-				count:
-					request.operation === "discardCut"
-						? retiredCuts
-						: (inlineCount ?? pastedCount ?? (targets.length || 1)),
-				...(retiredCuts ? { retiredCuts } : {}),
+				count: inlineCount ?? (targets.length || 1),
 				...(request.operation === "wrapIn" && args.unwrap !== true
 					? { type: String(args.type) }
 					: {}),
@@ -2057,14 +1910,9 @@ function apply(
 		},
 		identity,
 		evidence: bindAllocatedEvidence(evidence, identity),
-		clipboard,
-		...(clipboardText !== undefined ? { clipboardText } : {}),
 		history: {
-			focus: { file: request.targets[0].file, nodeId: targets[0]?.id ?? null, role: "handle" },
 			before: files.map((f) => ({ ...f })),
 			after: documents.map((d) => ({ path: d.path, source: d.tree.stream.source })),
-			identity: context.identity,
-			clipboard: context.clipboard ?? null,
 		},
 	};
 	return {
