@@ -43,8 +43,12 @@ export function readScorm2004InteractionEvidence(raw: string): InteractionEviden
 const CHOICE_SELECTION_LIMIT = 36;
 const LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/gu;
 
-function scormInteractionType(assessmentType: string | undefined, response: string): string {
-	if (assessmentType === "assessmentGroup" || isWordedAnswer(assessmentType)) return "other";
+function scormInteractionType(
+	{ assessmentType, answerInWords }: TrackInteractionOptions,
+	response: string,
+): string {
+	if (assessmentType === "assessmentGroup" || answerInWords || isWordedAnswer(assessmentType))
+		return "other";
 	if (assessmentType === "textResponse" || assessmentType === "fillBlank") return "long-fill-in";
 	if (assessmentType === "rating") return "likert";
 	return response.split("[,]").length > CHOICE_SELECTION_LIMIT ? "other" : "choice";
@@ -356,7 +360,7 @@ export class Scorm2004Runtime implements SCORMRuntime {
 		this.saveSuspendDataObject(data);
 
 		if (accepted) {
-			const type = scormInteractionType(options?.assessmentType, storedResponse);
+			const type = scormInteractionType(options ?? {}, storedResponse);
 			this.report(`cmi.interactions.${n}.type`, type);
 			const answer = learnerResponse(type, storedResponse);
 			if (answer || type === "long-fill-in")

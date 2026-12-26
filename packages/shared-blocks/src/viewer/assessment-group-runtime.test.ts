@@ -1062,6 +1062,80 @@ it.each([
 					return id ? document.getElementById(id)?.textContent : null;
 				}),
 			).toEqual(expected);
+			expect(
+				Array.from(
+					document.querySelectorAll(".praxity-ag-review-links .praxity-choice-status"),
+					(status) =>
+						Array.from(status.querySelectorAll('svg[aria-hidden="true"] path'), (path) =>
+							path.getAttribute("d"),
+						),
+				),
+				"a tick, a cross or a question mark, and nothing beside an unanswered question",
+			).toEqual([
+				["M5 12l5 5l10 -10"],
+				["M18 6l-12 12M6 6l12 12"],
+				["M8 8a3.5 3 0 0 1 3.5 -3h1a3.5 3 0 0 1 3.5 3a3 3 0 0 1 -2 3a3 4 0 0 0 -2 4M12 19l0 .01"],
+				[],
+			]);
+		} finally {
+			dispose();
+		}
+	},
+);
+
+it.each([
+	[
+		"its own title",
+		'<h1>Page</h1><h2>Section</h2><div data-assessment-group-header="group"><h3>Quiz</h3></div>',
+		"H4",
+	],
+	[
+		"no title, under a section",
+		'<h1>Page</h1><h2>Section</h2><div data-assessment-group-header="group"></div>',
+		"H3",
+	],
+	[
+		"no title, after another group's results",
+		'<h1>Page</h1><h2>Section</h2><div data-assessment-group-results=""><h3>Review questions</h3></div><div data-assessment-group-header="group"></div>',
+		"H3",
+	],
+	[
+		"no title, on a slide after one with deeper headings",
+		'<section data-deck-slide="one"><h2>One</h2><h3>Part</h3></section><div data-assessment-group-header="group"></div>',
+		"H2",
+	],
+	["no title or section", '<h1>Page</h1><div data-assessment-group-header="group"></div>', "H2"],
+	["a level 6 title", '<div data-assessment-group-header="group"><h6>Quiz</h6></div>', "H6"],
+])(
+	"names the results list once, in a heading that fits a group with %s",
+	async (_, before, level) => {
+		installLearnerBlockState();
+		document.body.innerHTML = `${before}${assessmentMember("q1", true)}<h2>Later</h2>`;
+		const card = document.querySelector("[data-assessment-display]");
+		card?.setAttribute("data-assessment-answered", "true");
+		card?.setAttribute("data-result", "correct");
+		const dispose = initAssessmentGroups({
+			blocks: [
+				{ id: "group", type: "assessmentGroup", data: { memberBlockIds: ["q1"] } },
+				{ id: "q1", type: "assessment", data: { gradingMode: "exact" } },
+			] as PraxityBlock[],
+			labels: getStrings("en"),
+			root: document.body,
+		});
+		try {
+			await vi.waitFor(() =>
+				expect(document.querySelector(".praxity-ag-submit-btn")).not.toBeNull(),
+			);
+			document.querySelector<HTMLButtonElement>(".praxity-ag-submit-btn")?.click();
+			await vi.waitFor(() =>
+				expect(document.querySelector(".praxity-ag-review-links")).not.toBeNull(),
+			);
+			const results = document.querySelector(".praxity-ag-review-links")?.parentElement;
+			const headings = [...(results?.querySelectorAll("h1, h2, h3, h4, h5, h6") ?? [])];
+			expect(headings.map(({ tagName, textContent }) => [tagName, textContent])).toEqual([
+				[level, "Review questions"],
+			]);
+			expect(results?.innerHTML.split("Review questions")).toHaveLength(2);
 		} finally {
 			dispose();
 		}

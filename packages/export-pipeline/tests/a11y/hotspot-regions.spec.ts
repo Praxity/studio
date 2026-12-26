@@ -146,7 +146,9 @@ test("submitted hotspot retains readable markers and locks its selection", async
 	await expect(rect).toHaveCSS("opacity", "1");
 	const marker = rect.locator("xpath=following-sibling::span");
 	await expect(marker).toHaveCSS("opacity", "1");
-	await expect(marker).toHaveText("✓ 1");
+	await expect(marker).toHaveText("1");
+	await expect(marker.locator("svg")).toBeVisible();
+	await expect(rect).toHaveAccessibleDescription("Correct");
 	await rect.focus();
 	await page.keyboard.press("Enter");
 	await expect(rect).toHaveAttribute("aria-pressed", "true");
@@ -161,6 +163,20 @@ test("hotspot retry returns focus to the first answer at 160 px", async ({ page 
 	await polygon.focus();
 	await page.keyboard.press("Enter");
 	await page.locator("[data-assessment-submit]").click();
+	const marker = polygon.locator("xpath=following-sibling::span");
+	await expect(marker).toHaveText("2");
+	await expect(marker.locator("svg")).toBeVisible();
+	await expect(polygon).toHaveAccessibleDescription("Incorrect");
+	const result = page.locator(".praxity-hotspot-results li");
+	await expect(result).toHaveText(["Distractor area Incorrect"]);
+	expect(
+		await marker.evaluate((element) => getComputedStyle(element).color),
+		"the marker and its word share one colour",
+	).toBe(
+		await result
+			.locator(".praxity-answer-result")
+			.evaluate((element) => getComputedStyle(element).color),
+	);
 	const retry = page.getByRole("button", { name: "Try again", exact: true });
 	await expect(retry).toBeVisible();
 	await retry.focus();

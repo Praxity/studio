@@ -188,6 +188,31 @@ Assessment controls must preserve native semantics, question descriptions and de
   until Submit. Chosen circles and ticked boxes set `print-color-adjust: exact`, because browsers
   leave out backgrounds when they print and a white mark would vanish on white paper.
 
+- `shared-blocks.css`: Self-check, highlight, write your own options and the retrieval sheet share one
+  title size (`--type-h3`, the question size), one outlined Start over button and one small, quiet
+  line about where answers go. Each keeps its own approved sentence, because each stores or sends
+  something different. The retrieval sheet has no Start over button: it holds only a date and a side,
+  and both are changed directly. With forced colours the browser removes the main buttons' fill, so
+  they get a border too. Without it they looked like plain text beside an outlined Start over.
+
+- `AssessmentResult`: Every question type shows a result the same way: a tick or a cross, the word
+  "Correct" or "Incorrect", and the success or error text colour. Matching, blanks, sorting and
+  rating rows, and the picture question all use this one component. Choice questions show the same
+  icon, word and colour in their own larger markup, and add "Correct answer" for a missed option.
+  An ordering question has only its overall result. A wrong sorting or rating row adds the expected
+  answer on its own line. Review comments leave that line and the picture's list out of the text they
+  attach to, so a comment keeps its place and never stores a learner's result.
+
+- `FillBlankPreview`: A blank's result sits under its field. Beside the field, the word read as part
+  of the sentence.
+
+- `HotspotPreview`: Before checking, a tick marks each chosen spot, as in a tick box. After checking,
+  a chosen spot shows a tick or a cross. The words are in a list under the picture, because a word on
+  a small spot would cover the picture or its neighbours. Each spot's button is described by its
+  word. When results are hidden, the tick still means only "chosen". Known gap: a spot the
+  learner missed isn't shown, even when the course reveals answers, so a partly right question can
+  list only "Correct" spots above an overall "Incorrect".
+
 ### `packages/shared-blocks/src/viewer/assessment-group-runtime.ts`
 
 - `showMissing`: Without `requireAll`, a group marks the answered questions, then shows the
@@ -206,6 +231,15 @@ Assessment controls must preserve native semantics, question descriptions and de
 
   Evidence: `packages/shared-blocks/tests/unanswered-submission.test.tsx`, "a group submitted with an
   unanswered question".
+
+- `reviewHeading`: The results list shows "Review questions" as a heading, one level below the nearest
+  heading at or before the group's header, which is the group's own title when it has one. Headings
+  in other groups' results lists and on other slides don't count, so the level never depends on the
+  order of submission or on hidden slides. The list was a `nav` that only screen readers heard named.
+  It is now a plain container, so the name is announced once, as a heading learners can jump to.
+  `resumeFocusTarget` skips this heading. On a page without a title of its own, returning would
+  otherwise put focus on the results, past the questions. Each result has the same mark as on its
+  question. "Not answered" has none, because nothing was marked.
 
 ## Sources
 

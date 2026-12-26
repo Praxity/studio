@@ -79,12 +79,6 @@ Release tooling admits exact source and artifact bytes. Local checks select the 
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
 
-### scripts/check-candidate-freshness.mjs
-
-- `checkCandidateFreshness`: Allow two hours from the first uncovered server push/merge, not from
-  each new head. This covers 30 minutes capacity + 75 minutes build/setup without resetting during
-  busy days.
-
 ### scripts/ci-browser.mjs
 
 - `visible`: Prefix every segment in both operands so glob wildcards also match dotfiles. Keeping **
@@ -124,8 +118,8 @@ Release tooling admits exact source and artifact bytes. Local checks select the 
   files edited by the PR; fork PRs use the hosted runner instead of `vars.STUDIO_BROWSER_RUNNER`.
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
-- `allWorkflows`: Self-hosted jobs allow main pushes only for candidate build-ahead. Nothing may
-  launch the frozen Electron app's QA suite (it opened Studio windows on the owner's screen).
+- `allWorkflows`: Nothing may launch the frozen Electron app's QA suite (it opened Studio windows on
+  the owner's screen).
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
 

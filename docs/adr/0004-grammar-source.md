@@ -77,7 +77,7 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 
 ### `packages/grammar/src/frontmatter-range.ts`
 
-- `findFrontmatterRange`: Dependency-free fence ownership for the lexer, metadata reader and source editor. Raw offsets include one optional leading BOM and the authored line endings.
+- `findFrontmatterRange`: Dependency-free fence ownership for the lexer and metadata readers. Raw offsets include one optional leading BOM and the authored line endings.
 
 ### `packages/grammar/src/line-endings.ts`
 
@@ -173,14 +173,6 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 - `lessonPageBodyBlocks`: Preview and output callers may select projected page content without its generated title; raw author nodes and full self-check Content stay private.
 - `withLessonIds`: Rebuild ID-bearing projections from an existing parse after identity resolution.
 
-### `packages/grammar/src/source-edit.ts`
-
-- `yamlEditDocument.input`: YAML accepts LF/CRLF only. Normalize lone CR without moving any raw offset, then restore CST trivia so collection edits retain the author's bytes.
-- `setYamlPath`: Edit only the selected value or collection entry. CST tokens retain authored trivia; document serialization would rewrite unrelated flow syntax and EOLs.
-- `setYamlPath.text`: Flow replacements fit anywhere a value can occur, including inline maps. Multiline strings use quoted escapes so no neighbouring indentation changes.
-- `setYamlPath.first`: Delete the entry's own line, leaving preceding standalone comments and the following entry's indentation at their exact offsets.
-- `setYamlPath`: Reject an edit whose syntax changes the wrong data, before returning any bytes.
-
 ### `packages/grammar/src/supported-blocks.ts`
 
 - `RETIRED_BLOCK_TYPES`: Tombstones retained so stale persisted content fails clearly instead of disappearing.
@@ -208,8 +200,6 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 
 ### `packages/grammar/src/v4/lex/offsets.ts`
 
-- `toUtf8Offset`: UTF-8 encodes isolated surrogates as U+FFFD, as TextEncoder does.
-- `toUtf16Offset`: Rejects byte offsets inside a UTF-8 scalar instead of rounding a write boundary.
 - `lineColumn`: One-based UTF-16 columns. A CRLF break completes after LF, a lone CR after CR.
 
 ### `packages/grammar/src/v4/lex/settings.ts`

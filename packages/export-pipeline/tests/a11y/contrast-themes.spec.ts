@@ -477,6 +477,51 @@ test.describe("theme variants", () => {
 			expect(outlines.circles).toBe(outlines.ticks);
 		});
 
+	test("the four practice activities share a title size and a privacy line", async ({ page }) => {
+		const baseUrl = readThemeVariantUrl(THEME_URLS.light);
+		expect(baseUrl, "Missing light theme URL").toBeTruthy();
+		if (!baseUrl) return;
+		await page.goto(`${baseUrl}/page-3.html`, { waitUntil: "domcontentloaded" });
+		await waitForHydration(page);
+		const probe = page.locator("[data-probe]");
+		await page
+			.locator(".praxity-block")
+			.first()
+			.evaluate((block) => {
+				block.insertAdjacentHTML(
+					"beforebegin",
+					`<div data-probe>
+						<div class="praxity-self-check"><div class="praxity-scene"><div class="praxity-scene-title"><div class="praxity-assessment-question-header"><h2 class="praxity-assessment-stem">Task</h2></div></div></div><p data-self-check-mode>Notice</p></div>
+						<div class="praxity-highlight" data-highlight><h3>Task</h3><p class="praxity-assessment-choice-hint" data-highlight-memory-notice>Notice</p></div>
+						<div class="praxity-write-distractors praxity-self-check"><h3>Task</h3><p data-distractor-destination>Notice</p></div>
+						<div class="praxity-retrieval-sheet" data-retrieval-sheet><h2>Task</h2><p data-retrieval-memory-notice>Notice</p><div data-retrieval-side="front"><h4>Questions</h4></div></div>
+					</div>`,
+				);
+			});
+		const text = (selector: string) =>
+			probe.locator(selector).evaluateAll((elements) =>
+				elements.map((element) => {
+					const { color, fontSize, fontWeight, lineHeight } = getComputedStyle(element);
+					return { color, fontSize, fontWeight, lineHeight };
+				}),
+			);
+		const titles = (await text(":is(h2, h3)")).map(({ fontSize }) => fontSize);
+		expect(titles).toHaveLength(4);
+		const question = page.locator("p.praxity-assessment-stem").first();
+		for (const title of titles)
+			await expect(question, "one title size, the same as a question's").toHaveCSS(
+				"font-size",
+				title,
+			);
+		expect(
+			Number.parseFloat((await text("h4"))[0].fontSize),
+			"a side of the sheet is quieter than its title",
+		).toBeLessThan(Number.parseFloat(titles[0]));
+		const notices = await text("p");
+		expect(notices).toHaveLength(4);
+		for (const notice of notices) expect(notice).toEqual(notices[0]);
+	});
+
 	for (const mode of ["light", "dark"] as const) {
 		for (const forcedColors of ["none", "active"] as const) {
 			test(`assessment controls retain contrast with their owning tokens ${mode} ${forcedColors}`, async ({

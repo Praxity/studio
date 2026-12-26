@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
 import { studioRepositories } from "./studio-repositories.mjs";
 
 test("source and candidate repositories have independent explicit settings", () => {
@@ -53,24 +51,4 @@ for (const name of ["STUDIO_SOURCE_REPO", "STUDIO_CANDIDATE_REPO"]) {
 			);
 		});
 	}
-	test(`installer refuses missing ${name} before starting`, () => {
-		const env = {
-			...process.env,
-			GITHUB_ACTIONS: "false",
-			STUDIO_SOURCE_REPO: "fixture/source",
-			STUDIO_CANDIDATE_REPO: "fixture/candidates",
-		};
-		delete env[name];
-		const result = spawnSync(
-			process.execPath,
-			[
-				fileURLToPath(new URL("../../../scripts/install-internal-studio.mjs", import.meta.url)),
-				"--rubato",
-				"unused",
-			],
-			{ env, encoding: "utf8" },
-		);
-		assert.equal(result.status, 1);
-		assert.match(result.stderr + result.stdout, new RegExp(name));
-	});
 }

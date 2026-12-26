@@ -104,7 +104,6 @@ jobs:
               - 'biome.json'
               - '.github/actions/**'
               - '.github/workflows/ci.yml'
-              - '.github/workflows/cli-candidate.yml'
               - '.github/workflows/cli-proof.yml'
               - 'apps/cli/scripts/build-cli-archives.sh'
               - '**/*.prax'

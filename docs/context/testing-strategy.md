@@ -83,15 +83,8 @@ CI doesn't limit how long a test takes. The check that failed a new test over
 timeouts still apply. A failed test, an unhandled error or a crashed run fails
 the Vitest step.
 
-The macOS nightly, switched off on 2026-12-21, runs packages with three workers, then one desktop job
-that inherits the single-worker Darwin rule. The first split nightly measured
-17.3 and 19.7 minutes of desktop Vitest, both below the agreed 25-minute
-threshold for folding the shards back together. Desktop allows 66 minutes,
-rounded up from 1.5 times 37 minutes plus 10 minutes of setup; it has no capacity
-wait. Separate jobs release the shared runner between invocations and report
-each invocation's wall time. Node checks run in the packages job; both workflows
-read `scripts/serial-node-tests.txt` to isolate lifecycle checks from the
-remaining Node files.
+The Node checks job reads `scripts/serial-node-tests.txt` to run the lifecycle
+checks apart from the remaining Node files.
 
 The SIGKILL recovery test keeps its complete-save 2,000 ms bound on Linux and
 Windows. macOS still checks recovery and exact recovered bytes. Test jobs allow
@@ -561,33 +554,12 @@ missing required fixtures, and await the target lazy island before interacting.
 Visual option cases check computed appearance and geometry with the compiled CSS.
 
 The Electron app, its QA suite and launch scripts have been deleted.
-Formal, private and internal CLI candidates share the Intel MacBook Pro runner
-under its non-admin account. Formal dry runs retain shipped CLI and headless
-browser journeys; internal builds use x64 native smoke and arm64 packaging checks.
-Every main push builds an internal candidate for its exact SHA. Squash admission
-uses the merged PR head, equal Git trees and the squash commit's first parent as
-the candidate's exact recorded main base and ancestor. Its newest CI run must
-succeed with a successful `merge-gate` and `Candidate base <SHA>` step in `changes`.
-CI records the main SHA fetched for that run; old candidates without the step
-refuse and can use a full main dispatch instead. PR/job lists paginate. Installer
-fixtures exercise the same admission owner, newest admitted main selection,
-main-push reuse, non-main source refusal and private-draft requirements.
-`CLI candidate freshness` runs hourly on `ubicloud-standard-2`. Main's commit gets
-two hours from the oldest uncovered server push/merge for capacity, build and
-setup. A successful or in-progress candidate for that update or a newer main
-update clears the gap. New merges cannot reset the deadline. Tests cover repeated
-fresh merges, future committer dates, paginated activity/runs, the exact boundary,
-unrelated runs, failures and queued runs.
-Green-main build-ahead, requested internal installs and formal dry runs have
-separate pending queues. Public publication refuses during hosted admission and
-again in the publisher until Rubato checks the exact pack on native arm64.
-`ci-minutes.test.mjs` scans every workflow and permits only scheduled or manual
-self-hosted runs, plus `push` to exactly `[main]` in `cli-candidate.yml`.
-Mutation cases refuse PR events, wildcard or other push branches, tags and pushes
-in any other self-hosted workflow. Runner detection includes private labels,
-label arrays and matrix expressions, and refuses unresolved runner expressions
-on PRs. It checks shared runner
-routing and queue separation. The native release and preview workflows have retired.
+Formal dry runs of `cli-release.yml` retain shipped CLI and headless browser
+journeys. Public publication refuses during hosted admission and again in the
+publisher until Rubato checks the exact pack on native arm64.
+`ci-minutes.test.mjs` scans every workflow and refuses self-hosted runners, paid
+runner labels and runner expressions it can't resolve. It also checks shared
+runner routing. The native release and preview workflows have retired.
 Dependency audits run on dependency/configuration PR changes, every Monday at
 08:00 UTC, and manual Security runs.
 

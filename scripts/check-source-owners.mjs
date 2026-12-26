@@ -458,12 +458,6 @@ const learnerSchedulerExceptions = [
 		expression: "window.requestIdleCallback",
 		reason: "Metadata next() checks its lifetime current() and cancelled flag before work.",
 	},
-	{
-		path: "packages/shared-blocks/src/blocks/video-player/use-youtube-player.ts",
-		expression: "setInterval",
-		reason:
-			"The YouTube poll checks destroyed, playerRef and readyRef before UI-only time updates.",
-	},
 ];
 export function checkLifetimeOwners(path, source, program) {
 	path = path.replaceAll("\\", "/");
@@ -1000,11 +994,6 @@ export function checkSelfCheckOwners(path, source, program) {
 		if (
 			path === "packages/export-pipeline/template/src/island-loader.ts" &&
 			expression === "import(moduleUrl)"
-		)
-			return;
-		if (
-			path === "scripts/install-internal-studio.mjs" &&
-			expression === "import(pathToFileURL(join(root, path)).href)"
 		)
 			return;
 		const binding = authorBinding(node);

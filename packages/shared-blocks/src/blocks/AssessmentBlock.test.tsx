@@ -1010,10 +1010,10 @@ describe("reveal answers across assessment types", () => {
 			),
 		).toEqual(["Risk: Mitigation"]);
 		expect(
-			container.querySelectorAll('.praxity-matching-result[data-result="correct"]'),
+			container.querySelectorAll('.praxity-answer-result[data-result="correct"]'),
 		).toHaveLength(1);
 		expect(
-			container.querySelectorAll('.praxity-matching-result[data-result="incorrect"]'),
+			container.querySelectorAll('.praxity-answer-result[data-result="incorrect"]'),
 		).toHaveLength(1);
 		expect(container.querySelector("[data-block-id='matching']")).toHaveAttribute(
 			"data-score",
@@ -1029,7 +1029,7 @@ describe("reveal answers across assessment types", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Submit" }));
 		expect(correct.container.querySelector("[data-assessment-correct-answers]")).toBeNull();
 		expect(
-			correct.container.querySelectorAll('.praxity-matching-result[data-result="correct"]'),
+			correct.container.querySelectorAll('.praxity-answer-result[data-result="correct"]'),
 		).toHaveLength(2);
 		expect(correct.container.querySelector("[data-block-id='matching']")).toHaveAttribute(
 			"data-score",
@@ -2145,6 +2145,37 @@ describe("PreviewAssessmentBlock — hotspot", () => {
 		expect(second.container.querySelector("[data-score]")).toHaveAttribute("data-score", "10");
 	});
 
+	it.each([
+		["en", "Submit", "Correct", "Incorrect"],
+		["fr", "Soumettre", "Correct", "Incorrect"],
+	])("marks each chosen spot in %s once checked", (locale, submit, correct, incorrect) => {
+		const { container } = showSpots(spots(true), locale);
+		fireEvent.click(spot("Valve"));
+		fireEvent.click(spot("Lamp"));
+		expect(spot("Lamp").nextElementSibling).toHaveTextContent("✓ 3");
+		expect(container.querySelector(".praxity-hotspot-results")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: submit }));
+		expect(spot("Valve")).toHaveAccessibleDescription(correct);
+		expect(spot("Lamp")).toHaveAccessibleDescription(incorrect);
+		expect(spot("Gauge")).not.toHaveAccessibleDescription();
+		expect(spot("Lamp").nextElementSibling).toHaveTextContent(/^3$/);
+		expect(spot("Lamp").nextElementSibling).toHaveAttribute("data-result", "incorrect");
+		expect(
+			[...container.querySelectorAll(".praxity-hotspot-results li")].map((row) => row.textContent),
+		).toEqual([`Valve ${correct}`, `Lamp ${incorrect}`]);
+	});
+
+	it("shows no spot results when the author turns feedback off", () => {
+		const block = spots(true);
+		(block.data as { feedbackEnabled?: boolean }).feedbackEnabled = false;
+		const { container } = showSpots(block);
+		fireEvent.click(spot("Lamp"));
+		fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+		expect(container.querySelector(".praxity-hotspot-results")).toBeNull();
+		expect(container.querySelector('[data-result="incorrect"].praxity-answer-result')).toBeNull();
+		expect(spot("Lamp").nextElementSibling).not.toHaveAttribute("data-result");
+	});
+
 	it("marks one of two correct spots as wrong", () => {
 		const { container } = showSpots(spots(true));
 		fireEvent.click(spot("Valve"));
@@ -2526,6 +2557,7 @@ describe("PreviewAssessmentBlock — fill blank", () => {
 		expect(card).toHaveAttribute("data-passed", "true");
 		expect(card).toHaveAttribute("data-assessment-answered", "true");
 		expect(container.querySelectorAll(".praxity-fill-blank-status")).toHaveLength(1);
+		expect(container.querySelectorAll(".praxity-fill-blank-status svg")).toHaveLength(1);
 	});
 
 	it("treats an all-open scored block as completion-only", () => {

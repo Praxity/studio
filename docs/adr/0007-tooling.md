@@ -42,7 +42,6 @@ Ownership guards and equivalence checks must fail closed without confusing gener
 - `checkSelfCheckOwners.visit`: The `value.kind` discriminator in `packages/shared-blocks/src/self-check-state.ts` validates saved state and does not read a source node.
 - `checkSelfCheckOwners.visit`: The admitted `read` and `identity` cache writes in `apps/cli/src/main/studio/project-session.ts` retain author-session state. The export-input owner subsequently constructs the prompt projection; caching alone does not publish Content.
 - `checkSelfCheckOwners.visit`: Published islands load browser URLs; they cannot resolve Node grammar modules.
-- `checkSelfCheckOwners.visit`: The dynamic loader in `scripts/install-internal-studio.mjs` imports installer APIs from the reviewed Rubato checkout.
 - `checkSelfCheckOwners.visit.computedDataKey`: Unknown keys could select raw Content. Restrict this fail-closed rule to pattern block-data reads; ordinary indexed presentation records stay usable.
 - `checkSelfCheckOwners.visit.upstreamModule`: Only the Content owner may call upstream validation, through its trimmed value bridge. Studio's codec alone admits persisted envelopes.
 - `checkSelfCheckOwners.visit.distractorRawContent`: The locale lookup in `packages/shared-blocks/src/i18n/practice-host-strings.ts` aliases imported UI strings without reading authored Content.
@@ -133,13 +132,6 @@ Ownership guards and equivalence checks must fail closed without confusing gener
 
 - `git`: Detached maintenance can rewrite .git/shallow during the next fetch.
 - `module initialization`: A successful deepen can leave the pinned PR merge tip shallow indefinitely. Bound incremental fetches to 63 commits before requesting both full histories once.
-
-### `scripts/install-internal-studio.mjs`
-
-- `installInternalStudio`: A missing origin still gets explicit setup instructions, without leaking Git stderr.
-- `installInternalStudio.version`: Older installed packs expose only the original version subcommand.
-- `installInternalStudio.settled`: Synchronous children finish their own recovery before scratch is removed.
-- `installInternalStudio`: The refusal still reports that version inspection failed.
 
 ### `scripts/learning-patterns-admission.mjs`
 
