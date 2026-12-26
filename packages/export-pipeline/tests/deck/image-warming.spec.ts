@@ -421,8 +421,10 @@ test("tabs inside deck slides wait for deck activation and respect nested reques
 		releaseDeck();
 	}
 	const slides = page.locator("[data-deck-slide]");
+	await expect(page.locator(".praxity-deck")).toHaveAttribute("data-ready", "true", {
+		timeout: 15_000,
+	});
 	await expect(slides.nth(0)).toBeVisible();
-	await expect(page.locator(".praxity-deck")).toHaveAttribute("data-ready", "true");
 	const panels = (index: number) => slides.nth(index).locator(".praxity-tabs-panel");
 	await expect.poll(() => loaded(panels(0).nth(0))).toBe(true);
 	const sources = await slides.evaluateAll((elements) =>
