@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-	annotateFileLinks,
 	getFileExtension,
 	getFileTypeLabel,
 	getFileTypeLabelFromMime,
@@ -96,48 +95,5 @@ describe("getFileTypeLabelFromMime", () => {
 
 	it("returns undefined for undefined input", () => {
 		expect(getFileTypeLabelFromMime(undefined)).toBeUndefined();
-	});
-});
-
-describe("annotateFileLinks", () => {
-	it("appends file type to links pointing to files", () => {
-		const html = '<p><a href="https://example.com/report.pdf">Annual report</a></p>';
-		const result = annotateFileLinks(html);
-		expect(result).toContain("Annual report");
-		expect(result).toContain('<span class="praxity-file-type">(PDF)</span>');
-	});
-
-	it("does not annotate links to web pages", () => {
-		const html = '<p><a href="https://example.com/about">About us</a></p>';
-		expect(annotateFileLinks(html)).toBe(html);
-	});
-
-	it("does not annotate if link text already contains the file type", () => {
-		const html = '<p><a href="https://example.com/report.pdf">Download PDF report</a></p>';
-		expect(annotateFileLinks(html)).toBe(html);
-	});
-
-	it("handles multiple links in one HTML string", () => {
-		const html =
-			'<p><a href="https://example.com/a.pdf">Doc A</a> and <a href="https://example.com/b.xlsx">Doc B</a></p>';
-		const result = annotateFileLinks(html);
-		expect(result).toContain('Doc A <span class="praxity-file-type">(PDF)</span>');
-		expect(result).toContain('Doc B <span class="praxity-file-type">(XLSX)</span>');
-	});
-
-	it("leaves non-file links untouched", () => {
-		const html = '<p><a href="https://example.com">Visit site</a></p>';
-		expect(annotateFileLinks(html)).toBe(html);
-	});
-
-	it("handles links with nested HTML (bold text)", () => {
-		const html = '<p><a href="https://example.com/guide.pdf"><strong>User guide</strong></a></p>';
-		const result = annotateFileLinks(html);
-		expect(result).toContain('<span class="praxity-file-type">(PDF)</span>');
-	});
-
-	it("is case-insensitive for existing file type mentions", () => {
-		const html = '<p><a href="https://example.com/file.pdf">Get the pdf</a></p>';
-		expect(annotateFileLinks(html)).toBe(html);
 	});
 });

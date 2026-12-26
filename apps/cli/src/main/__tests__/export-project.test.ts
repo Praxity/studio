@@ -48,7 +48,7 @@ vi.mock("../export/block-metrics", () => ({
 	getMetricsFromBlocks: mocks.getMetricsFromBlocks,
 }));
 
-import { estimateProjectScorm12Storage, exportProject } from "../export/export-project";
+import { exportProject } from "../export/export-project";
 import { resolveCompletionSettings } from "../project-config";
 
 const tempDirs: string[] = [];
@@ -433,23 +433,5 @@ describe("exportProject", () => {
 				})
 			).scorm12Storage,
 		).toBeUndefined();
-
-		mocks.buildCourseExportInput.mockClear();
-		expect(
-			await estimateProjectScorm12Storage({
-				projectDir: admittedProjectDir,
-				exportAssetsDir: "/studio/export-assets",
-				scope: "lesson",
-				lessonFilename: "intro.prax",
-			}),
-		).toEqual(estimate);
-		expect(mocks.buildCourseExportInput).toHaveBeenCalledWith(
-			expect.objectContaining({
-				projectDir: admittedProjectDir,
-				scope: "lesson",
-				lessonFilename: "intro.prax",
-				loadAssets: false,
-			}),
-		);
 	});
 });

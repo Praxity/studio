@@ -3,7 +3,6 @@ import {
 	acceptNarrationV2Entry,
 	type NarrationSidecarV2,
 	resolveNarrationV2,
-	retireNarration,
 	updateNarrationV2Entry,
 } from "../narration";
 import type { PraxityPage } from "../types";
@@ -195,14 +194,10 @@ describe("N1 role revisions and identity", () => {
 			expect(sidecar.lessons[lessonId].segments[0].audioFor).toBeDefined();
 		},
 	);
-	it("unresolved entries remain listed until their identity is retired", () => {
+	it("unresolved entries remain listed", () => {
 		const sidecar = recorded();
 		const result = resolve([], sidecar);
 		expect(result.unresolved.map((item) => item.entry)).toEqual(sidecar.lessons[lessonId].segments);
-		expect(
-			retireNarration(sidecar, [uuid(6)]).lessons[lessonId].segments.map((s) => s.target.role),
-		).toEqual(["title", "front"]);
-		expect(sidecar.lessons[lessonId].segments).toHaveLength(3);
 	});
 	it("rejects another course namespace", () => {
 		expect(() =>

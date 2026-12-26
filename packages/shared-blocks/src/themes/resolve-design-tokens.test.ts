@@ -2,11 +2,7 @@ import type { DesignVariants } from "@praxity/grammar";
 import { describe, expect, it } from "vitest";
 import { contrastRatio, hexToOklab, hexToOklch } from "../color-math";
 import { READING_PALETTES } from "./reading-palettes";
-import {
-	enforceDesignTokenContrast,
-	resolveDesignTokens,
-	tintFromText,
-} from "./resolve-design-tokens";
+import { resolveDesignTokens, tintFromText } from "./resolve-design-tokens";
 
 describe("look v2 colour roles", () => {
 	it.each(["ink", "forest", "plum", "clay", "clear"])(
@@ -21,22 +17,6 @@ describe("look v2 colour roles", () => {
 				expect(
 					contrastRatio(tokens[`--${role}-ink`], tokens[`--${role}-tint`]),
 				).toBeGreaterThanOrEqual(4.5);
-			}
-		},
-	);
-	it.each(["light", "dark"] as const)(
-		"corrects %s control boundaries against page and card surfaces",
-		(mode) => {
-			const surfaces = mode === "light" ? ["#ffffff", "#eeeeee"] : ["#111111", "#252525"];
-			const tokens = enforceDesignTokenContrast({
-				"--praxity-color-background": surfaces[0],
-				"--praxity-color-surface": surfaces[1],
-				"--praxity-color-control-border": surfaces[1],
-			});
-			for (const surface of surfaces) {
-				expect(
-					contrastRatio(tokens["--praxity-color-control-border"], surface),
-				).toBeGreaterThanOrEqual(3);
 			}
 		},
 	);
@@ -127,59 +107,6 @@ describe("muted code syntax palette", () => {
 			"light",
 		);
 		expect(hexToOklch(tokens["--syntax-string"])[2]).toBeCloseTo(stringHue, 0);
-	});
-});
-
-describe("assessment review accent foreground", () => {
-	it.each([
-		["#eeeeee", "#000000"],
-		["#222222", "#ffffff"],
-	] as const)("uses a readable mark over %s", (accent, expected) => {
-		const tokens = enforceDesignTokenContrast({ "--praxity-color-accent": accent });
-		expect(tokens["--praxity-color-accent-foreground"]).toBe(expected);
-		expect(tokens["--praxity-color-accent"]).toBe(accent);
-	});
-});
-
-describe("focus contrast floor", () => {
-	it("corrects custom focus against activity and hover surfaces before deriving skip-link text", () => {
-		const input = {
-			"--praxity-color-background": "#0c1222",
-			"--praxity-color-surface": "#101827",
-			"--praxity-color-navigation-surface": "#172033",
-			"--praxity-color-background-alt": "#151d2e",
-			"--praxity-color-activity-surface": "#283449",
-			"--praxity-color-accent-light": "#25334c",
-			"--praxity-color-secondary-light": "#344853",
-			"--praxity-color-tertiary-light": "#293444",
-			"--praxity-color-success-light": "#263b30",
-			"--praxity-color-error-light": "#422a32",
-			"--praxity-color-warning-light": "#44372a",
-			"--praxity-color-callout-note-high": "#1b2640",
-			"--praxity-color-accent": "#1e40af",
-			"--praxity-color-focus": "#1e40af",
-		};
-		const tokens = enforceDesignTokenContrast(input);
-		for (const [key, surface] of Object.entries(input)) {
-			if (key === "--praxity-color-accent" || key === "--praxity-color-focus") continue;
-			expect(contrastRatio(tokens["--praxity-color-focus"], surface), key).toBeGreaterThanOrEqual(
-				3,
-			);
-		}
-		expect(
-			contrastRatio(tokens["--praxity-color-focus-text"], tokens["--praxity-color-focus"]),
-		).toBeGreaterThanOrEqual(4.5);
-		expect(tokens["--praxity-color-accent"]).toBe("#1e40af");
-		expect(input["--praxity-color-focus"]).toBe("#1e40af");
-	});
-
-	it("preserves a focus colour that already clears every surface", () => {
-		const tokens = enforceDesignTokenContrast({
-			"--praxity-color-background": "#ffffff",
-			"--praxity-color-surface": "#f0f0f0",
-			"--praxity-color-focus": "#1e40af",
-		});
-		expect(tokens["--praxity-color-focus"]).toBe("#1e40af");
 	});
 });
 

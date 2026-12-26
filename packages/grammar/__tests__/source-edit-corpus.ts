@@ -62,14 +62,6 @@ export const sourceEditCorpus = [
 	{ name: "frontmatter before pages", source: lines.join("\n") },
 ] as const;
 
-export function yamlCorpusSource(source: string): string {
-	const range = findFrontmatterRange(source);
-	if (!range || range.endIndex === -1) return source;
-	const yaml =
-		(source.startsWith("\uFEFF") ? "\uFEFF" : "") + source.slice(range.yamlStart, range.yamlEnd);
-	return /[\r\n]$/u.test(source) ? yaml : yaml.replace(/[\r\n]+$/u, "");
-}
-
 export function operationFixture(source: string) {
 	const read = readLesson(source);
 	let serial = 1;
