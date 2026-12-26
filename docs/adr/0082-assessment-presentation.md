@@ -188,6 +188,13 @@ Assessment controls must preserve native semantics, question descriptions and de
   until Submit. Chosen circles and ticked boxes set `print-color-adjust: exact`, because browsers
   leave out backgrounds when they print and a white mark would vanish on white paper.
 
+- `shared-blocks.css`: Self-check, highlight, write your own options and the retrieval sheet share one
+  title size (`--type-h3`, the question size), one outlined Start over button and one small, quiet
+  line about where answers go. Each keeps its own approved sentence, because each stores or sends
+  something different. The retrieval sheet has no Start over button: it holds only a date and a side,
+  and both are changed directly. With forced colours the browser removes the main buttons' fill, so
+  they get a border too. Without it they looked like plain text beside an outlined Start over.
+
 - `AssessmentResult`: Every question type shows a result the same way: a tick or a cross, the word
   "Correct" or "Incorrect", and the success or error text colour. Matching, blanks, sorting and
   rating rows, and the picture question all use this one component. Choice questions show the same
