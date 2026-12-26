@@ -59,7 +59,6 @@ import type { ModuleDeckOptions } from "./module-deck";
 import { optimizeResolvedImages } from "./optimize-resolved-images.ts";
 import { hasAnswerKeys } from "./patterns/choice/answer-key.ts";
 import type { MissingAsset } from "./preview/asset-references.ts";
-import { preparePageCompiler } from "./preview/compile-page.ts";
 import {
 	type CourseContext,
 	createCourseContext,
@@ -679,7 +678,6 @@ export async function preparePublicationContext(course: CourseExportInput | Desk
 	if (context.pages.length === 0) {
 		throw new EmptyCourseError(context.normalizedCourse.sourceLocale);
 	}
-	preparePageCompiler(context);
 	return context;
 }
 
@@ -1861,12 +1859,7 @@ function contentDocumentCount(artifact: CompiledCourseArtifact): number {
 export type { HiddenPassMarkQuestion } from "./html-gen.ts";
 export { type MissingAsset, MissingAssetError } from "./preview/asset-references.ts";
 export type { CompiledPage, Fragment } from "./preview/compile-page.ts";
-export {
-	compileDocument,
-	compileDocumentFrame,
-	compilePage,
-	renderNode,
-} from "./preview/compile-page.ts";
+export { compileDocument, compilePage } from "./preview/compile-page.ts";
 export type {
 	CourseContext,
 	CourseContextChanges,

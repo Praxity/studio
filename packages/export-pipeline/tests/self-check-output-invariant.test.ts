@@ -43,11 +43,10 @@ import {
 	compilePage,
 	createCourseContext,
 	deployCourse,
-	renderNode,
 	selfCheckContentInput,
 } from "../src/build";
 import type { CourseConfig } from "../src/html-gen";
-import { createCourseContextFromHtml, refreshCourseContext } from "../src/preview/course-context";
+import { createCourseContextFromHtml } from "../src/preview/course-context";
 import { selfCheckRuntimeAssets } from "../src/self-check";
 import { compilerIslandAssets } from "./fixtures/page-compiler";
 import { assertSelfCheckPackage } from "./fixtures/self-check-package";
@@ -209,7 +208,6 @@ beforeAll(async () => {
 			{ ...input, pages, totalPages: pages.length, brandLogo: undefined } as CourseConfig,
 			htmlOutput,
 		);
-		const refreshed = await refreshCourseContext(fresh, { ...input, seq: 1 }, {});
 		const deckInput = { ...input, moduleDeck: {} };
 		const freshDeck = await createCourseContext(deckInput);
 		const capturedDeck = await createCourseContextFromHtml(
@@ -219,7 +217,6 @@ beforeAll(async () => {
 		for (const [name, context] of [
 			["fresh", fresh],
 			["captured", captured],
-			["refreshed", refreshed],
 			["fresh-deck", freshDeck],
 			["captured-deck", capturedDeck],
 		] as const) {
@@ -246,12 +243,6 @@ beforeAll(async () => {
 					);
 					expect(activity.querySelectorAll("script,template,.inline-tooltip-trigger")).toHaveLength(
 						0,
-					);
-				}
-				for (const block of page.blocks) {
-					scanHtml(
-						`${name}/draft-with-siblings`,
-						renderNode(context, page.id, block.id, block, page.blocks).html,
 					);
 				}
 			}

@@ -339,7 +339,6 @@ const IMAGE_WIDTH_MAP: Record<string, string> = {
 
 export interface RenderBlockHtmlOptions {
 	lessonHeading?: LessonHeading;
-	selfCheckContextPending?: boolean;
 	sourceLocale?: string;
 	classNames?: string[];
 	extraAttributes?: string[];
@@ -371,7 +370,6 @@ function renderChildren(
 	enabledIslands?: ReadonlySet<IslandName>,
 	hiddenBlockIds?: ReadonlySet<string>,
 	sourceLocale?: string,
-	selfCheckContextPending = false,
 	answerKeys = false,
 	reading = false,
 ): string {
@@ -385,7 +383,6 @@ function renderChildren(
 						enabledIslands,
 						hiddenBlockIds,
 						sourceLocale,
-						selfCheckContextPending,
 						answerKeys,
 						reading,
 						blockIndex: blockIndex++,
@@ -906,7 +903,6 @@ function renderColumns(
 	enabledIslands?: ReadonlySet<IslandName>,
 	hiddenBlockIds?: ReadonlySet<string>,
 	sourceLocale?: string,
-	selfCheckContextPending = false,
 	answerKeys = false,
 	reading = false,
 ): string {
@@ -930,7 +926,7 @@ function renderColumns(
 			const label = renderInlineField(item, "label") || (fallback ? escapeHtml(fallback) : "");
 			const header = label ? `<h3 class="praxity-column-preset-header">${label}</h3>` : "";
 			const width = (widths[index] / largestWidth) * items.length;
-			return `<div class="praxity-column" data-node-id="${escapeHtml(item.id || `${block.id}-column-${index}`)}" style="flex:${width} 1 0px">${header}${renderChildren(item.children ?? [], strings, enabledIslands, hiddenBlockIds, sourceLocale, selfCheckContextPending, answerKeys, reading)}</div>`;
+			return `<div class="praxity-column" data-node-id="${escapeHtml(item.id || `${block.id}-column-${index}`)}" style="flex:${width} 1 0px">${header}${renderChildren(item.children ?? [], strings, enabledIslands, hiddenBlockIds, sourceLocale, answerKeys, reading)}</div>`;
 		})
 		.join("");
 	return `<div class="praxity-columns" data-preset="${escapeHtml(data.preset ?? "default")}">${columns}</div>`;
@@ -942,7 +938,6 @@ function renderCard(
 	enabledIslands?: ReadonlySet<IslandName>,
 	hiddenBlockIds?: ReadonlySet<string>,
 	sourceLocale?: string,
-	selfCheckContextPending = false,
 	answerKeys = false,
 	reading = false,
 ): string {
@@ -1003,7 +998,7 @@ function renderCard(
 				? children[0]
 				: undefined;
 		const media = leadImage
-			? `<div class="praxity-card-media" data-media="${data.media}">${renderChildren([leadImage], strings, enabledIslands, hiddenBlockIds, sourceLocale, selfCheckContextPending, answerKeys, reading)}</div>`
+			? `<div class="praxity-card-media" data-media="${data.media}">${renderChildren([leadImage], strings, enabledIslands, hiddenBlockIds, sourceLocale, answerKeys, reading)}</div>`
 			: "";
 		const front = renderChildren(
 			leadImage ? children.slice(1) : children,
@@ -1011,7 +1006,6 @@ function renderCard(
 			enabledIslands,
 			hiddenBlockIds,
 			sourceLocale,
-			selfCheckContextPending,
 			answerKeys,
 			reading,
 		);
@@ -1023,7 +1017,6 @@ function renderCard(
 						enabledIslands,
 						hiddenBlockIds,
 						sourceLocale,
-						selfCheckContextPending,
 						answerKeys,
 						reading,
 					)
@@ -1106,7 +1099,6 @@ function renderSequence(
 	enabledIslands?: ReadonlySet<IslandName>,
 	hiddenBlockIds?: ReadonlySet<string>,
 	sourceLocale?: string,
-	selfCheckContextPending = false,
 	answerKeys = false,
 	reading = false,
 ): string {
@@ -1173,7 +1165,7 @@ function renderSequence(
 					);
 				}
 			}
-			return `<li data-node-id="${escapeHtml(item.id || `${block.id}-sequence-${index}`)}" class="praxity-sequence-item"${scaledPositions ? ` data-label-position="${labelBelow[index] ? "below" : "above"}"` : ""} style="${style.join(";")}">${marker}<div class="praxity-sequence-content">${label ? `<div class="praxity-sequence-label">${label}</div>` : ""}${renderChildren(item.children ?? [], strings, enabledIslands, hiddenBlockIds, sourceLocale, selfCheckContextPending, answerKeys, reading)}</div></li>`;
+			return `<li data-node-id="${escapeHtml(item.id || `${block.id}-sequence-${index}`)}" class="praxity-sequence-item"${scaledPositions ? ` data-label-position="${labelBelow[index] ? "below" : "above"}"` : ""} style="${style.join(";")}">${marker}<div class="praxity-sequence-content">${label ? `<div class="praxity-sequence-label">${label}</div>` : ""}${renderChildren(item.children ?? [], strings, enabledIslands, hiddenBlockIds, sourceLocale, answerKeys, reading)}</div></li>`;
 		})
 		.join("");
 	const list = `<ol class="praxity-sequence" data-variant="${variant}" data-orientation="${orientation}" data-alignment="${alignment}" data-distribution="${distribution}" style="--praxity-sequence-count:${items.length}" aria-label="${escapeHtml(groupLabel)}">${listItems}</ol>`;
@@ -1245,7 +1237,6 @@ function renderAccordion(
 	enabledIslands?: ReadonlySet<IslandName>,
 	hiddenBlockIds?: ReadonlySet<string>,
 	sourceLocale?: string,
-	selfCheckContextPending = false,
 	answerKeys = false,
 	reading = false,
 ): string {
@@ -1296,8 +1287,8 @@ function renderAccordion(
 				renderInlineField(item, "label", false) ||
 				formatIndexedLabel(strings.sectionLabel || DEFAULT_RENDER_STRINGS.sectionLabel, index + 1);
 			if (reading)
-				return `<div>${renderDisclosureHeading(label, summaryId, panelId, headingLevel, true, false)}<div class="praxity-accordion-panel">${renderChildren(item.children ?? [], strings, enabledIslands, hiddenBlockIds, sourceLocale, selfCheckContextPending, answerKeys, reading)}</div></div>`;
-			return `<div data-accordion-item data-item-id="${escapeHtml(itemId)}" data-node-id="${escapeHtml(itemId)}" data-narration-reveal="${escapeHtml(itemId)}">${renderDisclosureHeading(label, summaryId, panelId, headingLevel, true)}<div id="${escapeHtml(panelId)}" class="praxity-accordion-panel" data-disclosure-panel role="${panelsAreRegions ? "region" : "group"}" aria-labelledby="${escapeHtml(`${summaryId}-label`)}" data-narration-reveal="${escapeHtml(itemId)}">${renderChildren(item.children ?? [], strings, enabledIslands, hiddenBlockIds, sourceLocale, selfCheckContextPending, answerKeys, reading)}</div></div>`;
+				return `<div>${renderDisclosureHeading(label, summaryId, panelId, headingLevel, true, false)}<div class="praxity-accordion-panel">${renderChildren(item.children ?? [], strings, enabledIslands, hiddenBlockIds, sourceLocale, answerKeys, reading)}</div></div>`;
+			return `<div data-accordion-item data-item-id="${escapeHtml(itemId)}" data-node-id="${escapeHtml(itemId)}" data-narration-reveal="${escapeHtml(itemId)}">${renderDisclosureHeading(label, summaryId, panelId, headingLevel, true)}<div id="${escapeHtml(panelId)}" class="praxity-accordion-panel" data-disclosure-panel role="${panelsAreRegions ? "region" : "group"}" aria-labelledby="${escapeHtml(`${summaryId}-label`)}" data-narration-reveal="${escapeHtml(itemId)}">${renderChildren(item.children ?? [], strings, enabledIslands, hiddenBlockIds, sourceLocale, answerKeys, reading)}</div></div>`;
 		})
 		.join("");
 	return `<div class="praxity-accordion-static" data-multiple="${multiple}" data-style="${style}">${items.length >= 3 && !reading ? `<button type="button" class="praxity-accordion-show-all" data-accordion-show-all hidden>${escapeHtml(strings.showAll)}</button>` : ""}${content}</div>`;
@@ -1309,7 +1300,6 @@ function renderTabs(
 	enabledIslands?: ReadonlySet<IslandName>,
 	hiddenBlockIds?: ReadonlySet<string>,
 	sourceLocale?: string,
-	selfCheckContextPending = false,
 	answerKeys = false,
 	reading = false,
 ): string {
@@ -1329,7 +1319,7 @@ function renderTabs(
 		return `<div class="praxity-tabs-static" data-variant="${variant}">${items
 			.map((item, index) => {
 				const itemId = `${block.id}-tab-${item.id || `tab-${index + 1}`}`;
-				return `<div class="praxity-tabs-panel">${renderDisclosureHeading(tabLabel(item, index), itemId, itemId, 3, true, false)}${renderChildren(item.children ?? [], strings, enabledIslands, hiddenBlockIds, sourceLocale, selfCheckContextPending, answerKeys, reading)}</div>`;
+				return `<div class="praxity-tabs-panel">${renderDisclosureHeading(tabLabel(item, index), itemId, itemId, 3, true, false)}${renderChildren(item.children ?? [], strings, enabledIslands, hiddenBlockIds, sourceLocale, answerKeys, reading)}</div>`;
 			})
 			.join("")}</div>`;
 	const tabs = items
@@ -1342,7 +1332,7 @@ function renderTabs(
 	const panels = items
 		.map((item, index) => {
 			const itemId = item.id || `tab-${index + 1}`;
-			return `<div class="praxity-tabs-panel" data-node-id="${escapeHtml(itemId)}" role="tabpanel" id="${escapeHtml(`${block.id}-panel-${itemId}`)}" aria-labelledby="${escapeHtml(`${block.id}-tab-${itemId}`)}" tabindex="0" data-narration-reveal="${escapeHtml(itemId)}"${index === 0 ? "" : " hidden"}>${renderChildren(item.children ?? [], strings, enabledIslands, hiddenBlockIds, sourceLocale, selfCheckContextPending, answerKeys, reading)}</div>`;
+			return `<div class="praxity-tabs-panel" data-node-id="${escapeHtml(itemId)}" role="tabpanel" id="${escapeHtml(`${block.id}-panel-${itemId}`)}" aria-labelledby="${escapeHtml(`${block.id}-tab-${itemId}`)}" tabindex="0" data-narration-reveal="${escapeHtml(itemId)}"${index === 0 ? "" : " hidden"}>${renderChildren(item.children ?? [], strings, enabledIslands, hiddenBlockIds, sourceLocale, answerKeys, reading)}</div>`;
 		})
 		.join("");
 	return `<div class="praxity-tabs-static" data-orientation="${orientation}" data-variant="${variant}"><div class="praxity-tabs-list" role="tablist" aria-label="${escapeHtml(strings.tabbedContentSections)}" aria-orientation="${orientation}">${tabs}</div>${panels}</div>`;
@@ -1390,7 +1380,6 @@ function renderSelfCheck(
 	strings: RenderBlockHtmlStrings,
 	locale: string,
 	blockIndex: number,
-	contextPending: boolean,
 ): string {
 	const prompt = constructSelfCheckPromptBlock(block);
 	const prefix = `${block.id}-${blockIndex}-self-check`;
@@ -1416,7 +1405,7 @@ function renderSelfCheck(
 				`<div id="${escapeHtml(prefix)}-part-${index}" data-node-id="${escapeHtml(part.id)}"></div>`,
 		)
 		.join("");
-	return `<div class="praxity-self-check" data-self-check${contextPending ? " data-self-check-context-pending" : ""} data-self-check-incomplete="${escapeHtml(getSelfCheckCompletionStrings(locale).selfCheckIncomplete)}" data-self-check-id="${escapeHtml(block.id)}" lang="${escapeHtml(locale)}">${header}<div class="praxity-self-check-response"><label for="${escapeHtml(prefix)}-answer">${escapeHtml(strings.selfCheckAnswer)}</label><textarea id="${escapeHtml(prefix)}-answer" name="${escapeHtml(prefix)}-answer" class="praxity-assessment-text-input" rows="5" aria-describedby="${escapeHtml(prefix)}-notice"></textarea><p id="${escapeHtml(prefix)}-answer-error" class="praxity-self-check-error" data-self-check-error hidden>${escapeHtml(selfCheckPatternStrings[resolveLocale(locale)].empty)}</p></div><p id="${escapeHtml(prefix)}-notice" class="praxity-assessment-needs-script" data-self-check-notice>${escapeHtml(strings.selfCheckNeedsScript)}</p><div class="praxity-assessment-actions">${controls}</div><div data-self-check-parts>${parts}</div><div id="${escapeHtml(prefix)}-status" role="status" aria-atomic="true" data-self-check-status></div></div>`;
+	return `<div class="praxity-self-check" data-self-check data-self-check-incomplete="${escapeHtml(getSelfCheckCompletionStrings(locale).selfCheckIncomplete)}" data-self-check-id="${escapeHtml(block.id)}" lang="${escapeHtml(locale)}">${header}<div class="praxity-self-check-response"><label for="${escapeHtml(prefix)}-answer">${escapeHtml(strings.selfCheckAnswer)}</label><textarea id="${escapeHtml(prefix)}-answer" name="${escapeHtml(prefix)}-answer" class="praxity-assessment-text-input" rows="5" aria-describedby="${escapeHtml(prefix)}-notice"></textarea><p id="${escapeHtml(prefix)}-answer-error" class="praxity-self-check-error" data-self-check-error hidden>${escapeHtml(selfCheckPatternStrings[resolveLocale(locale)].empty)}</p></div><p id="${escapeHtml(prefix)}-notice" class="praxity-assessment-needs-script" data-self-check-notice>${escapeHtml(strings.selfCheckNeedsScript)}</p><div class="praxity-assessment-actions">${controls}</div><div data-self-check-parts>${parts}</div><div id="${escapeHtml(prefix)}-status" role="status" aria-atomic="true" data-self-check-status></div></div>`;
 }
 
 function wordBankHtml(
@@ -2097,7 +2086,6 @@ function renderSemanticContent(
 	assessmentGroupMembers?: PraxityBlock[],
 	sourceLocale?: string,
 	blockIndex = 0,
-	selfCheckContextPending = false,
 	lessonHeading?: LessonHeading,
 	answerKeys = false,
 	reading = false,
@@ -2132,13 +2120,7 @@ function renderSemanticContent(
 			});
 		}
 		case "selfCheck":
-			return renderSelfCheck(
-				block,
-				strings,
-				sourceLocale ?? "en",
-				blockIndex,
-				selfCheckContextPending,
-			);
+			return renderSelfCheck(block, strings, sourceLocale ?? "en", blockIndex);
 		case "heading":
 			return renderHeading(block, lessonHeading);
 		case "text":
@@ -2178,7 +2160,6 @@ function renderSemanticContent(
 				enabledIslands,
 				hiddenBlockIds,
 				sourceLocale,
-				selfCheckContextPending,
 				answerKeys,
 				reading,
 			);
@@ -2189,7 +2170,6 @@ function renderSemanticContent(
 				enabledIslands,
 				hiddenBlockIds,
 				sourceLocale,
-				selfCheckContextPending,
 				answerKeys,
 				reading,
 			);
@@ -2200,7 +2180,6 @@ function renderSemanticContent(
 				enabledIslands,
 				hiddenBlockIds,
 				sourceLocale,
-				selfCheckContextPending,
 				answerKeys,
 				reading,
 			);
@@ -2211,7 +2190,6 @@ function renderSemanticContent(
 				enabledIslands,
 				hiddenBlockIds,
 				sourceLocale,
-				selfCheckContextPending,
 				answerKeys,
 				reading,
 			);
@@ -2222,7 +2200,6 @@ function renderSemanticContent(
 				enabledIslands,
 				hiddenBlockIds,
 				sourceLocale,
-				selfCheckContextPending,
 				answerKeys,
 				reading,
 			);
@@ -2279,7 +2256,6 @@ function renderReadingBlock(
 		undefined,
 		sourceLocale,
 		options.blockIndex,
-		false,
 		options.lessonHeading,
 		false,
 		true,
@@ -2326,7 +2302,6 @@ export function renderBlockHtml(block: PraxityBlock, options: RenderBlockHtmlOpt
 		options.assessmentGroupMembers,
 		sourceLocale,
 		options.blockIndex,
-		options.selfCheckContextPending,
 		options.lessonHeading,
 		options.answerKeys,
 	);

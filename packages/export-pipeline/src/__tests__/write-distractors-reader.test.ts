@@ -1,12 +1,7 @@
 import { readLesson, readWriteDistractorsContent } from "@praxity/grammar";
 import type { PraxityBlock } from "@praxity/shared-blocks/types";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import {
-	compileCourse,
-	createCourseContext,
-	renderNode,
-	writeDistractorsContentInput,
-} from "../build";
+import { compileCourse, createCourseContext, writeDistractorsContentInput } from "../build";
 import { createCourseContextFromHtml } from "../preview/course-context";
 import { sanitizeBlockForJson } from "../published-markup";
 import { cloneAdmittedSelfCheckData, constructSelfCheckPromptData } from "../self-check-prompt";
@@ -53,7 +48,7 @@ it.each([
 	"data-type-getter",
 	"prototype",
 	"inherited-type",
-])("refuses %s before capture, sanitization and draft substitution", async (kind) => {
+])("refuses %s before capture and sanitization", async (kind) => {
 	const input = block();
 	let getterCalls = 0;
 	if (kind === "field") input.data.rightAnswer = "W03_RIGHT_UNIQUE";
@@ -99,18 +94,6 @@ it.each([
 		}),
 	).rejects.toMatchObject(invalid);
 	await expect(createCourseContextFromHtml(config([input]), {})).rejects.toMatchObject(invalid);
-	const context = await createCourseContext({
-		id: "ordinary",
-		title: "Ordinary",
-		sourceLocale: "en",
-		content: config([{ id: input.id, type: "text", data: { content: "<p>Text</p>" } }]).pages,
-	});
-	expect(() => renderNode(context, "page", input.id, input)).toThrowError(
-		expect.objectContaining(invalid),
-	);
-	expect(() => renderNode(context, "page", input.id, undefined, [input])).toThrowError(
-		expect.objectContaining(invalid),
-	);
 	expect(getterCalls).toBe(0);
 });
 
@@ -128,7 +111,7 @@ it("keeps direct prompt constructors strict about discriminator accessors", () =
 	expect(reads).toBe(0);
 });
 
-it.each(["clone", "fresh", "captured", "draft"])(
+it.each(["clone", "fresh", "captured"])(
 	"routes a single captured discriminator before zero-read prompt validation at %s",
 	async (entry) => {
 		let typeReads = 0;
@@ -149,20 +132,12 @@ it.each(["clone", "fresh", "captured", "draft"])(
 		const attempt = async () => {
 			if (entry === "clone") return cloneAdmittedSelfCheckData(input);
 			if (entry === "captured") return createCourseContextFromHtml(config([input]), {});
-			if (entry === "fresh")
-				return createCourseContext({
-					id: "course",
-					title: "Course",
-					sourceLocale: "en",
-					content: config([input]).pages,
-				});
-			const context = await createCourseContext({
+			return createCourseContext({
 				id: "course",
 				title: "Course",
 				sourceLocale: "en",
-				content: config([{ id: input.id, type: "divider", data: {} }]).pages,
+				content: config([input]).pages,
 			});
-			return renderNode(context, "page", input.id, input);
 		};
 		await expect(attempt()).rejects.toMatchObject(invalid);
 		expect(typeReads).toBe(1);

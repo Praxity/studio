@@ -251,13 +251,8 @@ snapshot never becomes reusable merely because its timestamp ages. Watcher event
 named path and its descendants; watcher errors drop the inventory. Renames arrive
 as unlink/add events. New and missing paths are discovered on every build.
 `packages/export-pipeline/src/preview/compile-page.ts` compiles one page into
-ordered node and region fragments, and renders a substituted draft node with the
-same page-local group, visibility, footnote and float facts. `compileDocument()`
-assembles cached page content with the document shell and exposes deck outline,
-top-bar, glossary-link and reading-script regions. `shellDigest` excludes page
-content and these regions. A refresh retains the latest compiled page per ID;
-unchanged fragment maps survive while the page result advances `seq`. Older
-contexts keep their own results without replacing newer session cache entries.
+ordered node fragments. `compileDocument()` assembles the compiled pages with the
+document shell.
 Course contexts prepare slugs, deck data and runtime plans before rendering,
 with one capability plan per module. Hosts supply `htmlOutput` with the published
 runtime assets and stylesheet names. Unresolved nodes arrive as a host-supplied
