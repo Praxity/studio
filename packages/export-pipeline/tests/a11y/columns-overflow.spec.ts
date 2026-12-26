@@ -14,7 +14,7 @@ async function horizontalScrollReport(page: Page) {
 			.slice(0, 8)
 			.map((element) => {
 				const rect = element.getBoundingClientRect();
-				const tabs = element.closest<HTMLElement>(".mantine-Tabs-list, .praxity-tabs-list");
+				const tabs = element.closest<HTMLElement>(".praxity-tabs-list");
 				const tabsRect = tabs?.getBoundingClientRect();
 				const tabsDetails = tabs
 					? ` tabs=${getComputedStyle(tabs).overflowX}/${tabs.clientWidth}/${tabs.scrollWidth}/${tabsRect?.left.toFixed(1)}-${tabsRect?.right.toFixed(1)}`
