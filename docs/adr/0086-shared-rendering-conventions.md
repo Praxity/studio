@@ -62,12 +62,6 @@ Renderers share identity, spacing, contrast and text conventions across preview 
   admitted the link's authored content. Provide both the visual icon and screen-reader text so
   learners can know that activation opens another tab; the original rule cites W3C technique G201.
 
-### `packages/shared-blocks/src/lib/file-link-utils.ts`
-
-- `annotateFileLinks`: Run file-link annotation only on sanitized HTML. Add the file type when the
-  link text does not already name it, so a screen-reader user navigating by links can identify the
-  download before activation. The original rule cites WCAG 2.1 SC 1.4.1 and 2.4.4.
-
 ### `packages/shared-blocks/src/math/render-math.ts`
 
 - `html`: Native MathML paints once without requiring the KaTeX HTML stylesheet.

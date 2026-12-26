@@ -87,20 +87,3 @@ export function getFileTypeLabelFromMime(mimeType: string | undefined): string |
 	const ext = mimeToExt[sub];
 	return ext ? ext.toUpperCase() : undefined;
 }
-
-export function annotateFileLinks(html: string): string {
-	return html.replace(/<a\b([^>]*?)>(.*?)<\/a>/gi, (match, attrs: string, innerHtml: string) => {
-		const hrefMatch = attrs.match(/\bhref="([^"]*)"/i);
-		if (!hrefMatch) return match;
-
-		const href = hrefMatch[1];
-		const label = getFileTypeLabel(href);
-		if (!label) return match;
-
-		const plainText = innerHtml.replace(/<[^>]*>/g, "").trim();
-
-		if (plainText.toUpperCase().includes(label)) return match;
-
-		return `<a${attrs}>${innerHtml} <span class="praxity-file-type">(${label})</span></a>`;
-	});
-}

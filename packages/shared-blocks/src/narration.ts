@@ -68,22 +68,6 @@ export function narrationTargetKey(target: NarrationTarget): string {
 	return `${target.id}:${target.role}`;
 }
 
-export function retireNarration(
-	sidecar: NarrationSidecarV2,
-	retiredIds: readonly string[],
-): NarrationSidecarV2 {
-	const retired = new Set(retiredIds);
-	return {
-		...sidecar,
-		lessons: Object.fromEntries(
-			Object.entries(sidecar.lessons).map(([id, lesson]) => [
-				id,
-				{ ...lesson, segments: lesson.segments.filter((entry) => !retired.has(entry.target.id)) },
-			]),
-		),
-	};
-}
-
 export function updateNarrationV2Entry(
 	sidecar: NarrationSidecarV2,
 	lessonId: string,
@@ -1627,33 +1611,4 @@ export function parseNarrationVtt(vtt: string): NarrationVttCue[] | null {
 		if (displayText) cues.push({ start, end, text: displayText });
 	}
 	return cues.length > 0 ? cues : null;
-}
-
-export function deriveNarrationStatus(input: {
-	disabled?: boolean;
-	needsDraftReview?: boolean;
-	audioUrl?: string;
-	timingsUrl?: string;
-	custom?: boolean;
-	manual?: boolean;
-	sourceHash?: string;
-	reviewedSourceHash?: string;
-	provenanceCurrent?: boolean;
-	acceptedInputsCurrent?: boolean;
-}): NarrationStatus {
-	if (input.disabled) return "disabled";
-	if (input.needsDraftReview) return "needsReview";
-	if (!input.audioUrl)
-		return input.custom && input.sourceHash !== input.reviewedSourceHash
-			? "needsReview"
-			: "missing";
-	if (
-		(input.custom || input.manual) &&
-		input.sourceHash &&
-		input.sourceHash !== input.reviewedSourceHash
-	) {
-		return "needsReview";
-	}
-	if (input.manual) return input.timingsUrl ? "ready" : "manualNoTimings";
-	return input.provenanceCurrent === false && !input.acceptedInputsCurrent ? "stale" : "ready";
 }

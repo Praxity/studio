@@ -26,15 +26,6 @@ export type DesignWarning = Omit<ResolvedSettings["designWarnings"][number], "so
 	file: string;
 };
 
-export function resolveNarrationLocale(
-	lessonLanguage: unknown,
-	courseLocale: unknown,
-): "en" | "fr" {
-	const language =
-		lessonLanguage === "en" || lessonLanguage === "fr" ? lessonLanguage : courseLocale;
-	return language === "fr" ? "fr" : "en";
-}
-
 export function resolveDesignSettings(
 	workspace: WorkspaceConfig | null,
 	course: CourseManifest,
