@@ -141,10 +141,12 @@ it("two-file block move is one result, preserves all descendant IDs and exact in
 	const t = f.target("cards");
 	const r = f.commit(f.run("moveBlocks", [t, f.boundary()]));
 	expect(r.files.map((f) => f.path)).toEqual(["a.prax", "b.prax"]);
-	expect(f.files[0].source).not.toContain("::: cards");
-	expect(f.files[1].source).toContain("::: cards");
 	expect(r.mapping).toContainEqual({ oldId: f.id(t), newId: f.id(t), fate: "kept" });
 	expect(r.focus.file).toBe("b.prax");
+	expect(f.files.map((file) => file.source)).toEqual([
+		"# A\n\nTail\n\n# B\nOther\n",
+		"# C\nDestination\n\n::: cards\n:: Card\nFront\n::: back\nBack\n:::\n:::\n\n",
+	]);
 	f.undo(r);
 	expect(f.files).toEqual(before);
 });
@@ -207,47 +209,75 @@ it.each(["discardCut", "copyBlocks", "cutBlocks"])(
 		expect(f.node(f.id(t))?.status).toBe("retired");
 	},
 );
-it.each(["insertPage", "movePage", "setPageTitle", "mergePage", "deletePage"])(
-	"%s has complete fates and exact inverse edits",
-	(operation) => {
-		const f = fixture();
-		const before = f.files;
-		const pages = f.identity.sourceMappings.filter((m) => f.node(m.id)?.type === "page");
-		const r = f.commit(
-			f.run(
-				operation,
-				operation === "insertPage"
-					? [f.boundary("a.prax", null, f.id(f.target("page", 0)), f.id(f.target("page", 1)))]
-					: operation === "movePage"
-						? [f.target("page"), f.boundary("b.prax", null, f.id(f.target("page", 0, "b.prax")))]
-						: [f.target("page", operation === "mergePage" ? 1 : 0)],
-				operation === "insertPage" || operation === "setPageTitle" ? { title: "Renamed" } : {},
-			),
-		);
-		const touched =
+it.each([
+	[
+		"insertPage",
+		[
+			"# A\n::: cards\n:: Card\nFront\n::: back\nBack\n:::\n:::\n\nTail\n\n# Renamed\n\n# B\nOther\n",
+			"# C\nDestination\n",
+		],
+	],
+	[
+		"movePage",
+		[
+			"# B\nOther\n",
+			"# C\nDestination\n\n# A\n::: cards\n:: Card\nFront\n::: back\nBack\n:::\n:::\n\nTail\n\n\n",
+		],
+	],
+	[
+		"setPageTitle",
+		[
+			"# Renamed\n::: cards\n:: Card\nFront\n::: back\nBack\n:::\n:::\n\nTail\n\n# B\nOther\n",
+			"# C\nDestination\n",
+		],
+	],
+	[
+		"mergePage",
+		[
+			"# A\n::: cards\n:: Card\nFront\n::: back\nBack\n:::\n:::\n\nTail\n\nOther\n",
+			"# C\nDestination\n",
+		],
+	],
+	["deletePage", ["# B\nOther\n", "# C\nDestination\n"]],
+])("%s has complete fates and exact inverse edits", (operation, after) => {
+	const f = fixture();
+	const before = f.files;
+	const pages = f.identity.sourceMappings.filter((m) => f.node(m.id)?.type === "page");
+	const r = f.commit(
+		f.run(
+			operation,
 			operation === "insertPage"
-				? null
-				: before[0].source.includes("# B") && operation === "mergePage"
-					? pages.find((p) => p.file === "a.prax" && p.path[0] === 1)
-					: pages.find((p) => p.file === "a.prax");
-		for (const p of pages) {
-			const fate =
-				p.id === touched?.id
-					? operation === "deletePage"
-						? "retired"
-						: operation === "mergePage"
-							? "absorbed"
-							: "kept"
-					: operation === "mergePage" && p.file === "a.prax" && p.path[0] === 0
-						? "survivor"
-						: "kept";
-			expect(r.mapping.find((m) => m.oldId === p.id)?.fate).toBe(fate);
-			if (fate === "kept") expect(f.node(p.id)?.slug).toBe(f.node(p.id, r.history.identity)?.slug);
-		}
-		f.undo(r);
-		expect(f.files).toEqual(before);
-	},
-);
+				? [f.boundary("a.prax", null, f.id(f.target("page", 0)), f.id(f.target("page", 1)))]
+				: operation === "movePage"
+					? [f.target("page"), f.boundary("b.prax", null, f.id(f.target("page", 0, "b.prax")))]
+					: [f.target("page", operation === "mergePage" ? 1 : 0)],
+			operation === "insertPage" || operation === "setPageTitle" ? { title: "Renamed" } : {},
+		),
+	);
+	const touched =
+		operation === "insertPage"
+			? null
+			: before[0].source.includes("# B") && operation === "mergePage"
+				? pages.find((p) => p.file === "a.prax" && p.path[0] === 1)
+				: pages.find((p) => p.file === "a.prax");
+	for (const p of pages) {
+		const fate =
+			p.id === touched?.id
+				? operation === "deletePage"
+					? "retired"
+					: operation === "mergePage"
+						? "absorbed"
+						: "kept"
+				: operation === "mergePage" && p.file === "a.prax" && p.path[0] === 0
+					? "survivor"
+					: "kept";
+		expect(r.mapping.find((m) => m.oldId === p.id)?.fate).toBe(fate);
+		if (fate === "kept") expect(f.node(p.id)?.slug).toBe(f.node(p.id, r.history.identity)?.slug);
+	}
+	expect(f.files.map((file) => file.source)).toEqual(after);
+	f.undo(r);
+	expect(f.files).toEqual(before);
+});
 it("title changes retain ID and slug, and add an alias", () => {
 	const f = fixture();
 	const t = f.target("page");
@@ -360,8 +390,10 @@ it.each(["up", "down"])("page moves %s within a lesson retain every ID", (direct
 	const ids = f.identity.sourceMappings.map((m) => m.id);
 	const r = f.commit(f.run("movePage", [f.target("page", 1)], { direction }));
 	expect(f.identity.sourceMappings.map((m) => m.id).sort()).toEqual(ids.sort());
-	expect(f.files[0].source.indexOf("# B")).toBe(
-		direction === "up" ? 0 : f.files[0].source.lastIndexOf("# "),
+	expect(f.files.map((file) => file.source)).toEqual(
+		direction === "up"
+			? ["# B\nTwo\n\n\n# A\nOne\n\n# C\nThree\n", "# C\nDestination\n"]
+			: ["# A\nOne\n\n# C\nThree\n\n# B\nTwo\n\n\n", "# C\nDestination\n"],
 	);
 	f.undo(r);
 	expect(f.files).toEqual(before);
@@ -453,7 +485,11 @@ it("empty-title pages, invalid targets and merging the first page refuse", () =>
 	});
 });
 it("converted-course pages move across files with original bytes and complete fates", () => {
-	for (const ending of ["lf", "crlf", "mixed"]) {
+	for (const [ending, before, after] of [
+		["lf", "\n", "\n"],
+		["crlf", "\r\n", "\r\n"],
+		["mixed", "\r\n", "\n"],
+	]) {
 		let line = 0;
 		const read = (path: string) =>
 			readFileSync(
@@ -463,7 +499,7 @@ it("converted-course pages move across files with original bytes and complete fa
 				ending === "lf" ? "\n" : ending === "crlf" || line++ % 2 ? "\r\n" : "\n",
 			);
 		const f = fixture(read("leadership/00-avant-de-commencer"), read("toolkit/welcome"));
-		const before = f.files;
+		const [first, second] = f.files.map((file) => file.source);
 		const target = f.target("page");
 		const ids = f.identity.sourceMappings
 			.filter(
@@ -480,8 +516,14 @@ it("converted-course pages move across files with original bytes and complete fa
 			]),
 		);
 		for (const id of ids) expect(r.mapping).toContainEqual({ oldId: id, newId: id, fate: "kept" });
+		const page = target.expectedText ?? "";
+		const start = first.indexOf(page);
+		expect(f.files.map((file) => file.source)).toEqual([
+			first.slice(0, start) + first.slice(start + page.length),
+			`${second}${before}${page}${after}`,
+		]);
 		f.undo(r);
-		expect(f.files).toEqual(before);
+		expect(f.files.map((file) => file.source)).toEqual([first, second]);
 	}
 }, 30000);
 

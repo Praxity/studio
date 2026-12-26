@@ -375,6 +375,7 @@ it("rename-all includes terms in page titles and keeps page identities", () => {
 	const ids = f.identity.sourceMappings.map((m) => m.id);
 	const r = f.commit(f.run([f.target("[PPE]{}")], { text: "Gear", rename: "all" }));
 	expect(f.files[0].source).toBe("# [Gear]{}\n[Gear]{}\n");
+	expect(f.files[1].source).toBe("# B\n[Gear]{Equipment}\n");
 	expect(r.summary.params.count).toBe(3);
 	f.roundtrip(r, before, ids);
 });

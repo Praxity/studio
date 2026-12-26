@@ -110,9 +110,8 @@ describe("O4 schema conversions", () => {
 			'# Page\n::: accordion {name="outer"}\n:: First {name="item-one"}\n::: choice Quiz {points=3 scored}\ncorrect: Well done\n(x) Correct\nfeedback: Choice feedback\n( ) Other\n:::\n:: Second\n::: cards\n:: Nested\nFront\n::: back\nNested back\n:::\n:::\n:::\n',
 		);
 		const r = applied(f.run("turnInto", [f.target("accordion")], { type: "tabs" }));
-		const source = verify(f, r);
-		expect(source).toContain(
-			"correct: Well done\n(x) Correct\nfeedback: Choice feedback\n( ) Other",
+		expect(verify(f, r)).toBe(
+			'# Page\n::: tabs {name="outer"}\n:: First {name="item-one"}\n::: choice Quiz {points=3 scored}\ncorrect: Well done\n(x) Correct\nfeedback: Choice feedback\n( ) Other\n:::\n:: Second\n::: cards\n:: Nested\nFront\n::: back\nNested back\n:::\n:::\n:::\n',
 		);
 		for (const old of f.identity.sourceMappings)
 			expect(r.mapping).toContainEqual({ oldId: old.id, newId: old.id, fate: "kept" });
@@ -134,7 +133,7 @@ describe("O4 schema conversions", () => {
 		const f = fixture("# Page\nParagraph 😀\n\nTail\n");
 		for (const operation of ["turnInto", "wrapIn"]) {
 			const r = applied(f.run(operation, [f.target("body")], { type: "note" }));
-			expect(verify(f, r)).toContain("Paragraph 😀");
+			expect(verify(f, r)).toBe("# Page\n::: note\nParagraph 😀\n:::\n\nTail\n");
 			expect(r.mapping).toContainEqual({
 				oldId: id(f.target("body")),
 				newId: id(f.target("body")),
@@ -147,20 +146,15 @@ describe("O4 schema conversions", () => {
 			'# Page\n::: choice Quiz {points=4 scored name="quiz"}\ncorrect: Shared correct\nincorrect: Shared incorrect\nfeedback: Shared feedback\n(x) Right\nfeedback: Option detail\n( ) Wrong\n:::\n',
 		);
 		const r = applied(valid.run("turnInto", [valid.target("choice")], { type: "rating" }));
-		const source = verify(valid, r);
-		expect(source).toContain('points=4 scored name="quiz"');
-		expect(source).toContain("1. Right\n2. Wrong");
-		expect(source).not.toContain("Option detail");
-		expect(source).not.toContain("(x)");
-		expect(source).toContain(
-			"correct: Shared correct\nincorrect: Shared incorrect\nfeedback: Shared feedback",
+		expect(verify(valid, r)).toBe(
+			'# Page\n::: rating Quiz {points=4 scored name="quiz"}\ncorrect: Shared correct\nincorrect: Shared incorrect\nfeedback: Shared feedback\n1. Right\n2. Wrong\n:::\n',
 		);
 		expect(r.summary.params.losesAnswers).toBe(1);
 	});
 	it("replacement keeps the saved closer spelling and mixed body endings", () => {
 		const f = fixture("# Page\n::: note\nOld\n:::  \r\n\nTail\n");
 		const r = applied(f.run("replaceBlock", [f.target("note")], { text: "::: quote\nNew\n:::" }));
-		expect(verify(f, r)).toContain("New\n:::  \r\n");
+		expect(verify(f, r)).toBe("# Page\n::: quote\nNew\n:::  \r\n\nTail\n");
 	});
 	it("multiple conversions refuse all when a member has no declared pair", () => {
 		const f = fixture("# Page\n::: note\nOne\n:::\n\n::: columns\n::\nTwo\n:::\n");
@@ -169,12 +163,15 @@ describe("O4 schema conversions", () => {
 		).toMatchObject({ ok: false, code: "not-allowed", member: id(f.target("columns")) });
 	});
 	it("image and heading conversions retain literal learner content", () => {
-		for (const raw of ["![Café 😀](/assets/a.png)\n", "## Café 😀\n"]) {
+		for (const [raw, text] of [
+			["![Café 😀](/assets/a.png)\n", "![Café 😀](/assets/a.png)\n"],
+			["## Café 😀\n", "Café 😀\n"],
+		]) {
 			const f = fixture(`# Page\n${raw}`);
 			const r = applied(
 				f.run("turnInto", [f.target(raw.startsWith("!") ? "image" : "heading")], { type: "text" }),
 			);
-			expect(verify(f, r)).toContain(raw.startsWith("!") ? raw : "Café 😀");
+			expect(verify(f, r)).toBe(`# Page\n::: text\n${text}:::\n`);
 		}
 	});
 	it("all schema settings and parts are preserved or dropped by their declaration", () => {
@@ -285,15 +282,14 @@ describe("O4 schema conversions", () => {
 			'# Page\n::: note Safety {tone=warning icon=alert-triangle name="keep-me"}\nBody **raw** 😀\n:::  \r\n',
 		);
 		const r = applied(f.run("turnInto", [f.target("note")], { type: "quote" }));
-		const source = verify(f, r);
-		expect(source).toBe('# Page\n::: quote {name="keep-me"}\nBody **raw** 😀\n:::  \r\n');
+		expect(verify(f, r)).toBe('# Page\n::: quote {name="keep-me"}\nBody **raw** 😀\n:::  \r\n');
 	});
 	it("drops back faces while preserving front descendants and item IDs", () => {
 		const f = fixture(
 			"# Page\n::: cards\n:: First\nFront\n::: back\nSecret\n:::\n:: Second\nOther\n:::\n",
 		);
 		const r = applied(f.run("turnInto", [f.target("cards")], { type: "tabs" }));
-		expect(verify(f, r)).not.toContain("Secret");
+		expect(verify(f, r)).toBe("# Page\n::: tabs\n:: First\nFront\n:: Second\nOther\n:::\n");
 		for (const type of ["item", "body"])
 			expect(r.mapping).toContainEqual({
 				oldId: id(f.target(type)),
@@ -429,6 +425,7 @@ describe("O4 wrapping, merging and replacement", () => {
 		).toMatchObject({ ok: false, code: "not-allowed" });
 	});
 	it.each(WRAP_IN.text)("wrap in %s and unwrap restore body bytes and IDs", (type) => {
+		const [first, second] = ["note", "group"].includes(type) ? ["", ""] : [":: 1\r\n", ":: 2\r\n"];
 		const f = fixture(
 			`\uFEFF# Page\r\n::: text\nCafé 😀\r\n::: \n\n::: text\r\nOther\n:::\r\n${type === "group" ? "\n::: choice Question\n(x) Yes\n( ) No\n:::\r\n" : ""}\nTail\n`,
 		);
@@ -439,6 +436,9 @@ describe("O4 wrapping, merging and replacement", () => {
 		];
 		const r = applied(f.run("wrapIn", targets, { type, title: "Wrapped" }));
 		const source = verify(f, r);
+		expect(source).toBe(
+			`\uFEFF# Page\r\n::: ${type} Wrapped\r\n${first}::: text\nCafé 😀\r\n::: \n\n${second}::: text\r\nOther\n:::\r\n${type === "group" ? "\n::: choice Question\n(x) Yes\n( ) No\n:::\r\n" : ""}:::\r\n\nTail\n`,
+		);
 		for (const t of [f.target("text"), f.target("text", 1)])
 			expect(r.mapping).toContainEqual({ oldId: id(t), newId: id(t), fate: "kept" });
 		const unwrapped = fixture(source);
@@ -463,7 +463,7 @@ describe("O4 wrapping, merging and replacement", () => {
 	it("replace allocates throughout the subtree even for identical source", () => {
 		const f = fixture("# Page\n::: note\nBody\n:::\n\nTail\n");
 		const r = applied(f.run("replaceBlock", [f.target("note")], { text: "::: note\nBody\n:::" }));
-		verify(f, r);
+		expect(verify(f, r)).toBe(f.source);
 		for (const type of ["note", "body"])
 			expect(r.mapping).toContainEqual({ oldId: id(f.target(type)), newId: null, fate: "retired" });
 		expect(r.intent).toBe("replace");

@@ -22,6 +22,8 @@ const answer = "Ask the colleague to explain the concern before deciding what to
 const other = "Document the decision and schedule a follow up meeting with the whole team.";
 const card = `::: cards Scenarios\n:: Scenario\n::: choice What should you do?\n(x) ${answer}\n( ) ${other}\n:::\n:::\n`;
 
+const rewritten = (block: string) => `${block.slice(0, -4).replaceAll("\n", "\r\n")}:::\n`;
+
 function fixture(source = `\uFEFF# Café 😀\r\n${card}\nOutside\r\n`) {
 	let next = 1;
 	const dependencies = {
@@ -181,6 +183,9 @@ describe("O2 similar descendants through applyOperation", () => {
 		);
 		expect(result.identity.exportable).toBe(true);
 		completeMapping(f.initial, result);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			f.source.replace(card, rewritten(card.replace("concern", "concren"))),
+		);
 		undo(f, result);
 	});
 	it("a reworded option below I2's lexical threshold retires its old ID", () => {
@@ -200,6 +205,9 @@ describe("O2 similar descendants through applyOperation", () => {
 			expect.objectContaining({ kind: "deleted", nodeId: oldId }),
 		);
 		completeMapping(f.initial, result);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			f.source.replace(card, rewritten(card.replace(answer, replacement))),
+		);
 		undo(f, result);
 	});
 	it("setText reconciles virtual blank descendants through I2", () => {
@@ -215,6 +223,9 @@ describe("O2 similar descendants through applyOperation", () => {
 		);
 		expect(describeDocument(document(f.source)).some((d) => d.type === "blank")).toBe(true);
 		completeMapping(f.initial, result);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			f.source.replace("concern", "concren"),
+		);
 		undo(f, result);
 	});
 	it("setText retires a reworded virtual blank below threshold", () => {
@@ -230,6 +241,9 @@ describe("O2 similar descendants through applyOperation", () => {
 		expect(old).toBeDefined();
 		expect(result.mapping).toContainEqual({ oldId: old?.id, newId: null, fate: "retired" });
 		completeMapping(f.initial, result);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			f.source.replace("colleague to explain the concern", "manager"),
+		);
 		undo(f, result);
 	});
 	it("recorded duplicateBlocks allocates the copy and keeps the entire original", () => {
@@ -247,6 +261,9 @@ describe("O2 similar descendants through applyOperation", () => {
 			expect(result.identity.snapshots[0].nodes[m.newId as string].lineage).toContain(m.oldId);
 		expect(result.identity.unresolved).toEqual([]);
 		completeMapping(f.initial, result);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			f.source.replace(card, `${card}\r\n${card}`),
+		);
 		undo(f, result);
 	});
 	it.each(["setText", "editSource"])(
@@ -254,6 +271,7 @@ describe("O2 similar descendants through applyOperation", () => {
 		(operation) => {
 			const f = fixture();
 			const external = f.source.replace(`( ) ${other}\n`, `( ) ${other}\n( ) ${other}\n`);
+			const duplicated = card.replace(`( ) ${other}\n`, `( ) ${other}\n( ) ${other}\n`);
 			const unresolved = f.resolve(external);
 			const oldId = idsByText(f.initial, "option", other)[0];
 			const provisional = idsByText(unresolved, "option", other);
@@ -277,6 +295,14 @@ describe("O2 similar descendants through applyOperation", () => {
 				),
 			).toHaveLength(2);
 			completeMapping(unresolved, result);
+			expect(applyEdits(external, result.files[0].edits)).toBe(
+				operation === "setText"
+					? external.replace("Scenarios", "Corrected scenario")
+					: external.replace(
+							duplicated,
+							rewritten(duplicated.replace("Scenarios", "Corrected scenario")),
+						),
+			);
 			const restored = undo(f, result, external, unresolved);
 			expect(restored.exportable).toBe(false);
 			expect(idsByText(restored, "option", other)).toEqual(provisional);
@@ -297,6 +323,9 @@ describe("O2 similar descendants through applyOperation", () => {
 			);
 		}
 		completeMapping(f.initial, result);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			source.replaceAll("concern", "concren"),
+		);
 		undo(f, result);
 	});
 	it.each(["editSource", "setText"])(
@@ -323,6 +352,11 @@ describe("O2 similar descendants through applyOperation", () => {
 			for (const oldId of originalIds)
 				expect(result.mapping).toContainEqual({ oldId, newId: oldId, fate: "pending" });
 			completeMapping(unresolved, result);
+			expect(applyEdits(external, result.files[0].edits)).toBe(
+				operation === "setText"
+					? external.replace("Scenarios", "Edited scenarios")
+					: external.replace(card, rewritten(card.replace("Scenarios", "Edited scenarios"))),
+			);
 			const restored = undo(f, result, external, unresolved);
 			expect(restored.exportable).toBe(false);
 		},
@@ -333,6 +367,7 @@ describe("O2 similar descendants through applyOperation", () => {
 		const unresolved = f.resolve(external);
 		const result = f.run("deleteBlocks", "cards", {}, external, unresolved);
 		completeMapping(unresolved, result);
+		expect(applyEdits(external, result.files[0].edits)).toBe(f.source);
 		const restored = undo(f, result, external, unresolved);
 		expect(restored.exportable).toBe(false);
 	});
@@ -352,6 +387,9 @@ describe("O2 similar descendants through applyOperation", () => {
 		for (const text of [first, last])
 			expect(idsByText(result.identity, "option", text)[0]).not.toBe(oldId);
 		completeMapping(f.initial, result);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			source.replace(original, `${first}\n( ) ${last}`),
+		);
 		undo(f, result);
 	});
 	it.each(["\n", "\r\n", ""])("setText keeps a plain body's terminator %j", (eol) => {
