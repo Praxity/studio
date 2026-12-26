@@ -6,7 +6,7 @@ import {
 } from "@praxity/shared-blocks/block-state-policy";
 import type { PraxityBlock, PraxityPage } from "@praxity/shared-blocks/types";
 import { describe, expect, it } from "vitest";
-import { buildScormPackage, createCourseContext, renderNode } from "../build";
+import { buildScormPackage, compilePage, createCourseContext } from "../build";
 import {
 	assertPracticeLogic,
 	type CourseConfig,
@@ -509,33 +509,16 @@ describe("compiled private choice policy admission", () => {
 				);
 		},
 	);
-	it("renders a valid private draft when its existing preview context already admits the device policy", async () => {
+	it("renders a valid private choice with its device storage notice", async () => {
 		const context = await createCourseContext({
 			id: "course",
 			title: "Course",
 			sourceLocale: "en",
 			content: [page([privateChoice])],
 		});
-		const fragment = renderNode(context, "page", "private-id", privateChoice);
-		expect(fragment.html).toContain(
-			"Your answers stay in this browser and aren’t sent to the LMS.",
-		);
-		expect(fragment.html).toContain("data-practice-status");
-	});
-	it("refuses a private draft substituted into an ordinary preview", async () => {
-		const publicChoice = {
-			...privateChoice,
-			data: { ...privateChoice.data, private: false },
-		};
-		const context = await createCourseContext({
-			id: "course",
-			title: "Course",
-			sourceLocale: "en",
-			content: [page([publicChoice])],
-		});
-		expect(() => renderNode(context, "page", "private-id", privateChoice)).toThrowError(
-			expect.objectContaining({ code: "private-choice-practice-only" }),
-		);
+		const { html } = compilePage(context, "page");
+		expect(html).toContain("Your answers stay in this browser and aren’t sent to the LMS.");
+		expect(html).toContain("data-practice-status");
 	});
 });
 

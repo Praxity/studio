@@ -1,6 +1,4 @@
 import { escapeHtml } from "@praxity/content-model/constants";
-import type { VideoSource } from "../../types";
-import type { VideoSourceTier } from "./types";
 
 const YOUTUBE_HOSTS = new Set(["youtube.com", "www.youtube.com", "youtu.be"]);
 const YOUTUBE_EMBED_HOSTS = new Set([
@@ -26,11 +24,6 @@ function hasSinglePathId(url: URL, prefix: string, numeric = false): boolean {
 	return (
 		url.pathname.startsWith(prefix) && (numeric ? /^\d+$/u : /^[a-zA-Z0-9_-]+$/u).test(remainder)
 	);
-}
-
-export function getVideoSourceType(source: VideoSource): VideoSourceType | "mux" {
-	if (source.type === "mux") return "mux";
-	return detectVideoSource(source.src);
 }
 
 export function toEmbedUrl(url: string): string {
@@ -135,18 +128,6 @@ export function detectVideoSource(url: string): VideoSourceType {
 	return "unknown-embed";
 }
 
-export function getSourceTier(source: VideoSourceType): VideoSourceTier {
-	switch (source) {
-		case "youtube":
-			return "partial-control";
-		case "vimeo":
-		case "direct":
-			return "full-control";
-		case "loom":
-		case "unknown-embed":
-			return "manual-mode";
-	}
-}
 export function observeEmbedFailure(iframe: HTMLIFrameElement): () => void {
 	const src = iframe.dataset.embedSrc || iframe.src;
 	const view = iframe.ownerDocument.defaultView;

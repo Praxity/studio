@@ -36,10 +36,10 @@ it("records exact per-document additions against main", () => {
 		],
 	};
 	const expected = [
-		["practice", 26912, 2022, "a015eb7c36e9bc66d7205ffcb4e698ad8c2b8c6b55cceae6f78bd24eaacf3fc1"],
-		["second", 27430, 2022, "01fee2593e08b0bb493596600e8f38ec580e4710c9deb5c451e85e7b6213bc1e"],
-		["glossary", 2273, 921, "49bc7d6126a51ebbdafcecba935f3ad9b7a6539f204cd8258441e9f7c0520cab"],
-		["resources", 23091, 2102, "76396be3ecd13cea98947b128a9925d90ea3496ec11349ce5868b869dd4e06a7"],
+		["practice", 26532, 2022, "890eb8162b735264380ef12d8f9d462a807b9843c2ddce6b7b2f7a4556a5023b"],
+		["second", 27050, 2022, "f3d7fa259efe63e4177f1e4c903853fc010893f31823d6eea9e71a0be1105488"],
+		["glossary", 2248, 921, "8660bf347c3de6902dc59ac029cf446ca1f236f96216492ff13e1d19ef86d542"],
+		["resources", 22711, 2102, "c25070d67621e86d82b3ab5f0826b1c0dc2263ce1a8311ceef21c2afdc89f284"],
 	] as const;
 	const current = head.prepareHtmlCourse(config, compilerIslandAssets);
 	for (const [slug, baseBytes, delta, baseHash] of expected) {

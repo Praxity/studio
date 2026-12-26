@@ -224,27 +224,6 @@ describe("PDF static content", () => {
 		])
 			expect(result).toContain(marker);
 	});
-	it("renders numbered graphic markers and their complete descriptions", () => {
-		const ctx = context();
-		const result = render(
-			"labeledGraphic",
-			{
-				imageSrc: "graphic.png",
-				imageAlt: "Equipment",
-				labels: [
-					{ x: 20, y: 30, title: "Pin", body: "Release here" },
-					{ x: 40, y: 50, title: "Hidden", body: "NO", hide: true },
-				],
-			},
-			ctx,
-		);
-		expect(ctx.image).toHaveBeenCalledWith("graphic.png", "Equipment", {
-			regions: [{ shape: "ellipse", coords: [20, 30, 2], label: "1" }],
-		});
-		expect(result).toContain("1. Pin");
-		expect(result).toContain("Release here");
-		expect(result).not.toContain("Hidden");
-	});
 	it("prints literal media transcripts without opening file-like transcript text", () => {
 		const ctx = context();
 		const result = render(
@@ -432,10 +411,6 @@ describe("PDF static content", () => {
 		["table", { headers: Array(9).fill("Wide"), rows: [] }],
 		["chart", { data: { labels: ["A"], series: [{ name: "Invalid", values: ["text"] }] } }],
 		["code", { code: 123 }],
-		[
-			"labeledGraphic",
-			{ imageSrc: "x", imageAlt: "X", labels: [{ x: -1, y: 50, title: "Invalid" }] },
-		],
 		["video", { source: { type: "mux", playbackId: "private" } }],
 	] as const)("rejects malformed or unsupported %s content: %j", (type, data) =>
 		expect(() => render(type, data)).toThrow(),

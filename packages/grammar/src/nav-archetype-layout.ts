@@ -14,12 +14,6 @@ const LAYOUT_CLASS_BY_ARCHETYPE: Record<NavArchetype, string> = {
 
 const ARCHETYPES = Object.keys(LAYOUT_CLASS_BY_ARCHETYPE) as NavArchetype[];
 
-const COURSE_ONLY_ARCHETYPES: readonly NavArchetype[] = ["steps", "custom"];
-
-export const PAGE_NAV_ARCHETYPES = ARCHETYPES.filter(
-	(archetype) => !COURSE_ONLY_ARCHETYPES.includes(archetype),
-);
-
 export function isNavArchetype(value: unknown): value is NavArchetype {
 	return typeof value === "string" && (ARCHETYPES as string[]).includes(value);
 }

@@ -380,7 +380,6 @@ const testIslandAssets = {
 		signature: "island-signature.js",
 		narration: "island-narration.js",
 		imageComparison: "island-image-comparison.js",
-		labeledGraphic: "island-labeled-graphic.js",
 		card: "island-card.js",
 		table: "island-table.js",
 		code: "island-code.js",
@@ -2128,7 +2127,6 @@ describe("generateHtmlPage", () => {
 
 	it("boots reading preferences without the retired contrast state", () => {
 		const html = renderPage();
-		expect(parseShellConfigFromHtml(html)).toMatchObject({ pageFocusDefault: false });
 		expect(html).toContain('<script src="course-shell.js"></script>');
 		expect(html).not.toContain("p.highContrast");
 		expect(html).not.toContain("praxityHighContrast");

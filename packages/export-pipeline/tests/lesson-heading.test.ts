@@ -5,11 +5,7 @@ import { assert, describe, expect, it } from "vitest";
 import type { DesktopExportInput } from "../src/build";
 import { type CourseConfig, generateHtmlPage } from "../src/html-gen";
 import { compileDocument, compilePage } from "../src/preview/compile-page";
-import {
-	createCourseContext,
-	createCourseContextFromHtml,
-	refreshCourseContext,
-} from "../src/preview/course-context";
+import { createCourseContext, createCourseContextFromHtml } from "../src/preview/course-context";
 
 const output = {
 	islandAssets: {
@@ -412,7 +408,7 @@ describe("lesson heading metadata", () => {
 		expect(main.querySelector("h1")).toBeNull();
 		expect(main.querySelector(".praxity-kicker, .praxity-lesson-time")).toBeNull();
 	});
-	it("refreshes the shared compiler output used by Read, review and canvas", async () => {
+	it("carries lesson lines through the captured and fresh compiler entries", async () => {
 		const course = config(
 			lessonPages({ lessonKicker: "Module 1", lessonTime: "About 12 minutes" }),
 		);
@@ -420,25 +416,19 @@ describe("lesson heading metadata", () => {
 		expect(compilePage(context, course.pages[0].id).html).toContain(
 			'<p class="praxity-lesson-time">About 12 minutes</p>',
 		);
-		const pages = course.pages.map((page) => ({
-			...page,
-			lessonKicker: "Module 2",
-			lessonTime: "About 8 minutes",
-		}));
-		const next = await refreshCourseContext(
-			context,
-			{
-				id: course.id,
-				title: course.title,
-				sourceLocale: "en",
-				navigationStyle: "sidebar",
-				content: pages,
-			},
-			{},
-		);
-		const html = compilePage(next, pages[0].id).html;
+		const fresh = await createCourseContext({
+			id: course.id,
+			title: course.title,
+			sourceLocale: "en",
+			navigationStyle: "sidebar",
+			content: course.pages.map((page) => ({
+				...page,
+				lessonKicker: "Module 2",
+				lessonTime: "About 8 minutes",
+			})),
+		});
+		const html = compilePage(fresh, course.pages[0].id).html;
 		expect(html).toContain('<p class="praxity-kicker">Module 2</p>');
 		expect(html).toContain('<p class="praxity-lesson-time">About 8 minutes</p>');
-		expect(html).not.toContain("About 12 minutes");
 	});
 });

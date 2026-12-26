@@ -293,7 +293,6 @@ describe("buildExportInputFromProject", () => {
 				[block?.id, { code: "invalid-source", line: 2 }],
 			]);
 			const context = await createCourseContext(input);
-			expect(context.pages[0].assetPaths).toEqual([]);
 			expect(JSON.stringify(context)).not.toMatch(/BRIDGE_/);
 		},
 	);

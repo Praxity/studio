@@ -13,7 +13,6 @@ import {
 	navArchetypeToLayoutClass,
 	toNavArchetype,
 } from "@praxity/grammar/src/nav-archetype-layout.ts";
-import { getPageFocusDefault } from "@praxity/grammar/src/page-nav-overrides.ts";
 import {
 	choiceFactError,
 	choiceStateQuestion,
@@ -462,7 +461,6 @@ function renderBlockHtml(
 	strings?: RenderBlockHtmlStrings,
 	options?: {
 		lessonHeading?: LessonHeading;
-		selfCheckContextPending?: boolean;
 		siblingBlocks?: readonly PraxityBlock[];
 		extraAttributes?: string[];
 		assessmentGroupMembers?: PraxityBlock[];
@@ -527,7 +525,6 @@ function renderBlockHtml(
 		hiddenBlockIds: options?.hiddenBlockIds,
 		siblingBlocks: options?.siblingBlocks,
 		blockIndex: options?.blockIndex,
-		selfCheckContextPending: options?.selfCheckContextPending,
 		strings,
 		answerKeys: options?.answerKeys,
 		reading: options?.reading,
@@ -1010,7 +1007,7 @@ export function publishedReadingTimes(pages: readonly Pick<PraxityPage, "blocks"
 	};
 }
 
-export function courseVariables(config: CourseConfig) {
+function courseVariables(config: CourseConfig) {
 	const variableNames = new Set<string>();
 	return config.pages
 		.flatMap((candidate) => flattenLogicBlocks(candidate.blocks))
@@ -1097,14 +1094,10 @@ export function renderPageFragments(
 	sourcePage: PraxityPage,
 	islandsNeeded: ReadonlySet<IslandName>,
 	{
-		nodeId,
 		unresolvedNodes,
-		selfCheckContextPending = false,
 		reading = false,
 	}: {
-		nodeId?: string;
 		unresolvedNodes?: ReadonlyMap<string, UnresolvedNode>;
-		selfCheckContextPending?: boolean;
 		reading?: boolean;
 	} = {},
 ): HtmlFragment[] {
@@ -1135,7 +1128,7 @@ export function renderPageFragments(
 		resolvePageNavigation(config, page).effectiveLayoutArchetype === "slides";
 	const fragments: HtmlFragment[] = [];
 	const region = (id: string, html: string) => {
-		if (nodeId === undefined) fragments.push({ id: `region:${id}`, kind: "region", html });
+		fragments.push({ id: `region:${id}`, kind: "region", html });
 	};
 	const frame = nativeSlides && !reading ? slideFrame(config, page) : undefined;
 	if (frame) region(`slide-open:${sourcePage.id}`, frame.open);
@@ -1207,7 +1200,6 @@ export function renderPageFragments(
 		sectionBlocks.map((block, blockIndex) => [block, { siblingBlocks: sectionBlocks, blockIndex }]),
 	);
 	const renderBlock = (block: PraxityBlock, inFloat = false, framedContext = false) => {
-		if (nodeId !== undefined && block.id !== nodeId) return;
 		const blockContext = blockContexts.get(block);
 		const member = groupMembers.get(block.id);
 		const groupId = groupContexts.get(block.id);
@@ -1248,7 +1240,6 @@ export function renderPageFragments(
 					? { kicker: page.lessonKicker, time: page.lessonTime }
 					: undefined,
 			...blockContext,
-			selfCheckContextPending,
 			extraAttributes: reading ? [] : extraAttributes,
 			assessmentGroupMembers: groupBlockMembers.get(block.id),
 			suppressLayoutMode: framedContext,
@@ -1441,7 +1432,6 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	const slidesLayout = effectiveLayoutArchetype === "slides";
 	const stepsLayout = effectiveLayoutArchetype === "steps";
 	const persistentOutlineLayout = effectiveLayoutArchetype === "sidebar" || stepsLayout;
-	const pageFocusDefault = getPageFocusDefault(page.data) === true;
 
 	const runtimeBlocks = flattenLogicBlocks(page.blocks);
 	const logicBlocks = runtimeBlocks
@@ -1602,12 +1592,8 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 			: authoredLessonTime ||
 				interpolate(localeStrings.narrativeReadTime, { minutes: courseEstimatedMinutes }));
 
-	const pageDurationOverride =
-		typeof page.data?.duration === "string" ? page.data.duration : undefined;
-	const showPageDuration =
-		pageDurationOverride === "show" ||
-		(pageDurationOverride !== "hide" && pageNavToggles.navReadingTime === true);
-	const displayedReadingTimeMinutes = showPageDuration ? readingTimeMinutes : 0;
+	const displayedReadingTimeMinutes =
+		pageNavToggles.navReadingTime === true ? readingTimeMinutes : 0;
 	const durationInCourseOutline = showsCourseOutline(pageNavToggles, totalPages, pageRole);
 	const standaloneProgressDots =
 		nativeNav &&
@@ -1721,7 +1707,6 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		pageRole,
 		readingTimeMinutes,
 		pageProgress,
-		pageFocusDefault,
 	});
 	const blockStatePolicy = compileBlockStatePolicy(
 		config.pages.flatMap((coursePage) => coursePage.blocks),
@@ -1787,7 +1772,6 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		version: 1,
 		kind: "page",
 		colorMode: config.colorMode ?? "light",
-		pageFocusDefault,
 		enableJsNav: !suppressNav && nativeNav,
 		entrance: shouldEmitHtmlOnlyNoJs ? "none" : (config.motionEntrance ?? "none"),
 		stagger: shouldEmitHtmlOnlyNoJs ? "none" : (config.motionStagger ?? "none"),
@@ -2674,7 +2658,6 @@ export function renderHtmlDocument(
 	options: HtmlOutputOptions,
 	render: (page: PraxityPage) => string,
 	usedStylesheets = new Set<string>(),
-	renderRegion?: (fragment: HtmlFragment) => string,
 ): string {
 	const { config, slugMap, slugList, pageRuntimePlans, deckPages, nameTerms, choiceFacts } =
 		prepared;
@@ -2718,7 +2701,7 @@ export function renderHtmlDocument(
 			: config;
 		const deckBody =
 			deckPages && nameTerms
-				? renderDeckBody(moduleConfig, members, deckPages, nameTerms, render, renderRegion)
+				? renderDeckBody(moduleConfig, members, deckPages, nameTerms, render)
 				: undefined;
 		return generateHtmlPage({
 			choiceFacts,
@@ -2766,7 +2749,7 @@ export function renderHtmlDocument(
 			const glossaryPage: PraxityPage = {
 				id: "glossary",
 				title: localeStrings.glossaryHeading,
-				data: { nav: "none", navKeyboardArrows: false },
+				data: { nav: "none" },
 				blocks: [
 					{
 						id: "glossary-heading",
@@ -2868,10 +2851,7 @@ export function renderDeckBody(
 	pages: DeckPage[],
 	nameTerms: TermNamer,
 	render: (page: PraxityPage) => string,
-	renderRegion?: (fragment: HtmlFragment) => string,
 ): string {
-	const region = (key: string, html: string) =>
-		renderRegion?.({ id: `region:${key}`, kind: "region", html }) ?? html;
 	const readingBlocks = new Map<string, PraxityBlock>(
 		members.flatMap((page) =>
 			flattenLogicBlocks(page.blocks).map((block) => [`${page.id}:${block.id}`, block] as const),
@@ -2927,18 +2907,17 @@ export function renderDeckBody(
 		config.navToggles?.navTopBar === true && (showCourse || showModule)
 			? `<header class="praxity-top-bar deck-identity">${showCourse ? `<p class="deck-course-title">${escapeHtml(courseTitle)}</p>` : ""}${showCourse && showModule ? `<span class="deck-identity-separator" aria-hidden="true">/</span>` : ""}${showModule ? `<p class="deck-module-title">${escapeHtml(moduleTitle)}</p>` : ""}</header>`
 			: "";
-	return `<div class="praxity-deck" data-island="deck"${config.courseHomeUrl ? COURSE_HOME_DECK_SLOT : ""}>${region("deck-top-bar", header)}
+	return `<div class="praxity-deck" data-island="deck"${config.courseHomeUrl ? COURSE_HOME_DECK_SLOT : ""}>${header}
 <a class="praxity-skip-link" href="#deck-controls" data-deck-enhanced hidden>${escapeHtml(t.skip)}</a>
 <div class="deck-workspace"><main id="main-content" class="praxity-page-content" tabindex="0"><div id="deck-slides">${members.map((page, index) => `<section class="deck-slide" id="${escapeHtml(page.id)}" data-deck-slide="${escapeHtml(page.id)}"${numberAttribute(first + index)} aria-label="${escapeHtml(interpolate(strings.slideAnnouncement, { current: index + 1, total: members.length }))}">${render(page)}</section>`).join("\n")}</div><section id="deck-completion" class="deck-slide" hidden><div class="praxity-slide"><h1 class="deck-stage-title" tabindex="-1">${escapeHtml(lessonLabel(config.sourceLocale, "lessonCompleteTo", pages, pages[first]))}</h1><p id="deck-completion-time">${escapeHtml(strings.courseTimeUnavailable)}</p><p id="deck-completion-score" hidden></p>${config.passingScore === undefined ? "" : COURSE_COMPLETION_OUTCOME}<div class="praxity-pages-completion-actions"><button type="button" id="deck-review" class="praxity-btn praxity-btn-outline">${escapeHtml(t.reviewSlides)}</button></div></div></section></main><button type="button" id="deck-more-below" aria-controls="main-content" hidden>${escapeHtml(t.moreBelow)}</button>
-<div id="deck-outline-sidebar" class="deck-panels"><nav id="deck-outline" aria-labelledby="deck-outline-title"><div class="deck-panel-heading"><h2 id="deck-outline-title" class="deck-panel-title" tabindex="-1">${escapeHtml(t.outline)}</h2><button type="button" id="deck-outline-close" class="praxity-native-menu-close" aria-label="${escapeHtml(t.closeSidebar)}" data-deck-enhanced hidden>${nativeSidebarChevron("left")}</button></div><div class="deck-panel-scroll praxity-outline-fallback">${region("deck-outline", `<ol role="list">${outline}</ol>`)}${region("deck-glossary-link", glossaryLink)}</div></nav></div>
+<div id="deck-outline-sidebar" class="deck-panels"><nav id="deck-outline" aria-labelledby="deck-outline-title"><div class="deck-panel-heading"><h2 id="deck-outline-title" class="deck-panel-title" tabindex="-1">${escapeHtml(t.outline)}</h2><button type="button" id="deck-outline-close" class="praxity-native-menu-close" aria-label="${escapeHtml(t.closeSidebar)}" data-deck-enhanced hidden>${nativeSidebarChevron("left")}</button></div><div class="deck-panel-scroll praxity-outline-fallback"><ol role="list">${outline}</ol>${glossaryLink}</div></nav></div>
 <div role="complementary" id="deck-sidebar" class="deck-panels" aria-label="${escapeHtml(t.script)}"><section id="deck-script"><div class="deck-panel-heading"><h2 id="deck-script-title" class="deck-panel-title" tabindex="-1">${escapeHtml(t.script)}</h2><div class="deck-follow" data-deck-enhanced hidden><button type="button" id="deck-follow" aria-pressed="${design.followNarration}" aria-label="${escapeHtml(t.follow)}" title="${escapeHtml(t.follow)}">${DECK_FOLLOW}</button></div><button type="button" id="deck-sidebar-close" class="praxity-native-menu-close" aria-label="${escapeHtml(t.closeSidebar)}" data-deck-enhanced hidden>${nativeSidebarChevron("right")}</button></div>
 <div id="deck-resume-follow-row" aria-hidden="true" inert><button type="button" id="deck-resume-follow" aria-describedby="deck-resume-follow-description">${DECK_FOLLOW}${escapeHtml(t.resumeFollow)}</button></div>
 
 <span id="deck-resume-follow-description" class="praxity-a11y-sr-only">${escapeHtml(t.resumeFollowDescription)}</span><span id="deck-follow-status" class="praxity-a11y-sr-only" role="status" aria-live="polite"></span>
 <div id="deck-script-scroll" class="deck-panel-scroll" tabindex="0" role="region" aria-label="${escapeHtml(t.readingText)}">${members
-		.map((page) =>
-			region(
-				`deck-reading:${page.id}`,
+		.map(
+			(page) =>
 				`<div data-deck-reading="${escapeHtml(page.id)}">${
 					pages
 						.find((item) => item.id === page.id)
@@ -2950,7 +2929,6 @@ export function renderDeckBody(
 						)
 						.join("\n") ?? ""
 				}</div>`,
-			),
 		)
 		.join("\n")}</div></section></div></div>
 <p id="deck-status" role="status"></p>

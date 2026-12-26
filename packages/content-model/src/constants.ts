@@ -24,7 +24,7 @@ export const GRAMMAR_YTEXT_FIELD = "grammar" as const;
 export const SECTION_PALETTES = ["light", "dark", "accent", "warm", "cool", "growth"] as const;
 
 export function supportsDeckPassGate(assessmentType: unknown): boolean {
-	return !["textResponse", "fileUpload", "matrix", "likert"].includes(String(assessmentType));
+	return !["textResponse", "matrix"].includes(String(assessmentType));
 }
 
 export function escapeHtml(str: string): string {

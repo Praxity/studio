@@ -9,6 +9,8 @@ import type { AssessmentBlockData } from "../types";
 import { navigatePageAction } from "../viewer/navigate-page";
 import { PreviewAssessmentBlock } from "./AssessmentBlock";
 
+Object.defineProperty(document, "fonts", { configurable: true, value: new EventTarget() });
+
 const choice: AssessmentBlockData = {
 	assessmentType: "choice",
 	gradingMode: "exact",
@@ -34,7 +36,7 @@ const open: AssessmentBlockData = {
 	attempts: 1,
 	feedback: {},
 	stem: [{ id: "open-stem", type: "text", data: { content: "Describe the hazard" } }],
-	response: { type: "textResponse", inputType: "short" },
+	response: { type: "textResponse", inputType: "long" },
 };
 const notices = {
 	en: "This answer could not be saved. Your previously saved progress is kept. To continue, close this course and open it again.",

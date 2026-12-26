@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
-import { type IdentityResolution, resolveIdentity } from "@praxity/content-identity";
+import { resolveIdentity } from "@praxity/content-identity";
 import type {
 	OperationRequest,
-	OperationResult,
 	OperationTarget,
 } from "@praxity/grammar/src/operations/contract.ts";
 import { applyEdits } from "@praxity/grammar/src/source-edit.ts";
@@ -58,47 +57,6 @@ function applied(result: ReturnType<typeof applyOperation>) {
 	if (!result.ok) throw new Error(result.code);
 	return result;
 }
-function undo(
-	f: ReturnType<typeof fixture>,
-	result: OperationResult & { identity: IdentityResolution },
-) {
-	const after = applyEdits(f.source, result.files[0].edits);
-	expect(applyEdits(after, result.inverse.files[0].edits)).toBe(f.source);
-	const mapping = result.inverse.mapping;
-	const restored = resolveIdentity(
-		{
-			course: f.identity.course,
-			parsedDocuments: [document(f.source)],
-			priorSnapshots: result.identity.snapshots,
-			priorHeads: result.identity.heads,
-			operations: [
-				{
-					intent: result.intent,
-					inverse: true,
-					files: [
-						{
-							path: file,
-							fromRevision: digest(after),
-							toRevision: digest(f.source),
-							fromSnapshot: result.identity.heads[0].head,
-						},
-					],
-					mapping,
-					placements: mapping.flatMap((m, mappingIndex) => {
-						const original = f.identity.sourceMappings.find((p) => p.id === m.newId);
-						return original && !["retired", "absorbed", "cut"].includes(m.fate)
-							? [{ mappingIndex, file, path: original.path }]
-							: [];
-					}),
-				},
-			],
-		},
-		f.dependencies,
-	);
-	expect(restored.sourceMappings.map((m) => m.id)).toEqual(
-		f.identity.sourceMappings.map((m) => m.id),
-	);
-}
 function boundary(
 	f: ReturnType<typeof fixture>,
 	parentType: string,
@@ -125,7 +83,6 @@ function kept(
 ) {
 	for (const target of targets)
 		expect(result.mapping).toContainEqual({ oldId: id(target), newId: id(target), fate: "kept" });
-	undo(f, result);
 }
 
 describe("O3 items and columns", () => {
@@ -134,16 +91,15 @@ describe("O3 items and columns", () => {
 		(direction) => {
 			const f = fixture("# Page\n::: columns\n::\nOnly\n:::\n\nTail\n");
 			const result = applied(f.run("moveBlocks", [f.target("body")], { direction }));
-			expect(applyEdits(f.source, result.files[0].edits)).not.toContain("::");
-			expect(applyEdits(f.source, result.files[0].edits)).toContain("Only");
+			expect(applyEdits(f.source, result.files[0].edits)).toBe("# Page\n\nOnly\n\n\nTail\n");
 			kept(f, result, [f.target("body"), f.target("body", 1)]);
 		},
 	);
 	it("E11 moving a column item within its owner never dissolves it", () => {
 		const f = fixture("# Page\n::: columns\n:: {weight=1}\nLeft\n:: {weight=2}\nRight\n:::\n");
 		const result = applied(f.run("moveItem", [f.target("item", 1)], { direction: "up" }));
-		expect(applyEdits(f.source, result.files[0].edits)).toContain(
-			"::: columns\n\n:: {weight=2}\nRight\n\n:: {weight=1}\nLeft",
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			"# Page\n::: columns\n\n:: {weight=2}\nRight\n\n:: {weight=1}\nLeft\n:::\n",
 		);
 		kept(f, result, [
 			f.target("columns"),
@@ -163,7 +119,9 @@ describe("O3 items and columns", () => {
 				boundary(f, "accordion", id(f.target("item", 2)), null),
 			]),
 		);
-		expect(applyEdits(f.source, result.files[0].edits)).not.toContain("columns");
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			"# Page\nTwo\n\n::: accordion\n:: Third\nThree\n\n:: Left\nOne\n\n:::\n",
+		);
 		kept(f, result, [
 			f.target("item"),
 			f.target("body"),
@@ -180,24 +138,27 @@ describe("O3 items and columns", () => {
 			const result = applied(
 				f.run("moveItem", [f.target("item", direction === "up" ? 1 : 0)], { direction }),
 			);
+			expect(applyEdits(f.source, result.files[0].edits)).toBe(
+				direction === "up"
+					? "# Page\n::: comparison\n\n:: B\nTwo\n\n:: A\nOne\n:::\n\n::: tabs\n:: C\nThree\n:::\n"
+					: "# Page\n::: comparison\n:: B\nTwo\n\n:: A\nOne\n\n:::\n\n::: tabs\n:: C\nThree\n:::\n",
+			);
 			kept(f, result, [f.target("item"), f.target("item", 1), f.target("comparison")]);
 			expect(
 				f.run("moveItem", [f.target("item"), boundary(f, "tabs", id(f.target("item", 2)), null)]),
 			).toMatchObject({ ok: false, code: "not-allowed" });
 		},
 	);
-	it("E5 moving the last item removes its old container and guards every retirement", () => {
+	it("E5 moving the last item removes its old container", () => {
 		const f = fixture(
 			"---\ntitle: Lesson\n---\n# Page\n::: accordion\n:: A\n::: note\nSame\n:::\n:::\n\n::: tabs\n:: B\nSame\n:::\n",
 		);
 		const result = applied(
 			f.run("moveItem", [f.target("item"), boundary(f, "tabs", id(f.target("item", 1)), null)]),
 		);
-		expect(applyEdits(f.source, result.files[0].edits)).not.toContain("accordion");
-		for (const map of result.mapping.filter((m) => m.fate === "retired"))
-			expect(result.inverse.guards).toContainEqual(
-				expect.objectContaining({ kind: "deleted", nodeId: map.oldId }),
-			);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			"---\ntitle: Lesson\n---\n# Page\n::: tabs\n:: B\nSame\n\n:: A\n::: note\nSame\n:::\n\n:::\n",
+		);
 		kept(f, result, [f.target("item"), f.target("note"), f.target("body")]);
 	});
 	it("E5 addItem refuses an escaping item draft", () => {
@@ -217,8 +178,8 @@ describe("O3 items and columns", () => {
 			"# Page\n::: columns\n:: {weight=1}\nFirst\n:: {weight=2}\nSecond\n:: {weight=3}\nThird\n:::\n\nTail\n",
 		);
 		const result = applied(f.run("moveBlocks", [f.target("body", 1)], { direction: "up" }));
-		expect(applyEdits(f.source, result.files[0].edits)).toContain(
-			":: {weight=1}\nFirst\n:: {weight=3}\nThird",
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			"# Page\n\nSecond\n\n::: columns\n:: {weight=1}\nFirst\n:: {weight=3}\nThird\n:::\n\nTail\n",
 		);
 		kept(f, result, [
 			f.target("columns"),
@@ -227,19 +188,19 @@ describe("O3 items and columns", () => {
 			f.target("body", 1),
 		]);
 	});
-	it("E11 nested dissolution reaches the outer columns in one inverse", () => {
+	it("E11 nested dissolution reaches the outer columns", () => {
 		const f = fixture(
 			"# Page\n::: columns\n::\n::: columns\n::\nOne\n::\nTwo\n:::\n::\nThree\n:::\n\nTail\n",
 		);
 		const result = applied(f.run("deleteBlocks", [f.target("body"), f.target("body", 1)]));
-		expect(applyEdits(f.source, result.files[0].edits)).not.toContain("::");
+		expect(applyEdits(f.source, result.files[0].edits)).toBe("# Page\nThree\n\nTail\n");
 		kept(f, result, [f.target("body", 2), f.target("body", 3)]);
 	});
 	it("E11 column weights can add missing values and change the length of earlier headers", () => {
 		const f = fixture("# Page\n::: columns\n:: {name=left}\nLeft\n::\nRight\n:::\n");
 		const result = applied(f.run("setColumnWeights", [f.target("columns")], { weights: [100, 1] }));
-		expect(applyEdits(f.source, result.files[0].edits)).toContain(
-			":: {name=left weight=100}\nLeft\n:: {weight=1}\nRight",
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			"# Page\n::: columns\n:: {name=left weight=100}\nLeft\n:: {weight=1}\nRight\n:::\n",
 		);
 		kept(f, result, [
 			f.target("columns"),
@@ -351,11 +312,6 @@ describe("O3 items and columns", () => {
 					result.mapping.some((m) => m.oldId === old.id),
 					`seed ${seed}, ${old.id}`,
 				).toBe(true);
-			for (const map of result.mapping.filter((m) => m.fate === "retired"))
-				expect(result.inverse.guards).toContainEqual(
-					expect.objectContaining({ kind: "deleted", nodeId: map.oldId }),
-				);
-			undo(f, result);
 		}
 		expect(coverage.size).toBe(9);
 	}, 30_000);
@@ -369,17 +325,22 @@ describe("O3 items and columns", () => {
 			const result = applied(
 				f.run("addItem", [f.target("item", first + 1)], { position, text: ":: Added\nNew\n" }),
 			);
-			const after = applyEdits(f.source, result.files[0].edits);
-			expect(after).toContain(
-				position === "before"
-					? "One\n\n:: Added\nNew\n\n:: Second"
-					: "Two\n\n:: Added\nNew\n\n:: Third",
+			expect(applyEdits(f.source, result.files[0].edits)).toBe(
+				f.source.replace(
+					content,
+					position === "before"
+						? "::: accordion\n:: First\nOne\n\n:: Added\nNew\n\n:: Second\nTwo\n:: Third\nThree\n:::\n"
+						: "::: accordion\n:: First\nOne\n:: Second\nTwo\n\n:: Added\nNew\n\n:: Third\nThree\n:::\n",
+				),
 			);
 			kept(f, result, [f.target("accordion"), f.target("item", first + 1), f.target("body", 1)]);
 		}
 		const moved = applied(f.run("moveItem", [f.target("item", first + 1)], { direction: "up" }));
-		expect(applyEdits(f.source, moved.files[0].edits).indexOf(":: Second")).toBeLessThan(
-			applyEdits(f.source, moved.files[0].edits).indexOf(":: First"),
+		expect(applyEdits(f.source, moved.files[0].edits)).toBe(
+			f.source.replace(
+				content,
+				"::: accordion\n\n:: Second\nTwo\n\n:: First\nOne\n:: Third\nThree\n:::\n",
+			),
 		);
 		kept(f, moved, [f.target("item", first + 1), f.target("body", 1)]);
 		for (const [ordinal, direction] of [
@@ -391,10 +352,18 @@ describe("O3 items and columns", () => {
 				code: "not-allowed",
 			});
 		const removed = applied(f.run("removeItem", [f.target("item", first + 1)]));
-		expect(applyEdits(f.source, removed.files[0].edits)).not.toContain(":: Second");
+		expect(applyEdits(f.source, removed.files[0].edits)).toBe(
+			f.source.replace(content, "::: accordion\n:: First\nOne\n:: Third\nThree\n:::\n"),
+		);
 		kept(f, removed, [f.target("accordion"), f.target("item", first)]);
 		const renamed = applied(
 			f.run("setText", [f.target("item", first)], { field: "subject", text: "Renamed" }),
+		);
+		expect(applyEdits(f.source, renamed.files[0].edits)).toBe(
+			f.source.replace(
+				content,
+				"::: accordion\n:: Renamed\nOne\n:: Second\nTwo\n:: Third\nThree\n:::\n",
+			),
 		);
 		kept(f, renamed, [f.target("item", first), f.target("body")]);
 	});
@@ -402,7 +371,6 @@ describe("O3 items and columns", () => {
 		const f = fixture("# Page\n::: accordion\n:::\n\nTail\n");
 		const untouched = applied(f.run("addItem", [f.target("accordion")], { text: ":: " }));
 		expect(untouched.files[0].edits).toEqual([]);
-		undo(f, untouched);
 		const added = applied(f.run("addItem", [f.target("accordion")], { text: ":: First\nWords\n" }));
 		expect(applyEdits(f.source, added.files[0].edits)).toBe(
 			"# Page\n::: accordion\n\n:: First\nWords\n\n:::\n\nTail\n",
@@ -415,7 +383,9 @@ describe("O3 items and columns", () => {
 		const result = applied(f.run("addItem", [f.target("tabs")], { text: "::\nNew body\n" }));
 		expect(result.identity.exportable).toBe(false);
 		expect(result.diagnostics.length).toBeGreaterThan(0);
-		undo(f, result);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			"# Page\n::: tabs\n:: First\nWords\n\n::\nNew body\n\n:::\n",
+		);
 	});
 	it.each(["removeItem", "deleteBlocks", "editSource"])(
 		"E5 last item removes its container through %s",
@@ -431,7 +401,6 @@ describe("O3 items and columns", () => {
 					newId: null,
 					fate: "retired",
 				});
-			undo(f, result);
 		},
 	);
 	it.each(["removeItem", "deleteBlocks", "editSource"])(
@@ -458,6 +427,9 @@ describe("O3 items and columns", () => {
 			newId: id(f.target("item")),
 			fate: "survivor",
 		});
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			"# Page\n::: accordion\n:: New\nFresh\n:: Original\nWords stay\n\n::: note\nNested\n:::\n:: Last\nTail\n:::\n",
+		);
 		kept(f, result, [f.target("note"), f.target("body", 1), f.target("item", 1)]);
 	});
 	it("E5 move items between containers keeps their subtree IDs", () => {
@@ -467,8 +439,8 @@ describe("O3 items and columns", () => {
 		const result = applied(
 			f.run("moveItem", [f.target("item", 1), boundary(f, "tabs", id(f.target("item", 2)), null)]),
 		);
-		expect(applyEdits(f.source, result.files[0].edits)).toContain(
-			":: Third\nSame\n\n:: Second\nSame",
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			"# Page\n::: accordion\n:: First\nSame\n:::\n\n::: tabs\n:: Third\nSame\n\n:: Second\nSame\n\n:::\n",
 		);
 		kept(f, result, [
 			f.target("item", 1),
@@ -480,11 +452,11 @@ describe("O3 items and columns", () => {
 	it("E11 wrap adjacent blocks and preserve duplicate nested identities", () => {
 		const f = fixture("# Page\n::: note\nSame\n:::\n\n::: note\nSame\n:::\n\nTail\n");
 		const result = applied(f.run("wrapInColumns", [f.target("note"), f.target("note", 1)]));
-		expect(applyEdits(f.source, result.files[0].edits)).toContain(
-			"::: columns\n:: {weight=1}\n::: note\nSame\n:::\n\n:: {weight=1}\n::: note\nSame\n:::\n:::",
-		);
 		expect(result.identity.exportable).toBe(true);
 		expect(result.focus.nodeId).toBe(id(f.target("note")));
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			"# Page\n::: columns\n:: {weight=1}\n::: note\nSame\n:::\n\n:: {weight=1}\n::: note\nSame\n:::\n:::\n\nTail\n",
+		);
 		kept(f, result, [
 			f.target("note"),
 			f.target("note", 1),
@@ -496,8 +468,8 @@ describe("O3 items and columns", () => {
 	it("E11 split into columns creates an empty second column", () => {
 		const f = fixture("# Page\nWords\n\nTail\n");
 		const result = applied(f.run("wrapInColumns", [f.target("body")]));
-		expect(applyEdits(f.source, result.files[0].edits)).toContain(
-			":: {weight=1}\nWords\n:: {weight=1}\n:::\n",
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			"# Page\n::: columns\n:: {weight=1}\nWords\n:: {weight=1}\n:::\n\nTail\n",
 		);
 		kept(f, result, [f.target("body"), f.target("body", 1)]);
 	});
@@ -506,11 +478,10 @@ describe("O3 items and columns", () => {
 			"# Page\n::: columns\n:: {weight=3}\n::: note\nSame\n:::\n\nMore\n:: {weight=2}\n::: note\nSame\n:::\n:::\n\nTail\n",
 		);
 		const result = applied(f.run("unwrapColumns", [f.target("columns")]));
-		const after = applyEdits(f.source, result.files[0].edits);
-		expect(after).not.toContain("columns");
-		expect(after).not.toContain("weight");
-		expect(after).toContain("::: note\nSame\n:::\n\nMore\n\n::: note\nSame\n:::\n");
 		expect(result.focus.nodeId).toBe(id(f.target("note")));
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			"# Page\n::: note\nSame\n:::\n\nMore\n\n::: note\nSame\n:::\n\nTail\n",
+		);
 		kept(f, result, [
 			f.target("note"),
 			f.target("note", 1),
@@ -552,7 +523,9 @@ describe("O3 items and columns", () => {
 		const result = applied(
 			f.run("moveBlocks", [f.target("body"), boundary(f, "item", null, id(f.target("body", 1)))]),
 		);
-		expect(applyEdits(f.source, result.files[0].edits)).toContain("::\n\nBefore\n\nLeft");
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			"# Page\n\n::: columns\n::\n\nBefore\n\nLeft\n::\nRight\n:::\n",
+		);
 		kept(f, result, [f.target("body"), f.target("columns"), f.target("item")]);
 	});
 	it.each(["up", "down"])("E11 last block out dissolves two columns, %s", (direction) => {
@@ -560,9 +533,11 @@ describe("O3 items and columns", () => {
 		const result = applied(
 			f.run("moveBlocks", [f.target("body", direction === "up" ? 0 : 1)], { direction }),
 		);
-		const after = applyEdits(f.source, result.files[0].edits);
-		expect(after).not.toContain("::");
-		expect(after.indexOf("Left")).toBeLessThan(after.indexOf("Right"));
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			direction === "up"
+				? "# Page\n\nLeft\n\nRight\n\nTail\n"
+				: "# Page\nLeft\n\nRight\n\n\nTail\n",
+		);
 		kept(f, result, [f.target("body"), f.target("body", 1), f.target("body", 2)]);
 		for (const type of ["columns", "item"])
 			expect(result.mapping).toContainEqual({
@@ -574,7 +549,7 @@ describe("O3 items and columns", () => {
 	it("E11 deletion dissolves empty columns, retaining remaining bytes", () => {
 		const f = fixture("# Page\n::: columns\n::\nLeft\n::\nRight\n:::\n\nTail\n");
 		const result = applied(f.run("deleteBlocks", [f.target("body")]));
-		expect(applyEdits(f.source, result.files[0].edits)).not.toContain("::");
+		expect(applyEdits(f.source, result.files[0].edits)).toBe("# Page\nRight\n\nTail\n");
 		kept(f, result, [f.target("body", 1), f.target("body", 2)]);
 	});
 });
@@ -602,13 +577,9 @@ describe("O1 public registry", () => {
 		expect(copy).toBeDefined();
 		const after = applyEdits(f.source, result.files[0].edits);
 		expect(after.slice(copy?.span.start, copy?.span.end)).toBe(original.expectedText);
-		undo(f, result);
-	});
-	it("deletion guards cover the removed root and every descendant identity", () => {
-		const f = fixture("# Page\n::: note\nWords\n:::\n");
-		const result = applied(f.run("deleteBlocks", [f.target("note")]));
-		const deleted = result.inverse.guards.filter((g) => g.kind === "deleted").map((g) => g.nodeId);
-		expect(deleted.sort()).toEqual([id(f.target("note")), id(f.target("body"))].sort());
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			"# Page\r\n::: note\nMixed\r\n:::\n\r\n::: note\nMixed\r\n:::\n\nNeighbour\n",
+		);
 	});
 	it("delete focuses the next sibling, then the previous, then the parent", () => {
 		const f = fixture("# Page\nFirst\n\nLast\n");
@@ -619,22 +590,10 @@ describe("O1 public registry", () => {
 		const all = applied(f.run("deleteBlocks", [f.target("body", 0), f.target("body", 1)]));
 		expect(all.focus.nodeId).toBe(id(f.target("page")));
 	});
-	it("deleteBlocks removes adjacent last siblings as one reversible range", () => {
+	it("deleteBlocks removes adjacent last siblings as one range", () => {
 		const f = fixture("# Page\nFirst\n\nLast\n");
 		const result = applied(f.run("deleteBlocks", [f.target("body", 0), f.target("body", 1)]));
 		expect(applyEdits(f.source, result.files[0].edits)).toBe("# Page\n");
-		undo(f, result);
-	});
-	it("written-node edits have written guards, without invented insertion slots", () => {
-		const f = fixture("# Page\n::: note {tone=note}\nWords\n:::\n");
-		const result = applied(
-			f.run("setProperty", [f.target("note")], { name: "tone", value: "tip" }),
-		);
-		expect(result.inverse.guards).toHaveLength(1);
-		expect(result.inverse.guards[0]).toMatchObject({
-			kind: "written",
-			text: "::: note {tone=tip}\nWords\n:::\n",
-		});
 	});
 	it("editing one file keeps an unrelated lesson's snapshot and IDs active", () => {
 		const f = fixture("# Page\nFirst\n");
@@ -680,7 +639,9 @@ describe("O1 public registry", () => {
 		expect(result.identity.snapshots[0].nodes[id(f.target("body")) ?? ""].status).toBe("pending");
 		expect(result.identity.exportable).toBe(false);
 		expect(result.diagnostics.length).toBeGreaterThan(0);
-		undo(f, result);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			"# Page\n::: note\n@icon{INVALID}\n:::\n",
+		);
 	});
 	it("insertBlock rejects a malformed argument even with a valid type", () => {
 		const f = fixture("# Page\n");
@@ -696,7 +657,6 @@ describe("O1 public registry", () => {
 			expect(applyEdits(f.source, result.files[0].edits)).toBe(
 				"# Page {hideTitle}\n## Name\nKeep.\n",
 			);
-			undo(f, result);
 		},
 	);
 	it.each(["Name ", " Name", "\tName\t"])(
@@ -705,7 +665,6 @@ describe("O1 public registry", () => {
 			const f = fixture("# Original {hideTitle}\nKeep.\n");
 			const result = applied(f.run("setText", [f.target("page")], { field: "subject", text }));
 			expect(applyEdits(f.source, result.files[0].edits)).toBe("# Name {hideTitle}\nKeep.\n");
-			undo(f, result);
 		},
 	);
 	it.each([
@@ -759,7 +718,6 @@ describe("O1 public registry", () => {
 			newId: id(f.target("body")),
 			fate: "kept",
 		});
-		undo(f, result);
 	});
 	it.each([
 		"# Page\n\n- Parent\n  - Child\n    - Grandchild\n\nTail.",
@@ -839,43 +797,41 @@ describe("O1 public registry", () => {
 				.filter((m) => result.identity.snapshots[0].nodes[m.id].type === "note")
 				.map((m) => m.id),
 		).toEqual([id(f.target("note", 1)), id(f.target("note", 0))]);
-		undo(f, result);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			"# Page\n\n::: note\nSame\n:::\n\n::: note\nSame\n:::\n\n",
+		);
 	});
 	it.each([
 		[{ name: "tone", value: "tip" }, "::: note {tone=tip}"],
 		[{ name: "tone", value: null }, "::: note "],
-	])("setProperty adds and removes braces with exact undo %j", (args, opener) => {
+	])("setProperty adds and removes braces %j", (args, opener) => {
 		const f = fixture(
 			`# Page\n${args.value === null ? "::: note {tone=note}" : "::: note"}\nWords\n:::\n`,
 		);
 		const result = applied(f.run("setProperty", [f.target("note")], args));
 		expect(applyEdits(f.source, result.files[0].edits)).toBe(`# Page\n${opener}\nWords\n:::\n`);
-		undo(f, result);
-	});
-	it("insertion boundary guards name actual adjacent siblings", () => {
-		const f = fixture("# Page\n::: note\nWords\n:::\n");
-		const result = applied(
-			f.run("insertBlock", [boundary(f, "page", id(f.target("note")), null)], { text: "Inserted" }),
-		);
-		for (const guard of result.inverse.guards) {
-			if (guard.kind !== "insertion-boundary") continue;
-			const snapshot = result.identity.snapshots[0];
-			const siblings = result.identity.sourceMappings.filter(
-				(m) => snapshot.nodes[m.id].parent === guard.ref.parentId,
-			);
-			const afterIndex = guard.ref.after ? siblings.findIndex((m) => m.id === guard.ref.after) : -1;
-			const beforeIndex = guard.ref.before
-				? siblings.findIndex((m) => m.id === guard.ref.before)
-				: siblings.length;
-			expect(beforeIndex).toBe(afterIndex + 1);
-		}
 	});
 	it.each([
-		["modify", "::: note\nA typo.\n:::\n", "::: note\nA correction.\n"],
-		["convert", "::: note Title\nWords\n:::\n", "::: quote\nWords\n"],
-		["delete", "Original words\n", "   "],
-		["split", "Original words\n", "New words\n\nOriginal words\n"],
-	])("D7 %s and exact undo", (intent, block, text) => {
+		[
+			"modify",
+			"::: note\nA typo.\n:::\n",
+			"::: note\nA correction.\n",
+			"::: note\nA correction.\n:::\n\nUntouched\n",
+		],
+		[
+			"convert",
+			"::: note Title\nWords\n:::\n",
+			"::: quote\nWords\n",
+			"::: quote\nWords\n:::\n\nUntouched\n",
+		],
+		["delete", "Original words\n", "   ", "Untouched\n"],
+		[
+			"split",
+			"Original words\n",
+			"New words\n\nOriginal words\n",
+			"New words\n\nOriginal words\n\nUntouched\n",
+		],
+	])("D7 %s", (intent, block, text, after) => {
 		const f = fixture(`# Page\n${block}\nUntouched\n`);
 		const target = f.target(block.startsWith(":::") ? "note" : "body");
 		const result = applied(f.run("editSource", [target], { text }));
@@ -885,7 +841,7 @@ describe("O1 public registry", () => {
 			newId: intent === "delete" ? null : id(target),
 			fate: intent === "delete" ? "retired" : intent === "split" ? "survivor" : "kept",
 		});
-		undo(f, result);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(`# Page\n${after}`);
 	});
 	it("D7 unchanged card back keeps its ID without similarity", () => {
 		const f = fixture("# Page\n::: cards\n:: Card\nFront\n::: back\nBack\n:::\n:::\n");
@@ -899,7 +855,9 @@ describe("O1 public registry", () => {
 			newId: id(f.target("back")),
 			fate: "kept",
 		});
-		undo(f, result);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			"# Page\n::: cards\n:: Card\nCorrected front\n::: back\nBack\n:::\n:::\n",
+		);
 	});
 	it("D7 duplicate option preserves the unique original, new duplicate gets a new ID", () => {
 		const f = fixture("# Page\n::: choice Question\n(x) Yes\n( ) No\n:::\n");
@@ -926,7 +884,9 @@ describe("O1 public registry", () => {
 			newId: id(f.target("option", 1)),
 			fate: "kept",
 		});
-		undo(f, result);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			"# Page\n::: choice Question\n(x) Yes\n( ) No\n( ) No\n:::\n",
+		);
 	});
 	it.each([
 		["New sentence\n\nOriginal paragraph\n", 1],
@@ -938,7 +898,7 @@ describe("O1 public registry", () => {
 			(m) => result.identity.snapshots[0].nodes[m.id].type === "body",
 		);
 		expect(bodies[ordinal].id).toBe(id(f.target("body")));
-		undo(f, result);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(`# Page\n${text}`);
 	});
 	it.each([
 		"::: note {tone=purple}\nWords\n",
@@ -954,7 +914,7 @@ describe("O1 public registry", () => {
 			newId: id(f.target("note")),
 			fate: "pending",
 		});
-		undo(f, result);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(`# Page\n${text}:::\n\nNeighbour\n`);
 	});
 	it.each([
 		":::\nWords\n",
@@ -1009,24 +969,13 @@ describe("O1 public registry", () => {
 		);
 		expect(result.diagnostics.map((diagnostic) => diagnostic.message)).toEqual([]);
 	});
-	it("pasting a valid self-check has no publication refusal", () => {
-		const f = fixture("# Page\n::: note\nOriginal\n:::\n");
-		const at = boundary(f, "page", id(f.target("note")), null);
-		const valid = "::: self-check Task\nmodel: Model\n:: Criterion\nmissed: Hint\n:::\n";
-		const result = applied(f.run("pasteBlocks", [at], { text: valid }));
-		expect(result.diagnostics.map((diagnostic) => diagnostic.message)).toEqual([]);
-		expect(f.run("pasteBlocks", [at], { text: valid.replace("model: Model\n", "") })).toMatchObject(
-			{ ok: false, code: "escapes-range" },
-		);
-	});
-	it("replaces a block with a valid self-check template and restores it on undo", () => {
+	it("replaces a block with a valid self-check template", () => {
 		const f = fixture("# Page\n::: note\nOriginal\n:::\n");
 		const result = applied(f.run("replaceBlock", [f.target("note")], { type: "self-check" }));
 		expect(applyEdits(f.source, result.files[0].edits)).toBe(
 			"# Page\n::: self-check Explain why the report needs another day.\nmodel: The data arrived late. Could I send the report on Tuesday?\n:: Reason for the delay\nmissed: Explain what caused the delay.\nevidence: The data arrived late.\n:: New delivery date\nmissed: Propose a specific delivery date.\nevidence: Tuesday\n:::\n",
 		);
 		expect(result.diagnostics).toEqual([]);
-		undo(f, result);
 	});
 	it("D18 mixed endings, BOM, emoji and unowned trivia survive byte for byte", () => {
 		const f = fixture(
@@ -1045,7 +994,6 @@ describe("O1 public registry", () => {
 			expect(edit.start).toBeGreaterThanOrEqual(map?.span.start ?? -1);
 			expect(edit.end).toBeLessThanOrEqual(map?.span.end ?? -1);
 		}
-		undo(f, result);
 	});
 	it.each([
 		"# Page\n::: accordion\n:: Item\nWords\n:::\n# Next\nNext\n",
@@ -1059,7 +1007,6 @@ describe("O1 public registry", () => {
 		);
 		const after = applyEdits(source, result.files[0].edits);
 		expect(after).toBe(source.replace("Words\n:::\n", "Words\n:::\n\nInserted\n\n"));
-		undo(f, result);
 	});
 	it("K4 moving up at the first column block leaves its parent", () => {
 		const f = fixture("# Page\nBefore\n\n::: columns\n::\nFirst\n\nSecond\n::\nOther\n:::\n");
@@ -1072,7 +1019,6 @@ describe("O1 public registry", () => {
 			newId: id(f.target("body", 1)),
 			fate: "kept",
 		});
-		undo(f, result);
 	});
 	it("setProperty changes one token beside a quoted raw neighbour", () => {
 		const f = fixture('# Page\n::: note {tone=note icon="bulb"}\nWords\n:::\n');
@@ -1089,31 +1035,31 @@ describe("O1 public registry", () => {
 		expect(applyEdits(f.source, result.files[0].edits)).toBe(
 			f.source.replace("tone=note", "tone=tip"),
 		);
-		undo(f, result);
 	});
-	it.each(["deleteBlocks", "duplicateBlocks", "setText"])(
-		"%s maps touched identities and undoes exactly",
-		(operation) => {
-			const f = fixture("# Page\n::: note Title\nWords\n:::\n\nNeighbour\n");
-			const result = applied(
-				f.run(
-					operation,
-					[f.target("note")],
-					operation === "setText" ? { field: "subject", text: "Changed" } : {},
-				),
-			);
-			const fate =
-				operation === "deleteBlocks"
-					? "retired"
-					: operation === "duplicateBlocks"
-						? "copied"
-						: "kept";
-			expect(result.mapping.some((m) => m.oldId === id(f.target("note")) && m.fate === fate)).toBe(
-				true,
-			);
-			undo(f, result);
-		},
-	);
+	it.each([
+		["deleteBlocks", ""],
+		["duplicateBlocks", "::: note Title\nWords\n:::\n\n::: note Title\nWords\n:::\n\n"],
+		["setText", "::: note Changed\nWords\n:::\n\n"],
+	])("%s maps touched identities", (operation, after) => {
+		const f = fixture("# Page\n::: note Title\nWords\n:::\n\nNeighbour\n");
+		const result = applied(
+			f.run(
+				operation,
+				[f.target("note")],
+				operation === "setText" ? { field: "subject", text: "Changed" } : {},
+			),
+		);
+		const fate =
+			operation === "deleteBlocks"
+				? "retired"
+				: operation === "duplicateBlocks"
+					? "copied"
+					: "kept";
+		expect(result.mapping.some((m) => m.oldId === id(f.target("note")) && m.fate === fate)).toBe(
+			true,
+		);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(`# Page\n${after}Neighbour\n`);
+	});
 	it("stale revision and invalid arguments refuse without edits", () => {
 		const f = fixture("# Page\nWords\n");
 		const request: OperationRequest = {
@@ -1222,10 +1168,9 @@ describe("O1 public registry", () => {
 					result.mapping.some((m) => m.oldId === old.id),
 					`seed ${seed}, ${old.id}`,
 				).toBe(true);
-			undo(f, result);
 		}
 	}, 30_000);
-	it("byte gate on the converted leadership and toolkit corpus, with exact undo", () => {
+	it("byte gate on the converted leadership and toolkit corpus", () => {
 		const paths = [
 			"leadership/00-avant-de-commencer",
 			"leadership/01-affirmez-vous",
@@ -1260,7 +1205,9 @@ describe("O1 public registry", () => {
 					expect(edit.start).toBeGreaterThanOrEqual(node.span.start);
 					expect(edit.end).toBeLessThanOrEqual(node.span.end);
 				}
-				undo(f, result);
+				expect(applyEdits(source, result.files[0].edits)).toBe(
+					`${source.slice(0, node.span.start)}Corrected Café 😀\u202f?${ending === "crlf" ? "\r\n" : "\n"}${source.slice(node.span.end)}`,
+				);
 			}
 	}, 30_000);
 });
@@ -1277,7 +1224,9 @@ it("retrieval-sheet duplicateBlocks allocates fresh question IDs and retains ori
 		expect(copied?.newId).toBeTruthy();
 		expect(copied?.newId).not.toBe(originalId);
 	}
-	undo(f, result);
+	expect(applyEdits(f.source, result.files[0].edits)).toBe(
+		"# Page\n::: retrieval-sheet Topic\n:: First question\nanswer: First answer\n:: Second question\nanswer: Second answer\n:::\n\n::: retrieval-sheet Topic\n:: First question\nanswer: First answer\n:: Second question\nanswer: Second answer\n:::\n\n",
+	);
 });
 
 it("retrieval-sheet moveItem retains question and answer IDs through reorder", () => {
@@ -1285,8 +1234,9 @@ it("retrieval-sheet moveItem retains question and answer IDs through reorder", (
 		"# Page\n::: retrieval-sheet Topic\n:: First question\nanswer: First answer\n:: Second question\nanswer: Second answer\n:::\n",
 	);
 	const result = applied(f.run("moveItem", [f.target("item", 1)], { direction: "up" }));
-	const source = applyEdits(f.source, result.files[0].edits);
-	expect(source.indexOf(":: Second question")).toBeLessThan(source.indexOf(":: First question"));
+	expect(applyEdits(f.source, result.files[0].edits)).toBe(
+		"# Page\n::: retrieval-sheet Topic\n\n:: Second question\nanswer: Second answer\n\n:: First question\nanswer: First answer\n:::\n",
+	);
 	kept(f, result, [
 		f.target("retrieval-sheet"),
 		f.target("item"),
@@ -1294,7 +1244,6 @@ it("retrieval-sheet moveItem retains question and answer IDs through reorder", (
 		f.target("part"),
 		f.target("part", 1),
 	]);
-	undo(f, result);
 });
 
 it("write-distractors duplicateBlocks allocates fresh block, misconception and part IDs and retains original IDs", () => {
@@ -1317,7 +1266,9 @@ it("write-distractors duplicateBlocks allocates fresh block, misconception and p
 		expect(copied?.newId).toBeTruthy();
 		expect(copied?.newId).not.toBe(originalId);
 	}
-	undo(f, result);
+	expect(applyEdits(f.source, result.files[0].edits)).toBe(
+		"# Page\n::: write-distractors Topic\nanswer: Right answer\n:: First idea\noption: First option\n:: Second idea\noption: Second option\n:::\n\n::: write-distractors Topic\nanswer: Right answer\n:: First idea\noption: First option\n:: Second idea\noption: Second option\n:::\n\n",
+	);
 });
 
 it("write-distractors moveItem retains block, misconception and part IDs through reorder", () => {
@@ -1326,8 +1277,9 @@ it("write-distractors moveItem retains block, misconception and part IDs through
 	);
 	expect(f.identity.exportable).toBe(true);
 	const result = applied(f.run("moveItem", [f.target("item", 1)], { direction: "up" }));
-	const source = applyEdits(f.source, result.files[0].edits);
-	expect(source.indexOf(":: Second idea")).toBeLessThan(source.indexOf(":: First idea"));
+	expect(applyEdits(f.source, result.files[0].edits)).toBe(
+		"# Page\n::: write-distractors Topic\nanswer: Right answer\n\n:: Second idea\noption: Second option\n\n:: First idea\noption: First option\n:::\n",
+	);
 	kept(f, result, [
 		f.target("write-distractors"),
 		f.target("item"),
@@ -1336,16 +1288,14 @@ it("write-distractors moveItem retains block, misconception and part IDs through
 		f.target("part", 1),
 		f.target("part", 2),
 	]);
-	undo(f, result);
 });
 
-it("write-distractors removeItem retires the deleted item and option, then undo restores their IDs", () => {
+it("write-distractors removeItem retires the deleted item and option", () => {
 	const f = fixture(
 		"# Page\n::: write-distractors Topic\nanswer: Right\n:: First idea\noption: First option\n:: Second idea\noption: Second option\n:::\n",
 	);
 	const result = applied(f.run("removeItem", [f.target("item", 1)]));
 	const after = applyEdits(f.source, result.files[0].edits);
-	expect(after).not.toContain("Second idea");
 	expect(result.identity.exportable).toBe(true);
 	const current = result.identity.snapshots.find(
 		(snapshot) => snapshot.sourceHash === digest(after),
@@ -1357,11 +1307,13 @@ it("write-distractors removeItem retires the deleted item and option, then undo 
 		expect(result.mapping).toContainEqual({ oldId: removedId, newId: null, fate: "retired" });
 		expect(current.nodes[removedId].status).toBe("retired");
 	}
+	expect(after).toBe(
+		"# Page\n::: write-distractors Topic\nanswer: Right\n:: First idea\noption: First option\n:::\n",
+	);
 	kept(f, result, [
 		f.target("write-distractors"),
 		f.target("item"),
 		f.target("part"),
 		f.target("part", 1),
 	]);
-	undo(f, result);
 });

@@ -64,8 +64,7 @@ describe.each(sourceEditCorpus)("byte contract: $name", (entry) => {
 			expect(result.ok, JSON.stringify(result)).toBe(true);
 			if (!result.ok) throw new Error(result.code);
 			const edits = result.files.flatMap((file) => file.edits);
-			if (spec.readOnly) expect(edits).toEqual([]);
-			else expect(edits.length).toBeGreaterThan(0);
+			expect(edits.length).toBeGreaterThan(0);
 			for (const edit of edits) {
 				expect(edit.start).toBeGreaterThanOrEqual(spec.range.start);
 				expect(edit.end).toBeLessThanOrEqual(spec.range.end);
@@ -82,14 +81,6 @@ describe.each(sourceEditCorpus)("byte contract: $name", (entry) => {
 					...f.dependencies,
 				}),
 			).toMatchObject({ ok: false, code: "stale" });
-			expect(
-				Buffer.from(
-					applyEdits(
-						next,
-						result.inverse.files.flatMap((file) => file.edits),
-					),
-				),
-			).toEqual(Buffer.from(entry.source));
 		});
 	}
 });

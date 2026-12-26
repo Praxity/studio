@@ -28,7 +28,7 @@ export async function packagePraxFormat(sourceDir, outputDir) {
 	return sources;
 }
 
-export async function inventoryPayload(outputDir, repoDir, { platform, arch }) {
+export async function inventoryPayload(outputDir, repoDir) {
 	const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 	const files = [];
 	for (const file of await filesIn(outputDir)) {
@@ -55,5 +55,5 @@ export async function inventoryPayload(outputDir, repoDir, { platform, arch }) {
 								: "studio-module",
 		});
 	}
-	return { platform, arch, payloadSha256: sha256(JSON.stringify(files)), files };
+	return { payloadSha256: sha256(JSON.stringify(files)), files };
 }

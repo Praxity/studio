@@ -42,6 +42,10 @@ const courseSettingMessages = {
 		en: "The language code in workspace.praxity.yaml (defaultLocale) isn’t valid. Use {code}.",
 		fr: "Le code de langue dans workspace.praxity.yaml (defaultLocale) n’est pas valide. Utilisez {code}.",
 	},
+	pageBreakHide: {
+		en: "Studio no longer hides pages with design.componentDefaults.pageBreak.hide. Delete this setting from course.yaml and from the lessons. Then add {hide=true} to the title of each page that should stay hidden, as in # Page title {hide=true}.",
+		fr: "Studio ne masque plus les pages avec design.componentDefaults.pageBreak.hide. Supprimez ce réglage de course.yaml et des leçons. Ajoutez ensuite {hide=true} au titre de chaque page qui doit rester masquée, comme dans # Titre de la page {hide=true}.",
+	},
 };
 const codeExamples = { en: "a code such as en, fr or fr-CA", fr: "un code comme en, fr ou fr-CA" };
 

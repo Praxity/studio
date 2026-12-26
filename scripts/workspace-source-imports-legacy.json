@@ -61,10 +61,7 @@
 		"@praxity/grammar/src/nav-archetype-layout.ts",
 		"@praxity/grammar/src/nav-archetype-presets.ts"
 	],
-	"packages/export-pipeline/src/html-gen.ts": [
-		"@praxity/grammar/src/nav-archetype-layout.ts",
-		"@praxity/grammar/src/page-nav-overrides.ts"
-	],
+	"packages/export-pipeline/src/html-gen.ts": ["@praxity/grammar/src/nav-archetype-layout.ts"],
 	"packages/export-pipeline/src/practice-admission.ts": [
 		"@praxity/grammar/src/lesson-error-messages.ts"
 	],

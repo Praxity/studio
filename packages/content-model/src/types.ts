@@ -67,7 +67,6 @@ export type BlockType =
 	| "columns"
 	| "sequence"
 	| "card"
-	| "labeledGraphic"
 	| "checklist"
 	| "rating"
 	| "signature"
@@ -108,7 +107,6 @@ export const BLOCK_TYPES = [
 	"columns",
 	"sequence",
 	"card",
-	"labeledGraphic",
 	"checklist",
 	"rating",
 	"signature",
@@ -235,10 +233,6 @@ export const IMAGE_TREATMENTS = [
 ] as const;
 export type ImageTreatment = (typeof IMAGE_TREATMENTS)[number];
 
-export type VideoSource =
-	| { type: "url"; src: string }
-	| { type: "mux"; playbackId: string; assetId: string };
-
 export interface DialogueSpeakerData {
 	name?: string;
 	avatar?: string;
@@ -362,20 +356,6 @@ export interface SequenceContainerData extends BaseContainerData {
 	layout?: BlockLayoutMode;
 }
 
-export interface LabeledGraphicBlockData {
-	imageSrc: string;
-	imageAlt: string;
-	decorative?: boolean;
-	labels: {
-		id: string;
-		x: number;
-		y: number;
-		title: string;
-		body: string;
-	}[];
-	reveal?: "all" | "click" | "sequential";
-}
-
 export interface ChecklistBlockData {
 	title?: string;
 	items: { id: string; text: string }[];
@@ -409,13 +389,7 @@ export interface AssessmentBlockData {
 		| "fillBlank"
 		| "textResponse"
 		| "hotspot"
-		| "matrix"
-		| "likert"
-		| "fileUpload"
-		| "audioRecording"
-		| "videoRecording"
-		| "speech"
-		| "dictation";
+		| "matrix";
 	stem: PraxityBlock[];
 	stemLevel?: number;
 	headingOffset?: number;
@@ -428,12 +402,7 @@ export interface AssessmentBlockData {
 		| FillBlankResponse
 		| TextResponseConfig
 		| HotspotResponse
-		| MatrixResponse
-		| FileUploadResponse
-		| AudioRecordingResponse
-		| VideoRecordingResponse
-		| SpeechResponse
-		| DictationResponse;
+		| MatrixResponse;
 	feedback: {
 		correct?: PraxityBlock[];
 		incorrect?: PraxityBlock[];
@@ -501,15 +470,7 @@ export interface SequenceResponse {
 
 export interface TextResponseConfig {
 	type: "textResponse";
-	inputType: "short" | "long" | "numeric";
-	maxLength?: number;
-	acceptedAnswers?: string[];
-	numericRange?: { min: number; max: number };
-	matching?: {
-		fuzzy?: { enabled: boolean; threshold: number };
-		stemming?: boolean;
-		synonyms?: string[][];
-	};
+	inputType: "long";
 	placeholder?: string;
 	downloadAs?: "txt" | "docx" | "both";
 }
@@ -566,40 +527,6 @@ export interface MatrixResponse {
 	selectionMode?: "single" | "multiple";
 	statements: { id: string; text: string; correctValues?: number[] }[];
 	scalePoints: { id?: string; value: number; label: string }[];
-}
-
-export interface FileUploadResponse {
-	type: "fileUpload";
-	acceptedTypes: string[];
-	maxFileSize: number;
-	maxFiles: number;
-	instructions?: string;
-}
-
-export interface AudioRecordingResponse {
-	type: "audioRecording";
-	maxDuration: number;
-	maxAttempts?: number;
-}
-
-export interface VideoRecordingResponse {
-	type: "videoRecording";
-	maxDuration: number;
-	maxAttempts?: number;
-}
-
-export interface SpeechResponse {
-	type: "speech";
-	expectedAnswer?: string;
-	matching?: TextResponseConfig["matching"];
-	language?: string;
-}
-
-export interface DictationResponse {
-	type: "dictation";
-	audioSrc: string;
-	expectedText: string;
-	matching?: TextResponseConfig["matching"];
 }
 
 export type ComparisonOp =
@@ -723,7 +650,6 @@ const STATEFUL_BLOCK_TYPES = new Set<BlockType>([
 	"card",
 	"checklist",
 	"imageComparison",
-	"labeledGraphic",
 	"rating",
 	"sequence",
 	"signature",

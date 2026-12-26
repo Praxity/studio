@@ -33,7 +33,6 @@ const blocks = `
 	<div id="group-header" class="praxity-block praxity-layout-wide">Learning</div>
 	<div id="group-member" class="praxity-block praxity-layout-wide">Survey question</div>
 	<div id="group-footer" class="praxity-block praxity-layout-wide">Submit</div>
-	<section class="praxity-section"><div id="section-chart" class="praxity-block praxity-layout-full">Section chart</div></section>
 `;
 
 async function mount(page: Page, mode: "slides" | "sidebar" | "static", width: number) {
@@ -41,7 +40,9 @@ async function mount(page: Page, mode: "slides" | "sidebar" | "static", width: n
 	const shell =
 		mode === "static"
 			? `<main id="main-content" class="praxity-page-content">${blocks}</main>`
-			: `<div class="praxity-viewer-shell praxity-layout-${mode}" style="--praxity-viewer-shell-width:${width}px;--praxity-viewer-content-frame-width:${mode === "sidebar" ? width - 260 : width}px"><div class="praxity-layout-wrapper praxity-layout-${mode}">${mode === "sidebar" ? '<div id="praxity-course-menu"><div class="praxity-course-menu-root"></div></div>' : ""}<main id="main-content" class="praxity-page-content">${mode === "slides" ? `<div class="praxity-slide">${blocks}</div>` : blocks}</main></div></div>`;
+			: mode === "sidebar"
+				? `<div class="praxity-layout-wrapper"><nav class="praxity-outline-fallback praxity-course-menu praxity-native-outline">Outline</nav><main id="main-content" class="praxity-page-content">${blocks}</main></div>`
+				: `<div class="praxity-layout-slides" style="--praxity-viewer-shell-width:${width}px"><div class="praxity-layout-wrapper praxity-layout-slides"><main id="main-content" class="praxity-page-content"><div class="praxity-slide">${blocks}</div></main></div></div>`;
 	await page.setContent(
 		`<html data-praxity-root><body class="praxity-layout-${mode}" style="--praxity-max-width:720px;--praxity-space-boundary:16px">${shell}</body></html>`,
 	);
@@ -61,7 +62,7 @@ async function checkGutters(page: Page, minimum: number) {
 		const frame = document.querySelector(".praxity-deck #main-content")
 			? { left: rect("#main-content").left, right: rect("#main-content").right }
 			: document.querySelector(".praxity-layout-sidebar")
-				? { left: rect("#praxity-course-menu .praxity-course-menu-root").right, right: innerWidth }
+				? { left: rect(".praxity-native-outline").right, right: innerWidth }
 				: { left: 0, right: innerWidth };
 		return {
 			frame,
@@ -73,9 +74,7 @@ async function checkGutters(page: Page, minimum: number) {
 				"#group-header",
 				"#group-member",
 				"#group-footer",
-				"#section-chart",
 			].map((selector) => ({ selector, left: rect(selector).left, right: rect(selector).right })),
-			section: { left: rect(".praxity-section").left, right: rect(".praxity-section").right },
 			overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
 		};
 	});
@@ -86,14 +85,10 @@ async function checkGutters(page: Page, minimum: number) {
 		expect(right, `${block.selector} right gutter`).toBeGreaterThanOrEqual(minimum - 1);
 		expect(Math.abs(left - right), `${block.selector} centering`).toBeLessThanOrEqual(2);
 	}
-	expect(geometry.section.left).toBeGreaterThanOrEqual(geometry.frame.left + minimum - 1);
-	expect(geometry.section.right).toBeLessThanOrEqual(geometry.frame.right - minimum + 1);
 	expect(geometry.overflow).toBeLessThanOrEqual(1);
 }
 
-test("published and preview layouts center content with sections in the paper column", async ({
-	page,
-}) => {
+test("published layouts center content", async ({ page }) => {
 	for (const width of [320, 390, 800, 900, 901, 1280]) {
 		await mount(page, "slides", width);
 		await checkGutters(page, width <= 768 ? 16 : 24);

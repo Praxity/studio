@@ -420,30 +420,20 @@ describe("planPageRuntime", () => {
 				type: "imageComparison",
 				data: { display: "slider", beforeImage: {}, afterImage: {} },
 			},
-			{
-				id: "graphic",
-				type: "labeledGraphic",
-				data: { imageSrc: "image.png", imageAlt: "", labels: [], reveal: "click" },
-			},
 		] as PraxityBlock[];
 
 		expect(planPageRuntime(staticConfig, page(blocks), true)).toEqual({
 			mode: "islands",
-			islands: ["imageComparison", "labeledGraphic"],
+			islands: ["imageComparison"],
 		});
 	});
 
-	it("keeps non-interactive comparison and labeled graphic variants static", () => {
+	it("keeps a non-interactive comparison static", () => {
 		const blocks = [
 			{
 				id: "comparison",
 				type: "imageComparison",
 				data: { display: "side-by-side", beforeImage: {}, afterImage: {} },
-			},
-			{
-				id: "graphic",
-				type: "labeledGraphic",
-				data: { imageSrc: "image.png", imageAlt: "", labels: [], reveal: "all" },
 			},
 		] as PraxityBlock[];
 
@@ -702,6 +692,15 @@ describe("planPageRuntime", () => {
 			mode: "islands",
 			islands: ["nav"],
 		});
+	});
+
+	it("gives the glossary page no course navigation", () => {
+		const { effectiveLayoutArchetype, pageNavToggles } = resolvePageNavigation(
+			{ ...plainConfig, navigationStyle: "sidebar", navToggles: { navOutline: true } },
+			{ ...page(), data: { nav: "none" } },
+		);
+		expect(effectiveLayoutArchetype).toBe("none");
+		expect(pageNavToggles).toMatchObject({ navOutline: false, navTopBar: false });
 	});
 
 	it("resolves a course without an archetype to steps and keeps explicit archetypes", () => {

@@ -239,18 +239,6 @@
 					"bullet5": "If the image is decorative only, mark it as decorative instead of writing alt text."
 				}
 			},
-			"labeled-graphic-alt": {
-				"title": "Labeled graphic missing alt text",
-				"description": "Describe the labeled graphic's overall purpose and the relationship between its labels.",
-				"guidance": {
-					"topic": "Show guidance: Writing good alt text",
-					"bullet1": "Describe what the image communicates in context, not just what it looks like.",
-					"bullet2": "Keep alt text under 125 characters whenever possible.",
-					"bullet3": "Start with the most important detail first so learners hear the key point immediately.",
-					"bullet4": "Skip phrases like \"image of\" because screen readers already announce images.",
-					"bullet5": "If the image is decorative only, mark it as decorative instead of writing alt text."
-				}
-			},
 			"hotspot-region-labels": {
 				"title": "Unlabeled hotspot regions",
 				"description": "Give every hotspot region a unique label that identifies what learners will open."
@@ -517,7 +505,6 @@
 			"assessmentResults": "Assessment results",
 			"assessment": "Assessment",
 			"hotgraphic": "Hotgraphic",
-			"labeledGraphic": "Labeled graphic",
 			"narrative": "Narrative",
 			"imageComparison": "Image comparison",
 			"interactiveVideo": "Interactive video",
@@ -537,16 +524,11 @@
 		}
 	},
 	"op": {
-		"copyBlocks": "{count, plural, one {copied # block} other {copied # blocks}}",
-		"cutBlocks": "{count, plural, one {cut # block} other {cut # blocks}}",
-		"pasteBlocks": "{count, plural, one {pasted # block} other {pasted # blocks}}",
-		"discardCut": "discarded cut blocks",
 		"insertPage": "inserted a page",
 		"movePage": "moved a page",
 		"setPageTitle": "edited the page title",
 		"mergePage": "merged into the previous page",
 		"deletePage": "deleted a page",
-		"applyInverse": "reverted change",
 		"editSource": "edited source",
 		"setProperty": "changed a value",
 		"setText": "edited text",

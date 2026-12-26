@@ -97,18 +97,6 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
   Evidence: the code comment this replaced (commit bed54f6); not independently verified.
 
-- Divider; round endpoints. border-radius on the border itself rounds the line caps; overflow:hidden is intentionally omitted because it causes diagonal rendering artifacts on dotted/dashed borders. Governed code: `packages/export-pipeline/template/src/styles/global.css`, `.praxity-block[data-block-type="divider"] .mantine-Divider-root`.
-
-  Evidence: the code comment this replaced (commit bed54f6); not independently verified.
-
-- Tabs; theme-colored active indicator and text (all variants). Mantine sets --tabs-color as an inline style, so !important is required. Governed code: `packages/export-pipeline/template/src/styles/global.css`, `.mantine-Tabs-root`.
-
-  Evidence: the code comment this replaced (commit bed54f6); not independently verified.
-
-- Accordion; remove Mantine's gray hover/active background on controls. Mantine sets a persistent gray background via --_control-hover that remains visible after collapse/expand, creating a distracting flash. Governed code: `packages/export-pipeline/template/src/styles/global.css`, `.mantine-Accordion-control`.
-
-  Evidence: the code comment this replaced (commit bed54f6); not independently verified.
-
 - Stack columns. Row gap carries the separation between what are now sequential sections; the 12px inline gap would read as one run of text. Governed code: `packages/export-pipeline/template/src/styles/global.css`, `.praxity-columns`.
 
 ## Consequences

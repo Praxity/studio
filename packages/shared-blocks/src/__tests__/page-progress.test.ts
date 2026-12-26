@@ -194,17 +194,6 @@ describe("isProgressCheck", () => {
 		expect(isProgressCheck(block("assessment", { assessmentType: "textResponse" }))).toBe(false);
 	});
 
-	it("does not count open responses the learner can't answer in published output", () => {
-		for (const assessmentType of [
-			"fileUpload",
-			"audioRecording",
-			"videoRecording",
-			"speech",
-			"dictation",
-		])
-			expect(isProgressCheck(block("assessment", { assessmentType }))).toBe(false);
-	});
-
 	it("does not count checklist, rating, signature or Highlight", () => {
 		for (const type of ["checklist", "rating", "signature", "highlight"])
 			expect(isProgressCheck(block(type))).toBe(false);

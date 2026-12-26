@@ -239,18 +239,6 @@
 					"bullet5": "Si l’image est uniquement décorative, marquez-la comme décorative au lieu d’écrire un texte alternatif."
 				}
 			},
-			"labeled-graphic-alt": {
-				"title": "Texte alternatif manquant pour le graphique étiqueté",
-				"description": "Décrivez le but général du graphique et les relations entre ses étiquettes.",
-				"guidance": {
-					"topic": "Afficher les conseils : rédiger un bon texte alternatif",
-					"bullet1": "Décrivez ce que l’image communique dans son contexte, pas seulement à quoi elle ressemble.",
-					"bullet2": "Gardez le texte alternatif sous 125 caractères autant que possible.",
-					"bullet3": "Commencez par le détail le plus important afin que les apprenants entendent immédiatement le point clé.",
-					"bullet4": "Évitez les expressions telles que « image de », car les lecteurs d’écran annoncent déjà les images.",
-					"bullet5": "Si l’image est uniquement décorative, marquez-la comme décorative au lieu d’écrire un texte alternatif."
-				}
-			},
 			"hotspot-region-labels": {
 				"title": "Zones cliquables sans étiquette",
 				"description": "Donnez à chaque zone cliquable une étiquette unique qui indique ce qu’elle ouvre."
@@ -517,7 +505,6 @@
 			"assessmentResults": "Résultats de l’évaluation",
 			"assessment": "Évaluation",
 			"hotgraphic": "Graphique chaud",
-			"labeledGraphic": "Graphique étiqueté",
 			"narrative": "Narratif",
 			"imageComparison": "Comparaison d’images",
 			"interactiveVideo": "Vidéo interactive",
@@ -537,16 +524,11 @@
 		}
 	},
 	"op": {
-		"copyBlocks": "{count, plural, one {# bloc copié} other {# blocs copiés}}",
-		"cutBlocks": "{count, plural, one {# bloc coupé} other {# blocs coupés}}",
-		"pasteBlocks": "{count, plural, one {# bloc collé} other {# blocs collés}}",
-		"discardCut": "blocs coupés supprimés",
 		"insertPage": "page insérée",
 		"movePage": "page déplacée",
 		"setPageTitle": "titre de page modifié",
 		"mergePage": "page fusionnée avec la précédente",
 		"deletePage": "page supprimée",
-		"applyInverse": "modification annulée",
 		"editSource": "modifié le texte",
 		"setProperty": "modifié une valeur",
 		"setText": "modifié le texte",

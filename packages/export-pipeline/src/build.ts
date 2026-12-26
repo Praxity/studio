@@ -59,7 +59,6 @@ import type { ModuleDeckOptions } from "./module-deck";
 import { optimizeResolvedImages } from "./optimize-resolved-images.ts";
 import { hasAnswerKeys } from "./patterns/choice/answer-key.ts";
 import type { MissingAsset } from "./preview/asset-references.ts";
-import { preparePageCompiler } from "./preview/compile-page.ts";
 import {
 	type CourseContext,
 	createCourseContext,
@@ -247,7 +246,6 @@ export interface DesktopExportInput {
 		passingScore?: number;
 	};
 	resolvedAssets: Map<string, Uint8Array>;
-	resolvedAssetDigests?: ReadonlyMap<string, string>;
 	viewerVersion: string;
 	locale: string;
 	reviewMode?: boolean;
@@ -612,7 +610,6 @@ export async function preparePublicationContext(course: CourseExportInput | Desk
 	if (context.pages.length === 0) {
 		throw new EmptyCourseError(context.normalizedCourse.sourceLocale);
 	}
-	preparePageCompiler(context);
 	return context;
 }
 
@@ -1031,7 +1028,6 @@ async function compileCourseArtifact(
 					rating: islandManifest.islands["island-rating"],
 					signature: islandManifest.islands["island-signature"],
 					imageComparison: islandManifest.islands["island-image-comparison"],
-					labeledGraphic: islandManifest.islands["island-labeled-graphic"],
 					narration: islandManifest.islands["island-narration"],
 					deck: islandManifest.islands["island-deck"],
 					card: islandManifest.islands["island-card"],
@@ -1788,20 +1784,6 @@ function contentDocumentCount(artifact: CompiledCourseArtifact): number {
 export type { HiddenPassMarkQuestion } from "./html-gen.ts";
 export { type MissingAsset, MissingAssetError } from "./preview/asset-references.ts";
 export type { CompiledPage, Fragment } from "./preview/compile-page.ts";
-export {
-	compileDocument,
-	compileDocumentFrame,
-	compilePage,
-	renderNode,
-} from "./preview/compile-page.ts";
-export type {
-	CourseContext,
-	CourseContextChanges,
-	CourseContextInput,
-	SliceKey,
-} from "./preview/course-context.ts";
-export {
-	createCourseContext,
-	getPageDependencies,
-	refreshCourseContext,
-} from "./preview/course-context.ts";
+export { compileDocument, compilePage } from "./preview/compile-page.ts";
+export type { CourseContext, CourseContextInput } from "./preview/course-context.ts";
+export { createCourseContext } from "./preview/course-context.ts";
