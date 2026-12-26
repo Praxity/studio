@@ -232,6 +232,15 @@ Assessment controls must preserve native semantics, question descriptions and de
   Evidence: `packages/shared-blocks/tests/unanswered-submission.test.tsx`, "a group submitted with an
   unanswered question".
 
+- `reviewHeading`: The results list shows "Review questions" as a heading, one level below the nearest
+  heading at or before the group's header, which is the group's own title when it has one. Headings
+  in other groups' results lists and on other slides don't count, so the level never depends on the
+  order of submission or on hidden slides. The list was a `nav` that only screen readers heard named.
+  It is now a plain container, so the name is announced once, as a heading learners can jump to.
+  `resumeFocusTarget` skips this heading. On a page without a title of its own, returning would
+  otherwise put focus on the results, past the questions. Each result has the same mark as on its
+  question. "Not answered" has none, because nothing was marked.
+
 ## Sources
 
 The comments and corresponding implementations in the files named above at commit
