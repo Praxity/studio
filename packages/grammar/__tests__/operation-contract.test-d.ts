@@ -16,7 +16,6 @@ const node = {
 	fingerprint: "card-fingerprint",
 } as const;
 const point = { kind: "insertion", parentId: "page-b", after: null, before: "next" } as const;
-const origin = { kind: "insertion", parentId: "page-a", after: null, before: "next-a" } as const;
 
 describe("operation contract types", () => {
 	it("represents one move with independent revisions and edits for two files", () => {
