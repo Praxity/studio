@@ -78,9 +78,7 @@ selection. Free-response/journal privacy keeps its existing meaning and storage.
 Private choices with that exact policy predicate are publishable only when optional,
 unscored, outside assessment groups and without a gate. Compiled input enforces
 those practice-only conditions with `private-choice-practice-only`; omitted or
-multiple `selectionMode` still refuses with `unsupported-runtime`. A fragment
-cannot introduce a device policy absent from its preview context: it needs a full
-context refresh.
+multiple `selectionMode` still refuses with `unsupported-runtime`.
 Private-choice notice presentation loads in a separate asset only on documents
 containing private choices. Ordinary choices and existing self-check-only courses
 retain D03's bytes and observers. Localized notice text comes from server markup;
@@ -561,8 +559,8 @@ The renderer retains common wrapper IDs, focus markers, required gates,
 sanitization and JSON projection. Recursive traversal and float grouping stay
 with their renderer until containers can consume concrete prepared child slots;
 do not introduce callbacks only to break an import cycle. Assessment membership,
-layout and report preparation stay with the assessment-group owner. Full preview,
-draft/node compilation and publication use these same presentation owners.
+layout and report preparation stay with the assessment-group owner. The preview
+and publication use these same presentation owners.
 
 Learner state, captured-authority accessors, early self-check document lifetime,
 privacy routing, logic engine, section flow, narration/deck players and transports
@@ -661,7 +659,7 @@ canonicalisation, including overridden aliases, and constructs the merged record
 with authored values winning. Captured contexts validate those defaults on the
 first self-check too. Courses without self-checks leave those defaults unused.
 Compiler admissions clone first and recursively replace self-checks before inline
-preparation, scans and glossary derivation. Fresh, captured, refresh and draft
+preparation, scans and glossary derivation. Fresh, captured and refresh
 inputs share construction; adapted replacements pass through it again.
 Clone failures use content-free `ECOMPILERCLONE`. The internal HTML renderer
 translates the constructed task to its escaped fallback. The compiler derives
@@ -892,21 +890,12 @@ asset writes. Generic compiler code discards the content channel at two declared
 strip sites and receives references and manifest entries. Source-owner checks
 enforce this boundary.
 
-Draft `renderNode` fragments carry `data-self-check-context-pending`, including
-model-only edits whose prompt is unchanged. S7 disables Check and does not load
-or reveal their captured asset or restored comparison. Refreshed context output
-replaces them with current references and normal controls. A direct caller can supply older Content
-with the same task and criterion IDs and its matching revision. The prompt
-projection carries no content revision, so admission cannot prove its freshness
-against that caller's source. The project input bridge captures both together.
-
-Sequential labeled graphics display a localized order instruction with a block-specific
-ID. The graphic group and pin buttons reference it with `aria-describedby`. Future
-unrevealed pins stay natively disabled until the preceding pin is revealed. Revealed
-pins remain enabled for rereading, including after restoring partial progress; selecting
-a pin keeps focus there. The retained React projection follows the same availability
-and rereading rules. Unrestricted reveal keeps its existing caption, and the no-JavaScript
-ordered list still exposes every title and description.
+The published self-check scripts still disable Check under an ancestor that has
+`data-self-check-context-pending`. No compiler output carries that attribute. A
+direct caller can supply older Content with the same task and criterion IDs and its
+matching revision. The prompt projection carries no content revision, so admission
+cannot prove its freshness against that caller's source. The project input bridge
+captures both together.
 
 Pages outline checkmarks report recorded visits, including entry to an unanswered
 required activity. Their hidden text suffix is "Visited", or "Consultée" for a
@@ -1233,11 +1222,9 @@ so choose-many retains one visible row ring instead of an additional inner input
 
 ## Motion and navigation updates
 
-Decorative labeled-graphic rings and lazy-block loading backgrounds run three
-1.5-second cycles, then stop. Rings animate opacity and transform; loading text
+Lazy-block loading backgrounds run three 1.5-second cycles, then stop. Loading text
 remains readable throughout and persists until the real block finishes loading.
-Each newly available sequential graphic label gets its own bounded cue. These
-decorations never determine loading completion or whether a label can be opened.
+The background never determines loading completion.
 
 Sidebar grid columns change immediately while the menu retains its transform
 transition. Scroll progress uses a full-width fill with `scaleX` and an origin at

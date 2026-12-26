@@ -41,7 +41,6 @@ const copy = {
 		chart: "Chart data is also shown as a table because the chart has no text description.",
 		category: "Category",
 		values: "Values",
-		location: "Position (% from left, % from top)",
 		note: "Note",
 		info: "Information",
 		warning: "Warning",
@@ -63,7 +62,6 @@ const copy = {
 			"Les données du graphique figurent aussi dans un tableau, car le graphique n’a pas de description textuelle.",
 		category: "Catégorie",
 		values: "Valeurs",
-		location: "Position (% depuis la gauche, % depuis le haut)",
 		note: "Note",
 		info: "Information",
 		warning: "Avertissement",
@@ -231,32 +229,6 @@ export function renderPdfContent(block: PraxityBlock, ctx: PdfContentContext): s
 				image(after.src, after.altText, after.decorative === true),
 				caption(data, "afterCaption"),
 				caption(data),
-			);
-		}
-		case "labeledGraphic": {
-			const labels = items(data.labels);
-			const regions = labels.map((label, i) => {
-				if (
-					![label.x, label.y].every(
-						(v) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 100,
-					)
-				)
-					fail("Graphic label positions must be percentages from 0 to 100.");
-				return {
-					shape: "ellipse" as const,
-					coords: [label.x as number, label.y as number, 2],
-					label: String(i + 1),
-				};
-			});
-			return join(
-				ctx.image(text(data.imageSrc), requiredAlt(data.imageAlt), { regions }),
-				...labels.map((label, i) =>
-					join(
-						`#strong[${i + 1}. ${field(label, "title")}]`,
-						optional(label, "body") || optional(label, "description"),
-						`${escapeTypst(strings.location)}: ${label.x}, ${label.y}`,
-					),
-				),
 			);
 		}
 		case "video":

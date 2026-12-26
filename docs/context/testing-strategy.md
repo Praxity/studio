@@ -224,7 +224,7 @@ gh workflow run nightly-alert.yml --ref main -f run_id=<CI run ID>
 |---|---|
 | `grammar` | Grammar 4 tokenization, tree, reader projection, schema and validation |
 | `content-identity` | Durable identity resolution, snapshots and sidecars |
-| `operations` | Exact source edits, identity mappings and inverse edits, including the 1,000-seed byte gate |
+| `operations` | Exact source edits and identity mappings, including the 1,000-seed byte gate |
 | `shared-blocks` | Block renderers, navigation, grammar adaptation, themes, and logic |
 | `export-pipeline` | HTML generation, package structure, SCORM runtime contracts, and published output |
 | `format-renderers` | Native course PDF and shared Typst helpers |
@@ -554,9 +554,6 @@ missing required fixtures, and await the target lazy island before interacting.
 Visual option cases check computed appearance and geometry with the compiled CSS.
 
 The Electron app, its QA suite and launch scripts have been deleted.
-Formal dry runs of `cli-release.yml` retain shipped CLI and headless browser
-journeys. Public publication refuses during hosted admission and again in the
-publisher until Rubato checks the exact pack on native arm64.
 `ci-minutes.test.mjs` scans every workflow and refuses self-hosted runners, paid
 runner labels and runner expressions it can't resolve. It also checks shared
 runner routing. The native release and preview workflows have retired.

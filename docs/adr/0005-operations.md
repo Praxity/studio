@@ -6,7 +6,7 @@ Accepted. Records existing behaviour.
 
 ## Context
 
-Operation plans and their inverses bind exact source revisions and identity evidence across all participating files.
+Operation plans bind exact source revisions and identity evidence across all participating files.
 
 ## Decision
 
@@ -32,8 +32,6 @@ Operation plans and their inverses bind exact source revisions and identity evid
 - `consumeOperationIdentity`: The host supplies its admitted inventory, never a client-provided resolution.
 - `RootPlacement.insert`: An inserted root's offset inside its base-revision insertion edit.
 - `RootPlacement.preserveDescendants`: A reparented root keeps its descendants even when the transaction also retires wrappers.
-- `boundaryAt`: Pages own separator trivia. Within an explicit parent, a gap can fall before the preceding page's span ends, so classify it by child starts.
-- `boundaryAt.before`: Without an explicit parent, an interior offset anchors before its child so the boundary stays adjacent even when the edit starts inside a node.
 - `applyOperation`: Pure all-or-none planning. Hosts own writes and rebasing.
 - `refuseNesting`: An edit that adds a nesting error is refused with that error's own message, because the lesson couldn't be edited or exported afterwards. An edit that leaves or removes existing ones passes. Escaping text keeps `escapes-range`.
 - `apply`: Lookup names are vocabulary, unlike free author text. Validate even when a supplied text replacement means this adapter would otherwise ignore type.
@@ -41,16 +39,14 @@ Operation plans and their inverses bind exact source revisions and identity evid
 - `apply.push.targets.state`: A page break authorizes the following siblings' new owner, without editing their bytes.
 - `apply`: An untouched item insertion draft writes nothing, including in an invalid empty container.
 - `apply.emptyPart`: Ordinary setText retains insertion into empty parts and caption clearing. Canvas admission separately refuses empty text before applying the operation.
-- `apply`: Removing or moving the final child also removes its empty item owner. Plan these edits against the base tree so history still has one exact inverse.
+- `apply`: Removing or moving the final child also removes its empty item owner. Plan these edits against the base tree so one result holds them all.
 - `apply.deleteOwner.range`: A move can insert at the owner's outer boundary, inside adjacent deletion trivia.
 - `apply.incoming`: A same-owner reorder removes bytes at one boundary and inserts them at another.
 - `apply.inlineDocument`: Structural cleanup can extend the edits after inline policy validation.
 - `apply`: An opaque lesson has no admitted source nodes; the host preserves its stored graph.
 - `apply.forEach`: The transformation preserves the declared item sequence; no content matching happens here.
-- `apply.evidenceFiles`: Identity resolution owns reconciliation, ID allocation, pending records and inverse mappings.
+- `apply.evidenceFiles`: Identity resolution owns reconciliation, ID allocation and pending records.
 - `apply.groups`: Unchanged surrounding nodes are modify evidence, separate from copy/insert/delete intent.
-- `apply`: A moved slice has neighbours at both ends. Its written guard protects the node itself; both boundaries protect the destination's neighbours.
-- `apply`: Source replacement can retire rebuilt parts inside a surviving written root.
 
 ### `packages/operations/src/inline.ts`
 

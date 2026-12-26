@@ -1325,7 +1325,6 @@ for (const width of [1280, 390]) {
 				<button class="praxity-sequence-scroll-button" aria-label="Scroll">+</button>
 				<button class="praxity-comparison-handle" aria-label="Compare">+</button>
 				<button class="praxity-edge-arrow" aria-label="Next">+</button>
-				<button class="praxity-labeled-graphic-dot" aria-label="Point">1</button>
 				<span class="praxity-nav-current-marker"></span>
 				<span class="praxity-progress-dot"></span>
 				<span class="praxity-progress-dot is-current"></span>
@@ -1334,7 +1333,7 @@ for (const width of [1280, 390]) {
 			</main>`);
 			for (const circle of await page
 				.locator(
-					".praxity-dialogue-avatar, input[type=radio], .praxity-ag-radio, .praxity-accent-badge, .praxity-sequence-scroll-button, .praxity-comparison-handle, .praxity-edge-arrow, .praxity-labeled-graphic-dot, .praxity-nav-current-marker, .praxity-progress-dot:not(.is-current)",
+					".praxity-dialogue-avatar, input[type=radio], .praxity-ag-radio, .praxity-accent-badge, .praxity-sequence-scroll-button, .praxity-comparison-handle, .praxity-edge-arrow, .praxity-nav-current-marker, .praxity-progress-dot:not(.is-current)",
 				)
 				.all()) {
 				await expect.soft(circle).toHaveCSS("border-radius", "50%");
@@ -1401,7 +1400,7 @@ async function inspectRadiusRoles(page: Page) {
 		] as const;
 		const roles = [
 			[
-				".praxity-dialogue-avatar, input[type=radio], .mantine-Radio-radio, .praxity-ag-radio, .praxity-sequence-scroll-button, .praxity-comparison-handle, .praxity-edge-arrow, .praxity-accent-badge, .praxity-labeled-graphic-dot, .praxity-nav-current-marker, .praxity-progress-dot:not(.is-current)",
+				".praxity-dialogue-avatar, input[type=radio], .mantine-Radio-radio, .praxity-ag-radio, .praxity-sequence-scroll-button, .praxity-comparison-handle, .praxity-edge-arrow, .praxity-accent-badge, .praxity-nav-current-marker, .praxity-progress-dot:not(.is-current)",
 				"circle",
 			],
 			[
@@ -1420,7 +1419,7 @@ async function inspectRadiusRoles(page: Page) {
 			],
 			[".praxity-choice-key, input[type=checkbox], .mantine-Checkbox-input", 6],
 			[
-				"mark, .praxity-required-marker, .praxity-task-list-marker, .praxity-labeled-graphic-pin, .praxity-progress-dot.is-current",
+				"mark, .praxity-required-marker, .praxity-task-list-marker, .praxity-progress-dot.is-current",
 				4,
 			],
 			[
@@ -2049,7 +2048,6 @@ test("rule 12 uses motion tokens for shell and carousel transitions", async ({ p
 			<button class="praxity-hamburger">Outline</button>
 			<button class="praxity-toc-bar">Contents</button>
 			<footer class="praxity-embed-nav">Footer</footer>
-			<button class="praxity-labeled-graphic-dot">1</button>
 			<label class="praxity-rating-emoji" data-rating-active="true">Rating</label>
 			${controls}
 			<input class="praxity-ag-radio" type="radio" aria-label="Question group" />
@@ -2352,16 +2350,15 @@ test("published motion stops decorative loops and shows reduced-motion end state
 	await page.evaluate(() => {
 		const host = document.createElement("div");
 		host.innerHTML =
-			'<div class="praxity-block-loading">Loading</div><button class="praxity-labeled-graphic-dot praxity-labeled-graphic-dot--next">1</button><div id="motion-end">Revealed content</div>';
+			'<div class="praxity-block-loading">Loading</div><div id="motion-end">Revealed content</div>';
 		document.body.append(host);
 	});
-	for (const selector of [".praxity-block-loading", ".praxity-labeled-graphic-dot--next"])
-		expect(
-			await page
-				.locator(selector)
-				.last()
-				.evaluate((e) => getComputedStyle(e, "::before").animationName),
-		).toBe("none");
+	expect(
+		await page
+			.locator(".praxity-block-loading")
+			.last()
+			.evaluate((e) => getComputedStyle(e, "::before").animationName),
+	).toBe("none");
 	await page.addStyleTag({
 		content:
 			"#motion-end { animation: motion-end 200ms both; transition: color 120ms; } @keyframes motion-end { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }",

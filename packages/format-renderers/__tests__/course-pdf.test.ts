@@ -300,7 +300,6 @@ describe("course PDF workbook", () => {
 					afterImage: { src: "b.png" },
 				},
 			},
-			{ id: "graphic", type: "labeledGraphic", data: { imageSrc: "a.png", labels: [] } },
 			{
 				id: "hotspot",
 				type: "assessment",
@@ -476,12 +475,6 @@ describe("course PDF workbook", () => {
 			"missing comparison image",
 			"imageComparison",
 			{ beforeImage: { src: "a.png", altText: "A" } },
-			"invalid_block_data",
-		],
-		[
-			"invalid graphic position",
-			"labeledGraphic",
-			{ imageSrc: "a.png", imageAlt: "A", labels: [{ x: 200, y: 0, title: "UNUSABLE" }] },
 			"invalid_block_data",
 		],
 		[

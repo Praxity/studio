@@ -92,7 +92,6 @@ const ISLAND_ENTRY_POINTS = {
 	"island-rating": path.resolve(ISLANDS_DIR, "island-rating.ts"),
 	"island-signature": path.resolve(ISLANDS_DIR, "island-signature.ts"),
 	"island-image-comparison": path.resolve(ISLANDS_DIR, "island-image-comparison.ts"),
-	"island-labeled-graphic": path.resolve(ISLANDS_DIR, "island-labeled-graphic.ts"),
 	"island-narration": path.resolve(ISLANDS_DIR, "island-narration.tsx"),
 	"island-deck": path.resolve(ISLANDS_DIR, "island-deck.ts"),
 	"island-card": path.resolve(ISLANDS_DIR, "island-card.ts"),
@@ -595,7 +594,6 @@ export async function viewerSourceFiles(): Promise<string[]> {
 		WORKSPACE_LOCKFILE,
 		path.resolve(__dirname, "../../../scripts/learning-patterns-admission.json"),
 		path.resolve(__dirname, "../../../scripts/learning-patterns-admission.mjs"),
-		path.resolve(__dirname, "../../../scripts/studio-app-layout.mjs"),
 	].sort();
 	return allFiles;
 }

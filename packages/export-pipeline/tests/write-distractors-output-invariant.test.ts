@@ -47,21 +47,15 @@ import {
 	type CourseExportInput,
 	compileCourse,
 	compileDocument,
-	compileDocumentFrame,
 	compilePage,
 	createCourseContext,
 	deployCourse,
-	renderNode,
 	writeDistractorsContentInput,
 } from "../src/build";
 import { collectGlossaryTerms } from "../src/glossary-page";
 import { generateHtmlPages } from "../src/html-pages";
 import { narrationPlaylistFromConfig } from "../src/narration-playlist";
-import {
-	createCourseContextFromHtml,
-	getPageDependencies,
-	refreshCourseContext,
-} from "../src/preview/course-context";
+import { createCourseContextFromHtml } from "../src/preview/course-context";
 import { sanitizeBlockForJson } from "../src/published-markup";
 import { renderBlockHtml } from "../src/render-block-html";
 import {
@@ -301,7 +295,7 @@ it.each(locales)(
 );
 
 it.each(["pages", "deck"])(
-	"fresh, captured and refreshed %s contexts expose prompts and own assets only",
+	"fresh and captured %s contexts expose prompts and own assets only",
 	async (layout) => {
 		const course = { ...input, ...(layout === "deck" ? { moduleDeck: {} } : {}) };
 		const fresh = await createCourseContext(course);
@@ -309,28 +303,12 @@ it.each(["pages", "deck"])(
 			{ ...course, pages: course.content, totalPages: course.content.length, brandLogo: undefined },
 			capturedOutput,
 		);
-		const refreshed = await refreshCourseContext(fresh, { ...course, seq: 1 }, {});
 		const controls = locales.flatMap((locale) => places.map((place) => prompt(locale, place)));
 		for (const [name, context] of [
 			["fresh", fresh],
 			["captured", captured],
-			["refreshed", refreshed],
 		] as const) {
 			publicOutput(`${layout}/${name}/context`, context, controls);
-			for (const page of context.pages)
-				for (const consumer of [
-					"fragments",
-					"shell",
-					"page-frame",
-					"deck-outline",
-					"glossary-document",
-					"reading-script",
-					"working-directory",
-				] as const)
-					publicOutput(
-						`${layout}/${name}/${consumer}`,
-						getPageDependencies(context, page.id, consumer),
-					);
 			const assets = writeDistractorsRuntimeAssets(context.writeDistractorsRuntime);
 			expect(assets).toHaveLength(14);
 			const ownedFiles = new Map(
@@ -370,7 +348,7 @@ it.each(["pages", "deck"])(
 );
 
 it.each(locales.flatMap((locale) => places.map((place) => ({ locale, place }))))(
-	"compiler, draft and direct renderer publish only prompts for $locale/$place",
+	"compiler and direct renderer publish only prompts for $locale/$place",
 	async ({ locale, place }) => {
 		const page = input.content.find((page) => page.locale === locale);
 		if (!page) throw new Error("Missing page");
@@ -387,8 +365,7 @@ it.each(locales.flatMap((locale) => places.map((place) => ({ locale, place }))))
 			{ ...course, pages: course.content, totalPages: 1, brandLogo: undefined },
 			capturedOutput,
 		);
-		const refreshed = await refreshCourseContext(fresh, { ...course, seq: 1 }, {});
-		for (const context of [fresh, captured, refreshed]) {
+		for (const context of [fresh, captured]) {
 			publicOutput(`${locale}/${place}/page`, compilePage(context, page.id), [
 				prompt(locale, place),
 			]);
@@ -396,14 +373,8 @@ it.each(locales.flatMap((locale) => places.map((place) => ({ locale, place }))))
 				publicOutput(`${locale}/${place}/document`, compileDocument(context, document.slug), [
 					prompt(locale, place),
 				]);
-				publicOutput(`${locale}/${place}/frame`, compileDocumentFrame(context, document.slug));
 			}
 			publicOutput(`${locale}/${place}/direct`, renderBlockHtml(parent), [prompt(locale, place)]);
-			publicOutput(
-				`${locale}/${place}/draft`,
-				renderNode(context, page.id, parent.id, parent, [parent]),
-				[prompt(locale, place)],
-			);
 		}
 	},
 );
@@ -418,7 +389,6 @@ it.each([
 	"contentRevision",
 	"diagnostic",
 ])("generic %s fields cannot carry hidden bytes through compiler entries", async (field) => {
-	const context = await createCourseContext(input);
 	for (const block of activities(input.content)) {
 		const forged = structuredClone(block);
 		forged.data[field] = `${hidden[0]} WD_en_TOP_LEARNER_UNIQUE`;
@@ -441,11 +411,6 @@ it.each([
 				),
 			expected,
 		);
-		const page = context.pages.find((page) =>
-			activities(page.blocks).some((item) => item.id === block.id),
-		);
-		if (!page) throw new Error("Missing forged draft page");
-		await refusal(`${field}/draft`, () => renderNode(context, page.id, block.id, forged), expected);
 	}
 });
 
