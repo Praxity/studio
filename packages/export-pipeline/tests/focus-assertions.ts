@@ -175,8 +175,26 @@ export async function expectForcedEmulationInert(
 				);
 			}),
 		);
+	const settle = () =>
+		Promise.all(
+			targets.map((target) =>
+				("pseudo" in target ? target.locator : target).evaluateAll(async (elements) => {
+					await Promise.allSettled(
+						elements
+							.flatMap((element) => element.getAnimations({ subtree: true }))
+							.filter(
+								(animation) =>
+									animation.playState === "running" &&
+									Number.isFinite(animation.effect?.getComputedTiming().endTime),
+							)
+							.map((animation) => animation.finished),
+					);
+				}),
+			),
+		);
 	try {
 		await page.emulateMedia({ forcedColors: "none" });
+		await settle();
 		const normal = await read();
 		await page.emulateMedia({ forcedColors: "active" });
 		await expect.poll(read).toEqual(normal);
