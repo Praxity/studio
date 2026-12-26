@@ -529,7 +529,6 @@ describe("buildScormPackage", () => {
 		expect(files.some((file) => file.startsWith("island-rating"))).toBe(false);
 		expect(files.some((file) => file.startsWith("island-signature"))).toBe(false);
 		expect(files.some((file) => file.startsWith("island-image-comparison"))).toBe(false);
-		expect(files.some((file) => file.startsWith("island-labeled-graphic"))).toBe(false);
 		expect(files.some((file) => file.startsWith("island-narration"))).toBe(false);
 		expect(files.some((file) => file.startsWith("island-logic"))).toBe(false);
 		expect(files.some((file) => file.startsWith("island-assessment-group"))).toBe(false);

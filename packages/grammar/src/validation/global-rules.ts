@@ -71,7 +71,7 @@ function validateRetiredReveals(blocks: PraxityBlock[]): ValidationError[] {
 		const block = value as Partial<PraxityBlock>;
 		if (typeof block.id === "string" && typeof block.type === "string") {
 			const reveal = block.data?.reveal;
-			if (reveal !== undefined && block.type !== "labeledGraphic") {
+			if (reveal !== undefined) {
 				errors.push({
 					id: "retired-reveal",
 					level: "warning",
