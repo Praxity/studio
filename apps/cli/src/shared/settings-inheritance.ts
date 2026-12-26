@@ -9,7 +9,7 @@ import {
 } from "@praxity/grammar";
 import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
 import { createTranslator } from "use-intl/core";
-import { type CourseManifest, parseLanguageSetting } from "./course-manifest";
+import { type CourseManifest, CourseSettingError, parseLanguageSetting } from "./course-manifest";
 import en from "./messages/en.json" with { type: "json" };
 import fr from "./messages/fr.json" with { type: "json" };
 import type { WorkspaceConfig } from "./types";
@@ -53,6 +53,13 @@ export function resolveDesignSettings(
 		!Array.isArray(lessonFrontmatter.design)
 			? (lessonFrontmatter.design as Record<string, unknown>)
 			: {};
+	for (const design of [course.design, authoredLessonDesign]) {
+		const defaults = design?.componentDefaults as
+			| { pageBreak?: { hide?: unknown } | null }
+			| null
+			| undefined;
+		if (defaults?.pageBreak?.hide === true) throw new CourseSettingError("pageBreakHide", locale);
+	}
 	const ignoredLayout =
 		course.moduleDeck === true
 			? undefined

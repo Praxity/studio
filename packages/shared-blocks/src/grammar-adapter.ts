@@ -551,9 +551,13 @@ export function adaptGrammarPreviewBlocks(
 					Object.keys(componentDefaults)
 						.filter(
 							(keyword) =>
-								!["selfCheck", "self-check", "writeDistractors", "write-distractors"].includes(
-									keyword,
-								),
+								![
+									"selfCheck",
+									"self-check",
+									"writeDistractors",
+									"write-distractors",
+									"pageBreak",
+								].includes(keyword),
 						)
 						.map((keyword) => [keyword, componentDefaults[keyword]]),
 				)

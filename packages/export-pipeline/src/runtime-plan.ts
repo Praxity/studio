@@ -2,12 +2,8 @@ import {
 	applyKeyboardNavFloor,
 	compileVisibleExpression,
 	getNavPreset,
-	getPageNavArchetype,
-	inferNavStyleFromToggles,
-	mergePageNavToggles,
 	type NavArchetype,
 	type NavToggleValues,
-	pageHasNavOverrides,
 	RETIRED_BLOCK_TYPES,
 	toNavArchetype,
 } from "@praxity/grammar";
@@ -295,20 +291,16 @@ function pageShowsCourseVariable(config: RuntimePlanningConfig, page: PraxityPag
 }
 
 export function resolvePageNavigation(config: RuntimePlanningConfig, page: PraxityPage) {
-	const hasPageNavOverrides = pageHasNavOverrides(page.data);
-	const pageNavArchetype = getPageNavArchetype(page.data);
-	const pageNavToggles = applyKeyboardNavFloor(
-		mergePageNavToggles(
-			{ ...getNavPreset(toNavArchetype(config.navigationStyle)), ...(config.navToggles ?? {}) },
-			page.data,
-		),
-	);
-	const effectiveLayoutArchetype = hasPageNavOverrides
-		? (pageNavArchetype ??
-			inferNavStyleFromToggles(pageNavToggles, toNavArchetype(config.navigationStyle)))
+	const withoutNavigation = page.data?.nav === "none";
+	const effectiveLayoutArchetype = withoutNavigation
+		? "none"
 		: toNavArchetype(config.navigationStyle);
+	const pageNavToggles = applyKeyboardNavFloor({
+		...getNavPreset(effectiveLayoutArchetype),
+		...(withoutNavigation ? {} : config.navToggles),
+	});
 
-	return { hasPageNavOverrides, pageNavToggles, effectiveLayoutArchetype };
+	return { pageNavToggles, effectiveLayoutArchetype };
 }
 
 function navigationNeedsIsland(

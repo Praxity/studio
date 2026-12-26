@@ -17,10 +17,6 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 - `replayLesson`: Grammar 4 saves the token stream, including trivia, rather than renderer data.
 - `withoutNodeIdentity`: Identity-only wrappers do not change a list's learner-visible HTML.
 
-### `packages/grammar/__tests__/page-nav-overrides.test.ts`
-
-- Test "is false for pages with no params or only title/duration/style params" in describe "pageHasNavOverrides": the `duration` setting must not select the full viewer for an otherwise static page.
-
 ### `packages/grammar/__tests__/v4-adapter-compatibility.test.ts`
 
 - Test "keeps response metadata on the question and prose children free of settings": compiler-only inline provenance may be added, but `withoutInlineProjectionMetadata` must still leave the literal expected prose-child data without question response settings.
@@ -95,7 +91,9 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 
 ### `packages/grammar/src/nav-archetype-presets.ts`
 
-- `NavToggleValues`: The nav toggles each archetype implies when the author has not overridden them. These presets live in `grammar` because two packages need them and they must not drift: `grammar` takes the allowed page navigation overrides from them, and `export-pipeline`'s `desktop-design.ts` resolves them for the Read preview and the published package. While the exporter had its own sidebar-shaped default table, a course whose only nav setting was `navArchetype: slides` exported with `navOutline: true`, `navEdgeArrows: false`, `navHamburgerMenu: false`, `navSlideCounter: false` and `navProgressStyle: bar`, the slides layout class with sidebar navigation, so the published slides had no edge arrows, no hamburger outline, no counter and no dots.
+- `NavToggleValues`: The nav toggles each archetype implies when the author has not overridden them. These presets live in `grammar` so that they cannot drift: `export-pipeline`'s `desktop-design.ts` resolves them for the Read preview and the published package. While the exporter had its own sidebar-shaped default table, a course whose only nav setting was `navArchetype: slides` exported with `navOutline: true`, `navEdgeArrows: false`, `navHamburgerMenu: false`, `navSlideCounter: false` and `navProgressStyle: bar`, the slides layout class with sidebar navigation, so the published slides had no edge arrows, no hamburger outline, no counter and no dots.
+- `PAGE_NAV_AFFORDANCES`: The affordances a learner can actually use to change page. Progress dots and breadcrumbs are deliberately absent: dots render as `role="progressbar"` with `aria-hidden` children, and breadcrumbs render as text. Neither navigates. Swipe is absent because it is the failure mode this guards against, not a remedy for it.
+- `applyKeyboardNavFloor`: Keyboard arrows cannot be the last thing switched off. A course can turn every visible control off: the minimal navigation style does most of it, and the individual keys finish the job. With `navKeyboardArrows: false` on top, the only way left to leave the page is a swipe: unusable with a keyboard (2.1.1 Keyboard, Level A) and unusable with a mouse, since a swipe is a dragging movement with no single-pointer alternative (2.5.7 Dragging Movements, AA). The kitchen-sink fixture had exactly this page, and a learner on a desktop was stranded there. So when no visible affordance survives, arrow-key navigation comes back on. It is invisible chrome, so it cannot spoil the minimal look the author asked for, and it is the only repair that needs nothing from the author. Every other toggle is left exactly as written.
 
 ### `packages/grammar/src/operations/contract.ts`
 
@@ -116,17 +114,6 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 - `OperationResult.mapping`: Supplies authoritative old-to-new identity evidence to all consumers.
 - `OperationResult.diagnostics`: Reports contained invalid source while preserving pending identities.
 - `OperationRefusal.ok`: Discriminates a refusal, which contains no committed edits or identity mapping.
-
-### `packages/grammar/src/page-nav-overrides.ts`
-
-- `getPageNavArchetype`: Per-page navigation overrides, written as page-break params: --- Knowledge check nav: minimal navKeyboardArrows: false Precedence (later wins): course-resolved toggles -> page `nav:` archetype preset -> page individual keys. The compiler uses these helpers for both preview and published output.
-- `getPageNavArchetype`: The page's `nav:` archetype param, if valid. `custom` is meaningless per page.
-- `mergePageNavToggles`: `duration: show|hide` predates this mechanism; it is sugar for navReadingTime.
-- `getPageFocusDefault`: Author default for reading-focus on this page. Learner choice overrides (viewer-side).
-- `pageHasNavOverrides`: Whether this page carries any type-valid nav or focus override. The exporter forces the full React viewer for such pages: static/islands pages render course-level chrome server-side, so an override there would silently not apply. `duration:` is deliberately excluded, it predates this mechanism, renders viewer-side only, and must not flip existing static pages to the heavier runtime.
-- `inferNavStyleFromToggles`: The toggle->layout inference chain, extracted verbatim from the legacy viewer so the compiler can compute the layout class for a page whose overrides change individual toggles without naming an archetype. Order matters, do not reorder branches.
-- `PAGE_NAV_AFFORDANCES`: The affordances a learner can actually use to change page. Progress dots and breadcrumbs are deliberately absent: dots render as `role="progressbar"` with `aria-hidden` children, and breadcrumbs render as text. Neither navigates. Swipe is absent because it is the failure mode this guards against, not a remedy for it.
-- `applyKeyboardNavFloor`: Keyboard arrows cannot be the last thing switched off. A page can turn every visible control off, `nav: minimal` does most of it, and the individual keys finish the job. With `navKeyboardArrows: false` on top, the only way left to leave the page is a swipe: unusable with a keyboard (2.1.1 Keyboard, Level A) and unusable with a mouse, since a swipe is a dragging movement with no single-pointer alternative (2.5.7 Dragging Movements, AA). The kitchen-sink fixture had exactly this page, and a learner on a desktop was stranded there. So when no visible affordance survives, arrow-key navigation comes back on. It is invisible chrome, so it cannot spoil the minimal look the author asked for, and it is the only repair that needs nothing from the author. Every other toggle is left exactly as written.
 
 ### `packages/grammar/src/lesson-error-messages.ts`
 
@@ -312,10 +299,6 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 ### `packages/grammar/src/validation/schemas/assessment-schema.ts`
 
 - `assessmentSchema.attributes.timed`: `pass` is gone, not deprecated. It duplicated `passingScore` and was the half nothing read, so a pass threshold is a group-level concept: use `assessment-group` with `passingScore`. Unknown parameters are ignored rather than flagged (validate.ts iterates the schema, not the document), so existing files carrying `pass:` keep parsing exactly as before, the value was never applied either way.
-
-### `packages/grammar/src/validation/schemas/page-break-schema.ts`
-
-- `pageBreakSchema.attributes`: `focus` and `duration` are validated by the block validator: the parser coerces true/false to booleans (focus), and `duration` doubles as the reading-time toggle (show|hide) and the documented page-transition duration (e.g. 500ms), so neither fits a plain string enum.
 
 Sources: the corresponding comments and implementations at commit `bed54f6109aa4ae868c981f53233a5ee9c5afdd7`, and the regression cases in `packages/grammar/__tests__/`.
 

@@ -2127,7 +2127,6 @@ describe("generateHtmlPage", () => {
 
 	it("boots reading preferences without the retired contrast state", () => {
 		const html = renderPage();
-		expect(parseShellConfigFromHtml(html)).toMatchObject({ pageFocusDefault: false });
 		expect(html).toContain('<script src="course-shell.js"></script>');
 		expect(html).not.toContain("p.highContrast");
 		expect(html).not.toContain("praxityHighContrast");

@@ -916,25 +916,20 @@ The compiler resolves navigation in layers for preview and published output:
 ```
 design.navArchetype -> getNavPreset()          (grammar/src/nav-archetype-presets.ts)
   overridden per-key by design.nav*            -> course nav toggles
-  overridden per-page by pageBreak params      (grammar/src/page-nav-overrides.ts)
 ```
 
-Per-page overrides ride on page-break params (`nav: <archetype>`, individual `nav*` keys, `focus: on|off`). `mergePageNavToggles()` applies them; precedence is course → page archetype preset → page keys. `html-gen.ts` calls these helpers for the `<body>` layout class, fallback-nav suppression, the arrow-key script, and the lesson-heading decision.
+A page cannot override the course's navigation. The one exception is the glossary page the exporter builds: its `nav: "none"` gives it no course navigation.
 
 **Arrow keys are a floor, not a toggle.** `applyKeyboardNavFloor()` runs on the resolved
-set in both paths — `getNavWithDefaults()` in the viewer, `resolvePageNavigation()` in the
-exporter. If no visible affordance survives (outline, prev/next, edge arrows, hamburger,
+set in `resolvePageNavigation()`. If no visible affordance survives (outline, prev/next, edge arrows, hamburger,
 floating ToC), `navKeyboardArrows: false` is overridden. Progress dots and breadcrumbs do
 not count: dots are `role="progressbar"` with `aria-hidden` children and breadcrumbs are
-text, so neither navigates. Without this a page could leave swipe as the only exit, which
+text, so neither navigates. Without this a course could leave swipe as the only exit, which
 fails 2.1.1 for keyboard users and 2.5.7 for mouse users.
 
-Two rules keep the paths from diverging:
+**The layout class comes from one place.** `navArchetypeToLayoutClass()` maps an archetype to `praxity-layout-*`. `resolvePageNavigation()` runs before both markup and runtime planning, which selects the navigation island only when behavior needs enhancement.
 
-- **The layout class comes from one place.** `navArchetypeToLayoutClass()` maps an archetype to `praxity-layout-*`. For pages with per-key-only overrides, both sides derive the archetype through `inferNavStyleFromToggles()` — never re-infer a layout locally.
-- **Override pages use the same native shell.** `resolvePageNavigation()` applies page archetype and per-key overrides before both markup and runtime planning. It selects the navigation island only when behavior needs enhancement; `title:`/`duration:`/`style:` alone do not add a runtime.
-
-The reading guide is a learner aid, not an accessibility remediation or efficacy claim. `useA11yPreferences()` stores only the learner's explicit `focusChoice` and derives the effective value as `focusChoice ?? pageFocusDefault ?? false`. A page's `focus:` param is a default, never persisted. The export boot script in `html-gen.ts` reimplements that derivation for first paint — the two must stay in lockstep, including the localStorage → sessionStorage fallback and validation of older stored shapes.
+The reading guide is a learner aid, not an accessibility remediation or efficacy claim. `useA11yPreferences()` stores only the learner's explicit `focusChoice` and derives the effective value as `focusChoice ?? false`. The export boot script in `html-gen.ts` reimplements that derivation for first paint — the two must stay in lockstep, including the localStorage → sessionStorage fallback and validation of older stored shapes.
 
 `render-block-html.ts` stamps every block wrapper with `data-focus-row`; heading and button wrappers additionally receive `data-focus-exempt`. The guide selects top-level rows, so nested blocks inside columns stay atomic, images keep their captions, and an unrecognised future block participates without a block-type allowlist. A heading groups with the following top-level rows up to the next heading. The veil is removed in forced-colors. Published doodle annotations share one debounced, post-layout refresh path for preference attributes, focus-row mutations, content/style mutations, viewport resize, and font loading; RoughNotation and custom wavy/arrow marks are recreated together.
 
