@@ -422,7 +422,7 @@ test("tabs inside deck slides wait for deck activation and respect nested reques
 	}
 	const slides = page.locator("[data-deck-slide]");
 	await expect(page.locator(".praxity-deck")).toHaveAttribute("data-ready", "true", {
-		timeout: 15_000,
+		timeout: 15_000, // timeout: https://github.com/Praxity/studio/actions/runs/51877308413
 	});
 	await expect(slides.nth(0)).toBeVisible();
 	const panels = (index: number) => slides.nth(index).locator(".praxity-tabs-panel");
