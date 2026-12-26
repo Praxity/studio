@@ -42,6 +42,7 @@ import {
 	assessmentAnswerText,
 	assessmentResponseDetail,
 	assessmentSubmissionOutcome,
+	choiceAnswerText,
 	matchingOptions,
 } from "../assessment-response";
 import {
@@ -56,6 +57,7 @@ import { preservePrintFocus } from "../viewer/print-focus-return";
 import "./shared-blocks.css";
 import {
 	type ChangeEvent,
+	type ComponentPropsWithoutRef,
 	type CSSProperties,
 	useCallback,
 	useContext,
@@ -256,23 +258,36 @@ function matrixRowCorrect(
 	return expected.size === actual.size && [...expected].every((value) => actual.has(value));
 }
 
+function AssessmentResult({
+	correct,
+	className = "",
+	...props
+}: { correct: boolean } & ComponentPropsWithoutRef<"span">) {
+	const s = useStrings(useLocale());
+	const Icon = correct ? IconCheck : IconX;
+	return (
+		<span
+			{...props}
+			className={`praxity-assessment-result praxity-answer-result ${className}`.trim()}
+			data-result={correct ? "correct" : "incorrect"}
+		>
+			<Icon size={16} aria-hidden="true" />
+			{correct ? s.correct : s.incorrect}
+		</span>
+	);
+}
+
 function AssessmentRowResult({ correct, category }: { correct: boolean; category?: string }) {
 	const s = useStrings(useLocale());
 	return (
 		<span data-content-reveal="open">
 			<span className="praxity-reveal-clip">
-				<span
-					className="praxity-assessment-result"
-					data-result={correct ? "correct" : "incorrect"}
-					data-row-result={correct ? "correct" : "incorrect"}
-				>
-					{correct ? (
-						<IconCheck size={16} aria-hidden="true" />
-					) : (
-						<IconX size={16} aria-hidden="true" />
-					)}
-					{correct ? s.correct : interpolate(s.rowShouldBe, { category: category ?? "" })}
-				</span>
+				<AssessmentResult correct={correct} data-row-result={correct ? "correct" : "incorrect"} />
+				{!correct && (
+					<span className="praxity-row-answer">
+						{interpolate(s.rowShouldBe, { category: category ?? "" })}
+					</span>
+				)}
 			</span>
 		</span>
 	);
@@ -451,6 +466,13 @@ function ChoicePreview({
 					const MarkIcon = unknown ? IconQuestionMark : option.isCorrect ? IconCheck : IconX;
 					const marked =
 						showVerdict && (reviewedIds.has(option.id) || (revealAnswers && option.isCorrect));
+					const result = unknown
+						? "unknown"
+						: option.isCorrect
+							? reviewedIds.has(option.id)
+								? "correct"
+								: "missed"
+							: "incorrect";
 					const feedback = showAuthoredFeedback && reviewedIds.has(option.id) && option.feedback;
 					const optionId = `${radioGroupName}-${option.id}`;
 					return (
@@ -460,15 +482,7 @@ function ChoicePreview({
 							data-dont-know={unknown ? "" : undefined}
 							className="praxity-assessment-choice-option"
 							data-correct-answer={revealAnswers ? String(option.isCorrect === true) : undefined}
-							data-choice-result={
-								marked
-									? unknown
-										? "unknown"
-										: option.isCorrect
-											? "correct"
-											: "incorrect"
-									: undefined
-							}
+							data-choice-result={marked ? result : undefined}
 						>
 							<input
 								type={isSingle ? "radio" : "checkbox"}
@@ -498,18 +512,17 @@ function ChoicePreview({
 													id={`${optionId}-feedback`}
 													data-option-feedback
 													className="praxity-choice-status"
-													data-result={
-														unknown ? "unknown" : option.isCorrect ? "correct" : "incorrect"
-													}
+													data-result={result}
 												>
 													<MarkIcon aria-hidden="true" />
-													{unknown
-														? s.dontKnowChosen
-														: option.isCorrect
-															? reviewedIds.has(option.id)
-																? s.correct
-																: s.correctAnswer
-															: s.incorrect}
+													{
+														{
+															unknown: s.dontKnowChosen,
+															correct: s.correct,
+															missed: s.correctAnswer,
+															incorrect: s.incorrect,
+														}[result]
+													}
 												</span>
 											)}
 											{feedback && (
@@ -657,20 +670,7 @@ function MatchingPreview({
 										/>
 									</MantineThemeProvider>
 								</div>
-								{result !== null && (
-									<span
-										id={resultId}
-										className="praxity-matching-result praxity-assessment-result"
-										data-result={result ? "correct" : "incorrect"}
-									>
-										{result ? (
-											<IconCheck aria-hidden="true" size={16} stroke={2} />
-										) : (
-											<IconX aria-hidden="true" size={16} stroke={2} />
-										)}
-										{result ? s.correct : s.incorrect}
-									</span>
-								)}
+								{result !== null && <AssessmentResult id={resultId} correct={result} />}
 							</div>
 						</div>
 					);
@@ -1086,13 +1086,7 @@ function FillBlankPreview({
 					/>
 				)}
 				{result !== null && (
-					<span
-						id={resultId}
-						className="praxity-fill-blank-status"
-						data-result={result ? "correct" : "incorrect"}
-					>
-						{result ? s.correct : s.incorrect}
-					</span>
+					<AssessmentResult id={resultId} className="praxity-fill-blank-status" correct={result} />
 				)}
 			</span>
 		);
@@ -1284,7 +1278,9 @@ function CategorizePreview({
 }
 
 function HotspotPreview({
+	blockId,
 	response,
+	showMarks,
 	transformImageUrl,
 	onInteract,
 	selectedIds,
@@ -1294,7 +1290,9 @@ function HotspotPreview({
 	describedBy,
 	stemText,
 }: {
+	blockId: string;
 	response: HotspotResponse;
+	showMarks?: boolean;
 	transformImageUrl?: (url: string) => string;
 	onInteract?: () => void;
 	selectedIds: Set<string>;
@@ -1333,6 +1331,9 @@ function HotspotPreview({
 		isSingle ? s.hotspotSelectionPrompt : s.hotspotMultipleSelectionPrompt,
 		{ total: hotspots.length },
 	);
+	const spotName = (hotspot: HotspotResponse["hotspots"][number], index: number) =>
+		hotspot.label || interpolate(s.hotspotLabel, { index: index + 1 });
+	const resultId = (index: number) => `${assessmentElementId(blockId, "spot", index)}-result`;
 
 	const toggleHotspot = (id: string) => {
 		if (disabled) return;
@@ -1407,6 +1408,9 @@ function HotspotPreview({
 								: indicatorType === "number"
 									? String(i + 1)
 									: "";
+						const selected = selectedIds.has(hotspot.id);
+						const marked = showMarks && selected;
+						const MarkIcon = hotspot.isCorrect ? IconCheck : IconX;
 
 						return (
 							<span
@@ -1425,8 +1429,9 @@ function HotspotPreview({
 							>
 								<button
 									type="button"
-									aria-label={hotspot.label || interpolate(s.hotspotLabel, { index: i + 1 })}
-									aria-pressed={selectedIds.has(hotspot.id)}
+									aria-label={spotName(hotspot, i)}
+									aria-describedby={marked ? resultId(i) : undefined}
+									aria-pressed={selected}
 									aria-disabled={disabled}
 									onClick={() => toggleHotspot(hotspot.id)}
 									onMouseEnter={() => setLabelId(hotspot.id)}
@@ -1442,8 +1447,19 @@ function HotspotPreview({
 												: "var(--praxity-hotspot-font-size, 0.75em)",
 									}}
 								></button>
-								<span aria-hidden="true">
-									{selectedIds.has(hotspot.id) ? `✓ ${content}` : content}
+								<span
+									aria-hidden="true"
+									data-result={marked ? (hotspot.isCorrect ? "correct" : "incorrect") : undefined}
+								>
+									{marked ? (
+										<>
+											<MarkIcon size={16} /> {content}
+										</>
+									) : selected ? (
+										`✓ ${content}`
+									) : (
+										content
+									)}
 								</span>
 							</span>
 						);
@@ -1494,6 +1510,20 @@ function HotspotPreview({
 						})
 					: selectionPrompt}
 			</Text>
+			{showMarks && (
+				// biome-ignore lint/a11y/noRedundantRoles: Safari drops list semantics with list-style none
+				<ul role="list" className="praxity-hotspot-results">
+					{hotspots.map(
+						(hotspot, i) =>
+							selectedIds.has(hotspot.id) && (
+								<li key={hotspot.id}>
+									{spotName(hotspot, i)}{" "}
+									<AssessmentResult id={resultId(i)} correct={hotspot.isCorrect === true} />
+								</li>
+							),
+					)}
+				</ul>
+			)}
 		</Stack>
 	);
 }
@@ -2053,6 +2083,14 @@ export function PreviewAssessmentBlock({
 		}
 	})();
 
+	function choiceWords(): string | null {
+		return response?.type === "choice" &&
+			answerTextLimit !== undefined &&
+			choiceReport()?.needsWords
+			? choiceAnswerText(response, savedAnswer as string[], s, answerTextLimit)
+			: null;
+	}
+
 	function currentResponseText(): string | null {
 		if (assessmentType === "choice") return choiceReport()?.responseText ?? "";
 		if (assessmentType === "textResponse") return textResponseValue;
@@ -2274,7 +2312,8 @@ export function PreviewAssessmentBlock({
 			if (!atomicSubmission) containerCtx?.onChildComplete(blockId);
 		}
 
-		const responseText = currentResponseText();
+		const words = choiceWords();
+		const responseText = words ?? currentResponseText();
 		if (atomicSubmission || choiceRestore) {
 			const next = {
 				...JSON.parse(serializedBlockState),
@@ -2302,6 +2341,7 @@ export function PreviewAssessmentBlock({
 				assessmentResponseDetail({
 					blockId,
 					responseText,
+					answerInWords: words !== null,
 					stemPlainText,
 					reportTitle,
 					descriptionHtml,
@@ -2479,7 +2519,9 @@ export function PreviewAssessmentBlock({
 			case "hotspot":
 				return (
 					<HotspotPreview
+						blockId={blockId}
 						response={response as HotspotResponse}
+						showMarks={isChecked && showsVerdict}
 						transformImageUrl={transformImageUrl}
 						selectedIds={hotspotSelectedIds}
 						onSelectionChange={(value) => {

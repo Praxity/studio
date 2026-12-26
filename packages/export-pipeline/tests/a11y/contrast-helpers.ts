@@ -48,3 +48,28 @@ export async function computedContrast(
 	);
 	return contrastRatio(pair.foreground, pair.background);
 }
+
+export async function brightness(
+	locator: Locator,
+): Promise<{ width: number; height: number; at: (x: number, y: number) => number }> {
+	await waitForSettledStyles(locator.page());
+	const picture = (await locator.screenshot()).toString("base64");
+	const { width, height, green } = await locator.page().evaluate(async (data) => {
+		const image = new Image();
+		image.src = `data:image/png;base64,${data}`;
+		await image.decode();
+		const canvas = document.createElement("canvas");
+		canvas.width = image.width;
+		canvas.height = image.height;
+		const context = canvas.getContext("2d");
+		if (!context) throw new Error("Canvas 2D context unavailable");
+		context.drawImage(image, 0, 0);
+		const { data: channels } = context.getImageData(0, 0, image.width, image.height);
+		return {
+			width: image.width,
+			height: image.height,
+			green: [...channels].filter((_, index) => index % 4 === 1),
+		};
+	}, picture);
+	return { width, height, at: (x, y) => green[Math.floor(y) * width + Math.floor(x)] };
+}

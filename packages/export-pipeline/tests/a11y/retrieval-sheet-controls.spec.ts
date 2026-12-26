@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { expectForcedEmulationInert, forcedPalette } from "../focus-assertions";
+import { brightness } from "./contrast-helpers";
 import { writeRetrievalSheetHarness } from "./fixtures/retrieval-sheet-harness";
 
 let directory: string;
@@ -288,4 +290,22 @@ test("sheet print scopes the sheet, opens both sides, and leaves ordinary print 
 	await page.emulateMedia({ media: "print" });
 	await expect(page.locator("#praxity-completion-heading")).toBeVisible();
 	await expect(page.locator("[data-retrieval-side]:visible")).toHaveCount(2);
+});
+
+test("the chosen date shows its dot with forced colours", async ({ page }) => {
+	await page.emulateMedia({ forcedColors: "active", colorScheme: "light" });
+	await page.goto(`${url}/en-light-3.html`);
+	const chosen = page.locator('input[value="7"]');
+	await chosen.check();
+	if (!(await forcedPalette(page))) {
+		await expectForcedEmulationInert(page, [chosen]);
+		return;
+	}
+	for (const [circle, dot] of [
+		[chosen, true],
+		[page.locator('input[value="2"]'), false],
+	] as const) {
+		const { width, height, at } = await brightness(circle);
+		expect(at(width / 2, height / 2) < 128, dot ? "chosen" : "empty").toBe(dot);
+	}
 });

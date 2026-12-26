@@ -181,8 +181,6 @@ export interface PageRuntimePlan {
 	presentation?: "module-deck";
 	mode: RuntimeMode;
 	islands: IslandName[];
-	/** @deprecated Kept empty in artifact v1 for reader compatibility. */
-	legacyReasons: [];
 }
 
 export interface RuntimePlanningConfig {
@@ -292,6 +290,15 @@ function pageMarkupContains(page: PraxityPage, needle: string): boolean {
 
 export function pageHasTooltipMarkup(page: PraxityPage): boolean {
 	return pageMarkupContains(page, "inline-tooltip-trigger");
+}
+
+function pageShowsCourseVariable(config: RuntimePlanningConfig, page: PraxityPage): boolean {
+	return (
+		pageMarkupContains(page, 'data-mention="variable:') &&
+		flattenLogicBlocks((config.pages ?? [page]).flatMap(({ blocks }) => blocks)).some(
+			({ type }) => type === "variable",
+		)
+	);
 }
 
 export function resolvePageNavigation(config: RuntimePlanningConfig, page: PraxityPage) {
@@ -417,6 +424,7 @@ export function planPageRuntime(
 	) {
 		islands.add("nav");
 	}
+	if (pageShowsCourseVariable(config, page)) islands.add("logic");
 	if (
 		paintsCourseOutline(pageNavToggles, pageRole) &&
 		(config.totalPages ?? 0) > 0 &&
@@ -425,7 +433,7 @@ export function planPageRuntime(
 	)
 		islands.add("pageProgress");
 
-	if (islands.size === 0) return { mode: "static", islands: [], legacyReasons: [] };
+	if (islands.size === 0) return { mode: "static", islands: [] };
 	const missingIslands = [...islands].filter((island) => !hasIslandAsset(availableIslands, island));
 	if (missingIslands.length > 0) {
 		throw Object.assign(
@@ -433,7 +441,7 @@ export function planPageRuntime(
 			{ code: "EISLANDASSET" },
 		);
 	}
-	return { mode: "islands", islands: [...islands].sort(), legacyReasons: [] };
+	return { mode: "islands", islands: [...islands].sort() };
 }
 
 export function planModuleRuntime(
@@ -463,6 +471,5 @@ export function planModuleRuntime(
 		mode: "islands",
 		presentation: "module-deck",
 		islands: [...islands].sort(),
-		legacyReasons: [],
 	};
 }

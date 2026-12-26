@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, request, type ServerResponse } from "node:http";
 import type { Socket } from "node:net";
 import path from "node:path";
+import { DEFAULT_COMPLETION_THRESHOLD } from "@praxity/shared-blocks/constants";
 import { createTranslator } from "use-intl/core";
 import { ZodError, z } from "zod";
 import { studioPortSchema } from "../../shared/ipc-schemas";
@@ -11,7 +12,6 @@ import {
 	projectPlainStorePath,
 	projectReadErrorKey,
 } from "../../shared/project-write-errors";
-import { DEFAULT_APP_SETTINGS } from "../../shared/types";
 import cliEn from "../cli-messages/en.json" with { type: "json" };
 import cliFr from "../cli-messages/fr.json" with { type: "json" };
 import { CoursePreviewService } from "../course-preview-service";
@@ -208,7 +208,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
 					getProjectDir: () => projectRoot,
 					getExportAssetsDir: () => exportAssetsDir,
 					getWorkspacePath: () => null,
-					getFallbackCompletionThreshold: () => DEFAULT_APP_SETTINGS.defaultCompletionThreshold,
+					getFallbackCompletionThreshold: () => DEFAULT_COMPLETION_THRESHOLD,
 					inheritWorkspaceSettings: false,
 					manifestPolicy: "read-only",
 					temporaryRoot: temporary?.directory,
