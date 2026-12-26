@@ -8,7 +8,7 @@
 <script id="praxity-host-config" type="application/json">{"version":1,"courseId":"c","pageId":"glossary","pageTitle":"Glossary","lessonId":null,"pageRole":"glossary","currentPage":3,"totalPages":2,"currentSlug":"glossary","availableSlugs":["grammar","raw","glossary"],"pageIdMap":{"grammar":"grammar","raw":"raw","glossary":"glossary"},"statefulBlockIds":[],"completionMethod":"allPages","strings":{"scormResumePositionPrefix":"Resumed at page 3 of 2: ","scormResumeAnnouncement":"Resumed at page 3 of 2: Glossary"}}</script>
 <link rel="preload" href="course-shell.js" as="script" />
 <link rel="stylesheet" href="styles.css" />
-<script id="praxity-shell-config" type="application/json">{"version":1,"kind":"page","colorMode":"light","pageFocusDefault":false,"enableJsNav":false,"entrance":"none","stagger":"none","keyboardArrows":false,"previousHref":"raw.html","currentPage":3,"slugs":["grammar","raw","glossary"],"resumeFilename":"course-resume.js"}</script>
+<script id="praxity-shell-config" type="application/json">{"version":1,"kind":"page","colorMode":"light","enableJsNav":false,"entrance":"none","stagger":"none","keyboardArrows":false,"previousHref":"raw.html","currentPage":3,"slugs":["grammar","raw","glossary"],"resumeFilename":"course-resume.js"}</script>
 <script src="course-shell.js"></script>
 <!--praxity-deployment-head-->
 </head>

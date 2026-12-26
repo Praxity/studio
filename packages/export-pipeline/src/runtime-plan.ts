@@ -2,12 +2,8 @@ import {
 	applyKeyboardNavFloor,
 	compileVisibleExpression,
 	getNavPreset,
-	getPageNavArchetype,
-	inferNavStyleFromToggles,
-	mergePageNavToggles,
 	type NavArchetype,
 	type NavToggleValues,
-	pageHasNavOverrides,
 	RETIRED_BLOCK_TYPES,
 	toNavArchetype,
 } from "@praxity/grammar";
@@ -24,10 +20,6 @@ import {
 } from "@praxity/shared-blocks/logic/self-check-dependencies";
 import { startsHidden } from "@praxity/shared-blocks/logic/visibility";
 import { extractNarrationSegments, type NarrationSegment } from "@praxity/shared-blocks/narration";
-import {
-	groupBlocksIntoSections,
-	type SectionRhythm,
-} from "@praxity/shared-blocks/section-grouping";
 import {
 	isLiteralTextBlockType,
 	type PraxityBlock,
@@ -54,7 +46,6 @@ export type IslandName =
 	| "signature"
 	| "narration"
 	| "imageComparison"
-	| "labeledGraphic"
 	| "card"
 	| "code"
 	| "tooltip"
@@ -117,11 +108,6 @@ export function getBlockIsland(block: PraxityBlock): IslandName | undefined {
 	if (block.type === "imageComparison") {
 		return block.data.display === "slider" ? "imageComparison" : undefined;
 	}
-	if (block.type === "labeledGraphic") {
-		return block.data.reveal === "click" || block.data.reveal === "sequential"
-			? "labeledGraphic"
-			: undefined;
-	}
 	return ISLAND_BLOCK_MAP[block.type];
 }
 
@@ -166,7 +152,6 @@ const SUPPORTED_BLOCK_TYPES = new Set<PraxityBlock["type"]>([
 	"variable",
 	"rating",
 	"imageComparison",
-	"labeledGraphic",
 	"signature",
 	"selfCheck",
 	"retrievalSheet",
@@ -193,7 +178,6 @@ export interface RuntimePlanningConfig {
 	resourcesTabEnabled?: boolean;
 	glossaryTerms?: unknown[];
 	resourceEntries?: unknown[];
-	sectionRhythm?: SectionRhythm;
 	totalPages?: number;
 }
 
@@ -302,20 +286,16 @@ function pageShowsCourseVariable(config: RuntimePlanningConfig, page: PraxityPag
 }
 
 export function resolvePageNavigation(config: RuntimePlanningConfig, page: PraxityPage) {
-	const hasPageNavOverrides = pageHasNavOverrides(page.data);
-	const pageNavArchetype = getPageNavArchetype(page.data);
-	const pageNavToggles = applyKeyboardNavFloor(
-		mergePageNavToggles(
-			{ ...getNavPreset(toNavArchetype(config.navigationStyle)), ...(config.navToggles ?? {}) },
-			page.data,
-		),
-	);
-	const effectiveLayoutArchetype = hasPageNavOverrides
-		? (pageNavArchetype ??
-			inferNavStyleFromToggles(pageNavToggles, toNavArchetype(config.navigationStyle)))
+	const withoutNavigation = page.data?.nav === "none";
+	const effectiveLayoutArchetype = withoutNavigation
+		? "none"
 		: toNavArchetype(config.navigationStyle);
+	const pageNavToggles = applyKeyboardNavFloor({
+		...getNavPreset(effectiveLayoutArchetype),
+		...(withoutNavigation ? {} : config.navToggles),
+	});
 
-	return { hasPageNavOverrides, pageNavToggles, effectiveLayoutArchetype };
+	return { pageNavToggles, effectiveLayoutArchetype };
 }
 
 function navigationNeedsIsland(
@@ -332,6 +312,7 @@ function navigationNeedsIsland(
 	if (needsGestureOrScrollEnhancer) return true;
 	if (navArchetypeSuppressesNav(archetype)) return false;
 	if (archetype === "steps" && nav.navPrevNext === true) return true;
+	if (archetype === "slides" && (nav.navOutline === true || nav.navPrevNext === true)) return true;
 	return (
 		nav.navTopBar === true ||
 		nav.navHamburgerMenu === true ||
@@ -412,11 +393,8 @@ export function planPageRuntime(
 	if (pageHasTooltipMarkup(page)) {
 		islands.add("tooltip");
 	}
-	const needsNarrativeSectionRuntime =
-		groupBlocksIntoSections(page.blocks, config.sectionRhythm ?? "uniform").length > 1;
 	if (
 		navigationNeedsIsland(config, effectiveLayoutArchetype, pageNavToggles) ||
-		needsNarrativeSectionRuntime ||
 		((hasNarration || islands.has("logic") || needsGateAwareNavigation) &&
 			(hasVisiblePageNavigation(pageNavToggles) ||
 				pageNavToggles.navKeyboardArrows === true ||

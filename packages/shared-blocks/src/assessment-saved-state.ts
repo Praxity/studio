@@ -8,7 +8,6 @@ import type {
 	MatchingResponse,
 	MatrixResponse,
 	SequenceResponse,
-	TextResponseConfig,
 } from "./types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -70,7 +69,6 @@ export function assessmentPartKeys(
 			);
 		}
 		case "matrix":
-		case "likert":
 			return new Set(
 				((response as MatrixResponse | undefined)?.statements ?? []).map(({ id }) => id),
 			);
@@ -107,13 +105,7 @@ export function admitSavedAssessmentState(
 	switch (assessmentType) {
 		case "hotspot": {
 			const hotspotResponse = response as HotspotResponse | undefined;
-			const validIds = new Set(
-				(
-					hotspotResponse?.hotspots ??
-					(hotspotResponse as unknown as { regions?: HotspotResponse["hotspots"] })?.regions ??
-					[]
-				).map(({ id }) => id),
-			);
+			const validIds = new Set((hotspotResponse?.hotspots ?? []).map(({ id }) => id));
 			if (
 				!Array.isArray(answer) ||
 				!answer.every((id) => typeof id === "string" && validIds.has(id)) ||
@@ -176,18 +168,10 @@ export function admitSavedAssessmentState(
 			}
 			break;
 		}
-		case "textResponse": {
-			const config = response as TextResponseConfig | undefined;
-			if (
-				typeof answer !== "string" ||
-				(config?.maxLength !== undefined && answer.length > config.maxLength)
-			) {
-				return null;
-			}
+		case "textResponse":
+			if (typeof answer !== "string") return null;
 			break;
-		}
-		case "matrix":
-		case "likert": {
+		case "matrix": {
 			const matrix = response as MatrixResponse | undefined;
 			const validValues = new Set((matrix?.scalePoints ?? []).map(({ value: item }) => item));
 			const entries = isRecord(answer) ? Object.entries(answer) : [];
@@ -209,9 +193,6 @@ export function admitSavedAssessmentState(
 			}
 			break;
 		}
-		case "fileUpload":
-			if (answer !== null) return null;
-			break;
 		default:
 			return null;
 	}

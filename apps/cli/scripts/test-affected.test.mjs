@@ -326,13 +326,9 @@ test("any CSS selects budgets and contrast", () => {
 	assert.equal(command(steps, "deck"), undefined);
 });
 
-test("workflow changes select both CI guards and unmapped output suites", () => {
+test("workflow changes select the CI guard and unmapped output suites", () => {
 	const steps = plan([".github/workflows/ci.yml"]);
-	assert.deepEqual(command(steps, "node"), [
-		"--test",
-		"apps/cli/scripts/ci-minutes.test.mjs",
-		"apps/cli/scripts/cli-candidate.test.mjs",
-	]);
+	assert.deepEqual(command(steps, "node"), ["--test", "apps/cli/scripts/ci-minutes.test.mjs"]);
 	assert.deepEqual(command(steps, "a11y"), [
 		"--filter",
 		"@praxity/export-pipeline",
@@ -372,7 +368,7 @@ for (const path of [
 	"apps/cli/src/shared/messages/en.json",
 	"apps/cli/src/shared/messages/fr.json",
 	"packages/shared-blocks/src/themes/contrast.ts",
-	"packages/shared-blocks/src/themes/resolve-theme.ts",
+	"packages/shared-blocks/src/themes/resolve-design-tokens.ts",
 ]) {
 	test(`checker, message and theme changes select complete output browsers: ${path}`, () => {
 		const steps = plan([path]);

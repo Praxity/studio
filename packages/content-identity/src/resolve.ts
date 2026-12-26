@@ -19,7 +19,6 @@ import {
 	parseIdentitySnapshot,
 	parseLessonHead,
 } from "./files.ts";
-import { invertIdentityMapping } from "./mappings.ts";
 import { identityKey, MIN_REUSE_LEXICAL, matchSimilar, memo } from "./reconcile.ts";
 import type {
 	CanonicalDescriptor,
@@ -185,7 +184,6 @@ export function isDurableIdentity(
 export function committedIdentityView(identity: IdentityResolution): IdentityResolution {
 	const result = structuredClone(identity);
 	result.mapping = result.sourceMappings.map(({ id }) => unchangedMapping(id));
-	result.inverseMapping = invertIdentityMapping(result.mapping);
 	result.exportIds = result.sourceMappings.map(({ id }) => id);
 	return result;
 }
@@ -262,7 +260,7 @@ export function assertDurableCandidate(value: IdentityResolution): void {
 			for (const ancestor of node.lineage) check(ancestor);
 		}
 	}
-	for (const mapping of [...value.mapping, ...value.inverseMapping]) {
+	for (const mapping of value.mapping) {
 		check(mapping.oldId);
 		check(mapping.newId);
 	}
@@ -793,8 +791,8 @@ function resolve(
 				assertId(map.oldId);
 				const entry = old.get(map.oldId);
 				if (!entry) fail("unknown mapped old ID");
-				if (!operation.inverse && entry.node.status === "retired" && map.fate !== "copied")
-					fail("retired identity requires a recorded inverse");
+				if (entry.node.status === "retired" && map.fate !== "copied")
+					fail("retired identity cannot be used again");
 				if (
 					!operation.files.some(
 						(f) => byHash.get(f.fromSnapshot)?.lessonId === entry.snapshot.lessonId,
@@ -812,21 +810,19 @@ function resolve(
 				)
 			)
 				fail("unknown identity fate");
-			if (!operation.inverse) {
-				const allowed = {
-					modify: ["kept", "new", "retired", "pending"],
-					replace: ["new", "retired", "pending"],
-					copy: ["copied", "new", "pending"],
-					move: ["kept", "pending"],
-					split: ["survivor", "kept", "new", "retired", "pending"],
-					merge: ["survivor", "absorbed", "kept", "new", "retired", "pending"],
-					insert: ["new", "pending"],
-					delete: ["retired", "cut", "pending"],
-					convert: ["kept", "new", "retired", "pending"],
-				};
-				if (!allowed[operation.intent].includes(map.fate))
-					fail("fate incompatible with operation intent");
-			}
+			const allowed = {
+				modify: ["kept", "new", "retired", "pending"],
+				replace: ["new", "retired", "pending"],
+				copy: ["copied", "new", "pending"],
+				move: ["kept", "pending"],
+				split: ["survivor", "kept", "new", "retired", "pending"],
+				merge: ["survivor", "absorbed", "kept", "new", "retired", "pending"],
+				insert: ["new", "pending"],
+				delete: ["retired", "cut", "pending"],
+				convert: ["kept", "new", "retired", "pending"],
+			};
+			if (!allowed[operation.intent].includes(map.fate))
+				fail("fate incompatible with operation intent");
 			if (["kept", "survivor"].includes(map.fate) && (!map.oldId || map.newId !== map.oldId))
 				fail("continuing fate must keep the old ID");
 			if (["retired", "cut"].includes(map.fate) && (!map.oldId || map.newId !== null))
@@ -859,11 +855,7 @@ function resolve(
 					if (map.newId === null) map.newId = allocate();
 					else {
 						assertId(map.newId);
-						if (
-							usedIds.has(map.newId) &&
-							!(operation.inverse && old.get(map.newId)?.node.status !== "active")
-						)
-							fail("duplicate or reused fresh ID");
+						if (usedIds.has(map.newId)) fail("duplicate or reused fresh ID");
 						usedIds.add(map.newId);
 					}
 					fresh.add(descriptor);
@@ -1723,11 +1715,6 @@ function resolve(
 		heads,
 		snapshots,
 		mapping: maps,
-		inverseMapping: invertIdentityMapping(
-			maps,
-			new Set([...old].filter(([, entry]) => entry.node.status === "pending").map(([id]) => id)),
-			new Set([...old].filter(([, entry]) => entry.node.status === "cut").map(([id]) => id)),
-		),
 		sourceMappings,
 		unresolved,
 		contested,

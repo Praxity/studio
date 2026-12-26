@@ -9,7 +9,6 @@ import {
 	type IdentityMapping,
 	type IdentityOperation,
 	type IdentitySnapshot,
-	invertIdentityMapping,
 	lexicalScore,
 	type OperationIntent,
 	parseCourseIdentity,
@@ -273,55 +272,6 @@ describe("I1 operation evidence", () => {
 		);
 		expect(deleted.snapshots[0].nodes[id].status).toBe("retired");
 	});
-	it.each(["replace", "copy", "split", "merge", "delete"] as const)(
-		"inverse %s restores every original ID",
-		(intent) => {
-			const before = initial("# Page\nFirst.\n\nSecond.\n");
-			const roots = before.sourceMappings.filter((m) => m.path.length === 2);
-			const [a, b] = roots.map((m) => m.id);
-			const text = intent === "delete" ? "# Page\nSecond.\n" : "# Page\nChanged.\n\nSecond.\n";
-			const maps: IdentityMapping[] =
-				intent === "merge"
-					? [
-							{ oldId: a, newId: a, fate: "survivor" },
-							{ oldId: b, newId: a, fate: "absorbed" },
-						]
-					: intent === "split"
-						? [
-								{ oldId: a, newId: a, fate: "survivor" },
-								{ oldId: null, newId: null, fate: "new" },
-							]
-						: intent === "copy"
-							? [{ oldId: a, newId: null, fate: "copied" }]
-							: [
-									{ oldId: a, newId: null, fate: "retired" },
-									...(intent === "replace"
-										? [{ oldId: null, newId: null, fate: "new" as const }]
-										: []),
-								];
-			const placements = maps.flatMap((m, i) =>
-				m.fate === "retired" || m.fate === "absorbed" ? [] : [at(i, i === 1 ? [0, 1] : [0, 0])],
-			);
-			const after = resolve(before, text, operation(before, text, intent, maps, placements));
-			const inverse = invertIdentityMapping(after.mapping);
-			const originalText = "# Page\nFirst.\n\nSecond.\n";
-			const undo = operation(
-				after,
-				originalText,
-				intent,
-				inverse,
-				inverse.flatMap((m, i) => {
-					const old = before.sourceMappings.find((n) => n.id === m.newId);
-					return old ? [at(i, old.path)] : [];
-				}),
-			);
-			undo.inverse = true;
-			const restored = resolve(after, originalText, undo);
-			expect(restored.sourceMappings.map((m) => m.id)).toEqual(
-				before.sourceMappings.map((m) => m.id),
-			);
-		},
-	);
 	it("rejects stale source/snapshot maps and duplicate kept claims", () => {
 		const before = initial(beforeText);
 		const id = nodeOf(before.snapshots[0], "note").id;

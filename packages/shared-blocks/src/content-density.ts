@@ -82,17 +82,7 @@ export function estimateBlockTime(block: PraxityBlock, config: ContentDensityCon
 
 		case "assessment": {
 			const assessmentType = d.assessmentType as string | undefined;
-			if (
-				assessmentType === "textResponse" ||
-				assessmentType === "audioRecording" ||
-				assessmentType === "videoRecording" ||
-				assessmentType === "speech" ||
-				assessmentType === "dictation" ||
-				assessmentType === "fileUpload"
-			) {
-				return 2.0;
-			}
-			return 0.5;
+			return assessmentType === "textResponse" ? 2.0 : 0.5;
 		}
 
 		case "card": {
@@ -126,7 +116,6 @@ export function estimateBlockTime(block: PraxityBlock, config: ContentDensityCon
 		case "button":
 		case "variable":
 		case "logic":
-		case "labeledGraphic":
 		case "rating":
 		case "signature":
 		case "columns":

@@ -3,7 +3,7 @@ import { tokenizeLesson } from "@praxity/grammar/src/v4/lex/index.ts";
 import { getDefinition } from "@praxity/grammar/src/v4/schema.ts";
 import { analyzeLessonTree } from "@praxity/grammar/src/v4/tree/index.ts";
 import { expect, it } from "vitest";
-import { invertIdentityMapping, resolveIdentity, serializeIdentity } from "../src";
+import { resolveIdentity, serializeIdentity } from "../src";
 
 it("page identity reserves persistent slugs and title aliases across later insertions", () => {
 	const digest = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -93,14 +93,4 @@ it("page identity reserves persistent slugs and title aliases across later inser
 		.filter((m) => m.path.length === 1)
 		.map((m) => inserted.snapshots[0].nodes[m.id]);
 	expect(pages.map((p) => p.slug)).toEqual(["original", "original-2", "new-title-2"]);
-});
-it("a moved cut inverses to cut, while a copy from cut inverses to retirement", () => {
-	const id = "00000000-0000-4000-8000-000000000001",
-		copy = "00000000-0000-4000-8000-000000000002";
-	expect(
-		invertIdentityMapping([{ oldId: id, newId: id, fate: "kept" }], new Set(), new Set([id])),
-	).toEqual([{ oldId: id, newId: null, fate: "cut" }]);
-	expect(
-		invertIdentityMapping([{ oldId: id, newId: copy, fate: "copied" }], new Set(), new Set([id])),
-	).toEqual([{ oldId: copy, newId: null, fate: "retired" }]);
 });

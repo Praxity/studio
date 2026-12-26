@@ -5,7 +5,6 @@ import path from "node:path";
 import { serializeIdentity } from "@praxity/content-identity";
 import { createCourseContext } from "@praxity/export-pipeline";
 import * as lessonLex from "@praxity/grammar/src/v4/lex/index.ts";
-import { contrastRatio } from "@praxity/shared-blocks/color-math";
 import type { NarrationSegmentV2, NarrationSidecarV2 } from "@praxity/shared-blocks/narration";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -294,7 +293,6 @@ describe("buildExportInputFromProject", () => {
 				[block?.id, { code: "invalid-source", line: 2 }],
 			]);
 			const context = await createCourseContext(input);
-			expect(context.pages[0].assetPaths).toEqual([]);
 			expect(JSON.stringify(context)).not.toMatch(/BRIDGE_/);
 		},
 	);
@@ -334,71 +332,6 @@ describe("buildExportInputFromProject", () => {
 		expect(await readFile(path.join(projectDir, "lesson-1.prax"), "utf8")).toBe(original);
 		expect(await readFile(path.join(stage, "lesson-1.prax"), "utf8")).toBe("RECOVERY BYTES");
 	});
-
-	it("derives manual and automatic dark section palettes but leaves uniform rhythm alone", async () => {
-		const options = {
-			manifestPolicy: "write" as const,
-			projectDir,
-			completionThreshold: 0.8,
-			viewerVersionPath,
-		};
-		await saveLessonFixture(
-			projectDir,
-			"lesson-1.prax",
-			"---\ntitle: Sections\ndesign:\n  sectionRhythmMode: manual\n  colorMode: auto\n  sectionDarkBackground: '#111827'\n---\n\n# Untitled {hideTitle}\n\nText\n",
-		);
-		const manual = await buildExportInputFromProject(options);
-		const { sectionPalettes, darkSectionPalettes } = manual.config;
-		const course = await buildCourseExportInput({
-			...options,
-			scope: "course",
-		});
-		expect(course.config.sectionPalettes).toEqual(sectionPalettes);
-		expect(sectionPalettes?.dark.background).toBe("#111827");
-		expect(darkSectionPalettes?.dark.background).toBe("#111827");
-		expect(darkSectionPalettes?.light.background).not.toBe(sectionPalettes?.light.background);
-		for (const palettes of [sectionPalettes, darkSectionPalettes]) {
-			for (const palette of Object.values(palettes ?? {})) {
-				expect(contrastRatio(palette.text, palette.background)).toBeGreaterThanOrEqual(4.5);
-			}
-		}
-
-		await saveLessonFixture(
-			projectDir,
-			"lesson-1.prax",
-			"---\ntitle: Sections\ndesign:\n  sectionRhythmMode: uniform\n  colorMode: auto\n---\n\n# Untitled {hideTitle}\n\nText\n",
-		);
-		const uniform = await buildExportInputFromProject(options);
-		expect(uniform.config.sectionPalettes).toBeUndefined();
-		expect(uniform.config.darkSectionPalettes).toBeUndefined();
-	}, 20_000);
-
-	it("derives palettes for explicit section bands in a uniform course", async () => {
-		await saveLessonFixture(
-			projectDir,
-			"lesson-1.prax",
-			"---\ntitle: Sections\ndesign:\n  sectionRhythmMode: uniform\n---\n\n# Untitled {hideTitle}\n\nIntro\n\n--- {palette=dark}\n\nDark section\n\n--- {palette=accent}\n\nAccent section\n",
-		);
-		const options = {
-			manifestPolicy: "write" as const,
-			projectDir,
-			completionThreshold: 0.8,
-			viewerVersionPath,
-		};
-		for (const input of [
-			await buildExportInputFromProject(options),
-			await buildCourseExportInput({ ...options, scope: "course" }),
-		]) {
-			expect(input.config.sectionPalettes?.dark.background).toBeTruthy();
-			expect(input.config.sectionPalettes?.accent.background).toBeTruthy();
-			expect(input.config.sectionPalettes?.dark.background).not.toBe(
-				input.config.sectionPalettes?.accent.background,
-			);
-			expect(input.config.sectionPalettes?.light.background).not.toBe(
-				input.config.sectionPalettes?.dark.background,
-			);
-		}
-	}, 10_000);
 
 	it("preserves lesson language on every course page without changing the course fallback", async () => {
 		await writeFile(
@@ -724,6 +657,7 @@ Nested body.
 			"en",
 			'The note setting "icon" changes nothing in the published course (lines: 6, 9)',
 			'The cards setting "style" changes nothing in the published course (lines: 16)',
+			'The divider setting "palette" changes nothing in the published course (lines: 21, 25)',
 			"Delete the setting.",
 			'The cards setting "style" only changes a PDF export (lines: 12)',
 			"Delete the setting if you don't export this course as a PDF.",
@@ -732,20 +666,21 @@ Nested body.
 			"fr",
 			"Le réglage « icon » du bloc note ne change rien dans le cours publié (lignes : 6, 9)",
 			"Le réglage « style » du bloc cards ne change rien dans le cours publié (lignes : 16)",
+			"Le réglage « palette » du bloc divider ne change rien dans le cours publié (lignes : 21, 25)",
 			"Supprimez ce réglage.",
 			"Le réglage « style » du bloc cards ne change que l’exportation en PDF (lignes : 12)",
 			"Supprimez ce réglage si vous n’exportez pas ce cours en PDF.",
 		],
 	])(
 		"warns in %s about block settings that change nothing",
-		async (locale, icon, rows, fix, style, pdf) => {
+		async (locale, icon, rows, palette, fix, style, pdf) => {
 			await writeFile(
 				path.join(projectDir, "course.yaml"),
 				`title: Course\nlocale: ${locale}\nlessons: [lesson.prax]\n`,
 			);
 			await writeFile(
 				path.join(projectDir, "lesson.prax"),
-				"---\ntitle: Lesson\n---\n# Page\n\n::: note {tone=tip icon=star}\nOne\n:::\n::: note {icon=none}\nTwo\n:::\n::: cards {style=shaded}\n:: Card\nThree\n:::\n::: cards {style=shaded layout=rows}\n:: Card\nFour\n:::\n",
+				"---\ntitle: Lesson\n---\n# Page\n\n::: note {tone=tip icon=star}\nOne\n:::\n::: note {icon=none}\nTwo\n:::\n::: cards {style=shaded}\n:: Card\nThree\n:::\n::: cards {style=shaded layout=rows}\n:: Card\nFour\n:::\n\n--- {palette=warm}\n\nFive\n\n--- {palette=dark}\n\n---\n",
 			);
 			const build = (preparePdf: boolean) =>
 				buildCourseExportInput({
@@ -759,12 +694,14 @@ Nested body.
 			const shared = { severity: "warning", file: "lesson.prax" };
 			const unused = { ...shared, code: "block-setting-without-effect", message: icon, hint: fix };
 			const unusedRows = { ...unused, message: rows };
+			const unusedPalette = { ...unused, message: palette };
 			expect((await build(false)).authorWarnings).toEqual([
 				unused,
 				{ ...shared, code: "block-setting-pdf-only", message: style, hint: pdf },
 				unusedRows,
+				unusedPalette,
 			]);
-			expect((await build(true)).authorWarnings).toEqual([unused, unusedRows]);
+			expect((await build(true)).authorWarnings).toEqual([unused, unusedRows, unusedPalette]);
 		},
 	);
 

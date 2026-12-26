@@ -64,6 +64,7 @@ describe("design settings without effect", () => {
 		["fr", "ne change rien dans le cours publié. Supprimez ce réglage."],
 	])("names each one in the course and the lesson in %s", (locale, message) => {
 		const settings = {
+			accentOnDark: "#ffffff",
 			blockSpacing: "compact",
 			contentMaxWidth: 900,
 			density: "compact",
@@ -72,6 +73,9 @@ describe("design settings without effect", () => {
 			navOutlinePosition: "right",
 			navPrevNextPosition: "top",
 			lineHeight: 1.2,
+			sectionAccentBackground: "#773399",
+			sectionDarkBackground: "#222222",
+			sectionRhythmMode: "manual",
 		};
 		const result = resolveDesignSettings(
 			null,
@@ -88,6 +92,68 @@ describe("design settings without effect", () => {
 				}),
 			),
 		);
+	});
+});
+
+describe("page break defaults", () => {
+	it.each([
+		["en", "changes nothing in the published course. Delete the setting."],
+		["fr", "ne change rien dans le cours publié. Supprimez ce réglage."],
+	])("names them in the course and the lesson in %s", (locale, message) => {
+		const design = {
+			componentDefaults: { pageBreak: { nav: "minimal" }, note: { style: "outline" } },
+		};
+		const result = resolveDesignSettings(
+			null,
+			{ title: "Defaults", lessons: [], locale, design },
+			{ design },
+		);
+		expect(result.designWarnings).toEqual(
+			["course", "lesson"].map((source) => ({
+				code: "ignored-design-setting",
+				path: "design.componentDefaults.pageBreak",
+				source,
+				message: `design.componentDefaults.pageBreak ${message}`,
+			})),
+		);
+	});
+
+	it.each([
+		[
+			"en",
+			"Studio no longer hides pages with design.componentDefaults.pageBreak.hide. Delete this setting from course.yaml and from the lessons. Then add {hide=true} to the title of each page that should stay hidden, as in # Page title {hide=true}.",
+		],
+		[
+			"fr",
+			"Studio ne masque plus les pages avec design.componentDefaults.pageBreak.hide. Supprimez ce réglage de course.yaml et des leçons. Ajoutez ensuite {hide=true} au titre de chaque page qui doit rester masquée, comme dans # Titre de la page {hide=true}.",
+		],
+	])("refuses to publish pages that they used to hide in %s", (locale, message) => {
+		const hidden = { componentDefaults: { pageBreak: { hide: true } } };
+		const shown = { componentDefaults: { pageBreak: { hide: false } } };
+		const resolve = (course: Record<string, unknown>, lesson: Record<string, unknown>) =>
+			resolveDesignSettings(
+				null,
+				{ title: "Defaults", lessons: [], locale, design: course },
+				{ design: lesson },
+			);
+		expect(() => resolve(hidden, {})).toThrow(message);
+		expect(() => resolve({}, hidden)).toThrow(message);
+		expect(() => resolve(hidden, shown)).toThrow(message);
+		expect(resolve(shown, {}).designWarnings).toHaveLength(1);
+	});
+
+	it("says nothing about defaults for other blocks", () => {
+		expect(
+			resolveDesignSettings(
+				null,
+				{
+					title: "Defaults",
+					lessons: [],
+					design: { componentDefaults: { note: { style: "outline" } } },
+				},
+				{},
+			).designWarnings,
+		).toEqual([]);
 	});
 });
 

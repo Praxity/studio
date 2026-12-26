@@ -20,6 +20,7 @@ import {
 import { normalizeDesktopAssetPath } from "@praxity/shared-blocks/desktop-asset-path";
 import { HighlightNarrationError } from "@praxity/shared-blocks/narration";
 import { createTranslator } from "use-intl/core";
+import { CourseSettingError } from "../../shared/course-manifest";
 import cliEn from "../cli-messages/en.json" with { type: "json" };
 import cliFr from "../cli-messages/fr.json" with { type: "json" };
 import {
@@ -284,7 +285,7 @@ export async function preparationWarnings(
 			}
 		}
 	} catch (error) {
-		if (!(error instanceof Error)) throw error;
+		if (!(error instanceof Error) || error instanceof CourseSettingError) throw error;
 		const { code, message } = publicationRefusal(error, adviceLocale);
 		const refusals =
 			error instanceof UnsupportedOnSlidesError

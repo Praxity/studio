@@ -35,7 +35,6 @@ let localOutlineEntry: string;
 let openOutlineEntry: string;
 let listEntry: string;
 let widthEntry: string;
-let widthSectionEntry: string;
 let singleSlideEntry: string;
 let twoSlideEntry: string;
 let linksEntry: string;
@@ -174,7 +173,6 @@ test.beforeAll(async () => {
 			"open-outline",
 			"list",
 			"widths",
-			"widths-section",
 			"single-slide",
 			"two-slides",
 			"links",
@@ -277,7 +275,7 @@ test.beforeAll(async () => {
 					},
 					{ id: "list-float-end", type: "blockBreak", data: { close: "float" } },
 				);
-			if (variant === "widths" || variant === "widths-section")
+			if (variant === "widths")
 				for (const width of ["breakout", "full"] as const)
 					course.content[0].blocks.push({
 						id: `width-${width}`,
@@ -288,7 +286,6 @@ test.beforeAll(async () => {
 							layoutMode: width,
 						},
 					});
-			if (variant === "widths-section") course.sectionRhythm = "alternate";
 			if (variant === "links") {
 				course.content[0].blocks.push({
 					id: "links-rating",
@@ -358,7 +355,6 @@ test.beforeAll(async () => {
 				else if (narrated) audioEntry = path;
 				else if (variant === "fr") frenchEntry = path;
 				else if (variant === "widths") widthEntry = path;
-				else if (variant === "widths-section") widthSectionEntry = path;
 				else entry = path;
 			} finally {
 				await artifact.dispose();
@@ -416,81 +412,72 @@ test.afterAll(async () => {
 	if (server) await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
-for (const sectioned of [false, true])
-	test(`deck block widths fit the slide${sectioned ? " with sections" : ""} beside a transcript and reflow at 320px`, async ({
-		page,
-	}) => {
-		await page.setViewportSize({ width: 1280, height: 720 });
-		await page.goto(base + (sectioned ? widthSectionEntry : widthEntry));
-		await clickDeckTool(page, "#deck-script-toggle");
-		await expect(page.locator("#deck-sidebar")).toBeVisible();
-		const widths = await page.evaluate(() => {
+test("deck block widths fit the slide beside a transcript and reflow at 320px", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await page.goto(base + widthEntry);
+	await clickDeckTool(page, "#deck-script-toggle");
+	await expect(page.locator("#deck-sidebar")).toBeVisible();
+	const widths = await page.evaluate(() => {
+		const main = document.querySelector("#main-content");
+		if (!main) throw new Error("Missing deck main content");
+		const rect = (selector: string) => {
+			const element = document.querySelector(selector);
+			if (!element) throw new Error(`Missing ${selector}`);
+			const { left, right, width } = element.getBoundingClientRect();
+			return { left, right, width };
+		};
+		return {
+			text: rect('[data-deck-slide="slide-1"] .praxity-block-text'),
+			breakout: rect('[data-block-id="width-breakout"]'),
+			full: rect('[data-block-id="width-full"]'),
+			slide: rect("#main-content"),
+			sidebar: rect("#deck-sidebar"),
+			gutter: 32,
+			overflow: main.scrollWidth > main.clientWidth,
+		};
+	});
+	expect(widths.breakout.width).toBeGreaterThan(widths.text.width);
+	expect(widths.full.width).toBeCloseTo(widths.breakout.width, 0);
+	expect(Math.abs(widths.full.left - widths.slide.left - widths.gutter)).toBeLessThan(2);
+	expect(Math.abs(widths.slide.right - widths.full.right - widths.gutter)).toBeLessThan(2);
+	expect(widths.full.left).toBeGreaterThanOrEqual(widths.slide.left);
+	expect(widths.full.right).toBeLessThanOrEqual(widths.slide.right);
+	expect(widths.full.right).toBeLessThanOrEqual(widths.sidebar.left);
+	expect(widths.overflow).toBe(false);
+
+	await page.locator("#deck-sidebar-close").click();
+	await page.setViewportSize({ width: 320, height: 720 });
+	for (const dir of ["ltr", "rtl"] as const) {
+		await page.locator("html").evaluate((element, value) => {
+			element.setAttribute("dir", value);
+		}, dir);
+		const fits = await page.evaluate(() => {
 			const main = document.querySelector("#main-content");
 			if (!main) throw new Error("Missing deck main content");
-			const rect = (selector: string) => {
-				const element = document.querySelector(selector);
-				if (!element) throw new Error(`Missing ${selector}`);
-				const { left, right, width } = element.getBoundingClientRect();
-				return { left, right, width };
-			};
-			return {
-				sectioned: ["width-breakout", "width-full"].map((id) =>
-					Boolean(document.querySelector(`[data-block-id="${id}"]`)?.closest(".praxity-section")),
-				),
-				text: rect('[data-deck-slide="slide-1"] .praxity-block-text'),
-				breakout: rect('[data-block-id="width-breakout"]'),
-				full: rect('[data-block-id="width-full"]'),
-				slide: rect("#main-content"),
-				sidebar: rect("#deck-sidebar"),
-				gutter: 32,
-				overflow: main.scrollWidth > main.clientWidth,
-			};
-		});
-		expect(widths.sectioned).toEqual([false, false]);
-		expect(widths.breakout.width).toBeGreaterThan(widths.text.width);
-		expect(widths.full.width).toBeCloseTo(widths.breakout.width, 0);
-		expect(Math.abs(widths.full.left - widths.slide.left - widths.gutter)).toBeLessThan(2);
-		expect(Math.abs(widths.slide.right - widths.full.right - widths.gutter)).toBeLessThan(2);
-		expect(widths.full.left).toBeGreaterThanOrEqual(widths.slide.left);
-		expect(widths.full.right).toBeLessThanOrEqual(widths.slide.right);
-		expect(widths.full.right).toBeLessThanOrEqual(widths.sidebar.left);
-		expect(widths.overflow).toBe(false);
-
-		await page.locator("#deck-sidebar-close").click();
-		await page.setViewportSize({ width: 320, height: 720 });
-		for (const dir of ["ltr", "rtl"] as const) {
-			await page.locator("html").evaluate((element, value) => {
-				element.setAttribute("dir", value);
-			}, dir);
-			const fits = await page.evaluate(() => {
-				const main = document.querySelector("#main-content");
-				if (!main) throw new Error("Missing deck main content");
-				const slide = main.getBoundingClientRect();
-				const text = document
-					.querySelector('[data-deck-slide="slide-1"] .praxity-block-text')
-					?.getBoundingClientRect();
-				if (!text) throw new Error("Missing deck paragraph");
-				return (
-					main.scrollWidth <= main.clientWidth &&
-					["width-breakout", "width-full"].every((id) => {
-						const block = document
-							.querySelector(`[data-block-id="${id}"]`)
-							?.getBoundingClientRect();
-						if (!block) throw new Error(`Missing ${id}`);
-						return (
-							block.width >= text.width - 1 &&
-							block.left >= slide.left &&
-							block.right <= slide.right
-						);
-					})
-				);
-			});
-			expect(fits).toBe(true);
-			expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-				true,
+			const slide = main.getBoundingClientRect();
+			const text = document
+				.querySelector('[data-deck-slide="slide-1"] .praxity-block-text')
+				?.getBoundingClientRect();
+			if (!text) throw new Error("Missing deck paragraph");
+			return (
+				main.scrollWidth <= main.clientWidth &&
+				["width-breakout", "width-full"].every((id) => {
+					const block = document.querySelector(`[data-block-id="${id}"]`)?.getBoundingClientRect();
+					if (!block) throw new Error(`Missing ${id}`);
+					return (
+						block.width >= text.width - 1 && block.left >= slide.left && block.right <= slide.right
+					);
+				})
 			);
-		}
-	});
+		});
+		expect(fits).toBe(true);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+			true,
+		);
+	}
+});
 
 for (const width of [1280, 320]) {
 	test(`grouped survey scrolls within one slide and releases after submission at ${width}px`, async ({

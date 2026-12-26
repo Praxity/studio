@@ -166,7 +166,7 @@ describe("native navigation island", () => {
 			},
 		});
 		document.body.innerHTML = `
-			<script id="praxity-config" type="application/json">{"courseTitle":"Course","currentPage":2,"totalPages":3,"currentSlug":"two","pageTitle":"Two","pageFocusDefault":false,"basePath":"/course","pages":[{"slug":"one"},{"slug":"two"},{"slug":"three"}],"pageIdMap":{"page-one":"one","page-two":"two","page-three":"three"}}</script>
+			<script id="praxity-config" type="application/json">{"courseTitle":"Course","currentPage":2,"totalPages":3,"currentSlug":"two","pageTitle":"Two","basePath":"/course","pages":[{"slug":"one"},{"slug":"two"},{"slug":"three"}],"pageIdMap":{"page-one":"one","page-two":"two","page-three":"three"}}</script>
 			<div id="praxity-live-region"></div>
 			<nav id="course-nav-sidebar" data-island="nav" data-native-outline>
 				<button data-sidebar-collapse></button><button data-nav-menu-close></button><a data-page-id="page-two" data-page-slug="two" href="two.html" aria-current="page"><span class="praxity-nav-progress-label" hidden></span>Two</a>
@@ -1025,42 +1025,6 @@ describe("native navigation island", () => {
 		document.dispatchEvent(new CustomEvent("praxity:block-interaction"));
 		expect(secondRow?.hidden).toBe(true);
 		expect(document.querySelector<HTMLElement>("[data-native-floating-toc]")?.hidden).toBe(true);
-	});
-
-	it("updates the native narrative bar from the visible section", async () => {
-		const callbacks: IntersectionObserverCallback[] = [];
-		class MockIntersectionObserver {
-			constructor(callback: IntersectionObserverCallback) {
-				callbacks.push(callback);
-			}
-			observe(): void {}
-			disconnect(): void {}
-		}
-		vi.stubGlobal("IntersectionObserver", MockIntersectionObserver);
-		document.body.insertAdjacentHTML(
-			"beforeend",
-			`<div data-native-narrative-bar data-section-count="3"><p data-native-narrative-text data-read-time="4"></p></div>
-			<section class="praxity-section" data-section-index="0"></section>
-			<section class="praxity-section" data-section-index="1"></section>
-			<section class="praxity-section" data-section-index="2"></section>`,
-		);
-
-		await import("../../template/src/islands/island-nav");
-
-		const sections = document.querySelectorAll<HTMLElement>(".praxity-section");
-		callbacks[0]?.(
-			[
-				{
-					target: sections[1] as Element,
-					isIntersecting: true,
-					intersectionRatio: 0.8,
-				} as IntersectionObserverEntry,
-			],
-			{} as IntersectionObserver,
-		);
-		expect(document.querySelector("[data-native-narrative-text]")?.textContent).toBe(
-			"Section 2 of 3 · ~4 min",
-		);
 	});
 
 	it("dispatches the button interaction but leaves unresolved page targets alone", async () => {

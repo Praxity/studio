@@ -9,6 +9,6 @@ export function findBlockElement(
 
 export function hiddenByLogic(element: HTMLElement | null, root: Element): boolean {
 	for (let node = element; node && root.contains(node); node = node.parentElement)
-		if (node.hidden && node.matches("[data-block-id], .praxity-section")) return true;
+		if (node.hidden && node.matches("[data-block-id]")) return true;
 	return false;
 }

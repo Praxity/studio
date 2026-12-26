@@ -4,20 +4,11 @@ import type {
 	IdentityOperation,
 	IdentityResolution,
 	ParsedDocument,
-	SourceMapping,
 } from "@praxity/content-identity";
-import {
-	createIdentityPlan,
-	describeDocument,
-	lexicalScore,
-	serializeIdentity,
-} from "@praxity/content-identity";
+import { createIdentityPlan, lexicalScore, serializeIdentity } from "@praxity/content-identity";
 import { assessmentFeedbackText } from "@praxity/content-model";
 import { findLineEnding, preserveLineEndings } from "@praxity/grammar/src/line-endings.ts";
 import type {
-	FocusTarget,
-	InsertionPoint,
-	InverseGuard,
 	NodeRef,
 	OperationIntent,
 	OperationRefusal,
@@ -42,7 +33,6 @@ import {
 	deletionRange,
 	draftRange,
 	escapes,
-	inverseEdits,
 	type LocatedNode,
 	locateTree,
 	minimalEdit,
@@ -215,18 +205,9 @@ export function canvasTextRefusal(
 		: syntaxRefusal;
 }
 
-export interface CutRecord {
-	file: string;
-	text: string;
-	nodeIds: string[];
-	nodes: SourceMapping[];
-}
 export interface OperationHistory {
-	focus: FocusTarget;
 	before: OperationSourceFile[];
 	after: OperationSourceFile[];
-	identity: IdentityResolution;
-	clipboard: CutRecord | null;
 }
 export interface OperationSourceFile {
 	path: string;
@@ -236,7 +217,6 @@ export interface OperationContext extends IdentityDependencies {
 	identity: IdentityResolution;
 	activeHistoryIds?: ReadonlySet<string>;
 	readerRoles?: boolean;
-	clipboard?: CutRecord | null;
 }
 
 export const operationRegistry: Readonly<Record<string, readonly string[]>> = {
@@ -244,10 +224,6 @@ export const operationRegistry: Readonly<Record<string, readonly string[]>> = {
 	editSource: ["text"],
 	insertBlock: ["text", "type"],
 	deleteBlocks: [],
-	cutBlocks: [],
-	copyBlocks: [],
-	pasteBlocks: ["text"],
-	discardCut: [],
 	insertPage: ["title"],
 	movePage: ["direction"],
 	setPageTitle: ["title"],
@@ -280,8 +256,6 @@ export const setTextFields = [
 export interface AppliedOperation extends OperationResult {
 	identity: IdentityResolution;
 	evidence: IdentityOperation[];
-	clipboard: CutRecord | null;
-	clipboardText?: string;
 	history: OperationHistory;
 }
 export interface OperationIdentityBinding {
@@ -465,43 +439,6 @@ function resolveBoundary(target: OperationTarget, state: State, context: Operati
 			after: afterAnchor?.id ?? null,
 			before: beforeAnchor?.id ?? null,
 		},
-	};
-}
-function boundaryAt(
-	state: State,
-	offset: number,
-	identity: IdentityResolution,
-	parentPath?: readonly number[],
-): InsertionPoint {
-	const parent =
-		(parentPath && state.nodes.find((node) => samePath(node.path, parentPath))) ??
-		[...state.nodes]
-			.reverse()
-			.find(
-				(n) =>
-					["lesson", "page", "item", "block", "back"].includes(n.node.kind) &&
-					(n.node.header?.end ?? n.node.span.start) <= offset &&
-					(n.node.closer?.start ?? n.node.span.end) >= offset,
-			) ??
-		state.nodes[0];
-	const ids = (node: LocatedNode | undefined) =>
-		node
-			? (identity.sourceMappings.find(
-					(m) => m.file === state.file.path && samePath(m.path, node.path),
-				)?.id ?? null)
-			: null;
-	const children = state.nodes.filter((n) => n.parent === parent);
-	return {
-		kind: "insertion",
-		parentId: ids(parent),
-		after: ids(
-			[...children]
-				.reverse()
-				.find((n) => (parentPath ? n.node.span.start < offset : n.node.span.end <= offset)),
-		),
-		before: ids(
-			children.find((n) => (parentPath ? n.node.span.start >= offset : n.node.span.end > offset)),
-		),
 	};
 }
 function insertion(state: State, offset: number, text: string, preserveRaw = false) {
@@ -708,12 +645,7 @@ function apply(
 	const roots: RootPlacement[] = [];
 	let preservesTextStructure = false;
 	const removed = new Set<string>();
-	const cutIds = new Set<string>();
-	let clipboard = context.clipboard ?? null;
-	let clipboardText: string | undefined;
-	let pastedCount: number | undefined;
 	let inlineCount: number | undefined;
-	let retiredCuts = 0;
 	const absorbed = new Map<string, string>();
 	const conversionLosses = new Set<string>();
 	let losesAnswers = false;
@@ -796,14 +728,6 @@ function apply(
 		}
 	};
 
-	const endCut = () => {
-		if (!clipboard) return;
-		if (!states.has(clipboard.file)) return refuse("invalid-args");
-		retiredCuts = clipboard.nodeIds.length;
-		for (const id of clipboard.nodeIds) removed.add(id);
-		clipboard = null;
-	};
-	if (["cutBlocks", "copyBlocks", "discardCut"].includes(request.operation)) endCut();
 	switch (request.operation) {
 		case "editInline": {
 			intent = "modify";
@@ -1091,22 +1015,6 @@ function apply(
 			});
 			break;
 		}
-		case "copyBlocks": {
-			intent = "copy";
-			if (
-				targets.length !== request.targets.length ||
-				new Set(targets.map((t) => t.target.file)).size !== 1
-			)
-				return refuse("invalid-args");
-			clipboardText = [...targets]
-				.sort((a, b) => a.entry.node.span.start - b.entry.node.span.start)
-				.map((t) => t.entry.node.raw)
-				.join("\n");
-			break;
-		}
-		case "discardCut":
-			intent = "delete";
-			break;
 		case "setPageTitle": {
 			intent = "modify";
 			const target = one();
@@ -1412,7 +1320,6 @@ function apply(
 			});
 			break;
 		}
-		case "cutBlocks":
 		case "deletePage":
 		case "deleteBlocks":
 			intent = "delete";
@@ -1420,35 +1327,11 @@ function apply(
 			for (const target of targets) {
 				target.state.edits.push({ ...deletionRange(target.entry), text: "" });
 				removed.add(target.id);
-				if (request.operation === "cutBlocks") cutIds.add(target.id);
 				if (request.operation === "deletePage" && target.entry.node.kind !== "page")
 					return refuse("not-allowed");
 			}
-			if (request.operation === "cutBlocks") {
-				if (
-					new Set(targets.map((t) => t.target.file)).size !== 1 ||
-					targets.some(
-						(t) => !(getDefinition("page")?.allowedChildren ?? []).includes(t.entry.node.kind),
-					) ||
-					new Set(targets.map((t) => t.entry.path[0])).size !== 1
-				)
-					return refuse("not-allowed");
-				const ordered = [...targets].sort(
-					(a, b) => a.entry.node.span.start - b.entry.node.span.start,
-				);
-				clipboard = {
-					file: ordered[0].target.file,
-					text: ordered.map((t) => t.entry.node.raw).join("\n"),
-					nodeIds: ordered.map((t) => t.id),
-					nodes: context.identity.sourceMappings.filter((m) =>
-						ordered.some((t) => m.file === t.target.file && below(m.path, t.entry.path)),
-					),
-				};
-				clipboardText = clipboard.text;
-			}
 			break;
 		case "insertPage":
-		case "pasteBlocks":
 		case "insertBlock": {
 			intent = "insert";
 			if (request.targets.length !== 1 || targets.length) return refuse("invalid-args");
@@ -1470,67 +1353,6 @@ function apply(
 				)
 					return refuse("not-allowed");
 			} else if (point.parent.node.kind === "lesson") return refuse("not-allowed");
-			if (request.operation === "pasteBlocks") {
-				const fragment = parse({ path: target.file, source: `# Fragment\n${text}` });
-				if (
-					fragment.tree.root.children.length !== 1 ||
-					fragment.tree.diagnostics.some((d) => d.severity === "error")
-				)
-					return refuse("escapes-range");
-				const descriptors = describeDocument(fragment).filter((d) => d.path.length === 2);
-				pastedCount = descriptors.length;
-				if (!descriptors.length) return refuse("invalid-args");
-				const definition = definitionOf(
-					point.parent.node,
-					point.parent.parent?.node,
-					getDefinition,
-				);
-				const children = fragment.tree.root.children[0].children;
-				if (
-					definition &&
-					children.some((child) => !definition.allowedChildren.includes(child.kind))
-				)
-					return refuse("not-allowed", target);
-				const moving = clipboard?.text === text;
-				if (moving && clipboard) {
-					if (!states.has(clipboard.file)) return refuse("invalid-args");
-					if (
-						descriptors.length !== clipboard.nodeIds.length ||
-						new Set(clipboard.nodeIds).size !== clipboard.nodeIds.length
-					)
-						return refuse("conflict");
-					for (const [i, d] of descriptors.entries()) {
-						const id = clipboard.nodeIds[i];
-						const node = context.identity.snapshots.find((s) => s.nodes[id])?.nodes[id];
-						if (
-							!node ||
-							node.canonical !== d.canonical ||
-							node.revision !== context.digest(d.revisionContent)
-						)
-							return refuse("conflict");
-					}
-					if (
-						clipboard.nodeIds.some(
-							(id) => !context.identity.snapshots.some((s) => s.nodes[id]?.status === "cut"),
-						)
-					)
-						return refuse("conflict");
-				}
-				intent = moving ? "move" : "copy";
-				const added = insertion(state, point.offset, text, true);
-				descriptors.forEach((d, i) =>
-					roots.push({
-						file: target.file,
-						oldId: moving ? (clipboard?.nodeIds[i] ?? null) : null,
-						start: point.offset + added.rootOffset + d.span.start - "# Fragment\n".length,
-						insert: added.edit,
-						fate: moving ? "kept" : "new",
-						preserveDescendants: moving,
-					}),
-				);
-				if (moving) clipboard = null;
-				break;
-			}
 			const added = insertion(state, point.offset, text);
 			roots.push({
 				file: target.file,
@@ -1893,12 +1715,9 @@ function apply(
 		place(root.file, candidate.path, root.oldId, root.fate);
 		writtenRoots.push({ file: root.file, path: candidate.path });
 		if ((intent === "move" || root.preserveDescendants) && root.oldId) {
-			const donorMappings = context.identity.sourceMappings.some((m) => m.id === root.oldId)
-				? context.identity.sourceMappings
-				: (context.clipboard?.nodes ?? []);
-			const oldMap = donorMappings.find((m) => m.id === root.oldId);
+			const oldMap = context.identity.sourceMappings.find((m) => m.id === root.oldId);
 			if (oldMap)
-				for (const old of donorMappings.filter(
+				for (const old of context.identity.sourceMappings.filter(
 					(m) => m.file === oldMap.file && below(m.path, oldMap.path) && m.id !== root.oldId,
 				)) {
 					const path = [...candidate.path, ...old.path.slice(oldMap.path.length)];
@@ -1908,7 +1727,7 @@ function apply(
 		}
 	}
 	for (const id of removed) {
-		mapping.push({ oldId: id, newId: null, fate: cutIds.has(id) ? "cut" : "retired" });
+		mapping.push({ oldId: id, newId: null, fate: "retired" });
 		claimed.add(id);
 	}
 	for (const [id, survivor] of absorbed) {
@@ -1990,8 +1809,7 @@ function apply(
 	const groups = new Map<OperationIntent, number[]>();
 	mapping.forEach((m, index) => {
 		const part =
-			(m.fate === "retired" || m.fate === "cut") &&
-			(intent === "copy" || intent === "insert" || intent === "move")
+			m.fate === "retired" && (intent === "copy" || intent === "insert" || intent === "move")
 				? "delete"
 				: m.fate === "kept" && ["copy", "insert", "delete", "replace"].includes(intent)
 					? "modify"
@@ -2015,128 +1833,6 @@ function apply(
 		toRevision: context.digest(applyEdits(state.file.source, state.edits)),
 		edits: state.edits,
 	}));
-	const guards: InverseGuard[] = [];
-	for (const state of states.values()) {
-		const after = documents.find((d) => d.path === state.file.path) as ParsedDocument;
-		const nextState = {
-			...state,
-			file: { path: state.file.path, source: after.tree.stream.source },
-			document: after,
-			nodes: locateTree(after.tree),
-		};
-		for (const root of writtenRoots.filter((r) => r.file === state.file.path)) {
-			const placement = identity.sourceMappings.find(
-				(m) => m.file === root.file && samePath(m.path, root.path),
-			);
-			if (placement)
-				guards.push({
-					kind: "written",
-					file: state.file.path,
-					ref: {
-						kind: "node",
-						nodeId: placement.id,
-						path: placement.path,
-						fingerprint: placement.fingerprint,
-					},
-					text: after.tree.stream.source.slice(placement.span.start, placement.span.end),
-				});
-		}
-		for (const [editIndex, edit] of inverseEdits(state.file.source, state.edits).entries()) {
-			if (
-				(request.operation === "editSource" && intent !== "delete") ||
-				request.operation === "setProperty" ||
-				request.operation === "setText" ||
-				request.operation === "editInline" ||
-				request.operation === "setPageTitle"
-			)
-				continue;
-			const moved =
-				intent === "move" &&
-				identity.sourceMappings.find(
-					(node) =>
-						writtenRoots.some(
-							(root) => root.file === state.file.path && samePath(root.path, node.path),
-						) &&
-						node.file === state.file.path &&
-						node.span.start >= edit.start &&
-						node.span.start < edit.end,
-				);
-			const parentPath = moved
-				? moved.path.slice(0, -1)
-				: request.operation === "movePage"
-					? []
-					: undefined;
-			const ref = boundaryAt(
-				nextState,
-				moved ? moved.span.start : edit.start,
-				identity,
-				parentPath,
-			);
-			const slice = (id: string | null) => {
-				const map = identity.sourceMappings.find((m) => m.id === id);
-				return map ? after.tree.stream.source.slice(map.span.start, map.span.end) : null;
-			};
-			for (const point of moved
-				? [ref, boundaryAt(nextState, moved.span.end, identity, parentPath)]
-				: [ref])
-				guards.push({
-					kind: "insertion-boundary",
-					file: state.file.path,
-					ref: point,
-					beforeText: slice(point.before),
-					afterText: slice(point.after),
-				});
-			const baseEdit = state.edits[editIndex];
-			for (const target of targets.filter(
-				(t) =>
-					t.state === state &&
-					removed.has(t.id) &&
-					t.entry.node.span.start >= baseEdit.start &&
-					t.entry.node.span.end <= baseEdit.end,
-			)) {
-				for (const old of context.identity.sourceMappings.filter(
-					(m) => m.file === state.file.path && below(m.path, target.entry.path),
-				)) {
-					guards.push({ kind: "deleted", file: state.file.path, nodeId: old.id, ref });
-				}
-			}
-		}
-		for (const map of identity.mapping.filter(
-			(m) => (m.fate === "retired" || m.fate === "absorbed") && m.oldId,
-		)) {
-			if (guards.some((g) => g.kind === "deleted" && g.nodeId === map.oldId)) continue;
-			const old = context.identity.sourceMappings.find(
-				(m) => m.file === state.file.path && m.id === map.oldId,
-			);
-			if (!old) continue;
-			const owner = targets.find((t) => t.state === state && below(old.path, t.entry.path));
-			const written =
-				owner &&
-				identity.sourceMappings.find(
-					(m) => m.file === state.file.path && m.id === (absorbed.get(owner.id) ?? owner.id),
-				);
-			if (written)
-				guards.push({
-					kind: "deleted",
-					file: state.file.path,
-					nodeId: map.oldId as string,
-					ref: boundaryAt(nextState, written.span.start, identity, written.path),
-				});
-			else {
-				const index = state.edits.findIndex(
-					(e) => e.start < old.span.end && e.end > old.span.start,
-				);
-				const edit = inverseEdits(state.file.source, state.edits)[index];
-				if (edit)
-					guards.push({
-						kind: "deleted",
-						file: state.file.path,
-						nodeId: map.oldId as string,
-						ref: boundaryAt(nextState, edit.start, identity),
-					});
-			}
-		}
-	}
 	const diagnostics = sourceDiagnostics(documents, identity, prepared.descriptors);
 	let focusId =
 		identity.sourceMappings.find(
@@ -2152,7 +1848,6 @@ function apply(
 				(m) => m.file === wrapper?.file && samePath(m.path, wrapper.path),
 			)?.id ?? null;
 	}
-	if (request.operation === "copyBlocks") focusId = targets[0]?.id ?? null;
 	if (request.operation === "editInline") focusId = targets[0]?.id ?? null;
 	if (intent === "delete" && targets.length) {
 		const focused = targets[0];
@@ -2183,24 +1878,10 @@ function apply(
 		files: fileEdits,
 		intent,
 		mapping: identity.mapping,
-		inverse: {
-			files: fileEdits.map((f) => ({
-				path: f.path,
-				fromRevision: f.toRevision,
-				toRevision: f.fromRevision,
-				edits: inverseEdits((states.get(f.path) as State).file.source, f.edits),
-			})),
-			mapping: identity.inverseMapping,
-			guards,
-		},
 		summary: {
 			key: ["op", request.operation].join(".") as `op.${string}`,
 			params: {
-				count:
-					request.operation === "discardCut"
-						? retiredCuts
-						: (inlineCount ?? pastedCount ?? (targets.length || 1)),
-				...(retiredCuts ? { retiredCuts } : {}),
+				count: inlineCount ?? (targets.length || 1),
 				...(request.operation === "wrapIn" && args.unwrap !== true
 					? { type: String(args.type) }
 					: {}),
@@ -2229,14 +1910,9 @@ function apply(
 		},
 		identity,
 		evidence: bindAllocatedEvidence(evidence, identity),
-		clipboard,
-		...(clipboardText !== undefined ? { clipboardText } : {}),
 		history: {
-			focus: { file: request.targets[0].file, nodeId: targets[0]?.id ?? null, role: "handle" },
 			before: files.map((f) => ({ ...f })),
 			after: documents.map((d) => ({ path: d.path, source: d.tree.stream.source })),
-			identity: context.identity,
-			clipboard: context.clipboard ?? null,
 		},
 	};
 	return {

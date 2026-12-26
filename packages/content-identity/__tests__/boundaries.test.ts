@@ -6,7 +6,6 @@ import { analyzeLessonTree } from "../../grammar/src/v4/tree";
 import {
 	describeDocument,
 	type IdentityOperation,
-	invertIdentityMapping,
 	resolveIdentity,
 	serializeIdentity,
 } from "../src/index";
@@ -109,15 +108,7 @@ describe("I1 descendant and history boundaries", () => {
 		);
 		expect(saved.heads).toEqual(after.heads);
 	});
-	it("D9 inverse of a newly inserted pending draft retires it; continuing pending restores the old ID", () => {
-		expect(invertIdentityMapping([{ oldId: null, newId: uuid(10), fate: "pending" }])).toEqual([
-			{ oldId: uuid(10), newId: null, fate: "retired" },
-		]);
-		expect(invertIdentityMapping([{ oldId: uuid(11), newId: uuid(11), fate: "pending" }])).toEqual([
-			{ oldId: uuid(11), newId: uuid(11), fate: "kept" },
-		]);
-	});
-	it("undo maps do not resurrect retirement records from earlier history", () => {
+	it("maps do not repeat retirement records from earlier history", () => {
 		const { before, deps } = session("# Page\nOld.\n");
 		const retired = resolveIdentity(
 			{
@@ -139,7 +130,6 @@ describe("I1 descendant and history boundaries", () => {
 			deps,
 		);
 		expect(saved.mapping.some((m) => m.oldId === historicId)).toBe(false);
-		expect(saved.inverseMapping.some((m) => m.newId === historicId)).toBe(false);
 	});
 	it("code whitespace changes remain semantic changes", () => {
 		const a = describeDocument(doc("# Page\n```js\nx = 'a  b';\n```\n")).at(-1)?.canonical;
@@ -320,7 +310,6 @@ describe("I1 descendant and history boundaries", () => {
 		);
 		const draft = after.sourceMappings.find((m) => m.path.join() === "0,0");
 		expect(draft?.status).toBe("pending");
-		expect(after.inverseMapping).toContainEqual({ oldId: draft?.id, newId: null, fate: "retired" });
 	});
 	it("an operation cannot revive a retired identity as an ordinary modify", () => {
 		const { before, deps } = session("# Page\nOld.\n");

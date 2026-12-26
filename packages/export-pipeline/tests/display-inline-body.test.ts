@@ -4826,28 +4826,28 @@ const mainDocumentCases = [
 		slug: "p",
 		configs: 2,
 		source: "# P\n::: choice Word\n(x) Use `<em>` tag\n( ) No\n:::\n",
-		hash: "508d63daeab0fe63f48d8d39f41c54b598985a92c4b48296354e8a4ed3a8280d",
+		hash: "d7877122ee7ddabd98458bc71d27fa94bd0336a7dfb459c970eb16112b9eef7f",
 	},
 	{
 		name: "labelEscHtml",
 		slug: "p",
 		configs: 2,
 		source: "# P\n::: choice Word\n(x) a \\<em>b\n( ) No\n:::\n",
-		hash: "cf8499de9c33ae5acc312a3fcfb271b4e91fa8b806e34548b7b036657c702b2d",
+		hash: "6048fcd8707b140c53d0f1f0c82b92132ebaeba3860789e251fc5d7792f9debf",
 	},
 	{
 		name: "labelRealHtml",
 		slug: "p",
 		configs: 2,
 		source: "# P\n::: choice Word\n(x) a <em>b</em>\n( ) No\n:::\n",
-		hash: "65507664a87344be27beaa125759cd941b4015abc057a2fe4cd53c53c0a96bcd",
+		hash: "264f2300ec7a17d9ddf18676a52f159fbed597e23d7293a85c1fcb318540a12d",
 	},
 	{
 		name: "labelCodeSpan",
 		slug: "p",
 		configs: 2,
 		source: "# P\n::: choice Word\n(x) The `<span>` tag\n( ) The `<div>` tag\n:::\n",
-		hash: "a66b888d6488cc7f059e071f81320ca8a42986a62000a770ad441d25a3d526c4",
+		hash: "3c8bf71503e1c166b5d8591fa1d0d5111f2794de134c84e1802ebcd82aebe909",
 	},
 	{
 		name: "fbLinkTerm",
@@ -4855,7 +4855,7 @@ const mainDocumentCases = [
 		configs: 2,
 		source:
 			"# P\n::: choice Word\nincorrect: Try again\n(x) Yes\n( ) No\nfeedback: [Guide](https://example.com) [term]{Definition} and `code`\n:::\n",
-		hash: "22decf1c245d2ec3fe78d2205e42089b2dbef6402dbc0165eedb44ba499e05ab",
+		hash: "66e739aca04bf4746b8696cfde52ef9ff8eefa0f6e28ed576d56e2f601d5d846",
 	},
 	{
 		name: "fbLinkTerm",
@@ -4863,7 +4863,7 @@ const mainDocumentCases = [
 		configs: 1,
 		source:
 			"# P\n::: choice Word\nincorrect: Try again\n(x) Yes\n( ) No\nfeedback: [Guide](https://example.com) [term]{Definition} and `code`\n:::\n",
-		hash: "d3c722f0b49cc9afbdb5c126e66acbef7b22c5e845111f15ecf03fdfd8c10253",
+		hash: "24afa60aefb26e9be6d5fe8fe000db2e02707943ac3c235aa37804a626405ad9",
 	},
 	{
 		name: "fbHtml",
@@ -4871,7 +4871,7 @@ const mainDocumentCases = [
 		configs: 2,
 		source:
 			"# P\n::: choice Word\nincorrect: Try again\n(x) Yes\n( ) No\nfeedback: Use <em>this</em> one\n:::\n",
-		hash: "359944d702f4d7f5c6dd67cdc638a0cdc97d0ce060173c7309e6590576f2c1ed",
+		hash: "7b676f6377228440ef0ad00604e6dfc42eecd35d7adfe1433d28df06bd255c2e",
 	},
 	{
 		name: "fbCodeHtml",
@@ -4879,7 +4879,7 @@ const mainDocumentCases = [
 		configs: 2,
 		source:
 			"# P\n::: choice Word\nincorrect: Try again\n(x) Yes\n( ) No\nfeedback: Use `<em>` here\n:::\n",
-		hash: "9db4c6dcb24ee0f4e1faaeb22cd522c6ed9b0355fe85004d8a3073ed6ac82b58",
+		hash: "a6d43ab346b378e4f6c1e5b873c40ad011e0dec5d3e5f61ea249f40667e724c5",
 	},
 	{
 		name: "fbMultiNoPromo",
@@ -4887,7 +4887,7 @@ const mainDocumentCases = [
 		configs: 2,
 		source:
 			"# P\n::: choice Word {multiple}\n(x) Yes\nfeedback: Good [Guide](https://example.com)\n(x) Also\nfeedback: Fine [term]{Def}\n( ) No\nfeedback: Bad [Guide](https://example.com)\n:::\n",
-		hash: "34df758055f7666a7207555eae9122ad6a5f4123fc34c72d390cbbe2ff53ff23",
+		hash: "de0091e30c789446117bfd1697739f3f18b44c09aba5e6bc959bd2aede39046e",
 	},
 	{
 		name: "fbMultiNoPromo",
@@ -4895,84 +4895,84 @@ const mainDocumentCases = [
 		configs: 1,
 		source:
 			"# P\n::: choice Word {multiple}\n(x) Yes\nfeedback: Good [Guide](https://example.com)\n(x) Also\nfeedback: Fine [term]{Def}\n( ) No\nfeedback: Bad [Guide](https://example.com)\n:::\n",
-		hash: "492b51d38f1936221e09146f0ef941ea41c93fe3f369ed948f0b5b533d11f868",
+		hash: "be9079ffd071cd1e874e7dc7d395a008e75e460066c1231c6e044b0700511a4e",
 	},
 	{
 		name: "labelFooterInsertMid",
 		slug: "p",
 		configs: 2,
 		source: "# P\n::: choice Word\n(x) Yes @footer.insert now\n( ) No\n:::\n",
-		hash: "c48b11b064be59d1c43218d8f5c1fc24b188de64cf567bbe00b3ae56e1d5ea5f",
+		hash: "24fb16d727a68372ce5cee7c842bf8be1398bd04fea70c557a888de45cc83956",
 	},
 	{
 		name: "labelFooter",
 		slug: "p",
 		configs: 2,
 		source: "# P\n::: choice Word\n(x) Yes @footer{N}\n( ) No\n:::\n",
-		hash: "85109db7785564ce79a44ff2f68ff932be29f8dee8e5258cfb0cfbc1be75999c",
+		hash: "39c4007ecdeca24f382f01468e42424aeb6b0ba16ba44c7f9df34bf1b1956dd5",
 	},
 	{
 		name: "labelSource",
 		slug: "p",
 		configs: 2,
 		source: "# P\n::: choice Word\n(x) Yes @source{N}\n( ) No\n:::\n",
-		hash: "cf00cffe2ffce79210dab3059e434b02f7201f2202ddeb9ad20bf14fd0992b2e",
+		hash: "7d7724d2ff8712f9c7671dd48ae9ebc3a49935784f8c07a78d681c147a180482",
 	},
 	{
 		name: "labelPlain",
 		slug: "p",
 		configs: 2,
 		source: "# P\n::: choice Word\n(x) Yes\n( ) No\n:::\n",
-		hash: "2133e7d7b21d17308ab8ba63f803bdb711aa6d19ff107d92dedeb3837b0afd00",
+		hash: "8d997b8072df4098224d9095d136afffe2d1b90f213d14098c4730311834a18b",
 	},
 	{
 		name: "labelWavy",
 		slug: "p",
 		configs: 2,
 		source: "# P\n::: choice Word\n(x) Yes @source.wavy{N}\n( ) No\n:::\n",
-		hash: "fc4020d20b4c1cd3eeaf71aca5da29820a92e4a4a36434519e217a60b7a71ea1",
+		hash: "fcdc1a884acc0a3823217ce12298af2d761d002825fa32a725c21a1d39838deb",
 	},
 	{
 		name: "labelMaterialHtml",
 		slug: "p",
 		configs: 2,
 		source: "# P\n::: choice Word\n\n(x) Yes @source{Use `<span>`}\n( ) No\n:::\n",
-		hash: "c1d8e2a17504aa4d6266cf7846e06c14f653c01a408132ad781cd759cf7ab0f9",
+		hash: "701ec099e1d473b6bdb4498f51c1de24465a43f7789bbf24cc82a9c0a4ea7a17",
 	},
 	{
 		name: "labelMaterialAliasStem",
 		slug: "p",
 		configs: 2,
 		source: "# P\n::: choice Word @footer{N}\n\n(x) Yes\n( ) No\n:::\n",
-		hash: "d2a610fbe79ee5f05f198f03447c5f54002420648a1e75a2c76ac03b0e86f503",
+		hash: "b4c1075ce8ebbdde400925f4bcd1c4f46ca2b88931cef5867944dd8b85b4d0a6",
 	},
 	{
 		name: "labelMaterialAliasDescription",
 		slug: "p",
 		configs: 2,
 		source: "# P\n::: choice Word\nDescription @footer{N}\n(x) Yes\n( ) No\n:::\n",
-		hash: "bf43652c54a0bf73ca8018311732c026e9a1333805701e59ffa9fd52fd869749",
+		hash: "5c5673d18b404864bc881dea678d0eb45fea197e21da1d830342d239b19773b7",
 	},
 	{
 		name: "labelMaterialWhole",
 		slug: "p",
 		configs: 2,
 		source: "# P\n::: choice Word\n\n(x) @source{N}\n( ) No\n:::\n",
-		hash: "a7c55b9e9178efcc6c4176cda33bc0d8b162ea6d778b9f373368c99b1d0b5441",
+		hash: "fac2f987c40c263c8489a6837691dc3802ee7ddb62acb8d131e16ebb35d825f4",
 	},
 	{
 		name: "labelMaterialWholeMark",
 		slug: "p",
 		configs: 2,
 		source: "# P\n::: choice Word\n\n(x) ==Yes== @footer{N}\n( ) No\n:::\n",
-		hash: "812277997358d386c8b5635cf852b90305940b60cf1c4f6a5953d9952c12083f",
+		hash: "ffdf3f69c67f82c571fe8fbd03a5e8f1481d765f2b9a0ac9f082eb6692ba94ad",
 	},
 	{
 		name: "labelMaterialList",
 		slug: "p",
 		configs: 2,
 		source: "# P\n::: choice Word\n\n(x) Yes @footer.insert\n( ) No\n:::\n",
-		hash: "573cdbc82dd44c7e15ebbc10b6a79ef05acd9c5533113f76f336272fc4b8ef07",
+		hash: "b6b6112b1e42f3e0c4a2bfde73689a3c17674250ffa96da6a3ef83e471684f98",
 	},
 	{
 		name: "labelTree0",
@@ -4980,7 +4980,7 @@ const mainDocumentCases = [
 		configs: 2,
 		source:
 			"# P\n::: choice If a<b @source{N} then b>a\nx<y @source{N} z>w\n(x) x<y @source{N} z>w\n( ) No\n:::\n",
-		hash: "4eedc6f38d7b4bed3cdf7c4e0c2ff826519bb928a9baedbf126dd5adcb3bcdb3",
+		hash: "f465ec9eec26bf908b345878f99b655ff34998f929a4828c3e444354714df965",
 	},
 	{
 		name: "labelTree1",
@@ -4988,7 +4988,7 @@ const mainDocumentCases = [
 		configs: 2,
 		source:
 			"# P\n::: choice If a<b @footer{N} then b>a\nx<y @footer{N} z>w\n(x) x<y @footer{N} z>w\n( ) No\n:::\n",
-		hash: "ea8c40f1a5c0e2e0cfbd7171e4c499e747c24d019e5ff69f1dca379fe1391abd",
+		hash: "132879d7b7970ab21d9435f44fb755e35a6e00003110b5afcbd0bd72410cbb50",
 	},
 	{
 		name: "labelTree2",
@@ -4996,7 +4996,7 @@ const mainDocumentCases = [
 		configs: 2,
 		source:
 			"# P\n::: choice If a<b @sources then b>a\nx<y @sources z>w\n(x) x<y @sources z>w\n( ) No\n:::\n",
-		hash: "3a6f9aa526871b12401cf09164abeaf7bb6b917fd435b8f129024a208c224c96",
+		hash: "aef197cc8ad813c377d67c6c3c00c1d689032152b083ee2f62bfb07ddb42af90",
 	},
 	{
 		name: "labelTree3",
@@ -5004,14 +5004,14 @@ const mainDocumentCases = [
 		configs: 2,
 		source:
 			"# P\n::: choice If a<b @footer.insert then b>a\nx<y @footer.insert z>w\n(x) x<y @footer.insert z>w\n( ) No\n:::\n",
-		hash: "a9d5ac8ab75f1623df3d4fcc1c33ca1c3137b873a06ee582611b8423cfe603c1",
+		hash: "0a1d2ba8c695ca39784b5217955cb0ba3695ab1bc3bf85e28f72bc45b1b9c5e4",
 	},
 	{
 		name: "labelTreeCode",
 		slug: "p",
 		configs: 2,
 		source: "# P\n::: choice Yes `<tag` @footer{N >}\n(x) Yes\n( ) No\n:::\n",
-		hash: "c35314d2b8f1042c706b56ae2c1cdd09c548d2e53f5df49003b576809c4e5465",
+		hash: "124dec7e33d505f466813459641f4af1c9fb3617d32b3d61fa6b6cc557b3d292",
 	},
 ];
 it.each(mainDocumentCases)("preserves all ordinary document bytes: $name in $slug", async (row) => {

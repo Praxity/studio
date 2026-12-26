@@ -41,7 +41,6 @@ export const BLOCK_READING_TREATMENT = {
 	card: "nested",
 	accordion: "nested",
 	tabs: "nested",
-	labeledGraphic: "nested",
 	assessment: "byResponse",
 	assessmentGroup: "response",
 	checklist: "practice",
@@ -66,11 +65,6 @@ export const RESPONSE_READING_TREATMENT = {
 	hotspot: "response",
 	matrix: "response",
 	textResponse: "response",
-	fileUpload: "response",
-	audioRecording: "response",
-	videoRecording: "response",
-	speech: "response",
-	dictation: "response",
 } as const satisfies Record<AssessmentResponseKind, ReadingTreatment>;
 
 const READING_FORMS: ReadonlySet<ReadingTreatment> = new Set([

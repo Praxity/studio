@@ -15,7 +15,7 @@ Praxity Studio hosts grammar 4 projects through the standalone CLI and local Rea
 - `apps/cli/` owns the standalone CLI, Read preview server, filesystem access, preview services, export commands, the accessibility checker, default project settings and interface messages.
 - `packages/content-model/` owns dependency-free block data types, constants, and inline grammar formatting.
 - `packages/grammar/` owns grammar 4 tokenization, the lossless tree, schema and `readLesson()` renderer projection. Hosts retain source bytes; source edits do not regenerate the document from renderer blocks.
-- `packages/shared-blocks/` owns renderers, viewer navigation, logic evaluation, design colours and section palettes, and published-viewer strings. It re-exports content-model types for compatibility.
+- `packages/shared-blocks/` owns renderers, viewer navigation, logic evaluation, design colours and published-viewer strings. It re-exports content-model types for compatibility.
 - `packages/format-renderers/` owns native course PDF rendering and shared Typst escaping and typography.
 
 Course PDF export skips empty or malformed content blocks and returns localized diagnostics to the CLI. It still fails for content integrity guards, missing assets, and compiler errors.
@@ -59,7 +59,7 @@ Preview draft planning and operation eligibility probes translate through I4's
 admitted input and return only projected display nodes. Read proofs retain the
 stored input and display view, without a candidate graph. Planning builds fresh
 unissued evidence for that call. Operation resolution
-and CLI dry runs project mapping, focus, inverse guards and refusal members onto
+and CLI dry runs project mapping, focus and refusal members onto
 the same display bindings. Their read evidence grants no write authority. CLI
 output validation accepts runtime tokens only for dry runs; write requests and
 durable outputs retain UUID checks. Refused applies project
@@ -189,15 +189,15 @@ Publication does not change author Content admission or make structurally valid
 authoring nodes unresolved. Deleted items retire through the existing identity
 owner. The shared child walker admits prompt item IDs alongside all sibling
 block and child IDs. Closed prompt construction
-runs before compiler capture, defaults and draft substitution; it rejects extra
+runs before compiler capture and defaults; it rejects extra
 own keys, accessors and non-plain objects before cloning can discard them.
 Outer metadata shares self-check's explicit whitelist. Narration source and
 fingerprints select only the question. Published practice remains optional and device-private.
 The compiler captures full distractor Content through typed `writeDistractorsContents`,
 separately from pages and generic configuration. Its opaque runtime owns validated
 copies and one ASCII-escaped, fingerprinted asset per activity. Page asset references
-and source dependencies include the exact ordered Content revision, so equal-length
-answer, label and option edits invalidate retained contexts without changing prompts.
+include the exact ordered Content revision, so an equal-length answer, label or
+option edit publishes a new asset without changing prompts.
 Self-check and distractors share only asset encoding and file writing; admission and
 revision rules remain pattern-owned. A context can capture valid distractor content,
 and published fragments bind only the matching activity asset reference. Explicit native
@@ -219,23 +219,10 @@ Hosts must also pass `established: true` for release evidence held elsewhere.
 
 `packages/export-pipeline/src/preview/course-context.ts` prepares admitted export
 inputs for `compileCourse()`. It owns adaptation, desktop asset references, page
-splitting, glossary collection, and structural SHA-256 slice digests. Refresh
-retains unchanged page block arrays and slices. Lesson slices are keyed by the
-host's lesson IDs, with `desktop-source` for a single unlabelled desktop lesson.
-Page order belongs to `nav`; `sourceDigest` excludes navigation metadata and the
-cast registry and resolved turn metadata. `castKeys` names speakers used on the
-page, and `assetPaths` records its asset references. `SLICE_CONSUMERS` declares
-consumer scopes. Revalidate `getPageDependencies()` against the refreshed context
-to compare page-scoped lesson, cast, asset and narration values; comparing them
-with aggregate slice digests would invalidate unrelated pages. Published reading
-times come from `html-gen.ts` for both navigation digests and rendered documents.
-Variable dependencies scan the normalized HTML strings, including nested `_inline`
-display fields, because parsed variable mentions are spans rather than tree records.
-The operation service can supply `seq`; callers without a
-session start at zero and refresh advances locally. Changed asset paths evict
-their captured byte digests. Hosts still own source reads, identity admissions,
+splitting and glossary collection. Published reading times come from `html-gen.ts`.
+Hosts still own source reads, identity admissions,
 cast resolution and narration v2. The preview service retains a project-scoped
-admitted asset inventory and its SHA-256 digests. Each build rechecks paths and
+admitted asset inventory. Each build rechecks paths and
 size, mtime, ctime, device and inode before reusing bytes. Fresh reads bind the
 bytes and before/after stamps to one admitted file handle, then check the resolved
 target still names that file. Unknown identity, stamps without observed
@@ -251,13 +238,8 @@ snapshot never becomes reusable merely because its timestamp ages. Watcher event
 named path and its descendants; watcher errors drop the inventory. Renames arrive
 as unlink/add events. New and missing paths are discovered on every build.
 `packages/export-pipeline/src/preview/compile-page.ts` compiles one page into
-ordered node and region fragments, and renders a substituted draft node with the
-same page-local group, visibility, footnote and float facts. `compileDocument()`
-assembles cached page content with the document shell and exposes deck outline,
-top-bar, glossary-link and reading-script regions. `shellDigest` excludes page
-content and these regions. A refresh retains the latest compiled page per ID;
-unchanged fragment maps survive while the page result advances `seq`. Older
-contexts keep their own results without replacing newer session cache entries.
+ordered node fragments. `compileDocument()` assembles the compiled pages with the
+document shell.
 Course contexts prepare slugs, deck data and runtime plans before rendering,
 with one capability plan per module. Hosts supply `htmlOutput` with the published
 runtime assets and stylesheet names. Unresolved nodes arrive as a host-supplied
@@ -373,8 +355,8 @@ descendant UUIDs, and the host enables reader roles even in an empty lesson.
 Successful applies return `writeResult`; cleanup warnings still acknowledge
 committed bytes. The service keeps no undo history.
 
-This first service slice accepts lesson node and insertion targets. Clipboard
-operations refuse with `not-allowed`. Stale insertion boundaries and absolute inline
+This first service slice accepts lesson node and insertion targets. Retired
+cut, copy and paste operations refuse with `not-allowed`. Stale insertion boundaries and absolute inline
 token offsets refuse with `stale`; rebasing them needs additional base guards.
 Manifest and course targets also await their host adapters. A mutation to an
 indirectly selected lesson requires that lesson's client revision binding.
@@ -892,16 +874,14 @@ Image rules apply to both card faces and to images nested in tabs, accordions,
 sequences, columns, and assessment stems or feedback. They use the same alt text and
 decorative checks as top-level images. Only boolean `true` in `data.decorative` or
 `block.a11y.decorative` marks an image block decorative. Comparison image records and
-hotspot or labeled graphic backgrounds also accept an explicit decorative flag.
+hotspot backgrounds also accept an explicit decorative flag.
 Informative images still require alt text. Older projects with missing flags remain
 informative; string values such as `"true"` do not bypass the export gate.
 
 Comparison image records use the same alt reader in the checker, React renderer and
 published renderer. It reads `altText` first, then `alt` when `altText` is absent.
 Legacy hotspot assessments also honor decoration on the assessment data or block
-accessibility metadata. Decorative labeled graphic backgrounds render with `alt=""`
-and `role="presentation"` in both renderers. The labeled graphic group retains its
-authored image description or localized group name.
+accessibility metadata.
 
 `rule-metadata.ts` is the reviewed catalog for every emitted source rule. Checker
 occurrences emit only `failed` or `cantTell`; absence of an occurrence is not a pass.
@@ -936,25 +916,20 @@ The compiler resolves navigation in layers for preview and published output:
 ```
 design.navArchetype -> getNavPreset()          (grammar/src/nav-archetype-presets.ts)
   overridden per-key by design.nav*            -> course nav toggles
-  overridden per-page by pageBreak params      (grammar/src/page-nav-overrides.ts)
 ```
 
-Per-page overrides ride on page-break params (`nav: <archetype>`, individual `nav*` keys, `focus: on|off`). `mergePageNavToggles()` applies them; precedence is course → page archetype preset → page keys. `html-gen.ts` calls these helpers for the `<body>` layout class, fallback-nav suppression, the arrow-key script, and the lesson-heading decision.
+A page cannot override the course's navigation. The one exception is the glossary page the exporter builds: its `nav: "none"` gives it no course navigation.
 
 **Arrow keys are a floor, not a toggle.** `applyKeyboardNavFloor()` runs on the resolved
-set in both paths — `getNavWithDefaults()` in the viewer, `resolvePageNavigation()` in the
-exporter. If no visible affordance survives (outline, prev/next, edge arrows, hamburger,
+set in `resolvePageNavigation()`. If no visible affordance survives (outline, prev/next, edge arrows, hamburger,
 floating ToC), `navKeyboardArrows: false` is overridden. Progress dots and breadcrumbs do
 not count: dots are `role="progressbar"` with `aria-hidden` children and breadcrumbs are
-text, so neither navigates. Without this a page could leave swipe as the only exit, which
+text, so neither navigates. Without this a course could leave swipe as the only exit, which
 fails 2.1.1 for keyboard users and 2.5.7 for mouse users.
 
-Two rules keep the paths from diverging:
+**The layout class comes from one place.** `navArchetypeToLayoutClass()` maps an archetype to `praxity-layout-*`. `resolvePageNavigation()` runs before both markup and runtime planning, which selects the navigation island only when behavior needs enhancement.
 
-- **The layout class comes from one place.** `navArchetypeToLayoutClass()` maps an archetype to `praxity-layout-*`. For pages with per-key-only overrides, both sides derive the archetype through `inferNavStyleFromToggles()` — never re-infer a layout locally.
-- **Override pages use the same native shell.** `resolvePageNavigation()` applies page archetype and per-key overrides before both markup and runtime planning. It selects the navigation island only when behavior needs enhancement; `title:`/`duration:`/`style:` alone do not add a runtime.
-
-The reading guide is a learner aid, not an accessibility remediation or efficacy claim. `useA11yPreferences()` stores only the learner's explicit `focusChoice` and derives the effective value as `focusChoice ?? pageFocusDefault ?? false`. A page's `focus:` param is a default, never persisted. The export boot script in `html-gen.ts` reimplements that derivation for first paint — the two must stay in lockstep, including the localStorage → sessionStorage fallback and validation of older stored shapes.
+The reading guide is a learner aid, not an accessibility remediation or efficacy claim. `useA11yPreferences()` stores only the learner's explicit `focusChoice` and derives the effective value as `focusChoice ?? false`. The export boot script in `html-gen.ts` reimplements that derivation for first paint — the two must stay in lockstep, including the localStorage → sessionStorage fallback and validation of older stored shapes.
 
 `render-block-html.ts` stamps every block wrapper with `data-focus-row`; heading and button wrappers additionally receive `data-focus-exempt`. The guide selects top-level rows, so nested blocks inside columns stay atomic, images keep their captions, and an unrecognised future block participates without a block-type allowlist. A heading groups with the following top-level rows up to the next heading. The veil is removed in forced-colors. Published doodle annotations share one debounced, post-layout refresh path for preference attributes, focus-row mutations, content/style mutations, viewport resize, and font loading; RoughNotation and custom wavy/arrow marks are recreated together.
 
@@ -962,11 +937,11 @@ The reading guide is a learner aid, not an accessibility remediation or efficacy
 
 Grammar frontmatter and course metadata produce design variants. `resolveDesignTokens()` in `packages/shared-blocks/src/themes/` resolves those variants into CSS custom properties. Preview and exports both map them through `packages/export-pipeline/src/desktop-design.ts`.
 
-The shared project export-input builder derives section palettes from resolved theme colours and section overrides for alternate and manual rhythm, and when a block explicitly selects a palette in uniform rhythm. Preview and HTML, SCORM and xAPI exports compile that same input. Automatic colour mode also derives dark-mode palettes and switches their section CSS with the theme. Uniform rhythm keeps its existing background until an explicit palette starts a band. The exporter applies the palette CSS to section attributes and adjusts accent text and activity borders for contrast.
+Page sections have no colours of their own. The divider's `palette` and the design settings `sectionRhythmMode`, `sectionDarkBackground`, `sectionAccentBackground` and `accentOnDark` still parse, so older courses open. They change nothing, and inspection and export warn about them.
 
 Minimal (`clean`), Waves (`waves`), Grove (`standard`), Dunes (`bauhaus`), Campfire and Plum (`darkroom`) share light/dark palette defaults in `packages/shared-blocks/src/themes/reading-palettes.ts`; the shared token resolver supplies mode-specific content, control and navigation surfaces, plus text, accent, button and status colours. The course picker shows paired light/dark previews for these six themes; retired Blueprint and Marquee remain renderable for existing files. Built-in presets have no background texture. Explicit author overrides remain authoritative. Reapplying a theme supplies its current defaults to an existing course. Texture overlays cover the full content viewport and individual sections. Textured slides paint their page background on that viewport too, so short pages and page padding retain the texture.
 
-The shared token resolver owns note (callout) fills and muted text. Preset high fills blend 7.5% of the source colour before the hue adjustment; Plum light accent notes retain the project's APCA Lc90 target for 17px body copy, measured at Lc90.34. It pushes preset note tints along their source hue so default Info and Success fills remain distinguishable in light and dark mode. If a preset secondary colour sits within 0.02 OKLab of Success, Info uses the accent or neutral text; 0.02 is a design threshold. An explicit author secondary still tints Info. Light section palettes keep the resolved fills and muted text, while other section palettes derive them from their own colours. Contrast enforcement keeps muted text at 4.5:1. Preset muted text blends at 88% and retains the project's APCA Lc75 reading floor on content, navigation and note surfaces, with a measured minimum Lc77.74 across the six light/dark presets. Its contrast stays at most 80% of body text contrast. The earlier 75% quietness cap conflicted with Lc75 in dark presets; 80% is the advisory visual distinction, while the absolute reading floor remains unchanged. Custom colours retain their existing blend and 4.5:1 enforcement. Legacy `color: error` notes still render as Warning.
+The shared token resolver owns note (callout) fills and muted text. Preset high fills blend 7.5% of the source colour before the hue adjustment; Plum light accent notes retain the project's APCA Lc90 target for 17px body copy, measured at Lc90.34. It pushes preset note tints along their source hue so default Info and Success fills remain distinguishable in light and dark mode. If a preset secondary colour sits within 0.02 OKLab of Success, Info uses the accent or neutral text; 0.02 is a design threshold. An explicit author secondary still tints Info. Contrast enforcement keeps muted text at 4.5:1. Preset muted text blends at 88% and retains the project's APCA Lc75 reading floor on content, navigation and note surfaces, with a measured minimum Lc77.74 across the six light/dark presets. Its contrast stays at most 80% of body text contrast. The earlier 75% quietness cap conflicted with Lc75 in dark presets; 80% is the advisory visual distinction, while the absolute reading floor remains unchanged. Custom colours retain their existing blend and 4.5:1 enforcement. Legacy `color: error` notes still render as Warning.
 
 Blocks consume `--praxity-*` variables. `MantineIslandProvider` bridges those values into Mantine for preview and published viewer components. Theme defaults and overrides must preserve contrast, focus visibility, touch targets, and reflow. Published output has no bespoke high-contrast theme: `prefers-contrast: more` strengthens existing boundaries and state indicators, while targeted `forced-colors` repairs use real borders and system colours without defeating the user agent.
 

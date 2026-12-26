@@ -380,7 +380,6 @@ const testIslandAssets = {
 		signature: "island-signature.js",
 		narration: "island-narration.js",
 		imageComparison: "island-image-comparison.js",
-		labeledGraphic: "island-labeled-graphic.js",
 		card: "island-card.js",
 		table: "island-table.js",
 		code: "island-code.js",
@@ -2126,7 +2125,6 @@ describe("generateHtmlPage", () => {
 
 	it("boots reading preferences without the retired contrast state", () => {
 		const html = renderPage();
-		expect(parseShellConfigFromHtml(html)).toMatchObject({ pageFocusDefault: false });
 		expect(html).toContain('<script src="course-shell.js"></script>');
 		expect(html).not.toContain("p.highContrast");
 		expect(html).not.toContain("praxityHighContrast");
@@ -2689,75 +2687,6 @@ describe("generateHtmlPage", () => {
 			pageId: "page-stable-1",
 			availableSlugs: ["page-1", "page-2"],
 			pageIdMap: { "page-stable-1": "page-1", "page-stable-2": "page-2" },
-		});
-	});
-
-	it("passes section styling config into the viewer payload", () => {
-		const html = renderPage({
-			navigationStyle: "slides",
-			sectionRhythm: "alternate",
-			dividerStyle: "gradient",
-			texture: "grain",
-			sectionPalettes: {
-				light: {
-					background: "#faf9f7",
-					surface: "#faf9f7",
-					text: "#1f2900",
-					textLight: "#4a5a00",
-					accent: "#dc8fff",
-					border: "#e0e0e0",
-				},
-				dark: {
-					background: "#1f2900",
-					surface: "#2d3a05",
-					text: "#faf9f7",
-					textLight: "#dfe8c1",
-					accent: "#e3ff8f",
-					border: "#4a5a00",
-				},
-				accent: {
-					background: "#dc8fff",
-					surface: "#e4a8ff",
-					text: "#1f2900",
-					textLight: "#4a5a00",
-					accent: "#1f2900",
-					border: "#8f5bb7",
-				},
-				warm: {
-					background: "#f7efe8",
-					surface: "#fcf6f1",
-					text: "#3a2311",
-					textLight: "#6f4d35",
-					accent: "#dc8fff",
-					border: "#c8b3a3",
-				},
-				cool: {
-					background: "#edf5fb",
-					surface: "#f5f9fe",
-					text: "#102a43",
-					textLight: "#486581",
-					accent: "#dc8fff",
-					border: "#bcccdc",
-				},
-				growth: {
-					background: "#edf7ef",
-					surface: "#f4fbf5",
-					text: "#1b4332",
-					textLight: "#3d5a4b",
-					accent: "#dc8fff",
-					border: "#b7d8c2",
-				},
-			},
-		});
-		const viewerConfig = parseConfigFromHtml(html);
-
-		expect(viewerConfig.sectionRhythm).toBe("uniform");
-		expect(viewerConfig.dividerStyle).toBe("none");
-		expect(viewerConfig.texture).toBe("none");
-		expect(viewerConfig.sectionPalettes).toMatchObject({
-			light: {
-				background: "#faf9f7",
-			},
 		});
 	});
 });
@@ -3726,49 +3655,31 @@ describe("generateHtmlPages", () => {
 		expect(interactiveHtml).not.toContain("self-check-lifetime-");
 	});
 
-	it("renders textured pages as static HTML", async () => {
-		for (const texture of ["grain", "paper", "noise"] as const) {
-			const result = await generateHtmlPages(
-				makeStaticConfig({
-					texture,
-					totalPages: 2,
-					pages: [
-						{ id: "p1", title: "Introduction", blocks: [] },
-						{
-							id: "p2",
-							title: "Details",
-							blocks: readBlockSource(
-								"# Dark section {hideTitle}\n\n--- {palette=dark}\n\n## Dark section\n",
-							).blocks,
-						},
-					],
-				}),
-				tmpDir,
-			);
-
-			expect(result.runtimeMode).toBe("static");
-			for (const slug of ["introduction", "details"]) {
-				const html = await fs.readFile(path.join(tmpDir, `${slug}.html`), "utf-8");
-				expect(html).toContain(`<main id="main-content" class="praxity-page-content"`);
-				expect(html).not.toContain('class="praxity-section"');
-				expect(html).not.toContain(`data-texture="${texture}"`);
-				if (slug === "details") expect(html).not.toContain('data-section-palette="dark"');
-			}
-		}
+	it("publishes a divider with a palette exactly like a plain divider", () => {
+		const render = (divider: string) =>
+			renderPage({
+				pages: [
+					{
+						id: "page-1",
+						title: "Page",
+						blocks: readBlockSource(`# Page {hideTitle}\n\nIntro\n\n${divider}\n\nWarm\n`).blocks,
+					},
+				],
+			});
+		const html = render("---");
+		expect(html).toContain("Warm");
+		expect(render("--- {palette=warm}")).toBe(html);
 	});
 
-	it("textures the slide canvas in slides mode", () => {
+	it("puts the page style on the page and its slide", () => {
 		const html = renderPage({
 			navigationStyle: "slides",
-			texture: "grain",
 			pages: [{ id: "page-1", title: "Slide", blocks: [], data: { style: "title" } }],
 		});
 		expect(html).toContain(
 			'<main id="main-content" class="praxity-page-content" data-slide-style="title"',
 		);
 		expect(html).toContain('<div class="praxity-slide" data-slide-style="title"');
-		expect(html).not.toContain('class="praxity-slide" data-texture');
-		expect(html).not.toContain('class="praxity-section"');
 	});
 
 	it("emits French native chrome, glossary title, and resource headings", async () => {
@@ -4386,6 +4297,26 @@ describe("nav archetype → body layout class", () => {
 describe("archetype-driven navigation emission", () => {
 	const twoPages = [...makeConfig().pages, { id: "page-2", title: "Second", blocks: [] }];
 
+	it.each([
+		{ navOutline: false, navPrevNext: true, outline: false, prevNext: true },
+		{ navOutline: true, navPrevNext: false, outline: true, prevNext: false },
+		{ navOutline: false, navPrevNext: false, outline: true, prevNext: true },
+	])(
+		"keeps to the chosen navigation on a page without scripts, and never leaves it without any: %o",
+		({ outline, prevNext, ...toggles }) => {
+			const html = renderPageWithNav({
+				navigationStyle: "sidebar",
+				totalPages: 2,
+				pages: twoPages,
+				navToggles: { ...toggles, navTopBar: false, showA11yPill: false },
+			});
+			expect(html).not.toContain('data-island="nav"');
+			expect(html.includes("praxity-outline-fallback")).toBe(outline);
+			expect(html.includes('<li><a href="page-2.html" data-page-slug="page-2"')).toBe(outline);
+			expect(html.includes("praxity-page-nav-fallback")).toBe(prevNext);
+		},
+	);
+
 	it("renders minimal with native dots and a gate-aware keyboard/swipe target", () => {
 		const html = renderPageWithNav({
 			navigationStyle: "minimal",
@@ -4423,7 +4354,6 @@ describe("archetype-driven navigation emission", () => {
 		] as CourseConfig["pages"];
 		const html = renderPageWithNav({
 			navigationStyle: "scroll",
-			sectionRhythm: "alternate",
 			totalPages: 2,
 			pages,
 		});

@@ -455,10 +455,6 @@ describe("viewer stylesheet ownership", () => {
 	});
 
 	it("uses the document as the desktop content scroller", () => {
-		expect(viewerCss).toMatch(/grid-template-rows:\s*var\(--praxity-toolbar-height\)\s+1fr\s+auto/);
-		expect(viewerCss).not.toMatch(
-			/\.praxity-viewer-shell\.praxity-layout-sidebar \.praxity-layout-wrapper\s*\{[^}]*\bheight:\s*100dvh/s,
-		);
 		expect(viewerCss).not.toMatch(
 			/\.praxity-layout-sidebar #main-content\s*\{[^}]*overflow-y:\s*auto/s,
 		);
@@ -469,19 +465,6 @@ describe("viewer stylesheet ownership", () => {
 		const touchCss = mediaContents(viewerCss, "(max-width: 1024px)");
 		expect(touchCss).toMatch(/\.praxity-edge-arrow-nav\s*\{[^}]*display:\s*none/s);
 		expect(viewerCss).toMatch(/\.praxity-hamburger\s*\{[^}]*top:\s*4px/s);
-
-		for (const css of [globalCss, viewerCss]) {
-			const disabledNavRule = [
-				...css.matchAll(
-					/\.praxity-page-nav \.mantine-Button-root\[data-disabled\],[^{]+\{([^}]*)\}/gs,
-				),
-			]
-				.map((match) => match[1])
-				.find((rule) => rule.includes("--button-bg"));
-			expect(disabledNavRule).toContain("--button-bg: transparent");
-			expect(disabledNavRule).toContain("background: var(--button-bg)");
-			expect(disabledNavRule).toContain("opacity: 0.47");
-		}
 	});
 
 	it("extends the sticky top bar surface behind the phone status bar without taking taps", () => {
@@ -550,12 +533,8 @@ describe("viewer stylesheet ownership", () => {
 
 	it("uses text-safe button and Mantine hover roles", () => {
 		for (const css of [globalCss, viewerCss]) {
-			const buttonAncestor =
-				css === viewerCss
-					? String.raw`:is\(\[data-block-type="button"\],\s*\[data-block-type="document"\],\s*\[data-block-type="assessment"\]\)`
-					: String.raw`\[data-block-type="button"\]`;
-			const button = `${buttonAncestor}\\s+\\.mantine-Button-root`;
-			const filledRule = css.match(new RegExp(`${button},[\\s\\S]*?\\{([^}]*)\\}`))?.[1];
+			const button = String.raw`\[data-block-type="assessment"\]\s+\.mantine-Button-root`;
+			const filledRule = css.match(new RegExp(`${button}[\\s\\S]*?\\{([^}]*)\\}`))?.[1];
 			const outlineRule = css.match(
 				new RegExp(`${button}\\[data-variant="outline"\\][\\s\\S]*?\\{([^}]*)\\}`),
 			)?.[1];
@@ -746,12 +725,7 @@ describe("viewer stylesheet ownership", () => {
 	});
 
 	it("underlines authored prose links without changing card or button links", () => {
-		expect(viewerCss).toContain(".praxity-viewer-shell .praxity-text,");
-		expect(viewerCss).toContain(".praxity-viewer-shell .praxity-text-content,");
-		expect(viewerCss).toContain(".praxity-viewer-shell .praxity-checklist-label,");
-		expect(viewerCss).toMatch(
-			/\.praxity-quote\s*\n\s*\)\s*a\s*\{[^}]*text-decoration:\s*underline/s,
-		);
+		expect(globalCss).toMatch(/\na \{[^}]*text-decoration: underline;/);
 		expect(viewerCss).not.toMatch(/\.praxity-page-content\)\s+a\s*\{/);
 	});
 

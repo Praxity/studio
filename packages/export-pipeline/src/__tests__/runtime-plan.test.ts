@@ -420,30 +420,20 @@ describe("planPageRuntime", () => {
 				type: "imageComparison",
 				data: { display: "slider", beforeImage: {}, afterImage: {} },
 			},
-			{
-				id: "graphic",
-				type: "labeledGraphic",
-				data: { imageSrc: "image.png", imageAlt: "", labels: [], reveal: "click" },
-			},
 		] as PraxityBlock[];
 
 		expect(planPageRuntime(staticConfig, page(blocks), true)).toEqual({
 			mode: "islands",
-			islands: ["imageComparison", "labeledGraphic"],
+			islands: ["imageComparison"],
 		});
 	});
 
-	it("keeps non-interactive comparison and labeled graphic variants static", () => {
+	it("keeps a non-interactive comparison static", () => {
 		const blocks = [
 			{
 				id: "comparison",
 				type: "imageComparison",
 				data: { display: "side-by-side", beforeImage: {}, afterImage: {} },
-			},
-			{
-				id: "graphic",
-				type: "labeledGraphic",
-				data: { imageSrc: "image.png", imageAlt: "", labels: [], reveal: "all" },
 			},
 		] as PraxityBlock[];
 
@@ -695,6 +685,15 @@ describe("planPageRuntime", () => {
 		});
 	});
 
+	it("gives the glossary page no course navigation", () => {
+		const { effectiveLayoutArchetype, pageNavToggles } = resolvePageNavigation(
+			{ ...plainConfig, navigationStyle: "sidebar", navToggles: { navOutline: true } },
+			{ ...page(), data: { nav: "none" } },
+		);
+		expect(effectiveLayoutArchetype).toBe("none");
+		expect(pageNavToggles).toMatchObject({ navOutline: false, navTopBar: false });
+	});
+
 	it("resolves a course without an archetype to steps and keeps explicit archetypes", () => {
 		expect(resolvePageNavigation(plainConfig, page()).effectiveLayoutArchetype).toBe("steps");
 		expect(
@@ -717,6 +716,25 @@ describe("planPageRuntime", () => {
 				mode: "static",
 				islands: [],
 			});
+		},
+	);
+
+	it.each([{ navPrevNext: true }, { navOutline: true, navPrevNext: false }])(
+		"loads the navigation script for slides whose only visible control is %o",
+		(control) => {
+			const navToggles = {
+				navOutline: false,
+				navHamburgerMenu: false,
+				navBottomArrows: false,
+				navEdgeArrows: false,
+				navSwipeGestures: false,
+				navTopBar: false,
+				showA11yPill: false,
+				...control,
+			};
+			expect(
+				planPageRuntime({ ...plainConfig, navigationStyle: "slides", navToggles }, page(), true),
+			).toEqual({ mode: "islands", islands: ["nav"] });
 		},
 	);
 

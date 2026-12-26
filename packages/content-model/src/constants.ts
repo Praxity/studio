@@ -23,14 +23,8 @@ export const GRAMMAR_YTEXT_FIELD = "grammar" as const;
 
 export const SECTION_PALETTES = ["light", "dark", "accent", "warm", "cool", "growth"] as const;
 
-export type SectionPaletteName = (typeof SECTION_PALETTES)[number];
-
 export function supportsDeckPassGate(assessmentType: unknown): boolean {
-	return !["textResponse", "fileUpload", "matrix", "likert"].includes(String(assessmentType));
-}
-
-export function isSectionPalette(value: unknown): value is SectionPaletteName {
-	return typeof value === "string" && (SECTION_PALETTES as readonly string[]).includes(value);
+	return !["textResponse", "matrix"].includes(String(assessmentType));
 }
 
 export function escapeHtml(str: string): string {

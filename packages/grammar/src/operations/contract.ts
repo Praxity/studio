@@ -83,36 +83,6 @@ export interface IdentityMapping {
 	fate: IdentityFate;
 }
 
-export interface WrittenNodeGuard {
-	kind: "written";
-	file: string;
-	ref: NodeRef;
-	text: string;
-}
-
-export interface DeletedNodeGuard {
-	kind: "deleted";
-	file: string;
-	nodeId: string;
-	ref: InsertionPoint;
-}
-
-export interface InsertionBoundaryGuard {
-	kind: "insertion-boundary";
-	file: string;
-	ref: InsertionPoint;
-	beforeText: string | null;
-	afterText: string | null;
-}
-
-export type InverseGuard = WrittenNodeGuard | DeletedNodeGuard | InsertionBoundaryGuard;
-
-export interface OperationInverse {
-	files: OperationFileEdits[];
-	mapping: IdentityMapping[];
-	guards: InverseGuard[];
-}
-
 export interface MessageRef {
 	key: `op.${string}`;
 	params: Record<string, string | number>;
@@ -138,7 +108,6 @@ export interface OperationResult {
 	files: OperationFileEdits[];
 	intent: OperationIntent;
 	mapping: IdentityMapping[];
-	inverse: OperationInverse;
 	summary: MessageRef;
 	diagnostics: OperationDiagnostic[];
 	focus: FocusTarget;

@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { access, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
@@ -38,6 +38,10 @@ ${selfCheck(`shown${name}`)}
 Text.
 `;
 
+const runtime = {
+	appVersion: "test",
+	exportAssetsDir: path.resolve(import.meta.dirname, "../../../resources/export-assets"),
+};
 let dir: string;
 let page: (name: string) => string;
 
@@ -48,10 +52,10 @@ beforeAll(async () => {
 	await writeFile(path.join(dir, "b.prax"), lesson("Beta"));
 	await persistFixtureIdentity(dir);
 	const output = path.join(dir, "course.zip");
-	const result = await runPraxityCli(["export", dir, "--format", "html", "--output", output], {
-		appVersion: "test",
-		exportAssetsDir: path.resolve(import.meta.dirname, "../../../resources/export-assets"),
-	});
+	const result = await runPraxityCli(
+		["export", dir, "--format", "html", "--output", output],
+		runtime,
+	);
 	expect(result.exitCode, result.stderr).toBe(0);
 	const files = new AdmZip(output);
 	page = (name) => files.readAsText(`${name}.html`);
@@ -101,5 +105,38 @@ it.each(["course", "lesson"] as const)(
 			isFirstPageOfLesson: true,
 			data: { deckNavigation: { navCourseTitle: false } },
 		});
+	},
+);
+
+it.each(["course", "lesson"])(
+	"refuses a course whose %s design hides every page by default",
+	async (place) => {
+		const root = await mkdtemp(path.join(os.tmpdir(), "praxity-hidden-default-"));
+		try {
+			const design = "design:\n  componentDefaults:\n    pageBreak:\n      hide: true\n";
+			const [course, lesson] = place === "course" ? [design, ""] : ["", design];
+			await writeFile(
+				path.join(root, "course.yaml"),
+				`title: Ladders\nlessons: [a.prax]\n${course}`,
+			);
+			await writeFile(path.join(root, "a.prax"), `---\ntitle: A\n${lesson}---\n# Draft\n\nText.\n`);
+			await persistFixtureIdentity(root);
+			for (const format of ["inspect", "html", "scorm-1.2", "scorm-2004", "runtime", "pdf"]) {
+				const output = path.join(root, format === "pdf" ? "course.pdf" : "course.zip");
+				const result = await runPraxityCli(
+					format === "inspect"
+						? ["inspect", root, "--lang", "fr"]
+						: ["export", root, "--format", format, "--output", output, "--lang", "fr"],
+					runtime,
+				);
+				expect(result.exitCode, format).toBe(1);
+				expect(result.stderr).toContain(
+					"Studio ne masque plus les pages avec design.componentDefaults.pageBreak.hide.",
+				);
+				await expect(access(output)).rejects.toThrow("ENOENT");
+			}
+		} finally {
+			await rm(root, { recursive: true, force: true });
+		}
 	},
 );

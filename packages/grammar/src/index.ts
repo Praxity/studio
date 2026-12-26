@@ -67,16 +67,8 @@ export {
 	toNavArchetype,
 } from "./nav-archetype-layout.ts";
 export type { NavToggleValues } from "./nav-archetype-presets.ts";
-export { getNavPreset } from "./nav-archetype-presets.ts";
+export { applyKeyboardNavFloor, getNavPreset } from "./nav-archetype-presets.ts";
 export type * from "./operations/contract.ts";
-export {
-	applyKeyboardNavFloor,
-	getPageFocusDefault,
-	getPageNavArchetype,
-	inferNavStyleFromToggles,
-	mergePageNavToggles,
-	pageHasNavOverrides,
-} from "./page-nav-overrides.ts";
 export { type LessonPage, partitionLessonPages } from "./pages.ts";
 export {
 	canonicalComponentDefaults,

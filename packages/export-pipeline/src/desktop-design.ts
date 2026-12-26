@@ -14,8 +14,6 @@ import type { CourseExportInput } from "./build";
 
 const DEFAULT_EXPORT_DESIGN = {
 	colorMode: "light",
-	dividerStyle: "none",
-	backgroundTexture: "none",
 	highlightStyle: "none",
 	navOutline: true,
 	navHamburgerMenu: false,
@@ -58,10 +56,6 @@ type DesktopDesignExtraction = Pick<
 	| "showLessonNameInNav"
 	| "customCss"
 	| "colorMode"
-	| "dividerStyle"
-	| "sectionTransition"
-	| "sectionRhythm"
-	| "texture"
 	| "slideTransition"
 	| "motionEntrance"
 	| "motionStagger"
@@ -230,10 +224,6 @@ export function extractDesktopDesignFromFrontmatter(
 		showLessonNameInNav: navToggles.navLessonTitles,
 		customCss,
 		colorMode: colorMode === "auto" ? "auto" : colorMode,
-		dividerStyle: "none",
-		sectionTransition: "none",
-		sectionRhythm: "uniform",
-		texture: "none",
 		slideTransition:
 			slideTransition === "fade" || slideTransition === "slide" || slideTransition === "zoom"
 				? slideTransition

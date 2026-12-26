@@ -196,6 +196,7 @@ export function toBlocks(
 			chart: ["header", "chart"],
 			note: ["tone"],
 			highlight: ["mode", "maxMarks"],
+			divider: ["palette"],
 		};
 		for (const key of consumed[type] ?? []) delete rest[key];
 		if (node.type === "choice" && rest.private !== true) delete rest.private;
@@ -769,12 +770,7 @@ export function toBlocks(
 			];
 		if (node.kind === "list") return [block(node, "text", { content: listHtml(node) })];
 		if (node.kind === "table") return [table(node)];
-		if (node.kind === "divider")
-			return [
-				block(node, "divider", {
-					...(settings(node).palette ? { sectionTheme: settings(node).palette } : {}),
-				}),
-			];
+		if (node.kind === "divider") return [block(node, "divider", {})];
 		if (node.kind === "image") {
 			const s = settings(node);
 			return [

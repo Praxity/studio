@@ -67,7 +67,6 @@ export interface IdentityOperation {
 	files: { path: string; fromRevision: string; toRevision: string; fromSnapshot: string }[];
 	mapping: IdentityMapping[];
 	placements: { mappingIndex: number; file: string; path: readonly number[] }[];
-	inverse?: boolean;
 }
 export interface IdentityDependencies {
 	allocateId: () => string;
@@ -109,7 +108,6 @@ export interface IdentityResolution {
 	heads: LessonHead[];
 	snapshots: IdentitySnapshot[];
 	mapping: IdentityMapping[];
-	inverseMapping: IdentityMapping[];
 	sourceMappings: SourceMapping[];
 	unresolved: UnresolvedIdentity[];
 	contested: ContestedIdentity[];

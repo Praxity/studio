@@ -159,7 +159,6 @@ export interface LearnerStrings {
 	imageComparisonSlider: string;
 	uploadComparisonImages: string;
 	dataTable: string;
-	labeledGraphicLabel: string;
 	expandableContentSections: string;
 	logicRuleLabel: string;
 	logicActionsLabel: string;
@@ -229,7 +228,6 @@ export interface LearnerStrings {
 	selfCheckStartOver: string;
 	selfCheckNeedsScript: string;
 	typeYourAnswer: string;
-	enterANumber: string;
 	assessmentEnterResponse: string;
 	assessmentReviewReady: string;
 	assessmentQuestion: string;
@@ -245,9 +243,6 @@ export interface LearnerStrings {
 	hotspotSelectionCount: string;
 	hotspotSelectionPrompt: string;
 	hotspotMultipleSelectionPrompt: string;
-	labeledGraphicClickToReveal: string;
-	labeledGraphicSequentialInstruction: string;
-	labeledGraphicProgress: string;
 
 	nowShowingBack: string;
 	nowShowingFront: string;
@@ -325,7 +320,6 @@ export interface LearnerStrings {
 	columnsPresetOptionB: string;
 
 	lessonLabel: string;
-	narrativeSectionPosition: string;
 	narrativeReadTime: string;
 
 	a11yPreferences: string;
@@ -487,7 +481,6 @@ const en: LearnerStrings = {
 	imageComparisonSlider: "Image comparison slider",
 	uploadComparisonImages: "Upload before and after images",
 	dataTable: "Data table",
-	labeledGraphicLabel: "Labeled graphic",
 	expandableContentSections: "Expandable content sections",
 	logicRuleLabel: "Logic rule",
 	logicActionsLabel: "Actions",
@@ -557,7 +550,6 @@ const en: LearnerStrings = {
 	selfCheckStartOver: selfCheckActivationStrings.en.selfCheckStartOver,
 	selfCheckNeedsScript: "Comparing your answer with the model requires JavaScript.",
 	typeYourAnswer: "Type your answer...",
-	enterANumber: "Enter a number...",
 	assessmentEnterResponse: "Enter a response before submitting",
 	assessmentReviewReady: "Answer checked. Review the results above.",
 	assessmentQuestion: "Assessment question",
@@ -574,10 +566,6 @@ const en: LearnerStrings = {
 	hotspotSelectionCount: "{selected} of {total} regions selected",
 	hotspotSelectionPrompt: "{total} regions. Select a region.",
 	hotspotMultipleSelectionPrompt: "{total} regions. Select all that apply.",
-	labeledGraphicClickToReveal: "Select the numbered pins to explore",
-	labeledGraphicSequentialInstruction:
-		"Explore the numbered pins in order. Later pins become available after the preceding pin.",
-	labeledGraphicProgress: "{revealed} of {total} revealed",
 
 	nowShowingBack: "Now showing back",
 	nowShowingFront: "Now showing front",
@@ -654,7 +642,6 @@ const en: LearnerStrings = {
 	columnsPresetOptionB: "Option B",
 
 	lessonLabel: "Lesson {n}",
-	narrativeSectionPosition: "Section {current} of {total}",
 	narrativeReadTime: "~{minutes} min",
 	a11yPreferences: "Reading preferences",
 	a11yLargerText: "Larger text",
@@ -815,7 +802,6 @@ const fr: LearnerStrings = {
 	imageComparisonSlider: "Curseur de comparaison d’images",
 	uploadComparisonImages: "Téléversez les images avant et après",
 	dataTable: "Tableau de données",
-	labeledGraphicLabel: "Image annotée",
 	expandableContentSections: "Sections de contenu extensibles",
 	logicRuleLabel: "Règle logique",
 	logicActionsLabel: "Actions",
@@ -885,7 +871,6 @@ const fr: LearnerStrings = {
 	selfCheckStartOver: selfCheckActivationStrings.fr.selfCheckStartOver,
 	selfCheckNeedsScript: "La comparaison de votre réponse avec le modèle nécessite JavaScript.",
 	typeYourAnswer: "Saisissez votre réponse…",
-	enterANumber: "Entrez un nombre…",
 	assessmentEnterResponse: "Entrez une réponse avant de soumettre",
 	assessmentReviewReady: "Réponse vérifiée. Consultez les résultats ci-dessus.",
 	assessmentQuestion: "Question d'évaluation",
@@ -902,10 +887,6 @@ const fr: LearnerStrings = {
 	hotspotSelectionCount: "{selected} zones sélectionnées sur {total}",
 	hotspotSelectionPrompt: "{total} zones. Sélectionnez une zone.",
 	hotspotMultipleSelectionPrompt: "{total} zones. Sélectionnez toutes les zones applicables.",
-	labeledGraphicClickToReveal: "Sélectionnez les épingles numérotées pour explorer",
-	labeledGraphicSequentialInstruction:
-		"Explorez les épingles numérotées dans l'ordre. Les épingles suivantes deviennent disponibles après la précédente.",
-	labeledGraphicProgress: "{revealed} sur {total} révélés",
 
 	nowShowingBack: "Affichage du verso",
 	nowShowingFront: "Affichage du recto",
@@ -982,7 +963,6 @@ const fr: LearnerStrings = {
 	columnsPresetOptionB: "Option B",
 
 	lessonLabel: "Leçon {n}",
-	narrativeSectionPosition: "Section {current} sur {total}",
 	narrativeReadTime: "~{minutes} min",
 	a11yPreferences: "Préférences de lecture",
 	a11yLargerText: "Texte plus grand",

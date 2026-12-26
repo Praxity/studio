@@ -135,7 +135,7 @@ describe("viewer stylesheet scope", () => {
 		const message = offenders
 			.map(
 				({ text, line }) =>
-					`Unscoped selector "${text}" at viewer-shell.css:${line}; scope it under \`.praxity-viewer-shell\`.`,
+					`Unscoped selector "${text}" at viewer-shell.css:${line}; scope it under a \`.praxity-\` class.`,
 			)
 			.join("\n");
 

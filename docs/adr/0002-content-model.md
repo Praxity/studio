@@ -106,7 +106,6 @@ Authored values, rendered HTML, answer keys and durable identities have differen
 - `WriteDistractorsPrompt`: Generic prompt only. Full authored Content belongs to grammar.
 - `isLiteralTextBlockType`: These block projections contain literal text, never inline grammar or rich HTML.
 - `PraxityBlock.locale`: ISO 639-1 locale for this block's content, if different from the course sourceLocale.
-- `PraxityBlock.sectionTheme`: When set, this block starts a new section with the given palette (manual rhythm mode).
 - `PraxityPage.locale`: Resolved language of the containing lesson; otherwise inherit the course.
 - `PraxityPage.data`: Arbitrary metadata attached to the page by its preceding pageBreak.
 - `PraxityPage.lessonTitleIsFallback`: The lesson label is generated because there is no authored title.

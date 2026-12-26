@@ -54,10 +54,6 @@ snapshots with the source edits. Unchanged surrounding nodes carry separate
 | `turnInto` | One or more nodes | `type`; `title` required for divider to page |
 | `mergeBlocks` | Two or more adjacent plain paragraphs in one file | None |
 | `replaceBlock` | One node | `text`, or `type` for its schema template |
-| `cutBlocks` | Blocks on one page, in source order | None |
-| `copyBlocks` | Blocks in one lesson | None |
-| `pasteBlocks` | One insertion point in a page or container | `text`, clipboard source |
-| `discardCut` | One insertion point in the cut lesson | None |
 | `insertPage` | One file-root insertion point | `title`, one nonempty inline line |
 | `movePage` | Pages in one lesson and a file-root insertion point in any lesson | None |
 | `movePage` | Pages among lesson siblings | `direction`, `up` or `down` |
@@ -140,8 +136,7 @@ an existing defined term, refuse with `ambiguous`.
 
 The result uses `modify` intent and content-identity's fates. Its count names
 planned inline tokens. Focus stays on the first requested member, including when
-its definer is in another file. The returned inverse edits cover every changed
-file, identity and authored byte.
+its definer is in another file.
 
 An item target places `addItem` before or after that item. A container target
 places it at the beginning or end of its items. The default is `after`.
@@ -173,7 +168,7 @@ Moving or deleting a column's final block removes the emptied column item. With
 one remaining column, the wrapper dissolves and that column's contents stay in
 order. With no remaining columns, the wrapper disappears. Existing empty columns
 remain available for insertion drafts. Dissolution is part of the same result
-and inverse as the move or deletion. Move evidence keeps the moved subtree; a
+as the move or deletion. Move evidence keeps the moved subtree; a
 separate `modify` evidence record retires the removed wrappers.
 
 `wrapIn` accepts only targets declared in the schema's `WRAP_IN` matrix and
@@ -216,14 +211,16 @@ source field. `replaceBlock` uses `replace` intent, retires the old subtree and
 allocates a fresh subtree even for identical content. It accepts one valid
 standalone block. When both blocks have a closer, the saved closer's exact
 spelling stays in place. Unchanged surrounding nodes use separate `modify`
-evidence. Each operation returns exact inverse bytes, IDs and guards.
+evidence.
 
 ## Operation service
 
 `praxity edit`, including `--rendered`, uses the shared operation service.
 Studio's Read preview no longer exposes `operationApply`, `operationResolve`
 or `historyApply` browser RPCs, following the 2026-11-22 editor retirement.
-No operation undoes a saved edit, and `applyInverse` refuses with `not-allowed`.
+No operation undoes a saved edit. There is no cut, copy or paste either: use
+`moveBlocks` or `duplicateBlocks`. The retired names `applyInverse`, `cutBlocks`,
+`copyBlocks`, `pasteBlocks` and `discardCut` refuse with `not-allowed`.
 The shared service still plans, applies and guards source operations for CLI callers.
 Every node target must supply `expectedText`. A stale request rebases by UUID
 only when the current owned slice matches that text. Without an ID, the
@@ -265,19 +262,15 @@ Below-threshold descendants get new IDs and their old IDs retire. `setText` with
 `field: "text"` also edits a plain body's text, preserving its final line ending
 and reconciling virtual fill-blank descendants.
 Copies allocate IDs throughout their subtree; recorded moves preserve each
-descendant ID. Inverse edits restore exact original bytes, and inverse mappings
-restore the recorded identities. Guards protect written nodes, removed
-identities and insertion boundaries.
+descendant ID.
 
 Recorded `duplicateBlocks` keeps the original and allocates each copied ID.
 External ambiguous duplicates keep provisional IDs and remain unresolved through
 later edits. Unchanged source placements cannot resolve that ambiguity.
 
 Structural operations also own the item and container delimiters they remove
-or add. Contiguous edits combine before inverse generation so restoring adjacent
-deleted delimiters preserves their original order. If a move inserts at a
-removed container's boundary, that insertion takes precedence over removing an
-adjacent blank line.
+or add. If a move inserts at a removed container's boundary, that insertion takes
+precedence over removing an adjacent blank line.
 
 The registry refuses stale revisions, mismatched expected text, ambiguous
 references, overlapping targets and unsupported arguments before returning
@@ -285,27 +278,10 @@ edits. Keyboard moves stay among siblings and leave their parent at its ends.
 Leaving a column places the block outside the columns container. Cross-file
 moves return edits for both lessons in one transaction. Every source or identity
 participant needs its own base revision; a stale second lesson refuses the whole
-result before identity allocation. Hosts apply source, snapshots and clipboard
+result before identity allocation. Hosts apply source and snapshots
 through their durable transaction service.
 
-## Clipboard and pages
-
-The context may include a cut record `{file, text, nodeIds, nodes}`. `nodes` holds
-the recorded source mappings for the cut subtree, including descendants absent
-from the current source. The result's `clipboard` is the next record or null.
-Cut removes source and marks every removed identity `cut`; export omits them
-without becoming blocked. The same source text returns in `clipboardText`.
-Copy returns `clipboardText` without inserting or allocating source nodes.
-Copy, another Cut, and Discard retire a waiting cut and preserve that retirement
-in the operation's identity evidence. Duplicate does not replace the clipboard.
-
-Paste compares its text with the record. A match restores the cut IDs with move
-intent, consumes the record and requires both lesson bases for a cross-file paste.
-The recorded canonical content and subtree revision must also match. Paste without
-a matching record uses copy intent and allocates all IDs. A differing paste leaves
-the existing cut waiting. Host storage may serialize the record across reloads.
-Operations do not access the system clipboard or narration/state storage; consumers
-follow the returned identity fates and unchanged IDs.
+## Pages
 
 Page insertion and moves use file-root boundaries with `parentId: null`; their
 neighbors are page IDs. Existing frontmatter remains before the first page.
@@ -324,7 +300,5 @@ its page ID into the previous page and keeps all blocks in order with their IDs.
 It adds a blank separator when deleting the title would join adjacent paragraphs.
 Delete retires the page and its subtree. The first page cannot merge backward.
 
-A successful result also carries `history`, containing original identity and
-clipboard state, source snapshots and logical focus. Its `inverse` records the
-edits, identity mapping and guards that describe the original bytes. The registry
-returns only an in-memory plan and has no operation that applies an inverse.
+A successful result also carries `history`, containing the source of every file
+before and after the edit. The registry returns only an in-memory plan.

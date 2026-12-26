@@ -25,7 +25,7 @@ their owner-scoped rules; pages and lessons do not use the block-group rule.
 `mergeBase` validates historical snapshots. Competing heads for one lesson
 are refused by resolution; use `mergeIdentity` for branch merging.
 
-The result contains `course`, `heads`, `snapshots`, `mapping`, `inverseMapping`,
+The result contains `course`, `heads`, `snapshots`, `mapping`,
 `sourceMappings`, `unresolved`, `exportIds` and `exportable`. All are in-memory
 values. Hosts persist them through the transaction owner. Identity resolution
 never changes source or the supplied parse/snapshot objects. A save with unchanged
@@ -57,7 +57,7 @@ Durable ingress refuses runtime tokens by format, independent of session state.
 Incoming operations, namespaces, node keys, parents, lineage and merge history
 use the existing durable parsers. Private read matching accepts display IDs through
 an internal mode that no public resolver or parser exposes. A stateless final check covers
-outgoing snapshots, mappings, inverse mappings, unresolved references and export
+outgoing snapshots, mappings, unresolved references and export
 IDs. Its refusal differs from the ingress refusal. Authored runtime tokens remain
 ordinary content.
 This correspondence is not lineage or write authority. Every result is owned by
@@ -81,10 +81,10 @@ variables and split prose/code projections. `describeDocument(document,
 {readerRoles:true})` supplies each projection's `readerRole` and `readerOwnerPath`
 for the reader's `ids(node, role)` provider. Fill-blank roles bind to the existing
 blank descriptors. Virtual paths append child indexes after source children;
-operation placements and undo use those same descriptors. Role records use
+operation placements use those same descriptors. Role records use
 `reader-role:*` types and the ordinary UUID allocator, status, lineage and matching
-rules. A removed and later reintroduced role gets a new ID; a recorded inverse can
-restore its retired ID. Resolution infers this mode when prior snapshots contain
+rules. A removed and later reintroduced role gets a new ID. Resolution infers
+this mode when prior snapshots contain
 role records. Tree-only callers and the history study keep their existing inventory.
 
 ## Files
@@ -271,8 +271,7 @@ order, spans and subtree revisions. UUIDs allocated independently stay distinct;
 ambiguous correspondence to merged source requires resolution. Missing or changed
 selected entities produce conflicts rather than silently discarding branch work.
 Retirement wins over an unchanged side; restored source allocates fresh IDs.
-A branch claiming an ID already retired in the base is a conflict. Only recorded
-inverse operations in ordinary resolution can restore historical identities.
+A branch claiming an ID already retired in the base is a conflict.
 
 Each resulting snapshot records the unique, sorted head hashes of both branches
 for that lesson. The temporary reconciliation pool is never persisted or recorded
@@ -346,7 +345,7 @@ verifies the archived bindings. These records establish provenance, not a new
 run of C2's semantic or published-output comparison. The full historical gate
 remains pending until C2 supplies all five verified conversions and bindings.
 
-## Operations and undo
+## Operations
 
 `IdentityOperation` reuses the operation contract's `OperationIntent` and
 `IdentityMapping`. Each participating file has `path`, `fromRevision`,
@@ -361,22 +360,8 @@ old subtree and allocates the replacement subtree. Copy allocates the entire
 copy, records donor lineage, and leaves the original intact. Split retains at
 most each explicitly chosen survivor; merge records absorbed donors as retired
 and adds their IDs to survivor lineage. Cut/paste-move restores the exact nested
-IDs. A map covers every current node and every old node whose fate changes;
-untouched archived retirement records do not enter undo.
-
-`invertIdentityMapping` removes new/copied entities and restores deleted, cut or
-absorbed entities with their recorded IDs. The host applies the contract's source
-inverse and guards, then calls resolution with `inverse:true`, the inverse map,
-result placements and the current revisions. A pending newly allocated entity
-retires on undo; a pending continuing entity keeps its prior ID. An unplaced
-durable donor returns to pending without reviving discarded provisional IDs.
-Source edit guards belong to the operations package. No host currently applies
-an inverse to a saved course.
-Resolution supplies prior pending IDs to `invertIdentityMapping` so undo restores
-pre-existing ambiguity, including donors absent from source. Without that prior
-status, a continuing pending mapping undoes to `kept`, as for a newly invalid draft.
+IDs. A map covers every current node and every old node whose fate changes.
 
 Page resolution assigns unique slugs through content-model's shared formatter.
 Existing slugs remain stable; a changed title adds an alias. New pages and aliases
-reserve every prior page URL, including retired records. Cut resumes invert to cut;
-undo of retirement from an existing cut also restores cut status.
+reserve every prior page URL, including retired records.

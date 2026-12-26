@@ -5,8 +5,8 @@ Opaque course, lesson, page, block and referenced-child UUIDs live in
 `.praxity/identity/`. A fingerprint describes content; it is not an entity ID.
 
 The pure `@praxity/content-identity` package owns the schema and matching rules,
-including the file schemas, canonical descriptors, operation mappings and inverse
-mappings. Hosts own file access and transaction durability.
+including the file schemas, canonical descriptors and operation mappings. Hosts
+own file access and transaction durability.
 
 Identity schema 1 stores `course.json`, lesson heads named by lesson UUID, and
 immutable snapshots named by their canonical JSON SHA-256. Every snapshot has
@@ -60,7 +60,7 @@ retirement remain in the identity owner.
 
 Recorded modifications and moves keep IDs. Deliberate replacements and copies
 get fresh IDs. A split keeps its chosen survivor; a merge records absorbed IDs.
-Undo restores the recorded identities. These maps bind to both source and
+These maps bind to both source and
 snapshot revisions. Human names remain authored logic names, never UUIDs.
 
 Exact matching never picks an ordinal winner after an external duplicate changes

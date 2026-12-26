@@ -14,7 +14,6 @@ import {
 	Table,
 	Text,
 	Textarea,
-	TextInput,
 	VisuallyHidden,
 } from "@mantine/core";
 import { useWindowEvent } from "@mantine/hooks";
@@ -101,7 +100,6 @@ import type {
 	BlockProps,
 	CategorizeResponse,
 	ChoiceResponse,
-	FileUploadResponse,
 	FillBlankResponse,
 	HotspotResponse,
 	MatchingResponse,
@@ -112,26 +110,6 @@ import type {
 import { scrollElementIntoView } from "../viewer/scroll-into-view";
 import { ContainerContext } from "./container-context";
 import { InlineContent } from "./InlineContent";
-
-export function isTextResponseValid(
-	value: string,
-	inputType: "short" | "long" | "numeric",
-	options?: { maxLength?: number; numericRange?: { min: number; max: number } },
-): boolean {
-	const trimmed = value.trim();
-	if (inputType === "numeric") {
-		if (trimmed === "") return false;
-		const num = Number(trimmed);
-		if (!Number.isFinite(num)) return false;
-		if (options?.numericRange) {
-			if (num < options.numericRange.min || num > options.numericRange.max) return false;
-		}
-		return true;
-	}
-	if (trimmed === "") return false;
-	if (options?.maxLength != null && trimmed.length > options.maxLength) return false;
-	return true;
-}
 
 function normalizeFillBlankAnswer(value: unknown, foldQuotes = true): string {
 	if (typeof value !== "string") return "";
@@ -306,12 +284,10 @@ function isSavedAnswerCorrect(
 		}
 		case "hotspot": {
 			const hotspot = response as HotspotResponse;
-			const regions =
-				hotspot.hotspots ??
-				(hotspot as unknown as { regions?: HotspotResponse["hotspots"] }).regions ??
-				[];
 			const selected = new Set(answer as string[]);
-			const correct = new Set(regions.filter((item) => item.isCorrect).map(({ id }) => id));
+			const correct = new Set(
+				(hotspot.hotspots ?? []).filter((item) => item.isCorrect).map(({ id }) => id),
+			);
 			return (
 				selected.size > 0 &&
 				selected.size === correct.size &&
@@ -879,11 +855,7 @@ function TextResponsePreview({
 	const locale = useLocale();
 	const s = useStrings(locale);
 	const savedDate = journalSavedDate(savedAt, document.documentElement.lang || locale);
-	const inputType = response.inputType ?? "short";
-	const maxLength = response.maxLength;
-	const remaining = maxLength != null ? maxLength - value.length : null;
-	const defaultPlaceholder = inputType === "numeric" ? s.enterANumber : s.typeYourAnswer;
-	const placeholder = response.placeholder || defaultPlaceholder;
+	const placeholder = response.placeholder || s.typeYourAnswer;
 	const describedByRef = useDescribedByRef(describedBy);
 	const downloadFormats: Array<"txt" | "docx"> =
 		response.downloadAs === "both"
@@ -919,71 +891,29 @@ function TextResponsePreview({
 			</Stack>
 		) : null;
 
-	if (inputType === "long") {
-		return (
-			<Stack gap={4}>
-				<Textarea
-					ref={describedByRef}
-					aria-label={stemText || s.yourAnswer}
-					aria-required={required || undefined}
-					placeholder={placeholder}
-					autosize
-					minRows={3}
-					maxLength={maxLength}
-					value={value}
-					onChange={(e) => {
-						onValueChange?.(e.currentTarget.value);
-						onInteract?.();
-					}}
-				/>
-				{remaining != null && (
-					<span
-						className={remaining < 0 ? "praxity-text-error" : "praxity-text-dimmed"}
-						style={{ textAlign: "right", display: "block" }}
-					>
-						{remaining >= 0
-							? `${remaining} characters remaining`
-							: `${Math.abs(remaining)} characters over limit`}
-					</span>
-				)}
-				{savedDate && (
-					<p
-						className="praxity-text-dimmed praxity-journal-date"
-						data-journal-saved-date
-						data-saved-at={savedAt}
-					>
-						{savedDate}
-					</p>
-				)}
-				{downloadControls}
-			</Stack>
-		);
-	}
-
 	return (
 		<Stack gap={4}>
-			<TextInput
+			<Textarea
 				ref={describedByRef}
 				aria-label={stemText || s.yourAnswer}
 				aria-required={required || undefined}
 				placeholder={placeholder}
-				type={inputType === "numeric" ? "number" : "text"}
-				maxLength={inputType !== "numeric" ? maxLength : undefined}
+				autosize
+				minRows={3}
 				value={value}
 				onChange={(e) => {
 					onValueChange?.(e.currentTarget.value);
 					onInteract?.();
 				}}
 			/>
-			{remaining != null && inputType !== "numeric" && (
-				<span
-					className={remaining < 0 ? "praxity-text-error" : "praxity-text-dimmed"}
-					style={{ textAlign: "right", display: "block" }}
+			{savedDate && (
+				<p
+					className="praxity-text-dimmed praxity-journal-date"
+					data-journal-saved-date
+					data-saved-at={savedAt}
 				>
-					{remaining >= 0
-						? `${remaining} characters remaining`
-						: `${Math.abs(remaining)} characters over limit`}
-				</span>
+					{savedDate}
+				</p>
 			)}
 			{downloadControls}
 		</Stack>
@@ -1322,10 +1252,7 @@ function HotspotPreview({
 		);
 	}
 
-	const hotspots =
-		response.hotspots ??
-		(response as unknown as { regions?: HotspotResponse["hotspots"] }).regions ??
-		[];
+	const hotspots = response.hotspots ?? [];
 
 	const selectionPrompt = interpolate(
 		isSingle ? s.hotspotSelectionPrompt : s.hotspotMultipleSelectionPrompt,
@@ -1661,38 +1588,6 @@ function MatrixPreview({
 	);
 }
 
-function FileUploadPreview({ response }: { response: FileUploadResponse }) {
-	return (
-		<Stack
-			gap="xs"
-			align="center"
-			justify="center"
-			p="xl"
-			style={{
-				border: "2px dashed var(--praxity-color-border)",
-				borderRadius:
-					"var(--praxity-radius-container, var(--praxity-border-radius, var(--mantine-radius-md)))",
-			}}
-		>
-			<Text size="xl" c="dimmed">
-				&#8593;
-			</Text>
-			<Text size="sm" c="dimmed">
-				Drop files here or click to upload
-			</Text>
-			{response.instructions && (
-				<Text size="xs" c="dimmed">
-					{response.instructions}
-				</Text>
-			)}
-			<Text size="xs" c="dimmed">
-				Accepted: {(response.acceptedTypes ?? []).join(", ") || "any"} | Max size:{" "}
-				{response.maxFileSize ?? 10}MB | Max files: {response.maxFiles ?? 1}
-			</Text>
-		</Stack>
-	);
-}
-
 const RESUBMIT_PAUSE_MS = 1000;
 
 export function PreviewAssessmentBlock({
@@ -1884,9 +1779,7 @@ export function PreviewAssessmentBlock({
 		assessmentType === "fillBlank" ? (restoredRecord as Record<string, string>) : {},
 	);
 	const [matrixSelections, setMatrixSelections] = useState<Record<string, number[]>>(
-		assessmentType === "matrix" || assessmentType === "likert"
-			? (restoredRecord as Record<string, number[]>)
-			: {},
+		assessmentType === "matrix" ? (restoredRecord as Record<string, number[]>) : {},
 	);
 	const [hasInteracted, setHasInteracted] = useState(
 		restored ? restored.interacted && !isEmptyAnswer(restored.answer) : false,
@@ -2076,7 +1969,6 @@ export function PreviewAssessmentBlock({
 			case "textResponse":
 				return textResponseValue;
 			case "matrix":
-			case "likert":
 				return matrixSelections;
 			default:
 				return null;
@@ -2168,17 +2060,7 @@ export function PreviewAssessmentBlock({
 			persistAssessmentState(JSON.parse(serializedBlockState), current);
 			return;
 		}
-		if (assessmentType === "textResponse" && response) {
-			const textResp = response as TextResponseConfig;
-			if (
-				!isTextResponseValid(textResponseValue, textResp.inputType ?? "short", {
-					maxLength: textResp.maxLength,
-					numericRange: textResp.numericRange,
-				})
-			) {
-				return;
-			}
-		}
+		if (assessmentType === "textResponse" && response && !textResponseValue.trim()) return;
 
 		const nextAttempt = attemptCount + 1;
 		const submittedAt =
@@ -2537,7 +2419,6 @@ export function PreviewAssessmentBlock({
 					/>
 				);
 			case "matrix":
-			case "likert":
 				return (
 					<MatrixPreview
 						response={response as MatrixResponse}
@@ -2552,8 +2433,6 @@ export function PreviewAssessmentBlock({
 						showMarks={isChecked && !hidesResult}
 					/>
 				);
-			case "fileUpload":
-				return <FileUploadPreview response={response as FileUploadResponse} />;
 			default:
 				return (
 					<Text size="sm" c="dimmed">
@@ -2564,12 +2443,7 @@ export function PreviewAssessmentBlock({
 	};
 
 	const isTextResponseSubmitDisabled =
-		assessmentType === "textResponse" &&
-		response != null &&
-		!isTextResponseValid(textResponseValue, (response as TextResponseConfig).inputType ?? "short", {
-			maxLength: (response as TextResponseConfig).maxLength,
-			numericRange: (response as TextResponseConfig).numericRange,
-		});
+		assessmentType === "textResponse" && response != null && !textResponseValue.trim();
 	const answerIsEmpty = isEmptyAnswer(savedAnswer);
 	const isSubmitDisabled = isTextResponseSubmitDisabled || answerIsEmpty;
 	const textResponseHasDownloads =
@@ -2612,8 +2486,7 @@ export function PreviewAssessmentBlock({
 				return !isTextResponseSubmitDisabled;
 			case "hotspot":
 				return hotspotSelectedIds.size > 0;
-			case "matrix":
-			case "likert": {
+			case "matrix": {
 				const statements = (response as MatrixResponse).statements ?? [];
 				return (
 					statements.length > 0 &&
@@ -3066,7 +2939,6 @@ export function PreviewAssessmentBlock({
 					{(journal || !textResponseHasDownloads || groupedDownloadSubmit) &&
 						(hasInteracted ||
 							(assessmentType === "hotspot" && hotspotSelectedIds.size > 0) ||
-							assessmentType === "fileUpload" ||
 							(assessmentType === "textResponse" && textResponseValue.trim() !== "")) &&
 						!isChecked && (
 							<>

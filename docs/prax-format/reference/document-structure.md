@@ -65,7 +65,7 @@ Réfléchissez à votre prochaine conversation.
 Choose one action to practise.
 ```
 
-A bare `---` within a page is a divider. It does not start another page. `--- {palette=warm}` is still accepted, but does not colour the page. See [dividers](blocks-content.md#divider).
+A bare `---` within a page is a divider. It does not start another page. `--- {palette=warm}` is still accepted, but changes nothing, and Studio warns about it. See [dividers](blocks-content.md#divider).
 
 ## Blocks, items and parts
 

@@ -180,13 +180,14 @@ columns, notes, accordions, tab panels, and assessment cards. `headingSize` and
 
 The theme sets the default spacing, 66ch reading measure, corner radii and shadows.
 The following saved settings have no effect on these defaults. For `density`,
-`blockSpacing` and `contentMaxWidth`, inspection and export report
-`ignored-design-setting` once per authored course or lesson setting.
+`blockSpacing`, `contentMaxWidth` and the four settings for section colours, inspection
+and export report `ignored-design-setting` once per authored course or lesson setting.
 
 - `density`: `compact | comfortable | spacious`
 - `blockSpacing`: `compact | default | spacious`
 - `sectionGap` (number)
-- `sectionRhythmMode`: export always uses uniform sections.
+- `sectionRhythmMode`, `sectionDarkBackground`, `sectionAccentBackground` and
+  `accentOnDark`: sections have no colours of their own.
 - `contentMaxWidth` (number)
 - `borderRadius` (number). Export and Check
   report `ignored-radius-setting` once per authored course or lesson setting.
@@ -309,7 +310,7 @@ platform through `prefers-contrast` and `forced-colors`; there is no course-leve
 Course-wide `dividerStyle` and `backgroundTexture` are retained legacy metadata
 with no current export effect. Export uses no automatic section separators,
 section transitions or background texture. This does not change explicit `---`
-divider blocks or their authored palettes; see [document structure](document-structure.md).
+divider blocks; see [document structure](document-structure.md).
 
 ## Image effects
 
@@ -358,6 +359,9 @@ learner's selected appearance. Keep both files with the project.
   for styles introduced here; authors must validate that CSS. `praxity inspect --design`
   names it but doesn't apply it.
 - `componentDefaults` (object). Export warnings about block settings that change nothing cover lesson files, not these defaults.
+  Pages take no defaults: Studio ignores a `pageBreak` entry, and inspection and export report
+  `ignored-design-setting` for it. If the entry has `hide: true`, Studio refuses the course. Delete
+  the entry and add `{hide=true}` to the title of each page that should stay hidden.
 
 Component defaults apply to omitted block settings, including nested blocks.
 An explicit setting on a block takes precedence, even when it selects the normal

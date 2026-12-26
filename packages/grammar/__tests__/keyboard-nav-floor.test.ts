@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyKeyboardNavFloor, mergePageNavToggles } from "../src/page-nav-overrides.ts";
+import { applyKeyboardNavFloor } from "../src/nav-archetype-presets.ts";
 
 describe("keyboard nav floor", () => {
 	it("restores arrow keys when nothing visible can change page", () => {
@@ -53,14 +53,5 @@ describe("keyboard nav floor", () => {
 	it("changes nothing when the author never disabled arrows", () => {
 		const toggles = { navOutline: false, navPrevNext: false, navKeyboardArrows: true };
 		expect(applyKeyboardNavFloor(toggles)).toBe(toggles);
-	});
-
-	it("repairs the page-override case that produced this rule", () => {
-		const resolved = mergePageNavToggles(
-			{ navOutline: true, navPrevNext: true, navKeyboardArrows: true },
-			{ nav: "minimal", navKeyboardArrows: false },
-		);
-		expect(resolved.navKeyboardArrows).toBe(false);
-		expect(applyKeyboardNavFloor(resolved).navKeyboardArrows).toBe(true);
 	});
 });

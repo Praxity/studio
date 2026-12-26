@@ -617,8 +617,8 @@ Values that parse as JSON retain their JSON types. Other values are strings.
 To supply a literal string such as `true`, pass a JSON-quoted string. Duplicate
 argument names and selector combinations refuse. This slice supports one existing
 source node per invocation. Single-node eligibility is probed through the registry;
-operations requiring insertion points, inline guards, several nodes or persisted
-clipboard state are unavailable. `--batch` refuses the whole invocation before
+operations requiring insertion points, inline guards or several nodes are
+unavailable. `--batch` refuses the whole invocation before
 applying any member. Atomic batch support needs a service adapter.
 
 For annotations, `praxity inspect <course> --text-fields --json` returns only
@@ -676,7 +676,7 @@ For `invalid-args`, `message` says what to change when the selector, the operati
 name or the operation's arguments are wrong. For `setText`, it lists the values
 `field` accepts.
 The strict consumer schema is `apps/cli/src/shared/edit-cli-schema.ts`.
-Transaction IDs and inverse records are omitted.
+Transaction IDs are omitted.
 Newly allocated identities can differ between dry runs.
 
 The exit-code table is owned by `editExitCodes` in `apps/cli/src/main/edit-cli.ts`
@@ -1860,9 +1860,11 @@ The report covers:
 - `notPublished`: palette, colour, font, motion and custom CSS settings in later
   lessons, which exports don't apply.
 - `warnings`: the design warnings for `course.yaml` and the first lesson, such as
-  ignored font and `borderRadius` settings, and `blockSpacing`, `contentMaxWidth`,
-  `density`, `headingSize`, `lineHeight`, `navLessonTitleAsHeading`, `navOutlinePosition`
-  and `navPrevNextPosition`, which have no effect.
+  ignored font and `borderRadius` settings, and `accentOnDark`, `blockSpacing`,
+  `contentMaxWidth`, `density`, `headingSize`, `lineHeight`, `navLessonTitleAsHeading`,
+  `navOutlinePosition`, `navPrevNextPosition`, `sectionAccentBackground`,
+  `sectionDarkBackground`, `sectionRhythmMode` and `componentDefaults.pageBreak`, which have
+  no effect.
 
 Without `course.yaml` or a readable lesson, the command refuses with exit code 1.
 

@@ -16,12 +16,6 @@ Published shells must fit their workspace and preserve focus without adding dupl
   supplies its own spacing and borders. Keeping the fallback padding made compact top bars narrower
   than the page and made the desktop sidebar overflow its 260px grid track.
 
-- `#main-content:has(> .praxity-viewer-shell.praxity-layout-slides), #main-content:has(>
-  .praxity-viewer-shell.praxity-layout-minimal)`: Remove reading-column padding from #main-content
-  only when it directly owns a viewport-sized slides or minimal shell. That padding previously
-  pushed the document below the viewport, added another scrollbar and hid narration controls.
-  Preserve the static fallback's reading column.
-
 - `.praxity-slide-counter`: Use --praxity-color-text-muted for the slide counter so it receives
   theme contrast correction. The old --praxity-text-muted name was undefined and fell back to a
   fixed #888.
@@ -38,24 +32,21 @@ Published shells must fit their workspace and preserve focus without adding dupl
   independently verified.
 
 - `.praxity-page-content :is(input, select, textarea):focus-visible, a:focus-visible,
-  button:focus-visible, .praxity-viewer-shell summary:focus-visible, .praxity-viewer-shell
-  audio:focus-visible, .praxity-viewer-shell video:focus-visible, input:focus-visible,
-  select:focus-visible, textarea:focus-visible, [role="button"]:focus-visible,
-  [role="tab"]:focus-visible, [role="slider"]:focus-visible,
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible,
+  [role="button"]:focus-visible, [role="tab"]:focus-visible, [role="slider"]:focus-visible,
   [tabindex]:not([tabindex="-1"]):focus-visible`: Use one themed outline on interactive focus
   targets, including forced colors. Keep non-interactive wrappers and programmatic feedback targets
   outside this rule so announcements do not draw another box inside the activity.
 
-- `:is([data-block-type="button"], [data-block-type="document"], [data-block-type="assessment"])
-  .mantine-Button-root, .praxity-page-nav .mantine-Button-root`: Override Mantine's inline button
-  variables with important declarations so button and document blocks use course theme colors. Keep
+- `[data-block-type="assessment"] .mantine-Button-root`: Override Mantine's inline button
+  variables with important declarations so question buttons use course theme colors. Keep
   --praxity-color-button-outline tied to course-surface contrast. The renderer's data-block-type
   wrapper is separate from its outer praxity-block.
 
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
 
-- `:is(html[data-praxity-root], .praxity-viewer-shell)`: Theme tokens are inline on this element;
+- `html[data-praxity-root]`: Theme tokens are inline on this element;
   important is required for the preference to win.
 
 - `@container course-shell (width < 240px)` and `.praxity-top-bar-fallback`: At phone-zoom widths

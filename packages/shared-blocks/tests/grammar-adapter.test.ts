@@ -12,7 +12,6 @@ describe("constructed self-check adaptation", () => {
 		name: "public-name",
 		locale: "fr-CA",
 		visible: false,
-		sectionTheme: "warm",
 		a11y: { altText: "Public alternative", ariaLabel: "Public label", decorative: false },
 		layout: { width: "half", alignment: "right" },
 		data: {
@@ -34,7 +33,6 @@ describe("constructed self-check adaptation", () => {
 		name: "public-name",
 		locale: "fr-CA",
 		visible: false,
-		sectionTheme: "warm",
 		a11y: { altText: "Public alternative", ariaLabel: "Public label", decorative: false },
 		layout: { width: "half", alignment: "right" },
 		data: {
@@ -54,7 +52,6 @@ describe("constructed self-check adaptation", () => {
 		["id", "public-id"],
 		["name", "public-name"],
 		["locale", "fr-CA"],
-		["sectionTheme", "warm"],
 		["a11y.altText", "Public alternative"],
 		["a11y.ariaLabel", "Public label"],
 		["layout.width", "half"],
@@ -157,7 +154,6 @@ describe("constructed self-check adaptation", () => {
 		for (const path of [
 			"locale",
 			"visible",
-			"sectionTheme",
 			"a11y.altText",
 			"a11y.ariaLabel",
 			"a11y.decorative",

@@ -78,9 +78,7 @@ selection. Free-response/journal privacy keeps its existing meaning and storage.
 Private choices with that exact policy predicate are publishable only when optional,
 unscored, outside assessment groups and without a gate. Compiled input enforces
 those practice-only conditions with `private-choice-practice-only`; omitted or
-multiple `selectionMode` still refuses with `unsupported-runtime`. A fragment
-cannot introduce a device policy absent from its preview context: it needs a full
-context refresh.
+multiple `selectionMode` still refuses with `unsupported-runtime`.
 Private-choice notice presentation loads in a separate asset only on documents
 containing private choices. Ordinary choices and existing self-check-only courses
 retain D03's bytes and observers. Localized notice text comes from server markup;
@@ -561,8 +559,8 @@ The renderer retains common wrapper IDs, focus markers, required gates,
 sanitization and JSON projection. Recursive traversal and float grouping stay
 with their renderer until containers can consume concrete prepared child slots;
 do not introduce callbacks only to break an import cycle. Assessment membership,
-layout and report preparation stay with the assessment-group owner. Full preview,
-draft/node compilation and publication use these same presentation owners.
+layout and report preparation stay with the assessment-group owner. The preview
+and publication use these same presentation owners.
 
 Learner state, captured-authority accessors, early self-check document lifetime,
 privacy routing, logic engine, section flow, narration/deck players and transports
@@ -654,14 +652,14 @@ inventory before shipping.
 
 Shared-blocks owns `constructSelfCheckPromptBlock()`, which builds a fresh record
 with `{ task, parts: [{ id }] }`, declared scalar settings validated by grammar,
-and explicit accessibility, layout, visibility, name, locale and palette fields.
+and explicit accessibility, layout, visibility, name and locale fields.
 Unknown keys and malformed values refuse with content-free `ESELFCHECKPROMPT`.
 When a self-check is present, the adapter validates its raw defaults before
 canonicalisation, including overridden aliases, and constructs the merged record
 with authored values winning. Captured contexts validate those defaults on the
 first self-check too. Courses without self-checks leave those defaults unused.
 Compiler admissions clone first and recursively replace self-checks before inline
-preparation, scans and glossary derivation. Fresh, captured, refresh and draft
+preparation, scans and glossary derivation. Fresh and captured
 inputs share construction; adapted replacements pass through it again.
 Clone failures use content-free `ECOMPILERCLONE`. The internal HTML renderer
 translates the constructed task to its escaped fallback. The compiler derives
@@ -879,8 +877,7 @@ with content-free codes. `src/self-check.ts` privately captures authored content
 and emits one fingerprinted classic script per activity under `self-check/`.
 Only those manifest-listed files may contain model, label, hint or evidence bytes.
 Asset dependency revisions reuse `selfCheckContentRevision`; manifest hashes cover
-the emitted bytes. Page dependencies and asset closures include them, so hidden
-edits invalidate the owning page while retained contexts and sibling assets stay intact.
+the emitted bytes.
 The dormant loader uses packaged classic activity scripts on HTTP and file
 launches. The island loader selects the classic self-check core on file launches; HTTP
 imports its ESM bridge. Both request the build-bound canonical
@@ -892,21 +889,12 @@ asset writes. Generic compiler code discards the content channel at two declared
 strip sites and receives references and manifest entries. Source-owner checks
 enforce this boundary.
 
-Draft `renderNode` fragments carry `data-self-check-context-pending`, including
-model-only edits whose prompt is unchanged. S7 disables Check and does not load
-or reveal their captured asset or restored comparison. Refreshed context output
-replaces them with current references and normal controls. A direct caller can supply older Content
-with the same task and criterion IDs and its matching revision. The prompt
-projection carries no content revision, so admission cannot prove its freshness
-against that caller's source. The project input bridge captures both together.
-
-Sequential labeled graphics display a localized order instruction with a block-specific
-ID. The graphic group and pin buttons reference it with `aria-describedby`. Future
-unrevealed pins stay natively disabled until the preceding pin is revealed. Revealed
-pins remain enabled for rereading, including after restoring partial progress; selecting
-a pin keeps focus there. The retained React projection follows the same availability
-and rereading rules. Unrestricted reveal keeps its existing caption, and the no-JavaScript
-ordered list still exposes every title and description.
+The published self-check scripts still disable Check under an ancestor that has
+`data-self-check-context-pending`. No compiler output carries that attribute. A
+direct caller can supply older Content with the same task and criterion IDs and its
+matching revision. The prompt projection carries no content revision, so admission
+cannot prove its freshness against that caller's source. The project input bridge
+captures both together.
 
 Pages outline checkmarks report recorded visits, including entry to an unanswered
 required activity. Their hidden text suffix is "Visited", or "Consultée" for a
@@ -1219,7 +1207,7 @@ The native module-deck shell is one hand-owned capability group in `packages/sha
 
 - Load Mantine CSS only for a page that loads a Mantine consumer.
 - Preload only a resource known to be critical for the initial viewport. A preload competes for bandwidth.
-- Append shared viewer CSS, optional deck CSS, generated theme variables, section palettes, and authored custom CSS in that order before hashing. Packaged HTML references a content-derived `styles.*.css`, `styles-lite.*.css`, `styles-deck.*.css`, or `styles-lite-deck.*.css`; stable names are prebuild inputs only. The deck CSS stays in the first-paint stylesheet, including no-JavaScript and print states.
+- Append shared viewer CSS, optional deck CSS, generated theme variables, and authored custom CSS in that order before hashing. Packaged HTML references a content-derived `styles.*.css`, `styles-lite.*.css`, `styles-deck.*.css`, or `styles-lite-deck.*.css`; stable names are prebuild inputs only. The deck CSS stays in the first-paint stylesheet, including no-JavaScript and print states.
 - `viewer-manifest.json` names the separate `deckCss` prebuilt asset. A manifest without it is stale and must be rebuilt; the viewer source hash includes `deck-shell.css`.
 - Fingerprinted assets may use long-lived immutable caching. Stable URLs whose bytes can change must revalidate. LMS and review hosts control response headers, so the package cannot guarantee caching by itself.
 - Preserve deterministic asset order and authored custom-CSS precedence.
@@ -1233,11 +1221,9 @@ so choose-many retains one visible row ring instead of an additional inner input
 
 ## Motion and navigation updates
 
-Decorative labeled-graphic rings and lazy-block loading backgrounds run three
-1.5-second cycles, then stop. Rings animate opacity and transform; loading text
+Lazy-block loading backgrounds run three 1.5-second cycles, then stop. Loading text
 remains readable throughout and persists until the real block finishes loading.
-Each newly available sequential graphic label gets its own bounded cue. These
-decorations never determine loading completion or whether a label can be opened.
+The background never determines loading completion.
 
 Sidebar grid columns change immediately while the menu retains its transform
 transition. Scroll progress uses a full-width fill with `scaleX` and an origin at
@@ -1311,7 +1297,7 @@ Learner polish rules sit in `shared-blocks.css`, with the section and placeholde
 - Textures lift a page's or section's direct children above the overlay, except the skip link. The page navigation skip link stays off-screen until it has focus; activating it jumps to the page navigation.
 - `reading-rhythm.css` owns text wrapping in previews and published courses. Use `text-wrap: balance` only for short page, section, card and scene titles of one or two lines. Sentences use `text-wrap: pretty`: paragraphs, list items, captions, labels, feedback, and question stems or prompts, including stems styled as headings. This keeps long questions filling the line instead of splitting into half-width lines. Browsers without support wrap normally.
 - Images get a 1px inset outline at 12% of the text colour, so a pale image keeps its edge on a pale page.
-- Shaded table headers mix 7% of the text colour into the surface, so section palettes still remap them.
+- Shaded table headers mix 7% of the text colour into the surface.
 - Free-response placeholders use `--praxity-color-text-muted`, also bridged to Mantine's dimmed token. Contrast enforcement keeps that colour at 4.5:1; built-in palettes also retain the project's APCA Lc75 reading floor on content, navigation and note surfaces. The preset blend is 88%, giving a measured minimum Lc77.74 across the six light/dark palettes. The advisory quietness cap is 80% of body text contrast because the earlier 75% cap conflicted with Lc75 in dark presets. Custom colours retain their existing blend and 4.5:1 enforcement.
 - Note fills come from the resolver's callout tokens (see the Theming section in `architecture.md`). Each note also names its tone in text, so colour is never the only cue. Legacy `color: error` notes still render as Warning.
 
