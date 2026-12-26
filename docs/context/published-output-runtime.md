@@ -78,9 +78,7 @@ selection. Free-response/journal privacy keeps its existing meaning and storage.
 Private choices with that exact policy predicate are publishable only when optional,
 unscored, outside assessment groups and without a gate. Compiled input enforces
 those practice-only conditions with `private-choice-practice-only`; omitted or
-multiple `selectionMode` still refuses with `unsupported-runtime`. A fragment
-cannot introduce a device policy absent from its preview context: it needs a full
-context refresh.
+multiple `selectionMode` still refuses with `unsupported-runtime`.
 Private-choice notice presentation loads in a separate asset only on documents
 containing private choices. Ordinary choices and existing self-check-only courses
 retain D03's bytes and observers. Localized notice text comes from server markup;
@@ -561,8 +559,8 @@ The renderer retains common wrapper IDs, focus markers, required gates,
 sanitization and JSON projection. Recursive traversal and float grouping stay
 with their renderer until containers can consume concrete prepared child slots;
 do not introduce callbacks only to break an import cycle. Assessment membership,
-layout and report preparation stay with the assessment-group owner. Full preview,
-draft/node compilation and publication use these same presentation owners.
+layout and report preparation stay with the assessment-group owner. The preview
+and publication use these same presentation owners.
 
 Learner state, captured-authority accessors, early self-check document lifetime,
 privacy routing, logic engine, section flow, narration/deck players and transports
@@ -661,7 +659,7 @@ canonicalisation, including overridden aliases, and constructs the merged record
 with authored values winning. Captured contexts validate those defaults on the
 first self-check too. Courses without self-checks leave those defaults unused.
 Compiler admissions clone first and recursively replace self-checks before inline
-preparation, scans and glossary derivation. Fresh, captured, refresh and draft
+preparation, scans and glossary derivation. Fresh, captured and refresh
 inputs share construction; adapted replacements pass through it again.
 Clone failures use content-free `ECOMPILERCLONE`. The internal HTML renderer
 translates the constructed task to its escaped fallback. The compiler derives
