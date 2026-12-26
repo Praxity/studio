@@ -9,12 +9,12 @@ export interface VisibilityBlock {
 	logicScope?: string;
 }
 
+export function isHidden(data: Record<string, unknown>): boolean {
+	return data.hide === true || data.hidden === true;
+}
+
 export function startsHidden(data: Record<string, unknown>): boolean {
-	return (
-		(typeof data.visible === "string" && data.visible.trim().length > 0) ||
-		data.hide === true ||
-		data.hidden === true
-	);
+	return (typeof data.visible === "string" && data.visible.trim().length > 0) || isHidden(data);
 }
 
 function headingLevel(block: VisibilityBlock): number | null {
@@ -30,6 +30,7 @@ export function hiddenWithSections<T extends VisibilityBlock>(
 	const hidden = new Set<string>();
 	const hiddenLevels = new Map<string, number>();
 	for (const block of blocks) {
+		if (block.type === "pageBreak") hiddenLevels.clear();
 		const scope = block.logicScope ?? "root";
 		const level = headingLevel(block);
 		if (level !== null && level <= (hiddenLevels.get(scope) ?? 0)) hiddenLevels.delete(scope);
@@ -49,6 +50,13 @@ export function initiallyHiddenBlockIds(blocks: readonly PraxityBlock[]): Set<st
 			block.type === "variable" ||
 			block.visible === false ||
 			startsHidden(block.data ?? {}),
+	);
+}
+
+export function authorHiddenBlockIds(blocks: readonly PraxityBlock[]): Set<string> {
+	return hiddenWithSections(
+		flattenLogicBlocks(blocks),
+		(block) => block.visible === false || isHidden(block.data ?? {}),
 	);
 }
 
@@ -82,4 +90,27 @@ export function resolveBlockTargetIds(blocks: readonly VisibilityBlock[], ref: s
 		ids.push(block.id);
 	}
 	return ids;
+}
+
+export function resolveShownBlockIds<T extends VisibilityBlock>(
+	blocks: readonly T[],
+	ref: string,
+	hiddenItself: (block: T) => boolean,
+): string[] {
+	const targetId = resolveBlockRef(blocks, ref);
+	const ids = resolveBlockTargetIds(blocks, ref);
+	const hidden = hiddenWithSections(
+		blocks.filter(({ id }) => ids.includes(id)),
+		(block) => block.id !== targetId && block.data?._titleOf !== targetId && hiddenItself(block),
+	);
+	return ids.filter((id) => !hidden.has(id));
+}
+
+export function unseenBlockIds(blocks: readonly PraxityBlock[]): Set<string> {
+	const unseen = initiallyHiddenBlockIds(blocks);
+	for (const block of flattenLogicBlocks(blocks)) {
+		if (!unseen.has(block.id)) continue;
+		for (const child of flattenLogicBlocks([block])) unseen.add(child.id);
+	}
+	return unseen;
 }

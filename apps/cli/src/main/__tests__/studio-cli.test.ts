@@ -150,7 +150,7 @@ describe("studio command", () => {
 		});
 		expect(result.stderr).toContain(
 			locale === "fr"
-				? "Studio a besoin d'une copie ordinaire de .praxity"
+				? "Studio a besoin d’une copie ordinaire de .praxity"
 				: "Studio needs a plain copy of .praxity",
 		);
 		expect(result.stderr).toContain("cp -R -L");

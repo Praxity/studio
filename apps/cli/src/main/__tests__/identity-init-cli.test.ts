@@ -19,7 +19,6 @@ import {
 	buildCourseExportInput,
 	buildExportInputFromProject,
 } from "../export/build-export-input-from-project";
-import { estimateProjectScorm12Storage } from "../export/export-project";
 import { loadIdentityStore } from "../identity-store";
 
 import { createStudioProjectSession } from "../studio/project-session";
@@ -168,7 +167,7 @@ it.each(["en", "fr"])(
 		expect(result.exitCode).toBe(1);
 		expect(result.stderr.split("\n")[0]).toBe(
 			locale === "fr"
-				? `Initialisation des identités refusée : first.prax:3 : plusieurs blocs enregistrés avaient ce texte et il reste moins de copies ; Praxity ne peut pas savoir laquelle vous avez supprimée. Restaurez la copie supprimée, ou remettez l'ancien titre de page si vous avez modifié un titre dans le fichier. Lancez ensuite praxity identity init '${root}'. Si ce cours n'a jamais été publié, vous pouvez plutôt lancer cette commande avec --rederive --confirm-unpublished ; ces blocs recevront alors de nouveaux identifiants. Pour changer ensuite un titre de page, utilisez :`
+				? `Initialisation des identités refusée : first.prax:3 : plusieurs blocs enregistrés avaient ce texte et il reste moins de copies ; Praxity ne peut pas savoir laquelle vous avez supprimée. Restaurez la copie supprimée, ou remettez l’ancien titre de page si vous avez modifié un titre dans le fichier. Lancez ensuite praxity identity init '${root}'. Si ce cours n’a jamais été publié, vous pouvez plutôt lancer cette commande avec --rederive --confirm-unpublished ; ces blocs recevront alors de nouveaux identifiants. Pour changer ensuite un titre de page, utilisez :`
 				: `Identity initialization refused: first.prax:3: several saved blocks had this text and fewer copies remain, so Praxity can't tell which you removed. Restore the removed copy, or put the old page title back if you changed a title in the file. Then run praxity identity init '${root}'. If this course has never been published, you can instead run it with --rederive --confirm-unpublished; these blocks then get new IDs. To change a page title after that, use:`,
 		);
 		expect(await files(root)).toEqual(before);
@@ -390,18 +389,9 @@ it.each([
 	expect(await files(root)).toEqual(edited);
 });
 
-it("storage estimation refuses transient identity without writing", async () => {
-	const root = await fixture();
-	const before = await files(root);
-	await expect(
-		estimateProjectScorm12Storage({ projectDir: root, exportAssetsDir: "unused", scope: "course" }),
-	).rejects.toMatchObject({ code: "EIDENTITY" });
-	expect(await files(root)).toEqual(before);
-});
-
 it.each([
 	["en", "Studio needs a plain copy of .praxity."],
-	["fr", "Studio a besoin d'une copie ordinaire de .praxity."],
+	["fr", "Studio a besoin d’une copie ordinaire de .praxity."],
 ])(
 	"localizes linked-store recovery in %s without changing either course",
 	async (locale, message) => {

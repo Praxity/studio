@@ -148,7 +148,6 @@ Ownership guards and equivalence checks must fail closed without confusing gener
 - `formatRoot`: Rubato installs docs/prax-format/ as the skill folder: SKILL.md plus its topic guides.
 - Test "choice guidance names Rubato's assessment-writing skill instead of a host path": reject a `../../` link because it would leave the installed prax-format skill folder.
 - Test "skill links resolve inside the installed prax-format folder", local `prose`: exclude fenced and inline code before validating Markdown links, because code examples contain placeholder destinations.
-- Test "publishing requires the assessment skill at the exact Rubato revision selected after approval": `admitRelease` for build/candidate packaging must use only Studio source; `admitRubatoPublisher` separately verifies the selected Rubato skill revision for publication.
 - `assertExportCommands.commands`: Scan every language and prose with the same detector, including prefixed executables.
 - `assertExportCommands.equal`: Even an unparsed Markdown construct must not hide an export from the guard.
 

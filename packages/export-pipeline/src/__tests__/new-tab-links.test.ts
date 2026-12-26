@@ -172,7 +172,7 @@ describe.each(["en", "fr"])("compiled new-tab links (%s)", (locale) => {
 				currentSlug: "static",
 				slugList: [{ pageId: "static", slug: "static", title: "Static" }],
 				slugMap: new Map([["static", "static"]]),
-				runtimePlan: { mode: "static", islands: [], legacyReasons: [] },
+				runtimePlan: { mode: "static", islands: [] },
 			}),
 			"text/html",
 		);

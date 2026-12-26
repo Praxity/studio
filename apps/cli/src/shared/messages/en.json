@@ -7,6 +7,10 @@
 			"message": "Line {line}: the condition {condition} can't read the block \"{name}\", because that block is on another page (\"{page}\", {pagePath} line {pageLine}). The condition always treats it as unanswered",
 			"hint": "Under \"variables:\" at the top of the lesson, add a variable, for example \"ready: false\". On that other page, add a rule that reads \"{name}\" and sets the variable. Then test the variable in this condition."
 		},
+		"otherPageAction": {
+			"message": "Line {line}: {action} @{name} does nothing, because that block is on another page (\"{page}\", {pagePath} line {pageLine})",
+			"hint": "Under \"variables:\" at the top of the lesson, add a variable, for example \"ready: false\". In this rule, set the variable instead of using @{name}, for example \"then: set ready = true\". On that other page, add a rule that tests the variable and has \"then: {action} @{name}\"."
+		},
 		"jump": {
 			"message": "Line {line}: jump @{name} finds no block or heading with that name on another published page, so Next opens the following page",
 			"hint": "Name a block or heading on the page you want to open, then use that name after jump."
@@ -80,6 +84,10 @@
 			"ignored-radius-setting": {
 				"title": "Ignored corner radius setting",
 				"description": "{path} is ignored. Courses use look v2 corner radii."
+			},
+			"ignored-design-setting": {
+				"title": "Design setting without effect",
+				"description": "{path} changes nothing in the published course. Delete the setting."
 			},
 			"ignored-lesson-layout-setting": {
 				"title": "Ignored lesson layout",
@@ -484,42 +492,6 @@
 			"sequence-too-many-items": {
 				"title": "Too many sequence steps",
 				"description": "Use no more than eight steps, or divide them across multiple sequences or pages."
-			},
-			"theme-text-on-background-contrast": {
-				"title": "Text and background contrast",
-				"description": "Change the text or background color until their contrast ratio reaches 4.5:1."
-			},
-			"theme-button-text-contrast": {
-				"title": "Button text contrast",
-				"description": "Change the button text or background color until their contrast ratio reaches 4.5:1."
-			},
-			"theme-accent-on-background-contrast": {
-				"title": "Accent and background contrast",
-				"description": "Change the accent or background color until their contrast ratio reaches 3:1."
-			},
-			"theme-success-on-background-contrast": {
-				"title": "Success color contrast",
-				"description": "Change the success or background color until their contrast ratio reaches 4.5:1."
-			},
-			"theme-warning-on-background-contrast": {
-				"title": "Warning color contrast",
-				"description": "Change the warning or background color until their contrast ratio reaches 4.5:1."
-			},
-			"theme-error-on-background-contrast": {
-				"title": "Error color contrast",
-				"description": "Change the error or background color until their contrast ratio reaches 4.5:1."
-			},
-			"line-height-minimum": {
-				"title": "Line height too tight",
-				"description": "Increase line height to at least 1.5 so body text is easier to read."
-			},
-			"font-size-minimum": {
-				"title": "Font size too small",
-				"description": "Increase base font size to at least 16px so text is readable across devices."
-			},
-			"max-content-width": {
-				"title": "Content too wide",
-				"description": "Reduce the maximum content width to 720px or less so lines are easier to track."
 			}
 		}
 	},

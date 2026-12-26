@@ -62,12 +62,6 @@ Renderers share identity, spacing, contrast and text conventions across preview 
   admitted the link's authored content. Provide both the visual icon and screen-reader text so
   learners can know that activation opens another tab; the original rule cites W3C technique G201.
 
-### `packages/shared-blocks/src/lib/file-link-utils.ts`
-
-- `annotateFileLinks`: Run file-link annotation only on sanitized HTML. Add the file type when the
-  link text does not already name it, so a screen-reader user navigating by links can identify the
-  download before activation. The original rule cites WCAG 2.1 SC 1.4.1 and 2.4.4.
-
 ### `packages/shared-blocks/src/math/render-math.ts`
 
 - `html`: Native MathML paints once without requiring the KaTeX HTML stylesheet.
@@ -80,17 +74,6 @@ Renderers share identity, spacing, contrast and text conventions across preview 
 
 - `renderMathSpeech`: Generate a human-readable speech string from LaTeX using KaTeX's a11y contrib.
   Returns null if generation fails (invalid LaTeX, etc.). The caller falls back to MathML only.
-
-### `packages/shared-blocks/src/section-gap.ts`
-
-- `sectionGapScale`: Resolve design.sectionGap through sectionGapScale as a reading-scale
-  multiplier. Normalize historical pixel values against the 48px default. Preview and export must
-  share this owner: independent calculations previously produced different spacing for the same
-  stored value.
-
-- `sectionGapCssValue`: Keep reading-rhythm.css in the shared-blocks.css import chain.
-  sectionGapCssValue depends on --praxity-space-section; without it the calc declaration is invalid
-  and the browser drops it.
 
 ### `packages/shared-blocks/src/table-sizing.ts`
 

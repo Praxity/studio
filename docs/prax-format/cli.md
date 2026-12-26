@@ -1324,10 +1324,9 @@ The same manual-check item appears in the accessibility panel. Source practice
 checks also refuse duplicate misconception labels and overlong questions,
 answers, labels and options before packaging.
 
-`theme-text-on-background-contrast` and `theme-button-text-contrast` are advisory,
-not export blockers. Published body text and button text colours are corrected by
-the design token resolver at render time. Authored low-contrast colours alone do
-not refuse export.
+Studio doesn't warn about low-contrast theme colours, and they don't stop an
+export. When it publishes a course, Studio corrects the colours of body text and
+button text so that they stay readable.
 
 A refusal returns `accessibility_blocked`, the issues and a fix hint in the selected
 English or French advice language. Each issue has a `rule` and a `message`, and the lesson
@@ -1384,8 +1383,9 @@ Lesson titles, block settings and rules that need attention have `code`, `severi
 `message` and `hint`. For rules, `unknown-logic-name`
 means a rule names a block that isn't published, a jump finds no other page to open, or a rule or
 text uses a variable that no published lesson declares. Each variable gets one warning.
-`logic-block-other-page` means a condition reads a block on another page.
-In a rule with `disableCompletion` and no `and:`, both stop `inspect` and a
+`logic-block-other-page` means a condition reads a block on another page, or a rule shows, hides
+or requires one there.
+In the condition of a rule with `disableCompletion` and no `and:`, both stop `inspect` and a
 whole-course export when Next could stay blocked for good.
 
 Schema `praxity-inspect/0` is experimental. Block `data` mirrors the parsed grammar
@@ -1430,7 +1430,7 @@ both. `line` and `column` start at 1. `block` is the closest block that Studio c
 around that line, or `null` when there is none. `error.code` is `project_invalid`, or a more
 specific code when a question or activity can't be published as written, such as
 `require-not-completable` for a rule that requires a block learners can't complete, or
-`item-visibility` for `hide`, `visible` or a rule on [one item of a block](reference/blocks.md#hide-part-of-a-block). A glossary
+`item-visibility` for `hide`, `visible` or a rule on [one item of a block or a float](reference/blocks.md#hide-part-of-a-block). A glossary
 mention without a definition is `undefined-glossary-term`, and a term with two different
 definitions is `conflicting-glossary-definitions`. Studio checks these two only in lessons that
 `course.yaml` lists. It reports a missing definition only when none of those lessons is
@@ -1600,9 +1600,10 @@ associates it with a matching source heading; otherwise both are `null`. An audi
 change script provenance. `unlinkedNarrationCount` reports entries that could
 not be attached; their scripts are not silently added to the resolved list.
 `unlinkedNarration` exposes their authored scripts and sidecar locations with
-`blockRef: null` and `pageRef: null`. `unresolvedAnchor` gives the saved kind, type,
-page number and label, not an asserted current link or raw internal AST. A missing
-script is an empty value; Studio does not invent a script from an unresolved anchor.
+`blockRef: null` and `pageRef: null`. `unresolvedTarget` gives the `id` and `role`
+saved in `narration.yaml` for a target that Studio could not find in the lesson. A
+missing script is an empty value; Studio does not invent a script for an unresolved
+target.
 
 #### Assessment evidence
 
@@ -1859,7 +1860,8 @@ The report covers:
 - `notPublished`: palette, colour, font, motion and custom CSS settings in later
   lessons, which exports don't apply.
 - `warnings`: the design warnings for `course.yaml` and the first lesson, such as
-  ignored font and `borderRadius` settings.
+  ignored font and `borderRadius` settings, and `blockSpacing`, `contentMaxWidth`,
+  `density`, `headingSize` and `lineHeight`, which have no effect.
 
 Without `course.yaml` or a readable lesson, the command refuses with exit code 1.
 

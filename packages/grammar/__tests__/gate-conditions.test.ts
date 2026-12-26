@@ -164,3 +164,32 @@ it("leaves a gate with a second condition to the warning", () => {
 		{ code: "unknown-logic-name", line: 8 },
 	]);
 });
+
+it("refuses a gate that would read another block with the same name", () => {
+	const note = "::: note Tip {name=quiz}\nText.\n:::\n";
+	const gate = rule("quiz.isCompleted isNot true");
+	const source = `# One\n${note}${question}${gate}`;
+	expect(refusals([source])).toEqual([
+		{
+			code: "unknown-block-field",
+			file: "01.prax",
+			line: 10,
+			message:
+				"The condition on line 10 reads @quiz, but more than one block on its page has that name (lines 2, 5). The course reads the first one, which has no “isCompleted”, so the rule can’t work. Give each block its own name, and read the one that has “isCompleted”.",
+		},
+	]);
+	expect(refusals([source], { locale: "fr" })[0].message).toBe(
+		"La condition de la ligne 10 lit @quiz, mais plusieurs blocs de la page portent ce nom (lignes 2, 5). Le cours lit le premier, qui n’a pas de champ « isCompleted ». La règle ne peut donc pas fonctionner. Donnez à chaque bloc un nom différent, et lisez celui qui a « isCompleted ».",
+	);
+	expect(refusals([`# One\n${note}${gate}# Two\n${question}`])).toMatchObject([
+		{ code: "unknown-block-field", message: expect.stringContaining('a "note" block') },
+	]);
+	expect(refusals([`# One\n${question}${note}${gate}`])).toEqual([]);
+	expect(refusals([`# One\n${question}${gate}# Two\n${note}`])).toEqual([]);
+	expect(refusals([`# One\n::: accordion\n:: Part {name=quiz}\n${question}:::\n${gate}`])).toEqual(
+		[],
+	);
+	expect(
+		refusals([`# One\n${note}${question}${rule("quiz.isCompleted isNot true", "show @quiz")}`]),
+	).toEqual([]);
+});

@@ -1535,7 +1535,7 @@ for (const locale of ["en", "fr"])
 			await expect(activity(page).locator("[data-self-check-count]")).toHaveText(
 				locale === "fr" ? "0 sur 3 sélectionné" : "0 of 3 selected",
 			);
-			await expect(action(page, "start-over")).toHaveClass("praxity-btn");
+			await expect(action(page, "start-over")).toHaveClass("praxity-button");
 			await submit(page);
 			await expect(activity(page).locator("[data-self-check-part-state]")).toHaveText(
 				Array(3).fill(locale === "fr" ? "À ajouter" : "To add"),
@@ -1800,7 +1800,7 @@ for (const locale of ["en", "fr"])
 						retryWithReset: retry.parentElement === reset.parentElement,
 						actionsSameRow: retry.getBoundingClientRect().top === reset.getBoundingClientRect().top,
 						retryPrimary: retry.classList.contains("praxity-ag-submit-btn"),
-						resetSecondary: reset.classList.contains("praxity-btn"),
+						resetSecondary: reset.getAttribute("data-variant") === "outline",
 					};
 				});
 				if (state === "pending") expect(layout.pendingOrder).toBe(true);

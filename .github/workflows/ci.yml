@@ -105,7 +105,6 @@ jobs:
               - '.github/actions/**'
               - '.github/workflows/ci.yml'
               - '.github/workflows/cli-proof.yml'
-              - 'apps/cli/scripts/build-cli-archives.sh'
               - '**/*.prax'
               - 'docs/test-fixtures/**'
               - 'docs/prax-format/reference/blocks.json'

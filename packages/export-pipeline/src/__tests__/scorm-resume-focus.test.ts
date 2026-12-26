@@ -235,6 +235,13 @@ describe("SCORM resume cue", () => {
 		expect(document.activeElement?.textContent).toBe("Build from a composition");
 	});
 
+	it("starts at the content, not the results of submitted questions, on a page without a heading", () => {
+		document.body.innerHTML =
+			"<main><p>Question</p><div data-assessment-group-results><h2>Review questions</h2></div></main>";
+		const main = document.querySelector("main") as HTMLElement;
+		expect(resumeFocusTarget(main, "h1, h2, h3, h4, h5, h6")).toBe(main);
+	});
+
 	it("removes the fallback summary and can present a later confirmed resume", () => {
 		document.body.innerHTML = "<main><h1>Transcript</h1><p>Authored content</p></main>";
 		const main = document.querySelector("main") as HTMLElement;

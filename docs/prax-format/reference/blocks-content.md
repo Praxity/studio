@@ -96,7 +96,7 @@ The opener has no subject. Put exactly one image first, then the content that fl
 
 Follow [use decorative images sparingly](../skill/learners.md#use-decorative-images-sparingly) when choosing the image.
 
-[Shared block settings](blocks.md#shared-block-settings) apply.
+[Shared block settings](blocks.md#shared-block-settings) apply, except `hide` and `visible`. [Hide the heading above the float, or the blocks inside it](blocks.md#hide-part-of-a-block).
 
 | Setting | Values | Default | Purpose |
 |---|---|---|---|
@@ -358,7 +358,7 @@ Follow [use decorative images sparingly](../skill/learners.md#use-decorative-ima
 
 Separate sections within a page. See the [example](../examples/full-featured.prax).
 
-Write `---` on its own line, after the page begins. It separates content inside the page. A palette setting starts a coloured section band. It creates no page or playback stop.
+Write `---` on its own line, after the page begins. It separates content inside the page. It creates no page or playback stop. A palette setting does not colour the divider or the content after it.
 
 [Shared block settings](blocks.md#shared-block-settings) apply.
 

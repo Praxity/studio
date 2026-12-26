@@ -243,7 +243,7 @@ describe("buildScormPackage", () => {
 					id: "p1",
 					title: "Page 1",
 					slug: "page-1",
-					runtime: { mode: "islands", islands: ["pageProgress"], legacyReasons: [] },
+					runtime: { mode: "islands", islands: ["pageProgress"] },
 					statefulBlockIds: [],
 				},
 			],
@@ -493,7 +493,7 @@ describe("buildScormPackage", () => {
 				title: "Checklist",
 				lessonId: "lesson-stable",
 				slug: "checklist",
-				runtime: { mode: "islands", islands: ["checklist", "pageProgress"], legacyReasons: [] },
+				runtime: { mode: "islands", islands: ["checklist", "pageProgress"] },
 				statefulBlockIds: ["checklist-stable"],
 			},
 		]);

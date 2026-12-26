@@ -103,7 +103,7 @@ export async function servedReview(locale: string, deck = false) {
 					title: "Review fixture",
 					lessonId: "lesson",
 					slug: "index",
-					runtime: { mode: "islands", islands: [], legacyReasons: [] },
+					runtime: { mode: "islands", islands: [] },
 					statefulBlockIds: [],
 				},
 			],

@@ -80,7 +80,9 @@ export function logicWarnings(
 		({ code, path, line, message }) => {
 			const advice =
 				code === "logic-block-other-page"
-					? "otherPage"
+					? message.args.action
+						? "otherPageAction"
+						: "otherPage"
 					: message.args.kind === "page"
 						? "jump"
 						: message.args.kind === "variable"

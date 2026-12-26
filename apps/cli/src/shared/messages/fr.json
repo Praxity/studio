@@ -1,11 +1,15 @@
 {
 	"narrationAdvice": {
-		"selfCheckSpoiler": "Ligne {line} : ce script de narration cite le modèle ou un indice de l'autoévaluation. Les apprenants peuvent l'entendre avant de comparer leur réponse."
+		"selfCheckSpoiler": "Ligne {line} : ce script de narration cite le modèle ou un indice de l’autoévaluation. Les apprenants peuvent l’entendre avant de comparer leur réponse."
 	},
 	"logicAdvice": {
 		"otherPage": {
 			"message": "Ligne {line} : la condition {condition} ne peut pas lire le bloc « {name} », car il se trouve sur une autre page (« {page} », {pagePath}, ligne {pageLine}). La condition le traite toujours comme sans réponse",
 			"hint": "Sous « variables: », en haut de la leçon, ajoutez une variable, par exemple « ready: false ». Sur cette autre page, ajoutez une règle qui lit « {name} » et définit la variable. Testez ensuite la variable dans cette condition."
+		},
+		"otherPageAction": {
+			"message": "Ligne {line} : {action} @{name} ne fait rien, car ce bloc se trouve sur une autre page (« {page} », {pagePath}, ligne {pageLine})",
+			"hint": "Sous « variables: », en haut de la leçon, ajoutez une variable, par exemple « ready: false ». Dans cette règle, définissez la variable au lieu d’utiliser @{name}, par exemple « then: set ready = true ». Sur cette autre page, ajoutez une règle qui teste la variable et contient « then: {action} @{name} »."
 		},
 		"jump": {
 			"message": "Ligne {line} : jump @{name} ne trouve aucun bloc ni titre de ce nom sur une autre page publiée. Suivant ouvre donc la page qui suit",
@@ -13,12 +17,12 @@
 		},
 		"unknownBlock": {
 			"message": "Ligne {line} : aucun bloc publié ne porte le nom « {name} »",
-			"hint": "Vérifiez l'orthographe et les majuscules, ou ajoutez ce nom au bloc."
+			"hint": "Vérifiez l’orthographe et les majuscules, ou ajoutez ce nom au bloc."
 		},
 		"undeclaredVariable": {
-			"message": "Ligne {line} : aucune leçon publiée ne déclare la variable « {name} ». Le cours ne garde donc pas sa valeur quand l'apprenant quitte la page",
-			"hint": "Vérifiez l'orthographe et les majuscules. Si le nom est exact, ajoutez-le avec une valeur de départ sous « variables: », en haut de la leçon, par exemple « attempts: 0 » ou « ready: false ».",
-			"slidesHint": "Les diapositives guidées n'acceptent pas les variables. Retirez '{{'{name}'}}' du texte, ou retirez moduleDeck de course.yaml pour publier le cours en pages, puis déclarez la variable en haut de la leçon."
+			"message": "Ligne {line} : aucune leçon publiée ne déclare la variable « {name} ». Le cours ne garde donc pas sa valeur quand l’apprenant quitte la page",
+			"hint": "Vérifiez l’orthographe et les majuscules. Si le nom est exact, ajoutez-le avec une valeur de départ sous « variables: », en haut de la leçon, par exemple « attempts: 0 » ou « ready: false ».",
+			"slidesHint": "Les diapositives guidées n’acceptent pas les variables. Retirez '{{'{name}'}}' du texte, ou retirez moduleDeck de course.yaml pour publier le cours en pages, puis déclarez la variable en haut de la leçon."
 		}
 	},
 	"a11yAudit": {
@@ -46,8 +50,8 @@
 				"description": "Les apprenants peuvent voir la note en texte brut. Si vous la modifiez plus tard, ils devront peut-être répondre de nouveau. Utilisez la mise en forme Markdown ou déplacez la note dans la question."
 			},
 			"highlight-limited-support": {
-				"title": "Prise en charge de l'exercice de surlignage",
-				"description": "L'exercice de surlignage est une pratique facultative, non enregistrée, avec le texte visible. Modifiez sa source et imprimez depuis le navigateur. Le PDF natif et la narration de bloc ne sont pas disponibles."
+				"title": "Prise en charge de l’exercice de surlignage",
+				"description": "L’exercice de surlignage est une pratique facultative, non enregistrée, avec le texte visible. Modifiez sa source et imprimez depuis le navigateur. Le PDF natif et la narration de bloc ne sont pas disponibles."
 			},
 			"retrieval-sheet-answer-repeats-question": {
 				"title": "La réponse répète sa question",
@@ -58,8 +62,8 @@
 				"description": "Une question répète une question précédente de cette fiche. Vérifiez si chaque élément demande une information distincte."
 			},
 			"self-check-grammar": {
-				"title": "Erreur de source de l'autoévaluation",
-				"description": "Erreur de source de l'autoévaluation ({code}) à la ligne {line}, colonne {column}. Corrigez la source avant de publier."
+				"title": "Erreur de source de l’autoévaluation",
+				"description": "Erreur de source de l’autoévaluation ({code}) à la ligne {line}, colonne {column}. Corrigez la source avant de publier."
 			},
 			"self-check-task-reveals-model": {
 				"title": "La consigne révèle la réponse modèle",
@@ -80,6 +84,10 @@
 			"ignored-radius-setting": {
 				"title": "Réglage de rayon de coin ignoré",
 				"description": "{path} est ignoré. Les cours utilisent les rayons de coin du look v2."
+			},
+			"ignored-design-setting": {
+				"title": "Réglage de design sans effet",
+				"description": "{path} ne change rien dans le cours publié. Supprimez ce réglage."
 			},
 			"ignored-lesson-layout-setting": {
 				"title": "Mise en page de leçon ignorée",
@@ -102,7 +110,7 @@
 				"description": "Les apprenants ne savent pas quoi faire avant de continuer. Ajoutez une explication à cette règle qui bloque la progression.",
 				"guidance": {
 					"topic": "Expliquer comment continuer",
-					"bullet1": "Indiquez l'action que les apprenants doivent effectuer avant de continuer.",
+					"bullet1": "Indiquez l’action que les apprenants doivent effectuer avant de continuer.",
 					"bullet2": "Utilisez then: disableCompletion because \"Terminez la vérification de sécurité avant de continuer.\""
 				}
 			},
@@ -111,10 +119,10 @@
 				"description": "Décrivez le rôle de l’image dans son contexte, ou marquez-la comme décorative si elle ne transmet aucune information.",
 				"guidance": {
 					"topic": "Afficher les conseils : rédiger un bon texte alternatif",
-					"bullet1": "Décrivez ce que l'image communique dans son contexte, pas seulement à quoi elle ressemble.",
+					"bullet1": "Décrivez ce que l’image communique dans son contexte, pas seulement à quoi elle ressemble.",
 					"bullet2": "Gardez le texte alternatif sous 125 caractères autant que possible.",
 					"bullet3": "Commencez par le détail le plus important afin que les apprenants entendent immédiatement le point clé.",
-					"bullet4": "Évitez les expressions telles que « image de », car les lecteurs d'écran annoncent déjà les images.",
+					"bullet4": "Évitez les expressions telles que « image de », car les lecteurs d’écran annoncent déjà les images.",
 					"bullet5": "Si l’image est uniquement décorative, marquez-la comme décorative au lieu d’écrire un texte alternatif."
 				}
 			},
@@ -123,10 +131,10 @@
 				"description": "Remplacez le texte vague ou le nom de fichier par une description de ce que l’image communique dans son contexte.",
 				"guidance": {
 					"topic": "Afficher les conseils : rédiger un bon texte alternatif",
-					"bullet1": "Décrivez ce que l'image communique dans son contexte, pas seulement à quoi elle ressemble.",
+					"bullet1": "Décrivez ce que l’image communique dans son contexte, pas seulement à quoi elle ressemble.",
 					"bullet2": "Gardez le texte alternatif sous 125 caractères autant que possible.",
 					"bullet3": "Commencez par le détail le plus important afin que les apprenants entendent immédiatement le point clé.",
-					"bullet4": "Évitez les expressions telles que « image de », car les lecteurs d'écran annoncent déjà les images.",
+					"bullet4": "Évitez les expressions telles que « image de », car les lecteurs d’écran annoncent déjà les images.",
 					"bullet5": "Si l’image est uniquement décorative, marquez-la comme décorative au lieu d’écrire un texte alternatif."
 				}
 			},
@@ -153,7 +161,7 @@
 				}
 			},
 			"images-of-text": {
-				"title": "L'image peut contenir du texte",
+				"title": "L’image peut contenir du texte",
 				"description": "Remplacez si possible l’image par du texte modifiable, qui peut être agrandi, recherché et traduit."
 			},
 			"media-transcript": {
@@ -165,7 +173,7 @@
 				"description": "Ajoutez des sous-titres synchronisés pour que les apprenants sourds ou se trouvant dans des environnements bruyants puissent suivre.",
 				"guidance": {
 					"topic": "Afficher les conseils : Ajout de sous-titres",
-					"bullet1": "Téléchargez un fichier de sous-titres SRT ou VTT dans les paramètres vidéo et vérifiez-le pour en vérifier l'exactitude.",
+					"bullet1": "Téléchargez un fichier de sous-titres SRT ou VTT dans les paramètres vidéo et vérifiez-le pour en vérifier l’exactitude.",
 					"bullet2": "Incluez des étiquettes de locuteur lorsque plusieurs personnes parlent, telles que « [Instructeur] ».",
 					"bullet3": "Décrivez les sons significatifs entre parenthèses, tels que « [applaudissements] » ou « [le téléphone sonne] ».",
 					"bullet4": "Gardez les sous-titres synchronisés avec la parole afin que les apprenants puissent suivre sans délai."
@@ -188,10 +196,10 @@
 				"description": "Décrivez l’image de fond. Donnez son contexte avant l’exploration des repères.",
 				"guidance": {
 					"topic": "Afficher les conseils : rédiger un bon texte alternatif",
-					"bullet1": "Décrivez ce que l'image communique dans son contexte, pas seulement à quoi elle ressemble.",
+					"bullet1": "Décrivez ce que l’image communique dans son contexte, pas seulement à quoi elle ressemble.",
 					"bullet2": "Gardez le texte alternatif sous 125 caractères autant que possible.",
 					"bullet3": "Commencez par le détail le plus important afin que les apprenants entendent immédiatement le point clé.",
-					"bullet4": "Évitez les expressions telles que « image de », car les lecteurs d'écran annoncent déjà les images.",
+					"bullet4": "Évitez les expressions telles que « image de », car les lecteurs d’écran annoncent déjà les images.",
 					"bullet5": "Si l’image est uniquement décorative, marquez-la comme décorative au lieu d’écrire un texte alternatif."
 				}
 			},
@@ -200,10 +208,10 @@
 				"description": "Décrivez dans le texte alternatif ce que communique l’image de cette diapositive.",
 				"guidance": {
 					"topic": "Afficher les conseils : rédiger un bon texte alternatif",
-					"bullet1": "Décrivez ce que l'image communique dans son contexte, pas seulement à quoi elle ressemble.",
+					"bullet1": "Décrivez ce que l’image communique dans son contexte, pas seulement à quoi elle ressemble.",
 					"bullet2": "Gardez le texte alternatif sous 125 caractères autant que possible.",
 					"bullet3": "Commencez par le détail le plus important afin que les apprenants entendent immédiatement le point clé.",
-					"bullet4": "Évitez les expressions telles que « image de », car les lecteurs d'écran annoncent déjà les images.",
+					"bullet4": "Évitez les expressions telles que « image de », car les lecteurs d’écran annoncent déjà les images.",
 					"bullet5": "Si l’image est uniquement décorative, marquez-la comme décorative au lieu d’écrire un texte alternatif."
 				}
 			},
@@ -212,10 +220,10 @@
 				"description": "Ajoutez un texte alternatif qui distingue cette option illustrée des autres réponses.",
 				"guidance": {
 					"topic": "Afficher les conseils : rédiger un bon texte alternatif",
-					"bullet1": "Décrivez ce que l'image communique dans son contexte, pas seulement à quoi elle ressemble.",
+					"bullet1": "Décrivez ce que l’image communique dans son contexte, pas seulement à quoi elle ressemble.",
 					"bullet2": "Gardez le texte alternatif sous 125 caractères autant que possible.",
 					"bullet3": "Commencez par le détail le plus important afin que les apprenants entendent immédiatement le point clé.",
-					"bullet4": "Évitez les expressions telles que « image de », car les lecteurs d'écran annoncent déjà les images.",
+					"bullet4": "Évitez les expressions telles que « image de », car les lecteurs d’écran annoncent déjà les images.",
 					"bullet5": "Si l’image est uniquement décorative, marquez-la comme décorative au lieu d’écrire un texte alternatif."
 				}
 			},
@@ -224,10 +232,10 @@
 				"description": "Décrivez l’image afin que son contexte soit clair avant l’exploration des zones cliquables.",
 				"guidance": {
 					"topic": "Afficher les conseils : rédiger un bon texte alternatif",
-					"bullet1": "Décrivez ce que l'image communique dans son contexte, pas seulement à quoi elle ressemble.",
+					"bullet1": "Décrivez ce que l’image communique dans son contexte, pas seulement à quoi elle ressemble.",
 					"bullet2": "Gardez le texte alternatif sous 125 caractères autant que possible.",
 					"bullet3": "Commencez par le détail le plus important afin que les apprenants entendent immédiatement le point clé.",
-					"bullet4": "Évitez les expressions telles que « image de », car les lecteurs d'écran annoncent déjà les images.",
+					"bullet4": "Évitez les expressions telles que « image de », car les lecteurs d’écran annoncent déjà les images.",
 					"bullet5": "Si l’image est uniquement décorative, marquez-la comme décorative au lieu d’écrire un texte alternatif."
 				}
 			},
@@ -236,10 +244,10 @@
 				"description": "Décrivez le but général du graphique et les relations entre ses étiquettes.",
 				"guidance": {
 					"topic": "Afficher les conseils : rédiger un bon texte alternatif",
-					"bullet1": "Décrivez ce que l'image communique dans son contexte, pas seulement à quoi elle ressemble.",
+					"bullet1": "Décrivez ce que l’image communique dans son contexte, pas seulement à quoi elle ressemble.",
 					"bullet2": "Gardez le texte alternatif sous 125 caractères autant que possible.",
 					"bullet3": "Commencez par le détail le plus important afin que les apprenants entendent immédiatement le point clé.",
-					"bullet4": "Évitez les expressions telles que « image de », car les lecteurs d'écran annoncent déjà les images.",
+					"bullet4": "Évitez les expressions telles que « image de », car les lecteurs d’écran annoncent déjà les images.",
 					"bullet5": "Si l’image est uniquement décorative, marquez-la comme décorative au lieu d’écrire un texte alternatif."
 				}
 			},
@@ -260,7 +268,7 @@
 				"description": "Ajoutez un titre de page court et descriptif pour l’identifier dans la navigation."
 			},
 			"lesson-title": {
-				"title": "La leçon n'a pas de titre",
+				"title": "La leçon n’a pas de titre",
 				"description": "Ajoutez title: aux métadonnées de la leçon."
 			},
 			"heading-hierarchy": {
@@ -269,7 +277,7 @@
 				"guidance": {
 					"topic": "Afficher les conseils : niveaux de titre",
 					"bullet1": "Utilisez les titres comme un plan : H2 pour les sections principales, H3 pour les sous-sections.",
-					"bullet2": "Évitez de sauter des niveaux, car les utilisateurs de lecteurs d'écran naviguent par structure de titres.",
+					"bullet2": "Évitez de sauter des niveaux, car les utilisateurs de lecteurs d’écran naviguent par structure de titres.",
 					"bullet3": "Si une page comporte une section, un seul H2 suffit généralement."
 				}
 			},
@@ -295,11 +303,11 @@
 			},
 			"empty-link": {
 				"title": "Lien vide",
-				"description": "Ajoutez un texte de lien significatif afin que les apprenants sachent où va ce lien avant de l'activer."
+				"description": "Ajoutez un texte de lien significatif afin que les apprenants sachent où va ce lien avant de l’activer."
 			},
 			"link-text-quality": {
 				"title": "Texte du lien générique",
-				"description": "Remplacez le texte du lien générique par un libellé décrivant la destination ou l'action."
+				"description": "Remplacez le texte du lien générique par un libellé décrivant la destination ou l’action."
 			},
 			"embed-title": {
 				"title": "Titre manquant pour le contenu intégré",
@@ -398,7 +406,7 @@
 				"description": "Remplacez au moins un blanc ouvert par un blanc avec une réponse connue, ou désactivez la notation. Les blancs ouverts n’ont pas de bonne réponse."
 			},
 			"choice-option-count": {
-				"title": "Trop d'options de choix",
+				"title": "Trop d’options de choix",
 				"description": "Utilisez au plus 10 options, ou divisez la question en tâches plus courtes."
 			},
 			"image-only-options": {
@@ -430,7 +438,7 @@
 				"description": "Remplissez chaque cellule d’en-tête. Si la plupart des cellules sont vides, remplacez le tableau par du contenu ordinaire."
 			},
 			"decorative-image-overuse": {
-				"title": "Trop d'images décoratives",
+				"title": "Trop d’images décoratives",
 				"description": "Vérifiez les images décoratives et ajoutez un texte alternatif à celles qui transmettent de l’information."
 			},
 			"sentence-length-excessive": {
@@ -442,7 +450,7 @@
 				"description": "Divisez ce paragraphe en sections plus courtes, centrées chacune sur une idée."
 			},
 			"image-cluster-without-context": {
-				"title": "Groupe d'images sans texte",
+				"title": "Groupe d’images sans texte",
 				"description": "Ajoutez une légende ou une courte note entre les images. Expliquez leur relation."
 			},
 			"color-only-information": {
@@ -478,48 +486,12 @@
 				"description": "Utilisez ce terme dans le cours, ou supprimez sa définition inutilisée."
 			},
 			"sequence-single-item": {
-				"title": "Séquence d'un seul élément",
+				"title": "Séquence d’un seul élément",
 				"description": "Supprimez la séquence et affichez directement son unique étape."
 			},
 			"sequence-too-many-items": {
-				"title": "Trop d'étapes de séquence",
+				"title": "Trop d’étapes de séquence",
 				"description": "Utilisez au plus huit étapes, ou répartissez-les entre plusieurs séquences ou pages."
-			},
-			"theme-text-on-background-contrast": {
-				"title": "Contraste du texte et de l'arrière-plan",
-				"description": "Modifiez la couleur du texte ou l’arrière-plan pour atteindre un rapport de contraste de 4,5:1."
-			},
-			"theme-button-text-contrast": {
-				"title": "Contraste du texte du bouton",
-				"description": "Modifiez la couleur du texte ou du bouton pour atteindre un rapport de contraste de 4,5:1."
-			},
-			"theme-accent-on-background-contrast": {
-				"title": "Contraste d'accent et d'arrière-plan",
-				"description": "Modifiez la couleur d’accent ou l’arrière-plan pour atteindre un rapport de contraste de 3:1."
-			},
-			"theme-success-on-background-contrast": {
-				"title": "Contraste de la couleur de réussite",
-				"description": "Modifiez la couleur de réussite ou l’arrière-plan pour atteindre un rapport de contraste de 4,5:1."
-			},
-			"theme-warning-on-background-contrast": {
-				"title": "Contraste de la couleur d’avertissement",
-				"description": "Modifiez la couleur d’avertissement ou l’arrière-plan pour atteindre un rapport de contraste de 4,5:1."
-			},
-			"theme-error-on-background-contrast": {
-				"title": "Contraste de la couleur d’erreur",
-				"description": "Modifiez la couleur d’erreur ou l’arrière-plan pour atteindre un rapport de contraste de 4,5:1."
-			},
-			"line-height-minimum": {
-				"title": "Interligne insuffisant",
-				"description": "Augmentez l’interligne à au moins 1,5 pour faciliter la lecture du corps du texte."
-			},
-			"font-size-minimum": {
-				"title": "Taille de police trop petite",
-				"description": "Augmentez la taille de la police de base à au moins 16 px afin que le texte soit lisible sur tous les appareils."
-			},
-			"max-content-width": {
-				"title": "Contenu trop large",
-				"description": "Limitez la largeur du contenu à 720 px pour rendre les lignes plus faciles à suivre."
 			}
 		}
 	},
@@ -542,12 +514,12 @@
 			"slider": "Curseur",
 			"textInput": "Saisie de texte",
 			"sorting": "Tri",
-			"assessmentResults": "Résultats de l'évaluation",
+			"assessmentResults": "Résultats de l’évaluation",
 			"assessment": "Évaluation",
 			"hotgraphic": "Graphique chaud",
 			"labeledGraphic": "Graphique étiqueté",
 			"narrative": "Narratif",
-			"imageComparison": "Comparaison d'images",
+			"imageComparison": "Comparaison d’images",
 			"interactiveVideo": "Vidéo interactive",
 			"card": "Cartes",
 			"note": "Note",

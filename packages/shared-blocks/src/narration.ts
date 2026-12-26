@@ -10,7 +10,12 @@ import { DONT_KNOW_LABELS } from "./i18n/dont-know-labels";
 import { resolveLocale } from "./i18n/locale";
 import { type LogicAction, normalizeAction } from "./logic/evaluate";
 import { flattenLogicBlocks } from "./logic/flatten-blocks";
-import { initiallyHiddenBlockIds, resolveBlockTargetIds } from "./logic/visibility";
+import {
+	initiallyHiddenBlockIds,
+	resolveBlockTargetIds,
+	resolveShownBlockIds,
+	startsHidden,
+} from "./logic/visibility";
 
 export { narrationDisplayText, SONIOX_AUDIO_TAGS };
 
@@ -61,22 +66,6 @@ export interface NarrationSegmentV2 extends NarrationSegment {
 
 export function narrationTargetKey(target: NarrationTarget): string {
 	return `${target.id}:${target.role}`;
-}
-
-export function retireNarration(
-	sidecar: NarrationSidecarV2,
-	retiredIds: readonly string[],
-): NarrationSidecarV2 {
-	const retired = new Set(retiredIds);
-	return {
-		...sidecar,
-		lessons: Object.fromEntries(
-			Object.entries(sidecar.lessons).map(([id, lesson]) => [
-				id,
-				{ ...lesson, segments: lesson.segments.filter((entry) => !retired.has(entry.target.id)) },
-			]),
-		),
-	};
 }
 
 export function updateNarrationV2Entry(
@@ -1207,12 +1196,20 @@ export function extractNarrationSegments(
 	const hiddenIds = initiallyHiddenBlockIds(blocks);
 	const scoped = flattenLogicBlocks(blocks);
 	const showableIds = new Set<string>();
+	const addShowable = (target: string) => {
+		for (const id of resolveShownBlockIds(
+			scoped,
+			target,
+			(block) => block.visible === false || startsHidden(block.data ?? {}),
+		))
+			showableIds.add(id);
+	};
 	const logicTargetIds = new Set<string>();
 	let pendingStops: NonNullable<NarrationSegment["stopBefore"]> = [];
 	for (const block of scoped) {
 		const data = isRecord(block.data) ? block.data : {};
 		if (typeof data.visible === "string" && data.visible.trim()) {
-			resolveBlockTargetIds(scoped, block.id).forEach((id) => showableIds.add(id));
+			addShowable(block.id);
 		}
 		if (block.type !== "logic" || !Array.isArray(data.actions)) continue;
 		for (const raw of data.actions) {
@@ -1222,10 +1219,8 @@ export function extractNarrationSegments(
 			if (!Array.isArray(action.targets)) continue;
 			for (const target of action.targets) {
 				if (typeof target !== "string") continue;
-				for (const id of resolveBlockTargetIds(scoped, target)) {
-					logicTargetIds.add(id);
-					if (action.type === "show") showableIds.add(id);
-				}
+				for (const id of resolveBlockTargetIds(scoped, target)) logicTargetIds.add(id);
+				if (action.type === "show") addShowable(target);
 			}
 		}
 	}
@@ -1261,12 +1256,8 @@ export function extractNarrationSegments(
 			const data = isRecord(block.data) ? block.data : {};
 			const authoredHidden = block.visible === false || data.hide === true || data.hidden === true;
 			if (authoredHidden && !showableIds.has(block.id)) continue;
-			if (hiddenIds.has(block.id) && !showableIds.has(block.id) && !inheritedOwner) continue;
-			const owner = hiddenIds.has(block.id)
-				? showableIds.has(block.id)
-					? block.id
-					: inheritedOwner
-				: inheritedOwner;
+			if (hiddenIds.has(block.id) && !showableIds.has(block.id)) continue;
+			const owner = hiddenIds.has(block.id) ? block.id : inheritedOwner;
 			const scope = {
 				...inherited,
 				...narrationDefaultsFromScope(data.narrationContainerSplit === true ? {} : data),
@@ -1620,33 +1611,4 @@ export function parseNarrationVtt(vtt: string): NarrationVttCue[] | null {
 		if (displayText) cues.push({ start, end, text: displayText });
 	}
 	return cues.length > 0 ? cues : null;
-}
-
-export function deriveNarrationStatus(input: {
-	disabled?: boolean;
-	needsDraftReview?: boolean;
-	audioUrl?: string;
-	timingsUrl?: string;
-	custom?: boolean;
-	manual?: boolean;
-	sourceHash?: string;
-	reviewedSourceHash?: string;
-	provenanceCurrent?: boolean;
-	acceptedInputsCurrent?: boolean;
-}): NarrationStatus {
-	if (input.disabled) return "disabled";
-	if (input.needsDraftReview) return "needsReview";
-	if (!input.audioUrl)
-		return input.custom && input.sourceHash !== input.reviewedSourceHash
-			? "needsReview"
-			: "missing";
-	if (
-		(input.custom || input.manual) &&
-		input.sourceHash &&
-		input.sourceHash !== input.reviewedSourceHash
-	) {
-		return "needsReview";
-	}
-	if (input.manual) return input.timingsUrl ? "ready" : "manualNoTimings";
-	return input.provenanceCurrent === false && !input.acceptedInputsCurrent ? "stale" : "ready";
 }

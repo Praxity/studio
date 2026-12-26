@@ -30,59 +30,6 @@ Narration must retain authored identity and privacy while media adapters respect
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
 
-### `packages/shared-blocks/src/blocks/video-player/use-video-player.ts`
-
-- `useVideoPlayer`: Set `enablejsapi=1` and, for a non-null page origin, the `origin` parameter on
-  YouTube embeds. Google recommends origin as an additional IFrame API security measure. The removed
-  comment reported a startup failure without origin in Studio's integration, but did not retain the
-  browser, player version or reproduction. Omission is not established as a universal cause of
-  initialization failure.
-
-  Evidence: [YouTube origin
-  parameter](https://developers.google.com/youtube/player_parameters#origin) supports the parameter
-  policy.
-
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified. The historical startup failure has not been reproduced.
-
-- `finalEmbedUrl`: Omit the origin parameter for file:// documents, whose origin is the string
-  "null".
-
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-
-- `useVideoPlayer`: CSP can refuse the API while the cross-origin player and its native controls
-  still work.
-
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-
-### `packages/shared-blocks/src/blocks/video-player/use-vimeo-player.ts`
-
-- `useVimeoPlayer`: Load the Vimeo SDK dynamically only for an active Vimeo embed, so other video
-  sources do not pay for its bundle.
-
-### `packages/shared-blocks/src/blocks/video-player/use-youtube-player.ts`
-
-- `useYouTubePlayer`: Use YT.Player around the existing iframe, with enablejsapi=1, rather than raw
-  postMessage commands. The previous approach had origin and race failures. Poll every 500ms because
-  the API reports discrete state changes rather than continuous time updates.
-
-  Evidence: [YouTube IFrame API
-  events](https://developers.google.com/youtube/iframe_api_reference#Events) documents state-change
-  notifications and getCurrentTime as a query. The 500ms polling interval is Studio policy.
-
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified. The earlier raw-postMessage failure is a historical observation without a
-  retained reproduction.
-
-- `useYouTubePlayer`: Do not call player.destroy() during React cleanup: it removes the iframe from
-  the DOM. Just drop the reference; React will unmount the iframe element.
-
-  Evidence: [YouTube IFrame API, Accessing and modifying DOM
-  nodes](https://developers.google.com/youtube/iframe_api_reference#Accessing_and_modifying_DOM_nodes),
-  player.destroy, explicitly removes the player iframe.
-
 ### `packages/shared-blocks/src/narration.ts`
 
 - `resolveNarrationV2`: The host supplies SHA-256, as it does for identity. No paths or positions

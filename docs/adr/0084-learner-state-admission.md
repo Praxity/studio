@@ -185,8 +185,12 @@ An observation, a proposed write and a confirmed write carry different authority
 
 - `hiddenWithSections`: Hiding a heading hides its section. Hiding a block with a title hides the
   title and the block, nothing else. The export, the preview, narration and the rules runtime all
-  take this from here. The PDF export still has its own check, which leaves out a hidden heading
-  but not its section.
+  take this from here.
+
+- `authorHiddenBlockIds`: What a PDF leaves out: `hide` and the sections under hidden headings.
+  A PDF can't follow `visible` or a rule, so it stops for those. Either one in a section under a
+  hidden heading still counts, because on the web it can show content there. One inside a block that
+  has `hide` itself doesn't.
 
 - `resolveBlockTargetIds`: The title of an accordion, tabs, sequence, comparison or columns block is
   published as a heading of its own, before the block. When the block has `hide`, `visible` or
@@ -194,10 +198,33 @@ An observation, a proposed write and a confirmed write carry different authority
   together and hiding the title hides no section. Only the block keeps the name, so
   `require` and conditions act on the block. In 0.4.0 both had the name, and rules found the title first.
 
+- `resolveShownBlockIds`: Showing a heading leaves out the parts of its section that are hidden
+  themselves, by `hide`, a false `visible` or a rule that names them, and the sections of smaller
+  headings hidden that way. The rules runtime remembers which blocks are hidden themselves, so the
+  order of the rules doesn't matter when a heading is shown. Hiding a heading still hides its whole
+  section, so a later rule that hides the heading also hides a part that an earlier rule showed.
+
+- `rulesHidingPassMarkQuestions` in `html-gen.ts`: A rule that shows a heading doesn't undo a rule
+  that hides a question under it, so the pass mark warning appears for that question.
+
 ### `packages/export-pipeline/src/runtime-plan.ts`
 
 - `planPageRuntime`: A page loads the rules script when any block starts hidden, also with `hide`
   and no rule, so that the group can ask whether its question is hidden.
+
+### `packages/export-pipeline/src/module-deck.ts`
+
+- `pageGates`: Guided slides refuse rules and conditions, so a block that is hidden at the start
+  stays hidden. Its gate is published with `hidden` and never blocks Next. It isn't left out,
+  because the player drops saved releases of gates it doesn't know. A learner with no tries left
+  would then be stuck if the author shows the question again. A group's gate comes from the members
+  that show. Hiding a group hides only its title, so its members still count.
+- `shownCompleted` in `assessment-group-runtime.ts`: A hidden question that the learner already
+  answered still counts in the group's result. The learner can't try it again, so the slide opens
+  once the questions that show are finished, and the result stays as it is.
+- `data-unfinished` in `assessment-group-runtime.ts`: On a page, a rule can hide a submitted question
+  that is wrong and has tries left. The group lists such questions apart from `data-completed`, so
+  Next can pass over the hidden ones while the group's result and its event stay as they were.
 
 ## Sources
 

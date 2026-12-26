@@ -11,7 +11,6 @@
 		"./glossary-page": "./src/glossary-page.ts",
 		"./html-pages": "./src/html-pages.ts",
 		"./scorm12-storage": "./src/scorm/scorm12-storage.ts",
-		"./generate-color-shades": "./src/generate-color-shades.ts",
 		"./xapi-choice-example": "./src/scorm/xapi-choice-example.ts"
 	},
 	"scripts": {
@@ -45,12 +44,10 @@
 		"fflate": "0.8.3",
 		"fs-extra": "^11.3.4",
 		"learning-patterns": "catalog:",
-		"perfect-arrows": "^0.3.7",
 		"pica": "9.0.1",
 		"prism-react-renderer": "^2.4.1",
 		"react": "^19.0.0",
-		"react-dom": "^19.0.0",
-		"rough-notation": "^0.5.1"
+		"react-dom": "^19.0.0"
 	},
 	"devDependencies": {
 		"@axe-core/playwright": "^4.11.1",

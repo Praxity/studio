@@ -42,7 +42,6 @@ export const FONT_LIST: FontEntry[] = [
 
 const GENERIC_FAMILIES = new Set(["serif", "sans-serif", "monospace", "system-ui"]);
 const FONT_DISPLAYS = new Set<FontDisplay>(["auto", "block", "swap", "fallback", "optional"]);
-const DEFAULT_FONT = FONT_LIST.find((font) => font.label === "Source Sans 3") as FontEntry;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return !!value && typeof value === "object" && !Array.isArray(value);
@@ -88,10 +87,6 @@ export const DEFAULT_TYPOGRAPHY = createTypography("Source Sans 3", "Source Sans
 
 export function findFontEntry(label: string): FontEntry | undefined {
 	return FONT_LIST.find((font) => font.label === label);
-}
-
-export function getFontEntry(label: string): FontEntry {
-	return findFontEntry(label) ?? DEFAULT_FONT;
 }
 
 export function normalizeFontFamilyList(value: unknown, fallback: string[]): string[] {
@@ -166,11 +161,23 @@ export interface TypographyWarning {
 	pairing: NonNullable<TypographyVariants["pairing"]>;
 }
 
+const NO_EFFECT_SETTINGS = [
+	"blockSpacing",
+	"contentMaxWidth",
+	"density",
+	"headingSize",
+	"lineHeight",
+] as const;
+
 export type DesignSettingWarning =
 	| TypographyWarning
 	| {
 			code: "ignored-radius-setting";
 			path: "design.borderRadius";
+	  }
+	| {
+			code: "ignored-design-setting";
+			path: `design.${(typeof NO_EFFECT_SETTINGS)[number]}`;
 	  }
 	| {
 			code: "ignored-lesson-layout-setting";
@@ -186,6 +193,9 @@ export function getDesignSettingWarnings(
 	const warnings: DesignSettingWarning[] = getTypographyWarnings(design.typography, resolved);
 	if (Object.hasOwn(design, "borderRadius"))
 		warnings.push({ code: "ignored-radius-setting", path: "design.borderRadius" });
+	for (const key of NO_EFFECT_SETTINGS)
+		if (Object.hasOwn(design, key))
+			warnings.push({ code: "ignored-design-setting", path: `design.${key}` });
 	return warnings;
 }
 
@@ -331,16 +341,4 @@ export function collectTypographyFontFaces(typography: TypographyVariants): Font
 		weights: [...weights].sort(),
 		styles: [...styles].sort((a, b) => Number(a === "italic") - Number(b === "italic")),
 	}));
-}
-
-export function getFontSelectData(): {
-	group: string;
-	items: { label: string; value: string }[];
-}[] {
-	const groups = new Map<string, { label: string; value: string }[]>();
-	for (const font of FONT_LIST) {
-		if (!groups.has(font.group)) groups.set(font.group, []);
-		groups.get(font.group)?.push({ label: font.label, value: font.label });
-	}
-	return Array.from(groups.entries()).map(([group, items]) => ({ group, items }));
 }

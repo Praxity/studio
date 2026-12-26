@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveDesignSettings, resolveNarrationLocale } from "../settings-inheritance";
+import { resolveDesignSettings } from "../settings-inheritance";
 
 describe("language provenance", () => {
 	it.each([
@@ -55,6 +55,36 @@ describe("design radius warnings", () => {
 		expect(
 			resolveDesignSettings(null, { title: "Corners", lessons: [], design: {} }, {}).designWarnings,
 		).toEqual([]);
+	});
+});
+
+describe("design settings without effect", () => {
+	it.each([
+		["en", "changes nothing in the published course. Delete the setting."],
+		["fr", "ne change rien dans le cours publié. Supprimez ce réglage."],
+	])("names each one in the course and the lesson in %s", (locale, message) => {
+		const settings = {
+			blockSpacing: "compact",
+			contentMaxWidth: 900,
+			density: "compact",
+			headingSize: 1.4,
+			lineHeight: 1.2,
+		};
+		const result = resolveDesignSettings(
+			null,
+			{ title: "Spacing", lessons: [], locale, design: settings },
+			{ design: { density: "spacious" } },
+		);
+		expect(result.designWarnings).toEqual(
+			[...Object.keys(settings).map((key) => [key, "course"]), ["density", "lesson"]].map(
+				([key, source]) => ({
+					code: "ignored-design-setting",
+					path: `design.${key}`,
+					source,
+					message: `design.${key} ${message}`,
+				}),
+			),
+		);
 	});
 });
 
@@ -126,16 +156,6 @@ describe("design font warnings", () => {
 			{ source: "course", path: "design.typography.headings.h2.fontWeight", pairing: "clear" },
 			{ source: "lesson", path: "design.typography.headings.h2.fontStyle", pairing: "clear" },
 		]);
-	});
-});
-
-describe("resolveNarrationLocale", () => {
-	it.each([
-		[undefined, "fr", "fr"],
-		["en", "fr", "en"],
-		[undefined, undefined, "en"],
-	])("resolves lesson %s and course %s to %s", (lesson, course, expected) => {
-		expect(resolveNarrationLocale(lesson, course)).toBe(expected);
 	});
 });
 
