@@ -17,8 +17,6 @@ import { filesIn, inventoryPayload, packagePraxFormat } from "./standalone-cli-p
 import { portablePath } from "./standalone-cli-paths.mjs";
 
 const legalFiles = ["LICENSE", "LICENSING.md"];
-const platform = process.platform;
-const arch = process.env.TYPST_ARCH ?? process.arch;
 
 const desktopDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repoDir = path.resolve(desktopDir, "../..");
@@ -61,10 +59,6 @@ execFileSync(
 	process.execPath,
 	[
 		path.join(desktopDir, "scripts/prepare-typst.mjs"),
-		"--platform",
-		platform,
-		"--arch",
-		arch,
 		"--assetsOnly",
 		"--output",
 		path.join(outputDir, "typst"),
@@ -264,7 +258,7 @@ await writeFile(
 		2,
 	),
 );
-const payload = await inventoryPayload(outputDir, repoDir, { platform, arch });
+const payload = await inventoryPayload(outputDir, repoDir);
 for (const file of [
 	"pnpm-lock.yaml",
 	"package.json",

@@ -34,38 +34,6 @@
 		}
 	},
 	{
-		"id": "pagespeed-labeled-graphic",
-		"type": "labeledGraphic",
-		"data": {
-			"imageSrc": "/assets/test-image-wide.webp",
-			"imageAlt": "A laptop displaying accessibility audit results with three annotated regions",
-			"reveal": "sequential",
-			"labels": [
-				{
-					"id": "screen",
-					"x": 31,
-					"y": 38,
-					"title": "Audit results",
-					"body": "The screen summarizes automated accessibility findings."
-				},
-				{
-					"id": "keyboard",
-					"x": 52,
-					"y": 69,
-					"title": "Keyboard testing",
-					"body": "Manual keyboard testing catches barriers that automated scans miss."
-				},
-				{
-					"id": "notes",
-					"x": 76,
-					"y": 54,
-					"title": "Review notes",
-					"body": "Document the affected control, expected behavior, and a repeatable test."
-				}
-			]
-		}
-	},
-	{
 		"id": "page-narrated-sample",
 		"type": "pageBreak",
 		"data": {

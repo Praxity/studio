@@ -15,6 +15,7 @@ Studio 0.3.0 was the last desktop release.
 - In Guided slides, a hidden heading at the end of a slide no longer hides content on the next slide. This happened when the next slide used `hideTitle`, or started with a group whose title replaced the slide's. If that content held a required question, learners couldn't get past the slide. This removes a known limit of 0.5.0. Export the course again to get this change.
 - When learners print a page or save it as a PDF from the browser, the answers they chose in questions and checklists now print clearly, with their tick or dot. Before, a ticked box or chosen circle in a question printed empty unless the learner turned on background graphics, and a checklist's tick was very faint. In a high-contrast mode such as Windows contrast themes, a chosen circle in a table or a retrieval sheet now shows its dot right away. Before, it looked empty, and in a table the dot appeared only after Submit. Export the course again to get this change.
 - In SCORM reports, teachers now see the exact words of a choice answer when Studio's simplified form would mislead them. Before, "-10 °C" was reported as `10-c`, "5 > 3" and "5 < 3" as `5-3` and `5-3-2`, and options in non-Latin alphabets as `choice` and `choice-2`. Other choice answers are reported as before. In SCORM 1.2, very long options are shortened, and a multiple-answer question with too many options keeps the simplified form. Long labels that look the same once shortened now show their position, such as `(2)`, in every type of question, when there is room for the whole answer. Export the course again to get this change. Answers already in the LMS, scores and saved progress don't change, so a report can show the old code for one learner and the new words for another. An LMS that charts only questions of type "choice" may leave these questions out in SCORM 2004.
+- A page titled "Page 2" that isn't the second page of the course no longer breaks the course. The same goes for any number, and for two pages titled "Page", because the second one gets the address `page-2.html`. Before, one of three things happened: the export stopped with "Course artifact has 3 deployment head slots for 4 pages"; in a course with a glossary or a resources page, that page was missing, and its links opened another page; or in Guided slides, a link to `page-2.html` opened another slide. If a published course has such a title, export it again and replace the copy in your LMS. Every page keeps its own address.
 
 ## 0.5.0
 
@@ -219,101 +220,11 @@ Other changes:
 - Narration pauses after a heading that has its own recording, from the next export.
 - Studio and the exported course player are under the MIT licence.
 
-## Owner steps before the first public release
-
-The owner does these three once, before the first public Rubato pack:
-
-1. Turn on immutable releases in `Praxity/rubato`. The publisher refuses to run without them.
-2. Create `RUBATO_RELEASE_TOKEN`, scoped to `Praxity/rubato` with Contents write and Administration read, as described below.
-3. Run the ADL Windows checks against the candidate Studio revision and keep their conformance artifacts.
-
-Decision, 2026-10-16: Studio stays on GitHub Free and uses the repository-secret fallback described below, accepting its residual risk. Revisit when anyone other than the owner and the owner's agents gets write access to the repository that runs the Rubato publisher.
-
-## Publish a Rubato pack
-
-The public `cli-release.yml` workflow supports only Studio SHAs from after the
-`apps/desktop` to `apps/cli` rename. Its `ref` must contain
-`apps/cli/package.json`. A pre-rename SHA uses the unsupported old layout and
-fails during archive building, before publication.
-
-To produce a public Rubato pack, dispatch its `main` revision with `ref` set to a
-full Studio SHA and `pack_version` set to a new stable version. The SHA must be
-an ancestor of Studio main, and its newest `CI` run must be a successful full
-main run with a successful `merge-gate`. Run `CI` on main first when necessary.
-Before a public run, the owner must confirm Studio's Actions billing permits
-GitHub-hosted Linux and macOS jobs. With hosted billing blocked, native smokes
-and the public publisher cannot start. Fund those runners before dispatching.
-
-Leave `publish_pack` false for a dry run. The workflow builds and tests both Mac
-archives through the existing candidate script, creates the private candidate,
-then runs package smoke checks on native hosted ARM64 and Intel Macs. Only after
-those jobs succeed does a hosted Linux job run Rubato's pack publisher. Public
-publication currently refuses `publish_pack=true` during hosted admission,
-before any Mac build, and again in the publisher step with:
-"Formal release needs the native arm64 install check on Rubato's macos-15 job; not wired yet."
-Rubato's `macos-install` job on GitHub-hosted `macos-15` must pass a native arm64
-install of the exact pack to publish, matched by SHA-256, before that refusal
-can be removed. Its current workflow installs the committed `pack.json` and
-cannot accept Studio's unpublished pack. Studio's archive smokes do not prove
-that pack install. Dry runs still work. The owner's immutable-release, token and
-Windows ADL steps above remain required before the first formal release.
-
-Before the first real run, merge the Rubato publisher and provide
-`RUBATO_RELEASE_TOKEN`, scoped to Rubato with Contents write and Administration
-read. The publisher job always runs in environment `rubato-release` and reads
-`RUBATO_RELEASE_TOKEN` only in the hosted publisher step, after admission, both
-native smokes and the serialized release build. Studio is private and currently
-uses GitHub Free, which cannot provide private environment secrets or deployment
-branch policies, so the environment carries no protection there and the job
-falls back to a Studio repository secret of the same name.
-
-In a public repository, or once the plan supports private environments, create
-`rubato-release` with a required reviewer and deployment limited to `main`, put
-the secret in that environment and remove the repository secret. These are
-owner setup instructions; the workflow does not change the plan or settings.
-GitHub documents the [plan restrictions](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments).
-
-Residual risk for the owner: the repository-secret fallback restricts token use
-only in this workflow. Any workflow on a writable Studio branch can request
-that secret. Its Rubato Contents write permission can alter repository code and
-older mutable releases. The release runner uses a non-admin account on the
-MacBook Pro. Any process running as that account can rewrite the archives
-during the build, before digests are captured; no earlier persistent compromise
-is required. The owner must trust Studio writers and all processes in that
-account before adding the token. Environments do not isolate that machine.
-Move builds to isolated hosted runners when billing permits as the upgrade path.
-
-Enable Rubato release immutability in repository settings. The publisher
-refuses versions at or below Latest or any published stable version, an existing
-release or tag, and never replaces its assets. A failed upload leaves an inactive draft for owner inspection;
-use a new version for a later attempt. Complete the Windows checks below for the
-same candidate revision before choosing public publication.
-
-Build job outputs capture each archive name and SHA-256 before handoff. The
-private publisher checks handoff bytes against those outputs and returns its draft's
-release ID. Both native smokes and the public publisher download assets by that
-ID and compare bytes to the build outputs. Downloaded checksums never supply
-the expected digests.
-
-The publisher captures Rubato main once, verifies both archive hashes, inventory,
-legal notices and Studio SHA, then exports only Rubato's public install payload.
-It checks installer-owned entry, notices and skill paths from the manifest.
-Dry runs check remote version/immutability prerequisites without creating a
-release. Real runs upload a draft, download and rehash every draft asset before
-activation, and read the live release back to require immutability and the exact
-asset digest set. A readback failure is a failed release job requiring owner
-inspection, even though activation has already occurred.
-The release contains the native archives, `pack.json`, `rubato-<version>.tar.gz`
-and `SHA256SUMS`. The manifest records Studio's SHA as `tools[].sourceRevision`.
-The private source checkout and build-input review provenance stay private.
-Historical pack manifests and published releases are never edited. New manifests
-use the current Rubato repository URL for carried pins.
-
 ## Check the Windows release candidate
 
-Before releasing Studio code inside Rubato, run the ADL Windows checks against the
-candidate revision and retain the conformance artifacts. The owner decided on
-2026-10-11 to run private Windows checks by hand before release.
+The ADL Windows checks test SCORM conformance. Run them against the candidate
+revision and retain the conformance artifacts. The owner decided on 2026-10-11 to
+run private Windows checks by hand before release.
 
 When hosted Windows billing is available, dispatch the unchanged suite:
 

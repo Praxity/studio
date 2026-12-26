@@ -173,11 +173,7 @@ export async function preparePublishedImages(
 				return { ...record, data };
 			}
 			const imageSourceKey =
-				record.type === "image"
-					? "src"
-					: record.type === "heroCover" || record.type === "labeledGraphic"
-						? "imageSrc"
-						: null;
+				record.type === "image" ? "src" : record.type === "heroCover" ? "imageSrc" : null;
 			const rawData = record.data as Record<string, unknown>;
 			const src =
 				imageSourceKey && typeof rawData[imageSourceKey] === "string"

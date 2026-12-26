@@ -1,10 +1,10 @@
 # Praxity Studio product synopsis
 
-Praxity Studio is the authoring and export engine moving into Rubato. Its standalone CLI and local Read preview let authors write grammar 4, preview locally, and export accessible eLearning without sending course or learner data to Praxity Studio.
+Praxity Studio is an authoring and export engine for eLearning. Its standalone CLI and local Read preview let authors write grammar 4, preview locally, and export accessible eLearning without sending course or learner data to Praxity Studio.
 
 ## Current focus
 
-The current quality bar is a local CLI and Read preview, distributed through Rubato, that produce accessible SCORM and standalone HTML:
+The current quality bar is a local CLI and Read preview, distributed as an npm package, that produce accessible SCORM and standalone HTML:
 
 - responsive, slide-shaped pages from mobile Safari through desktop;
 - keyboard and screen-reader operation;

@@ -527,26 +527,6 @@ describe("reading forms for containers", () => {
 		expect(reading).toMatch(/<h2[^>]*>(?:(?!<\/h2>)[\s\S])*Shift routine/);
 		expect(reading).not.toMatch(/before\.png|after\.png|Messy|Sorted|Old way|Sweep/);
 	});
-
-	it("shows the graphic with its pins numbered and their text as a list", () => {
-		const graphic = block("graphic", "labeledGraphic", {
-			imageSrc: "https://example.com/valve.png",
-			imageAlt: "Valve assembly",
-			reveal: "sequential",
-			labels: [
-				{ id: "p1", x: 10, y: 20, title: "Handle", body: "Turn clockwise to close." },
-				{ id: "p2", x: 60, y: 40, title: "Gauge", description: "Reads pressure." },
-			],
-		});
-		const reading = renderBlocks([graphic], true);
-		expect(reading).toContain('alt="Valve assembly"');
-		expect(reading).toContain(
-			'<ol class="praxity-labeled-graphic-list"><li><strong>Handle</strong><div>Turn clockwise to close.</div></li><li><strong>Gauge</strong><div>Reads pressure.</div></li></ol>',
-		);
-		expect(reading).toMatch(/aria-hidden="true">1<\/span>[\s\S]*aria-hidden="true">2<\/span>/);
-		expect(reading).not.toMatch(CONTROLS);
-		expect(reading).not.toMatch(/popover|data-labeled-graphic-progress/);
-	});
 });
 
 describe("reading forms for media", () => {

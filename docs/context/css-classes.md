@@ -35,7 +35,6 @@ Every block in published output receives two or three classes on its wrapper ele
 .praxity-block-accordion
 .praxity-block-card
 .praxity-block-sequence
-.praxity-block-labeled-graphic
 .praxity-block-columns
 .praxity-block-assessment
 .praxity-block-rating
