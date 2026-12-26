@@ -236,6 +236,7 @@ it("1,000 multi-file seeds preserve untouched UTF-8, valid parsing and fates", (
 		for (const file of r.files) {
 			const source = before.find((f) => f.path === file.path)!.source;
 			const after = f.files.find((f) => f.path === file.path)!.source;
+			expect(r.history.after.find((f) => f.path === file.path)?.source).toBe(after);
 			let old = 0,
 				newOffset = 0;
 			for (const e of file.edits) {
