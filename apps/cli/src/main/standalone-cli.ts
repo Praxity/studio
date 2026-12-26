@@ -32,7 +32,7 @@ function close() {
 		},
 		(error: unknown) => {
 			process.stderr.write(
-				"Praxity studio failed to shut down cleanly.\nPraxity studio n'a pas pu s'arrêter correctement.\n",
+				"Praxity studio failed to shut down cleanly.\nPraxity studio n’a pas pu s’arrêter correctement.\n",
 			);
 			console.error(error);
 			process.exit(exitCode);
@@ -46,7 +46,7 @@ function stop(signal: "SIGINT" | "SIGTERM" | "SIGHUP" | "SIGQUIT") {
 	clearInterval(parentWatch);
 	forcedExit = setTimeout(() => {
 		process.stderr.write(
-			"Praxity studio shutdown timed out.\nLe délai d'arrêt de Praxity studio est dépassé.\n",
+			"Praxity studio shutdown timed out.\nLe délai d’arrêt de Praxity studio est dépassé.\n",
 		);
 		process.exit(exitCode);
 	}, 10_000);

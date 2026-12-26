@@ -1,10 +1,10 @@
+import { DEFAULT_COMPLETION_THRESHOLD } from "@praxity/shared-blocks/constants";
 import { ZodError } from "zod";
 import {
 	isProjectBusyError,
 	isProjectFileBusyError,
 	projectReadErrorKey,
 } from "../../../shared/project-write-errors";
-import { DEFAULT_APP_SETTINGS } from "../../../shared/types";
 import { CoursePreviewService } from "../../course-preview-service";
 import { createStudioProjectSession, StudioSessionError } from "../../studio/project-session";
 import { startStudioReadOnlyServer } from "../../studio/read-only-server";
@@ -81,7 +81,7 @@ export async function retainedSession(
 				getProjectDir: () => projectDir,
 				getExportAssetsDir: () => options.exportAssetsDir ?? "",
 				getWorkspacePath: () => null,
-				getFallbackCompletionThreshold: () => DEFAULT_APP_SETTINGS.defaultCompletionThreshold,
+				getFallbackCompletionThreshold: () => DEFAULT_COMPLETION_THRESHOLD,
 				inheritWorkspaceSettings: false,
 				manifestPolicy: "read-only",
 				temporaryRoot: temporary?.directory,

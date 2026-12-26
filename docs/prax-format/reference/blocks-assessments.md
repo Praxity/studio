@@ -9,6 +9,7 @@ SCORM and xAPI courses report each submitted answer. This is what a teacher read
 | Question | Example of a reported answer |
 |---|---|
 | choice | `stop-work-and-isolate-the-hazard` (SCORM 2004 uses `_` instead of `-`) |
+| choice whose options need their exact words | `5 > 3` or `-10 °C \| 2.5 °C` |
 | match | `Hazard: Control \| Risk: Likelihood` |
 | order | `1. Stop work \| 2. Isolate the hazard \| 3. Report it` |
 | categorize | `Banana peel: Compost \| Glass jar: Recycling` |
@@ -20,7 +21,17 @@ SCORM and xAPI courses report each submitted answer. This is what a teacher read
 
 The answer uses the labels in the language of the lesson. If two labels in a question are the same, each shows its position, as in `Valve (2)`. In a French lesson, a space comes before the colon.
 
-A report holds up to 250 characters of an answer in SCORM 1.2 and 3,900 in SCORM 2004. xAPI has no limit. Studio shortens long labels first, then cuts the end, and marks each cut with `…`. A free-response answer over the limit is cut without a mark. Give match, order, categorize, matrix and hotspot items short, distinct labels so that a SCORM 1.2 report shows them whole. The learner's own saved answer is never shortened.
+A choice answer is normally a simplified form of the option: unaccented lowercase letters, digits and hyphens. In SCORM, a question's answers are reported in the options' exact words instead when the simplified form would mislead a teacher, for example when:
+
+- two options would look the same, such as `5 > 3` and `5 < 3`, or `pêcheur` and `pécheur`
+- an option has letters outside the Latin alphabet
+- an option starts with a number that has a sign before it or a decimal mark, such as `-5 °C`, `≥ 5`, `0.5 mg`, or `0,5 mg` in a French lesson
+
+A sign or decimal later in an option doesn't count, so `x = -3` is reported as `x-3` unless two options would look the same.
+
+In SCORM 1.2, a multiple-answer question with too many options to report every selection in words keeps the simplified form. xAPI always sends the simplified form together with the full wording of each option.
+
+A report holds up to 250 characters of an answer in SCORM 1.2 and 3,900 in SCORM 2004. xAPI has no limit. Studio shortens long labels first, then cuts the end, and marks each cut with `…`. If two shortened labels in a question look the same, each shows its position when there is room for the whole answer. A free-response answer over the limit is cut without a mark. Give match, order, categorize, matrix and hotspot items short, distinct labels so that a SCORM 1.2 report shows them whole. The learner's own saved answer is never shortened.
 
 SCORM 2004 reports show a written answer on one line, because Moodle refuses line breaks. The learner still sees the paragraphs.
 
@@ -29,7 +40,7 @@ Moodle shows the answers in different places:
 - **SCORM 1.2.** Open the activity, choose Reports, then Interactions report. Each answer is under Response.
 - **SCORM 2004.** The Interactions report leaves the answers out. Open the activity, choose Reports, select the learner's attempt, then Track details. Each answer is beside an element name that ends in `learner_response`.
 
-A course you published earlier keeps reporting codes for these answers until you export it again and replace the package in the LMS. Answers already in the LMS don't change.
+A course you published earlier keeps reporting codes for these answers until you export it again and replace the package in the LMS. Answers already in the LMS don't change, so one report can show a code for one learner and words for another.
 
 Private questions are left out of the report. See [private choice](#choice) and [private free-response](#free-response).
 
@@ -126,7 +137,7 @@ This differs from [free-response privacy](#free-response): free-response `privat
 
 Unsupported private-choice scoring, required, gate or group settings use `private-choice-practice-only`. Container `required` and `deckGate` spellings retain `unknown-setting`.
 
-Reporting uses the reserved `dont-know` response. SCORM 2004 sends it as `dont_know`, because Moodle rejects hyphens in short identifiers; SCORM 1.2 and xAPI keep `dont-know`. SCORM 1.2 and 2004 record `neutral`, retaining the readable question description. SCORM 1.2 uses its existing performance interaction representation for readable choice identifiers. xAPI records `success: false` and a choice definition with an English/French `dont-know` entry. The course score still counts the answer as incorrect.
+Reporting uses the reserved `dont-know` response. SCORM 2004 sends it as `dont_know`, because Moodle rejects hyphens in short identifiers; SCORM 1.2 and xAPI keep `dont-know`. If a SCORM report gives the question's [answers in words](#answers-in-the-lms-report), it says "I don't know" or "Je ne sais pas" instead. SCORM 1.2 and 2004 record `neutral`, retaining the readable question description. SCORM 1.2 uses its existing performance interaction representation for readable choice identifiers. xAPI records `success: false` and a choice definition with an English/French `dont-know` entry. The course score still counts the answer as incorrect.
 
 For the [private choice settings](#choice), omitted privacy and `private=false` add no state-policy entry. Quoted booleans use `bad-setting-value`. Privacy on multiple-answer choices uses `response-invariant` with `private-single-only`.
 

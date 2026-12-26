@@ -243,7 +243,18 @@ test("blank variants keep labelled controls at narrow widths", async ({ page }, 
 			await block.getByRole("combobox").nth(index).selectOption(answer);
 		}
 		await block.locator("[data-assessment-submit]").click();
-		await expect(block.locator(".praxity-fill-blank-status")).toHaveCount(answers.length);
+		const marks = block.locator(".praxity-fill-blank-status");
+		await expect(marks).toHaveCount(answers.length);
+		await expect(marks.locator("svg")).toHaveCount(answers.length);
+		for (const mark of await marks.all())
+			expect(
+				await mark.evaluate(
+					(element) =>
+						element.getBoundingClientRect().top -
+						(element.previousElementSibling as Element).getBoundingClientRect().bottom,
+				),
+				"the mark sits under its field, not in the sentence",
+			).toBeGreaterThanOrEqual(0);
 		await assertBounds();
 		const results = await analyzeAxe(
 			page,

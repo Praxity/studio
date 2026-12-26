@@ -166,11 +166,23 @@ export interface TypographyWarning {
 	pairing: NonNullable<TypographyVariants["pairing"]>;
 }
 
+const NO_EFFECT_SETTINGS = [
+	"blockSpacing",
+	"contentMaxWidth",
+	"density",
+	"headingSize",
+	"lineHeight",
+] as const;
+
 export type DesignSettingWarning =
 	| TypographyWarning
 	| {
 			code: "ignored-radius-setting";
 			path: "design.borderRadius";
+	  }
+	| {
+			code: "ignored-design-setting";
+			path: `design.${(typeof NO_EFFECT_SETTINGS)[number]}`;
 	  }
 	| {
 			code: "ignored-lesson-layout-setting";
@@ -186,6 +198,9 @@ export function getDesignSettingWarnings(
 	const warnings: DesignSettingWarning[] = getTypographyWarnings(design.typography, resolved);
 	if (Object.hasOwn(design, "borderRadius"))
 		warnings.push({ code: "ignored-radius-setting", path: "design.borderRadius" });
+	for (const key of NO_EFFECT_SETTINGS)
+		if (Object.hasOwn(design, key))
+			warnings.push({ code: "ignored-design-setting", path: `design.${key}` });
 	return warnings;
 }
 

@@ -137,6 +137,19 @@ Multi-select responses join those identifiers with `[,]`. Internal option IDs
 still own scoring and saved answer state. No correct-response patterns are
 currently written.
 
+SCORM reports a choice question in the words of its options when slugs would mislead:
+two options share a slug (also after the SCORM 1.2 cut), an option has none, a label holds
+a non-Latin letter, or a label starts with a number, or a LaTeX command, that has a sign
+before it (minus, plus-minus or comparison), or with a number that has a decimal mark. A comma counts as a decimal mark except in
+English lessons. A sign or decimal later in a label, as in `x = -3`, doesn't count.
+`choiceInteractionReport` decides this from all the options, so every answer to a question
+takes the same form. `choiceAnswerText` writes the words, joined with ` | `, and
+the response event carries `answerInWords`. SCORM 2004 then uses type `other`, because a
+`choice` response holds identifiers only; SCORM 1.2 keeps `performance`. A
+multiple-answer question keeps its slugs if its options, each cut to 12 characters, exceed
+the limit, because a cut answer could lose a selection. "I don't know" is worded too in a
+question reported in words. xAPI keeps slugs, because its statement lists every option's label.
+
 Match, order, categorize, matrix, hotspot and fill-blank answers are reported in the
 words the learner saw, joined with ` | `. `assessmentAnswerText` in
 `packages/shared-blocks/src/assessment-response.ts` writes that text for all three
@@ -159,8 +172,9 @@ is also sent as `other`.
 An answer text holds at most 250 characters in SCORM 1.2 and 3,900 in SCORM 2004; xAPI
 has no limit. When a text is too long, every label is shortened equally, down to 12
 characters. If it is still too long, the end is cut. Each cut shows `…`. Labels that
-repeat within a question get their authored position, as in `Valve (2)`. A label
-with no text is reported as its position, or as `Hotspot 4` for a spot.
+repeat within a question, or look the same once shortened, get their authored position, as in `Valve (2)`. Labels
+that only look the same once shortened go without it when it would push the answer past the
+limit. A label with no text is reported as its position, or as `Hotspot 4` for a spot.
 Free-response answers are cut at the same limits without a mark.
 
 Moodle refuses a SCORM 2004 response that contains a line break. The SCORM 2004 adapter

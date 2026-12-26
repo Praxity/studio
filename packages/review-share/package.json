@@ -5,7 +5,6 @@
 	"license": "MIT",
 	"type": "module",
 	"exports": {
-		"./protocol": "./src/protocol.ts",
 		"./review": "./src/review.ts"
 	},
 	"scripts": {
