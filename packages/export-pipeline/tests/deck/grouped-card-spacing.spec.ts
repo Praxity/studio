@@ -15,8 +15,13 @@ const entries = new Map<string, string>();
 
 test.beforeAll(async () => {
 	const directory = await mkdtemp(resolve(tmpdir(), "grouped-card-spacing-"));
-	for (const layout of ["pages", "slides"] as const) {
+	for (const layout of ["pages", "slides", "untitled"] as const) {
 		const course = groupedDeckFixture();
+		if (layout === "untitled") {
+			const survey = course.content[1].blocks.find((block) => block.id === "experience-survey");
+			if (!survey) throw new Error("Missing survey fixture");
+			survey.data.groupName = "";
+		}
 		course.navigationStyle = layout === "pages" ? "sidebar" : "slides";
 		const result = await buildScormPackage(course, { format: "html" });
 		const output = resolve(directory, layout);
@@ -98,3 +103,21 @@ for (const layout of ["pages", "slides"] as const) {
 		});
 	}
 }
+
+test("going back to a slide without a title starts at its content, not at the group's results", async ({
+	page,
+}) => {
+	await page.goto(`${base}${entries.get("untitled")}?praxity-inspect=1#group-slide-2`);
+	const slide = page.locator('[data-deck-slide="group-slide-2"]');
+	await expect(slide.getByRole("heading")).toHaveCount(0);
+	for (let index = 1; index <= 6; index++)
+		await slide.getByRole("radio", { name: `Confident ${index}`, exact: true }).check();
+	await slide.getByRole("button", { name: "Send survey", exact: true }).click();
+	const results = slide.getByRole("heading", { name: "Review questions", exact: true });
+	await expect(results).toBeVisible();
+	await page.locator("#deck-next").click();
+	await expect(page.locator('[data-deck-slide="group-slide-3"]')).toBeVisible();
+	await page.locator("#deck-previous").click();
+	await expect(results).toBeVisible();
+	await expect(page.locator("#main-content")).toBeFocused();
+});

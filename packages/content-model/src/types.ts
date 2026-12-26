@@ -238,10 +238,6 @@ export const IMAGE_TREATMENTS = [
 ] as const;
 export type ImageTreatment = (typeof IMAGE_TREATMENTS)[number];
 
-export type VideoSource =
-	| { type: "url"; src: string }
-	| { type: "mux"; playbackId: string; assetId: string };
-
 export interface DialogueSpeakerData {
 	name?: string;
 	avatar?: string;

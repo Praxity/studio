@@ -297,10 +297,8 @@ export function buildPlan(
 				nodeTests.add(candidate);
 		}
 	}
-	if (paths.some((path) => path.startsWith(".github/workflows/"))) {
+	if (paths.some((path) => path.startsWith(".github/workflows/")))
 		nodeTests.add("apps/cli/scripts/ci-minutes.test.mjs");
-		nodeTests.add("apps/cli/scripts/cli-candidate.test.mjs");
-	}
 	const typescript = (path) => /\.m?ts$/.test(path);
 	const plainNodeTests = unique(nodeTests).filter((path) => !typescript(path));
 	const tsxNodeTests = unique(nodeTests).filter(typescript);

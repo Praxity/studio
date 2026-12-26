@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { constants, realpath as fsRealpath } from "node:fs";
 import {
 	access,
@@ -173,22 +173,6 @@ export async function readFileWithin(
 	const file = await openFileWithin(rootPath, targetPath);
 	try {
 		return encoding ? await file.readFile({ encoding }) : await file.readFile();
-	} finally {
-		await file.close();
-	}
-}
-
-export async function sha256FileWithin(rootPath: string, targetPath: string): Promise<string> {
-	const safePath = await resolveExistingPathWithin(rootPath, targetPath);
-	const file = await open(
-		safePath,
-		constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
-	);
-	try {
-		if (!(await file.stat()).isFile()) throw new Error("Not a regular file");
-		const hash = createHash("sha256");
-		for await (const chunk of file.createReadStream({ autoClose: false })) hash.update(chunk);
-		return hash.digest("hex");
 	} finally {
 		await file.close();
 	}

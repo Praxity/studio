@@ -111,7 +111,8 @@ export function enhanceRetrievalSheet(root: HTMLElement): Instance {
 		custom.append(label, input, error);
 		custom.hidden = !!current.date;
 		fieldset.append(custom);
-		const memory = node("p", notices.retrievalMemoryNotice, "praxity-retrieval-sheet-secondary");
+		const memory = node("p", notices.retrievalMemoryNotice);
+		memory.dataset.retrievalMemoryNotice = "";
 		const tabs = node("div", "", "praxity-tabs-static");
 		tabs.dataset.orientation = "horizontal";
 		tabs.dataset.variant = "default";

@@ -1,5 +1,4 @@
 import { ensureContrastAll, luminance } from "@praxity/shared-blocks/color-math";
-import { enforceDesignTokenContrast } from "@praxity/shared-blocks/themes/resolve-design-tokens";
 
 const NORMAL_TEXT_RATIO = 4.5;
 const HEX_PATTERN = /^#[0-9a-fA-F]{6}$/;
@@ -13,29 +12,6 @@ type ColorShades = {
 
 function asHex(value: string | undefined): string | undefined {
 	return value && HEX_PATTERN.test(value) ? value : undefined;
-}
-
-export function enforceTextColorContrast(color: string, ...surfaces: string[]): string {
-	if (!asHex(color)) return color;
-	return ensureContrastAll(color, NORMAL_TEXT_RATIO, ...surfaces);
-}
-
-export function enforceThemeTextContrast(theme: Record<string, string>): Record<string, string> {
-	const cssVars = Object.fromEntries(
-		Object.entries(theme).map(([key, value]) => [
-			`--praxity-${key.replace(/([A-Z])/g, "-$1").toLowerCase()}`,
-			value,
-		]),
-	);
-	const corrected = enforceDesignTokenContrast(cssVars);
-	const result = { ...theme };
-	for (const [cssKey, value] of Object.entries(corrected)) {
-		const themeKey = cssKey
-			.replace("--praxity-", "")
-			.replace(/-([a-z])/g, (_match, char: string) => char.toUpperCase());
-		result[themeKey] = value;
-	}
-	return result;
 }
 
 export function enforceColorShadeTextContrast(

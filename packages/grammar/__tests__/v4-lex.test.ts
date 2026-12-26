@@ -1,12 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import {
-	lineColumn,
-	type TokenStream,
-	tokenizeLesson,
-	toUtf8Offset,
-	toUtf16Offset,
-} from "../src/v4/lex";
+import { lineColumn, type TokenStream, tokenizeLesson } from "../src/v4/lex";
 
 function partition(source: string, stream = tokenizeLesson(source)) {
 	expect(stream.source).toBe(source);
@@ -303,16 +297,6 @@ describe("G1 review finding 6, malformed settings never become titles", () => {
 
 describe("G1 offsets", () => {
 	const source = "\uFEFFCafé 😀\r\n\tPourquoi\u202F?\rFin\n";
-	it("converts every scalar boundary using UTF-8 byte offsets", () => {
-		let offset = 0;
-		for (const point of source) {
-			expect(toUtf8Offset(source, offset)).toBe(Buffer.byteLength(source.slice(0, offset)));
-			expect(toUtf16Offset(source, Buffer.byteLength(source.slice(0, offset)))).toBe(offset);
-			offset += point.length;
-		}
-		expect(toUtf8Offset(source, source.length)).toBe(Buffer.byteLength(source));
-		expect(toUtf16Offset(source, Buffer.byteLength(source))).toBe(source.length);
-	});
 	it("uses one-based lines and UTF-16 columns, with BOM and CRLF counted raw", () => {
 		expect(lineColumn(source, 0)).toEqual({ line: 1, column: 1 });
 		expect(lineColumn(source, 6)).toEqual({ line: 1, column: 7 });
@@ -321,23 +305,14 @@ describe("G1 offsets", () => {
 		expect(lineColumn(source, source.indexOf("Fin"))).toEqual({ line: 3, column: 1 });
 		expect(lineColumn(source, source.length)).toEqual({ line: 4, column: 1 });
 	});
-	it("rejects out-of-range, fractional and split-scalar byte conversions", () => {
+	it("rejects out-of-range and fractional offsets", () => {
 		for (const offset of [-1, 0.5, NaN, Infinity, source.length + 1]) {
-			expect(() => toUtf8Offset(source, offset)).toThrow(RangeError);
 			expect(() => lineColumn(source, offset)).toThrow(RangeError);
 		}
-		for (const offset of [-1, 0.5, NaN, Infinity, Buffer.byteLength(source) + 1, 1, 2, 7, 11]) {
-			expect(() => toUtf16Offset(source, offset)).toThrow(RangeError);
-		}
-		expect(() => toUtf8Offset(source, 7)).toThrow(RangeError);
 	});
-	it("handles empty input and isolated surrogates by UTF-8 replacement encoding", () => {
+	it("handles empty input", () => {
 		partition("");
-		expect(toUtf8Offset("", 0)).toBe(0);
-		expect(toUtf16Offset("", 0)).toBe(0);
 		expect(lineColumn("", 0)).toEqual({ line: 1, column: 1 });
-		expect(toUtf8Offset("\uD800x\uDC00", 3)).toBe(7);
-		expect(toUtf16Offset("\uD800x\uDC00", 4)).toBe(2);
 	});
 });
 

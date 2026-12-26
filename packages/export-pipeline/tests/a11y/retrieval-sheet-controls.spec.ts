@@ -280,6 +280,9 @@ test("sheet print scopes the sheet, opens both sides, and leaves ordinary print 
 	await expect(page.locator("[data-retrieval-side]:visible")).toHaveCount(2);
 	await expect(page.locator("#praxity-completion-heading")).toBeHidden();
 	await expect(page.getByRole("button", { name: "Print the sheet" })).toBeHidden();
+	const reloadNotice = page.getByText("reset when this page reloads");
+	await expect(reloadNotice).toHaveCount(1);
+	await expect(reloadNotice).toBeHidden();
 	await page.emulateMedia({ media: "screen" });
 	await expect(page.getByRole("tab", { name: "Back", exact: true })).toHaveAttribute(
 		"aria-selected",

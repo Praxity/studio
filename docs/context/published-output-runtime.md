@@ -455,7 +455,7 @@ classic support. The support bundle owns S5 validation, content loading,
 criterion rendering and comparisons. A support load failure keeps the draft
 field usable, shows comparison-unavailable copy and reveals no authored content.
 Editing while restoration loads preserves even an emptied draft and retains
-the submitted comparison. Start over is a quiet secondary action, visible only
+the submitted comparison. Start over is an outlined secondary button, visible only
 after Check or a restored submitted comparison. Part counts name the selected
 state; feedback states use neutral text with decorative icons. The parts label
 uses the scene card's strong label pattern without adding heading levels.
