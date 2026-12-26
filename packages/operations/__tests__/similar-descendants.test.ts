@@ -22,6 +22,8 @@ const answer = "Ask the colleague to explain the concern before deciding what to
 const other = "Document the decision and schedule a follow up meeting with the whole team.";
 const card = `::: cards Scenarios\n:: Scenario\n::: choice What should you do?\n(x) ${answer}\n( ) ${other}\n:::\n:::\n`;
 
+const rewritten = (block: string) => `${block.slice(0, -4).replaceAll("\n", "\r\n")}:::\n`;
+
 function fixture(source = `\uFEFF# Café 😀\r\n${card}\nOutside\r\n`) {
 	let next = 1;
 	const dependencies = {
@@ -118,58 +120,6 @@ function completeMapping(before: IdentityResolution, result: AppliedOperation) {
 	expect(new Set(kept).size).toBe(kept.length);
 }
 
-function undo(
-	f: ReturnType<typeof fixture>,
-	result: AppliedOperation,
-	source = f.source,
-	before = f.initial,
-) {
-	const after = applyEdits(source, result.files[0].edits);
-	expect(Buffer.from(applyEdits(after, result.inverse.files[0].edits))).toEqual(
-		Buffer.from(source),
-	);
-	const mapping = result.inverse.mapping;
-	const restored = resolveIdentity(
-		{
-			course: before.course,
-			parsedDocuments: [document(source)],
-			priorSnapshots: result.identity.snapshots,
-			priorHeads: result.identity.heads,
-			operations: [
-				{
-					intent: result.intent,
-					inverse: true,
-					files: [
-						{
-							path: file,
-							fromRevision: digest(after),
-							toRevision: digest(source),
-							fromSnapshot: result.identity.heads[0].head,
-						},
-					],
-					mapping,
-					placements: mapping.flatMap((m, mappingIndex) => {
-						const original = before.sourceMappings.find((p) => p.id === m.newId);
-						return original && !["retired", "absorbed", "cut"].includes(m.fate)
-							? [{ mappingIndex, file, path: original.path }]
-							: [];
-					}),
-				},
-			],
-		},
-		{
-			digest,
-			allocateId: () => {
-				throw new Error("Undo must restore recorded IDs without allocation");
-			},
-		},
-	);
-	expect(restored.sourceMappings.map((m) => m.id)).toEqual(before.sourceMappings.map((m) => m.id));
-	for (const [id, node] of Object.entries(before.snapshots[0].nodes))
-		expect(restored.snapshots[0].nodes[id]).toEqual(node);
-	return restored;
-}
-
 describe("O2 similar descendants through applyOperation", () => {
 	it("a typo in an option inside an edited card keeps every ID", () => {
 		const f = fixture();
@@ -181,7 +131,9 @@ describe("O2 similar descendants through applyOperation", () => {
 		);
 		expect(result.identity.exportable).toBe(true);
 		completeMapping(f.initial, result);
-		undo(f, result);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			f.source.replace(card, rewritten(card.replace("concern", "concren"))),
+		);
 	});
 	it("a reworded option below I2's lexical threshold retires its old ID", () => {
 		const f = fixture();
@@ -196,11 +148,10 @@ describe("O2 similar descendants through applyOperation", () => {
 		expect(newId).not.toBe(oldId);
 		expect(result.mapping).toContainEqual({ oldId, newId: null, fate: "retired" });
 		expect(result.mapping).toContainEqual({ oldId: null, newId, fate: "new" });
-		expect(result.inverse.guards).toContainEqual(
-			expect.objectContaining({ kind: "deleted", nodeId: oldId }),
-		);
 		completeMapping(f.initial, result);
-		undo(f, result);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			f.source.replace(card, rewritten(card.replace(answer, replacement))),
+		);
 	});
 	it("setText reconciles virtual blank descendants through I2", () => {
 		const text = `{${answer}}`;
@@ -215,7 +166,9 @@ describe("O2 similar descendants through applyOperation", () => {
 		);
 		expect(describeDocument(document(f.source)).some((d) => d.type === "blank")).toBe(true);
 		completeMapping(f.initial, result);
-		undo(f, result);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			f.source.replace("concern", "concren"),
+		);
 	});
 	it("setText retires a reworded virtual blank below threshold", () => {
 		const text = "Ask the {colleague to explain the concern} before deciding what to do next.";
@@ -230,7 +183,9 @@ describe("O2 similar descendants through applyOperation", () => {
 		expect(old).toBeDefined();
 		expect(result.mapping).toContainEqual({ oldId: old?.id, newId: null, fate: "retired" });
 		completeMapping(f.initial, result);
-		undo(f, result);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			f.source.replace("colleague to explain the concern", "manager"),
+		);
 	});
 	it("recorded duplicateBlocks allocates the copy and keeps the entire original", () => {
 		const f = fixture();
@@ -247,13 +202,16 @@ describe("O2 similar descendants through applyOperation", () => {
 			expect(result.identity.snapshots[0].nodes[m.newId as string].lineage).toContain(m.oldId);
 		expect(result.identity.unresolved).toEqual([]);
 		completeMapping(f.initial, result);
-		undo(f, result);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			f.source.replace(card, `${card}\r\n${card}`),
+		);
 	});
 	it.each(["setText", "editSource"])(
-		"an external ambiguous duplicate stays unresolved through %s and undo",
+		"an external ambiguous duplicate stays unresolved through %s",
 		(operation) => {
 			const f = fixture();
 			const external = f.source.replace(`( ) ${other}\n`, `( ) ${other}\n( ) ${other}\n`);
+			const duplicated = card.replace(`( ) ${other}\n`, `( ) ${other}\n( ) ${other}\n`);
 			const unresolved = f.resolve(external);
 			const oldId = idsByText(f.initial, "option", other)[0];
 			const provisional = idsByText(unresolved, "option", other);
@@ -277,9 +235,14 @@ describe("O2 similar descendants through applyOperation", () => {
 				),
 			).toHaveLength(2);
 			completeMapping(unresolved, result);
-			const restored = undo(f, result, external, unresolved);
-			expect(restored.exportable).toBe(false);
-			expect(idsByText(restored, "option", other)).toEqual(provisional);
+			expect(applyEdits(external, result.files[0].edits)).toBe(
+				operation === "setText"
+					? external.replace("Scenarios", "Corrected scenario")
+					: external.replace(
+							duplicated,
+							rewritten(duplicated.replace("Scenarios", "Corrected scenario")),
+						),
+			);
 		},
 	);
 	it("similar competing options still require I2's mutual margin", () => {
@@ -297,10 +260,12 @@ describe("O2 similar descendants through applyOperation", () => {
 			);
 		}
 		completeMapping(f.initial, result);
-		undo(f, result);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			source.replaceAll("concern", "concren"),
+		);
 	});
 	it.each(["editSource", "setText"])(
-		"an external whole-card duplicate stays unresolved through %s and undo",
+		"an external whole-card duplicate stays unresolved through %s",
 		(operation) => {
 			const f = fixture();
 			const external = f.source.replace(card, `${card}\n${card}`);
@@ -323,18 +288,20 @@ describe("O2 similar descendants through applyOperation", () => {
 			for (const oldId of originalIds)
 				expect(result.mapping).toContainEqual({ oldId, newId: oldId, fate: "pending" });
 			completeMapping(unresolved, result);
-			const restored = undo(f, result, external, unresolved);
-			expect(restored.exportable).toBe(false);
+			expect(applyEdits(external, result.files[0].edits)).toBe(
+				operation === "setText"
+					? external.replace("Scenarios", "Edited scenarios")
+					: external.replace(card, rewritten(card.replace("Scenarios", "Edited scenarios"))),
+			);
 		},
 	);
-	it("deleting a provisional duplicate undoes to the same unresolved IDs", () => {
+	it("deleting a provisional duplicate accounts for every unresolved ID", () => {
 		const f = fixture();
 		const external = f.source.replace(card, `${card}${card}`);
 		const unresolved = f.resolve(external);
 		const result = f.run("deleteBlocks", "cards", {}, external, unresolved);
 		completeMapping(unresolved, result);
-		const restored = undo(f, result, external, unresolved);
-		expect(restored.exportable).toBe(false);
+		expect(applyEdits(external, result.files[0].edits)).toBe(f.source);
 	});
 	it("editing an option into 96/4 fragments keeps I2's split guard", () => {
 		const words = Array.from({ length: 100 }, (_, i) => `word${i.toString().padStart(3, "0")}`);
@@ -352,7 +319,9 @@ describe("O2 similar descendants through applyOperation", () => {
 		for (const text of [first, last])
 			expect(idsByText(result.identity, "option", text)[0]).not.toBe(oldId);
 		completeMapping(f.initial, result);
-		undo(f, result);
+		expect(applyEdits(f.source, result.files[0].edits)).toBe(
+			source.replace(original, `${first}\n( ) ${last}`),
+		);
 	});
 	it.each(["\n", "\r\n", ""])("setText keeps a plain body's terminator %j", (eol) => {
 		const source = `\uFEFF# Café 😀\r\n${answer}${eol}`;
@@ -363,9 +332,8 @@ describe("O2 similar descendants through applyOperation", () => {
 		});
 		expect(applyEdits(source, result.files[0].edits)).toBe(source.replace("concern", "concren"));
 		completeMapping(f.initial, result);
-		undo(f, result);
 	});
-	it("1,000 seeded edits cover similar, retired, copied and unresolved descendants with exact undo", () => {
+	it("1,000 seeded edits cover similar, retired, copied and unresolved descendants", () => {
 		const coverage = new Set<number>();
 		for (let seed = 0; seed < 1_000; seed++) {
 			let state = seed + 1;
@@ -415,7 +383,6 @@ describe("O2 similar descendants through applyOperation", () => {
 				const oldId = idsByText(f.initial, "option", other)[0];
 				expect(idsByText(result.identity, "option", other), `seed ${seed}`).not.toContain(oldId);
 				completeMapping(unresolved, result);
-				undo(f, result, duplicate, unresolved);
 				continue;
 			}
 			const result =
@@ -449,7 +416,6 @@ describe("O2 similar descendants through applyOperation", () => {
 				expect(result.mapping.some((m) => m.fate === "copied")).toBe(true);
 			}
 			completeMapping(f.initial, result);
-			undo(f, result);
 		}
 		expect(coverage.size).toBe(7);
 	}, 60_000);

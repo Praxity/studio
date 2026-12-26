@@ -161,7 +161,6 @@
 		"packages/content-identity/__tests__/inline-projection.test.ts": 30,
 		"packages/content-identity/__tests__/legacy-store.test.ts": 2064,
 		"packages/content-identity/__tests__/page-history.test.ts": 50,
-		"packages/content-identity/__tests__/pending-undo.test.ts": 10,
 		"packages/content-identity/__tests__/planning.test.ts": 113,
 		"packages/content-identity/__tests__/reconciliation.test.ts": 1002,
 		"packages/content-identity/__tests__/retrieval-sheet-reader.test.ts": 141,
