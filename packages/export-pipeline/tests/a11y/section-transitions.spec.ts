@@ -90,9 +90,7 @@ test.describe("section transitions", () => {
 			.toEqual({ valueMatchesScroll: true, scaleMatchesScroll: true });
 	});
 
-	test("reduced motion suppresses loading, graphic rings and progress transitions", async ({
-		page,
-	}) => {
+	test("reduced motion suppresses loading and progress transitions", async ({ page }) => {
 		await page.emulateMedia({ reducedMotion: "reduce" });
 		await page.goto(`${readTestEnv().url}/design-layout-bounded-motion/bounded-motion.html`);
 		await page.locator("#main-content").evaluate((main) => {
@@ -107,16 +105,6 @@ test.describe("section transitions", () => {
 				.getByRole("status")
 				.evaluate((element) => element.getAnimations({ subtree: true }).length),
 		).toBe(0);
-		const dot = page.locator(".praxity-labeled-graphic-dot--next");
-		await expect(dot).toBeVisible();
-		expect(
-			await dot.evaluate((element) =>
-				Number.parseFloat(getComputedStyle(element).transitionDuration),
-			),
-		).toBeLessThanOrEqual(0.001);
-		await expect
-			.poll(async () => dot.evaluate((element) => element.getAnimations({ subtree: true }).length))
-			.toBe(0);
 		expect(
 			await page
 				.locator("[data-native-scroll-progress-fill]")

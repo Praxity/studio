@@ -1,6 +1,5 @@
 export const HIDDEN_BLOCK_TYPES: ReadonlySet<string> = new Set([
 	"chart",
-	"labeledGraphic",
 	"imageComparison",
 	"resourceEntry",
 	"document",

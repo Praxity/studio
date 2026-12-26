@@ -192,11 +192,9 @@ for (const preference of ["os", "course"] as const) {
 	});
 }
 
-test("static loading and hotspot cues preserve text and graphic controls", async ({ page }) => {
+test("the static loading cue preserves text", async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: "no-preference" });
 	await page.goto(`${readTestEnv().url}/design-layout-bounded-motion/bounded-motion.html`);
-	const dot = page.getByRole("button", { name: /First area$/ });
-	await expect(dot).toBeVisible();
 	const loading =
 		'<div class="praxity-block-loading" role="status" style="min-height:3em">Loading…</div>';
 	await page
@@ -204,19 +202,13 @@ test("static loading and hotspot cues preserve text and graphic controls", async
 		.evaluate((main, html) => main.insertAdjacentHTML("beforeend", html), loading);
 	const placeholder = page.locator(".praxity-block-loading");
 	await expect(placeholder).toBeVisible();
-	for (const cue of [placeholder, dot]) {
-		const style = await cue.evaluate((e) => {
-			const s = getComputedStyle(e, "::before");
-			return { animation: s.animationName, opacity: s.opacity };
-		});
-		expect(style).toEqual({ animation: "none", opacity: "0.6" });
-	}
+	const style = await placeholder.evaluate((e) => {
+		const s = getComputedStyle(e, "::before");
+		return { animation: s.animationName, opacity: s.opacity };
+	});
+	expect(style).toEqual({ animation: "none", opacity: "0.6" });
 	await expect(page.getByRole("status")).toHaveText("Loading…");
 	await expect(page.getByRole("status")).toHaveCSS("opacity", "1");
-	await dot.focus();
-	await page.keyboard.press("Enter");
-	await expect(page.getByText("First explanation.", { exact: true }).first()).toBeVisible();
-	await expect(page.getByRole("button", { name: /Second area$/ })).toBeEnabled();
 });
 
 test("rating selection changes digit colors instantly and keeps the native value", async ({

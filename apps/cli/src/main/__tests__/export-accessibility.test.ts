@@ -40,7 +40,6 @@ describe("export accessibility contract", () => {
 				block("image", { src: "/assets/signal.gif", altText: "" }),
 				block("hotgraphic", { imageAlt: "" }),
 				block("hotspot", { image: "/assets/photo.png", imageAlt: "" }),
-				block("labeledGraphic", { imageAlt: "" }),
 				block("narrative", { items: [{ imageSrc: "/assets/photo.png", imageAlt: "" }] }),
 				block("gmcq", {
 					question: "Question",

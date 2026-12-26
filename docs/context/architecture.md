@@ -892,16 +892,14 @@ Image rules apply to both card faces and to images nested in tabs, accordions,
 sequences, columns, and assessment stems or feedback. They use the same alt text and
 decorative checks as top-level images. Only boolean `true` in `data.decorative` or
 `block.a11y.decorative` marks an image block decorative. Comparison image records and
-hotspot or labeled graphic backgrounds also accept an explicit decorative flag.
+hotspot backgrounds also accept an explicit decorative flag.
 Informative images still require alt text. Older projects with missing flags remain
 informative; string values such as `"true"` do not bypass the export gate.
 
 Comparison image records use the same alt reader in the checker, React renderer and
 published renderer. It reads `altText` first, then `alt` when `altText` is absent.
 Legacy hotspot assessments also honor decoration on the assessment data or block
-accessibility metadata. Decorative labeled graphic backgrounds render with `alt=""`
-and `role="presentation"` in both renderers. The labeled graphic group retains its
-authored image description or localized group name.
+accessibility metadata.
 
 `rule-metadata.ts` is the reviewed catalog for every emitted source rule. Checker
 occurrences emit only `failed` or `cantTell`; absence of an occurrence is not a pass.
