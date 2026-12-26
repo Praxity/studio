@@ -965,7 +965,6 @@ function derivedBlockScript(
 						),
 					};
 		case "chart":
-		case "labeledGraphic":
 		case "imageComparison": {
 			const script = uniqueText(
 				data.title,

@@ -3408,8 +3408,7 @@ html.praxity-shell-ready [data-a11y-toolbar] {
 		.praxity-block-video,
 		.praxity-block-embed,
 		.praxity-block-audio,
-		.praxity-block-image-comparison,
-		.praxity-block-labeled-graphic
+		.praxity-block-image-comparison
 	),
 .praxity-layout-slides
 	.praxity-slide[data-slide-style]
@@ -3419,8 +3418,7 @@ html.praxity-shell-ready [data-a11y-toolbar] {
 		.praxity-block-video,
 		.praxity-block-embed,
 		.praxity-block-audio,
-		.praxity-block-image-comparison,
-		.praxity-block-labeled-graphic
+		.praxity-block-image-comparison
 	) {
 	grid-column: var(--slide-media-column);
 }

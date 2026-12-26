@@ -19,7 +19,7 @@ import {
 	renderPageFragments,
 } from "../html-gen";
 import { validateModuleDeck } from "../module-deck";
-import { renderNode } from "../preview/compile-page";
+import { compilePage } from "../preview/compile-page";
 import { createCourseContext, createCourseContextFromHtml } from "../preview/course-context";
 
 const highlight: PraxityBlock = {
@@ -259,7 +259,7 @@ it.each(["en", "fr-CA"])("admits source and compiled context APIs in %s", async 
 	]) {
 		const context = await run();
 		expect(context.pages.map((page) => page.id)).toEqual(["page"]);
-		const html = renderNode(context, "page", "outer-id").html;
+		const html = compilePage(context, "page").html;
 		expect(html).toContain("data-highlight-fallback");
 		expect(html).toContain("Target");
 	}
@@ -306,23 +306,11 @@ it.each(["html", "scorm12", "scorm2004", "xapi"] as const)(
 	},
 );
 
-it("renders substituted preview drafts while refusing practice reference operands", async () => {
-	const context = await createCourseContext(
-		course([
-			{
-				id: "page",
-				title: "P",
-				blocks: [{ id: "highlight-id", type: "text", data: { content: "Placeholder" } }],
-			},
-		]),
-	);
-	expect(renderNode(context, "page", "highlight-id", highlight).html).toContain("data-highlight");
-	expect(() =>
-		renderNode(context, "page", "highlight-id", highlight, [
-			highlight,
-			rule({ operand: { ref: "block:mark", field: "answer" } }),
-		]),
-	).toThrowError(
+it("refuses practice reference operands", async () => {
+	const blocks = [highlight, rule({ operand: { ref: "block:mark", field: "answer" } })];
+	await expect(
+		createCourseContext(course([{ id: "page", title: "P", blocks }])),
+	).rejects.toThrowError(
 		expect.objectContaining({
 			code: "practice-no-tracking",
 			blockId: "rule",

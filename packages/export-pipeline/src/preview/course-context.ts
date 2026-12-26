@@ -145,9 +145,7 @@ export interface CourseContext extends Awaited<ReturnType<typeof prepareCourse>>
 	readonly seq: number;
 	readonly htmlOutput?: HtmlOutputOptions;
 	readonly unresolvedNodes?: ReadonlyMap<string, UnresolvedNode>;
-	readonly htmlRendering?: PreparedHtmlCourse;
-	readonly renderingOutput?: HtmlOutputOptions;
-	readonly compilerCache: object;
+	readonly htmlRendering: PreparedHtmlCourse;
 	readonly slices: Partial<Record<SliceKey, ContextSlice>>;
 	readonly pages: readonly PageEntry[];
 	readonly documents: readonly DocumentEntry[];
@@ -612,13 +610,11 @@ async function makeContext(
 		selfCheckRuntime,
 		writeDistractorsRuntime,
 		seq,
-		compilerCache: {},
 		slices,
 		pages,
 		documents: [...documents.values()],
 		htmlRendering,
 		htmlOutput: course.htmlOutput,
-		renderingOutput: course.htmlOutput,
 	};
 }
 
@@ -764,7 +760,6 @@ export async function refreshCourseContext(
 	return {
 		...next,
 		pages,
-		compilerCache: previous.compilerCache,
 		htmlOutput: input.htmlOutput ?? previous.htmlOutput,
 		unresolvedNodes: captureUnresolvedNodes(input.unresolvedNodes),
 	};

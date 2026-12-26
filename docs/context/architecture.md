@@ -189,7 +189,7 @@ Publication does not change author Content admission or make structurally valid
 authoring nodes unresolved. Deleted items retire through the existing identity
 owner. The shared child walker admits prompt item IDs alongside all sibling
 block and child IDs. Closed prompt construction
-runs before compiler capture, defaults and draft substitution; it rejects extra
+runs before compiler capture and defaults; it rejects extra
 own keys, accessors and non-plain objects before cloning can discard them.
 Outer metadata shares self-check's explicit whitelist. Narration source and
 fingerprints select only the question. Published practice remains optional and device-private.
@@ -251,13 +251,8 @@ snapshot never becomes reusable merely because its timestamp ages. Watcher event
 named path and its descendants; watcher errors drop the inventory. Renames arrive
 as unlink/add events. New and missing paths are discovered on every build.
 `packages/export-pipeline/src/preview/compile-page.ts` compiles one page into
-ordered node and region fragments, and renders a substituted draft node with the
-same page-local group, visibility, footnote and float facts. `compileDocument()`
-assembles cached page content with the document shell and exposes deck outline,
-top-bar, glossary-link and reading-script regions. `shellDigest` excludes page
-content and these regions. A refresh retains the latest compiled page per ID;
-unchanged fragment maps survive while the page result advances `seq`. Older
-contexts keep their own results without replacing newer session cache entries.
+ordered node fragments. `compileDocument()` assembles the compiled pages with the
+document shell.
 Course contexts prepare slugs, deck data and runtime plans before rendering,
 with one capability plan per module. Hosts supply `htmlOutput` with the published
 runtime assets and stylesheet names. Unresolved nodes arrive as a host-supplied
@@ -892,16 +887,14 @@ Image rules apply to both card faces and to images nested in tabs, accordions,
 sequences, columns, and assessment stems or feedback. They use the same alt text and
 decorative checks as top-level images. Only boolean `true` in `data.decorative` or
 `block.a11y.decorative` marks an image block decorative. Comparison image records and
-hotspot or labeled graphic backgrounds also accept an explicit decorative flag.
+hotspot backgrounds also accept an explicit decorative flag.
 Informative images still require alt text. Older projects with missing flags remain
 informative; string values such as `"true"` do not bypass the export gate.
 
 Comparison image records use the same alt reader in the checker, React renderer and
 published renderer. It reads `altText` first, then `alt` when `altText` is absent.
 Legacy hotspot assessments also honor decoration on the assessment data or block
-accessibility metadata. Decorative labeled graphic backgrounds render with `alt=""`
-and `role="presentation"` in both renderers. The labeled graphic group retains its
-authored image description or localized group name.
+accessibility metadata.
 
 `rule-metadata.ts` is the reviewed catalog for every emitted source rule. Checker
 occurrences emit only `failed` or `cantTell`; absence of an occurrence is not a pass.

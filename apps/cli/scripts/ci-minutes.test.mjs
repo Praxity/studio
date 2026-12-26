@@ -44,14 +44,6 @@ const checkActionlintConfig = (config) =>
 	assert.deepEqual(Object.keys(config), ["self-hosted-runner"]);
 
 const actionsWithoutUploads = new Map([
-	[
-		"actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093",
-		"Downloads this run's sealed CLI archives.",
-	],
-	[
-		"actions/attest-build-provenance@43d14bc2b83dec42d39ecae14e916627a18bb661",
-		"Writes signed provenance to the attestations API, not workflow artifacts.",
-	],
 	["actions/checkout@11d5960a326750d5838078e36cf38b85af677262", "Checks out Git source."],
 	[
 		"actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
@@ -700,14 +692,9 @@ test("repeating an allowed literal in the same file cannot add a new read", () =
 	);
 });
 
-for (const file of [
-	".github/actions/install-poppler/action.yml",
-	"apps/cli/scripts/build-cli-archives.sh",
-]) {
-	test(`CLI packaging policy checks run for ${file}`, () => {
-		assert.equal(changed(filters(ci).code, [file]), true);
-	});
-}
+test("a change to the Poppler installer runs the code checks", () => {
+	assert.equal(changed(filters(ci).code, [".github/actions/install-poppler/action.yml"]), true);
+});
 
 const bash =
 	process.platform === "win32"
@@ -1325,7 +1312,6 @@ const enabled = (expression, github, outputs, labels = []) =>
 
 for (const [name, files, expected] of [
 	["docs-only", ["docs/context/testing-strategy.md"], false],
-	["CLI archives", ["apps/cli/scripts/build-cli-archives.sh"], false],
 	["desktop main process", ["apps/cli/src/main/protocol.ts"], false],
 	["legal archive", ["legal/archive/0.2.0/COMPONENT-SCHEDULE.shipped.md"], false],
 	["export pipeline", ["packages/export-pipeline/src/html-gen.ts"], true],
@@ -2122,20 +2108,6 @@ test("a lockfile change on main saves the pnpm store that PR jobs restore", () =
 	assert.ok(config.jobs.pnpm.steps.some((step) => step.run === "pnpm install --frozen-lockfile"));
 });
 
-test("formal releases retain both native hosted smoke gates and a separate queue", () => {
-	const config = workflow("cli-release");
-
-	assert.equal(
-		config.jobs["native-smoke"].if,
-		"github.repository == (vars.STUDIO_SOURCE_REPO || github.repository) && (inputs.pack_version != '')",
-	);
-	assert.deepEqual(config.jobs["native-smoke"].strategy.matrix.include, [
-		{ runner: "macos-15", arch: "arm64" },
-		{ runner: "macos-15-intel", arch: "x64" },
-	]);
-	assert.equal(config.concurrency.group, "cli-release");
-	assert.equal(config.concurrency["cancel-in-progress"], false);
-});
 test("the frozen Electron QA suite and its workflow commands are removed", () => {
 	assert.equal(existsSync(new URL("../e2e/qa", import.meta.url)), false);
 	assert.equal(
