@@ -196,8 +196,8 @@ fingerprints select only the question. Published practice remains optional and d
 The compiler captures full distractor Content through typed `writeDistractorsContents`,
 separately from pages and generic configuration. Its opaque runtime owns validated
 copies and one ASCII-escaped, fingerprinted asset per activity. Page asset references
-and source dependencies include the exact ordered Content revision, so equal-length
-answer, label and option edits invalidate retained contexts without changing prompts.
+include the exact ordered Content revision, so an equal-length answer, label or
+option edit publishes a new asset without changing prompts.
 Self-check and distractors share only asset encoding and file writing; admission and
 revision rules remain pattern-owned. A context can capture valid distractor content,
 and published fragments bind only the matching activity asset reference. Explicit native

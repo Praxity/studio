@@ -659,7 +659,7 @@ canonicalisation, including overridden aliases, and constructs the merged record
 with authored values winning. Captured contexts validate those defaults on the
 first self-check too. Courses without self-checks leave those defaults unused.
 Compiler admissions clone first and recursively replace self-checks before inline
-preparation, scans and glossary derivation. Fresh, captured and refresh
+preparation, scans and glossary derivation. Fresh and captured
 inputs share construction; adapted replacements pass through it again.
 Clone failures use content-free `ECOMPILERCLONE`. The internal HTML renderer
 translates the constructed task to its escaped fallback. The compiler derives
