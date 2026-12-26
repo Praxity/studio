@@ -1,7 +1,6 @@
 import { describe, expectTypeOf, it } from "vitest";
 import type {
 	IdentityFate,
-	InverseGuard,
 	OperationIntent,
 	OperationRefusal,
 	OperationRefusalCode,
@@ -53,34 +52,6 @@ describe("operation contract types", () => {
 			],
 			intent: "move",
 			mapping: [{ oldId: "card", newId: "card", fate: "kept" }],
-			inverse: {
-				files: [
-					{
-						path: "a.prax",
-						fromRevision: "a1",
-						toRevision: "a0",
-						edits: [{ start: 0, end: 0, text: "::: card\nFront\n:::" }],
-					},
-					{
-						path: "b.prax",
-						fromRevision: "b1",
-						toRevision: "b0",
-						edits: [{ start: 8, end: 26, text: "" }],
-					},
-				],
-				mapping: [{ oldId: "card", newId: "card", fate: "kept" }],
-				guards: [
-					{ kind: "written", file: "b.prax", ref: node, text: "::: card\nFront\n:::" },
-					{ kind: "deleted", file: "a.prax", nodeId: "card", ref: origin },
-					{
-						kind: "insertion-boundary",
-						file: "a.prax",
-						ref: origin,
-						beforeText: "Next",
-						afterText: null,
-					},
-				],
-			},
 			summary: { key: "op.moved", params: { count: 1, destination: "b.prax" } },
 			diagnostics: [],
 			focus: { file: "b.prax", nodeId: "card", role: "handle" },
@@ -103,29 +74,6 @@ describe("operation contract types", () => {
 			Extract<"files" | "edits" | "mapping", keyof OperationRefusal>
 		>().toEqualTypeOf<never>();
 		expectTypeOf<OperationRefusal["ok"]>().toEqualTypeOf<false>();
-	});
-
-	it("guards deletion undo by identity absence and the original insertion boundary", () => {
-		const guards = [
-			{ kind: "deleted", file: "a.prax", nodeId: "card", ref: origin },
-			{
-				kind: "insertion-boundary",
-				file: "a.prax",
-				ref: origin,
-				beforeText: "Next",
-				afterText: null,
-			},
-		] satisfies InverseGuard[];
-		expectTypeOf(guards).toExtend<OperationResult["inverse"]["guards"]>();
-		expectTypeOf<InverseGuard["kind"]>().toEqualTypeOf<
-			"written" | "deleted" | "insertion-boundary"
-		>();
-		// @ts-expect-error A deleted identity needs its restoration boundary.
-		const missingBoundary: InverseGuard = { kind: "deleted", file: "a.prax", nodeId: "card" };
-		// @ts-expect-error An insertion boundary needs expected neighbour text.
-		const missingContext: InverseGuard = { kind: "insertion-boundary", file: "a.prax", ref: point };
-		void missingBoundary;
-		void missingContext;
 	});
 
 	it("carries a conflicting undo refusal with the responsible member and file", () => {

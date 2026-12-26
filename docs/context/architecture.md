@@ -59,7 +59,7 @@ Preview draft planning and operation eligibility probes translate through I4's
 admitted input and return only projected display nodes. Read proofs retain the
 stored input and display view, without a candidate graph. Planning builds fresh
 unissued evidence for that call. Operation resolution
-and CLI dry runs project mapping, focus, inverse guards and refusal members onto
+and CLI dry runs project mapping, focus and refusal members onto
 the same display bindings. Their read evidence grants no write authority. CLI
 output validation accepts runtime tokens only for dry runs; write requests and
 durable outputs retain UUID checks. Refused applies project

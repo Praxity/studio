@@ -781,7 +781,7 @@ for (const mutation of ["clone", "identity", "after", "evidence", "inventory"] a
 		if (mutation === "clone") planned = structuredClone(planned);
 		if (mutation === "identity") planned.identity.snapshots[0].nodes = {};
 		if (mutation === "after") planned.history.after[1].source = "# Forged\n";
-		if (mutation === "evidence") planned.evidence[0].inverse = true;
+		if (mutation === "evidence") planned.evidence[0].placements = [];
 		const input = options(current, planned);
 		if (mutation === "inventory") input.lessonPaths = ["a.prax"];
 		await expect(resolveCourseIdentity(root, input)).rejects.toThrow();

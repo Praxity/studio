@@ -57,46 +57,12 @@ function applied(result: ReturnType<typeof applyOperation>) {
 }
 function verify(f: ReturnType<typeof fixture>, r: ReturnType<typeof applied>, clean = true) {
 	const source = applyEdits(f.source, r.files[0].edits);
-	expect(applyEdits(source, r.inverse.files[0].edits)).toBe(f.source);
 	if (clean)
 		expect(document(source).tree.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
 	for (const old of f.identity.sourceMappings)
 		expect(r.mapping.filter((m) => m.oldId === old.id)).toHaveLength(1);
 	expect(new Set(r.mapping.filter((m) => m.fate === "kept").map((m) => m.newId)).size).toBe(
 		r.mapping.filter((m) => m.fate === "kept").length,
-	);
-	const restored = resolveIdentity(
-		{
-			course: f.identity.course,
-			parsedDocuments: [document(f.source)],
-			priorSnapshots: r.identity.snapshots,
-			priorHeads: r.identity.heads,
-			operations: [
-				{
-					intent: r.intent,
-					inverse: true,
-					files: [
-						{
-							path: file,
-							fromRevision: digest(source),
-							toRevision: digest(f.source),
-							fromSnapshot: r.identity.heads[0].head,
-						},
-					],
-					mapping: r.inverse.mapping,
-					placements: r.inverse.mapping.flatMap((m, mappingIndex) => {
-						const original = f.identity.sourceMappings.find((p) => p.id === m.newId);
-						return original && !["retired", "absorbed", "cut"].includes(m.fate)
-							? [{ mappingIndex, file, path: original.path }]
-							: [];
-					}),
-				},
-			],
-		},
-		f.deps,
-	);
-	expect(restored.sourceMappings.map((m) => m.id)).toEqual(
-		f.identity.sourceMappings.map((m) => m.id),
 	);
 	return source;
 }
@@ -232,7 +198,7 @@ describe("O4 schema conversions", () => {
 			}
 		}
 	}, 30000);
-	it.each(pairs)("$from -> $target retains undeclared content and exact undo", (pair) => {
+	it.each(pairs)("$from -> $target retains undeclared content", (pair) => {
 		const f = fixture(`# Page\n${BLOCK_SCHEMA[pair.from].insertTemplate}\nTail 😀\n`);
 		const before = document(f.source).tree.root.children[0].children[0];
 		const r = applied(
@@ -312,7 +278,7 @@ describe("O4 schema conversions", () => {
 });
 
 describe("O4 wrapping, merging and replacement", () => {
-	it("wrap focuses the new wrapper and merge guards every absorbed identity", () => {
+	it("wrap focuses the new wrapper and merge focuses the kept paragraph", () => {
 		const f = fixture("# Page\nFirst\n\nSecond\n");
 		const wrapped = applied(f.run("wrapIn", [f.target("body")], { type: "note" }));
 		const wrapper = wrapped.identity.sourceMappings.find(
@@ -321,9 +287,6 @@ describe("O4 wrapping, merging and replacement", () => {
 		expect(wrapped.focus).toMatchObject({ nodeId: wrapper?.id, role: "handle" });
 		const merged = applied(f.run("mergeBlocks", [f.target("body"), f.target("body", 1)]));
 		expect(merged.focus).toMatchObject({ nodeId: id(f.target("body")), role: "source" });
-		expect(merged.inverse.guards).toContainEqual(
-			expect.objectContaining({ kind: "deleted", nodeId: id(f.target("body", 1)) }),
-		);
 	});
 	it("wraps a plain table in a note but refuses what a note would lose", () => {
 		const rows = "| A | B |\n| - | - |\n| 1 | 2 |\n";

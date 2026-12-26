@@ -676,7 +676,7 @@ For `invalid-args`, `message` says what to change when the selector, the operati
 name or the operation's arguments are wrong. For `setText`, it lists the values
 `field` accepts.
 The strict consumer schema is `apps/cli/src/shared/edit-cli-schema.ts`.
-Transaction IDs and inverse records are omitted.
+Transaction IDs are omitted.
 Newly allocated identities can differ between dry runs.
 
 The exit-code table is owned by `editExitCodes` in `apps/cli/src/main/edit-cli.ts`

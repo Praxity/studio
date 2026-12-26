@@ -93,15 +93,6 @@ function fixture(
 		clipboard = r.clipboard;
 		return r;
 	};
-	const undo = (r: AppliedOperation) => {
-		files = files.map((f) => ({
-			...f,
-			source: applyEdits(f.source, r.inverse.files.find((e) => e.path === f.path)?.edits ?? []),
-		}));
-		expect(files).toEqual(r.history.before);
-		identity = r.history.identity;
-		clipboard = r.history.clipboard;
-	};
 	return {
 		reloadClipboard: () => {
 			clipboard = JSON.parse(JSON.stringify(clipboard));
@@ -123,7 +114,6 @@ function fixture(
 		boundary,
 		run,
 		commit,
-		undo,
 		get files() {
 			return files;
 		},
@@ -135,9 +125,8 @@ function fixture(
 		},
 	};
 }
-it("two-file block move is one result, preserves all descendant IDs and exact inverse edits", () => {
+it("two-file block move is one result, preserves all descendant IDs", () => {
 	const f = fixture();
-	const before = f.files;
 	const t = f.target("cards");
 	const r = f.commit(f.run("moveBlocks", [t, f.boundary()]));
 	expect(r.files.map((f) => f.path)).toEqual(["a.prax", "b.prax"]);
@@ -147,8 +136,6 @@ it("two-file block move is one result, preserves all descendant IDs and exact in
 		"# A\n\nTail\n\n# B\nOther\n",
 		"# C\nDestination\n\n::: cards\n:: Card\nFront\n::: back\nBack\n:::\n:::\n\n",
 	]);
-	f.undo(r);
-	expect(f.files).toEqual(before);
 });
 it("stale second file refuses without edits or allocation", () => {
 	const f = fixture();
@@ -158,9 +145,8 @@ it("stale second file refuses without edits or allocation", () => {
 	expect(r).not.toHaveProperty("files");
 	expect(f.identity).toBe(before);
 });
-it("D20 cut, persisted record, cross-file move, second paste copy, exact inverse edits", () => {
+it("D20 cut, persisted record, cross-file move, second paste copy", () => {
 	const f = fixture();
-	const before = f.files;
 	const t = f.target("cards");
 	const card = f.id(t);
 	const prior = f.node(card);
@@ -185,10 +171,6 @@ it("D20 cut, persisted record, cross-file move, second paste copy, exact inverse
 	expect(
 		copy.mapping.filter((m) => m.fate === "new" || m.fate === "copied").length,
 	).toBeGreaterThan(0);
-	f.undo(copy);
-	f.undo(move);
-	f.undo(cut);
-	expect(f.files).toEqual(before);
 });
 it("different clipboard text allocates and retains the waiting cut", () => {
 	const f = fixture();
@@ -239,7 +221,7 @@ it.each([
 		],
 	],
 	["deletePage", ["# B\nOther\n", "# C\nDestination\n"]],
-])("%s has complete fates and exact inverse edits", (operation, after) => {
+])("%s has complete fates", (operation, after) => {
 	const f = fixture();
 	const before = f.files;
 	const pages = f.identity.sourceMappings.filter((m) => f.node(m.id)?.type === "page");
@@ -275,8 +257,6 @@ it.each([
 		if (fate === "kept") expect(f.node(p.id)?.slug).toBe(f.node(p.id, r.history.identity)?.slug);
 	}
 	expect(f.files.map((file) => file.source)).toEqual(after);
-	f.undo(r);
-	expect(f.files).toEqual(before);
 });
 it("title changes retain ID and slug, and add an alias", () => {
 	const f = fixture();
@@ -295,12 +275,11 @@ it("page merge keeps all blocks in order under the previous title", () => {
 	expect(f.files[0].source).toBe("# First\nOne\n\nTwo\n\nThree\n");
 	for (const id of ids) expect(f.node(id)?.status).toBe("active");
 });
-it("1,000 multi-file seeds preserve untouched UTF-8, valid parsing, fates and exact inverses", () => {
+it("1,000 multi-file seeds preserve untouched UTF-8, valid parsing and fates", () => {
 	for (let seed = 1; seed <= 1000; seed++) {
 		const eol = seed % 3 === 0 ? "\n" : "\r\n";
 		const a = `${seed % 2 ? "\uFEFF" : ""}# Caf\u00e9 \ud83d\ude00${eol}${eol}::: note${seed % 3 ? "\n" : eol}Words ${seed}\u202f?${eol}:::${eol}${eol}Tail${eol}\n# Next${eol}Next${eol}`;
 		const f = fixture(a, "# Destination\nKeep e\u0301\n");
-		const before = f.files;
 		const results: AppliedOperation[] = [];
 		const mode = seed % 8;
 		const t = f.target(mode === 0 ? "note" : "page");
@@ -379,34 +358,28 @@ it("1,000 multi-file seeds preserve untouched UTF-8, valid parsing, fates and ex
 				).toEqual([]);
 			}
 		}
-		for (const r of results.reverse()) f.undo(r);
-		expect(f.files).toEqual(before);
 	}
 }, 60000);
 
 it.each(["up", "down"])("page moves %s within a lesson retain every ID", (direction) => {
 	const f = fixture("# A\nOne\n\n# B\nTwo\n\n# C\nThree\n");
-	const before = f.files;
 	const ids = f.identity.sourceMappings.map((m) => m.id);
-	const r = f.commit(f.run("movePage", [f.target("page", 1)], { direction }));
+	f.commit(f.run("movePage", [f.target("page", 1)], { direction }));
 	expect(f.identity.sourceMappings.map((m) => m.id).sort()).toEqual(ids.sort());
 	expect(f.files.map((file) => file.source)).toEqual(
 		direction === "up"
 			? ["# B\nTwo\n\n\n# A\nOne\n\n# C\nThree\n", "# C\nDestination\n"]
 			: ["# A\nOne\n\n# C\nThree\n\n# B\nTwo\n\n\n", "# C\nDestination\n"],
 	);
-	f.undo(r);
-	expect(f.files).toEqual(before);
 });
 it("page merge separates adjacent paragraphs and preserves both IDs", () => {
 	const f = fixture("# A\nOne\n# B\nTwo\n");
 	const ids = f.identity.sourceMappings
 		.filter((m) => f.node(m.id)?.type === "body")
 		.map((m) => m.id);
-	const r = f.commit(f.run("mergePage", [f.target("page", 1)]));
+	f.commit(f.run("mergePage", [f.target("page", 1)]));
 	expect(f.files[0].source).toBe("# A\nOne\n\nTwo\n");
 	for (const id of ids) expect(f.node(id)?.status).toBe("active");
-	f.undo(r);
 });
 it("cut keeps narrated and learner-state consumer revisions through move", () => {
 	const f = fixture();
@@ -459,15 +432,11 @@ it("paste refuses a schema-forbidden child", () => {
 it("cut paste preserves mixed endings for nonadjacent blocks and every ID", () => {
 	const f = fixture("# A\r\nFirst\r\n\nBetween\n\nThird\n");
 	const targets = [f.target("body", 2), f.target("body", 0)];
-	const before = f.files;
-	const cut = f.commit(f.run("cutBlocks", targets));
+	f.commit(f.run("cutBlocks", targets));
 	expect(f.clipboard?.nodeIds).toEqual(targets.map(f.id).reverse());
-	const paste = f.commit(f.run("pasteBlocks", [f.boundary()], { text: f.clipboard!.text }));
+	f.commit(f.run("pasteBlocks", [f.boundary()], { text: f.clipboard!.text }));
 	for (const target of targets) expect(f.node(f.id(target))?.status).toBe("active");
 	expect(f.files[1].source).toContain("First\r\n\nThird\n");
-	f.undo(paste);
-	f.undo(cut);
-	expect(f.files).toEqual(before);
 });
 it("empty-title pages, invalid targets and merging the first page refuse", () => {
 	const f = fixture();
@@ -522,8 +491,6 @@ it("converted-course pages move across files with original bytes and complete fa
 			first.slice(0, start) + first.slice(start + page.length),
 			`${second}${before}${page}${after}`,
 		]);
-		f.undo(r);
-		expect(f.files.map((file) => file.source)).toEqual([first, second]);
 	}
 }, 30000);
 
