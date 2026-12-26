@@ -7,7 +7,6 @@ export {
 	parseIdentitySnapshotRecord,
 	parseLessonHead,
 } from "./files.ts";
-export { invertIdentityMapping } from "./mappings.ts";
 export { mergeIdentity } from "./merge.ts";
 export { identityKey } from "./reconcile.ts";
 export {

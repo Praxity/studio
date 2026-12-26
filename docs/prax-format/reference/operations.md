@@ -140,8 +140,7 @@ an existing defined term, refuse with `ambiguous`.
 
 The result uses `modify` intent and content-identity's fates. Its count names
 planned inline tokens. Focus stays on the first requested member, including when
-its definer is in another file. The returned inverse edits cover every changed
-file, identity and authored byte.
+its definer is in another file.
 
 An item target places `addItem` before or after that item. A container target
 places it at the beginning or end of its items. The default is `after`.
@@ -173,7 +172,7 @@ Moving or deleting a column's final block removes the emptied column item. With
 one remaining column, the wrapper dissolves and that column's contents stay in
 order. With no remaining columns, the wrapper disappears. Existing empty columns
 remain available for insertion drafts. Dissolution is part of the same result
-and inverse as the move or deletion. Move evidence keeps the moved subtree; a
+as the move or deletion. Move evidence keeps the moved subtree; a
 separate `modify` evidence record retires the removed wrappers.
 
 `wrapIn` accepts only targets declared in the schema's `WRAP_IN` matrix and
@@ -216,7 +215,7 @@ source field. `replaceBlock` uses `replace` intent, retires the old subtree and
 allocates a fresh subtree even for identical content. It accepts one valid
 standalone block. When both blocks have a closer, the saved closer's exact
 spelling stays in place. Unchanged surrounding nodes use separate `modify`
-evidence. Each operation returns exact inverse bytes, IDs and guards.
+evidence.
 
 ## Operation service
 
@@ -265,17 +264,14 @@ Below-threshold descendants get new IDs and their old IDs retire. `setText` with
 `field: "text"` also edits a plain body's text, preserving its final line ending
 and reconciling virtual fill-blank descendants.
 Copies allocate IDs throughout their subtree; recorded moves preserve each
-descendant ID. Inverse edits restore exact original bytes, and inverse mappings
-restore the recorded identities. Guards protect written nodes, removed
-identities and insertion boundaries.
+descendant ID.
 
 Recorded `duplicateBlocks` keeps the original and allocates each copied ID.
 External ambiguous duplicates keep provisional IDs and remain unresolved through
 later edits. Unchanged source placements cannot resolve that ambiguity.
 
 Structural operations also own the item and container delimiters they remove
-or add. Contiguous edits combine before inverse generation so restoring adjacent
-deleted delimiters preserves their original order. If a move inserts at a
+or add. If a move inserts at a
 removed container's boundary, that insertion takes precedence over removing an
 adjacent blank line.
 
@@ -325,6 +321,5 @@ It adds a blank separator when deleting the title would join adjacent paragraphs
 Delete retires the page and its subtree. The first page cannot merge backward.
 
 A successful result also carries `history`, containing original identity and
-clipboard state, source snapshots and logical focus. Its `inverse` records the
-edits, identity mapping and guards that describe the original bytes. The registry
-returns only an in-memory plan and has no operation that applies an inverse.
+clipboard state, source snapshots and logical focus. The registry returns
+only an in-memory plan.

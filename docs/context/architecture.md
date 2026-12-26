@@ -59,7 +59,7 @@ Preview draft planning and operation eligibility probes translate through I4's
 admitted input and return only projected display nodes. Read proofs retain the
 stored input and display view, without a candidate graph. Planning builds fresh
 unissued evidence for that call. Operation resolution
-and CLI dry runs project mapping, focus, inverse guards and refusal members onto
+and CLI dry runs project mapping, focus and refusal members onto
 the same display bindings. Their read evidence grants no write authority. CLI
 output validation accepts runtime tokens only for dry runs; write requests and
 durable outputs retain UUID checks. Refused applies project
@@ -189,7 +189,7 @@ Publication does not change author Content admission or make structurally valid
 authoring nodes unresolved. Deleted items retire through the existing identity
 owner. The shared child walker admits prompt item IDs alongside all sibling
 block and child IDs. Closed prompt construction
-runs before compiler capture, defaults and draft substitution; it rejects extra
+runs before compiler capture and defaults; it rejects extra
 own keys, accessors and non-plain objects before cloning can discard them.
 Outer metadata shares self-check's explicit whitelist. Narration source and
 fingerprints select only the question. Published practice remains optional and device-private.
@@ -251,13 +251,8 @@ snapshot never becomes reusable merely because its timestamp ages. Watcher event
 named path and its descendants; watcher errors drop the inventory. Renames arrive
 as unlink/add events. New and missing paths are discovered on every build.
 `packages/export-pipeline/src/preview/compile-page.ts` compiles one page into
-ordered node and region fragments, and renders a substituted draft node with the
-same page-local group, visibility, footnote and float facts. `compileDocument()`
-assembles cached page content with the document shell and exposes deck outline,
-top-bar, glossary-link and reading-script regions. `shellDigest` excludes page
-content and these regions. A refresh retains the latest compiled page per ID;
-unchanged fragment maps survive while the page result advances `seq`. Older
-contexts keep their own results without replacing newer session cache entries.
+ordered node fragments. `compileDocument()` assembles the compiled pages with the
+document shell.
 Course contexts prepare slugs, deck data and runtime plans before rendering,
 with one capability plan per module. Hosts supply `htmlOutput` with the published
 runtime assets and stylesheet names. Unresolved nodes arrive as a host-supplied

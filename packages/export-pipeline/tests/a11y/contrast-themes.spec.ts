@@ -630,7 +630,7 @@ test.describe("theme variants", () => {
 				<div class="praxity-block-assessment" data-contrast-probe="assessment-container">Assessment container</div>
 				<div class="praxity-table-scroll-region" data-contrast-probe="table"><table><tbody><tr><td>Cell</td></tr></tbody></table></div>
 				<div class="praxity-card-outline" data-contrast-probe="card">Card</div>
-				<div class="praxity-tabs-block" data-orientation="horizontal"><div class="mantine-Tabs-list" data-contrast-probe="tab-strip">Tabs</div></div>
+				<div class="praxity-tabs-static"><div class="praxity-tabs-list" data-contrast-probe="tab-strip">Tabs</div></div>
 				<div class="praxity-divider-line" data-contrast-probe="divider"></div>
 				<div><div class="praxity-order-item">One</div><div class="praxity-order-item" data-contrast-probe="separator">Two</div></div>
 				<div class="praxity-required-ring" data-contrast-probe="required">Required</div>

@@ -89,7 +89,6 @@ const GLOBAL_ONLY_SELECTORS = [
 	"praxity-math-inline",
 	"praxity-block-equation",
 	"praxity-block-title",
-	"praxity-course-footer",
 	"praxity-doodle",
 ] as const;
 
@@ -198,7 +197,6 @@ describe("desktop export CSS artifact", () => {
 		expect(full).toContain(".mantine-active");
 		expect(lite).not.toContain(".mantine-active");
 		expect(lite).toContain(".praxity-brand-header");
-		expect(lite).toContain(".praxity-course-footer");
 		expect(lite.length).toBeLessThan(full.length);
 	});
 

@@ -50,10 +50,6 @@ Identity resolution must preserve history when identical source, moved content a
 - `hashIdentitySnapshot`: Plans and retained store records use the same canonical bytes and content address.
 - `parseIdentitySnapshotRecord`: Fresh validated data. The retaining store owns this record and its canonical bytes.
 
-### `packages/content-identity/src/mappings.ts`
-
-- `invertIdentityMapping.pendingIds`: Restore prior pending status; a newly invalid draft still undoes to active.
-
 ### `packages/content-identity/src/merge.ts`
 
 - `mergeIdentity`: Merge decisions are pure. The caller reads git and installs only a conflict-free result.
@@ -106,7 +102,7 @@ Identity resolution must preserve history when identical source, moved content a
 - `resolve.matchExact.previous.sort`: Projections follow authored children; their shifted ordinals can overlap an absent child.
 - `resolve.depths`: Owners precede descendants. Each sibling stage gets one frozen score/anchor matrix; consuming its winners never gives rejected siblings a second, weaker margin test.
 - `resolve.conservedRenames`: Metadata-identical lesson roots can remain ambiguous even after every child has a conservative course-wide match. A complete conserved subtree proves the rename without relaxing any child score or choosing a positional winner.
-- `resolve.candidateGroups`: An inverse's unplaced pending donor still makes restored copies ambiguous.
+- `resolve.candidateGroups`: A recorded pending donor with no placement still makes restored copies ambiguous.
 - `resolve`: Resolve durable owners before assigning their identical descendants.
 - `resolve`: Keep as many IDs at their saved owner as possible before pairing moved copies.
 - `resolve.priorGroups`: Placement evidence preserves source locations, but cannot settle an earlier external duplicate. Its provisional IDs and displaced donor remain pending.
@@ -132,7 +128,6 @@ Identity resolution must preserve history when identical source, moved content a
 - `CanonicalDescriptor.revisionContent`: Full subtree semantics, independent of its matching descriptor.
 - `CanonicalDescriptor.readerRole`: Reader projections with no separate source-tree node.
 - `IdentityOperation.placements`: Binds result identities to the resulting parse, guarded by file revisions.
-- `IdentityOperation.inverse`: History restores recorded IDs, including retired IDs, without reallocating.
 - `IdentityDependencies.allocateRuntimeId`: Optional read-view allocator; returns rt- followed by 32 lowercase hex characters.
 - `IdentityDependencies.digest`: Synchronous SHA-256 of UTF-8 text. Hosts supply the implementation.
 - `ResolveIdentityInput.activeHistoryIds`: IDs active in validated history, plus IDs protected by author artifacts. Omit to keep all IDs durable.

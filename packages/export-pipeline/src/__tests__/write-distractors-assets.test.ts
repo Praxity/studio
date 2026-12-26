@@ -11,16 +11,11 @@ import {
 	compileCourse,
 	compilePage,
 	createCourseContext,
-	renderNode,
 	writeDistractorsContentInput,
 } from "../build";
 import { generateHtmlPages } from "../html-pages";
 import { narrationPlaylistFromConfig } from "../narration-playlist";
-import {
-	createCourseContextFromHtml,
-	getPageDependencies,
-	refreshCourseContext,
-} from "../preview/course-context";
+import { createCourseContextFromHtml } from "../preview/course-context";
 import {
 	admitWriteDistractorsRuntime,
 	captureWriteDistractorsRuntime,
@@ -211,12 +206,11 @@ it.each([
 	).rejects.toMatchObject(error);
 });
 it.each(["question", "count", "items"])(
-	"refuses stale public %s, duplicate block IDs and drafts",
+	"refuses stale public %s and duplicate block IDs",
 	async (field) => {
 		const input = fixture();
 		const block = input.content[0].blocks.find((block) => block.type === "writeDistractors");
 		if (!block) throw new Error("Missing prompt");
-		const context = await createCourseContext(input);
 		const changed = structuredClone(block);
 		(changed.data.content as Record<string, unknown>)[field] =
 			field === "question" ? "Changed" : field === "count" ? 3 : [{ id: "different" }];
@@ -224,7 +218,6 @@ it.each(["question", "count", "items"])(
 		await expect(
 			createCourseContext({ ...input, content: [{ ...input.content[0], blocks: [changed] }] }),
 		).rejects.toThrowError(error);
-		expect(() => renderNode(context, context.pages[0].id, block.id, changed)).toThrowError(error);
 		await expect(
 			createCourseContext({ ...input, content: [{ ...input.content[0], blocks: [block, block] }] }),
 		).rejects.toMatchObject({ code: "write-distractors-content-duplicate" });
@@ -274,7 +267,7 @@ it.each(["symbol", "nonenumerable", "getter", "prototype", "extra", "sparse", "u
 		expect(calls).toBe(0);
 	},
 );
-it("captures independent assets and dependencies across hidden edits and late older reads", async () => {
+it("captures independent assets across hidden edits", async () => {
 	const sibling = fixture("SIBLING_RIGHT", "SIBLING_LABEL", "SIBLING_OPTION", "sibling-");
 	const combine = (input: ReturnType<typeof fixture>) => ({
 		...input,
@@ -286,21 +279,14 @@ it("captures independent assets and dependencies across hidden edits and late ol
 	});
 	const input = combine(fixture());
 	const first = await createCourseContext(input);
-	const second = await refreshCourseContext(first, combine(fixture("RIGHT_B")), {});
-	const third = await refreshCourseContext(
-		second,
-		combine(fixture("RIGHT_B", "LABEL_B", "OPTION_B")),
-		{},
-	);
+	const second = await createCourseContext(combine(fixture("RIGHT_B")));
+	const third = await createCourseContext(combine(fixture("RIGHT_B", "LABEL_B", "OPTION_B")));
 	const asset = (context: typeof first) =>
 		writeDistractorsRuntimeAssets(context.writeDistractorsRuntime)[0];
 	expect(first.pages[0].blocks).toEqual(second.pages[0].blocks);
 	expect(asset(first).contentRevision).not.toBe(asset(second).contentRevision);
 	expect(asset(second).path).not.toBe(asset(third).path);
 	expect(first.pages[0].sourceDigest).not.toBe(second.pages[0].sourceDigest);
-	expect(getPageDependencies(first, first.pages[0].id, "fragments")).not.toEqual(
-		getPageDependencies(second, second.pages[0].id, "fragments"),
-	);
 	expect(first.slices[first.pages[0].lessonKey]?.digest).not.toBe(
 		second.slices[second.pages[0].lessonKey]?.digest,
 	);
@@ -320,13 +306,6 @@ it("captures independent assets and dependencies across hidden edits and late ol
 	const returned = asset(first);
 	returned.bytes.fill(0);
 	expect(asset(first).bytes.toString()).toBe(oldBytes);
-	const latest = await refreshCourseContext(
-		third,
-		combine(fixture("RIGHT_B", "LABEL_B", "OPTION_B")),
-		{},
-	);
-	expect(latest.pages[0].sourceDigest).toBe(third.pages[0].sourceDigest);
-	expect(asset(latest).path).toBe(asset(third).path);
 	const captured = await createCourseContextFromHtml(
 		config(combine(fixture())),
 		capturedOutput,
@@ -372,17 +351,6 @@ it("scans in-memory contexts and collectors for hidden bytes", async () => {
 		context.normalizedCourse,
 		...context.pages.flatMap((page) => [
 			writeDistractorsPageAssets(context.writeDistractorsRuntime, page.blocks),
-			...(
-				[
-					"fragments",
-					"shell",
-					"page-frame",
-					"deck-outline",
-					"glossary-document",
-					"reading-script",
-					"working-directory",
-				] as const
-			).map((consumer) => getPageDependencies(context, page.id, consumer)),
 			extractNarrationSegments(page.title, page.data ?? {}, page.blocks, {}, "en"),
 			narrationPlaylistFromConfig({
 				narrationEnabled: true,
@@ -443,8 +411,6 @@ it("scans in-memory contexts and collectors for hidden bytes", async () => {
 				},
 				capturedOutput,
 			),
-		() => refreshCourseContext(context, { ...input, writeDistractorsContents: [] }, {}),
-		() => renderNode(context, context.pages[0].id, context.pages[0].blocks[0].id, undefined, []),
 		() => generateHtmlPages(config(input), join(scratch, "scan-refusal")),
 	];
 	for (const action of failures) {
@@ -505,25 +471,6 @@ it("the hidden-byte scan detects nested Map, Set and error leaks", () => {
 		stackOnly,
 	])
 		expect(() => assertNoHidden([output], "SECRET")).toThrow();
-});
-
-it.each(["add", "duplicate", "drop"])("refuses a draft that would %s an activity", async (kind) => {
-	const input = fixture();
-	const context = await createCourseContext(input);
-	const page = context.pages[0];
-	const block = page.blocks.find((block) => block.type === "writeDistractors");
-	if (!block) throw new Error("Missing activity");
-	const blocks =
-		kind === "add"
-			? [...page.blocks, { ...structuredClone(block), id: "new-activity" }]
-			: kind === "duplicate"
-				? [...page.blocks, block]
-				: page.blocks.filter((candidate) => candidate.id !== block.id);
-	expect(() => renderNode(context, page.id, page.blocks[0].id, undefined, blocks)).toThrowError(
-		expect.objectContaining({
-			code: `write-distractors-content-${kind === "add" ? "missing" : kind === "drop" ? "orphaned" : "duplicate"}`,
-		}),
-	);
 });
 
 it("retains invalid-source diagnostics and skips only refused activities during admission", async () => {
@@ -588,7 +535,7 @@ it("retains invalid-source diagnostics and skips only refused activities during 
 	expect(writeDistractorsRuntimeAssets(invalidOnly.writeDistractorsRuntime)).toEqual([]);
 });
 
-it("rejects outer content accessors before fresh, refresh and captured context copies", async () => {
+it("rejects outer content accessors before fresh and captured context copies", async () => {
 	const input = fixture();
 	const previous = await createCourseContext(input);
 	let calls = 0;
@@ -604,7 +551,6 @@ it("rejects outer content accessors before fresh, refresh and captured context c
 		message: "write-distractors-content-invalid",
 	};
 	await expect(createCourseContext(hostile)).rejects.toMatchObject(expected);
-	await expect(refreshCourseContext(previous, hostile, {})).rejects.toMatchObject(expected);
 	const captured = {
 		...config(input),
 		get writeDistractorsContents(): never {
@@ -624,7 +570,7 @@ it("rejects outer content accessors before fresh, refresh and captured context c
 	expect(calls).toBe(0);
 });
 
-it.each(["fresh", "refresh", "captured", "draft"])(
+it.each(["fresh", "captured"])(
 	"retains a single discriminator read through asset admission at %s",
 	async (entry) => {
 		const input = fixture();
@@ -637,25 +583,16 @@ it.each(["fresh", "refresh", "captured", "draft"])(
 				return ++reads === 1 ? "writeDistractors" : "divider";
 			},
 		});
-		if (entry === "draft") {
-			const previous = await createCourseContext(fixture());
-			expect(renderNode(previous, previous.pages[0].id, activity.id, activity)).toBeDefined();
-		} else {
-			const context =
-				entry === "fresh"
-					? await createCourseContext(input)
-					: entry === "captured"
-						? await createCourseContextFromHtml(config(input), capturedOutput)
-						: await refreshCourseContext(await createCourseContext(fixture()), input, {});
-			expect(context.pages[0].blocks.find((block) => block.id === activity.id)?.type).toBe(
-				"writeDistractors",
-			);
-			expect(
-				writeDistractorsRuntimeAssets(context.writeDistractorsRuntime).map(
-					(asset) => asset.blockId,
-				),
-			).toEqual([activity.id]);
-		}
+		const context =
+			entry === "fresh"
+				? await createCourseContext(input)
+				: await createCourseContextFromHtml(config(input), capturedOutput);
+		expect(context.pages[0].blocks.find((block) => block.id === activity.id)?.type).toBe(
+			"writeDistractors",
+		);
+		expect(
+			writeDistractorsRuntimeAssets(context.writeDistractorsRuntime).map((asset) => asset.blockId),
+		).toEqual([activity.id]);
 		expect(reads).toBe(1);
 	},
 );

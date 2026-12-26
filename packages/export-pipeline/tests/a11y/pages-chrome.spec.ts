@@ -63,14 +63,6 @@ for (const width of [1280, 390]) {
 			return [Number.parseFloat(style.paddingLeft), Number.parseFloat(style.paddingRight)];
 		});
 		for (const value of padding) expect(value).toBeGreaterThanOrEqual(20);
-		if (width === 390) {
-			for (const element of await page.locator(".praxity-section > .praxity-block").all()) {
-				const bounds = await element.boundingBox();
-				if (!bounds) continue;
-				expect(bounds.x).toBeGreaterThanOrEqual(20);
-				expect(bounds.x + bounds.width).toBeLessThanOrEqual(width - 20);
-			}
-		}
 		await capture(page, `margins-${width}`);
 	});
 

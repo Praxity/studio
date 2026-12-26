@@ -8,7 +8,7 @@ import { tokenizeLesson } from "@praxity/grammar/src/v4/lex/index.ts";
 import { getDefinition, learnerInline, validateCourse } from "@praxity/grammar/src/v4/schema.ts";
 import { analyzeLessonTree } from "@praxity/grammar/src/v4/tree/index.ts";
 import { expect, it } from "vitest";
-import { type AppliedOperation, applyOperation } from "../src";
+import { applyOperation } from "../src";
 
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 const parse = (path: string, source: string) => ({
@@ -84,20 +84,10 @@ function fixture(a: string, b = "# B\nUnchanged\n") {
 		identity = r.identity;
 		return r;
 	};
-	const roundtrip = (r: AppliedOperation, before: typeof files, ids: string[]) => {
-		expect(identity.sourceMappings.map((m) => m.id)).toEqual(ids);
-		expect(
-			files.map((f) => ({
-				...f,
-				source: applyEdits(f.source, r.inverse.files.find((e) => e.path === f.path)?.edits ?? []),
-			})),
-		).toEqual(before);
-	};
 	return {
 		target,
 		run,
 		commit,
-		roundtrip,
 		get files() {
 			return files;
 		},
@@ -119,7 +109,6 @@ it.each(["\n", "\r\n", "mixed"])(
 			[{ target: "mailto:a@example.org" }, "[**Old**](mailto:a@example.org)"],
 		] as const) {
 			const f = fixture(source);
-			const before = f.files;
 			const ids = f.identity.sourceMappings.map((m) => m.id);
 			const t = f.target("[**Old**](https://example.org/a(b))");
 			const r = f.commit(f.run([t], args));
@@ -132,7 +121,7 @@ it.each(["\n", "\r\n", "mixed"])(
 			}
 			expect(r.intent).toBe("modify");
 			expect(r.mapping.every((m) => m.fate === "kept")).toBe(true);
-			f.roundtrip(r, before, ids);
+			expect(f.identity.sourceMappings.map((m) => m.id)).toEqual(ids);
 		}
 	},
 );
@@ -159,7 +148,7 @@ it.each(["tel:+15551234567", "mailto:a@example.org", "#page", "https://example.o
 		expect(f.files[0].source).toBe(`# A\n::: button [Label](${target}) {newTab}\n:::\n`);
 	},
 );
-it("E7 edit a mention's definition in another lesson, two files and exact inverse edits", () => {
+it("E7 edit a mention's definition in another lesson, two files", () => {
 	const f = fixture("# A\n[**PPE**]{}! [PPE]{}\n", "# B\n[**PPE**]{Old definition}\n");
 	const before = f.files;
 	const ids = f.identity.sourceMappings.map((m) => m.id);
@@ -175,7 +164,7 @@ it("E7 edit a mention's definition in another lesson, two files and exact invers
 	expect(
 		validateCourse(f.files.map((f) => parse(f.path, f.source))).glossary.get("PPE")?.definition,
 	).toBe("New {definition}\u202f!");
-	f.roundtrip(r, before, ids);
+	expect(f.identity.sourceMappings.map((m) => m.id)).toEqual(ids);
 });
 it("E7 rename one repeated mention creates its definer and keeps emphasis", () => {
 	const f = fixture("# A\n[**PPE**]{}! [PPE]{}\n", "# B\n[PPE]{Equipment}\n");
@@ -185,19 +174,18 @@ it("E7 rename one repeated mention creates its definer and keeps emphasis", () =
 		ok: false,
 		code: "invalid-args",
 	});
-	const r = f.commit(
+	f.commit(
 		f.run([f.target("[**PPE**]{}")], { text: "Gear", definition: "Protection", rename: "one" }),
 	);
 	expect(f.files[0].source).toBe("# A\n[**Gear**]{Protection}! [PPE]{}\n");
 	expect(f.files[1]).toEqual(before[1]);
-	f.roundtrip(r, before, ids);
+	expect(f.identity.sourceMappings.map((m) => m.id)).toEqual(ids);
 });
-it("E7 rename all tokens across files as one mapping fixture and exact inverse", () => {
+it("E7 rename all tokens across files as one mapping fixture", () => {
 	const f = fixture(
 		"# A\n[**PPE**]{}! [PPE]{}\n\n`[PPE]{}`\n",
 		"# B\n[PPE]{Equipment} and [*PPE*]{}\n",
 	);
-	const before = f.files;
 	const ids = f.identity.sourceMappings.map((m) => m.id);
 	expect(f.run([f.target("[**PPE**]{}")], { text: "Gear" })).toMatchObject({
 		ok: false,
@@ -210,7 +198,7 @@ it("E7 rename all tokens across files as one mapping fixture and exact inverse",
 	expect(f.files[1].source).toBe("# B\n[Gear]{Protection} and [*Gear*]{}\n");
 	expect(r.mapping.every((m) => m.fate === "kept")).toBe(true);
 	expect(validateCourse(f.files.map((f) => parse(f.path, f.source))).diagnostics).toEqual([]);
-	f.roundtrip(r, before, ids);
+	expect(f.identity.sourceMappings.map((m) => m.id)).toEqual(ids);
 });
 it("G9 one stale member refuses several targets with no changes", () => {
 	const f = fixture("# A\n[A](https://example.org) [B](https://example.org)\n");
@@ -230,9 +218,8 @@ it("several tokens in one owner and across files share a result", () => {
 		"# A\n[A](https://example.org) [B](https://example.org)\n",
 		"# B\n[C](https://example.org)\n",
 	);
-	const before = f.files;
 	const ids = f.identity.sourceMappings.map((m) => m.id);
-	const r = f.commit(
+	f.commit(
 		f.run(
 			[
 				f.target("[A](https://example.org)"),
@@ -244,7 +231,7 @@ it("several tokens in one owner and across files share a result", () => {
 	);
 	expect(f.files[0].source).toBe("# A\n[New](https://example.org) [New](https://example.org)\n");
 	expect(f.files[1].source).toBe("# B\n[New](https://example.org)\n");
-	f.roundtrip(r, before, ids);
+	expect(f.identity.sourceMappings.map((m) => m.id)).toEqual(ids);
 });
 
 it("G9 stale token spelling and node fingerprint identify the failing member", () => {
@@ -312,18 +299,17 @@ it("one mention can join an existing term and edit that term's remote definer", 
 	expect(f.files[0].source).toBe("# A\n[Gear]{} [PPE]{}\n");
 	expect(f.files[1].source).toBe("# B\n[PPE]{Equipment} [Gear]{New protection}\n");
 });
-it("definition accepts contained multiline plain text and exact inverse edits", () => {
+it("definition accepts contained multiline plain text", () => {
 	const f = fixture("# A\r\n[**PPE**]{Equipment}\r\n");
-	const before = f.files;
 	const ids = f.identity.sourceMappings.map((m) => m.id);
-	const r = f.commit(
+	f.commit(
 		f.run([f.target("[**PPE**]{Equipment}")], { definition: "First line\r\nSecond line\u202f!" }),
 	);
 	expect(f.files[0].source).toBe("# A\r\n[**PPE**]{First line\r\nSecond line\u202f!}\r\n");
 	expect(
 		validateCourse(f.files.map((f) => parse(f.path, f.source))).glossary.get("PPE")?.definition,
 	).toBe("First line\r\nSecond line\u202f!");
-	f.roundtrip(r, before, ids);
+	expect(f.identity.sourceMappings.map((m) => m.id)).toEqual(ids);
 });
 it("G9 a later member's malformed formatted label is named", () => {
 	const f = fixture(
@@ -361,22 +347,21 @@ it("a valid inline edit in an invalid draft preserves pending identities and unt
 	const source =
 		"\uFEFF# A\r\n::: note {tone=invalid}\n[Label](https://example.org)\r\n:::\n\nUnowned\u202f?\r\n";
 	const f = fixture(source);
-	const before = f.files;
 	const ids = f.identity.sourceMappings.map((m) => m.id);
 	const r = f.commit(f.run([f.target("[Label](https://example.org)")], { text: "New" }));
 	expect(f.files[0].source).toBe(source.replace("[Label]", "[New]"));
 	expect(r.mapping.some((m) => m.fate === "pending")).toBe(true);
 	expect(r.mapping.every((m) => m.fate === "pending" || m.fate === "kept")).toBe(true);
-	f.roundtrip(r, before, ids);
+	expect(f.identity.sourceMappings.map((m) => m.id)).toEqual(ids);
 });
 it("rename-all includes terms in page titles and keeps page identities", () => {
 	const f = fixture("# [PPE]{}\n[PPE]{}\n", "# B\n[PPE]{Equipment}\n");
-	const before = f.files;
 	const ids = f.identity.sourceMappings.map((m) => m.id);
 	const r = f.commit(f.run([f.target("[PPE]{}")], { text: "Gear", rename: "all" }));
 	expect(f.files[0].source).toBe("# [Gear]{}\n[Gear]{}\n");
+	expect(f.files[1].source).toBe("# B\n[Gear]{Equipment}\n");
 	expect(r.summary.params.count).toBe(3);
-	f.roundtrip(r, before, ids);
+	expect(f.identity.sourceMappings.map((m) => m.id)).toEqual(ids);
 });
 it("converted-course inline target edits keep LF, CRLF and mixed bytes and every identity", () => {
 	const flatten = (nodes: readonly InlineNode[]): InlineNode[] =>
@@ -394,7 +379,6 @@ it("converted-course inline target edits keep LF, CRLF and mixed bytes and every
 		const b = `${read("toolkit/welcome")}\n\n[Toolkit resource](https://example.org)\n`;
 		for (const path of ["a.prax", "b.prax"]) {
 			const f = fixture(a, b);
-			const before = f.files;
 			const ids = f.identity.sourceMappings.map((m) => m.id);
 			const source = path === "a.prax" ? a : b;
 			const links = flatten(learnerInline(parse(path, source))).filter((n) => n.kind === "link");
@@ -412,11 +396,11 @@ it("converted-course inline target edits keep LF, CRLF and mixed bytes and every
 				),
 			);
 			expect(r.mapping.every((m) => m.fate === "kept")).toBe(true);
-			f.roundtrip(r, before, ids);
+			expect(f.identity.sourceMappings.map((m) => m.id)).toEqual(ids);
 		}
 	}
 });
-it("1,000-seed inline gate: ranges, UTF-8 bytes, complete fates and exact undo", () => {
+it("1,000-seed inline gate: ranges, UTF-8 bytes, complete fates", () => {
 	for (let seed = 1; seed <= 1000; seed++) {
 		const eol = seed % 3 === 0 ? "\r\n" : "\n";
 		const token = seed % 2 ? "[**PPE**]{}" : "[**Old**](https://example.org/a(b))";
@@ -457,6 +441,6 @@ it("1,000-seed inline gate: ranges, UTF-8 bytes, complete fates and exact undo",
 		}
 		expect(validateCourse(f.files.map((f) => parse(f.path, f.source))).diagnostics).toEqual([]);
 		expect(r.mapping.every((m) => m.fate === "kept")).toBe(true);
-		f.roundtrip(r, before, ids);
+		expect(f.identity.sourceMappings.map((m) => m.id)).toEqual(ids);
 	}
 }, 120_000);
