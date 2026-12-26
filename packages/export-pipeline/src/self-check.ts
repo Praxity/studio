@@ -160,7 +160,7 @@ export async function writeSelfCheckAssets(
 ): Promise<CourseArtifactFile[]> {
 	return writeAuthoredContentAssets(retained(runtime).assets, distDir);
 }
-export function selfCheckAssetReferences(runtime: SelfCheckRuntime): SelfCheckAssetReference[] {
+function selfCheckAssetReferences(runtime: SelfCheckRuntime): SelfCheckAssetReference[] {
 	return retained(runtime).assets.map(({ blockId, contentRevision, path, sha256 }) => ({
 		blockId,
 		contentRevision,
