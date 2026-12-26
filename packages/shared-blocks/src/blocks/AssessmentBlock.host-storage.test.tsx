@@ -489,7 +489,7 @@ it.each(
 			type(noise.slice(0, length));
 			expect(status).toHaveTextContent(notice);
 			expect(provider.get("open")).toEqual(saved);
-			while (status.textContent) type(noise.slice(0, --length));
+			while (status.textContent) type(noise.slice(0, (length -= 10)));
 			expect(length).toBeGreaterThan(3500);
 			const submit = () =>
 				fireEvent.click(document.querySelector("[data-assessment-submit]") as HTMLElement);
