@@ -144,7 +144,6 @@ for (const persist of [true, false]) {
 		const second = await service.resolve(request);
 		if (!second.ok) throw new Error("Repeated read plan refused");
 		expect(second.mapping).toEqual(first.mapping);
-		expect(second.inverse).toEqual(first.inverse);
 		expect(await service.resolve(edit(target, "# Escape\n"))).toMatchObject({
 			ok: false,
 			code: "escapes-range",
@@ -299,7 +298,6 @@ it("dry-run projects new, deleted and replacement identities without returning a
 			"files",
 			"focus",
 			"intent",
-			"inverse",
 			"mapping",
 			"ok",
 			"summary",

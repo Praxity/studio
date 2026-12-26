@@ -351,13 +351,13 @@ test.describe("nav config variants", () => {
 		await page.setViewportSize({ width: 600, height: 900 });
 		await page.goto(`${baseUrl}/page-2.html`, { waitUntil: "domcontentloaded" });
 		await waitForHydration(page);
-		const layout = page.locator(".praxity-viewer-shell, .praxity-layout-wrapper").first();
+		const layout = page.locator(".praxity-layout-wrapper").first();
 		await expect(layout).toBeVisible();
 		await expect(page.locator(".praxity-top-bar")).toBeVisible();
 
 		const widths = await page.evaluate(() => ({
 			layout: document
-				.querySelector<HTMLElement>(".praxity-viewer-shell, .praxity-layout-wrapper")
+				.querySelector<HTMLElement>(".praxity-layout-wrapper")
 				?.getBoundingClientRect().width,
 			topBar: document.querySelector<HTMLElement>(".praxity-top-bar")?.getBoundingClientRect()
 				.width,

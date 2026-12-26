@@ -493,7 +493,6 @@ export async function readCourseIdentity(
 				})),
 				snapshots,
 				mapping: [],
-				inverseMapping: [],
 				sourceMappings: view.sourceMappings,
 				unresolved: view.unresolved,
 				contested: [],
@@ -601,18 +600,6 @@ export function resolveReadOperation(
 		files: planned.files,
 		intent: planned.intent,
 		mapping: planned.mapping.map(mapping),
-		inverse: {
-			files: planned.inverse.files,
-			mapping: planned.inverse.mapping.map(mapping),
-			guards: planned.inverse.guards.map((guard) => {
-				if (guard.kind === "written") return { ...guard, ref: ref(guard.ref) };
-				return {
-					...guard,
-					ref: ref(guard.ref),
-					...(guard.kind === "deleted" ? { nodeId: display(guard.nodeId) } : {}),
-				};
-			}),
-		},
 		summary: planned.summary,
 		diagnostics: planned.diagnostics.map((diagnostic) => ({
 			...diagnostic,
@@ -2253,10 +2240,6 @@ async function resolveAdmittedCourseIdentity(
 					.map(([id]) => ({ oldId: id, newId: id, fate: "kept" as const }));
 				identity.mapping = [
 					...identity.mapping.filter((mapping) => !mapping.oldId || !ids.has(mapping.oldId)),
-					...kept,
-				];
-				identity.inverseMapping = [
-					...identity.inverseMapping.filter((mapping) => !mapping.oldId || !ids.has(mapping.oldId)),
 					...kept,
 				];
 				identity.exportIds = identity.exportIds.filter((id) => !ids.has(id));

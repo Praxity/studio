@@ -370,7 +370,6 @@ describe("duplicate settlement from validated history", () => {
 		const pending = apply(initial, changed, [
 			{
 				intent: "modify",
-				inverse: true,
 				files: [
 					{
 						path: "a.prax",
@@ -690,7 +689,6 @@ describe("duplicate settlement from validated history", () => {
 		const restored = apply(pending, { "one.prax": duplicate }, [
 			{
 				intent: "modify",
-				inverse: true,
 				files: [
 					{
 						path: "one.prax",

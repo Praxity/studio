@@ -82,14 +82,6 @@ describe.each(sourceEditCorpus)("byte contract: $name", (entry) => {
 					...f.dependencies,
 				}),
 			).toMatchObject({ ok: false, code: "stale" });
-			expect(
-				Buffer.from(
-					applyEdits(
-						next,
-						result.inverse.files.flatMap((file) => file.edits),
-					),
-				),
-			).toEqual(Buffer.from(entry.source));
 		});
 	}
 });

@@ -16,8 +16,6 @@ import { assessmentFeedbackText } from "@praxity/content-model";
 import { findLineEnding, preserveLineEndings } from "@praxity/grammar/src/line-endings.ts";
 import type {
 	FocusTarget,
-	InsertionPoint,
-	InverseGuard,
 	NodeRef,
 	OperationIntent,
 	OperationRefusal,
@@ -42,7 +40,6 @@ import {
 	deletionRange,
 	draftRange,
 	escapes,
-	inverseEdits,
 	type LocatedNode,
 	locateTree,
 	minimalEdit,
@@ -465,43 +462,6 @@ function resolveBoundary(target: OperationTarget, state: State, context: Operati
 			after: afterAnchor?.id ?? null,
 			before: beforeAnchor?.id ?? null,
 		},
-	};
-}
-function boundaryAt(
-	state: State,
-	offset: number,
-	identity: IdentityResolution,
-	parentPath?: readonly number[],
-): InsertionPoint {
-	const parent =
-		(parentPath && state.nodes.find((node) => samePath(node.path, parentPath))) ??
-		[...state.nodes]
-			.reverse()
-			.find(
-				(n) =>
-					["lesson", "page", "item", "block", "back"].includes(n.node.kind) &&
-					(n.node.header?.end ?? n.node.span.start) <= offset &&
-					(n.node.closer?.start ?? n.node.span.end) >= offset,
-			) ??
-		state.nodes[0];
-	const ids = (node: LocatedNode | undefined) =>
-		node
-			? (identity.sourceMappings.find(
-					(m) => m.file === state.file.path && samePath(m.path, node.path),
-				)?.id ?? null)
-			: null;
-	const children = state.nodes.filter((n) => n.parent === parent);
-	return {
-		kind: "insertion",
-		parentId: ids(parent),
-		after: ids(
-			[...children]
-				.reverse()
-				.find((n) => (parentPath ? n.node.span.start < offset : n.node.span.end <= offset)),
-		),
-		before: ids(
-			children.find((n) => (parentPath ? n.node.span.start >= offset : n.node.span.end > offset)),
-		),
 	};
 }
 function insertion(state: State, offset: number, text: string, preserveRaw = false) {
@@ -2015,128 +1975,6 @@ function apply(
 		toRevision: context.digest(applyEdits(state.file.source, state.edits)),
 		edits: state.edits,
 	}));
-	const guards: InverseGuard[] = [];
-	for (const state of states.values()) {
-		const after = documents.find((d) => d.path === state.file.path) as ParsedDocument;
-		const nextState = {
-			...state,
-			file: { path: state.file.path, source: after.tree.stream.source },
-			document: after,
-			nodes: locateTree(after.tree),
-		};
-		for (const root of writtenRoots.filter((r) => r.file === state.file.path)) {
-			const placement = identity.sourceMappings.find(
-				(m) => m.file === root.file && samePath(m.path, root.path),
-			);
-			if (placement)
-				guards.push({
-					kind: "written",
-					file: state.file.path,
-					ref: {
-						kind: "node",
-						nodeId: placement.id,
-						path: placement.path,
-						fingerprint: placement.fingerprint,
-					},
-					text: after.tree.stream.source.slice(placement.span.start, placement.span.end),
-				});
-		}
-		for (const [editIndex, edit] of inverseEdits(state.file.source, state.edits).entries()) {
-			if (
-				(request.operation === "editSource" && intent !== "delete") ||
-				request.operation === "setProperty" ||
-				request.operation === "setText" ||
-				request.operation === "editInline" ||
-				request.operation === "setPageTitle"
-			)
-				continue;
-			const moved =
-				intent === "move" &&
-				identity.sourceMappings.find(
-					(node) =>
-						writtenRoots.some(
-							(root) => root.file === state.file.path && samePath(root.path, node.path),
-						) &&
-						node.file === state.file.path &&
-						node.span.start >= edit.start &&
-						node.span.start < edit.end,
-				);
-			const parentPath = moved
-				? moved.path.slice(0, -1)
-				: request.operation === "movePage"
-					? []
-					: undefined;
-			const ref = boundaryAt(
-				nextState,
-				moved ? moved.span.start : edit.start,
-				identity,
-				parentPath,
-			);
-			const slice = (id: string | null) => {
-				const map = identity.sourceMappings.find((m) => m.id === id);
-				return map ? after.tree.stream.source.slice(map.span.start, map.span.end) : null;
-			};
-			for (const point of moved
-				? [ref, boundaryAt(nextState, moved.span.end, identity, parentPath)]
-				: [ref])
-				guards.push({
-					kind: "insertion-boundary",
-					file: state.file.path,
-					ref: point,
-					beforeText: slice(point.before),
-					afterText: slice(point.after),
-				});
-			const baseEdit = state.edits[editIndex];
-			for (const target of targets.filter(
-				(t) =>
-					t.state === state &&
-					removed.has(t.id) &&
-					t.entry.node.span.start >= baseEdit.start &&
-					t.entry.node.span.end <= baseEdit.end,
-			)) {
-				for (const old of context.identity.sourceMappings.filter(
-					(m) => m.file === state.file.path && below(m.path, target.entry.path),
-				)) {
-					guards.push({ kind: "deleted", file: state.file.path, nodeId: old.id, ref });
-				}
-			}
-		}
-		for (const map of identity.mapping.filter(
-			(m) => (m.fate === "retired" || m.fate === "absorbed") && m.oldId,
-		)) {
-			if (guards.some((g) => g.kind === "deleted" && g.nodeId === map.oldId)) continue;
-			const old = context.identity.sourceMappings.find(
-				(m) => m.file === state.file.path && m.id === map.oldId,
-			);
-			if (!old) continue;
-			const owner = targets.find((t) => t.state === state && below(old.path, t.entry.path));
-			const written =
-				owner &&
-				identity.sourceMappings.find(
-					(m) => m.file === state.file.path && m.id === (absorbed.get(owner.id) ?? owner.id),
-				);
-			if (written)
-				guards.push({
-					kind: "deleted",
-					file: state.file.path,
-					nodeId: map.oldId as string,
-					ref: boundaryAt(nextState, written.span.start, identity, written.path),
-				});
-			else {
-				const index = state.edits.findIndex(
-					(e) => e.start < old.span.end && e.end > old.span.start,
-				);
-				const edit = inverseEdits(state.file.source, state.edits)[index];
-				if (edit)
-					guards.push({
-						kind: "deleted",
-						file: state.file.path,
-						nodeId: map.oldId as string,
-						ref: boundaryAt(nextState, edit.start, identity),
-					});
-			}
-		}
-	}
 	const diagnostics = sourceDiagnostics(documents, identity, prepared.descriptors);
 	let focusId =
 		identity.sourceMappings.find(
@@ -2183,16 +2021,6 @@ function apply(
 		files: fileEdits,
 		intent,
 		mapping: identity.mapping,
-		inverse: {
-			files: fileEdits.map((f) => ({
-				path: f.path,
-				fromRevision: f.toRevision,
-				toRevision: f.fromRevision,
-				edits: inverseEdits((states.get(f.path) as State).file.source, f.edits),
-			})),
-			mapping: identity.inverseMapping,
-			guards,
-		},
 		summary: {
 			key: ["op", request.operation].join(".") as `op.${string}`,
 			params: {
