@@ -1734,7 +1734,7 @@ describe("computeViewerSourceHash", () => {
 			expect(deckCss).toContain("@media print");
 			for (const selector of [
 				".praxity-block",
-				".praxity-viewer-shell",
+				".praxity-layout-wrapper",
 				".praxity-floating-toc",
 				".praxity-slide",
 				"forced-colors",

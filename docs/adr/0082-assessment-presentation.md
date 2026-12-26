@@ -120,8 +120,8 @@ Assessment controls must preserve native semantics, question descriptions and de
   so learner controls never flash empty while state is being restored. The description explains the
   question, so it must be announced with the response controls rather than only sitting next to
   them. Retry returns to an answer control, not its keyboard-scrollable region. Wait until the
-  response is enabled again, and stay inside this question. Responses without an enabled control
-  (file upload) fall back to the question. WebKit can focus a hotspot outside its nested scroller
+  response is enabled again, and stay inside this question. A response without an enabled control
+  falls back to the question. WebKit can focus a hotspot outside its nested scroller
   after retry reflows. Keep Try again mounted until focus has left it, avoiding a stop on body.
 
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not

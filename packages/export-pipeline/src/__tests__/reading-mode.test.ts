@@ -1014,29 +1014,11 @@ const PENDING_FAMILIES = [
 	"assessment:hotspot",
 	"assessment:matrix",
 	"assessment:textResponse",
-	"assessment:fileUpload",
-	"assessment:audioRecording",
-	"assessment:videoRecording",
-	"assessment:speech",
-	"assessment:dictation",
 ];
 
 const pendingBlocks: PraxityBlock[] = [
 	...AUTHORING_CATALOG.flatMap(({ keyword }) => sourcePage(catalogStarter(keyword)).blocks),
 	...sourcePage(PRACTICE_SOURCE).blocks,
-	...(["fileUpload", "audioRecording", "videoRecording", "speech", "dictation"] as const).map(
-		(kind) =>
-			({
-				id: `respond-${kind}`,
-				type: "assessment",
-				data: {
-					assessmentType: kind,
-					stem: [{ id: `stem-${kind}`, type: "text", data: { content: "<p>Respond.</p>" } }],
-					response: { type: kind },
-					feedback: {},
-				},
-			}) as unknown as PraxityBlock,
-	),
 ].filter((block) => PENDING_FAMILIES.includes(pendingKey(block)));
 
 function pendingKey(block: PraxityBlock): string {
@@ -1123,19 +1105,14 @@ describe("reading policy", () => {
 	it("classifies every assessment response kind", () => {
 		expect(Object.keys(RESPONSE_READING_TREATMENT).sort()).toEqual(
 			[
-				"audioRecording",
 				"categorize",
 				"choice",
-				"dictation",
-				"fileUpload",
 				"fillBlank",
 				"hotspot",
 				"matching",
 				"matrix",
 				"sequence",
-				"speech",
 				"textResponse",
-				"videoRecording",
 			].sort(),
 		);
 	});

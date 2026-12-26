@@ -2,7 +2,7 @@ import { supportsDeckPassGate } from "@praxity/content-model";
 import { describe, expect, it } from "vitest";
 
 describe("deck Pass response capability", () => {
-	it.each(["textResponse", "fileUpload", "matrix", "likert"])("excludes %s", (type) => {
+	it.each(["textResponse", "matrix"])("excludes %s", (type) => {
 		expect(supportsDeckPassGate(type)).toBe(false);
 	});
 	it.each([

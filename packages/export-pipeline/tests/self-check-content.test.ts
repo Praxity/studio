@@ -158,25 +158,11 @@ it("gives each activity its own asset and changes it on model and same-length hi
 		return found;
 	};
 	const firstAsset = asset(first, input.selfCheckContents[0].blockId);
-	const assetSlice = first.slices.assets;
-	if (!assetSlice) throw new Error("Missing asset dependencies");
-	expect((assetSlice.value as Map<string, string>).get(firstAsset.path)).toBe(
-		firstAsset.contentRevision,
-	);
 	expect(firstAsset.path).toMatch(/^self-check\/[a-f0-9]{64}\.js$/);
 	expect(firstAsset.bytes.toString()).toContain("MODEL_ONE");
 	expect(asset(model, firstAsset.blockId).path).not.toBe(firstAsset.path);
 	expect(asset(hint, firstAsset.blockId).path).not.toBe(asset(model, firstAsset.blockId).path);
 	expect(asset(hint, sibling.id).path).toBe(asset(first, sibling.id).path);
-	expect(first.pages[0].assetPaths).toContain(firstAsset.path);
-	expect(first.pages[0].sourceDigest).not.toBe(model.pages[0].sourceDigest);
-	expect(model.pages[0].sourceDigest).not.toBe(hint.pages[0].sourceDigest);
-	expect(first.slices[first.pages[0].lessonKey]?.digest).not.toBe(
-		model.slices[model.pages[0].lessonKey]?.digest,
-	);
-	expect(model.slices[model.pages[0].lessonKey]?.digest).not.toBe(
-		hint.slices[hint.pages[0].lessonKey]?.digest,
-	);
 	expect(compilePage(first, first.pages[0].id).html).toContain(firstAsset.path);
 	expect(compilePage(hint, hint.pages[0].id).html).toContain(asset(hint, firstAsset.blockId).path);
 	expect(JSON.stringify(hint)).not.toMatch(/MODEL_|HINT_|LABEL_/);
@@ -201,7 +187,6 @@ it("does not emit assets for refused nodes", async () => {
 		]),
 	});
 	expect(selfCheckRuntimeAssets(refusedWithoutContent.selfCheckRuntime)).toEqual([]);
-	expect(context.pages[0].assetPaths).toEqual([]);
 	expect(compilePage(context, context.pages[0].id).html).not.toContain("self-check/");
 	const htmlContext = await createCourseContextFromHtml(
 		{
@@ -220,7 +205,6 @@ it("does not emit assets for refused nodes", async () => {
 		context.selfCheckRuntime,
 	);
 	expect(selfCheckRuntimeAssets(htmlContext.selfCheckRuntime)).toEqual([]);
-	expect(htmlContext.pages[0].assetPaths).toEqual([]);
 	const nested = await createCourseContext({
 		...input,
 		content: input.content.map((page) => ({

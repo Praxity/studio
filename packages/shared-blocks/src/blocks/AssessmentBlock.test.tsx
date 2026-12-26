@@ -13,6 +13,8 @@ import type { AssessmentBlockData, ChoiceResponse, FillBlankResponse } from "../
 import { PreviewAssessmentBlock } from "./AssessmentBlock";
 import auditQuestions from "./free-response-description-audit.json" with { type: "json" };
 
+Object.defineProperty(document, "fonts", { configurable: true, value: new EventTarget() });
+
 it("uses the compiled policy while an editor mount retains its local fallback", () => {
 	const data: AssessmentBlockData = {
 		assessmentType: "choice",
@@ -122,7 +124,6 @@ it("dates a journal only when saved, preserves its date at restore, and keeps it
 	vi.useFakeTimers();
 	vi.setSystemTime(new Date("2026-10-08T14:05:00.000Z"));
 	try {
-		Object.defineProperty(document, "fonts", { configurable: true, value: new EventTarget() });
 		const state = installLearnerBlockState();
 		const report = vi.fn();
 		document.addEventListener("praxity:assessment-response", report);
@@ -180,7 +181,7 @@ it("doesn't say where a private answer is kept in a view-only launch, which keep
 		private: true,
 		feedback: {},
 		stem: [{ id: "stem", type: "text", data: { content: "Reflect" } }],
-		response: { type: "textResponse", inputType: "short" },
+		response: { type: "textResponse", inputType: "long" },
 	} as AssessmentBlockData;
 	const saved = render(<PreviewAssessmentBlock blockId="private" data={data} />, {
 		wrapper: Wrapper,
@@ -362,7 +363,7 @@ it("persists a text edit with fresh authority after provider replacement", () =>
 			blockId="text-ticket"
 			data={makeChoiceData({
 				assessmentType: "textResponse",
-				response: { type: "textResponse", inputType: "short" },
+				response: { type: "textResponse", inputType: "long" },
 			})}
 		/>,
 		{ wrapper: Wrapper },
@@ -405,7 +406,6 @@ it("persists Try again with fresh authority after provider replacement", () => {
 });
 
 it.each(auditQuestions)("retains all four paragraphs captured for $id", ({ id, data }) => {
-	Object.defineProperty(document, "fonts", { configurable: true, value: new EventTarget() });
 	const view = render(
 		<LocaleContext.Provider value="fr">
 			<PreviewAssessmentBlock blockId={id} data={data as AssessmentBlockData} />
@@ -425,7 +425,6 @@ it.each([
 	["en", "First paragraph.", "Second paragraph.", "Final paragraph."],
 	["fr", "Premier paragraphe.", "Deuxième paragraphe.", "Dernier paragraphe."],
 ])("renders and reports every description block in %s", (locale, first, second, last) => {
-	Object.defineProperty(document, "fonts", { configurable: true, value: new EventTarget() });
 	const report = vi.fn();
 	document.addEventListener("praxity:assessment-response", report);
 	try {
@@ -841,7 +840,6 @@ describe("assessment review states", () => {
 	it.each([
 		["matrix", "single"],
 		["matrix", "multiple"],
-		["likert", "single"],
 	] as const)("locks submitted %s %s selections until retry", (assessmentType, selectionMode) => {
 		render(
 			<Wrapper>
@@ -1605,7 +1603,7 @@ describe("PreviewAssessmentBlock — choice", () => {
 									data: { content: "<p>What did you notice?</p>" },
 								},
 							],
-							response: { type: "textResponse", inputType: "short" },
+							response: { type: "textResponse", inputType: "long" },
 							feedback: {},
 							gradingMode: "none",
 							private: true,
@@ -1649,7 +1647,7 @@ describe("PreviewAssessmentBlock — choice", () => {
 			const data = {
 				assessmentType: "textResponse",
 				stem: [{ id: "s1", type: "text", data: { content: "<p>Notes</p>" } }],
-				response: { type: "textResponse", inputType: "short" },
+				response: { type: "textResponse", inputType: "long" },
 				feedback: {},
 				gradingMode,
 			} as AssessmentBlockData;
@@ -1675,7 +1673,7 @@ describe("PreviewAssessmentBlock — choice", () => {
 						{
 							assessmentType: "textResponse",
 							stem: [{ id: "s1", type: "text", data: { content: "<p>Pause here</p>" } }],
-							response: { type: "textResponse", inputType: "short" },
+							response: { type: "textResponse", inputType: "long" },
 							feedback: {},
 							gradingMode: "none",
 							private: true,
@@ -1699,10 +1697,9 @@ describe("PreviewAssessmentBlock — choice", () => {
 						{
 							assessmentType: "textResponse",
 							stem: [{ id: "s1", type: "text", data: { content: "<p>Pause here</p>" } }],
-							response: { type: "textResponse", inputType: "short", downloadAs: "both" },
+							response: { type: "textResponse", inputType: "long", downloadAs: "both" },
 							feedback: {},
 							gradingMode: "none",
-							private: true,
 							buttonLabel: "Keep this in mind",
 						} as AssessmentBlockData
 					}
@@ -1788,7 +1785,7 @@ describe("PreviewAssessmentBlock — choice", () => {
 					data: { content: '<p><span class="praxity-doodle">Visible prompt</span></p>' },
 				},
 			],
-			response: { type: "textResponse", inputType: "short" },
+			response: { type: "textResponse", inputType: "long" },
 			feedback: {},
 			gradingMode: "none",
 		} as AssessmentBlockData;

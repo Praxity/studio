@@ -162,14 +162,6 @@ a:visited {
 	}
 }
 
-.praxity-section:first-of-type {
-	padding-top: 0;
-}
-
-.praxity-section:last-of-type {
-	padding-bottom: 0;
-}
-
 .praxity-block {
 	scroll-margin-top: 4rem;
 	margin-top: var(--praxity-block-spacing, var(--space-4));
@@ -554,19 +546,6 @@ body.praxity-layout-minimal .praxity-page-nav {
 	}
 }
 
-.praxity-course-menu .mantine-NavLink-root[data-active] {
-	background: var(--praxity-color-background-alt) !important;
-	color: var(--praxity-color-text) !important;
-}
-
-.praxity-course-menu .mantine-NavLink-root[data-active]:hover {
-	background: color-mix(
-		in oklab,
-		var(--praxity-color-accent) 15%,
-		var(--praxity-color-background)
-	) !important;
-}
-
 .praxity-top-bar {
 	display: flex;
 	align-items: center;
@@ -758,8 +737,6 @@ textarea {
 	box-shadow: none;
 }
 
-[data-block-type="button"] .mantine-Button-root,
-[data-block-type="document"] .mantine-Button-root,
 [data-block-type="assessment"] .mantine-Button-root {
 	--button-bg: var(--praxity-color-button-background) !important;
 	--button-hover: var(--praxity-color-button-background) !important;
@@ -768,8 +745,6 @@ textarea {
 	color: var(--button-color) !important;
 }
 
-[data-block-type="button"] .mantine-Button-root[data-variant="outline"],
-[data-block-type="document"] .mantine-Button-root[data-variant="outline"],
 [data-block-type="assessment"] .mantine-Button-root[data-variant="outline"] {
 	--button-bg: transparent !important;
 	--button-color: var(
@@ -781,39 +756,15 @@ textarea {
 		var(--praxity-color-button-outline, var(--praxity-color-button-background)) !important;
 }
 
-[data-block-type="button"] .mantine-Button-root[data-variant="light"],
-[data-block-type="document"] .mantine-Button-root[data-variant="light"],
 [data-block-type="assessment"] .mantine-Button-root[data-variant="light"] {
 	--button-bg: var(--praxity-color-accent-light, var(--praxity-color-background-alt)) !important;
 	--button-color: var(--praxity-color-accent-text, var(--praxity-color-accent)) !important;
 	--button-hover: var(--praxity-color-background-alt) !important;
 	--button-bd: none !important;
 }
-
-.praxity-page-nav .mantine-Button-root {
-	--button-bg: var(--praxity-color-button-background) !important;
-	--button-hover: var(--praxity-color-button-background) !important;
-	--button-color: var(--praxity-color-button-text) !important;
-	--button-bd: 1px solid var(--praxity-color-button-outline) !important;
-	color: var(--button-color) !important;
-}
-
-.praxity-page-nav .mantine-Button-root[data-variant="outline"] {
-	--button-bg: transparent !important;
-	--button-color: var(
-		--praxity-color-accent-text,
-		var(--praxity-color-button-outline, var(--praxity-color-button-background))
-	) !important;
-	--button-hover: var(--praxity-color-accent-light, var(--praxity-color-background-alt)) !important;
-	--button-bd: 1.5px solid
-		var(--praxity-color-button-outline, var(--praxity-color-button-background)) !important;
-}
 @supports (color: color-mix(in oklab, black, white)) {
 	.praxity-button[data-variant="filled"],
-	[data-block-type="button"] .mantine-Button-root,
-	[data-block-type="document"] .mantine-Button-root,
-	[data-block-type="assessment"] .mantine-Button-root,
-	.praxity-page-nav .mantine-Button-root {
+	[data-block-type="assessment"] .mantine-Button-root {
 		--button-hover: color-mix(
 			in oklab,
 			var(--praxity-color-button-background) 85%,
@@ -821,10 +772,7 @@ textarea {
 		) !important;
 	}
 
-	[data-block-type="button"] .mantine-Button-root[data-variant="outline"],
-	[data-block-type="document"] .mantine-Button-root[data-variant="outline"],
-	[data-block-type="assessment"] .mantine-Button-root[data-variant="outline"],
-	.praxity-page-nav .mantine-Button-root[data-variant="outline"] {
+	[data-block-type="assessment"] .mantine-Button-root[data-variant="outline"] {
 		--button-hover: color-mix(
 			in oklab,
 			var(--praxity-color-button-outline, var(--praxity-color-button-background)) 8%,
@@ -832,8 +780,6 @@ textarea {
 		) !important;
 	}
 
-	[data-block-type="button"] .mantine-Button-root[data-variant="light"],
-	[data-block-type="document"] .mantine-Button-root[data-variant="light"],
 	[data-block-type="assessment"] .mantine-Button-root[data-variant="light"] {
 		--button-bg: color-mix(
 			in oklab,
@@ -843,65 +789,31 @@ textarea {
 	}
 }
 
-[data-block-type="button"] .mantine-Button-root,
-[data-block-type="document"] .mantine-Button-root,
-[data-block-type="assessment"] .mantine-Button-root,
-.praxity-page-nav .mantine-Button-root {
+[data-block-type="assessment"] .mantine-Button-root {
 	transition: transform var(--duration-press) var(--ease-out);
 }
 
-[data-block-type="button"] .mantine-Button-root:hover:not([data-disabled]):not(:disabled),
-[data-block-type="document"] .mantine-Button-root:hover:not([data-disabled]):not(:disabled),
-[data-block-type="assessment"] .mantine-Button-root:hover:not([data-disabled]):not(:disabled),
-.praxity-page-nav .mantine-Button-root:hover:not([data-disabled]):not(:disabled) {
+[data-block-type="assessment"] .mantine-Button-root:hover:not([data-disabled]):not(:disabled) {
 	box-shadow: none;
 }
 
-[data-block-type="button"] .mantine-Button-root:active:not([data-disabled]):not(:disabled),
-[data-block-type="document"] .mantine-Button-root:active:not([data-disabled]):not(:disabled),
-[data-block-type="assessment"] .mantine-Button-root:active:not([data-disabled]):not(:disabled),
-.praxity-page-nav .mantine-Button-root:active:not([data-disabled]):not(:disabled) {
+[data-block-type="assessment"] .mantine-Button-root:active:not([data-disabled]):not(:disabled) {
 	transform: none;
 	box-shadow: none;
 }
 
-[data-block-type="button"] .mantine-Button-root:focus-visible,
-[data-block-type="document"] .mantine-Button-root:focus-visible,
-[data-block-type="assessment"] .mantine-Button-root:focus-visible,
-.praxity-page-nav .mantine-Button-root:focus-visible {
+[data-block-type="assessment"] .mantine-Button-root:focus-visible {
 	outline: var(--focus-width) solid var(--accent);
 	outline-offset: var(--focus-offset);
 	box-shadow: none;
 }
 
-[data-block-type="button"] .mantine-Button-root[data-disabled],
-[data-block-type="button"] .mantine-Button-root:disabled,
-[data-block-type="document"] .mantine-Button-root[data-disabled],
-[data-block-type="document"] .mantine-Button-root:disabled,
 [data-block-type="assessment"] .mantine-Button-root[data-disabled],
-[data-block-type="assessment"] .mantine-Button-root:disabled,
-.praxity-page-nav .mantine-Button-root[data-disabled],
-.praxity-page-nav .mantine-Button-root:disabled {
+[data-block-type="assessment"] .mantine-Button-root:disabled {
 	opacity: 1 !important;
 	cursor: not-allowed;
 	box-shadow: none !important;
 	transform: none !important;
-}
-
-[data-block-type="document"] .mantine-Anchor-root .mantine-Text-root:first-child {
-	color: var(--praxity-color-link);
-}
-
-.praxity-block[data-block-type="divider"] .mantine-Divider-root {
-	border-radius: 0;
-}
-
-.praxity-block[data-block-type="divider"] [role="separator"]:not(.mantine-Divider-root) {
-	border-radius: 0;
-}
-
-.praxity-block[data-block-type="image"] .mantine-Image-root {
-	--image-radius: 0 !important;
 }
 
 .praxity-block[data-block-type="slides"] .praxity-slides-grid {
@@ -930,113 +842,6 @@ textarea {
 
 .mantine-Checkbox-icon {
 	transform: scale(0.75);
-}
-
-.mantine-Progress-section {
-	background-color: var(--praxity-color-accent) !important;
-	border-radius: var(--radius-control);
-}
-
-.mantine-Progress-root {
-	background-color: var(--praxity-color-surface, var(--mantine-color-gray-2)) !important;
-	border: 1px solid var(--praxity-color-border);
-	border-radius: var(--radius-control);
-}
-
-.mantine-Tabs-root {
-	--tabs-color: var(--praxity-color-accent) !important;
-}
-
-.mantine-Tabs-tab[data-active] {
-	color: var(--praxity-color-accent-text, var(--praxity-color-accent)) !important;
-}
-
-.mantine-Tabs-tab[data-active]::after {
-	background-color: var(--praxity-color-accent) !important;
-}
-
-.mantine-Tabs-list::after {
-	border-color: var(--mantine-color-gray-3);
-}
-
-.mantine-Tabs-root[data-variant="pills"] .mantine-Tabs-tab[data-active] {
-	background-color: var(--praxity-color-accent) !important;
-	color: var(--praxity-color-button-text) !important;
-}
-
-.mantine-Tabs-root[data-variant="outline"] .mantine-Tabs-tab[data-active] {
-	border-color: var(--praxity-color-accent) !important;
-	color: var(--praxity-color-accent-text, var(--praxity-color-accent)) !important;
-}
-
-.mantine-Tabs-root[data-orientation="vertical"] .mantine-Tabs-list {
-	max-width: 200px;
-	flex-shrink: 0;
-}
-
-.mantine-Tabs-root[data-orientation="vertical"] .mantine-Tabs-tab {
-	white-space: normal;
-	word-break: break-word;
-}
-
-.mantine-Accordion-control {
-	background-color: transparent !important;
-	--_control-hover: transparent !important;
-	font-size: inherit;
-	line-height: inherit;
-}
-
-.praxity-block-accordion [data-accordion-variant="default"] .mantine-Accordion-item {
-	background: transparent;
-	border: none;
-	border-bottom: 1px solid var(--praxity-color-border);
-	border-radius: 0;
-	box-shadow: none;
-}
-
-.praxity-block-accordion [data-accordion-variant="default"] .mantine-Accordion-item:last-child {
-	border-bottom: none;
-}
-
-.praxity-block-accordion [data-accordion-variant="contained"] {
-	background: var(--praxity-color-background-alt, var(--praxity-color-surface));
-	border: 1px solid var(--praxity-color-border);
-	border-radius: var(--radius-control);
-	overflow: hidden;
-}
-
-.praxity-block-accordion [data-accordion-variant="contained"] .mantine-Accordion-item {
-	background: transparent;
-	border: none;
-	border-bottom: 1px solid color-mix(in oklab, var(--praxity-color-border) 60%, transparent);
-	border-radius: 0;
-	box-shadow: none;
-}
-
-.praxity-block-accordion [data-accordion-variant="contained"] .mantine-Accordion-item:last-child {
-	border-bottom: none;
-}
-
-.praxity-block-accordion [data-accordion-variant="separated"] .mantine-Accordion-item {
-	background: var(--praxity-color-surface);
-	border: none;
-	border-radius: var(--radius-control);
-	box-shadow: none;
-	overflow: hidden;
-}
-
-.praxity-block-accordion
-	[data-accordion-variant="separated"]
-	.mantine-Accordion-item
-	+ .mantine-Accordion-item {
-	margin-top: var(--praxity-spacing-sm, var(--space-3));
-}
-
-/* biome-ignore lint/style/noDescendingSpecificity: base Mantine badge normalization intentionally precedes context-specific variants */
-.mantine-Badge-root {
-	text-transform: none;
-	font-size: var(--type-small);
-	font-weight: var(--weight-strong);
 }
 
 .praxity-block-assessment .mantine-Radio-radio {
@@ -1251,37 +1056,6 @@ textarea {
 	.praxity-column {
 		flex: 1 1 100% !important;
 	}
-
-	.mantine-Tabs-root:not([data-orientation="vertical"]) .mantine-Tabs-list {
-		flex-wrap: nowrap;
-		overflow-x: auto;
-		scrollbar-width: none;
-		-webkit-overflow-scrolling: touch;
-		scroll-snap-type: x proximity;
-		-webkit-mask-image: linear-gradient(to right, black calc(100% - 40px), transparent);
-		mask-image: linear-gradient(to right, black calc(100% - 40px), transparent);
-	}
-
-	.mantine-Tabs-root:not([data-orientation="vertical"]) .mantine-Tabs-list::-webkit-scrollbar {
-		display: none;
-	}
-
-	.mantine-Tabs-root:not([data-orientation="vertical"]) .mantine-Tabs-tab {
-		white-space: nowrap;
-		flex-shrink: 0;
-		min-height: 44px;
-		scroll-snap-align: start;
-	}
-}
-
-.praxity-course-footer {
-	max-width: var(--praxity-max-width);
-	margin: var(--space-8) auto 0;
-	padding: var(--space-4) var(--space-6);
-	text-align: center;
-	color: var(--praxity-color-text-light);
-	font-size: var(--type-small);
-	border-top: 1px solid var(--praxity-color-border);
 }
 
 #praxity-page-nav:not(.praxity-slide-nav) {
@@ -1325,25 +1099,6 @@ html[data-praxity-text-size] .praxity-page-nav,
 html[data-praxity-text-size] .praxity-top-bar,
 html[data-praxity-text-size] .praxity-course-menu {
 	font-size: var(--type-body);
-}
-
-html[data-praxity-text-size] .praxity-page-nav .mantine-Button-root {
-	font-size: var(--type-small);
-}
-
-.praxity-page-nav .mantine-Button-root[data-disabled],
-.praxity-page-nav .mantine-Button-root:disabled {
-	--button-bg: transparent !important;
-	--button-color: var(
-		--praxity-color-accent-text,
-		var(--praxity-color-button-outline, var(--praxity-color-button-background))
-	) !important;
-	--button-bd: 1.5px solid
-		var(--praxity-color-button-outline, var(--praxity-color-button-background)) !important;
-	background: var(--button-bg) !important;
-	color: var(--button-color) !important;
-	border: var(--button-bd) !important;
-	opacity: 0.47 !important;
 }
 
 [data-praxity-root][data-praxity-reduced-motion="true"] *,

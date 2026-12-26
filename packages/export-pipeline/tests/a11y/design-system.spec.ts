@@ -1423,7 +1423,7 @@ async function inspectRadiusRoles(page: Page) {
 				4,
 			],
 			[
-				"button, input:not([type=checkbox]):not([type=hidden]), select, textarea, [role=button], [role=tab], .praxity-assessment-choice-option, .praxity-ag-radio-row, .praxity-rating-option, .praxity-rating-numeric, .praxity-code-body, .praxity-media-frame, .praxity-media-container, .praxity-embed-iframe, .praxity-accordion-panel, .mantine-Accordion-panel, .praxity-table-scroll-region, .praxity-categorize-table-wrap, .praxity-matrix-table-wrap, .praxity-comparison-handle, .praxity-nav-prev, .praxity-nav-next, .praxity-a11y-pill",
+				"button, input:not([type=checkbox]):not([type=hidden]), select, textarea, [role=button], [role=tab], .praxity-assessment-choice-option, .praxity-ag-radio-row, .praxity-rating-option, .praxity-rating-numeric, .praxity-code-body, .praxity-media-frame, .praxity-media-container, .praxity-embed-iframe, .praxity-accordion-panel, .praxity-table-scroll-region, .praxity-categorize-table-wrap, .praxity-matrix-table-wrap, .praxity-comparison-handle, .praxity-nav-prev, .praxity-nav-next, .praxity-a11y-pill",
 				10,
 			],
 		] as const;
@@ -1451,7 +1451,7 @@ async function inspectRadiusRoles(page: Page) {
 			);
 			const attachedTab =
 				element.matches("[role=tab]") &&
-				!!element.closest(".praxity-tabs-block, .praxity-tabs-static") &&
+				!!element.closest(".praxity-tabs-static") &&
 				!element.classList.contains("praxity-disclosure-trigger");
 			const radii = [
 				style.borderTopLeftRadius,

@@ -168,7 +168,7 @@ export function writeWriteDistractorsAssets(
 ): Promise<CourseArtifactFile[]> {
 	return writeAuthoredContentAssets(retained(runtime).assets, distDir);
 }
-export function writeDistractorsAssetReferences(
+function writeDistractorsAssetReferences(
 	runtime: WriteDistractorsRuntime,
 ): WriteDistractorsAssetReference[] {
 	return retained(runtime).assets.map(({ blockId, contentRevision, path, sha256 }) => ({
