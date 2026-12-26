@@ -128,7 +128,7 @@ function resolveDesignObject(frontmatter: GrammarFrontmatter): Record<string, un
 function hasExplicitNavigationToggles(frontmatter: GrammarFrontmatter): boolean {
 	if (!isRecord(frontmatter.design)) return false;
 	return Object.keys(frontmatter.design).some(
-		(key) => key.startsWith("nav") && key !== "navLayout",
+		(key) => (key.startsWith("nav") && key !== "navLayout") || key === "showA11yPill",
 	);
 }
 
