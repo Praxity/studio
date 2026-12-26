@@ -69,7 +69,6 @@ export type BlockType =
 	| "columns"
 	| "sequence"
 	| "card"
-	| "labeledGraphic"
 	| "checklist"
 	| "rating"
 	| "signature"
@@ -110,7 +109,6 @@ export const BLOCK_TYPES = [
 	"columns",
 	"sequence",
 	"card",
-	"labeledGraphic",
 	"checklist",
 	"rating",
 	"signature",
@@ -238,10 +236,6 @@ export const IMAGE_TREATMENTS = [
 ] as const;
 export type ImageTreatment = (typeof IMAGE_TREATMENTS)[number];
 
-export type VideoSource =
-	| { type: "url"; src: string }
-	| { type: "mux"; playbackId: string; assetId: string };
-
 export interface DialogueSpeakerData {
 	name?: string;
 	avatar?: string;
@@ -363,20 +357,6 @@ export interface SequenceContainerData extends BaseContainerData {
 	distribution?: "uniform" | "scaled";
 	scrollable?: boolean;
 	layout?: BlockLayoutMode;
-}
-
-export interface LabeledGraphicBlockData {
-	imageSrc: string;
-	imageAlt: string;
-	decorative?: boolean;
-	labels: {
-		id: string;
-		x: number;
-		y: number;
-		title: string;
-		body: string;
-	}[];
-	reveal?: "all" | "click" | "sequential";
 }
 
 export interface ChecklistBlockData {
@@ -726,7 +706,6 @@ const STATEFUL_BLOCK_TYPES = new Set<BlockType>([
 	"card",
 	"checklist",
 	"imageComparison",
-	"labeledGraphic",
 	"rating",
 	"sequence",
 	"signature",

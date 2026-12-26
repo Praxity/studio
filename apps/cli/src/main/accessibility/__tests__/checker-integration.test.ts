@@ -154,7 +154,6 @@ const page7: PraxityPage = {
 	title: "Legacy Blocks",
 	blocks: [
 		b("hotgraphic", { imageAlt: "" }),
-		b("labeledGraphic", { imageAlt: "" }),
 		b("narrative", {
 			items: [{ id: "s1", imageSrc: "/slide.jpg", imageAlt: "" }],
 		}),
@@ -518,7 +517,6 @@ describe("inaccessible course integration test", () => {
 		"image-cluster-without-context",
 		"image-only-options",
 		"images-of-text",
-		"labeled-graphic-alt",
 		"link-text-quality",
 		"match-pair-count",
 		"mcq-correct-answer",

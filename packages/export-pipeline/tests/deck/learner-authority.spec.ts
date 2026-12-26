@@ -127,16 +127,6 @@ test.beforeAll(async ({ browserName, playwright }) => {
 						},
 					},
 					{
-						id: "graphic",
-						type: "labeledGraphic",
-						data: {
-							imageSrc: image,
-							imageAlt: "Diagram",
-							reveal: "click",
-							labels: [{ id: "pin", x: 50, y: 50, title: "Pin", body: "Explanation" }],
-						},
-					},
-					{
 						id: "cards",
 						type: "card",
 						data: {
@@ -702,12 +692,6 @@ const returnActions: Record<string, ((page: Page) => Promise<void>) | "no learne
 		await expect
 			.poll(() => page.evaluate(() => window.__praxityBlockState?.get("comparison")))
 			.toEqual({ position: 72 });
-	},
-	"island-labeled-graphic": async (page) => {
-		await page.locator('[data-block-id="graphic"] .praxity-labeled-graphic-dot').click();
-		await expect
-			.poll(() => page.evaluate(() => window.__praxityBlockState?.get("graphic")))
-			.toEqual({ revealedIds: ["pin"], activeId: "pin" });
 	},
 	"island-narration": "no learner writes",
 	"island-page-progress": "no learner writes",

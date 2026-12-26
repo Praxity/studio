@@ -494,7 +494,6 @@ const accessibility: Record<string, { line: number; body: string } | string> = {
 	"gif-flash-threshold": { line: 6, body: "![Signal](/assets/my%20signal.gif)" },
 	"image-alt": refusedAsSource,
 	"hotspot-image-alt": refusedAsSource,
-	"labeled-graphic-alt": noBlock,
 	"hotgraphic-alt": noBlock,
 	"narrative-image-alt": noBlock,
 	"gmcq-image-alt": noBlock,

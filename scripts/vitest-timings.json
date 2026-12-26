@@ -208,7 +208,6 @@
 		"packages/export-pipeline/src/__tests__/image-result-cache.test.ts": 127,
 		"packages/export-pipeline/src/__tests__/inline-preparation.test.ts": 237,
 		"packages/export-pipeline/src/__tests__/island-loader.test.ts": 263,
-		"packages/export-pipeline/src/__tests__/labeled-graphic-island.test.ts": 690,
 		"packages/export-pipeline/src/__tests__/learning-patterns-admission.test.ts": 6909,
 		"packages/export-pipeline/src/__tests__/literal-utility-collectors.test.ts": 951,
 		"packages/export-pipeline/src/__tests__/local-storage-runtime.test.ts": 47,

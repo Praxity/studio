@@ -1096,7 +1096,6 @@ async function compileCourseArtifact(
 					rating: islandManifest.islands["island-rating"],
 					signature: islandManifest.islands["island-signature"],
 					imageComparison: islandManifest.islands["island-image-comparison"],
-					labeledGraphic: islandManifest.islands["island-labeled-graphic"],
 					narration: islandManifest.islands["island-narration"],
 					deck: islandManifest.islands["island-deck"],
 					card: islandManifest.islands["island-card"],

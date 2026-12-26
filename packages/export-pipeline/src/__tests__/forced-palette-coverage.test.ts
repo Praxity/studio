@@ -112,7 +112,6 @@ const PALETTE_INDEPENDENT_SPECS = new Map([
 	["a11y/continue-gate.spec.ts", "Blocked activation, visible reason and reflow"],
 	["a11y/module-navigation.spec.ts", "Drawer navigation, focus delivery and reflow"],
 	["a11y/outline-regressions.spec.ts", "Independent prefers-contrast more supplies the 3px ring"],
-	["a11y/sequential-pins.spec.ts", "Visible numbered pins and a solid focus outline"],
 	["a11y/standalone-outcome.spec.ts", "Outcome word and nonempty icon stroke"],
 	["deck/dont-know-private.spec.ts", "State, focus delivery, reflow and axe"],
 	["deck/module-deck.spec.ts", "Existing forced-palette assertion runs in Chromium only"],
