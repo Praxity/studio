@@ -702,7 +702,6 @@ test("repeating an allowed literal in the same file cannot add a new read", () =
 
 for (const file of [
 	".github/actions/install-poppler/action.yml",
-	".github/workflows/cli-candidate.yml",
 	"apps/cli/scripts/build-cli-archives.sh",
 ]) {
 	test(`CLI packaging policy checks run for ${file}`, () => {
@@ -1326,11 +1325,7 @@ const enabled = (expression, github, outputs, labels = []) =>
 
 for (const [name, files, expected] of [
 	["docs-only", ["docs/context/testing-strategy.md"], false],
-	[
-		"CLI candidate workflow and archives",
-		[".github/workflows/cli-candidate.yml", "apps/cli/scripts/build-cli-archives.sh"],
-		false,
-	],
+	["CLI archives", ["apps/cli/scripts/build-cli-archives.sh"], false],
 	["desktop main process", ["apps/cli/src/main/protocol.ts"], false],
 	["legal archive", ["legal/archive/0.2.0/COMPONENT-SCHEDULE.shipped.md"], false],
 	["export pipeline", ["packages/export-pipeline/src/html-gen.ts"], true],

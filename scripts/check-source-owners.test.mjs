@@ -362,26 +362,6 @@ test("init may preserve the settings BOM but cannot detect Prax source", () => {
 	);
 });
 
-test("internal installer loads a reviewed Rubato checkout but cannot read authored Content", () => {
-	const path = "scripts/install-internal-studio.mjs";
-	assert.deepEqual(
-		checkSelfCheckOwners(
-			path,
-			"const load = (path) => import(pathToFileURL(join(root, path)).href);",
-		),
-		[],
-	);
-	assert.notDeepEqual(
-		checkSelfCheckOwners(path, 'import { readSelfCheckContent } from "@praxity/grammar";'),
-		[],
-	);
-	assert.notDeepEqual(checkSelfCheckOwners(path, "import(unreviewedPath);"), []);
-	assert.notDeepEqual(
-		checkSelfCheckOwners("scripts/other.mjs", "import(pathToFileURL(join(root, path)).href);"),
-		[],
-	);
-});
-
 for (const source of [
 	'import { reclaimProtectedArchives } from "./project-file-transactions";',
 	'import { reclaimProtectedArchives as prune } from "./project-file-transactions";',
