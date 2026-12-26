@@ -115,4 +115,34 @@ describe("P1 course context", () => {
 		);
 		expect([...(context.referencedDesktopAssetPaths ?? [])]).toEqual(paths.slice(0, -1));
 	});
+
+	it.each([{ requireKnowledgeChecks: true }, { passingScore: 0.8 }])(
+		"refuses a hidden required question when the course sets %j",
+		async (setting) => {
+			const course = input([], []);
+			course.config = { ...course.config, ...setting };
+			course.blocks = [
+				{
+					id: "question",
+					type: "assessment",
+					data: {
+						assessmentType: "choice",
+						gradingMode: "exact",
+						hide: true,
+						response: {
+							type: "choice",
+							selectionMode: "single",
+							options: [
+								{ id: "yes", text: "Yes", isCorrect: true },
+								{ id: "no", text: "No" },
+							],
+						},
+					},
+				},
+			];
+			await expect(createCourseContext(course)).rejects.toThrow(
+				'Required knowledge check "question" is hidden or conditional.',
+			);
+		},
+	);
 });

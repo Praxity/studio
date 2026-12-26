@@ -743,7 +743,6 @@ describe("compiler self-check admission", () => {
 			const html = compileDocument(context, "glossary").html;
 			expect(html).toContain("PUBLIC_TERM");
 			expect(html).not.toMatch(/HIDDEN_LABEL|HIDDEN_HINT/);
-			expect(JSON.stringify(context.slices["glossary.terms"])).not.toContain("HIDDEN");
 		},
 	);
 

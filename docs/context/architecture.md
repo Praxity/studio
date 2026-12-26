@@ -219,16 +219,10 @@ Hosts must also pass `established: true` for release evidence held elsewhere.
 
 `packages/export-pipeline/src/preview/course-context.ts` prepares admitted export
 inputs for `compileCourse()`. It owns adaptation, desktop asset references, page
-splitting, glossary collection, and structural SHA-256 slice digests. Lesson slices
-are keyed by the
-host's lesson IDs, with `desktop-source` for a single unlabelled desktop lesson.
-Page order belongs to `nav`; `sourceDigest` excludes navigation metadata and the
-cast registry and resolved turn metadata. `castKeys` names speakers used on the
-page, and `assetPaths` records its asset references. Published reading
-times come from `html-gen.ts` for both navigation digests and rendered documents.
+splitting and glossary collection. Published reading times come from `html-gen.ts`.
 Hosts still own source reads, identity admissions,
 cast resolution and narration v2. The preview service retains a project-scoped
-admitted asset inventory and its SHA-256 digests. Each build rechecks paths and
+admitted asset inventory. Each build rechecks paths and
 size, mtime, ctime, device and inode before reusing bytes. Fresh reads bind the
 bytes and before/after stamps to one admitted file handle, then check the resolved
 target still names that file. Unknown identity, stamps without observed

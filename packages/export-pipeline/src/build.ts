@@ -313,7 +313,6 @@ export interface DesktopExportInput {
 		passingScore?: number;
 	};
 	resolvedAssets: Map<string, Uint8Array>;
-	resolvedAssetDigests?: ReadonlyMap<string, string>;
 	viewerVersion: string;
 	locale: string;
 	reviewMode?: boolean;

@@ -135,10 +135,6 @@ it("uses the frozen ordered revision and exact asset bytes, hash and manifest", 
 	expect(
 		writeDistractorsPageAssets(context.writeDistractorsRuntime, context.pages[0].blocks),
 	).toEqual([reference]);
-	expect(context.pages[0].assetPaths).toContain(asset.path);
-	expect((context.slices.assets?.value as Map<string, string> | undefined)?.get(asset.path)).toBe(
-		revision,
-	);
 });
 
 it("keeps authored item and option order in the revision", () => {
@@ -286,19 +282,9 @@ it("captures independent assets across hidden edits", async () => {
 	expect(first.pages[0].blocks).toEqual(second.pages[0].blocks);
 	expect(asset(first).contentRevision).not.toBe(asset(second).contentRevision);
 	expect(asset(second).path).not.toBe(asset(third).path);
-	expect(first.pages[0].sourceDigest).not.toBe(second.pages[0].sourceDigest);
-	expect(first.slices[first.pages[0].lessonKey]?.digest).not.toBe(
-		second.slices[second.pages[0].lessonKey]?.digest,
-	);
-	expect(first.pages[1].sourceDigest).toBe(third.pages[1].sourceDigest);
 	expect(writeDistractorsPageAssets(third.writeDistractorsRuntime, third.pages[1].blocks)).toEqual(
 		writeDistractorsPageAssets(first.writeDistractorsRuntime, first.pages[1].blocks),
 	);
-	expect(first.pages[1].assetPaths).not.toContain(asset(first).path);
-	expect(second.pages[0].assetPaths).not.toContain(asset(first).path);
-	expect(
-		(second.slices.assets?.value as Map<string, string> | undefined)?.has(asset(first).path),
-	).toBe(false);
 	input.writeDistractorsContents[0].content.rightAnswer = "MUTATED";
 	const oldBytes = asset(first).bytes.toString();
 	expect(oldBytes).toContain("RIGHT_A");
@@ -346,7 +332,6 @@ it("scans in-memory contexts and collectors for hidden bytes", async () => {
 	const publicOutputs: unknown[] = [
 		context,
 		context.pages,
-		context.slices,
 		context.documents,
 		context.normalizedCourse,
 		...context.pages.flatMap((page) => [
@@ -447,7 +432,6 @@ it("scans in-memory contexts and collectors for hidden bytes", async () => {
 		}
 	}
 	expect(serializeOutput(publicOutputs)).toContain("Question");
-	expect(serializeOutput(context.slices.narration)).toContain("Question");
 	expect(
 		serializeOutput(
 			context.pages.flatMap((page) =>
@@ -456,7 +440,6 @@ it("scans in-memory contexts and collectors for hidden bytes", async () => {
 		),
 	).toContain("Question");
 	expect(serializeOutput(publicOutputs)).toContain("voice/");
-	expect(serializeOutput(context.slices.assets)).toContain(assets[0].path);
 	expect(writeDistractorsContentRevision(content)).not.toBe(
 		writeDistractorsContentRevision({ ...content, rightAnswer: "RIGHT_B" }),
 	);
@@ -503,7 +486,6 @@ it("retains invalid-source diagnostics and skips only refused activities during 
 	const unresolvedNodes = new Map([[block.id, { code: "invalid-source" as const, line: 2 }]]);
 	const context = await createCourseContext({ ...sibling, content: pages, unresolvedNodes });
 	expect(context.unresolvedNodes?.get(block.id)).toEqual({ code: "invalid-source", line: 2 });
-	expect(context.pages[0].assetPaths).toEqual([]);
 	expect(
 		writeDistractorsRuntimeAssets(context.writeDistractorsRuntime).map((asset) => asset.blockId),
 	).toEqual(["sibling-wd"]);
