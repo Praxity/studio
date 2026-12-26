@@ -4299,6 +4299,25 @@ describe("nav archetype → body layout class", () => {
 describe("archetype-driven navigation emission", () => {
 	const twoPages = [...makeConfig().pages, { id: "page-2", title: "Second", blocks: [] }];
 
+	it.each([
+		{ navOutline: false, navPrevNext: true, outline: false, prevNext: true },
+		{ navOutline: true, navPrevNext: false, outline: true, prevNext: false },
+		{ navOutline: false, navPrevNext: false, outline: true, prevNext: true },
+	])(
+		"keeps to the chosen navigation on a page without scripts, and never leaves it without any: %o",
+		({ outline, prevNext, ...toggles }) => {
+			const html = renderPageWithNav({
+				navigationStyle: "sidebar",
+				totalPages: 2,
+				pages: twoPages,
+				navToggles: { ...toggles, navTopBar: false, showA11yPill: false },
+			});
+			expect(html).not.toContain('data-island="nav"');
+			expect(html.includes("praxity-outline-fallback")).toBe(outline);
+			expect(html.includes("praxity-page-nav-fallback")).toBe(prevNext);
+		},
+	);
+
 	it("renders minimal with native dots and a gate-aware keyboard/swipe target", () => {
 		const html = renderPageWithNav({
 			navigationStyle: "minimal",

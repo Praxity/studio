@@ -1940,10 +1940,15 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	lines.push(
 		`<div id="praxity-live-region" lang="${lang}" aria-live="polite" aria-atomic="true" class="praxity-sr-only"></div>`,
 	);
+	const outlineChosen =
+		pageNavToggles.navOutline !== false || pageNavToggles.navHamburgerMenu === true;
+	const prevNextChosen = pageNavToggles.navPrevNext !== false;
 	const outlineEnabled = nativeNav
-		? pageNavToggles.navOutline !== false || pageNavToggles.navHamburgerMenu === true
-		: !nativeSlides;
-	const prevNextEnabled = nativeNav ? pageNavToggles.navPrevNext !== false : !nativeSlides;
+		? outlineChosen
+		: !nativeSlides && (outlineChosen || !prevNextChosen);
+	const prevNextEnabled = nativeNav
+		? prevNextChosen
+		: !nativeSlides && (prevNextChosen || !outlineChosen);
 	const regularPageNav = hasAdjacentPage && !suppressNav && prevNextEnabled;
 	const stepsOutlineToggle =
 		effectiveLayoutArchetype === "steps" &&
