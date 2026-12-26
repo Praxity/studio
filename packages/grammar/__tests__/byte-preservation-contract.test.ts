@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { applyOperation, operationRegistry } from "../../operations/src/index.ts";
-import { applyEdits, setFrontmatterPath, setYamlPath } from "../src/source-edit.ts";
+import { applyEdits } from "../src/source-edit.ts";
 import {
 	corpusOperation,
 	digest,
 	operationFixture,
 	sourceEditCorpus,
-	yamlCorpusSource,
 } from "./source-edit-corpus.ts";
 
 function outsideRange(before: string, after: string, range: { start: number; end: number }) {
@@ -83,49 +82,6 @@ describe.each(sourceEditCorpus)("byte contract: $name", (entry) => {
 					...f.dependencies,
 				}),
 			).toMatchObject({ ok: false, code: "stale" });
-			expect(
-				Buffer.from(
-					applyEdits(
-						next,
-						result.inverse.files.flatMap((file) => file.edits),
-					),
-				),
-			).toEqual(Buffer.from(entry.source));
 		});
 	}
-
-	it("setFrontmatterPath preserves every byte outside the selected YAML value", () => {
-		expect(() => setFrontmatterPath(entry.source, [], "blue")).toThrow(
-			expect.objectContaining({ code: "invalid-args" }),
-		);
-		if (invalid) {
-			expect(() => setFrontmatterPath(entry.source, ["design", "colorAccent"], "blue")).toThrow(
-				expect.objectContaining({ code: "invalid-args" }),
-			);
-			return;
-		}
-		const next = setFrontmatterPath(entry.source, ["design", "colorAccent"], "blue");
-		const start = entry.source.indexOf("red # keep");
-		outsideRange(entry.source, next, { start, end: start + 3 });
-		expect(Buffer.from(next)).toEqual(
-			Buffer.from(entry.source.replace("red # keep", "blue # keep")),
-		);
-	});
-
-	it("setYamlPath preserves the same corpus bytes around its selected scalar", () => {
-		expect(() => setYamlPath(yamlCorpusSource(entry.source), [], "blue")).toThrow(
-			expect.objectContaining({ code: "invalid-args" }),
-		);
-		if (invalid) {
-			expect(() => setYamlPath(entry.source, ["design", "colorAccent"], "blue")).toThrow(
-				expect.objectContaining({ code: "invalid-args" }),
-			);
-			return;
-		}
-		const source = yamlCorpusSource(entry.source);
-		const next = setYamlPath(source, ["design", "colorAccent"], "blue");
-		const start = source.indexOf("red # keep");
-		outsideRange(source, next, { start, end: start + 3 });
-		expect(Buffer.from(next)).toEqual(Buffer.from(source.replace("red # keep", "blue # keep")));
-	});
 });

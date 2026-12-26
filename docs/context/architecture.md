@@ -59,7 +59,7 @@ Preview draft planning and operation eligibility probes translate through I4's
 admitted input and return only projected display nodes. Read proofs retain the
 stored input and display view, without a candidate graph. Planning builds fresh
 unissued evidence for that call. Operation resolution
-and CLI dry runs project mapping, focus, inverse guards and refusal members onto
+and CLI dry runs project mapping, focus and refusal members onto
 the same display bindings. Their read evidence grants no write authority. CLI
 output validation accepts runtime tokens only for dry runs; write requests and
 durable outputs retain UUID checks. Refused applies project
@@ -189,15 +189,15 @@ Publication does not change author Content admission or make structurally valid
 authoring nodes unresolved. Deleted items retire through the existing identity
 owner. The shared child walker admits prompt item IDs alongside all sibling
 block and child IDs. Closed prompt construction
-runs before compiler capture, defaults and draft substitution; it rejects extra
+runs before compiler capture and defaults; it rejects extra
 own keys, accessors and non-plain objects before cloning can discard them.
 Outer metadata shares self-check's explicit whitelist. Narration source and
 fingerprints select only the question. Published practice remains optional and device-private.
 The compiler captures full distractor Content through typed `writeDistractorsContents`,
 separately from pages and generic configuration. Its opaque runtime owns validated
 copies and one ASCII-escaped, fingerprinted asset per activity. Page asset references
-and source dependencies include the exact ordered Content revision, so equal-length
-answer, label and option edits invalidate retained contexts without changing prompts.
+include the exact ordered Content revision, so an equal-length answer, label or
+option edit publishes a new asset without changing prompts.
 Self-check and distractors share only asset encoding and file writing; admission and
 revision rules remain pattern-owned. A context can capture valid distractor content,
 and published fragments bind only the matching activity asset reference. Explicit native
@@ -219,23 +219,10 @@ Hosts must also pass `established: true` for release evidence held elsewhere.
 
 `packages/export-pipeline/src/preview/course-context.ts` prepares admitted export
 inputs for `compileCourse()`. It owns adaptation, desktop asset references, page
-splitting, glossary collection, and structural SHA-256 slice digests. Refresh
-retains unchanged page block arrays and slices. Lesson slices are keyed by the
-host's lesson IDs, with `desktop-source` for a single unlabelled desktop lesson.
-Page order belongs to `nav`; `sourceDigest` excludes navigation metadata and the
-cast registry and resolved turn metadata. `castKeys` names speakers used on the
-page, and `assetPaths` records its asset references. `SLICE_CONSUMERS` declares
-consumer scopes. Revalidate `getPageDependencies()` against the refreshed context
-to compare page-scoped lesson, cast, asset and narration values; comparing them
-with aggregate slice digests would invalidate unrelated pages. Published reading
-times come from `html-gen.ts` for both navigation digests and rendered documents.
-Variable dependencies scan the normalized HTML strings, including nested `_inline`
-display fields, because parsed variable mentions are spans rather than tree records.
-The operation service can supply `seq`; callers without a
-session start at zero and refresh advances locally. Changed asset paths evict
-their captured byte digests. Hosts still own source reads, identity admissions,
+splitting and glossary collection. Published reading times come from `html-gen.ts`.
+Hosts still own source reads, identity admissions,
 cast resolution and narration v2. The preview service retains a project-scoped
-admitted asset inventory and its SHA-256 digests. Each build rechecks paths and
+admitted asset inventory. Each build rechecks paths and
 size, mtime, ctime, device and inode before reusing bytes. Fresh reads bind the
 bytes and before/after stamps to one admitted file handle, then check the resolved
 target still names that file. Unknown identity, stamps without observed
@@ -251,13 +238,8 @@ snapshot never becomes reusable merely because its timestamp ages. Watcher event
 named path and its descendants; watcher errors drop the inventory. Renames arrive
 as unlink/add events. New and missing paths are discovered on every build.
 `packages/export-pipeline/src/preview/compile-page.ts` compiles one page into
-ordered node and region fragments, and renders a substituted draft node with the
-same page-local group, visibility, footnote and float facts. `compileDocument()`
-assembles cached page content with the document shell and exposes deck outline,
-top-bar, glossary-link and reading-script regions. `shellDigest` excludes page
-content and these regions. A refresh retains the latest compiled page per ID;
-unchanged fragment maps survive while the page result advances `seq`. Older
-contexts keep their own results without replacing newer session cache entries.
+ordered node fragments. `compileDocument()` assembles the compiled pages with the
+document shell.
 Course contexts prepare slugs, deck data and runtime plans before rendering,
 with one capability plan per module. Hosts supply `htmlOutput` with the published
 runtime assets and stylesheet names. Unresolved nodes arrive as a host-supplied
@@ -399,15 +381,8 @@ reading. Local paths refuse symlinks and case aliases. Asset and export readers 
 aliases into `.praxity/local/`, including a local directory moved into assets by an
 outside writer.
 
-The browser `manifestEdit` wrapper was removed on 2026-11-22. Historically it accepted a file, source SHA-256 `baseRevision`, YAML key path and
-JSON value. It refused stale revisions, edited `course.yaml` through `setYamlPath`
-or lesson design frontmatter through `setFrontmatterPath`, and installed lesson
-metadata with I4 identity in T1. YAML edits retain bytes outside the edited entry,
-including the BOM, comments, mixed line endings and flow formatting. Frontmatter
-edits retain every body byte. Invalid or unclosed frontmatter returns `invalid-args`;
-an edit that would leave the source unchanged returns `not-allowed`.
-Grammar's `frontmatter-range.ts` owns BOM-aware fence detection for the lexer,
-metadata readers and source edits, retaining raw offsets for every line ending.
+Grammar's `frontmatter-range.ts` owns BOM-aware fence detection for the lexer
+and metadata readers, retaining raw offsets for every line ending.
 `project-assets.ts` owns recursive asset listing and source/internal-file admission,
 shared by the cached export inventory and PDF asset reads. Both inventories retain
 symlink containment and cycle checks.
@@ -899,16 +874,14 @@ Image rules apply to both card faces and to images nested in tabs, accordions,
 sequences, columns, and assessment stems or feedback. They use the same alt text and
 decorative checks as top-level images. Only boolean `true` in `data.decorative` or
 `block.a11y.decorative` marks an image block decorative. Comparison image records and
-hotspot or labeled graphic backgrounds also accept an explicit decorative flag.
+hotspot backgrounds also accept an explicit decorative flag.
 Informative images still require alt text. Older projects with missing flags remain
 informative; string values such as `"true"` do not bypass the export gate.
 
 Comparison image records use the same alt reader in the checker, React renderer and
 published renderer. It reads `altText` first, then `alt` when `altText` is absent.
 Legacy hotspot assessments also honor decoration on the assessment data or block
-accessibility metadata. Decorative labeled graphic backgrounds render with `alt=""`
-and `role="presentation"` in both renderers. The labeled graphic group retains its
-authored image description or localized group name.
+accessibility metadata.
 
 `rule-metadata.ts` is the reviewed catalog for every emitted source rule. Checker
 occurrences emit only `failed` or `cantTell`; absence of an occurrence is not a pass.

@@ -7,6 +7,8 @@ import { PreviewAssessmentBlock } from "../src/blocks/AssessmentBlock";
 import { adaptGrammarPreviewBlocks } from "../src/grammar-adapter";
 import type { AssessmentBlockData, PraxityBlock } from "../src/types";
 
+Object.defineProperty(document, "fonts", { configurable: true, value: new EventTarget() });
+
 function Wrapper({ children }: { children: ReactNode }) {
 	return <MantineProvider>{children}</MantineProvider>;
 }
@@ -194,7 +196,7 @@ describe("AssessmentBlock — placeholder override", () => {
 			description: [{ id: "d1", type: "text", data: { content: "<p>Be specific.</p>" } }],
 			response: {
 				type: "textResponse",
-				inputType: "short",
+				inputType: "long",
 				...(placeholder ? { placeholder } : {}),
 			},
 			feedback: {},

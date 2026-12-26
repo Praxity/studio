@@ -119,17 +119,6 @@ export function preserveTextWraps(text: string, previous: string, file: string):
 	});
 }
 
-export function inverseEdits(source: string, edits: readonly SourceEdit[]): SourceEdit[] {
-	let delta = 0;
-	return [...edits]
-		.sort((a, b) => a.start - b.start)
-		.map((edit) => {
-			const start = edit.start + delta;
-			delta += edit.text.length - (edit.end - edit.start);
-			return { start, end: start + edit.text.length, text: source.slice(edit.start, edit.end) };
-		});
-}
-
 export function translateRange(start: number, end: number, edits: readonly SourceEdit[]) {
 	let delta = 0;
 	for (const edit of edits) {

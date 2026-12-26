@@ -13,7 +13,6 @@ Ownership guards and equivalence checks must fail closed without confusing gener
 ### `scripts/check-learning-patterns.mjs`
 
 - `verifyTrustedBase`: An empty object database forces contact even when the checkout already has the SHA. Include its authentication config without copying credentials. Keep shallow-fetch boundaries entirely outside the candidate checkout.
-- `trustedFixture`: The two text fixtures under `scripts/fixtures/learning-patterns-legacy/` preserve the verifier and admission module from commit `b1da0aaf17abf964ecc6e42fc801e475b15caf67`. Tests copy those bytes into a base commit without the layout helper, so legacy compatibility does not depend on CI fetching historical source.
 
 ### `scripts/check-machine-paths.mjs`
 
@@ -42,7 +41,6 @@ Ownership guards and equivalence checks must fail closed without confusing gener
 - `checkSelfCheckOwners.visit`: The `value.kind` discriminator in `packages/shared-blocks/src/self-check-state.ts` validates saved state and does not read a source node.
 - `checkSelfCheckOwners.visit`: The admitted `read` and `identity` cache writes in `apps/cli/src/main/studio/project-session.ts` retain author-session state. The export-input owner subsequently constructs the prompt projection; caching alone does not publish Content.
 - `checkSelfCheckOwners.visit`: Published islands load browser URLs; they cannot resolve Node grammar modules.
-- `checkSelfCheckOwners.visit`: The dynamic loader in `scripts/install-internal-studio.mjs` imports installer APIs from the reviewed Rubato checkout.
 - `checkSelfCheckOwners.visit.computedDataKey`: Unknown keys could select raw Content. Restrict this fail-closed rule to pattern block-data reads; ordinary indexed presentation records stay usable.
 - `checkSelfCheckOwners.visit.upstreamModule`: Only the Content owner may call upstream validation, through its trimmed value bridge. Studio's codec alone admits persisted envelopes.
 - `checkSelfCheckOwners.visit.distractorRawContent`: The locale lookup in `packages/shared-blocks/src/i18n/practice-host-strings.ts` aliases imported UI strings without reading authored Content.
@@ -134,17 +132,7 @@ Ownership guards and equivalence checks must fail closed without confusing gener
 - `git`: Detached maintenance can rewrite .git/shallow during the next fetch.
 - `module initialization`: A successful deepen can leave the pinned PR merge tip shallow indefinitely. Bound incremental fetches to 63 commits before requesting both full histories once.
 
-### `scripts/install-internal-studio.mjs`
-
-- `installInternalStudio`: A missing origin still gets explicit setup instructions, without leaking Git stderr.
-- `installInternalStudio.version`: Older installed packs expose only the original version subcommand.
-- `installInternalStudio.settled`: Synchronous children finish their own recovery before scratch is removed.
-- `installInternalStudio`: The refusal still reports that version inspection failed.
-
 ### `scripts/learning-patterns-admission.mjs`
-
-- `scripts/studio-app-layout.mjs`: Accept exactly one of `apps/desktop` with `@praxity/desktop` or `apps/cli` with `@praxity/cli`. Refuse missing, ambiguous or mismatched layouts before resolving app tooling. The verifier and timeout checker share this rule in `scripts/studio-app-layout.mjs`. Trusted verification extracts that module when the base contains it; older bases keep their original two-file verifier. No helper is taken from the candidate.
-- `reviewedDynamicImports`: The exact reviewed app file and expression may use the corresponding CLI prefix. Keep other files, expressions and mixed prefixes refused. Manifest hashes, execution roles and the workflow's trusted-base selection remain unchanged. Regeneration resolves the inspection builder from the selected app directory. The shared prior-path lookup prefers exact base paths, maps only new CLI paths whose old desktop path is absent in the candidate, and never borrows from a retained old path. Timeout comparison uses the prior source and prior config defaults; actual raises still require evidence.
 
 - `admittedPath`: Pnpm's package-directory link is expected. Every component *inside* its real package must be an ordinary file/directory, including esbuild's helper inputs.
 - `inventoryLearningPatterns`: Parse source and bundle installed imports without evaluating upstream code.
@@ -160,7 +148,6 @@ Ownership guards and equivalence checks must fail closed without confusing gener
 - `formatRoot`: Rubato installs docs/prax-format/ as the skill folder: SKILL.md plus its topic guides.
 - Test "choice guidance names Rubato's assessment-writing skill instead of a host path": reject a `../../` link because it would leave the installed prax-format skill folder.
 - Test "skill links resolve inside the installed prax-format folder", local `prose`: exclude fenced and inline code before validating Markdown links, because code examples contain placeholder destinations.
-- Test "publishing requires the assessment skill at the exact Rubato revision selected after approval": `admitRelease` for build/candidate packaging must use only Studio source; `admitRubatoPublisher` separately verifies the selected Rubato skill revision for publication.
 - `assertExportCommands.commands`: Scan every language and prose with the same detector, including prefixed executables.
 - `assertExportCommands.equal`: Even an unparsed Markdown construct must not hide an export from the guard.
 

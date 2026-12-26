@@ -10,31 +10,9 @@ Release tooling admits exact source and artifact bytes. Local checks select the 
 
 ## Decision
 
+2026-12-25: The release of Studio inside a Rubato pack is retired, with its workflow, admission, macOS archives and publisher. Studio ships as the `@praxity/studio` npm tarball ([ADR 0105](0105-standalone-pdf-assets.md)).
+
 2026-11-22: The canvas renderer, bundle receipt and embedded canvas digest are retired. The canvas build provisions below preserve historical rationale. Review packaging and provenance remain current. The inspection frame bundle was deleted on 2026-12-22.
-
-### scripts/admit-rubato-release.mjs
-
-- `admitStudioRevision`: The newest CI run wins. An older success cannot mask a later failure.
-- `admitStudioRevision`: REST run responses omit dispatch inputs. ci.yml emits this exact title only
-  for gate=candidate.
-- `readAdmission`: Filter remotely before selecting the newest run, so fork PR runs cannot displace
-  CI.
-- `internalCandidateSource`: The run title records source identity before a job starts, including
-  dispatches whose head_sha belongs to the private workflow repository.
-- `internalCandidateReleaseSource`: Draft tags belong to the tooling repository; their body
-  identifies the built source.
-- `selectNewestInternalStudioRevision`: Walk the main first-parent chain, not date-sorted commits
-  from merged branches.
-- `admitPrivateRef`: GitHub serves fork and pull-request commits through this repository too. A
-  private candidate builds only a commit on main or the head of a branch pushed here.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-- `admitPrivateRef`: Git owns branch syntax, including Unicode and punctuation such as c++.
-- `admitRubatoPublisher` returns the admitted `rubato_sha` for pack publication and checks that
-  `skills/assessment-writing/SKILL.md` exists at that revision. The pack must include both that
-  skill and Studio's `docs/prax-format/skill/assessments.md` guide, which refers authors to it.
-  Source: `scripts/prax-format-skill.test.mjs`, "choice guidance names Rubato's assessment-writing
-  skill instead of a host path", and the `admitRubatoPublisher` implementation.
 
 ### scripts/browser-editor-ci.test.mjs
 
@@ -42,19 +20,6 @@ Release tooling admits exact source and artifact bytes. Local checks select the 
   step.
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
-
-### scripts/build-cli-archives.sh
-
-- `build-cli-archives.sh` top-level commands: Run from the source checkout's root. The candidate
-  workflow can supply this script from its own revision while building an older CLI-capable source
-  ref.
-- `build-cli-archives.sh` top-level commands: macOS tar otherwise adds ._* AppleDouble files and
-  xattr headers (com.apple.provenance) that GNU tar warns about.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-- `build-cli-archives.sh` top-level commands: Tests can write source fixtures and add files to
-  dist/studio-cli. Seal both archives first, leaving the native payload and provenance for the
-  proof.
 
 ### scripts/build-standalone-cli.ts
 
@@ -78,12 +43,6 @@ Release tooling admits exact source and artifact bytes. Local checks select the 
   files.
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
-
-### scripts/check-candidate-freshness.mjs
-
-- `checkCandidateFreshness`: Allow two hours from the first uncovered server push/merge, not from
-  each new head. This covers 30 minutes capacity + 75 minutes build/setup without resetting during
-  busy days.
 
 ### scripts/ci-browser.mjs
 
@@ -124,31 +83,8 @@ Release tooling admits exact source and artifact bytes. Local checks select the 
   files edited by the PR; fork PRs use the hosted runner instead of `vars.STUDIO_BROWSER_RUNNER`.
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
-- `allWorkflows`: Self-hosted jobs allow main pushes only for candidate build-ahead. Nothing may
-  launch the frozen Electron app's QA suite (it opened Studio windows on the owner's screen).
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-
-### scripts/cli-candidate.test.mjs
-
-- `assertMacTmpdirs`: Reserve 20 digits for the numeric run ID; unknown contexts have no safe bound.
-- `mkdir` in "the actual Mac TMPDIR creation refuses symlinks and permits private-directory reruns"
-  substitutes plain `mkdir -p` on Windows because MSYS could not apply chmod on the fixture volume.
-  The assertion still checks that the workflow requested `mkdir:-m 700 -p ./private-tmp`; POSIX runs
-  execute the requested mode.
-  Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
-  independently verified.
-
-### scripts/cli-publisher-test-support.mjs
-
-- `registerPublisherGuardTests`: The token reaches curl on stdin, never in a process argument.
-- `registerPublisherGuardTests`: A previous build could have planted a curl config in the user's
-  home.
-- `registerPublisherGuardTests` replaces platform and network adapters when executing publisher
-  shell fixtures. Its test "every publish command is a shell builtin or an absolute SIP-protected
-  binary" separately inspects the original publisher and cleanup scripts, command allowlist and curl
-  flags. Windows fixtures execute Git for Windows' curl and `sha256sum`; they do not replace those
-  commands with mocks.
+- `allWorkflows`: Nothing may launch the frozen Electron app's QA suite (it opened Studio windows on
+  the owner's screen).
   Evidence: the code comment this replaced (commit bed54f6109aa4ae868c981f53233a5ee9c5afdd7); not
   independently verified.
 

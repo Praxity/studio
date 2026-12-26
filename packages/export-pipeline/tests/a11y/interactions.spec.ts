@@ -574,11 +574,11 @@ test.describe("interactions", () => {
 		await page.getByRole("radio", { name: "Stop work" }).check();
 
 		await page.getByRole("button", { name: "Submit all" }).click();
+		await expect(matchingBlock.locator('.praxity-answer-result[data-result="correct"]')).toHaveText(
+			"Correct",
+		);
 		await expect(
-			matchingBlock.locator('.praxity-matching-result[data-result="correct"]'),
-		).toHaveText("Correct");
-		await expect(
-			matchingBlock.locator('.praxity-matching-result[data-result="incorrect"]'),
+			matchingBlock.locator('.praxity-answer-result[data-result="incorrect"]'),
 		).toHaveText("Incorrect");
 		await expect(chemicalMatch).toBeDisabled();
 		await expect(fallMatch).toBeDisabled();

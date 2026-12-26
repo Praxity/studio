@@ -48,7 +48,7 @@ const test = base.extend<Record<never, never>, { feedbackCourse: string }>({
 											},
 								response:
 									kind === "free"
-										? { type: "textResponse", inputType: "short" }
+										? { type: "textResponse", inputType: "long" }
 										: kind === "inline"
 											? { type: "fillBlank", blanks: [{ id: "blank", answer: "Listen" }] }
 											: {

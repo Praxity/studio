@@ -14,7 +14,6 @@ import {
 	Table,
 	Text,
 	Textarea,
-	TextInput,
 	VisuallyHidden,
 } from "@mantine/core";
 import { useWindowEvent } from "@mantine/hooks";
@@ -42,6 +41,7 @@ import {
 	assessmentAnswerText,
 	assessmentResponseDetail,
 	assessmentSubmissionOutcome,
+	choiceAnswerText,
 	matchingOptions,
 } from "../assessment-response";
 import {
@@ -56,6 +56,7 @@ import { preservePrintFocus } from "../viewer/print-focus-return";
 import "./shared-blocks.css";
 import {
 	type ChangeEvent,
+	type ComponentPropsWithoutRef,
 	type CSSProperties,
 	useCallback,
 	useContext,
@@ -99,7 +100,6 @@ import type {
 	BlockProps,
 	CategorizeResponse,
 	ChoiceResponse,
-	FileUploadResponse,
 	FillBlankResponse,
 	HotspotResponse,
 	MatchingResponse,
@@ -110,26 +110,6 @@ import type {
 import { scrollElementIntoView } from "../viewer/scroll-into-view";
 import { ContainerContext } from "./container-context";
 import { InlineContent } from "./InlineContent";
-
-export function isTextResponseValid(
-	value: string,
-	inputType: "short" | "long" | "numeric",
-	options?: { maxLength?: number; numericRange?: { min: number; max: number } },
-): boolean {
-	const trimmed = value.trim();
-	if (inputType === "numeric") {
-		if (trimmed === "") return false;
-		const num = Number(trimmed);
-		if (!Number.isFinite(num)) return false;
-		if (options?.numericRange) {
-			if (num < options.numericRange.min || num > options.numericRange.max) return false;
-		}
-		return true;
-	}
-	if (trimmed === "") return false;
-	if (options?.maxLength != null && trimmed.length > options.maxLength) return false;
-	return true;
-}
 
 function normalizeFillBlankAnswer(value: unknown, foldQuotes = true): string {
 	if (typeof value !== "string") return "";
@@ -256,23 +236,36 @@ function matrixRowCorrect(
 	return expected.size === actual.size && [...expected].every((value) => actual.has(value));
 }
 
+function AssessmentResult({
+	correct,
+	className = "",
+	...props
+}: { correct: boolean } & ComponentPropsWithoutRef<"span">) {
+	const s = useStrings(useLocale());
+	const Icon = correct ? IconCheck : IconX;
+	return (
+		<span
+			{...props}
+			className={`praxity-assessment-result praxity-answer-result ${className}`.trim()}
+			data-result={correct ? "correct" : "incorrect"}
+		>
+			<Icon size={16} aria-hidden="true" />
+			{correct ? s.correct : s.incorrect}
+		</span>
+	);
+}
+
 function AssessmentRowResult({ correct, category }: { correct: boolean; category?: string }) {
 	const s = useStrings(useLocale());
 	return (
 		<span data-content-reveal="open">
 			<span className="praxity-reveal-clip">
-				<span
-					className="praxity-assessment-result"
-					data-result={correct ? "correct" : "incorrect"}
-					data-row-result={correct ? "correct" : "incorrect"}
-				>
-					{correct ? (
-						<IconCheck size={16} aria-hidden="true" />
-					) : (
-						<IconX size={16} aria-hidden="true" />
-					)}
-					{correct ? s.correct : interpolate(s.rowShouldBe, { category: category ?? "" })}
-				</span>
+				<AssessmentResult correct={correct} data-row-result={correct ? "correct" : "incorrect"} />
+				{!correct && (
+					<span className="praxity-row-answer">
+						{interpolate(s.rowShouldBe, { category: category ?? "" })}
+					</span>
+				)}
 			</span>
 		</span>
 	);
@@ -291,12 +284,10 @@ function isSavedAnswerCorrect(
 		}
 		case "hotspot": {
 			const hotspot = response as HotspotResponse;
-			const regions =
-				hotspot.hotspots ??
-				(hotspot as unknown as { regions?: HotspotResponse["hotspots"] }).regions ??
-				[];
 			const selected = new Set(answer as string[]);
-			const correct = new Set(regions.filter((item) => item.isCorrect).map(({ id }) => id));
+			const correct = new Set(
+				(hotspot.hotspots ?? []).filter((item) => item.isCorrect).map(({ id }) => id),
+			);
 			return (
 				selected.size > 0 &&
 				selected.size === correct.size &&
@@ -451,6 +442,13 @@ function ChoicePreview({
 					const MarkIcon = unknown ? IconQuestionMark : option.isCorrect ? IconCheck : IconX;
 					const marked =
 						showVerdict && (reviewedIds.has(option.id) || (revealAnswers && option.isCorrect));
+					const result = unknown
+						? "unknown"
+						: option.isCorrect
+							? reviewedIds.has(option.id)
+								? "correct"
+								: "missed"
+							: "incorrect";
 					const feedback = showAuthoredFeedback && reviewedIds.has(option.id) && option.feedback;
 					const optionId = `${radioGroupName}-${option.id}`;
 					return (
@@ -460,15 +458,7 @@ function ChoicePreview({
 							data-dont-know={unknown ? "" : undefined}
 							className="praxity-assessment-choice-option"
 							data-correct-answer={revealAnswers ? String(option.isCorrect === true) : undefined}
-							data-choice-result={
-								marked
-									? unknown
-										? "unknown"
-										: option.isCorrect
-											? "correct"
-											: "incorrect"
-									: undefined
-							}
+							data-choice-result={marked ? result : undefined}
 						>
 							<input
 								type={isSingle ? "radio" : "checkbox"}
@@ -498,18 +488,17 @@ function ChoicePreview({
 													id={`${optionId}-feedback`}
 													data-option-feedback
 													className="praxity-choice-status"
-													data-result={
-														unknown ? "unknown" : option.isCorrect ? "correct" : "incorrect"
-													}
+													data-result={result}
 												>
 													<MarkIcon aria-hidden="true" />
-													{unknown
-														? s.dontKnowChosen
-														: option.isCorrect
-															? reviewedIds.has(option.id)
-																? s.correct
-																: s.correctAnswer
-															: s.incorrect}
+													{
+														{
+															unknown: s.dontKnowChosen,
+															correct: s.correct,
+															missed: s.correctAnswer,
+															incorrect: s.incorrect,
+														}[result]
+													}
 												</span>
 											)}
 											{feedback && (
@@ -657,20 +646,7 @@ function MatchingPreview({
 										/>
 									</MantineThemeProvider>
 								</div>
-								{result !== null && (
-									<span
-										id={resultId}
-										className="praxity-matching-result praxity-assessment-result"
-										data-result={result ? "correct" : "incorrect"}
-									>
-										{result ? (
-											<IconCheck aria-hidden="true" size={16} stroke={2} />
-										) : (
-											<IconX aria-hidden="true" size={16} stroke={2} />
-										)}
-										{result ? s.correct : s.incorrect}
-									</span>
-								)}
+								{result !== null && <AssessmentResult id={resultId} correct={result} />}
 							</div>
 						</div>
 					);
@@ -879,11 +855,7 @@ function TextResponsePreview({
 	const locale = useLocale();
 	const s = useStrings(locale);
 	const savedDate = journalSavedDate(savedAt, document.documentElement.lang || locale);
-	const inputType = response.inputType ?? "short";
-	const maxLength = response.maxLength;
-	const remaining = maxLength != null ? maxLength - value.length : null;
-	const defaultPlaceholder = inputType === "numeric" ? s.enterANumber : s.typeYourAnswer;
-	const placeholder = response.placeholder || defaultPlaceholder;
+	const placeholder = response.placeholder || s.typeYourAnswer;
 	const describedByRef = useDescribedByRef(describedBy);
 	const downloadFormats: Array<"txt" | "docx"> =
 		response.downloadAs === "both"
@@ -919,71 +891,29 @@ function TextResponsePreview({
 			</Stack>
 		) : null;
 
-	if (inputType === "long") {
-		return (
-			<Stack gap={4}>
-				<Textarea
-					ref={describedByRef}
-					aria-label={stemText || s.yourAnswer}
-					aria-required={required || undefined}
-					placeholder={placeholder}
-					autosize
-					minRows={3}
-					maxLength={maxLength}
-					value={value}
-					onChange={(e) => {
-						onValueChange?.(e.currentTarget.value);
-						onInteract?.();
-					}}
-				/>
-				{remaining != null && (
-					<span
-						className={remaining < 0 ? "praxity-text-error" : "praxity-text-dimmed"}
-						style={{ textAlign: "right", display: "block" }}
-					>
-						{remaining >= 0
-							? `${remaining} characters remaining`
-							: `${Math.abs(remaining)} characters over limit`}
-					</span>
-				)}
-				{savedDate && (
-					<p
-						className="praxity-text-dimmed praxity-journal-date"
-						data-journal-saved-date
-						data-saved-at={savedAt}
-					>
-						{savedDate}
-					</p>
-				)}
-				{downloadControls}
-			</Stack>
-		);
-	}
-
 	return (
 		<Stack gap={4}>
-			<TextInput
+			<Textarea
 				ref={describedByRef}
 				aria-label={stemText || s.yourAnswer}
 				aria-required={required || undefined}
 				placeholder={placeholder}
-				type={inputType === "numeric" ? "number" : "text"}
-				maxLength={inputType !== "numeric" ? maxLength : undefined}
+				autosize
+				minRows={3}
 				value={value}
 				onChange={(e) => {
 					onValueChange?.(e.currentTarget.value);
 					onInteract?.();
 				}}
 			/>
-			{remaining != null && inputType !== "numeric" && (
-				<span
-					className={remaining < 0 ? "praxity-text-error" : "praxity-text-dimmed"}
-					style={{ textAlign: "right", display: "block" }}
+			{savedDate && (
+				<p
+					className="praxity-text-dimmed praxity-journal-date"
+					data-journal-saved-date
+					data-saved-at={savedAt}
 				>
-					{remaining >= 0
-						? `${remaining} characters remaining`
-						: `${Math.abs(remaining)} characters over limit`}
-				</span>
+					{savedDate}
+				</p>
 			)}
 			{downloadControls}
 		</Stack>
@@ -1086,13 +1016,7 @@ function FillBlankPreview({
 					/>
 				)}
 				{result !== null && (
-					<span
-						id={resultId}
-						className="praxity-fill-blank-status"
-						data-result={result ? "correct" : "incorrect"}
-					>
-						{result ? s.correct : s.incorrect}
-					</span>
+					<AssessmentResult id={resultId} className="praxity-fill-blank-status" correct={result} />
 				)}
 			</span>
 		);
@@ -1284,7 +1208,9 @@ function CategorizePreview({
 }
 
 function HotspotPreview({
+	blockId,
 	response,
+	showMarks,
 	transformImageUrl,
 	onInteract,
 	selectedIds,
@@ -1294,7 +1220,9 @@ function HotspotPreview({
 	describedBy,
 	stemText,
 }: {
+	blockId: string;
 	response: HotspotResponse;
+	showMarks?: boolean;
 	transformImageUrl?: (url: string) => string;
 	onInteract?: () => void;
 	selectedIds: Set<string>;
@@ -1324,15 +1252,15 @@ function HotspotPreview({
 		);
 	}
 
-	const hotspots =
-		response.hotspots ??
-		(response as unknown as { regions?: HotspotResponse["hotspots"] }).regions ??
-		[];
+	const hotspots = response.hotspots ?? [];
 
 	const selectionPrompt = interpolate(
 		isSingle ? s.hotspotSelectionPrompt : s.hotspotMultipleSelectionPrompt,
 		{ total: hotspots.length },
 	);
+	const spotName = (hotspot: HotspotResponse["hotspots"][number], index: number) =>
+		hotspot.label || interpolate(s.hotspotLabel, { index: index + 1 });
+	const resultId = (index: number) => `${assessmentElementId(blockId, "spot", index)}-result`;
 
 	const toggleHotspot = (id: string) => {
 		if (disabled) return;
@@ -1407,6 +1335,9 @@ function HotspotPreview({
 								: indicatorType === "number"
 									? String(i + 1)
 									: "";
+						const selected = selectedIds.has(hotspot.id);
+						const marked = showMarks && selected;
+						const MarkIcon = hotspot.isCorrect ? IconCheck : IconX;
 
 						return (
 							<span
@@ -1425,8 +1356,9 @@ function HotspotPreview({
 							>
 								<button
 									type="button"
-									aria-label={hotspot.label || interpolate(s.hotspotLabel, { index: i + 1 })}
-									aria-pressed={selectedIds.has(hotspot.id)}
+									aria-label={spotName(hotspot, i)}
+									aria-describedby={marked ? resultId(i) : undefined}
+									aria-pressed={selected}
 									aria-disabled={disabled}
 									onClick={() => toggleHotspot(hotspot.id)}
 									onMouseEnter={() => setLabelId(hotspot.id)}
@@ -1442,8 +1374,19 @@ function HotspotPreview({
 												: "var(--praxity-hotspot-font-size, 0.75em)",
 									}}
 								></button>
-								<span aria-hidden="true">
-									{selectedIds.has(hotspot.id) ? `✓ ${content}` : content}
+								<span
+									aria-hidden="true"
+									data-result={marked ? (hotspot.isCorrect ? "correct" : "incorrect") : undefined}
+								>
+									{marked ? (
+										<>
+											<MarkIcon size={16} /> {content}
+										</>
+									) : selected ? (
+										`✓ ${content}`
+									) : (
+										content
+									)}
 								</span>
 							</span>
 						);
@@ -1494,6 +1437,20 @@ function HotspotPreview({
 						})
 					: selectionPrompt}
 			</Text>
+			{showMarks && (
+				// biome-ignore lint/a11y/noRedundantRoles: Safari drops list semantics with list-style none
+				<ul role="list" className="praxity-hotspot-results">
+					{hotspots.map(
+						(hotspot, i) =>
+							selectedIds.has(hotspot.id) && (
+								<li key={hotspot.id}>
+									{spotName(hotspot, i)}{" "}
+									<AssessmentResult id={resultId(i)} correct={hotspot.isCorrect === true} />
+								</li>
+							),
+					)}
+				</ul>
+			)}
 		</Stack>
 	);
 }
@@ -1628,38 +1585,6 @@ function MatrixPreview({
 				</Table.Tbody>
 			</Table>
 		</div>
-	);
-}
-
-function FileUploadPreview({ response }: { response: FileUploadResponse }) {
-	return (
-		<Stack
-			gap="xs"
-			align="center"
-			justify="center"
-			p="xl"
-			style={{
-				border: "2px dashed var(--praxity-color-border)",
-				borderRadius:
-					"var(--praxity-radius-container, var(--praxity-border-radius, var(--mantine-radius-md)))",
-			}}
-		>
-			<Text size="xl" c="dimmed">
-				&#8593;
-			</Text>
-			<Text size="sm" c="dimmed">
-				Drop files here or click to upload
-			</Text>
-			{response.instructions && (
-				<Text size="xs" c="dimmed">
-					{response.instructions}
-				</Text>
-			)}
-			<Text size="xs" c="dimmed">
-				Accepted: {(response.acceptedTypes ?? []).join(", ") || "any"} | Max size:{" "}
-				{response.maxFileSize ?? 10}MB | Max files: {response.maxFiles ?? 1}
-			</Text>
-		</Stack>
 	);
 }
 
@@ -1854,9 +1779,7 @@ export function PreviewAssessmentBlock({
 		assessmentType === "fillBlank" ? (restoredRecord as Record<string, string>) : {},
 	);
 	const [matrixSelections, setMatrixSelections] = useState<Record<string, number[]>>(
-		assessmentType === "matrix" || assessmentType === "likert"
-			? (restoredRecord as Record<string, number[]>)
-			: {},
+		assessmentType === "matrix" ? (restoredRecord as Record<string, number[]>) : {},
 	);
 	const [hasInteracted, setHasInteracted] = useState(
 		restored ? restored.interacted && !isEmptyAnswer(restored.answer) : false,
@@ -2046,12 +1969,19 @@ export function PreviewAssessmentBlock({
 			case "textResponse":
 				return textResponseValue;
 			case "matrix":
-			case "likert":
 				return matrixSelections;
 			default:
 				return null;
 		}
 	})();
+
+	function choiceWords(): string | null {
+		return response?.type === "choice" &&
+			answerTextLimit !== undefined &&
+			choiceReport()?.needsWords
+			? choiceAnswerText(response, savedAnswer as string[], s, answerTextLimit)
+			: null;
+	}
 
 	function currentResponseText(): string | null {
 		if (assessmentType === "choice") return choiceReport()?.responseText ?? "";
@@ -2130,17 +2060,7 @@ export function PreviewAssessmentBlock({
 			persistAssessmentState(JSON.parse(serializedBlockState), current);
 			return;
 		}
-		if (assessmentType === "textResponse" && response) {
-			const textResp = response as TextResponseConfig;
-			if (
-				!isTextResponseValid(textResponseValue, textResp.inputType ?? "short", {
-					maxLength: textResp.maxLength,
-					numericRange: textResp.numericRange,
-				})
-			) {
-				return;
-			}
-		}
+		if (assessmentType === "textResponse" && response && !textResponseValue.trim()) return;
 
 		const nextAttempt = attemptCount + 1;
 		const submittedAt =
@@ -2274,7 +2194,8 @@ export function PreviewAssessmentBlock({
 			if (!atomicSubmission) containerCtx?.onChildComplete(blockId);
 		}
 
-		const responseText = currentResponseText();
+		const words = choiceWords();
+		const responseText = words ?? currentResponseText();
 		if (atomicSubmission || choiceRestore) {
 			const next = {
 				...JSON.parse(serializedBlockState),
@@ -2302,6 +2223,7 @@ export function PreviewAssessmentBlock({
 				assessmentResponseDetail({
 					blockId,
 					responseText,
+					answerInWords: words !== null,
 					stemPlainText,
 					reportTitle,
 					descriptionHtml,
@@ -2479,7 +2401,9 @@ export function PreviewAssessmentBlock({
 			case "hotspot":
 				return (
 					<HotspotPreview
+						blockId={blockId}
 						response={response as HotspotResponse}
+						showMarks={isChecked && showsVerdict}
 						transformImageUrl={transformImageUrl}
 						selectedIds={hotspotSelectedIds}
 						onSelectionChange={(value) => {
@@ -2495,7 +2419,6 @@ export function PreviewAssessmentBlock({
 					/>
 				);
 			case "matrix":
-			case "likert":
 				return (
 					<MatrixPreview
 						response={response as MatrixResponse}
@@ -2510,8 +2433,6 @@ export function PreviewAssessmentBlock({
 						showMarks={isChecked && !hidesResult}
 					/>
 				);
-			case "fileUpload":
-				return <FileUploadPreview response={response as FileUploadResponse} />;
 			default:
 				return (
 					<Text size="sm" c="dimmed">
@@ -2522,12 +2443,7 @@ export function PreviewAssessmentBlock({
 	};
 
 	const isTextResponseSubmitDisabled =
-		assessmentType === "textResponse" &&
-		response != null &&
-		!isTextResponseValid(textResponseValue, (response as TextResponseConfig).inputType ?? "short", {
-			maxLength: (response as TextResponseConfig).maxLength,
-			numericRange: (response as TextResponseConfig).numericRange,
-		});
+		assessmentType === "textResponse" && response != null && !textResponseValue.trim();
 	const answerIsEmpty = isEmptyAnswer(savedAnswer);
 	const isSubmitDisabled = isTextResponseSubmitDisabled || answerIsEmpty;
 	const textResponseHasDownloads =
@@ -2570,8 +2486,7 @@ export function PreviewAssessmentBlock({
 				return !isTextResponseSubmitDisabled;
 			case "hotspot":
 				return hotspotSelectedIds.size > 0;
-			case "matrix":
-			case "likert": {
+			case "matrix": {
 				const statements = (response as MatrixResponse).statements ?? [];
 				return (
 					statements.length > 0 &&
@@ -3024,7 +2939,6 @@ export function PreviewAssessmentBlock({
 					{(journal || !textResponseHasDownloads || groupedDownloadSubmit) &&
 						(hasInteracted ||
 							(assessmentType === "hotspot" && hotspotSelectedIds.size > 0) ||
-							assessmentType === "fileUpload" ||
 							(assessmentType === "textResponse" && textResponseValue.trim() !== "")) &&
 						!isChecked && (
 							<>

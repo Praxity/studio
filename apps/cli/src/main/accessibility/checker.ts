@@ -9,13 +9,12 @@ import type { GifSkipReason } from "./gif-flash-detector";
  * evidence and are never inferred from silence here.
  */
 
-import { getDesignSettingWarnings, isSafeCaptionTrackUrl } from "@praxity/grammar";
+import { isSafeCaptionTrackUrl } from "@praxity/grammar";
 import {
 	imagesMissingAltText,
 	isDecorativeImage,
 	readAltText,
 } from "@praxity/shared-blocks/image-a11y";
-import { checkContrastPairs } from "@praxity/shared-blocks/themes/contrast";
 import type { PraxityBlock, PraxityPage } from "@praxity/shared-blocks/types";
 import { isDirectVideoUrl } from "@praxity/shared-blocks/video-url-utils";
 import { decodeHtmlEntities } from "@praxity/shared-blocks/viewer/page-slug";
@@ -62,26 +61,6 @@ function addIssue(
 		outcome,
 		sourceLocation: issue.sourceLocation ?? (issue.blockId ? "block" : "page"),
 	});
-}
-
-export interface DesignSystemColors {
-	background: string;
-	text: string;
-	accent: string;
-	buttonBackground: string;
-	buttonText: string;
-	success: string;
-	error: string;
-	warning: string;
-}
-
-export interface DesignSystemConfig {
-	typography?: unknown;
-	borderRadius?: unknown;
-	colors?: DesignSystemColors;
-	lineHeight?: number;
-	baseFontSize?: number;
-	contentMaxWidth?: number;
 }
 
 export interface A11yMediaAnalysis {
@@ -843,21 +822,6 @@ function checkBlockAccessibility(
 						"Embedded content is missing a title. Provide a descriptive title for the iframe.",
 					blockId: block.id,
 					pageId,
-				});
-			}
-			break;
-		}
-
-		case "labeledGraphic": {
-			const imageAlt = readAltText({ alt: data.imageAlt });
-			if (!isDecorativeImage(data, block.a11y) && !imageAlt.trim()) {
-				addIssue(issues, {
-					severity: "critical",
-					rule: "labeled-graphic-alt",
-					message: "Labeled graphic background image is missing alt text.",
-					blockId: block.id,
-					pageId,
-					help: "https://www.w3.org/WAI/tutorials/images/decision-tree/",
 				});
 			}
 			break;
@@ -2087,78 +2051,4 @@ function checkGlossaryCompleteness(pages: PraxityPage[], issues: A11yIssue[]): v
 			});
 		}
 	}
-}
-
-const CONTRAST_SEVERITY: Record<string, A11ySeverity> = {
-	"text-on-background": "critical",
-	"button-text": "critical",
-	"accent-on-background": "serious",
-	"success-on-background": "moderate",
-	"warning-on-background": "moderate",
-	"error-on-background": "moderate",
-};
-
-export function checkDesignSystemAccessibility(config: DesignSystemConfig): A11yIssue[] {
-	const designWarnings = getDesignSettingWarnings(config);
-	const issues: A11yIssue[] = [];
-	for (const warning of designWarnings)
-		addIssue(issues, {
-			severity: "minor",
-			rule: warning.code,
-			message: warning.path,
-			messageValues: {
-				path: warning.path,
-				...("pairing" in warning ? { pairing: warning.pairing } : {}),
-			},
-			blockId: "designSystem",
-			sourceLocation: warning.path,
-		});
-
-	if (config.colors) {
-		const warnings = checkContrastPairs(config.colors);
-		for (const warning of warnings) {
-			addIssue(issues, {
-				severity: CONTRAST_SEVERITY[warning.pair] ?? "serious",
-				rule: `theme-${warning.pair}-contrast`,
-				message: `${warning.label} contrast ratio is ${warning.ratio}:1 (required: ${warning.required}:1). Increase contrast for readability.`,
-				blockId: "designSystem",
-				pageId: "course",
-				help: "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html",
-			});
-		}
-	}
-
-	if (config.lineHeight !== undefined && config.lineHeight < 1.5) {
-		addIssue(issues, {
-			severity: "serious",
-			rule: "line-height-minimum",
-			message: `Line height is ${config.lineHeight} (minimum: 1.5). Tight line spacing makes text harder to read, especially for users with dyslexia or low vision.`,
-			blockId: "designSystem",
-			pageId: "course",
-			help: "https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html",
-		});
-	}
-
-	if (config.baseFontSize !== undefined && config.baseFontSize < 16) {
-		addIssue(issues, {
-			severity: "serious",
-			rule: "font-size-minimum",
-			message: `Base font size is ${config.baseFontSize}px (recommended minimum: 16px). Small text is hard to read on mobile and for users with low vision.`,
-			blockId: "designSystem",
-			pageId: "course",
-		});
-	}
-
-	if (config.contentMaxWidth !== undefined && config.contentMaxWidth > 720) {
-		addIssue(issues, {
-			severity: "moderate",
-			rule: "max-content-width",
-			message: `Content max width is ${config.contentMaxWidth}px (recommended max: 720px / ~80 characters). Long lines are harder to read and track.`,
-			blockId: "designSystem",
-			pageId: "course",
-			help: "https://www.w3.org/WAI/WCAG22/Understanding/visual-presentation.html",
-		});
-	}
-
-	return issues;
 }

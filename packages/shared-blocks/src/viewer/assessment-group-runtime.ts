@@ -336,6 +336,20 @@ function isSubmitted(member: GroupMember): boolean {
 	return card.getAttribute("data-completed") === "true" || card.hasAttribute("data-result");
 }
 
+function isCompleted(member: GroupMember): boolean {
+	return getCommittedResult(member.el).getAttribute("data-completed") === "true";
+}
+
+function markUnfinished(group: AssessmentGroupMeta, needed: GroupMember[], root: HTMLElement) {
+	const unfinished = needed.filter((member) => !isCompleted(member));
+	root
+		.querySelector(`[data-block-id="${CSS.escape(group.id)}"]`)
+		?.setAttribute(
+			"data-unfinished",
+			unfinished.every(isSubmitted) ? unfinished.map(({ id }) => id).join(" ") : "",
+		);
+}
+
 function isMissing(member: GroupMember): boolean {
 	return (
 		!isSubmitted(member) &&
@@ -369,6 +383,38 @@ function watchLearnerFocus(doc: Document, members: GroupMember[]): () => boolean
 			!members.some((member) => isSubmitted(member) && member.el.contains(focused))
 		);
 	};
+}
+
+const RESULT_MARKS: Record<string, string> = {
+	correct: "M5 12l5 5l10 -10",
+	incorrect: "M18 6l-12 12M6 6l12 12",
+	unknown: "M8 8a3.5 3 0 0 1 3.5 -3h1a3.5 3 0 0 1 3.5 3a3 3 0 0 1 -2 3a3 4 0 0 0 -2 4M12 19l0 .01",
+};
+
+function resultMark(doc: Document, result: string): SVGElement[] {
+	if (!RESULT_MARKS[result]) return [];
+	const icon = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+	icon.setAttribute("aria-hidden", "true");
+	icon.setAttribute("viewBox", "0 0 24 24");
+	const path = doc.createElementNS("http://www.w3.org/2000/svg", "path");
+	path.setAttribute("d", RESULT_MARKS[result]);
+	icon.append(path);
+	return [icon];
+}
+
+function reviewHeading(group: AssessmentGroupMeta, members: GroupMember[], root: HTMLElement) {
+	const start =
+		root.querySelector(`[data-assessment-group-header="${CSS.escape(group.id)}"]`) ?? members[0].el;
+	const above = [...root.querySelectorAll("h1, h2, h3, h4, h5, h6")]
+		.filter(
+			(heading) =>
+				!heading.closest("[data-assessment-group-results]") &&
+				heading.closest("[data-deck-slide]") === start.closest("[data-deck-slide]") &&
+				start.compareDocumentPosition(heading) &
+					(Node.DOCUMENT_POSITION_PRECEDING | Node.DOCUMENT_POSITION_CONTAINED_BY),
+		)
+		.at(-1);
+	return root.ownerDocument.createElement(`h${Math.min(6, Number(above?.tagName[1] ?? 1) + 1)}`);
 }
 
 function memberResult(member: GroupMember, labels: AssessmentGroupLabels) {
@@ -480,8 +526,6 @@ function showResults(
 	}
 	const needed = members.filter((member) => requiredIds.has(member.id));
 	const submitted = needed.every(isSubmitted);
-	const isCompleted = (member: GroupMember) =>
-		getCommittedResult(member.el).getAttribute("data-completed") === "true";
 	const completed = submitted && needed.every(isCompleted);
 	const shownCompleted = needed
 		.filter((member) => window.__praxityLogicEngine?.isHidden?.(member.id) !== true)
@@ -489,6 +533,7 @@ function showResults(
 	root
 		.querySelector(`[data-block-id="${CSS.escape(group.id)}"]`)
 		?.setAttribute("data-completed", String(completed));
+	markUnfinished(group, needed, root);
 	if (!submitted) return false;
 	const container = root.querySelector<HTMLElement>(
 		`[data-assessment-group-submit="${CSS.escape(group.id)}"]`,
@@ -635,9 +680,11 @@ function showResults(
 					String(checkedCount),
 				)}${unknownCount ? labels.assessmentGroupUnknown.replace("{unknown}", String(unknownCount)) : ""} · ${hasGradedMembers ? `${labels.assessmentGroupScore.replace("{score}", String(percent))} - ${verdict}` : verdict}`
 		: labels.completed;
-	const review = root.ownerDocument.createElement("nav");
+	const review = root.ownerDocument.createElement("div");
 	review.className = "praxity-ag-review-links";
-	review.setAttribute("aria-label", labels.assessmentGroupReview);
+	const reviewTitle = reviewHeading(group, members, root);
+	reviewTitle.textContent = labels.assessmentGroupReview;
+	review.append(reviewTitle);
 	for (const member of members) {
 		const heading = member.el.querySelector<HTMLElement>(".praxity-assessment-stem");
 		if (!heading) continue;
@@ -666,7 +713,7 @@ function showResults(
 			status.className = "praxity-choice-status";
 			status.dataset.result = outcome.result;
 			status.id = `praxity-ag-result-${member.id}`;
-			status.textContent = outcome.label;
+			status.append(...resultMark(root.ownerDocument, outcome.result), outcome.label);
 			link.setAttribute("aria-describedby", status.id);
 			row.append(" ", status);
 		}
@@ -1164,6 +1211,11 @@ function initAssessmentGroupLifetime(
 						member.el.toggleAttribute("data-group-last", selected);
 						member.el.toggleAttribute("data-group-has-footer", selected);
 					});
+					markUnfinished(
+						group,
+						members.filter((member) => member.id === id),
+						root,
+					);
 				};
 
 				members.forEach((member, index) => {
@@ -1396,6 +1448,11 @@ function initAssessmentGroupLifetime(
 			submitButton.addEventListener("click", onSubmit);
 			cleanup.push(() => submitButton.removeEventListener("click", onSubmit));
 			const reopened = requirements(group.skippedMemberIds);
+			markUnfinished(
+				group,
+				counted(group.skippedMemberIds).filter(({ id }) => reopened.requiredIds.has(id)),
+				root,
+			);
 			if (
 				restored?.completed &&
 				!showResults(

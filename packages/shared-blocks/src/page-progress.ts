@@ -31,7 +31,6 @@ const PROGRESS_QUESTION_TYPES = new Set([
 	"categorize",
 	"hotspot",
 	"matrix",
-	"likert",
 ]);
 
 function questionType(block: Pick<PraxityBlock, "type" | "data">): string | undefined {

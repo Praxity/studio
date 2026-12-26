@@ -179,6 +179,29 @@ describe("buildScormPackage", () => {
 		},
 	);
 
+	it.each([
+		["without a glossary", "Words."],
+		["with a glossary", "A [quasar]{A very bright galaxy core.} here."],
+	])("keeps a page whose title is another page's number, %s", async (_name, text) => {
+		const lessons = [1, 2].map((lesson) => {
+			const read = readLesson(
+				`# Page ${lesson}\n\n${text} Text of page ${lesson}.\n\n# Other ${lesson}\n\nWords.\n`,
+			);
+			return splitBlocksIntoPages(read.blocks, `Lesson ${lesson}`).map((page) => ({
+				...page,
+				id: `${lesson}-${page.id}`,
+			}));
+		});
+		const { zip } = await buildScormPackage(
+			{ ...minimalCourse, content: lessons.flat() },
+			{ format: "html" },
+		);
+		expect(zipText(zip, "page-2.html")).toContain("Text of page 2.");
+		expect(zipText(zip, "other-1.html")).toContain('href="page-2.html"');
+		expect(zipText(zip, "page-3.html")).toContain("page-2.html");
+		expect(zipText(zip, "page-4.html")).toContain("other-2.html");
+	});
+
 	it("throws for empty course content", async () => {
 		const emptyCourse: CourseExportInput = {
 			...minimalCourse,
@@ -243,7 +266,7 @@ describe("buildScormPackage", () => {
 					id: "p1",
 					title: "Page 1",
 					slug: "page-1",
-					runtime: { mode: "islands", islands: ["pageProgress"], legacyReasons: [] },
+					runtime: { mode: "islands", islands: ["pageProgress"] },
 					statefulBlockIds: [],
 				},
 			],
@@ -493,7 +516,7 @@ describe("buildScormPackage", () => {
 				title: "Checklist",
 				lessonId: "lesson-stable",
 				slug: "checklist",
-				runtime: { mode: "islands", islands: ["checklist", "pageProgress"], legacyReasons: [] },
+				runtime: { mode: "islands", islands: ["checklist", "pageProgress"] },
 				statefulBlockIds: ["checklist-stable"],
 			},
 		]);
@@ -529,7 +552,6 @@ describe("buildScormPackage", () => {
 		expect(files.some((file) => file.startsWith("island-rating"))).toBe(false);
 		expect(files.some((file) => file.startsWith("island-signature"))).toBe(false);
 		expect(files.some((file) => file.startsWith("island-image-comparison"))).toBe(false);
-		expect(files.some((file) => file.startsWith("island-labeled-graphic"))).toBe(false);
 		expect(files.some((file) => file.startsWith("island-narration"))).toBe(false);
 		expect(files.some((file) => file.startsWith("island-logic"))).toBe(false);
 		expect(files.some((file) => file.startsWith("island-assessment-group"))).toBe(false);

@@ -676,7 +676,7 @@ For `invalid-args`, `message` says what to change when the selector, the operati
 name or the operation's arguments are wrong. For `setText`, it lists the values
 `field` accepts.
 The strict consumer schema is `apps/cli/src/shared/edit-cli-schema.ts`.
-Transaction IDs and inverse records are omitted.
+Transaction IDs are omitted.
 Newly allocated identities can differ between dry runs.
 
 The exit-code table is owned by `editExitCodes` in `apps/cli/src/main/edit-cli.ts`
@@ -1324,10 +1324,9 @@ The same manual-check item appears in the accessibility panel. Source practice
 checks also refuse duplicate misconception labels and overlong questions,
 answers, labels and options before packaging.
 
-`theme-text-on-background-contrast` and `theme-button-text-contrast` are advisory,
-not export blockers. Published body text and button text colours are corrected by
-the design token resolver at render time. Authored low-contrast colours alone do
-not refuse export.
+Studio doesn't warn about low-contrast theme colours, and they don't stop an
+export. When it publishes a course, Studio corrects the colours of body text and
+button text so that they stay readable.
 
 A refusal returns `accessibility_blocked`, the issues and a fix hint in the selected
 English or French advice language. Each issue has a `rule` and a `message`, and the lesson
@@ -1431,7 +1430,7 @@ both. `line` and `column` start at 1. `block` is the closest block that Studio c
 around that line, or `null` when there is none. `error.code` is `project_invalid`, or a more
 specific code when a question or activity can't be published as written, such as
 `require-not-completable` for a rule that requires a block learners can't complete, or
-`item-visibility` for `hide`, `visible` or a rule on [one item of a block](reference/blocks.md#hide-part-of-a-block). A glossary
+`item-visibility` for `hide`, `visible` or a rule on [one item of a block or a float](reference/blocks.md#hide-part-of-a-block). A glossary
 mention without a definition is `undefined-glossary-term`, and a term with two different
 definitions is `conflicting-glossary-definitions`. Studio checks these two only in lessons that
 `course.yaml` lists. It reports a missing definition only when none of those lessons is

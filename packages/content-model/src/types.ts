@@ -69,7 +69,6 @@ export type BlockType =
 	| "columns"
 	| "sequence"
 	| "card"
-	| "labeledGraphic"
 	| "checklist"
 	| "rating"
 	| "signature"
@@ -110,7 +109,6 @@ export const BLOCK_TYPES = [
 	"columns",
 	"sequence",
 	"card",
-	"labeledGraphic",
 	"checklist",
 	"rating",
 	"signature",
@@ -209,20 +207,6 @@ export interface BlockProps<T = Record<string, unknown>> {
 	blockId: string;
 }
 
-export interface TextBlockData {
-	content: string;
-	reveal?: number | string | boolean;
-}
-
-export interface HeadingBlockData {
-	content: string;
-	level: 1 | 2 | 3;
-	kicker?: string;
-	headingOffset?: number;
-	display?: "standard" | "chapter";
-	_titleOf?: string;
-}
-
 export type BlockLayoutMode = "narrow" | "wide" | "full" | "breakout";
 
 export interface SlideStyleDef {
@@ -237,14 +221,10 @@ export interface SlideStyleDef {
 }
 
 export const IMAGE_WIDTHS = ["small", "medium", "large"] as const;
-export type ImageWidth = (typeof IMAGE_WIDTHS)[number];
-
 export const IMAGE_FLOATS = ["left", "right"] as const;
 export type ImageFloat = (typeof IMAGE_FLOATS)[number];
 
 export const IMAGE_ALIGNMENTS = ["left", "center", "right"] as const;
-export type ImageAlignment = (typeof IMAGE_ALIGNMENTS)[number];
-
 export const IMAGE_TREATMENTS = [
 	"none",
 	"grayscale",
@@ -256,148 +236,11 @@ export const IMAGE_TREATMENTS = [
 ] as const;
 export type ImageTreatment = (typeof IMAGE_TREATMENTS)[number];
 
-export interface ImageBlockData {
-	ratio?: "square" | "4:3" | "3:2" | "16:9";
-	fit?: "contain" | "cover";
-	src: string;
-	altText: string;
-	decorative: boolean;
-	caption?: string;
-	captionEnabled?: boolean;
-	intrinsicWidth?: number;
-	intrinsicHeight?: number;
-	loading?: "eager" | "lazy";
-	fetchPriority?: "high";
-	width?: ImageWidth;
-	float?: ImageFloat;
-	layout?: BlockLayoutMode;
-	alignment?: ImageAlignment;
-	/** @deprecated Use effects instead. Migrated on read. */
-	treatment?: ImageTreatment;
-	effects?: "none" | Record<string, { intensity: number; [key: string]: unknown }>;
-}
-
-export interface CaptionTrack {
-	language: string;
-	label: string;
-	src: string;
-	kind: "captions" | "subtitles" | "descriptions";
-	default?: boolean;
-}
-
-export type VideoSource =
-	| { type: "url"; src: string }
-	| { type: "mux"; playbackId: string; assetId: string };
-
-export interface VideoBlockData {
-	source: VideoSource;
-	title?: string;
-	caption?: string;
-	captionEnabled?: boolean;
-	autoplay?: boolean;
-	transcript?: string;
-	startTime?: number;
-	endTime?: number;
-	captionTracks?: CaptionTrack[];
-}
-
-export interface AudioBlockData {
-	src: string;
-	title?: string;
-	caption?: string;
-	captionEnabled?: boolean;
-	transcript?: string;
-	transcriptOverride?: string;
-	ttsGenerated?: boolean;
-	ttsVoiceId?: string;
-	ttsContentHash?: string;
-	captionTracks?: CaptionTrack[];
-}
-
-export interface DividerBlockData {
-	dividerType: "line" | "space" | "transition";
-	lineStyle?: "solid" | "dashed" | "dotted" | "ornament";
-	lineSize?: "small" | "medium" | "large";
-	spaceSize?: "narrow" | "medium" | "wide";
-	transitionShape?: "wave" | "angle" | "curve";
-	label?: string;
-}
-
-export interface QuoteBlockData {
-	text: string;
-	speaker?: string;
-	work?: string;
-	sourceUrl?: string;
-	/** @deprecated Use speaker. Retained for persisted .prax compatibility. */
-	attribution?: string;
-	/** @deprecated All quotes now use the single line treatment. */
-	decorator?: "line-left" | "quotation-marks" | "cinematic";
-	/** @deprecated All quotes now inherit the body size. */
-	size?: "default" | "large" | "very-large";
-	style?:
-		| "none"
-		| "outline"
-		| "shaded"
-		| "primary"
-		| "secondary"
-		| "default"
-		| "pullquote"
-		| "pull-quote"
-		| "testimonial";
-}
-
 export interface DialogueSpeakerData {
 	name?: string;
 	avatar?: string;
 	voice?: string;
 	side?: "start" | "end";
-}
-
-export interface DialogueTurnData {
-	id: string;
-	speaker?: string;
-	paragraphs: string[];
-	name?: string;
-	avatar?: string;
-	voice?: string;
-	side?: "start" | "end";
-}
-
-export interface DialogueBlockData {
-	turns: DialogueTurnData[];
-	speakers?: Record<string, DialogueSpeakerData>;
-	style?: "bubbles" | "script";
-	caption?: string;
-}
-
-export interface EmbedBlockData {
-	src: string;
-	title: string;
-	caption?: string;
-	captionEnabled?: boolean;
-	display?: "bookmark";
-	width?: number;
-	height?: number;
-}
-
-export interface ButtonBlockData {
-	text: string;
-	href: string;
-	variant: "filled" | "outline" | "light";
-	openInNewTab: boolean;
-	action?: "link" | "goToPage";
-	targetPageId?: string;
-}
-
-export interface DocumentBlockData {
-	url: string;
-	title?: string;
-	description?: string;
-	display?: "bookmark" | "button" | "download";
-	buttonVariant?: "filled" | "outline" | "light";
-	filename?: string;
-	size?: number;
-	mimeType?: string;
 }
 
 export const NOTE_STYLES = ["outline", "shaded"] as const;
@@ -412,37 +255,10 @@ export const NOTE_COLORS = [
 	"error",
 	"grey",
 ] as const;
-export type NoteColor = (typeof NOTE_COLORS)[number];
 export const NOTE_TONES = ["note", "info", "tip", "success", "warning"] as const;
 export type NoteTone = (typeof NOTE_TONES)[number];
 
 export const NOTE_ICON_NAME_PATTERN = /^(?:none|[a-z0-9]+(?:-[a-z0-9]+)*)$/;
-export const TABLER_ICON_VERSION = "3.46.0";
-export type NoteIconName = string;
-
-export interface NoteBlockData {
-	emoji?: string;
-	title?: string;
-	icon?: NoteIconName;
-	_tablerIconNodes?: unknown;
-	content: string;
-	style: NoteStyle | "filled";
-	color: NoteColor;
-}
-
-export interface CodeBlockData {
-	code: string;
-	language: string;
-	title?: string;
-	showLineNumbers?: boolean;
-	highlightLines?: number[];
-	startLine?: number;
-}
-
-export interface EquationBlockData {
-	latex: string;
-}
-
 export interface ImageComparisonBlockData {
 	beforeImage: { src: string; altText: string };
 	afterImage: { src: string; altText: string };
@@ -508,23 +324,6 @@ export interface CardBlockData {
 	items: CardItem[];
 }
 
-export interface AccordionContainerData extends BaseContainerData {
-	allowMultipleOpen: boolean;
-	accordionStyle?:
-		| "default"
-		| "contained"
-		| "separated"
-		| "none"
-		| "outline"
-		| "shaded"
-		| "primary"
-		| "secondary";
-}
-
-export interface TabsContainerData extends BaseContainerData {
-	tabPosition: "top" | "left";
-}
-
 export interface ColumnItem {
 	id: string;
 	width: number;
@@ -560,20 +359,6 @@ export interface SequenceContainerData extends BaseContainerData {
 	layout?: BlockLayoutMode;
 }
 
-export interface LabeledGraphicBlockData {
-	imageSrc: string;
-	imageAlt: string;
-	decorative?: boolean;
-	labels: {
-		id: string;
-		x: number;
-		y: number;
-		title: string;
-		body: string;
-	}[];
-	reveal?: "all" | "click" | "sequential";
-}
-
 export interface ChecklistBlockData {
 	title?: string;
 	items: { id: string; text: string }[];
@@ -607,13 +392,7 @@ export interface AssessmentBlockData {
 		| "fillBlank"
 		| "textResponse"
 		| "hotspot"
-		| "matrix"
-		| "likert"
-		| "fileUpload"
-		| "audioRecording"
-		| "videoRecording"
-		| "speech"
-		| "dictation";
+		| "matrix";
 	stem: PraxityBlock[];
 	stemLevel?: number;
 	headingOffset?: number;
@@ -626,12 +405,7 @@ export interface AssessmentBlockData {
 		| FillBlankResponse
 		| TextResponseConfig
 		| HotspotResponse
-		| MatrixResponse
-		| FileUploadResponse
-		| AudioRecordingResponse
-		| VideoRecordingResponse
-		| SpeechResponse
-		| DictationResponse;
+		| MatrixResponse;
 	feedback: {
 		correct?: PraxityBlock[];
 		incorrect?: PraxityBlock[];
@@ -699,15 +473,7 @@ export interface SequenceResponse {
 
 export interface TextResponseConfig {
 	type: "textResponse";
-	inputType: "short" | "long" | "numeric";
-	maxLength?: number;
-	acceptedAnswers?: string[];
-	numericRange?: { min: number; max: number };
-	matching?: {
-		fuzzy?: { enabled: boolean; threshold: number };
-		stemming?: boolean;
-		synonyms?: string[][];
-	};
+	inputType: "long";
 	placeholder?: string;
 	downloadAs?: "txt" | "docx" | "both";
 }
@@ -766,52 +532,6 @@ export interface MatrixResponse {
 	scalePoints: { id?: string; value: number; label: string }[];
 }
 
-export interface FileUploadResponse {
-	type: "fileUpload";
-	acceptedTypes: string[];
-	maxFileSize: number;
-	maxFiles: number;
-	instructions?: string;
-}
-
-export interface AudioRecordingResponse {
-	type: "audioRecording";
-	maxDuration: number;
-	maxAttempts?: number;
-}
-
-export interface VideoRecordingResponse {
-	type: "videoRecording";
-	maxDuration: number;
-	maxAttempts?: number;
-}
-
-export interface SpeechResponse {
-	type: "speech";
-	expectedAnswer?: string;
-	matching?: TextResponseConfig["matching"];
-	language?: string;
-}
-
-export interface DictationResponse {
-	type: "dictation";
-	audioSrc: string;
-	expectedText: string;
-	matching?: TextResponseConfig["matching"];
-}
-
-export interface VariableBlockData {
-	variableName: string;
-	dataType: "number" | "text" | "boolean";
-	source: "manual" | "url_parameter" | "lms" | "computed";
-	defaultValue?: string | number | boolean;
-	locked?: boolean;
-	urlParamName?: string;
-	urlParamFallback?: string | number | boolean;
-	lmsField?: string;
-	lmsFallback?: string | number | boolean;
-}
-
 export type ComparisonOp =
 	| "is"
 	| "isNot"
@@ -858,14 +578,6 @@ export interface LogicAction {
 	value?: string | number | boolean | CompoundOperation;
 }
 
-export interface LogicBlockData {
-	conditions: {
-		operator: "and" | "or";
-		rules: LogicRule[];
-	};
-	actions: LogicAction[];
-}
-
 export type AssessmentGroupMode = "all" | "oneOf";
 
 export interface AssessmentGroupBlockData {
@@ -883,14 +595,6 @@ export interface AssessmentGroupBlockData {
 	passingScore?: number;
 	showResultsSummary?: boolean;
 }
-
-export interface PageBreakBlockData {
-	label?: string;
-	title?: string;
-	[key: string]: unknown;
-}
-
-export type BlockBreakBlockData = Record<string, never>;
 
 export interface ChartBlockData {
 	chartType: "bar" | "line" | "scatter" | "area" | "radar" | "stacked";
@@ -926,10 +630,6 @@ export interface ResourceEntryData {
 	mimeType?: string;
 }
 
-export function isValidNodeId(value: unknown): value is string {
-	return typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(value);
-}
-
 export function isIdentityNodeId(value: unknown): value is string {
 	return (
 		typeof value === "string" &&
@@ -953,7 +653,6 @@ const STATEFUL_BLOCK_TYPES = new Set<BlockType>([
 	"card",
 	"checklist",
 	"imageComparison",
-	"labeledGraphic",
 	"rating",
 	"sequence",
 	"signature",

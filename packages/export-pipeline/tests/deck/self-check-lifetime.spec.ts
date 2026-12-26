@@ -278,33 +278,6 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 		);
 		expect(errors).toEqual([]);
 	});
-	test(`lifetime ${format} replacement rejects old privacy activation and admits its successor`, async ({
-		page,
-	}) => {
-		const errors = await probe(page),
-			barrier = await holdPrivacy(page, format);
-		await page.goto(entry(format), { waitUntil: "domcontentloaded" });
-		await barrier.reached();
-		await page.evaluate(() => {
-			const owner = window.__praxitySelfCheckDocument,
-				old = owner?.loadTicket();
-			window.__praxityBlockState = {
-				get: () => undefined,
-				set: () => {},
-				getPolicy: () => "device",
-			};
-			Object.assign(window, { oldLifetimeCurrent: old?.() });
-		});
-		await barrier.release();
-		expect(
-			await page.evaluate(
-				() => (window as unknown as { oldLifetimeCurrent?: boolean }).oldLifetimeCurrent,
-			),
-		).toBe(false);
-		expect(await page.evaluate(() => (window as unknown as Probe).lifetimeProbe.ready)).toBe(1);
-		await settled(page);
-		expect(errors).toEqual([]);
-	});
 	test(`lifetime ${format} explicit empty and failed-save drafts survive return silently`, async ({
 		page,
 	}) => {
@@ -351,36 +324,6 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 		).toEqual([]);
 		await expect(roots.nth(0).locator('[data-self-check-action="retry"]')).toHaveCount(1);
 		await expect(roots.nth(1).locator('[data-self-check-action="retry"]')).toHaveCount(1);
-		expect(errors).toEqual([]);
-	});
-	test(`lifetime ${format} provider replacement and same-provider reset restore ordinary rating`, async ({
-		page,
-	}) => {
-		const errors = await probe(page);
-		await page.goto(entry(format));
-		await settled(page);
-		await page.evaluate(() => {
-			const rating =
-				document.querySelector<HTMLElement>('[data-island="rating"]')?.dataset.blockId ?? "";
-			const values = new Map([[rating, { value: 2 }]]);
-			window.__praxityBlockState = {
-				get: (id) => values.get(id),
-				set: () => {},
-				getPolicy: () => "device",
-			};
-			Object.assign(window, {
-				resetRating: () => {
-					values.set(rating, { value: 1 });
-					window.__praxitySelfCheckDocument?.reset();
-				},
-			});
-		});
-		await settled(page);
-		await expect(page.locator('[data-island="rating"] input[value="2"]')).toBeChecked();
-		await page.evaluate(() => (window as unknown as { resetRating(): void }).resetRating());
-		await settled(page);
-		await expect(page.locator('[data-island="rating"] input[value="1"]')).toBeChecked();
-		await expect(page.locator('[data-island="rating"] input[value="2"]')).not.toBeChecked();
 		expect(errors).toEqual([]);
 	});
 }
@@ -437,144 +380,94 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const) {
 		expect(await page.evaluate(() => (window as unknown as Probe).lifetimeProbe.ready)).toBe(1);
 		expect(errors).toEqual([]);
 	});
-	test(`lifetime ${format} hide inside the initial provider assignment rearms admission`, async ({
-		page,
-	}) => {
-		const errors = await probe(page);
-		await page.addInitScript(() => {
-			let provider: Window["__praxityBlockState"],
-				interrupted = false;
-			Object.defineProperty(window, "__praxityBlockState", {
-				configurable: true,
-				get: () => provider,
-				set: (value) => {
-					if (!interrupted) {
-						interrupted = true;
-						window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
-					}
-					provider = value;
-				},
-			});
-		});
-		await page.goto(entry(format), { waitUntil: "domcontentloaded" });
-		await page.evaluate(async () => {
-			await window.__praxityPrivacyReady;
-			await Promise.resolve();
-		});
-		expect(await page.evaluate(() => (window as unknown as Probe).lifetimeProbe.ready)).toBe(0);
-		await show(page);
-		await page.evaluate(async () => {
-			await window.__praxityPrivacyReady;
-			await Promise.resolve();
-		});
-		expect(await page.evaluate(() => (window as unknown as Probe).lifetimeProbe.ready)).toBe(1);
-		await settled(page);
-		expect(errors).toEqual([]);
-	});
-	for (const boundary of ["return", "provider", "build"] as const)
-		for (const outcome of ["success", "error"] as const)
-			test(`lifetime ${format} obsolete canonical ${outcome} after ${boundary} preserves successor`, async ({
-				page,
-			}) => {
-				const errors = await probe(page);
-				await page.addInitScript(() => {
-					const append = Element.prototype.append;
-					let held = false;
-					Object.assign(window, { canonicalInsertions: 0 });
-					Element.prototype.append = function (...nodes) {
-						const script = nodes.find(
-							(node) =>
-								node instanceof HTMLScriptElement && node.src.includes("self-check-document"),
-						) as HTMLScriptElement | undefined;
-						if (script)
-							(window as unknown as { canonicalInsertions: number }).canonicalInsertions++;
-						if (script && !held) {
-							held = true;
-							const success = script.onload,
-								failure = script.onerror;
-							Object.assign(window, {
-								obsoleteCanonical: {
-									success: () => success?.call(script, new Event("load")),
-									error: () => {
-										if (typeof failure === "function") failure.call(script, new Event("error"));
-									},
+	for (const outcome of ["success", "error"] as const)
+		test(`lifetime ${format} obsolete canonical ${outcome} after return preserves successor`, async ({
+			page,
+		}) => {
+			const errors = await probe(page);
+			await page.addInitScript(() => {
+				const append = Element.prototype.append;
+				let held = false;
+				Object.assign(window, { canonicalInsertions: 0 });
+				Element.prototype.append = function (...nodes) {
+					const script = nodes.find(
+						(node) => node instanceof HTMLScriptElement && node.src.includes("self-check-document"),
+					) as HTMLScriptElement | undefined;
+					if (script) (window as unknown as { canonicalInsertions: number }).canonicalInsertions++;
+					if (script && !held) {
+						held = true;
+						const success = script.onload,
+							failure = script.onerror;
+						Object.assign(window, {
+							obsoleteCanonical: {
+								success: () => success?.call(script, new Event("load")),
+								error: () => {
+									if (typeof failure === "function") failure.call(script, new Event("error"));
 								},
-							});
-							return;
-						}
-						return Reflect.apply(append, this, nodes);
-					};
-				});
-				await page.goto(entry(format), { waitUntil: "domcontentloaded" });
-				await page.waitForFunction(
-					() => "obsoleteCanonical" in window && window.__praxitySelfCheckSession,
-				);
-				await page.locator("[data-self-check]").nth(0).locator("textarea").fill("Successor A");
-				await page.locator("[data-self-check]").nth(1).locator("textarea").fill("Successor B");
-				if (boundary === "return") {
-					await hide(page);
-					await show(page);
-				} else if (boundary === "provider")
-					await page.evaluate(() => {
-						window.__praxityBlockState = {
-							get: () => undefined,
-							set: () => {},
-							getPolicy: () => "device",
-						};
-					});
-				else
-					await page.evaluate(() => {
-						const owner = window.__praxitySelfCheckDocument;
-						if (owner) owner.build = "previous-build";
-						window.__praxitySelfCheckCore.selfCheckRuntime(document);
-					});
-				await page.evaluate(
-					() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
-				);
-				expect(
-					await page.evaluate(
-						() => (window as unknown as { canonicalInsertions: number }).canonicalInsertions,
-					),
-				).toBe(2);
-				await settled(page);
-				const before = await page.evaluate(() => ({
-					drafts: [...document.querySelectorAll<HTMLElement>("[data-self-check]")].map(
-						(root) => root.querySelector("textarea")?.value,
-					),
-					completed: [...document.querySelectorAll<HTMLElement>("[data-self-check]")].map(
-						(root) => root.closest<HTMLElement>("[data-block-id]")?.dataset.completed ?? null,
-					),
-					controls: document.querySelectorAll('[data-self-check-action="retry"]').length,
-					ready: (window as unknown as Probe).lifetimeProbe.ready,
-					focused: document.activeElement?.id,
-				}));
-				await page.evaluate(
-					(outcome) =>
-						(
-							window as unknown as { obsoleteCanonical: Record<string, () => void> }
-						).obsoleteCanonical[outcome](),
-					outcome,
-				);
-				await page.evaluate(() => Promise.resolve());
-				const after = await page.evaluate(() => ({
-					drafts: [...document.querySelectorAll<HTMLElement>("[data-self-check]")].map(
-						(root) => root.querySelector("textarea")?.value,
-					),
-					completed: [...document.querySelectorAll<HTMLElement>("[data-self-check]")].map(
-						(root) => root.closest<HTMLElement>("[data-block-id]")?.dataset.completed ?? null,
-					),
-					controls: document.querySelectorAll('[data-self-check-action="retry"]').length,
-					ready: (window as unknown as Probe).lifetimeProbe.ready,
-					focused: document.activeElement?.id,
-				}));
-				expect(before.drafts).toEqual(["Successor A", "Successor B"]);
-				expect(before.controls).toBe(2);
-				expect(after).toEqual(before);
-				expect(errors).toEqual([]);
+							},
+						});
+						return;
+					}
+					return Reflect.apply(append, this, nodes);
+				};
 			});
+			await page.goto(entry(format), { waitUntil: "domcontentloaded" });
+			await page.waitForFunction(
+				() => "obsoleteCanonical" in window && window.__praxitySelfCheckSession,
+			);
+			await page.locator("[data-self-check]").nth(0).locator("textarea").fill("Successor A");
+			await page.locator("[data-self-check]").nth(1).locator("textarea").fill("Successor B");
+			await hide(page);
+			await show(page);
+			await page.evaluate(
+				() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+			);
+			expect(
+				await page.evaluate(
+					() => (window as unknown as { canonicalInsertions: number }).canonicalInsertions,
+				),
+			).toBe(2);
+			await settled(page);
+			const before = await page.evaluate(() => ({
+				drafts: [...document.querySelectorAll<HTMLElement>("[data-self-check]")].map(
+					(root) => root.querySelector("textarea")?.value,
+				),
+				completed: [...document.querySelectorAll<HTMLElement>("[data-self-check]")].map(
+					(root) => root.closest<HTMLElement>("[data-block-id]")?.dataset.completed ?? null,
+				),
+				controls: document.querySelectorAll('[data-self-check-action="retry"]').length,
+				ready: (window as unknown as Probe).lifetimeProbe.ready,
+				focused: document.activeElement?.id,
+			}));
+			await page.evaluate(
+				(outcome) =>
+					(
+						window as unknown as { obsoleteCanonical: Record<string, () => void> }
+					).obsoleteCanonical[outcome](),
+				outcome,
+			);
+			await page.evaluate(() => Promise.resolve());
+			const after = await page.evaluate(() => ({
+				drafts: [...document.querySelectorAll<HTMLElement>("[data-self-check]")].map(
+					(root) => root.querySelector("textarea")?.value,
+				),
+				completed: [...document.querySelectorAll<HTMLElement>("[data-self-check]")].map(
+					(root) => root.closest<HTMLElement>("[data-block-id]")?.dataset.completed ?? null,
+				),
+				controls: document.querySelectorAll('[data-self-check-action="retry"]').length,
+				ready: (window as unknown as Probe).lifetimeProbe.ready,
+				focused: document.activeElement?.id,
+			}));
+			expect(before.drafts).toEqual(["Successor A", "Successor B"]);
+			expect(before.controls).toBe(2);
+			expect(after).toEqual(before);
+			expect(errors).toEqual([]);
+		});
 }
 for (const format of ["scorm12", "scorm2004"] as const)
-	test(`lifetime ${format} forced obsolete API polling has zero effects`, async ({ page }) => {
+	test(`lifetime ${format} a popup hidden and shown while it looks for the LMS starts once`, async ({
+		page,
+	}) => {
 		const errors = await probe(page);
 		await page.addInitScript(() => {
 			Object.defineProperty(window, "opener", { configurable: true, value: {} });
@@ -601,11 +494,6 @@ for (const format of ["scorm12", "scorm2004"] as const)
 				() => (window as unknown as { discoveryCallbacks: unknown[] }).discoveryCallbacks.length,
 			),
 		).toBe(2);
-		await page.evaluate(() => {
-			const callbacks = (window as unknown as { discoveryCallbacks: (() => void)[] })
-				.discoveryCallbacks;
-			for (let i = 0; i < 5; i++) callbacks[0]();
-		});
 		expect(await page.evaluate(() => (window as unknown as Probe).lifetimeProbe.ready)).toBe(0);
 		expect(await page.evaluate(() => !!window.__praxityBlockState)).toBe(false);
 		await page.evaluate(() => {
@@ -619,63 +507,71 @@ for (const format of ["scorm12", "scorm2004"] as const)
 	});
 
 for (const format of ["html", "scorm12", "scorm2004", "file"] as const)
-	for (const boundary of ["provider", "return"] as const)
-		test(`lifetime ${format} retained MutationObserver after ${boundary} cannot reveal successor content`, async ({
-			page,
-		}) => {
-			const errors = await probe(page);
-			await page.addInitScript(() => {
-				const Native = MutationObserver;
-				const callbacks: (() => void)[] = [];
-				class Recorded extends Native {
-					constructor(private callback: MutationCallback) {
-						super(callback);
-					}
-					override observe(target: Node, options?: MutationObserverInit) {
-						if (options?.attributeFilter?.includes("data-hydrated"))
-							callbacks.push(() => this.callback([], this));
-						super.observe(target, options);
-					}
+	test(`lifetime ${format} retained MutationObserver after return cannot reveal successor content`, async ({
+		page,
+	}) => {
+		const errors = await probe(page);
+		await page.addInitScript(() => {
+			const Native = MutationObserver;
+			const callbacks: (() => void)[] = [];
+			class Recorded extends Native {
+				constructor(private callback: MutationCallback) {
+					super(callback);
 				}
-				Object.assign(window, { MutationObserver: Recorded, hydrationCallbacks: callbacks });
-			});
-			await page.goto(entry(format));
-			await settled(page);
-			await page.evaluate(() => {
-				const callbacks = (window as unknown as { hydrationCallbacks: (() => void)[] })
-					.hydrationCallbacks;
-				Object.assign(window, { obsoleteHydration: callbacks[0] });
-			});
-			if (boundary === "return") {
-				await hide(page);
-				await show(page);
-			} else
-				await page.evaluate(() => {
-					window.__praxityBlockState = {
-						get: () => undefined,
-						set: () => {},
-						getPolicy: () => "device",
-					};
-				});
-			await settled(page);
-			await page.evaluate(
-				() =>
-					new Promise<void>((resolve) =>
-						requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-					),
-			);
-			await page.locator("[data-self-check]").first().locator("textarea").fill("Successor draft");
-			await page.locator("[data-self-check]").first().locator("textarea").focus();
-			await page.evaluate(() => {
-				const rating = document.querySelector<HTMLElement>('[data-island="rating"]');
-				if (rating) rating.dataset.ratingValue = "2";
-			});
-			expect(
-				await page
-					.locator('[data-block-id="observer-target"]')
-					.evaluate((element: HTMLElement) => element.hidden),
-			).toBe(true);
-			const before = await page.evaluate(() => ({
+				override observe(target: Node, options?: MutationObserverInit) {
+					if (options?.attributeFilter?.includes("data-hydrated"))
+						callbacks.push(() => this.callback([], this));
+					super.observe(target, options);
+				}
+			}
+			Object.assign(window, { MutationObserver: Recorded, hydrationCallbacks: callbacks });
+		});
+		await page.goto(entry(format));
+		await settled(page);
+		await page.evaluate(() => {
+			const callbacks = (window as unknown as { hydrationCallbacks: (() => void)[] })
+				.hydrationCallbacks;
+			Object.assign(window, { obsoleteHydration: callbacks[0] });
+		});
+		await hide(page);
+		await show(page);
+		await settled(page);
+		await page.evaluate(
+			() =>
+				new Promise<void>((resolve) =>
+					requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+				),
+		);
+		await page.locator("[data-self-check]").first().locator("textarea").fill("Successor draft");
+		await page.locator("[data-self-check]").first().locator("textarea").focus();
+		await page.evaluate(() => {
+			const rating = document.querySelector<HTMLElement>('[data-island="rating"]');
+			if (rating) rating.dataset.ratingValue = "2";
+		});
+		expect(
+			await page
+				.locator('[data-block-id="observer-target"]')
+				.evaluate((element: HTMLElement) => element.hidden),
+		).toBe(true);
+		const before = await page.evaluate(() => ({
+			focus: document.activeElement?.id,
+			draft: document.querySelector("textarea")?.value,
+			controls: document.querySelectorAll('[data-self-check-action="retry"]').length,
+			gate: document.querySelector("[data-continue-button]")?.getAttribute("aria-disabled"),
+			completed: document
+				.querySelector('[data-block-type="selfCheck"]')
+				?.getAttribute("data-completed"),
+		}));
+		await page.evaluate(() =>
+			(window as unknown as { obsoleteHydration(): void }).obsoleteHydration(),
+		);
+		expect(
+			await page
+				.locator('[data-block-id="observer-target"]')
+				.evaluate((element: HTMLElement) => element.hidden),
+		).toBe(true);
+		expect(
+			await page.evaluate(() => ({
 				focus: document.activeElement?.id,
 				draft: document.querySelector("textarea")?.value,
 				controls: document.querySelectorAll('[data-self-check-action="retry"]').length,
@@ -683,36 +579,18 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const)
 				completed: document
 					.querySelector('[data-block-type="selfCheck"]')
 					?.getAttribute("data-completed"),
-			}));
-			await page.evaluate(() =>
-				(window as unknown as { obsoleteHydration(): void }).obsoleteHydration(),
-			);
-			expect(
-				await page
-					.locator('[data-block-id="observer-target"]')
-					.evaluate((element: HTMLElement) => element.hidden),
-			).toBe(true);
-			expect(
-				await page.evaluate(() => ({
-					focus: document.activeElement?.id,
-					draft: document.querySelector("textarea")?.value,
-					controls: document.querySelectorAll('[data-self-check-action="retry"]').length,
-					gate: document.querySelector("[data-continue-button]")?.getAttribute("aria-disabled"),
-					completed: document
-						.querySelector('[data-block-type="selfCheck"]')
-						?.getAttribute("data-completed"),
-				})),
-			).toEqual(before);
-			await page.evaluate(() =>
-				(window as unknown as { hydrationCallbacks: (() => void)[] }).hydrationCallbacks.at(-1)?.(),
-			);
-			expect(
-				await page
-					.locator('[data-block-id="observer-target"]')
-					.evaluate((element: HTMLElement) => element.hidden),
-			).toBe(false);
-			expect(errors).toEqual([]);
-		});
+			})),
+		).toEqual(before);
+		await page.evaluate(() =>
+			(window as unknown as { hydrationCallbacks: (() => void)[] }).hydrationCallbacks.at(-1)?.(),
+		);
+		expect(
+			await page
+				.locator('[data-block-id="observer-target"]')
+				.evaluate((element: HTMLElement) => element.hidden),
+		).toBe(false);
+		expect(errors).toEqual([]);
+	});
 
 for (const format of ["html", "scorm12", "scorm2004", "file"] as const)
 	test(`lifetime ${format} returned comparison retains criterion focus without a new summary`, async ({
@@ -735,49 +613,5 @@ for (const format of ["html", "scorm12", "scorm2004", "file"] as const)
 		await expect(root.locator('input[type="checkbox"]')).toBeFocused();
 		await expect(root.locator("[data-self-check-comparison]")).toContainText("Model A.");
 		expect(await root.locator("[data-self-check-status]").textContent()).toBe("");
-		expect(errors).toEqual([]);
-	});
-
-for (const format of ["html", "scorm12", "scorm2004", "file"] as const)
-	test(`lifetime ${format} reentrant build replacement restores the provider descriptor before rebinding`, async ({
-		page,
-	}) => {
-		const errors = await probe(page);
-		await page.goto(entry(format));
-		await settled(page);
-		const root = page.locator("[data-self-check]").first();
-		await root.locator("textarea").fill("First build");
-		await root.locator('[data-self-check-action="check"]').click();
-		await expect(root.locator('input[type="checkbox"]')).toHaveCount(1);
-		await page.evaluate(() => {
-			let replaced = false;
-			document.addEventListener("praxity:self-check-completion", (event) => {
-				if (replaced || !(event as CustomEvent).detail.completed) return;
-				replaced = true;
-				const owner = window.__praxitySelfCheckDocument;
-				if (owner) owner.build = "retired-build";
-				window.__praxitySelfCheckCore.selfCheckRuntime(document);
-			});
-		});
-		await root.locator('[data-self-check-action="show-feedback"]').click();
-
-		await settled(page);
-		expect(
-			await page.evaluate(async () => {
-				const provider = {
-					get: () => undefined,
-					set: () => {},
-					getPolicy: () => "device" as const,
-				};
-				window.__praxityBlockState = provider;
-				await window.__praxitySelfCheckSession?.session.ready;
-				return (
-					window.__praxityBlockState === provider &&
-					window.__praxitySelfCheckSession?.provider === provider
-				);
-			}),
-		).toBe(true);
-		await settled(page);
-		await expect(root.locator('[data-self-check-action="retry"]')).toHaveCount(1);
 		expect(errors).toEqual([]);
 	});

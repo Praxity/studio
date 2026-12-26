@@ -13,6 +13,8 @@ import type { AssessmentBlockData, ChoiceResponse, FillBlankResponse } from "../
 import { PreviewAssessmentBlock } from "./AssessmentBlock";
 import auditQuestions from "./free-response-description-audit.json" with { type: "json" };
 
+Object.defineProperty(document, "fonts", { configurable: true, value: new EventTarget() });
+
 it("uses the compiled policy while an editor mount retains its local fallback", () => {
 	const data: AssessmentBlockData = {
 		assessmentType: "choice",
@@ -122,7 +124,6 @@ it("dates a journal only when saved, preserves its date at restore, and keeps it
 	vi.useFakeTimers();
 	vi.setSystemTime(new Date("2026-10-08T14:05:00.000Z"));
 	try {
-		Object.defineProperty(document, "fonts", { configurable: true, value: new EventTarget() });
 		const state = installLearnerBlockState();
 		const report = vi.fn();
 		document.addEventListener("praxity:assessment-response", report);
@@ -180,7 +181,7 @@ it("doesn't say where a private answer is kept in a view-only launch, which keep
 		private: true,
 		feedback: {},
 		stem: [{ id: "stem", type: "text", data: { content: "Reflect" } }],
-		response: { type: "textResponse", inputType: "short" },
+		response: { type: "textResponse", inputType: "long" },
 	} as AssessmentBlockData;
 	const saved = render(<PreviewAssessmentBlock blockId="private" data={data} />, {
 		wrapper: Wrapper,
@@ -362,7 +363,7 @@ it("persists a text edit with fresh authority after provider replacement", () =>
 			blockId="text-ticket"
 			data={makeChoiceData({
 				assessmentType: "textResponse",
-				response: { type: "textResponse", inputType: "short" },
+				response: { type: "textResponse", inputType: "long" },
 			})}
 		/>,
 		{ wrapper: Wrapper },
@@ -405,7 +406,6 @@ it("persists Try again with fresh authority after provider replacement", () => {
 });
 
 it.each(auditQuestions)("retains all four paragraphs captured for $id", ({ id, data }) => {
-	Object.defineProperty(document, "fonts", { configurable: true, value: new EventTarget() });
 	const view = render(
 		<LocaleContext.Provider value="fr">
 			<PreviewAssessmentBlock blockId={id} data={data as AssessmentBlockData} />
@@ -425,7 +425,6 @@ it.each([
 	["en", "First paragraph.", "Second paragraph.", "Final paragraph."],
 	["fr", "Premier paragraphe.", "Deuxième paragraphe.", "Dernier paragraphe."],
 ])("renders and reports every description block in %s", (locale, first, second, last) => {
-	Object.defineProperty(document, "fonts", { configurable: true, value: new EventTarget() });
 	const report = vi.fn();
 	document.addEventListener("praxity:assessment-response", report);
 	try {
@@ -806,7 +805,9 @@ describe("assessment review states", () => {
 		expect(wrong).toHaveTextContent("Incorrect");
 		fireEvent.click(getRadio("Wrong answer"));
 		fireEvent.click(screen.getByRole("button", { name: "Check" }));
-		expect(container.querySelector('[data-node-id="b"]')).toHaveTextContent("Correct answer");
+		const missed = container.querySelector('[data-node-id="b"]');
+		expect(missed).toHaveTextContent("Correct answer");
+		expect(missed).toHaveAttribute("data-choice-result", "missed");
 		expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 	});
 	it("marks a correct chosen option with its word and icon", () => {
@@ -839,7 +840,6 @@ describe("assessment review states", () => {
 	it.each([
 		["matrix", "single"],
 		["matrix", "multiple"],
-		["likert", "single"],
 	] as const)("locks submitted %s %s selections until retry", (assessmentType, selectionMode) => {
 		render(
 			<Wrapper>
@@ -1008,10 +1008,10 @@ describe("reveal answers across assessment types", () => {
 			),
 		).toEqual(["Risk: Mitigation"]);
 		expect(
-			container.querySelectorAll('.praxity-matching-result[data-result="correct"]'),
+			container.querySelectorAll('.praxity-answer-result[data-result="correct"]'),
 		).toHaveLength(1);
 		expect(
-			container.querySelectorAll('.praxity-matching-result[data-result="incorrect"]'),
+			container.querySelectorAll('.praxity-answer-result[data-result="incorrect"]'),
 		).toHaveLength(1);
 		expect(container.querySelector("[data-block-id='matching']")).toHaveAttribute(
 			"data-score",
@@ -1027,7 +1027,7 @@ describe("reveal answers across assessment types", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Submit" }));
 		expect(correct.container.querySelector("[data-assessment-correct-answers]")).toBeNull();
 		expect(
-			correct.container.querySelectorAll('.praxity-matching-result[data-result="correct"]'),
+			correct.container.querySelectorAll('.praxity-answer-result[data-result="correct"]'),
 		).toHaveLength(2);
 		expect(correct.container.querySelector("[data-block-id='matching']")).toHaveAttribute(
 			"data-score",
@@ -1603,7 +1603,7 @@ describe("PreviewAssessmentBlock — choice", () => {
 									data: { content: "<p>What did you notice?</p>" },
 								},
 							],
-							response: { type: "textResponse", inputType: "short" },
+							response: { type: "textResponse", inputType: "long" },
 							feedback: {},
 							gradingMode: "none",
 							private: true,
@@ -1647,7 +1647,7 @@ describe("PreviewAssessmentBlock — choice", () => {
 			const data = {
 				assessmentType: "textResponse",
 				stem: [{ id: "s1", type: "text", data: { content: "<p>Notes</p>" } }],
-				response: { type: "textResponse", inputType: "short" },
+				response: { type: "textResponse", inputType: "long" },
 				feedback: {},
 				gradingMode,
 			} as AssessmentBlockData;
@@ -1673,7 +1673,7 @@ describe("PreviewAssessmentBlock — choice", () => {
 						{
 							assessmentType: "textResponse",
 							stem: [{ id: "s1", type: "text", data: { content: "<p>Pause here</p>" } }],
-							response: { type: "textResponse", inputType: "short" },
+							response: { type: "textResponse", inputType: "long" },
 							feedback: {},
 							gradingMode: "none",
 							private: true,
@@ -1697,10 +1697,9 @@ describe("PreviewAssessmentBlock — choice", () => {
 						{
 							assessmentType: "textResponse",
 							stem: [{ id: "s1", type: "text", data: { content: "<p>Pause here</p>" } }],
-							response: { type: "textResponse", inputType: "short", downloadAs: "both" },
+							response: { type: "textResponse", inputType: "long", downloadAs: "both" },
 							feedback: {},
 							gradingMode: "none",
-							private: true,
 							buttonLabel: "Keep this in mind",
 						} as AssessmentBlockData
 					}
@@ -1786,7 +1785,7 @@ describe("PreviewAssessmentBlock — choice", () => {
 					data: { content: '<p><span class="praxity-doodle">Visible prompt</span></p>' },
 				},
 			],
-			response: { type: "textResponse", inputType: "short" },
+			response: { type: "textResponse", inputType: "long" },
 			feedback: {},
 			gradingMode: "none",
 		} as AssessmentBlockData;
@@ -2141,6 +2140,37 @@ describe("PreviewAssessmentBlock — hotspot", () => {
 		expect(spot("Valve")).toHaveAttribute("aria-pressed", "true");
 		expect(spot("Gauge")).toHaveAttribute("aria-pressed", "true");
 		expect(second.container.querySelector("[data-score]")).toHaveAttribute("data-score", "10");
+	});
+
+	it.each([
+		["en", "Submit", "Correct", "Incorrect"],
+		["fr", "Soumettre", "Correct", "Incorrect"],
+	])("marks each chosen spot in %s once checked", (locale, submit, correct, incorrect) => {
+		const { container } = showSpots(spots(true), locale);
+		fireEvent.click(spot("Valve"));
+		fireEvent.click(spot("Lamp"));
+		expect(spot("Lamp").nextElementSibling).toHaveTextContent("✓ 3");
+		expect(container.querySelector(".praxity-hotspot-results")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: submit }));
+		expect(spot("Valve")).toHaveAccessibleDescription(correct);
+		expect(spot("Lamp")).toHaveAccessibleDescription(incorrect);
+		expect(spot("Gauge")).not.toHaveAccessibleDescription();
+		expect(spot("Lamp").nextElementSibling).toHaveTextContent(/^3$/);
+		expect(spot("Lamp").nextElementSibling).toHaveAttribute("data-result", "incorrect");
+		expect(
+			[...container.querySelectorAll(".praxity-hotspot-results li")].map((row) => row.textContent),
+		).toEqual([`Valve ${correct}`, `Lamp ${incorrect}`]);
+	});
+
+	it("shows no spot results when the author turns feedback off", () => {
+		const block = spots(true);
+		(block.data as { feedbackEnabled?: boolean }).feedbackEnabled = false;
+		const { container } = showSpots(block);
+		fireEvent.click(spot("Lamp"));
+		fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+		expect(container.querySelector(".praxity-hotspot-results")).toBeNull();
+		expect(container.querySelector('[data-result="incorrect"].praxity-answer-result')).toBeNull();
+		expect(spot("Lamp").nextElementSibling).not.toHaveAttribute("data-result");
 	});
 
 	it("marks one of two correct spots as wrong", () => {
@@ -2524,6 +2554,7 @@ describe("PreviewAssessmentBlock — fill blank", () => {
 		expect(card).toHaveAttribute("data-passed", "true");
 		expect(card).toHaveAttribute("data-assessment-answered", "true");
 		expect(container.querySelectorAll(".praxity-fill-blank-status")).toHaveLength(1);
+		expect(container.querySelectorAll(".praxity-fill-blank-status svg")).toHaveLength(1);
 	});
 
 	it("treats an all-open scored block as completion-only", () => {

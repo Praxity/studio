@@ -44,6 +44,21 @@ export function choiceAnswerResult(response: ChoiceResponse, selected: readonly 
 		: "incorrect";
 }
 
+const NON_LATIN_LETTER = /[^\P{L}\p{Script=Latin}]/u;
+const SIGN_BEFORE_FIRST_NUMBER =
+	/^(?=[^\p{L}\d\\]*[\d\\])[^\p{L}\d\\]*[-\u2010-\u2015\u2212\u00b1<>=\u2264\u2265\u2260\u2248]/u;
+const DECIMAL_POINT_FIRST = /^[^\p{L}\d]*(?:\d{1,3}(?:[\s,]\d{3})+|\d*)\.\d+(?![.,]?\d)/u;
+const DECIMAL_COMMA_FIRST = /^[^\p{L}\d]*(?:\d{1,3}(?:[\s.]\d{3})+|\d*),\d+(?![.,]?\d)/u;
+
+function losesMeaning(text: string, language: string): boolean {
+	return (
+		NON_LATIN_LETTER.test(text) ||
+		SIGN_BEFORE_FIRST_NUMBER.test(text) ||
+		DECIMAL_POINT_FIRST.test(text) ||
+		(!/^en\b/i.test(language) && DECIMAL_COMMA_FIRST.test(text))
+	);
+}
+
 export function choiceInteractionReport(
 	options: readonly { id: string; label: string; identifierText?: string }[],
 	selected: ReadonlySet<string>,
@@ -57,25 +72,29 @@ export function choiceInteractionReport(
 			: Math.min(250, Math.floor((responseLimit - 3 * (options.length - 1)) / options.length));
 	const identifiers = new Map<string, string>();
 	const used = new Set<string>(dontKnow ? [DONT_KNOW] : []);
+	let needsWords = false;
 	for (const [index, option] of options.entries()) {
 		if (limit < String(options.length).length + 2) {
 			identifiers.set(option.id, String(index + 1));
 			continue;
 		}
-		const slug =
-			(option.identifierText ?? option.label)
-				.normalize("NFD")
-				.replace(/\p{Diacritic}/gu, "")
-				.toLowerCase()
-				.replace(/[^a-z0-9]+/g, "-")
-				.replace(/^-|-$/g, "")
-				.slice(0, limit)
-				.replace(/-$/g, "") || "choice".slice(0, limit);
+		const text = option.identifierText ?? option.label;
+		const ownSlug = text
+			.normalize("NFD")
+			.replace(/\p{Diacritic}/gu, "")
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, "-")
+			.replace(/^-|-$/g, "")
+			.slice(0, limit)
+			.replace(/-$/g, "");
+		const slug = ownSlug || "choice".slice(0, limit);
 		let identifier = slug;
 		for (let suffix = 2; used.has(identifier); suffix++) {
 			const ending = `-${suffix}`;
 			identifier = slug.slice(0, limit - ending.length).replace(/-$/g, "") + ending;
 		}
+		if (text.trim() && (!ownSlug || identifier !== slug || losesMeaning(text, language)))
+			needsWords = true;
 		used.add(identifier);
 		identifiers.set(option.id, identifier);
 	}
@@ -107,6 +126,7 @@ export function choiceInteractionReport(
 	return {
 		responseText: dontKnow && selected.has(DONT_KNOW) ? DONT_KNOW : responseText,
 		choiceDefinition: { interactionType: "choice" as const, choices },
+		needsWords,
 	};
 }
 

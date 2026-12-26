@@ -78,9 +78,7 @@ selection. Free-response/journal privacy keeps its existing meaning and storage.
 Private choices with that exact policy predicate are publishable only when optional,
 unscored, outside assessment groups and without a gate. Compiled input enforces
 those practice-only conditions with `private-choice-practice-only`; omitted or
-multiple `selectionMode` still refuses with `unsupported-runtime`. A fragment
-cannot introduce a device policy absent from its preview context: it needs a full
-context refresh.
+multiple `selectionMode` still refuses with `unsupported-runtime`.
 Private-choice notice presentation loads in a separate asset only on documents
 containing private choices. Ordinary choices and existing self-check-only courses
 retain D03's bytes and observers. Localized notice text comes from server markup;
@@ -455,7 +453,7 @@ classic support. The support bundle owns S5 validation, content loading,
 criterion rendering and comparisons. A support load failure keeps the draft
 field usable, shows comparison-unavailable copy and reveals no authored content.
 Editing while restoration loads preserves even an emptied draft and retains
-the submitted comparison. Start over is a quiet secondary action, visible only
+the submitted comparison. Start over is an outlined secondary button, visible only
 after Check or a restored submitted comparison. Part counts name the selected
 state; feedback states use neutral text with decorative icons. The parts label
 uses the scene card's strong label pattern without adding heading levels.
@@ -561,8 +559,8 @@ The renderer retains common wrapper IDs, focus markers, required gates,
 sanitization and JSON projection. Recursive traversal and float grouping stay
 with their renderer until containers can consume concrete prepared child slots;
 do not introduce callbacks only to break an import cycle. Assessment membership,
-layout and report preparation stay with the assessment-group owner. Full preview,
-draft/node compilation and publication use these same presentation owners.
+layout and report preparation stay with the assessment-group owner. The preview
+and publication use these same presentation owners.
 
 Learner state, captured-authority accessors, early self-check document lifetime,
 privacy routing, logic engine, section flow, narration/deck players and transports
@@ -661,7 +659,7 @@ canonicalisation, including overridden aliases, and constructs the merged record
 with authored values winning. Captured contexts validate those defaults on the
 first self-check too. Courses without self-checks leave those defaults unused.
 Compiler admissions clone first and recursively replace self-checks before inline
-preparation, scans and glossary derivation. Fresh, captured, refresh and draft
+preparation, scans and glossary derivation. Fresh and captured
 inputs share construction; adapted replacements pass through it again.
 Clone failures use content-free `ECOMPILERCLONE`. The internal HTML renderer
 translates the constructed task to its escaped fallback. The compiler derives
@@ -879,8 +877,7 @@ with content-free codes. `src/self-check.ts` privately captures authored content
 and emits one fingerprinted classic script per activity under `self-check/`.
 Only those manifest-listed files may contain model, label, hint or evidence bytes.
 Asset dependency revisions reuse `selfCheckContentRevision`; manifest hashes cover
-the emitted bytes. Page dependencies and asset closures include them, so hidden
-edits invalidate the owning page while retained contexts and sibling assets stay intact.
+the emitted bytes.
 The dormant loader uses packaged classic activity scripts on HTTP and file
 launches. The island loader selects the classic self-check core on file launches; HTTP
 imports its ESM bridge. Both request the build-bound canonical
@@ -892,21 +889,12 @@ asset writes. Generic compiler code discards the content channel at two declared
 strip sites and receives references and manifest entries. Source-owner checks
 enforce this boundary.
 
-Draft `renderNode` fragments carry `data-self-check-context-pending`, including
-model-only edits whose prompt is unchanged. S7 disables Check and does not load
-or reveal their captured asset or restored comparison. Refreshed context output
-replaces them with current references and normal controls. A direct caller can supply older Content
-with the same task and criterion IDs and its matching revision. The prompt
-projection carries no content revision, so admission cannot prove its freshness
-against that caller's source. The project input bridge captures both together.
-
-Sequential labeled graphics display a localized order instruction with a block-specific
-ID. The graphic group and pin buttons reference it with `aria-describedby`. Future
-unrevealed pins stay natively disabled until the preceding pin is revealed. Revealed
-pins remain enabled for rereading, including after restoring partial progress; selecting
-a pin keeps focus there. The retained React projection follows the same availability
-and rereading rules. Unrestricted reveal keeps its existing caption, and the no-JavaScript
-ordered list still exposes every title and description.
+The published self-check scripts still disable Check under an ancestor that has
+`data-self-check-context-pending`. No compiler output carries that attribute. A
+direct caller can supply older Content with the same task and criterion IDs and its
+matching revision. The prompt projection carries no content revision, so admission
+cannot prove its freshness against that caller's source. The project input bridge
+captures both together.
 
 Pages outline checkmarks report recorded visits, including entry to an unanswered
 required activity. Their hidden text suffix is "Visited", or "Consultée" for a
@@ -1005,14 +993,16 @@ an NVDA recheck, including group action descriptions and terminal summary fallba
 Submitted responses remain readable and noneditable, including matrix and likert
 radios and checkboxes. Matching prompts retain their top alignment when per-pair
 results appear, and their disabled answer text keeps the course text color. Hotspot
-numbers and checks retain their review colors without opacity fading. Retry keeps
+numbers and checks retain their colors without opacity fading. When results are shown, a chosen
+spot's badge changes to a tick or a cross in the success or error text color on the page background,
+and a list under the picture gives each result in words. Retry keeps
 its button mounted until focus reaches the first enabled response, with the question
 text as the fallback. Attempt limits, scoring, required-status handling and saved
 answer formats remain unchanged.
 
 The design token owner derives `--praxity-color-accent-foreground` from the actual
-accent fill. Submitted radio and checkbox marks and selected hotspot badges use
-that foreground; their meaning must survive pale accents in dark themes. Submitted
+accent fill. Submitted radio and checkbox marks, and selected hotspot badges
+without a shown result, use that foreground; their meaning must survive pale accents in dark themes. Submitted
 controls retain a contrasting boundary. Forced-color review marks, badges and
 matching answer text use the Canvas/CanvasText system pair. Legacy section accent
 values outside the token owner's parser retain their existing button-text fallback
@@ -1231,11 +1221,9 @@ so choose-many retains one visible row ring instead of an additional inner input
 
 ## Motion and navigation updates
 
-Decorative labeled-graphic rings and lazy-block loading backgrounds run three
-1.5-second cycles, then stop. Rings animate opacity and transform; loading text
+Lazy-block loading backgrounds run three 1.5-second cycles, then stop. Loading text
 remains readable throughout and persists until the real block finishes loading.
-Each newly available sequential graphic label gets its own bounded cue. These
-decorations never determine loading completion or whether a label can be opened.
+The background never determines loading completion.
 
 Sidebar grid columns change immediately while the menu retains its transform
 transition. Scroll progress uses a full-width fill with `scaleX` and an origin at

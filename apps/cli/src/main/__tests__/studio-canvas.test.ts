@@ -126,7 +126,7 @@ it.each([false, true])("admits captured deck=%s scope and resources", async (dec
 				title: `Page ${pageIndex + 1}`,
 				lessonId: "lesson",
 				slug,
-				runtime: { mode: "islands", islands: deck ? ["deck"] : [], legacyReasons: [] },
+				runtime: { mode: "islands", islands: deck ? ["deck"] : [] },
 				statefulBlockIds: [],
 			})),
 			files: Object.entries(files).map(([path, html]) => ({

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveDesignSettings, resolveNarrationLocale } from "../settings-inheritance";
+import { resolveDesignSettings } from "../settings-inheritance";
 
 describe("language provenance", () => {
 	it.each([
@@ -218,16 +218,6 @@ describe("design font warnings", () => {
 			{ source: "course", path: "design.typography.headings.h2.fontWeight", pairing: "clear" },
 			{ source: "lesson", path: "design.typography.headings.h2.fontStyle", pairing: "clear" },
 		]);
-	});
-});
-
-describe("resolveNarrationLocale", () => {
-	it.each([
-		[undefined, "fr", "fr"],
-		["en", "fr", "en"],
-		[undefined, undefined, "en"],
-	])("resolves lesson %s and course %s to %s", (lesson, course, expected) => {
-		expect(resolveNarrationLocale(lesson, course)).toBe(expected);
 	});
 });
 

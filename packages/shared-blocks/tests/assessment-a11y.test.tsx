@@ -8,6 +8,8 @@ import { getStrings } from "../src/i18n/strings";
 import type { AssessmentBlockData, ChoiceResponse, PraxityBlock } from "../src/types";
 import { initAssessmentGroups } from "../src/viewer/assessment-group-runtime";
 
+Object.defineProperty(document, "fonts", { configurable: true, value: new EventTarget() });
+
 function Wrapper({ children }: { children: ReactNode }) {
 	return <MantineProvider>{children}</MantineProvider>;
 }
@@ -232,10 +234,10 @@ describe("Assessment hotspot buttons", () => {
 });
 
 describe("Assessment text inputs", () => {
-	it("TextInput has aria-label from stem text", () => {
+	it("a text response has aria-label from stem text", () => {
 		const textData = {
 			assessmentType: "textResponse" as const,
-			response: { inputType: "short" },
+			response: { inputType: "long" },
 			stem: [{ type: "text", text: "What year was it founded?" }],
 		};
 
@@ -534,7 +536,7 @@ describe("AssessmentBlock feedback ARIA", () => {
 			const data: AssessmentBlockData = {
 				...choiceData,
 				assessmentType: "textResponse",
-				response: { type: "textResponse", inputType: "short" },
+				response: { type: "textResponse", inputType: "long" },
 				feedback: authored ? choiceData.feedback : {},
 			};
 			const { container } = render(
@@ -622,14 +624,12 @@ describe("Assessment retry focus", () => {
 		"scrollIntoView",
 	);
 	beforeAll(() => {
-		Object.defineProperty(document, "fonts", { configurable: true, value: new EventTarget() });
 		Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
 			configurable: true,
 			value: vi.fn(),
 		});
 	});
 	afterAll(() => {
-		Reflect.deleteProperty(document, "fonts");
 		if (scrollIntoViewDescriptor) {
 			Object.defineProperty(HTMLElement.prototype, "scrollIntoView", scrollIntoViewDescriptor);
 		} else {
@@ -737,22 +737,20 @@ describe("Assessment retry focus", () => {
 			},
 			target: () => screen.getByRole(style === "inline-inputs" ? "textbox" : "combobox"),
 		})),
-		...(["short", "long", "numeric"] as const).map((inputType) => ({
-			name: `textResponse ${inputType}`,
-			type: "textResponse" as const,
-			response: { type: "textResponse" as const, inputType },
+		{
+			name: "textResponse",
+			type: "textResponse",
+			response: { type: "textResponse", inputType: "long" },
 			answer: () => {
-				fireEvent.change(screen.getByRole(inputType === "numeric" ? "spinbutton" : "textbox"), {
-					target: { value: inputType === "numeric" ? "42" : "My answer" },
-				});
+				fireEvent.change(screen.getByRole("textbox"), { target: { value: "My answer" } });
 			},
-			target: () => screen.getByRole(inputType === "numeric" ? "spinbutton" : "textbox"),
-		})),
-		...(["matrix", "likert"] as const).map((type) => ({
-			name: type,
-			type,
+			target: () => screen.getByRole("textbox"),
+		},
+		{
+			name: "matrix",
+			type: "matrix",
 			response: {
-				type: "matrix" as const,
+				type: "matrix",
 				statements: [{ id: "a", text: "The course helped" }],
 				scalePoints: [
 					{ value: 1, label: "Disagree" },
@@ -763,13 +761,6 @@ describe("Assessment retry focus", () => {
 				fireEvent.click(screen.getByRole("radio", { name: "The course helped: Agree" }));
 			},
 			target: () => screen.getByRole("radio", { name: "The course helped: Disagree" }),
-		})),
-		{
-			name: "fileUpload without an enabled response control",
-			type: "fileUpload",
-			response: { type: "fileUpload", acceptedTypes: [".txt"], maxFileSize: 10, maxFiles: 1 },
-			answer: () => {},
-			target: () => screen.getByText("What is the capital of France?").closest("p") as HTMLElement,
 		},
 	];
 
@@ -845,7 +836,7 @@ describe("Assessment retry focus", () => {
 describe("Assessment matrix table headers", () => {
 	it("has scope attributes on table headers", () => {
 		const matrixData = {
-			assessmentType: "likert" as const,
+			assessmentType: "matrix" as const,
 			response: {
 				statements: [{ id: "s1", text: "I enjoyed the course" }],
 				scalePoints: [
@@ -1020,7 +1011,7 @@ const requiredResponses = [
 			scalePoints: [{ value: 1, label: "Answer" }],
 		},
 	],
-	["text response", { type: "textResponse", inputType: "short" }],
+	["text response", { type: "textResponse", inputType: "long" }],
 ] as const;
 
 function RequiredQuestion({ response }: { response: AssessmentBlockData["response"] }) {
@@ -1073,9 +1064,9 @@ describe("Required question validation timing", () => {
 				<RequiredQuestion response={response as unknown as AssessmentBlockData["response"]} />,
 			);
 			const submit = await screen.findByRole("button", { name: "Check all" });
-			const controls = container.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
-				"input:not([type=hidden]), select",
-			);
+			const controls = container.querySelectorAll<
+				HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+			>("input:not([type=hidden]), select, textarea");
 			expect(controls.length).toBeGreaterThan(0);
 			for (const control of controls) {
 				expect(control).not.toHaveAttribute("required");

@@ -3,16 +3,6 @@ import { inlineMarkdown } from "@praxity/content-model/inline-markdown";
 
 export { escapeHtml, inlineMarkdown };
 
-let blockCounter = 0;
-
-export function resetBlockCounter(): void {
-	blockCounter = 0;
-}
-
-export function positionalId(type: string): string {
-	return `${type}-${blockCounter++}`;
-}
-
 const SAFE_URL_SCHEMES = new Set(["http", "https", "mailto", "tel"]);
 const URL_TAB_OR_NEWLINE = /[\t\n\r]/g;
 const URL_SCHEME = /^([a-z][a-z\d+.-]*):/i;
@@ -179,28 +169,4 @@ export function parseEffectsExpression(
 	}
 
 	return result;
-}
-
-export function serializeEffectsExpression(
-	effects: "none" | Record<string, { intensity: number; [key: string]: unknown }>,
-): string {
-	if (effects === "none") return "none";
-
-	const parts: string[] = [];
-	for (const [name, params] of Object.entries(effects)) {
-		if (params.intensity === -1) {
-			parts.push(name);
-			continue;
-		}
-
-		const args: (string | number)[] = [params.intensity];
-		const secondaryKey = SECONDARY_PARAMS[name];
-		if (secondaryKey && secondaryKey in params) {
-			args.push(params[secondaryKey] as string | number);
-		}
-
-		parts.push(`${name}(${args.join(" ")})`);
-	}
-
-	return parts.join(" ");
 }

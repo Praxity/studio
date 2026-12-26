@@ -1,12 +1,12 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { DEFAULT_COMPLETION_THRESHOLD } from "@praxity/shared-blocks/constants";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { LocalStorageRuntime } from "../../../packages/export-pipeline/src/scorm/local-storage-runtime";
 import { CourseTracker } from "../../../packages/export-pipeline/src/scorm/tracking";
 import { DEFAULT_PROJECT_CONFIG } from "./main/default-project-config";
 import { readProjectConfig, resolveCompletionSettings } from "./main/project-config";
-import { DEFAULT_APP_SETTINGS } from "./shared/types";
 
 let projectDir: string;
 const values = new Map<string, string>();
@@ -34,7 +34,7 @@ afterEach(async () => {
 
 it.each([
 	["CLI", () => DEFAULT_PROJECT_CONFIG.export.completionThreshold],
-	["Studio", () => DEFAULT_APP_SETTINGS.defaultCompletionThreshold],
+	["Studio", () => DEFAULT_COMPLETION_THRESHOLD],
 ] as const)("%s export without saved settings waits for the last page", async (_host, fallback) => {
 	const config = await readProjectConfig(projectDir);
 	const settings = await resolveCompletionSettings({

@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type { BigIntStats, Stats } from "node:fs";
 import {
 	type FileHandle,
@@ -305,9 +304,6 @@ it.each(["directory", "create", "time"] as const)(
 		});
 		const admitted = await cache.read();
 		expect(admitted.bytes.get("assets/a.png")).toEqual(new Uint8Array(Buffer.from("other")));
-		expect(admitted.digests.get("assets/a.png")).toBe(
-			createHash("sha256").update("other").digest("hex"),
-		);
 		await cache.read();
 		expect(reads).toHaveBeenCalledTimes(3);
 	},
@@ -409,7 +405,7 @@ afterEach(async () => {
 	metadata.probeErrorStage = "create";
 	await rm(root, { recursive: true, force: true });
 });
-it("reuses admitted bytes and digests across unchanged preview builds", async () => {
+it("reuses admitted bytes across unchanged preview builds", async () => {
 	metadata.precision = "fine";
 	await writeFile(path.join(root, "lesson.prax"), "---\ntitle: Test\n---\n# Page\n\nText\n");
 	const options = {
@@ -425,9 +421,6 @@ it("reuses admitted bytes and digests across unchanged preview builds", async ()
 	const second = await buildCourseExportInput(options);
 	expect(second.resolvedAssets).toEqual(first.resolvedAssets);
 	expect(reads).toHaveBeenCalledTimes(1);
-	expect(second.resolvedAssetDigests?.get("assets/a.png")).toBe(
-		createHash("sha256").update("first").digest("hex"),
-	);
 });
 it("detects missed changes including same size and restored mtime", async () => {
 	await cache.read();
@@ -554,9 +547,6 @@ it.each(["seconds", "milliseconds", "unknown", "recent"] as const)(
 		});
 		const admitted = await cache.read();
 		expect(admitted.bytes.get("assets/a.png")).toEqual(new Uint8Array(Buffer.from("other")));
-		expect(admitted.digests.get("assets/a.png")).toBe(
-			createHash("sha256").update("other").digest("hex"),
-		);
 		expect(reads).toHaveBeenCalledTimes(9);
 		expect(await cache.read()).toEqual(await new ProjectAssetInventory(root).read());
 	},
@@ -582,9 +572,6 @@ it.each(["during the byte read", "after admission"])(
 		metadata.filesystemNow = metadata.recentStamp + 10_000_000_000n;
 		const admitted = await cache.read();
 		expect(admitted.bytes.get("assets/a.png")).toEqual(new Uint8Array(Buffer.from("other")));
-		expect(admitted.digests.get("assets/a.png")).toBe(
-			createHash("sha256").update("other").digest("hex"),
-		);
 		expect(reads).toHaveBeenCalledTimes(2);
 	},
 );
@@ -623,9 +610,6 @@ it.each(["path stat", "open", "opened fstat", "read", "final fstat", "target sta
 		expect(changed).toBe(true);
 		const content = stage === "final fstat" || stage === "target stat" ? "first" : "other";
 		expect(admitted.bytes.get("assets/a.png")).toEqual(new Uint8Array(Buffer.from(content)));
-		expect(admitted.digests.get("assets/a.png")).toBe(
-			createHash("sha256").update(content).digest("hex"),
-		);
 		const fresh = await new ProjectAssetInventory(root).read();
 		expect(fresh.bytes.get("assets/a.png")).toEqual(new Uint8Array(Buffer.from("other")));
 		clock.mockReturnValue(Number(metadata.recentStamp / 1_000_000n) + 10_000);
@@ -656,9 +640,6 @@ it.each([
 		});
 		const admitted = await cache.read();
 		expect(admitted.bytes.get("assets/a.png")).toEqual(new Uint8Array(Buffer.from(replacement)));
-		expect(admitted.digests.get("assets/a.png")).toBe(
-			createHash("sha256").update(replacement).digest("hex"),
-		);
 		expect(reads).toHaveBeenCalledTimes(2);
 	},
 );
@@ -718,7 +699,6 @@ it("does not cache bytes from a symlink retargeted and restored during reading",
 	await cache.read();
 	const next = await cache.read();
 	expect(next.bytes.get("assets/a.png")).toEqual(new Uint8Array(Buffer.from("first")));
-	expect(next.digests.get("assets/a.png")).toBe(createHash("sha256").update("first").digest("hex"));
 });
 
 it.each(["seconds", "milliseconds", "unknown"] as const)(
@@ -729,9 +709,6 @@ it.each(["seconds", "milliseconds", "unknown"] as const)(
 		await writeFile(file(), "other");
 		const next = await cache.read();
 		expect(next.bytes.get("assets/a.png")).toEqual(new Uint8Array(Buffer.from("other")));
-		expect(next.digests.get("assets/a.png")).toBe(
-			createHash("sha256").update("other").digest("hex"),
-		);
 		expect(reads).toHaveBeenCalledTimes(2);
 	},
 );
@@ -757,7 +734,6 @@ it("rereads a retargeted symlink when only its target inode changes", async () =
 	await symlink(otherTarget, file());
 	const next = await cache.read();
 	expect(next.bytes.get("assets/a.png")).toEqual(new Uint8Array(Buffer.from("other")));
-	expect(next.digests.get("assets/a.png")).toBe(createHash("sha256").update("other").digest("hex"));
 	expect(reads).toHaveBeenCalledTimes(2);
 });
 
@@ -781,7 +757,6 @@ it("retries a file replaced before opening and restored after the handle read", 
 	});
 	const next = await cache.read();
 	expect(next.bytes.get("assets/a.png")).toEqual(new Uint8Array(Buffer.from("first")));
-	expect(next.digests.get("assets/a.png")).toBe(createHash("sha256").update("first").digest("hex"));
 	expect(reads).toHaveBeenCalledTimes(2);
 });
 
@@ -827,7 +802,6 @@ it("bounds parallel admission across nested directories and publishes in travers
 	const admitted = await cache.read();
 	expect(peak).toBe(8);
 	expect([...admitted.bytes]).toEqual([...fresh.bytes]);
-	expect([...admitted.digests]).toEqual([...fresh.digests]);
 });
 
 it("retries a concurrent batch change and agrees with fresh admission", async () => {

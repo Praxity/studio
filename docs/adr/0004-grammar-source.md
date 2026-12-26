@@ -73,7 +73,7 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 
 ### `packages/grammar/src/frontmatter-range.ts`
 
-- `findFrontmatterRange`: Dependency-free fence ownership for the lexer, metadata reader and source editor. Raw offsets include one optional leading BOM and the authored line endings.
+- `findFrontmatterRange`: Dependency-free fence ownership for the lexer and metadata readers. Raw offsets include one optional leading BOM and the authored line endings.
 
 ### `packages/grammar/src/line-endings.ts`
 
@@ -109,19 +109,9 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 - `OperationRequest.targets`: Declares all targets so resolution succeeds for every member or refuses entirely.
 - `OperationRequest.args`: Carries operation-specific input for the registry to validate at its boundary.
 - `OperationFileEdits.edits`: Reuses half-open UTF-16 offsets into UTF-8-decoded text with original line endings.
-- `WrittenNodeGuard.text`: Prevents an inverse from overwriting changes to the operation's own slice.
-- `DeletedNodeGuard.nodeId`: Requires the removed identity to remain absent before an inverse restores it.
-- `DeletedNodeGuard.ref`: Locates the restoration slot when the deleted node has no current slice.
-- `InsertionBoundaryGuard.ref`: Requires the same owner and adjacent siblings, including start and end boundaries.
-- `InsertionBoundaryGuard.beforeText`: Guards the following sibling's exact slice; null requires the owner's end.
-- `InsertionBoundaryGuard.afterText`: Guards the preceding sibling's exact slice; null requires the owner's start.
-- `OperationInverse.files`: Records per-file reverse transitions; a rebased inverse must recompute offsets and hashes.
-- `OperationInverse.mapping`: Restores the recorded identities instead of allocating replacements.
-- `OperationInverse.guards`: Protects written slices, absent identities and boundaries while unrelated edits may rebase.
 - `OperationResult.transactionId`: Associates the result with the request's all-or-none transaction.
 - `OperationResult.intent`: Reports the registry's identity decision instead of trusting the caller's guess.
 - `OperationResult.mapping`: Supplies authoritative old-to-new identity evidence to all consumers.
-- `OperationResult.inverse`: Records the edits, identity mapping and guards that describe the original bytes.
 - `OperationResult.diagnostics`: Reports contained invalid source while preserving pending identities.
 - `OperationRefusal.ok`: Discriminates a refusal, which contains no committed edits or identity mapping.
 
@@ -160,14 +150,6 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 - `lessonPageBodyBlocks`: Preview and output callers may select projected page content without its generated title; raw author nodes and full self-check Content stay private.
 - `withLessonIds`: Rebuild ID-bearing projections from an existing parse after identity resolution.
 
-### `packages/grammar/src/source-edit.ts`
-
-- `yamlEditDocument.input`: YAML accepts LF/CRLF only. Normalize lone CR without moving any raw offset, then restore CST trivia so collection edits retain the author's bytes.
-- `setYamlPath`: Edit only the selected value or collection entry. CST tokens retain authored trivia; document serialization would rewrite unrelated flow syntax and EOLs.
-- `setYamlPath.text`: Flow replacements fit anywhere a value can occur, including inline maps. Multiline strings use quoted escapes so no neighbouring indentation changes.
-- `setYamlPath.first`: Delete the entry's own line, leaving preceding standalone comments and the following entry's indentation at their exact offsets.
-- `setYamlPath`: Reject an edit whose syntax changes the wrong data, before returning any bytes.
-
 ### `packages/grammar/src/supported-blocks.ts`
 
 - `RETIRED_BLOCK_TYPES`: Tombstones retained so stale persisted content fails clearly instead of disappearing.
@@ -195,8 +177,6 @@ The grammar keeps a lossless source tree alongside learner projections. Source e
 
 ### `packages/grammar/src/v4/lex/offsets.ts`
 
-- `toUtf8Offset`: UTF-8 encodes isolated surrogates as U+FFFD, as TextEncoder does.
-- `toUtf16Offset`: Rejects byte offsets inside a UTF-8 scalar instead of rounding a write boundary.
 - `lineColumn`: One-based UTF-16 columns. A CRLF break completes after LF, a lone CR after CR.
 
 ### `packages/grammar/src/v4/lex/settings.ts`

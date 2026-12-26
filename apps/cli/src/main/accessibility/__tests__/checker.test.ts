@@ -1,12 +1,7 @@
 import { readLesson } from "@praxity/grammar";
 import type { PraxityBlock, PraxityPage } from "@praxity/shared-blocks/types";
 import { describe, expect, it } from "vitest";
-import {
-	type A11yIssue,
-	checkCourseAccessibility,
-	checkDesignSystemAccessibility,
-	type DesignSystemConfig,
-} from "../checker";
+import { type A11yIssue, checkCourseAccessibility } from "../checker";
 
 const sourceOccurrence = ({ rule, pageId, blockId, sourceLocation }: A11yIssue) =>
 	JSON.stringify([rule, pageId, blockId, sourceLocation]);
@@ -319,7 +314,6 @@ describe("checkCourseAccessibility", () => {
 			["comparison", "afterImage"],
 			["comparison", "images"],
 			["hotgraphic", "background"],
-			["labeledGraphic", "background"],
 			["hotspot", "background"],
 		])("checks decorative and informative %s %s images", (type, field) => {
 			for (const decorative of [undefined, false, true, "true"]) {
@@ -337,9 +331,7 @@ describe("checkCourseAccessibility", () => {
 						blocks: [{ id: "b1", type: type as PraxityBlock["type"], data }],
 					},
 				]).issues.filter((issue) =>
-					["image-alt", "hotgraphic-alt", "labeled-graphic-alt", "hotspot-image-alt"].includes(
-						issue.rule,
-					),
+					["image-alt", "hotgraphic-alt", "hotspot-image-alt"].includes(issue.rule),
 				);
 				expect(issues, String(decorative)).toHaveLength(decorative === true ? 0 : 1);
 				if (decorative !== true)
@@ -2108,7 +2100,7 @@ describe("checkCourseAccessibility", () => {
 	});
 
 	describe("card-both-sides", () => {
-		it("flags card with empty back side, case 1", () => {
+		it("flags card with empty back side", () => {
 			const pages: PraxityPage[] = [
 				{
 					id: "p1",
@@ -2193,36 +2185,6 @@ describe("checkCourseAccessibility", () => {
 			const report = checkCourseAccessibility(pages);
 			const issue = report.issues.find((i) => i.rule === "card-both-sides");
 			expect(issue).toBeUndefined();
-		});
-
-		it("flags card with empty back side, case 2", () => {
-			const pages: PraxityPage[] = [
-				{
-					id: "p1",
-					title: "Cards",
-					blocks: [
-						{
-							id: "b1",
-							type: "card" as PraxityBlock["type"],
-							data: {
-								layout: "single",
-								items: [
-									{
-										front: [{ id: "t1", type: "text", data: { content: "<p>What is a11y?</p>" } }],
-										back: [],
-									},
-								],
-							},
-						},
-					],
-				},
-			];
-			const report = checkCourseAccessibility(pages);
-			const issue = report.issues.find(
-				(i) => i.rule === "card-both-sides" && i.message.includes("back-side"),
-			);
-			expect(issue).toBeDefined();
-			expect(issue?.severity).toBe("serious");
 		});
 
 		it("does not flag card with empty back when layout is grid", () => {
@@ -3395,146 +3357,6 @@ describe("checkCourseAccessibility", () => {
 				(i) => i.blockId === "b1" && i.rule.startsWith("branch"),
 			);
 			expect(branchIssues).toHaveLength(0);
-		});
-	});
-
-	describe("design system rules", () => {
-		const minimalPage: PraxityPage[] = [
-			{
-				id: "p1",
-				title: "Page",
-				blocks: [{ id: "b1", type: "text", data: { content: "<p>Hi</p>" } }],
-			},
-		];
-
-		describe("theme contrast", () => {
-			it("flags text/background contrast below 4.5:1", () => {
-				const ds = {
-					colors: {
-						background: "#ffffff",
-						text: "#999999",
-						accent: "#1e40af",
-						buttonBackground: "#1e40af",
-						buttonText: "#ffffff",
-						success: "#16a34a",
-						error: "#dc2626",
-					},
-				} as DesignSystemConfig;
-				const issues = checkDesignSystemAccessibility(ds);
-				const issue = issues.find((i) => i.rule === "theme-text-on-background-contrast");
-				expect(issue).toBeDefined();
-				expect(issue?.severity).toBe("critical");
-			});
-
-			it("flags button text/background contrast below 4.5:1", () => {
-				const ds = {
-					colors: {
-						background: "#ffffff",
-						text: "#1a1a1a",
-						accent: "#1e40af",
-						buttonBackground: "#ffff00",
-						buttonText: "#ffffff",
-						success: "#16a34a",
-						error: "#dc2626",
-					},
-				} as DesignSystemConfig;
-				const issues = checkDesignSystemAccessibility(ds);
-				const issue = issues.find((i) => i.rule === "theme-button-text-contrast");
-				expect(issue).toBeDefined();
-				expect(issue?.severity).toBe("critical");
-			});
-
-			it("flags accent/background contrast below 3:1", () => {
-				const ds = {
-					colors: {
-						background: "#ffffff",
-						text: "#1a1a1a",
-						accent: "#cccccc",
-						buttonBackground: "#1e40af",
-						buttonText: "#ffffff",
-						success: "#16a34a",
-						error: "#dc2626",
-					},
-				} as DesignSystemConfig;
-				const issues = checkDesignSystemAccessibility(ds);
-				const issue = issues.find((i) => i.rule === "theme-accent-on-background-contrast");
-				expect(issue).toBeDefined();
-				expect(issue?.severity).toBe("serious");
-			});
-
-			it("does not flag when all contrasts are sufficient", () => {
-				const ds: DesignSystemConfig = {
-					colors: {
-						background: "#ffffff",
-						text: "#1a1a1a",
-						accent: "#1e40af",
-						buttonBackground: "#1e40af",
-						buttonText: "#ffffff",
-						success: "#007a3d",
-						error: "#dc2626",
-						warning: "#825500",
-					},
-				};
-				const issues = checkDesignSystemAccessibility(ds);
-				const contrastIssues = issues.filter((i) => i.rule.includes("contrast"));
-				expect(contrastIssues).toHaveLength(0);
-			});
-		});
-
-		describe("line-height-minimum", () => {
-			it("flags line height below 1.5", () => {
-				const ds: DesignSystemConfig = { lineHeight: 1.2 };
-				const issues = checkDesignSystemAccessibility(ds);
-				const issue = issues.find((i) => i.rule === "line-height-minimum");
-				expect(issue).toBeDefined();
-				expect(issue?.severity).toBe("serious");
-			});
-
-			it("does not flag line height of 1.5 or above", () => {
-				const ds: DesignSystemConfig = { lineHeight: 1.5 };
-				const issues = checkDesignSystemAccessibility(ds);
-				const issue = issues.find((i) => i.rule === "line-height-minimum");
-				expect(issue).toBeUndefined();
-			});
-		});
-
-		describe("font-size-minimum", () => {
-			it("flags base font size below 16px", () => {
-				const ds: DesignSystemConfig = { baseFontSize: 14 };
-				const issues = checkDesignSystemAccessibility(ds);
-				const issue = issues.find((i) => i.rule === "font-size-minimum");
-				expect(issue).toBeDefined();
-				expect(issue?.severity).toBe("serious");
-			});
-
-			it("does not flag base font size of 16px", () => {
-				const ds: DesignSystemConfig = { baseFontSize: 16 };
-				const issues = checkDesignSystemAccessibility(ds);
-				const issue = issues.find((i) => i.rule === "font-size-minimum");
-				expect(issue).toBeUndefined();
-			});
-		});
-
-		describe("max-content-width", () => {
-			it("flags content width over 720px", () => {
-				const ds: DesignSystemConfig = { contentMaxWidth: 900 };
-				const issues = checkDesignSystemAccessibility(ds);
-				const issue = issues.find((i) => i.rule === "max-content-width");
-				expect(issue).toBeDefined();
-				expect(issue?.severity).toBe("moderate");
-			});
-
-			it("does not flag content width of 720px", () => {
-				const ds: DesignSystemConfig = { contentMaxWidth: 720 };
-				const issues = checkDesignSystemAccessibility(ds);
-				const issue = issues.find((i) => i.rule === "max-content-width");
-				expect(issue).toBeUndefined();
-			});
-		});
-
-		it("does not mix design system rules into course checks", () => {
-			const report = checkCourseAccessibility(minimalPage);
-			expect(report.issues.some((issue) => issue.blockId === "designSystem")).toBe(false);
 		});
 	});
 

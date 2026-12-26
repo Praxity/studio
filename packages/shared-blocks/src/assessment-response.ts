@@ -1,13 +1,15 @@
+import { DONT_KNOW } from "learning-patterns/patterns/dont-know/logic.js";
+import { optionReport } from "./assessment-content";
 import { categorizeItems } from "./assessment-saved-state";
 import { interpolate, type LearnerStrings } from "./i18n/strings";
 import type { LearnerStateValue } from "./learner-state";
 import { accessibleNameText, htmlToPlainText } from "./sanitize";
-import type { AssessmentBlockData, HotspotResponse, MatchingResponse } from "./types";
+import type { AssessmentBlockData, ChoiceResponse, MatchingResponse } from "./types";
 
 const SHORTEST_LABEL = 12;
 
-type AnswerStrings = Pick<LearnerStrings, "categoryChoiceFor" | "hotspotLabel">;
-type Cut = (label: string) => string;
+type AnswerStrings = Pick<LearnerStrings, "categoryChoiceFor" | "dontKnow" | "hotspotLabel">;
+type Cut = (label: string, comparing?: boolean) => string;
 type Entry = (cut: Cut) => string;
 
 export function matchingOptions(
@@ -39,9 +41,11 @@ function labelNames(
 	unnamed: (position: number) => string = String,
 ): Entry[] {
 	const names = labels.map((label, index) => label?.trim() || unnamed(index + 1));
-	return names.map((name, index) => {
-		const position = names.indexOf(name) === names.lastIndexOf(name) ? "" : ` (${index + 1})`;
-		return (cut) => `${cut(name)}${position}`;
+	return names.map((name, index) => (cut) => {
+		const repeated = names.some(
+			(other, place) => place !== index && cut(other, true) === cut(name, true),
+		);
+		return repeated ? `${cut(name)} (${index + 1})` : cut(name);
 	});
 }
 
@@ -56,6 +60,17 @@ function answerEntries(
 		(cut) =>
 			interpolate(strings.categoryChoiceFor, { item: item(cut), category: category(cut) });
 	switch (response.type) {
+		case "choice": {
+			const names = labelNames(
+				response.options.map(
+					(option) => optionReport(option as unknown as Record<string, unknown>).label,
+				),
+			);
+			const selected = answer as string[];
+			return selected.includes(DONT_KNOW)
+				? [() => strings.dontKnow]
+				: names.filter((_, index) => selected.includes(response.options[index].id));
+		}
 		case "matching": {
 			const prompts = labelNames(response.pairs.map(({ prompt }) => accessibleNameText(prompt)));
 			const options = matchingOptions(response.pairs, response.distractors);
@@ -102,10 +117,7 @@ function answerEntries(
 				return value ? [(cut: Cut) => `${index + 1}. ${cut(value)}`] : [];
 			});
 		case "hotspot": {
-			const spots =
-				response.hotspots ??
-				(response as unknown as { regions?: HotspotResponse["hotspots"] }).regions ??
-				[];
+			const spots = response.hotspots ?? [];
 			const names = labelNames(
 				spots.map(({ label }) => label),
 				(index) => interpolate(strings.hotspotLabel, { index }),
@@ -119,6 +131,40 @@ function answerEntries(
 	}
 }
 
+function joinEntries(entries: readonly Entry[], longest: number, numberCutLabels = true): string {
+	const cut: Cut = (label, comparing) =>
+		comparing && !numberCutLabels ? label : cutText(label, longest);
+	return entries.map((entry) => entry(cut)).join(" | ");
+}
+
+function shortenEntries(entries: readonly Entry[], limit: number, numberCutLabels: boolean) {
+	let text = joinEntries(entries, Number.POSITIVE_INFINITY);
+	for (
+		let longest = limit;
+		text.length > limit && longest >= SHORTEST_LABEL;
+		longest = Math.floor(longest * 0.9)
+	)
+		text = joinEntries(entries, longest, numberCutLabels);
+	return text;
+}
+
+export function choiceAnswerText(
+	response: ChoiceResponse,
+	answer: readonly string[],
+	strings: AnswerStrings,
+	limit: number,
+): string | null {
+	const everyOption = answerEntries(
+		response,
+		response.options.map(({ id }) => id),
+		strings,
+	);
+	return response.selectionMode === "multiple" &&
+		joinEntries(everyOption, SHORTEST_LABEL).length > limit
+		? null
+		: assessmentAnswerText(response, [...answer], strings, limit);
+}
+
 export function assessmentAnswerText(
 	response: NonNullable<AssessmentBlockData["response"]>,
 	answer: LearnerStateValue,
@@ -126,16 +172,8 @@ export function assessmentAnswerText(
 	limit = Number.POSITIVE_INFINITY,
 ): string {
 	const entries = answerEntries(response, answer, strings);
-	const write = (longest: number) =>
-		entries.map((entry) => entry((label) => cutText(label, longest))).join(" | ");
-	let text = write(Number.POSITIVE_INFINITY);
-	for (
-		let longest = limit;
-		text.length > limit && longest >= SHORTEST_LABEL;
-		longest = Math.floor(longest * 0.9)
-	)
-		text = write(longest);
-	return cutText(text, limit);
+	const numbered = shortenEntries(entries, limit, true);
+	return numbered.length > limit ? cutText(shortenEntries(entries, limit, false), limit) : numbered;
 }
 
 export function assessmentSubmissionOutcome(input: {
@@ -154,6 +192,7 @@ export function assessmentSubmissionOutcome(input: {
 export function assessmentResponseDetail(input: {
 	blockId: string;
 	responseText: string;
+	answerInWords?: boolean;
 	stemPlainText: string;
 	reportTitle?: string;
 	descriptionHtml: string;
@@ -174,6 +213,7 @@ export function assessmentResponseDetail(input: {
 	return {
 		blockId: input.blockId,
 		responseText: input.responseText,
+		...(input.answerInWords ? { answerInWords: true } : {}),
 		questionText: [
 			input.stemPlainText || input.reportTitle,
 			input.assessmentType === "textResponse" ? htmlToPlainText(input.descriptionHtml) : "",
