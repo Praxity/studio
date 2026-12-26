@@ -189,7 +189,7 @@ Publication does not change author Content admission or make structurally valid
 authoring nodes unresolved. Deleted items retire through the existing identity
 owner. The shared child walker admits prompt item IDs alongside all sibling
 block and child IDs. Closed prompt construction
-runs before compiler capture, defaults and draft substitution; it rejects extra
+runs before compiler capture and defaults; it rejects extra
 own keys, accessors and non-plain objects before cloning can discard them.
 Outer metadata shares self-check's explicit whitelist. Narration source and
 fingerprints select only the question. Published practice remains optional and device-private.
