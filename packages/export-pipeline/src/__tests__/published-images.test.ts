@@ -249,34 +249,4 @@ describe("published image metadata", () => {
 			loading: "lazy",
 		});
 	});
-
-	it("reserves space for a labeled graphic image", async () => {
-		tempDir = await mkdtemp(path.join(os.tmpdir(), "published-images-"));
-		await writeFile(path.join(tempDir, "diagram.png"), png(1000, 625));
-		const pages: PraxityPage[] = [
-			{
-				id: "page",
-				title: "Diagram",
-				blocks: [
-					{
-						id: "diagram",
-						type: "labeledGraphic",
-						data: {
-							imageSrc: "assets/diagram.png",
-							imageAlt: "A diagram",
-							labels: [],
-						},
-					} as PraxityBlock,
-				],
-			},
-		];
-
-		const [page] = await preparePublishedImages(pages, tempDir);
-		expect(page.blocks[0].data).toMatchObject({
-			intrinsicWidth: 1000,
-			intrinsicHeight: 625,
-			loading: "eager",
-			fetchPriority: "high",
-		});
-	});
 });

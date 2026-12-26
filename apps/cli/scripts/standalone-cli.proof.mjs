@@ -411,8 +411,6 @@ test("portable CLI exports and preserves identities outside the checkout", async
 		assert.equal(inventory.name, "@praxity/studio");
 		assert.equal(inventory.distribution, "npm-tarball");
 		assert.equal(inventory.entrypoint, "praxity.mjs");
-		assert.equal(inventory.platform, process.platform);
-		assert.equal(inventory.arch, process.arch);
 		assert.equal(inventory.license, "MIT");
 		assert.ok(!Object.hasOwn(inventory, "licenseVersion"));
 		assert.ok(!Object.hasOwn(inventory, "licenseEffectiveDate"));

@@ -63,7 +63,7 @@ describe("PageSpeed sample fixture", () => {
 
 		expect(plan("visual-interactions").runtime).toMatchObject({
 			mode: "islands",
-			islands: expect.arrayContaining(["imageComparison", "labeledGraphic"]),
+			islands: expect.arrayContaining(["imageComparison"]),
 		});
 	});
 

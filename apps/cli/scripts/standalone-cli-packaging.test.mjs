@@ -21,7 +21,7 @@ async function temporaryArtifact(t) {
 test("format package preserves public docs, skill links, legal bytes, and complete inventory", async (t) => {
 	const outputDir = await temporaryArtifact(t);
 	const sources = await packagePraxFormat(sourceDir, outputDir);
-	const payload = await inventoryPayload(outputDir, repoDir, { platform: "win32", arch: "x64" });
+	const payload = await inventoryPayload(outputDir, repoDir);
 	const expected = [
 		"SKILL.md",
 		"README.md",
@@ -72,51 +72,39 @@ test("format package preserves public docs, skill links, legal bytes, and comple
 	assert.ok(!payload.files.some((file) => file.path.includes("scripts/")));
 });
 
-for (const [platform, arch] of [
-	["win32", "arm64"],
-	["linux", "x64"],
-	["linux", "arm64"],
-	["darwin", "arm64"],
-	["darwin", "x64"],
-]) {
-	test(`payload inventory records ${platform}/${arch} without requiring the target host`, async (t) => {
-		const outputDir = await temporaryArtifact(t);
-		await mkdir(path.join(outputDir, "typst"));
-		await mkdir(path.join(outputDir, "export-assets"));
-		await mkdir(path.join(outputDir, "legal"));
-		await mkdir(path.join(outputDir, "typst/fonts"));
-		await writeFile(path.join(outputDir, "typst/fonts/LICENSE"), "font notice");
-		await writeFile(path.join(outputDir, "export-assets", "viewer.css"), "body {}");
-		await writeFile(path.join(outputDir, "legal", "LICENSE"), "legal notice");
-		await writeFile(path.join(outputDir, "praxity.mjs"), "console.log('CLI');");
-		const payload = await inventoryPayload(outputDir, repoDir, { platform, arch });
-		assert.equal(payload.platform, platform);
-		assert.equal(payload.arch, arch);
-		assert.deepEqual(
-			payload.files.map((file) => [file.path, file.component]),
-			[
-				["export-assets/viewer.css", "course-delivery-runtime-and-inputs"],
-				["legal/LICENSE", "operative-legal-notice"],
-				["praxity.mjs", "studio-module"],
-				["typst/fonts/LICENSE", "third-party"],
-			],
-		);
-		assert.equal(payload.payloadSha256, sha256(JSON.stringify(payload.files)));
-	});
-}
+test("payload inventory names each file's component", async (t) => {
+	const outputDir = await temporaryArtifact(t);
+	await mkdir(path.join(outputDir, "typst/fonts"), { recursive: true });
+	await mkdir(path.join(outputDir, "export-assets"));
+	await mkdir(path.join(outputDir, "legal"));
+	await writeFile(path.join(outputDir, "typst/fonts/LICENSE"), "font notice");
+	await writeFile(path.join(outputDir, "export-assets", "viewer.css"), "body {}");
+	await writeFile(path.join(outputDir, "legal", "LICENSE"), "legal notice");
+	await writeFile(path.join(outputDir, "praxity.mjs"), "console.log('CLI');");
+	const payload = await inventoryPayload(outputDir, repoDir);
+	assert.deepEqual(
+		payload.files.map((file) => [file.path, file.component]),
+		[
+			["export-assets/viewer.css", "course-delivery-runtime-and-inputs"],
+			["legal/LICENSE", "operative-legal-notice"],
+			["praxity.mjs", "studio-module"],
+			["typst/fonts/LICENSE", "third-party"],
+		],
+	);
+	assert.equal(payload.payloadSha256, sha256(JSON.stringify(payload.files)));
+});
 
 test("payload inventory rejects private paths, source maps and symlinks", async (t) => {
 	const outputDir = await temporaryArtifact(t);
-	const target = { platform: "win32", arch: "x64" };
 	await writeFile(path.join(outputDir, "private.txt"), repoDir);
-	await assert.rejects(inventoryPayload(outputDir, repoDir, target), /Private checkout path/);
+	await assert.rejects(inventoryPayload(outputDir, repoDir), /Private checkout path/);
 	await rm(path.join(outputDir, "private.txt"));
 	await writeFile(path.join(outputDir, "bundle.js.map"), "{}");
-	await assert.rejects(inventoryPayload(outputDir, repoDir, target), /artifact source map/);
+	await assert.rejects(inventoryPayload(outputDir, repoDir), /artifact source map/);
 	await rm(path.join(outputDir, "bundle.js.map"));
 	const external = await temporaryArtifact(t);
 	await symlink(external, path.join(outputDir, "linked"), "junction");
-	await assert.rejects(inventoryPayload(outputDir, repoDir, target), /non-regular artifact file/);
+	await assert.rejects(inventoryPayload(outputDir, repoDir), /non-regular artifact file/);
 });
 
 test("CLI packaging preserves the frozen 0.2.0 legal archive", async () => {

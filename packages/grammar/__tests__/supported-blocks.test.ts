@@ -3,13 +3,7 @@ import { HIDDEN_BLOCK_TYPES, isCoreBlockType, RETIRED_BLOCK_TYPES } from "../src
 
 describe("supported-block registry", () => {
 	it("marks the spec's hidden set", () => {
-		const hiddenBlockTypes = [
-			"chart",
-			"labeledGraphic",
-			"imageComparison",
-			"resourceEntry",
-			"document",
-		];
+		const hiddenBlockTypes = ["chart", "imageComparison", "resourceEntry", "document"];
 
 		expect([...HIDDEN_BLOCK_TYPES]).toEqual(hiddenBlockTypes);
 		for (const blockType of hiddenBlockTypes) {

@@ -1070,8 +1070,7 @@
 }
 
 .praxity-block-video video,
-.praxity-block-video iframe,
-.praxity-block-video mux-player {
+.praxity-block-video iframe {
 	border-radius: var(--radius-control);
 	overflow: hidden;
 }
@@ -2887,62 +2886,6 @@ img:not([class], [style]) {
 	}
 }
 
-.praxity-labeled-graphic {
-	position: relative;
-	display: inline-block;
-	width: 100%;
-}
-
-.praxity-labeled-graphic > img {
-	display: block;
-	width: 100%;
-	height: auto;
-	border-radius: var(--radius-control);
-}
-
-.praxity-labeled-graphic-marker {
-	position: absolute;
-	transform: translate(-50%, -50%);
-	z-index: 2;
-}
-
-.praxity-labeled-graphic-marker[data-active="true"] {
-	z-index: 20;
-}
-
-.praxity-labeled-graphic-pin {
-	position: absolute;
-	transform: translate(-50%, -50%);
-	max-width: 200px;
-	background-color: var(--praxity-color-background);
-	z-index: 1;
-}
-
-.praxity-labeled-graphic-marker > .praxity-labeled-graphic-pin {
-	position: relative;
-	transform: none;
-	padding: var(--praxity-spacing-xs, var(--space-2));
-	border: 1px solid var(--praxity-color-border);
-	border-radius: var(--radius-mark);
-	box-shadow: none;
-	overflow-wrap: anywhere;
-}
-
-.praxity-labeled-graphic-body {
-	margin-top: var(--space-1);
-	color: var(--praxity-color-text-light);
-	font-size: var(--type-small);
-	line-height: var(--leading-body);
-}
-
-.praxity-labeled-graphic-body > :first-child {
-	margin-top: 0;
-}
-
-.praxity-labeled-graphic-body > :last-child {
-	margin-bottom: 0;
-}
-
 .praxity-assessment-question-header {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
@@ -3161,103 +3104,6 @@ img:not([class], [style]) {
 .praxity-block-assessment [data-assessment-display="scenario"] .praxity-assessment-stem {
 	font-size: inherit;
 	line-height: var(--leading-body);
-}
-
-.praxity-labeled-graphic[data-reveal="click"],
-.praxity-labeled-graphic[data-reveal="sequential"] {
-	display: block;
-}
-
-.praxity-labeled-graphic-dot {
-	width: 28px;
-	height: 28px;
-	background: var(--praxity-color-accent);
-	color: var(--praxity-color-text-inverted);
-	border: 2px solid var(--praxity-color-text-inverted);
-	font-size: var(--type-small);
-	font-weight: var(--weight-strong);
-	cursor: pointer;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	box-shadow: none;
-	transition: transform var(--duration-press) var(--ease-out);
-}
-
-.praxity-labeled-graphic-dot:not(:disabled):hover {
-	transform: scale(1.15);
-}
-
-.praxity-labeled-graphic-dot:focus-visible {
-	outline: var(--focus-width) solid var(--accent);
-	outline-offset: var(--focus-offset);
-	box-shadow: none;
-}
-
-.praxity-labeled-graphic-dot:disabled {
-	cursor: not-allowed;
-	opacity: 0.45;
-}
-
-.praxity-labeled-graphic-dot--next::before {
-	content: "";
-	position: absolute;
-	inset: -2px;
-	border: 2px solid var(--praxity-color-accent);
-	border-radius: inherit;
-	opacity: 0.6;
-	pointer-events: none;
-}
-
-.praxity-labeled-graphic-popover {
-	position: absolute;
-	left: 50%;
-	top: 100%;
-	transform: translateX(-50%);
-	margin-top: var(--space-2);
-	z-index: 10;
-	min-width: 180px;
-	max-width: min(280px, 80vw);
-	padding: var(--praxity-spacing-sm, var(--space-3));
-	background: var(--praxity-color-background);
-	border: 1px solid var(--praxity-color-border);
-	border-radius: var(--radius-box);
-	box-shadow: var(--shadow-floating);
-}
-
-.praxity-labeled-graphic-hint {
-	margin-top: var(--space-2);
-	font-size: var(--type-small);
-	color: var(--praxity-color-text-light);
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.praxity-labeled-graphic-dot {
-		transition: none;
-	}
-
-	.praxity-labeled-graphic-dot--next::before {
-		animation: none;
-	}
-}
-
-[data-praxity-reduced-motion] .praxity-labeled-graphic-dot--next::before {
-	animation: none;
-}
-
-@supports (forced-color-adjust: auto) {
-	@media (forced-colors: active) {
-		.praxity-labeled-graphic-dot,
-		.praxity-labeled-graphic-pin,
-		.praxity-labeled-graphic-popover {
-			border: 2px solid ButtonText;
-		}
-
-		.praxity-labeled-graphic-dot:focus-visible {
-			outline-color: Highlight;
-			box-shadow: none;
-		}
-	}
 }
 
 .praxity-stats {
@@ -5993,8 +5839,7 @@ html:not(.praxity-js) [data-card-root] .praxity-slides-item {
 		input[type="radio"],
 		.praxity-sequence-scroll-button,
 		.praxity-comparison-handle,
-		.praxity-edge-arrow,
-		.praxity-labeled-graphic-dot
+		.praxity-edge-arrow
 	) {
 	border-radius: var(--radius-round);
 }
