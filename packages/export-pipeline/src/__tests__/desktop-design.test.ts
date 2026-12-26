@@ -3,6 +3,15 @@ import { describe, expect, it } from "vitest";
 import { extractDesktopDesignFromFrontmatter } from "../desktop-design.ts";
 import { generateCourseCss } from "../html-gen.ts";
 
+describe("reading preferences", () => {
+	it("honours showA11yPill without any other navigation setting", () => {
+		const exported = extractDesktopDesignFromFrontmatter({
+			design: { showA11yPill: false } as never,
+		});
+		expect(exported.navToggles?.showA11yPill).toBe(false);
+	});
+});
+
 describe("desktop design colours", () => {
 	it.each(["light", "dark", "auto"] as const)(
 		"preserves the persisted Book pairing in published %s CSS",

@@ -1861,7 +1861,8 @@ The report covers:
   lessons, which exports don't apply.
 - `warnings`: the design warnings for `course.yaml` and the first lesson, such as
   ignored font and `borderRadius` settings, and `accentOnDark`, `blockSpacing`,
-  `contentMaxWidth`, `density`, `headingSize`, `lineHeight`, `sectionAccentBackground`,
+  `contentMaxWidth`, `density`, `headingSize`, `lineHeight`, `navLessonTitleAsHeading`,
+  `navOutlinePosition`, `navPrevNextPosition`, `sectionAccentBackground`,
   `sectionDarkBackground`, `sectionRhythmMode` and `componentDefaults.pageBreak`, which have
   no effect.
 

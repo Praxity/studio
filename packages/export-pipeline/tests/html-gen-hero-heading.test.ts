@@ -61,7 +61,7 @@ describe("html-gen hero heading", () => {
 			blocks: [heroBlock("Hero heading")],
 		};
 
-		const html = renderHtml(page, { showLessonNameAsTitle: true });
+		const html = renderHtml(page);
 		const blockData = extractFirstBlockData(html);
 
 		expect(html).not.toContain("praxity-page-title");
@@ -78,7 +78,7 @@ describe("html-gen hero heading", () => {
 			blocks: [heroBlock("Hero heading")],
 		};
 
-		const html = renderHtml(page, { showLessonNameAsTitle: true });
+		const html = renderHtml(page);
 		const blockData = extractFirstBlockData(html);
 
 		expect(html).not.toContain("praxity-page-title");

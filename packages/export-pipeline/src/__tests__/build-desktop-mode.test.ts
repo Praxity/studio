@@ -134,14 +134,14 @@ describe("buildScormPackage desktop mode", () => {
 		"preserves base package bytes apart from schema notices without courseHomeUrl, moduleDeck=%s",
 		async (moduleDeck) => {
 			const baseline: Record<string, string> = {
-				"pages/html": "0cc714c275f2ba8f24c6d2b6cd5a955e35454babd0cb64ef9321097d1cf11bdb",
-				"pages/scorm12": "7c05802b4f82e399442f1b5bd3b89b3dbb28eabe9e66ac1d872bd297e1f7d2ea",
-				"pages/scorm2004": "157c1af98cae80b60767425c39540d40c923e2198c9bfe57958891c4608ee99e",
-				"pages/xapi": "2a81dc97c902b631005fc1d3d2b30ec51e11310f8f518721b5968d3d5b756183",
-				"guided/html": "7a0b53429c4d15b7d77f77120b43cfa57aaf97371d2200a52f61f7a27b123953",
-				"guided/scorm12": "76b69458f66690cf8f6a034758ac1e8865a4fb4f83903d94db9ce846af3bfb8a",
-				"guided/scorm2004": "717cbdc6d59ee71e37e5e96402da70a0c84bcd34b9f0451da5689ecd68846d71",
-				"guided/xapi": "bab001cff4acd71a868e05872e89c06e771b5caf41e806f8c1e175db8c2b4f75",
+				"pages/html": "74bb9e7469415815e7459a90eed1293f267697518a146917d89f63f6bec99a97",
+				"pages/scorm12": "96868f5b0e4bd5f4c59d90c68b7eb54d6d4785e70605d89000cbb502ae09957f",
+				"pages/scorm2004": "10f580b6733426472619ff42bfe531b30c06667e6b9884c7cc80174731043edc",
+				"pages/xapi": "de48494824baa355eb1d84bb9db35e6d990b91ba1306d73c99313521fddac89e",
+				"guided/html": "aac3ebff08593047f5316a34b2a1ab064fc98d8a5fe463adff8a0b757dcfac7e",
+				"guided/scorm12": "3e1fe5455d5e2eff7b596b8f1e1db69583cdc1ede61ef253e6ab786e12f41508",
+				"guided/scorm2004": "29bc8cb90e1f928934b0de248957fdf481ce989ec55817a44998643fcf1664e0",
+				"guided/xapi": "efc55eb0c7872ba5b4c8c1b9c1331b96f90b03252cb1603d553ea3b070b22956",
 			};
 			const input = createDesktopHtmlInput();
 			input.blocks = readSource("# End\n\nA [term]{A definition.}.\n").blocks;
@@ -386,9 +386,7 @@ describe("buildScormPackage desktop mode", () => {
 					navLayout: "sidebar",
 					navArchetype: "bottomBar",
 					navOutline: true,
-					navOutlinePosition: "right",
 					navPrevNext: true,
-					navPrevNextPosition: "top",
 					navProgressStyle: "dots",
 					navFloatingToc: true,
 					navScrollProgress: true,
@@ -397,7 +395,6 @@ describe("buildScormPackage desktop mode", () => {
 					navBreadcrumbs: true,
 					navCourseTitle: false,
 					navLessonTitles: false,
-					navLessonTitleAsHeading: false,
 					navReadingTime: true,
 					navSwipeGestures: true,
 					navKeyboardArrows: false,
@@ -843,19 +840,6 @@ describe("buildScormPackage desktop mode", () => {
 				Buffer.concat(chunks).toString("utf8"),
 				zip.readAsText(`${page.slug}.html`),
 			]) {
-				const config = JSON.parse(
-					html.match(/<script[^>]*id="praxity-config"[^>]*>(.*?)<\/script>/s)?.[1] ?? "null",
-				);
-				expect(config).toMatchObject({
-					navigationStyle: "slides",
-					navPrevNext: true,
-					navBottomArrows: false,
-					slideTransition: "zoom",
-					slideStyles: { closing: { align: "center", chrome: "minimal", measure: "narrow" } },
-					imageHoverEffect: "none",
-					imageEffectsAuto: false,
-					imageEffects: null,
-				});
 				expect(html).toContain('data-praxity-highlight-style="scribble"');
 				expect(html).toContain('data-slide-style="closing" data-slide-chrome="minimal"');
 				expect(html.match(/<h1\b/g)).toHaveLength(1);

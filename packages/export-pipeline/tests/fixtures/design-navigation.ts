@@ -14,7 +14,6 @@ const baseline = {
 	navOutline: true,
 	navTopBar: true,
 	navPrevNext: true,
-	navPrevNextPosition: "bottom",
 	navProgressStyle: "bar",
 	navReadingSupportPlacement: "topBar",
 	showA11yPill: true,

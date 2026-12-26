@@ -184,11 +184,7 @@ describe("HTML export fidelity", () => {
 		expect(styleText).toContain("--space-8: 2rem;");
 		expect(styleText).toContain("--praxity-block-spacing: var(--block-gap);");
 
-		const configScript = firstDoc.getElementById("praxity-config");
-		expect(configScript).not.toBeNull();
-		if (!configScript) throw new Error("missing praxity-config script");
-		const config = JSON.parse(configScript.textContent ?? "{}") as Record<string, unknown>;
-		expect(config.navigationStyle).toBe("steps");
+		expect(firstDoc.querySelector(".praxity-layout-steps")).not.toBeNull();
 	});
 
 	it("all expected block types appear in rendered HTML across pages", () => {

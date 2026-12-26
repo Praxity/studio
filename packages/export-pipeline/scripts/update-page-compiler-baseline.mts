@@ -118,7 +118,6 @@ export async function recordBaseline(fixtures?: readonly CourseExportInput[]) {
 							/(?:islands\/)?island-loader-[A-Z0-9]{8}\.js/g,
 							compilerIslandAssets.loaderFilename,
 						)
-						.replace(/,"slideStyles":\{\}/g, "")
 						.replace(/<img\b[^>]*>/g, (tag) =>
 							tag.replace(/ loading="(?:eager|lazy)"| fetchpriority="high"/g, ""),
 						)

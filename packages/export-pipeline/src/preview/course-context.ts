@@ -284,7 +284,6 @@ function normalizeDesktopCourseInput(input: DesktopExportInput): CourseExportInp
 		deckDesign: design.deckDesign,
 		showCourseNameInNav: design.showCourseNameInNav,
 		showLessonNameInNav: design.showLessonNameInNav,
-		showLessonNameAsTitle: design.showLessonNameAsTitle,
 		colorMode: design.colorMode,
 		slideTransition: design.slideTransition,
 		motionEntrance: design.motionEntrance,

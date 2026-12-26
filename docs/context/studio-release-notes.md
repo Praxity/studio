@@ -21,6 +21,8 @@ Studio 0.3.0 was the last desktop release.
 - A page titled "Page 2" that isn't the second page of the course no longer breaks the course. The same goes for any number, and for two pages titled "Page", because the second one gets the address `page-2.html`. Before, one of three things happened: the export stopped with "Course artifact has 3 deployment head slots for 4 pages"; in a course with a glossary or a resources page, that page was missing, and its links opened another page; or in Guided slides, a link to `page-2.html` opened another slide. If a published course has such a title, export it again and replace the copy in your LMS. Every page keeps its own address.
 - Studio now refuses a course that has `hide: true` under `design.componentDefaults.pageBreak`, in `course.yaml` or in a lesson. This setting was never documented and used to hide every page without a `hide` of its own. Delete it, then add `{hide=true}` to the title of each page that should stay hidden, as in `# Page title {hide=true}`.
 - Studio now ignores any other setting under `design.componentDefaults.pageBreak`, and export and `praxity inspect` warn about it. Delete it. It changes nothing in the published course.
+- Export and `praxity inspect` now warn about three `design` settings that change nothing in a published course: `navOutlinePosition`, `navPrevNextPosition` and `navLessonTitleAsHeading`. Your course still exports and looks the same. Delete the settings.
+- `showA11yPill: false` under `design` now hides the reading settings even when it is the only navigation setting in the course. Before, Studio ignored it unless another setting whose name starts with `nav` was there too. Export the course again to get this change.
 
 ## 0.5.0
 

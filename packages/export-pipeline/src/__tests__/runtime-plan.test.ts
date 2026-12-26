@@ -678,15 +678,6 @@ describe("planPageRuntime", () => {
 		).toEqual({ mode: "islands", islands: ["nav"] });
 	});
 
-	it.each([
-		["right outline position", { navOutline: true, navOutlinePosition: "right" as const }],
-		["top previous/next position", { navPrevNext: true, navPrevNextPosition: "top" as const }],
-	] as const)("ignores stale %s legacy fields", (_field, navToggles) => {
-		expect(
-			planPageRuntime({ ...plainConfig, navigationStyle: "sidebar", navToggles }, page(), true),
-		).toEqual({ mode: "islands", islands: ["nav"] });
-	});
-
 	it("uses the native nav island for the implicit steps default", () => {
 		expect(planPageRuntime(plainConfig, page(), true)).toEqual({
 			mode: "islands",

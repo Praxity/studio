@@ -1063,20 +1063,18 @@ describe("generateHtmlPage", () => {
 
 	it("adds a whole-course duration estimate when none is supplied", () => {
 		const words = Array.from({ length: 180 }, () => "word").join(" ");
-		const config = parseConfigFromHtml(
-			renderPage({
-				navigationStyle: "slides",
-				pages: [
-					{
-						id: "page-1",
-						title: "Introduction",
-						blocks: [{ id: "b1", type: "text", data: { content: `<p>${words}</p>` } }],
-					},
-				],
-			}),
-		);
+		const html = renderPage({
+			navigationStyle: "sidebar",
+			pages: [
+				{
+					id: "page-1",
+					title: "Introduction",
+					blocks: [{ id: "b1", type: "text", data: { content: `<p>${words}</p>` } }],
+				},
+			],
+		});
 
-		expect(config.estimatedDuration).toBe("~1 min");
+		expect(html).toContain('<p class="praxity-native-sidebar-meta">~1 min</p>');
 	});
 
 	it("never hides the nav fallback on a static page (regression: #991 broke SCORM nav)", () => {
@@ -2971,12 +2969,12 @@ describe("resolveColorShades", () => {
 	});
 });
 
-describe("lesson metadata and display settings in config JSON", () => {
+describe("page data for scripts", () => {
 	function extractConfig(html: string) {
 		return parseConfigFromHtml(html);
 	}
 
-	it("includes lessonTitle and isFirstPageOfLesson in config JSON", () => {
+	it("includes the lesson title", () => {
 		const config = makeConfig({
 			navigationStyle: "slides",
 			pages: [
@@ -3000,35 +2998,44 @@ describe("lesson metadata and display settings in config JSON", () => {
 		});
 		const cfg = extractConfig(html);
 		expect(cfg.lessonTitle).toBe("Lesson 1");
-		expect(cfg.isFirstPageOfLesson).toBe(true);
 	});
 
-	it("defaults lessonTitle to empty string and isFirstPageOfLesson to false when not set", () => {
-		const html = renderPage({ navigationStyle: "slides" });
-		const cfg = extractConfig(html);
-		expect(cfg.lessonTitle).toBe("");
-		expect(cfg.isFirstPageOfLesson).toBe(false);
+	it("leaves the lesson title empty when there is none", () => {
+		expect(extractConfig(renderPage()).lessonTitle).toBe("");
 	});
 
-	it("includes showCourseNameInNav, showLessonNameInNav, showLessonNameAsTitle in config JSON", () => {
-		const html = renderPage({
-			navigationStyle: "slides",
-			showCourseNameInNav: false,
-			showLessonNameInNav: false,
-			showLessonNameAsTitle: false,
+	it("leaves out settings that no script reads", () => {
+		const cfg = extractConfig(
+			renderPage({
+				navigationStyle: "slides",
+				navToggles: { navEdgeArrows: true, navKeyboardArrows: true, navSwipeGestures: true },
+				showCourseNameInNav: false,
+				slideTransition: "fade",
+				slideStyles: { closing: { align: "center" } },
+				estimatedDuration: "10 min",
+			}),
+		);
+		expect(cfg).toMatchObject({
+			navEdgeArrows: true,
+			navKeyboardArrows: true,
+			navSwipeGestures: true,
+			glossaryEnabled: false,
+			colorShades: null,
 		});
-		const cfg = extractConfig(html);
-		expect(cfg.showCourseNameInNav).toBe(false);
-		expect(cfg.showLessonNameInNav).toBe(false);
-		expect(cfg.showLessonNameAsTitle).toBe(false);
-	});
-
-	it("defaults display booleans to true when not set", () => {
-		const html = renderPage({ navigationStyle: "slides" });
-		const cfg = extractConfig(html);
-		expect(cfg.showCourseNameInNav).toBe(true);
-		expect(cfg.showLessonNameInNav).toBe(true);
-		expect(cfg.showLessonNameAsTitle).toBe(true);
+		for (const key of [
+			"navigationStyle",
+			"navOutline",
+			"navProgressStyle",
+			"showA11yPill",
+			"showCourseNameInNav",
+			"slideTransition",
+			"slideStyles",
+			"imageEffects",
+			"estimatedDuration",
+			"narrationDefaults",
+			"readingTimeMinutes",
+		])
+			expect(cfg).not.toHaveProperty(key);
 	});
 
 	it("includes lesson metadata in pages list", () => {
@@ -3066,7 +3073,6 @@ describe("page labels stay in navigation", () => {
 	it("keeps the course and lesson title in navigation without synthesizing an H1", () => {
 		const config = makeConfig({
 			navigationStyle: "slides",
-			showLessonNameAsTitle: true,
 			pages: [
 				{
 					id: "page-1",
@@ -3093,7 +3099,6 @@ describe("page labels stay in navigation", () => {
 
 	it("uses data-lesson-label for CSS ::before title treatment", () => {
 		const config = makeConfig({
-			showLessonNameAsTitle: true,
 			pages: [
 				{
 					id: "page-1",
@@ -3126,7 +3131,6 @@ describe("page labels stay in navigation", () => {
 	it("does not synthesize an H1 when the lesson and page labels match", () => {
 		const config = makeConfig({
 			navigationStyle: "slides",
-			showLessonNameAsTitle: true,
 			pages: [
 				{
 					id: "page-1",
@@ -3154,7 +3158,6 @@ describe("page labels stay in navigation", () => {
 	it("does not synthesize an H1 on later lesson pages", () => {
 		const config = makeConfig({
 			navigationStyle: "slides",
-			showLessonNameAsTitle: true,
 			pages: [
 				{
 					id: "page-1",
@@ -3176,12 +3179,10 @@ describe("page labels stay in navigation", () => {
 		});
 		expect(html).not.toContain("praxity-page-title");
 		expect(html).not.toContain("praxity-lesson-title");
-		expect(html).toContain('"isFirstPageOfLesson":false');
 	});
 
 	it("does not synthesize an H1 when lesson titles are disabled", () => {
 		const config = makeStaticConfig({
-			showLessonNameAsTitle: false,
 			pages: [
 				{
 					id: "page-1",
@@ -4155,7 +4156,6 @@ describe("nav archetype → body layout class", () => {
 	it("falls back to steps when no archetype is set", () => {
 		const html = renderPage();
 		expect(html).toContain('<body class="praxity-layout-sidebar praxity-layout-steps">');
-		expect(parseConfigFromHtml(html).navigationStyle).toBe("steps");
 	});
 
 	it("renders ordinary slides through the native navigation island", () => {
@@ -4407,7 +4407,7 @@ describe("archetype-driven navigation emission", () => {
 
 describe("authored page headings", () => {
 	it("does not synthesize an H1 when content does not provide one", () => {
-		const html = renderPage({ showLessonNameAsTitle: false });
+		const html = renderPage();
 		expect(html).not.toContain("praxity-page-title");
 		expect(html).not.toContain('h1 class="praxity-sr-only"');
 	});
