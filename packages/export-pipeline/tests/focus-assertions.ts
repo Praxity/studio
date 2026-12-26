@@ -1,4 +1,5 @@
 import { expect, type Frame, type Locator, type Page } from "@playwright/test";
+import { waitForSettledStyles } from "./a11y/helpers";
 
 export async function arrowRadio(page: Page, first: Locator, next: Locator) {
 	await first.focus();
@@ -175,26 +176,9 @@ export async function expectForcedEmulationInert(
 				);
 			}),
 		);
-	const settle = () =>
-		Promise.all(
-			targets.map((target) =>
-				("pseudo" in target ? target.locator : target).evaluateAll(async (elements) => {
-					await Promise.allSettled(
-						elements
-							.flatMap((element) => element.getAnimations({ subtree: true }))
-							.filter(
-								(animation) =>
-									animation.playState === "running" &&
-									Number.isFinite(animation.effect?.getComputedTiming().endTime),
-							)
-							.map((animation) => animation.finished),
-					);
-				}),
-			),
-		);
 	try {
 		await page.emulateMedia({ forcedColors: "none" });
-		await settle();
+		await waitForSettledStyles(page);
 		const normal = await read();
 		await page.emulateMedia({ forcedColors: "active" });
 		await expect.poll(read).toEqual(normal);
