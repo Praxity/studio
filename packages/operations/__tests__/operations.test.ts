@@ -1201,6 +1201,10 @@ describe("O1 public registry", () => {
 				const result = applied(
 					f.run("editSource", [target], { text: "Corrected Café 😀\u202f?\n" }),
 				);
+				for (const edit of result.files[0].edits) {
+					expect(edit.start).toBeGreaterThanOrEqual(node.span.start);
+					expect(edit.end).toBeLessThanOrEqual(node.span.end);
+				}
 				expect(applyEdits(source, result.files[0].edits)).toBe(
 					`${source.slice(0, node.span.start)}Corrected Café 😀\u202f?${ending === "crlf" ? "\r\n" : "\n"}${source.slice(node.span.end)}`,
 				);
