@@ -25,10 +25,6 @@ import {
 import { startsHidden } from "@praxity/shared-blocks/logic/visibility";
 import { extractNarrationSegments, type NarrationSegment } from "@praxity/shared-blocks/narration";
 import {
-	groupBlocksIntoSections,
-	type SectionRhythm,
-} from "@praxity/shared-blocks/section-grouping";
-import {
 	isLiteralTextBlockType,
 	type PraxityBlock,
 	type PraxityPage,
@@ -193,7 +189,6 @@ export interface RuntimePlanningConfig {
 	resourcesTabEnabled?: boolean;
 	glossaryTerms?: unknown[];
 	resourceEntries?: unknown[];
-	sectionRhythm?: SectionRhythm;
 	totalPages?: number;
 }
 
@@ -412,11 +407,8 @@ export function planPageRuntime(
 	if (pageHasTooltipMarkup(page)) {
 		islands.add("tooltip");
 	}
-	const needsNarrativeSectionRuntime =
-		groupBlocksIntoSections(page.blocks, config.sectionRhythm ?? "uniform").length > 1;
 	if (
 		navigationNeedsIsland(config, effectiveLayoutArchetype, pageNavToggles) ||
-		needsNarrativeSectionRuntime ||
 		((hasNarration || islands.has("logic") || needsGateAwareNavigation) &&
 			(hasVisiblePageNavigation(pageNavToggles) ||
 				pageNavToggles.navKeyboardArrows === true ||

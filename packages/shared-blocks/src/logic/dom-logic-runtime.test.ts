@@ -413,10 +413,8 @@ describe("initDomLogicRuntime", () => {
 		document.body.innerHTML = `
 			<main id="praxity-root">
 				<div class="praxity-block" data-block-id="rating" data-rating-value="1"></div>
-				<section class="praxity-section">
-					<div class="praxity-block" data-block-id="section"><h2>Conditional section</h2></div>
-					<div class="praxity-block" data-block-id="detail">Detail</div>
-				</section>
+				<div class="praxity-block" data-block-id="section"><h2>Conditional section</h2></div>
+				<div class="praxity-block" data-block-id="detail">Detail</div>
 				<div class="praxity-block" data-block-id="next"><h2>Next section</h2></div>
 			</main>`;
 		const sectionConfig = {
@@ -447,25 +445,21 @@ describe("initDomLogicRuntime", () => {
 		runtime = initDomLogicRuntime(sectionConfig);
 		expect(block("section").hidden).toBe(true);
 		expect(block("detail").hidden).toBe(true);
-		expect(document.querySelector<HTMLElement>(".praxity-section")?.hidden).toBe(true);
 
 		block("rating").setAttribute("data-rating-value", "5");
 		document.dispatchEvent(new CustomEvent("praxity:block-interaction"));
 
 		expect(block("section").hidden).toBe(false);
 		expect(block("detail").hidden).toBe(false);
-		expect(document.querySelector<HTMLElement>(".praxity-section")?.hidden).toBe(false);
 	});
 
-	it("keeps hidden nested containers out of section visibility and focus recovery", () => {
+	it("keeps hidden nested containers out of focus recovery", () => {
 		document.body.innerHTML = `
 			<main id="praxity-root">
 				<div class="praxity-block" data-block-id="rating" data-rating-value="5"></div>
-				<section class="praxity-section">
-					<div class="praxity-block" data-block-id="container">
-						<div class="praxity-block" data-block-id="nested"><button type="button">Nested</button></div>
-					</div>
-				</section>
+				<div class="praxity-block" data-block-id="container">
+					<div class="praxity-block" data-block-id="nested"><button type="button">Nested</button></div>
+				</div>
 				<div class="praxity-block" data-block-id="next"><h2>Next section</h2></div>
 			</main>`;
 		const nestedConfig = {
@@ -505,7 +499,6 @@ describe("initDomLogicRuntime", () => {
 
 		expect(block("container").hidden).toBe(true);
 		expect(block("nested").hidden).toBe(false);
-		expect(document.querySelector<HTMLElement>(".praxity-section")?.hidden).toBe(true);
 		expect(document.activeElement).toBe(block("next").querySelector("h2"));
 	});
 

@@ -498,12 +498,6 @@ async function makeContext(
 		stagger: normalized.motionStagger,
 	});
 	slices["design.sections"] = slice({
-		rhythm: normalized.sectionRhythm,
-		divider: normalized.dividerStyle,
-		transition: normalized.sectionTransition,
-		texture: normalized.texture,
-		palettes: normalized.sectionPalettes,
-		darkPalettes: normalized.darkSectionPalettes,
 		slideStyles: normalized.slideStyles,
 	});
 	const assetDigests = new Map(assets);
@@ -831,12 +825,6 @@ function normalizeDesktopCourseInput(input: DesktopExportInput): CourseExportInp
 		showLessonNameInNav: design.showLessonNameInNav,
 		showLessonNameAsTitle: design.showLessonNameAsTitle,
 		colorMode: design.colorMode,
-		dividerStyle: design.dividerStyle,
-		sectionTransition: design.sectionTransition,
-		sectionRhythm: design.sectionRhythm,
-		sectionPalettes: input.config.sectionPalettes,
-		darkSectionPalettes: input.config.darkSectionPalettes,
-		texture: design.texture,
 		slideTransition: design.slideTransition,
 		motionEntrance: design.motionEntrance,
 		motionStagger: design.motionStagger,

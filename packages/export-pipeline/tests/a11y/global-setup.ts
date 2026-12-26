@@ -10,7 +10,6 @@ import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages"
 import AdmZip from "adm-zip";
 import { JSDOM } from "jsdom";
 import handler from "serve-handler";
-import { deriveSectionPalettes } from "../../../shared-blocks/src/themes/resolve-theme";
 import {
 	buildScormPackage,
 	type CourseExportInput,
@@ -875,15 +874,7 @@ Consistency beats speed when safety is involved.
 		});
 	}
 	const oneOfCourse = buildLightweightCourse();
-	oneOfCourse.sectionRhythm = "alternate";
 	oneOfCourse.cssVars = extractDesktopDesignFromFrontmatter({}).cssVars;
-	const sectionVars = oneOfCourse.cssVars;
-	if (!sectionVars) throw new Error("Missing choose-one section theme tokens");
-	oneOfCourse.sectionPalettes = deriveSectionPalettes({
-		background: sectionVars["--praxity-color-background"],
-		text: sectionVars["--praxity-color-text"],
-		accent: sectionVars["--praxity-color-accent"],
-	});
 	const oneOfGroup = oneOfCourse.content[2].blocks.find(
 		(block) => block.type === "assessmentGroup",
 	);

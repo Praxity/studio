@@ -134,14 +134,14 @@ describe("buildScormPackage desktop mode", () => {
 		"preserves base package bytes apart from schema notices without courseHomeUrl, moduleDeck=%s",
 		async (moduleDeck) => {
 			const baseline: Record<string, string> = {
-				"pages/html": "ed7e5ba4d2b8ba189e5bc63595e6446f546fbf814bc73f38c64598adfdde3de5",
-				"pages/scorm12": "bd3ebb934739070b85f20a1be5c4e9a3ac5b9743b0e81c9552b58c5ab3f9975b",
-				"pages/scorm2004": "44035c21dc769fedb9a10c2221d963b909f1092637bda934746ffe2bae5e2617",
-				"pages/xapi": "ff564bb2d87804f10c5973df54d0c30f3623545aabfa703858f1c2c02acaf200",
-				"guided/html": "ddd353c38a96d1dfa8cb1e39643c3daf919fee16e6d21df9dec9d30b13b2d50d",
-				"guided/scorm12": "ed133a39e03758ec9d23fc92060bcfcc2c6cd7b2d91c86c46418e31fb1f4c876",
-				"guided/scorm2004": "48ea3d310388c3ba3249dec29610703ef03e1c99f5f6c7ad168b69044ec5d8c8",
-				"guided/xapi": "6b6288a6ff5f98d0adc8e31ad99a6d6dc8d36ba4dd8da2a6ffc82a35e265dc99",
+				"pages/html": "21375a24fa32eedfbe801421c8bc2b57e912ffdfc3ef0409f4e3f366b515890d",
+				"pages/scorm12": "10d8ea29d85e59abe32d5669ee950f7c2b5d929dc7a49e67f6d3d42b4565e68a",
+				"pages/scorm2004": "768504c1fbcd93073e6134984c1fa931b9af452d0d9e725b9ef2d4c63dccee80",
+				"pages/xapi": "b20903cd61fa7d081436eac07ceb1277953ed5a9ae4977c04301c2af20f8be73",
+				"guided/html": "5b8532f17ec8605064544047b908564de9410452c6b78a59343eebea10b514a7",
+				"guided/scorm12": "167d5ce8b971fff1e3745ab73a15a97a33480cc8e22e5e2bb0c665a2df034d38",
+				"guided/scorm2004": "234a841baa56c8f08534703f3e95fb63c7f8709936916ebd9ffac70a7cefeef8",
+				"guided/xapi": "036b5af45fbd8e9b9350847560bb6d63e83d03c6034948d2e46dbc1d8323a078",
 			};
 			const input = createDesktopHtmlInput();
 			input.blocks = readSource("# End\n\nA [term]{A definition.}.\n").blocks;
@@ -852,7 +852,6 @@ describe("buildScormPackage desktop mode", () => {
 					navBottomArrows: false,
 					slideTransition: "zoom",
 					slideStyles: { closing: { align: "center", chrome: "minimal", measure: "narrow" } },
-					texture: "none",
 					imageHoverEffect: "none",
 					imageEffectsAuto: false,
 					imageEffects: null,

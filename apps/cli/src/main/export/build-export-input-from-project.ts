@@ -11,12 +11,7 @@ import {
 	writeDistractorsContentInput,
 } from "@praxity/export-pipeline";
 import type { CoursePdfLesson } from "@praxity/format-renderers/pipelines/course-pdf";
-import type {
-	CourseGlossary,
-	DesignVariants,
-	GrammarFrontmatter,
-	ReadLessonResult,
-} from "@praxity/grammar";
+import type { CourseGlossary, GrammarFrontmatter, ReadLessonResult } from "@praxity/grammar";
 import {
 	assertCoursePracticeAdmission,
 	lessonSourceText,
@@ -30,16 +25,12 @@ import {
 	SelfCheckContentError,
 	WriteDistractorsContentError,
 } from "@praxity/grammar";
-import { colorToHex } from "@praxity/shared-blocks/color-math";
-import { isSectionPalette } from "@praxity/shared-blocks/constants";
 import { getStrings, interpolate } from "@praxity/shared-blocks/i18n/strings";
 import { isInlineProjectionMetadataKey } from "@praxity/shared-blocks/inline-markdown";
 import {
 	narrationDefaultsFromScope,
 	resolveNarrationEnabled,
 } from "@praxity/shared-blocks/narration";
-import { resolveDesignTokens } from "@praxity/shared-blocks/themes/resolve-design-tokens";
-import { deriveSectionPalettes } from "@praxity/shared-blocks/themes/resolve-theme";
 import type { PraxityBlock } from "@praxity/shared-blocks/types";
 import {
 	BUILT_IN_SLIDE_STYLES,
@@ -211,45 +202,6 @@ function pdfWriteDistractorsInputs(
 				writeDistractorsContents: new Map(inputs.map(({ blockId, content }) => [blockId, content])),
 			}
 		: {};
-}
-
-function sectionPaletteConfig(design: Record<string, unknown>, blocks: PraxityBlock[]) {
-	if (
-		design.sectionRhythmMode !== "alternate" &&
-		design.sectionRhythmMode !== "manual" &&
-		!blocks.some(
-			(block) =>
-				isSectionPalette(block.sectionTheme) ||
-				(block.type === "divider" && isSectionPalette(block.data?.palette)),
-		)
-	)
-		return {};
-	const variants = design as unknown as DesignVariants;
-	const palette = (mode: "light" | "dark") => {
-		const vars = resolveDesignTokens(variants, mode);
-		return deriveSectionPalettes({
-			background: vars["--praxity-color-background"],
-			text: vars["--praxity-color-text"],
-			accent: vars["--praxity-color-accent"],
-			sectionDarkBackground:
-				typeof design.sectionDarkBackground === "string"
-					? (colorToHex(design.sectionDarkBackground) ?? undefined)
-					: undefined,
-			sectionAccentBackground:
-				typeof design.sectionAccentBackground === "string"
-					? (colorToHex(design.sectionAccentBackground) ?? undefined)
-					: undefined,
-			accentOnDark:
-				typeof design.accentOnDark === "string"
-					? (colorToHex(design.accentOnDark) ?? undefined)
-					: undefined,
-		});
-	};
-	const mode = design.colorMode === "dark" ? "dark" : "light";
-	return {
-		sectionPalettes: palette(mode),
-		...(design.colorMode === "auto" ? { darkSectionPalettes: palette("dark") } : {}),
-	};
 }
 
 async function readProjectAssets(options: BuildExportInputFromProjectOptions) {
@@ -661,7 +613,6 @@ async function buildLessonInputFromProject(
 		frontmatter,
 		config: {
 			...(manifest.courseHomeUrl === undefined ? {} : { courseHomeUrl: manifest.courseHomeUrl }),
-			...sectionPaletteConfig(resolved.design, narration.blocks),
 			moduleDeck: moduleDeckOptions(manifest.moduleDeck, narration.blocks, frontmatter),
 			completionThreshold: options.completionThreshold,
 			requireKnowledgeChecks: options.requireKnowledgeChecks ?? false,
@@ -1010,7 +961,6 @@ async function buildCourseInputSnapshot(
 		frontmatter,
 		config: {
 			...(manifest.courseHomeUrl === undefined ? {} : { courseHomeUrl: manifest.courseHomeUrl }),
-			...sectionPaletteConfig(combinedDesign, combinedBlocks),
 			moduleDeck: moduleDeckOptions(manifest.moduleDeck, combinedBlocks, frontmatter),
 			completionThreshold: options.completionThreshold,
 			requireKnowledgeChecks: options.requireKnowledgeChecks ?? false,

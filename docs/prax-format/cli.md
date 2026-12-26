@@ -1860,8 +1860,9 @@ The report covers:
 - `notPublished`: palette, colour, font, motion and custom CSS settings in later
   lessons, which exports don't apply.
 - `warnings`: the design warnings for `course.yaml` and the first lesson, such as
-  ignored font and `borderRadius` settings, and `blockSpacing`, `contentMaxWidth`,
-  `density`, `headingSize` and `lineHeight`, which have no effect.
+  ignored font and `borderRadius` settings, and `accentOnDark`, `blockSpacing`,
+  `contentMaxWidth`, `density`, `headingSize`, `lineHeight`, `sectionAccentBackground`,
+  `sectionDarkBackground` and `sectionRhythmMode`, which have no effect.
 
 Without `course.yaml` or a readable lesson, the command refuses with exit code 1.
 

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { getImageFloatSide, imageFloatRegions } from "./image-float";
-import { groupBlocksIntoSections } from "./section-grouping";
 import type { PraxityBlock } from "./types";
 
 function image(data: Record<string, unknown> = {}): PraxityBlock {
@@ -73,18 +72,3 @@ describe("image floats", () => {
 		]);
 	});
 });
-
-it.each(["alternate", "manual"] as const)(
-	"keeps a float intact across %s section changes",
-	(rhythm) => {
-		const imageBlock = image({ float: "right", width: "medium" });
-		const inside = { ...block("heading", { level: 2 }), sectionTheme: "dark" as const };
-		const close = block("blockBreak", { close: "float" });
-		const outside = { ...inside, id: "outside" };
-		const sections = groupBlocksIntoSections([imageBlock, inside, prose, close, outside], rhythm);
-		expect(sections.map((section) => section.blocks)).toEqual([
-			[imageBlock, inside, prose, close],
-			[outside],
-		]);
-	},
-);

@@ -223,76 +223,11 @@ export interface CourseExportInput {
 		lessonSlug?: string;
 	}>;
 	resourcesTabEnabled?: boolean;
-	sectionRhythm?: "uniform" | "alternate" | "manual";
-	dividerStyle?:
-		| "none"
-		| "thin"
-		| "gradient"
-		| "ornamental"
-		| "wave"
-		| "angle"
-		| "curve"
-		| "squiggle"
-		| "blend";
-	/** @deprecated Use dividerStyle. SVG shape for section transitions. */
-	sectionTransition?: "none" | "wave" | "angle" | "curve" | "squiggle" | "gradient" | "blend";
-	texture?: "none" | "grain" | "noise" | "paper";
 	slideTransition?: "none" | "fade" | "slide" | "zoom";
 	motionEntrance?: "none" | "fade" | "slide" | "scale";
 	motionStagger?: "none" | "sequential";
 	imageHoverEffect?: "none" | "lift" | "tilt" | "glow";
 	colorMode?: "light" | "dark" | "auto";
-	sectionPalettes?: {
-		light: {
-			background: string;
-			surface: string;
-			text: string;
-			textLight: string;
-			accent: string;
-			border: string;
-		};
-		dark: {
-			background: string;
-			surface: string;
-			text: string;
-			textLight: string;
-			accent: string;
-			border: string;
-		};
-		accent: {
-			background: string;
-			surface: string;
-			text: string;
-			textLight: string;
-			accent: string;
-			border: string;
-		};
-		warm: {
-			background: string;
-			surface: string;
-			text: string;
-			textLight: string;
-			accent: string;
-			border: string;
-		};
-		cool: {
-			background: string;
-			surface: string;
-			text: string;
-			textLight: string;
-			accent: string;
-			border: string;
-		};
-		growth: {
-			background: string;
-			surface: string;
-			text: string;
-			textLight: string;
-			accent: string;
-			border: string;
-		};
-	};
-	darkSectionPalettes?: CourseExportInput["sectionPalettes"];
 	reviewMode?: boolean;
 	reviewExpiresAt?: string;
 }
@@ -306,8 +241,6 @@ export interface DesktopExportInput {
 	frontmatter: GrammarFrontmatter;
 	config: {
 		courseHomeUrl?: string;
-		sectionPalettes?: CourseExportInput["sectionPalettes"];
-		darkSectionPalettes?: CourseExportInput["sectionPalettes"];
 		moduleDeck?: ModuleDeckOptions;
 		completionThreshold: number;
 		requireKnowledgeChecks?: boolean;
@@ -1151,17 +1084,11 @@ async function compileCourseArtifact(
 			glossaryTabEnabled: normalizedCourse.glossaryTabEnabled,
 			resourceEntries: normalizedCourse.resourceEntries,
 			resourcesTabEnabled: normalizedCourse.resourcesTabEnabled,
-			sectionRhythm: normalizedCourse.sectionRhythm,
-			dividerStyle: normalizedCourse.dividerStyle,
-			sectionTransition: normalizedCourse.sectionTransition,
-			texture: normalizedCourse.texture,
 			slideTransition: normalizedCourse.slideTransition,
 			motionEntrance: normalizedCourse.motionEntrance,
 			motionStagger: normalizedCourse.motionStagger,
 			imageHoverEffect: normalizedCourse.imageHoverEffect,
 			colorMode: normalizedCourse.colorMode,
-			sectionPalettes: normalizedCourse.sectionPalettes,
-			darkSectionPalettes: normalizedCourse.darkSectionPalettes,
 		};
 
 		if (!retrievalSheetCssPath) throw new Error("Missing retrieval-sheet stylesheet asset.");

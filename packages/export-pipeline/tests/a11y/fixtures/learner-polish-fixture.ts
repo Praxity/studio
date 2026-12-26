@@ -133,7 +133,6 @@ export function buildLearnerPolishCourse(variant: LearnerPolishVariant): CourseE
 			backgroundTexture: "grain",
 		},
 	});
-	if (design.texture !== "none") throw new Error("Learner polish fixture must use plain paper");
 	return {
 		...design,
 		id: variant.route,

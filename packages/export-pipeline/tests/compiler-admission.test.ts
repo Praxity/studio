@@ -71,7 +71,7 @@ const attackedPaths = [
 		"data",
 		toModelParameter("self-check", key, undefined).key,
 	]),
-	...["id", "name", "visible", "locale", "sectionTheme", "a11y", "layout"].map((key) => [key]),
+	...["id", "name", "visible", "locale", "a11y", "layout"].map((key) => [key]),
 	...["altText", "ariaLabel", "decorative"].map((key) => ["a11y", key]),
 	...["width", "alignment"].map((key) => ["layout", key]),
 	["data"],
@@ -138,7 +138,6 @@ const invalidScalars: [string[], unknown][] = [
 	[["locale"], "qaa-x-the-model-answer"],
 	[["locale"], "fr-answer1-paris123"],
 	[["locale"], "en-u-ca-gregory"],
-	[["sectionTheme"], 1],
 	[["a11y", "altText"], true],
 	[["a11y", "ariaLabel"], 1],
 	[["a11y", "decorative"], "false"],
@@ -275,7 +274,6 @@ describe("constructed compiler self-check records", () => {
 				name: "practice",
 				locale: "fr-CA",
 				visible: true,
-				sectionTheme: "warm",
 				layout: { width: "half", alignment: "center" },
 				a11y: { altText: "Public alternative", ariaLabel: "Public label", decorative: false },
 				data: {
@@ -328,7 +326,6 @@ describe("constructed compiler self-check records", () => {
 							name: "practice",
 							locale: "fr-CA",
 							visible: true,
-							sectionTheme: "warm",
 							layout: { width: "half", alignment: "center" },
 							a11y: { altText: "Public alternative", ariaLabel: "Public label", decorative: false },
 							data: {

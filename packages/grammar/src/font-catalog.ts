@@ -162,11 +162,15 @@ export interface TypographyWarning {
 }
 
 const NO_EFFECT_SETTINGS = [
+	"accentOnDark",
 	"blockSpacing",
 	"contentMaxWidth",
 	"density",
 	"headingSize",
 	"lineHeight",
+	"sectionAccentBackground",
+	"sectionDarkBackground",
+	"sectionRhythmMode",
 ] as const;
 
 export type DesignSettingWarning =

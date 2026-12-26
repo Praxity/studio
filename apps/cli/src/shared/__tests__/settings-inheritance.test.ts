@@ -64,11 +64,15 @@ describe("design settings without effect", () => {
 		["fr", "ne change rien dans le cours publié. Supprimez ce réglage."],
 	])("names each one in the course and the lesson in %s", (locale, message) => {
 		const settings = {
+			accentOnDark: "#ffffff",
 			blockSpacing: "compact",
 			contentMaxWidth: 900,
 			density: "compact",
 			headingSize: 1.4,
 			lineHeight: 1.2,
+			sectionAccentBackground: "#773399",
+			sectionDarkBackground: "#222222",
+			sectionRhythmMode: "manual",
 		};
 		const result = resolveDesignSettings(
 			null,

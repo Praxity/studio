@@ -372,7 +372,7 @@ for (const path of [
 	"apps/cli/src/shared/messages/en.json",
 	"apps/cli/src/shared/messages/fr.json",
 	"packages/shared-blocks/src/themes/contrast.ts",
-	"packages/shared-blocks/src/themes/resolve-theme.ts",
+	"packages/shared-blocks/src/themes/resolve-design-tokens.ts",
 ]) {
 	test(`checker, message and theme changes select complete output browsers: ${path}`, () => {
 		const steps = plan([path]);

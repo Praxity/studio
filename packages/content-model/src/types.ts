@@ -1,5 +1,3 @@
-import type { SectionPaletteName } from "./constants";
-
 export interface SelfCheckPrompt {
 	task: string;
 	parts: { id: string }[];
@@ -154,7 +152,6 @@ export interface PraxityBlock {
 		decorative?: boolean;
 	};
 	locale?: string;
-	sectionTheme?: SectionPaletteName;
 }
 
 export interface PraxityPage {

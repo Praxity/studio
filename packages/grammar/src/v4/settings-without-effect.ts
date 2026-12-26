@@ -9,6 +9,7 @@ const settingsWithoutWebEffect: Readonly<Record<string, Readonly<Record<string, 
 		tabs: { style: "none", orientation: "pdf" },
 		stats: { size: "none" },
 		cards: { style: "pdf", color: "none", shadow: "none" },
+		divider: { palette: "none" },
 	};
 
 function isRows(node: TreeNode): boolean {
@@ -29,14 +30,14 @@ export function settingsWithoutEffect({
 }): SettingWithoutEffect[] {
 	const found = new Map<string, SettingWithoutEffect>();
 	const visit = (node: TreeNode) => {
-		const effects = node.kind === "block" ? settingsWithoutWebEffect[node.type ?? ""] : undefined;
+		const type = node.kind === "block" ? node.type : node.kind;
+		const effects = settingsWithoutWebEffect[type ?? ""];
 		for (const { name, span } of node.settings) {
-			if (!effects?.[name] || !node.type) continue;
-			const effect =
-				node.type === "cards" && name === "style" && isRows(node) ? "none" : effects[name];
-			const key = `${node.type}.${name}.${effect}`;
+			if (!effects?.[name] || !type) continue;
+			const effect = type === "cards" && name === "style" && isRows(node) ? "none" : effects[name];
+			const key = `${type}.${name}.${effect}`;
 			const entry = found.get(key) ?? {
-				block: node.type,
+				block: type,
 				setting: name,
 				pdfOnly: effect === "pdf",
 				lines: [],
