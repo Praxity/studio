@@ -56,7 +56,7 @@ Shared React block renderers and authoring projections.
 - `src/viewer/`: shared navigation components, page splitting, learner preferences, and viewer types.
 - `src/logic/`: variables, conditions, actions, persistence hooks, and mention resolution.
 - `src/i18n/`: viewer strings.
-- `src/themes/`: design tokens, reading palettes, section palettes and the colour maths behind them.
+- `src/themes/`: design tokens, reading palettes and the colour maths behind them.
 - `src/asset-graph.ts`: shared asset traversal.
 
 ### `packages/export-pipeline/`

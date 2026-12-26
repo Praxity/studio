@@ -1,4 +1,3 @@
-import { isSectionPalette } from "@praxity/content-model";
 import type { PraxityBlock } from "./types";
 
 export const promptBlockKeys = [
@@ -8,7 +7,6 @@ export const promptBlockKeys = [
 	"name",
 	"visible",
 	"locale",
-	"sectionTheme",
 	"a11y",
 	"layout",
 ];
@@ -54,11 +52,6 @@ export function constructPromptBlockMetadata(
 		const visible = block.visible;
 		if (typeof visible !== "boolean") throw invalidPrompt();
 		result.visible = visible;
-	}
-	if (Object.hasOwn(block, "sectionTheme")) {
-		const sectionTheme = block.sectionTheme;
-		if (!isSectionPalette(sectionTheme)) throw invalidPrompt();
-		result.sectionTheme = sectionTheme;
 	}
 	if (Object.hasOwn(block, "a11y")) {
 		const a11y = record(block.a11y);

@@ -652,7 +652,7 @@ inventory before shipping.
 
 Shared-blocks owns `constructSelfCheckPromptBlock()`, which builds a fresh record
 with `{ task, parts: [{ id }] }`, declared scalar settings validated by grammar,
-and explicit accessibility, layout, visibility, name, locale and palette fields.
+and explicit accessibility, layout, visibility, name and locale fields.
 Unknown keys and malformed values refuse with content-free `ESELFCHECKPROMPT`.
 When a self-check is present, the adapter validates its raw defaults before
 canonicalisation, including overridden aliases, and constructs the merged record
@@ -1207,7 +1207,7 @@ The native module-deck shell is one hand-owned capability group in `packages/sha
 
 - Load Mantine CSS only for a page that loads a Mantine consumer.
 - Preload only a resource known to be critical for the initial viewport. A preload competes for bandwidth.
-- Append shared viewer CSS, optional deck CSS, generated theme variables, section palettes, and authored custom CSS in that order before hashing. Packaged HTML references a content-derived `styles.*.css`, `styles-lite.*.css`, `styles-deck.*.css`, or `styles-lite-deck.*.css`; stable names are prebuild inputs only. The deck CSS stays in the first-paint stylesheet, including no-JavaScript and print states.
+- Append shared viewer CSS, optional deck CSS, generated theme variables, and authored custom CSS in that order before hashing. Packaged HTML references a content-derived `styles.*.css`, `styles-lite.*.css`, `styles-deck.*.css`, or `styles-lite-deck.*.css`; stable names are prebuild inputs only. The deck CSS stays in the first-paint stylesheet, including no-JavaScript and print states.
 - `viewer-manifest.json` names the separate `deckCss` prebuilt asset. A manifest without it is stale and must be rebuilt; the viewer source hash includes `deck-shell.css`.
 - Fingerprinted assets may use long-lived immutable caching. Stable URLs whose bytes can change must revalidate. LMS and review hosts control response headers, so the package cannot guarantee caching by itself.
 - Preserve deterministic asset order and authored custom-CSS precedence.
@@ -1297,7 +1297,7 @@ Learner polish rules sit in `shared-blocks.css`, with the section and placeholde
 - Textures lift a page's or section's direct children above the overlay, except the skip link. The page navigation skip link stays off-screen until it has focus; activating it jumps to the page navigation.
 - `reading-rhythm.css` owns text wrapping in previews and published courses. Use `text-wrap: balance` only for short page, section, card and scene titles of one or two lines. Sentences use `text-wrap: pretty`: paragraphs, list items, captions, labels, feedback, and question stems or prompts, including stems styled as headings. This keeps long questions filling the line instead of splitting into half-width lines. Browsers without support wrap normally.
 - Images get a 1px inset outline at 12% of the text colour, so a pale image keeps its edge on a pale page.
-- Shaded table headers mix 7% of the text colour into the surface, so section palettes still remap them.
+- Shaded table headers mix 7% of the text colour into the surface.
 - Free-response placeholders use `--praxity-color-text-muted`, also bridged to Mantine's dimmed token. Contrast enforcement keeps that colour at 4.5:1; built-in palettes also retain the project's APCA Lc75 reading floor on content, navigation and note surfaces. The preset blend is 88%, giving a measured minimum Lc77.74 across the six light/dark palettes. The advisory quietness cap is 80% of body text contrast because the earlier 75% cap conflicted with Lc75 in dark presets. Custom colours retain their existing blend and 4.5:1 enforcement.
 - Note fills come from the resolver's callout tokens (see the Theming section in `architecture.md`). Each note also names its tone in text, so colour is never the only cue. Legacy `color: error` notes still render as Warning.
 

@@ -358,13 +358,13 @@ Follow [use decorative images sparingly](../skill/learners.md#use-decorative-ima
 
 Separate sections within a page. See the [example](../examples/full-featured.prax).
 
-Write `---` on its own line, after the page begins. It separates content inside the page. It creates no page or playback stop. A palette setting does not colour the divider or the content after it.
+Write `---` on its own line, after the page begins. It separates content inside the page. It creates no page or playback stop.
 
 [Shared block settings](blocks.md#shared-block-settings) apply.
 
 | Setting | Values | Default | Purpose |
 |---|---|---|---|
-| `palette` | `light`, `dark`, `accent`, `warm`, `cool`, `growth` | Omitted | Select the palette. |
+| `palette` | `light`, `dark`, `accent`, `warm`, `cool`, `growth` | Omitted | Accepted for older courses, but changes nothing. Inspection and export report `block-setting-without-effect`. |
 
 ```prax
 # Example

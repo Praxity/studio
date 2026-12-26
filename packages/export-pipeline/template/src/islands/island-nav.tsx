@@ -1,7 +1,6 @@
 import { interpolate } from "@praxity/shared-blocks/i18n/interpolate";
 import { learnerRuntime, learnerTracker } from "@praxity/shared-blocks/learner-block-state";
 import {
-	createSelfCheckIntersectionObserver,
 	createSelfCheckResizeObserver,
 	dispatchSelfCheckEvent,
 	isSelfCheckForwardBlocked,
@@ -54,8 +53,6 @@ function readConfig(): ViewerConfigLike {
 }
 
 const config = readConfig();
-const strings = window.__PRAXITY_STRINGS__ ?? {};
-const message = (key: string, fallback: string) => strings[key] ?? fallback;
 const currentPage = Number(config.currentPage ?? 1);
 const pendingFrames = new Set<number>();
 let navigationEpoch = 0;
@@ -246,44 +243,6 @@ function initializeScrollProgress(): void {
 			return () => observer.disconnect();
 		});
 	update();
-}
-
-function initializeNarrativeBar(): void {
-	const bar = document.querySelector<HTMLElement>("[data-native-narrative-bar]");
-	const text = bar?.querySelector<HTMLElement>("[data-native-narrative-text]");
-	const sectionCount = Number(bar?.dataset.sectionCount ?? 0);
-	if (!bar || !text || sectionCount <= 1 || typeof IntersectionObserver === "undefined") return;
-	const readTime = Number(text.dataset.readTime ?? 0);
-	const render = (currentSection: number) => {
-		const section = message("narrativeSectionPosition", "Section {current} of {total}")
-			.replaceAll("{current}", String(currentSection))
-			.replaceAll("{total}", String(sectionCount));
-		const duration =
-			readTime > 0
-				? message("narrativeReadTime", "~{minutes} min").replaceAll("{minutes}", String(readTime))
-				: "";
-		text.textContent = [section, duration].filter(Boolean).join(" · ");
-	};
-	const sections = Array.from(
-		document.querySelectorAll<HTMLElement>(".praxity-section[data-section-index]"),
-	);
-	observeSelfCheckLifetime((current) => {
-		const observer = createSelfCheckIntersectionObserver(
-			current,
-			(entries) => {
-				if (!current()) return;
-				const visible = entries
-					.filter((entry) => entry.isIntersecting)
-					.sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-				if (!visible) return;
-				const index = Number((visible.target as HTMLElement).dataset.sectionIndex ?? 0);
-				render(Math.min(sectionCount, Math.max(1, index + 1)));
-			},
-			{ rootMargin: "-12% 0px -55% 0px", threshold: [0.25, 0.5, 0.75] },
-		);
-		for (const section of sections) observer.observe(section);
-		return () => observer.disconnect();
-	});
 }
 
 function initializeFocusMode(): void {
@@ -526,7 +485,6 @@ export function initNavigationIsland(): void {
 	initializeSwipe();
 	initializeScrollProgress();
 	initializeFloatingToc();
-	initializeNarrativeBar();
 	initializeFocusMode();
 	initializeMenu();
 	initializePageFocus();

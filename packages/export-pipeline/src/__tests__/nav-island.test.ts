@@ -1027,42 +1027,6 @@ describe("native navigation island", () => {
 		expect(document.querySelector<HTMLElement>("[data-native-floating-toc]")?.hidden).toBe(true);
 	});
 
-	it("updates the native narrative bar from the visible section", async () => {
-		const callbacks: IntersectionObserverCallback[] = [];
-		class MockIntersectionObserver {
-			constructor(callback: IntersectionObserverCallback) {
-				callbacks.push(callback);
-			}
-			observe(): void {}
-			disconnect(): void {}
-		}
-		vi.stubGlobal("IntersectionObserver", MockIntersectionObserver);
-		document.body.insertAdjacentHTML(
-			"beforeend",
-			`<div data-native-narrative-bar data-section-count="3"><p data-native-narrative-text data-read-time="4"></p></div>
-			<section class="praxity-section" data-section-index="0"></section>
-			<section class="praxity-section" data-section-index="1"></section>
-			<section class="praxity-section" data-section-index="2"></section>`,
-		);
-
-		await import("../../template/src/islands/island-nav");
-
-		const sections = document.querySelectorAll<HTMLElement>(".praxity-section");
-		callbacks[0]?.(
-			[
-				{
-					target: sections[1] as Element,
-					isIntersecting: true,
-					intersectionRatio: 0.8,
-				} as IntersectionObserverEntry,
-			],
-			{} as IntersectionObserver,
-		);
-		expect(document.querySelector("[data-native-narrative-text]")?.textContent).toBe(
-			"Section 2 of 3 · ~4 min",
-		);
-	});
-
 	it("dispatches the button interaction but leaves unresolved page targets alone", async () => {
 		const href = vi.fn<(value: string) => void>();
 		Object.defineProperty(window, "location", {

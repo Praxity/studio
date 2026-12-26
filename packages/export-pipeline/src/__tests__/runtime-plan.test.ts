@@ -728,6 +728,25 @@ describe("planPageRuntime", () => {
 		},
 	);
 
+	it.each([{ navPrevNext: true }, { navOutline: true, navPrevNext: false }])(
+		"loads the navigation script for slides whose only visible control is %o",
+		(control) => {
+			const navToggles = {
+				navOutline: false,
+				navHamburgerMenu: false,
+				navBottomArrows: false,
+				navEdgeArrows: false,
+				navSwipeGestures: false,
+				navTopBar: false,
+				showA11yPill: false,
+				...control,
+			};
+			expect(
+				planPageRuntime({ ...plainConfig, navigationStyle: "slides", navToggles }, page(), true),
+			).toEqual({ mode: "islands", islands: ["nav"] });
+		},
+	);
+
 	it("does not promote disabled navigation features", () => {
 		expect(
 			planPageRuntime(

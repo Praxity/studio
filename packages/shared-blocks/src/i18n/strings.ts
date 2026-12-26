@@ -320,7 +320,6 @@ export interface LearnerStrings {
 	columnsPresetOptionB: string;
 
 	lessonLabel: string;
-	narrativeSectionPosition: string;
 	narrativeReadTime: string;
 
 	a11yPreferences: string;
@@ -643,7 +642,6 @@ const en: LearnerStrings = {
 	columnsPresetOptionB: "Option B",
 
 	lessonLabel: "Lesson {n}",
-	narrativeSectionPosition: "Section {current} of {total}",
 	narrativeReadTime: "~{minutes} min",
 	a11yPreferences: "Reading preferences",
 	a11yLargerText: "Larger text",
@@ -965,7 +963,6 @@ const fr: LearnerStrings = {
 	columnsPresetOptionB: "Option B",
 
 	lessonLabel: "Leçon {n}",
-	narrativeSectionPosition: "Section {current} sur {total}",
 	narrativeReadTime: "~{minutes} min",
 	a11yPreferences: "Préférences de lecture",
 	a11yLargerText: "Texte plus grand",

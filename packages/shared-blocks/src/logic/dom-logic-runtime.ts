@@ -379,24 +379,13 @@ function syncVisibility(
 		if (element.hidden !== hidden) changed = true;
 		element.hidden = hidden;
 	}
-	for (const section of document.querySelectorAll<HTMLElement>(".praxity-section")) {
-		const nextHidden = !Array.from(section.querySelectorAll<HTMLElement>(".praxity-block")).some(
-			(block) => isEffectivelyVisible(block, section),
-		);
-		if (section.hidden !== nextHidden) changed = true;
-		section.hidden = nextHidden;
-	}
 	if (hiddenFocusIndex !== -1) recoverFocus(blocks, hiddenFocusIndex);
 	if (changed) document.dispatchEvent(new Event("praxity:visibility-change"));
 }
 
-function isEffectivelyVisible(element: HTMLElement, boundary?: HTMLElement): boolean {
+function isEffectivelyVisible(element: HTMLElement): boolean {
 	if (element.hidden) return false;
-	for (
-		let parent = element.parentElement;
-		parent && parent !== boundary;
-		parent = parent.parentElement
-	) {
+	for (let parent = element.parentElement; parent; parent = parent.parentElement) {
 		if (parent.hidden) return false;
 	}
 	return true;

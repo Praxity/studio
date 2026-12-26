@@ -24,13 +24,10 @@ describe("desktop design colours", () => {
 		expect(generateCourseCss(exported)).toContain("--paper-2: #f4f6f8");
 	});
 
-	it("retires persisted bands, texture and image treatments", () => {
+	it("retires persisted image treatments", () => {
 		const exported = extractDesktopDesignFromFrontmatter({
 			design: {
 				palette: "darkroom",
-				sectionRhythmMode: "alternate",
-				sectionDarkBackground: "#211a2c",
-				backgroundTexture: "grain",
 				imageStyle: "grayscale",
 				imageHoverEffect: "lift",
 				imageEffectsAuto: true,
@@ -38,9 +35,6 @@ describe("desktop design colours", () => {
 			} as never,
 		});
 		expect(exported).toMatchObject({
-			sectionRhythm: "uniform",
-			texture: "none",
-			dividerStyle: "none",
 			defaultImageTreatment: "none",
 			imageHoverEffect: "none",
 			imageEffectsAuto: false,

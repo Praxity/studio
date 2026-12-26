@@ -26,7 +26,6 @@ it("constructs fresh closed prompt records and preserves supported settings/oute
 		name: "practice",
 		locale: "fr",
 		visible: true,
-		sectionTheme: "warm",
 		a11y: { altText: "Alt", decorative: false },
 		layout: { width: "half", alignment: "left" },
 		data: {

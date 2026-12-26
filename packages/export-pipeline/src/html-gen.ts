@@ -57,15 +57,6 @@ import {
 import { preparePageFootnotes } from "@praxity/shared-blocks/page-footnotes";
 import { isProgressCheck, requiredSeconds } from "@praxity/shared-blocks/page-progress";
 import { sanitizeHtml, splitHeadingContent } from "@praxity/shared-blocks/sanitize";
-import {
-	groupBlocksIntoSections,
-	type SectionDividerStyle,
-	type SectionGroup,
-	type SectionPaletteName,
-	type SectionRhythm,
-	type SectionTexture,
-	type SectionTransition,
-} from "@praxity/shared-blocks/section-grouping";
 import { resolveDesignTokens } from "@praxity/shared-blocks/themes/resolve-design-tokens";
 import type { AssessmentBlockData, PraxityBlock, PraxityPage } from "@praxity/shared-blocks/types";
 import { isStatefulBlock } from "@praxity/shared-blocks/types";
@@ -199,22 +190,10 @@ import { SLIDE_ARTWORK_CSS } from "./slide-artwork-css.ts";
 type ImageTreatment = "none" | "grayscale" | "tint" | "duotone" | "grain" | "dither" | "blur";
 type ColorMode = "light" | "dark" | "auto";
 
-export { groupBlocksIntoSections, type SectionGroup };
-
 export const DEPLOYMENT_HEAD_MARKER = "<!--praxity-deployment-head-->";
 export const HOST_CONFIG_ID = "praxity-host-config";
 export const SHELL_CONFIG_ID = "praxity-shell-config";
 
-interface SectionPalette {
-	background: string;
-	surface: string;
-	text: string;
-	textLight: string;
-	accent: string;
-	border: string;
-}
-
-type SectionPaletteMap = Record<SectionPaletteName, SectionPalette>;
 type MotionEntrance = "none" | "fade" | "slide" | "scale";
 type MotionStagger = "none" | "sequential";
 type ImageHoverEffect = "none" | "lift" | "tilt" | "glow";
@@ -309,18 +288,11 @@ export interface CourseConfig {
 		lessonSlug?: string;
 	}>;
 	resourcesTabEnabled?: boolean;
-	sectionRhythm?: SectionRhythm;
-	dividerStyle?: SectionDividerStyle;
-	/** @deprecated Use dividerStyle. Decorative SVG divider shape between sections. */
-	sectionTransition?: SectionTransition;
-	texture?: SectionTexture;
 	slideTransition?: "none" | "fade" | "slide" | "zoom";
 	motionEntrance?: MotionEntrance;
 	motionStagger?: MotionStagger;
 	imageHoverEffect?: ImageHoverEffect;
 	colorMode?: ColorMode;
-	sectionPalettes?: SectionPaletteMap;
-	darkSectionPalettes?: SectionPaletteMap;
 }
 
 const RTL_LANGS = ["ar", "he", "ur", "fa", "ps"];
@@ -360,15 +332,7 @@ function cssVariableRecordToCss(cssVars?: Record<string, string>): string {
 
 type CourseCssConfig = Pick<
 	CourseConfig,
-	| "colorMode"
-	| "cssVars"
-	| "customCss"
-	| "darkCssVars"
-	| "navToggles"
-	| "sectionPalettes"
-	| "darkSectionPalettes"
-	| "theme"
-	| "typography"
+	"colorMode" | "cssVars" | "customCss" | "darkCssVars" | "navToggles" | "theme" | "typography"
 > & { content?: readonly PraxityPage[] };
 
 export function resolveCourseColorTokens(config: Omit<CourseCssConfig, "customCss" | "content">): {
@@ -1157,8 +1121,6 @@ export function renderPageFragments(
 				block.data._headingLevel === 1 &&
 				block.data._foldedPageTitle === true,
 		) ?? sectionBlocks.find((block) => block.type === "heading" && block.data.level === 1);
-	const sectionRhythm = "uniform";
-	const sections: SectionGroup[] = groupBlocksIntoSections(sectionBlocks, sectionRhythm);
 	const hiddenBlockIds = initiallyHiddenBlockIds(sectionBlocks);
 	const variables = courseVariables(config);
 	const nativeSlides =
@@ -1234,15 +1196,9 @@ export function renderPageFragments(
 			html: `<div class="praxity-assessment-group-submit${layoutClass}" data-assessment-group-submit="${escapeHtml(group.id)}"><button type="button" class="praxity-btn praxity-btn-filled praxity-ag-submit-btn" disabled>${escapeHtml(label)}</button><div data-assessment-group-results></div></div>`,
 		});
 	}
-	const blockContexts = new Map<
-		PraxityBlock,
-		{ siblingBlocks: readonly PraxityBlock[]; blockIndex: number }
-	>();
-	for (const section of sections) {
-		section.blocks.forEach((block, blockIndex) => {
-			blockContexts.set(block, { siblingBlocks: section.blocks, blockIndex });
-		});
-	}
+	const blockContexts = new Map(
+		sectionBlocks.map((block, blockIndex) => [block, { siblingBlocks: sectionBlocks, blockIndex }]),
+	);
 	const renderBlock = (block: PraxityBlock, inFloat = false, framedContext = false) => {
 		const blockContext = blockContexts.get(block);
 		const member = groupMembers.get(block.id);
@@ -1460,7 +1416,6 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	const completionMethod = config.completionMethod ?? "allPages";
 	const courseId = config.id;
 	const colorShades = resolveColorShades(config);
-	const sectionRhythm = "uniform";
 	const pageRole =
 		overrideBodyHtml !== undefined && currentSlug === "glossary"
 			? "glossary"
@@ -1624,17 +1579,6 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	const topBarEnabled = nativeNav && pageNavToggles.navTopBar !== false;
 	const hamburgerOnlyDrawer =
 		nativeNav && pageNavToggles.navHamburgerMenu === true && pageNavToggles.navOutline !== true;
-	const sections: SectionGroup[] =
-		overrideBodyHtml !== undefined
-			? [{ palette: "light", blocks: sectionBlocks }]
-			: groupBlocksIntoSections(sectionBlocks, sectionRhythm);
-	const sectionCount =
-		overrideBodyHtml !== undefined ||
-		(sectionRhythm === "uniform" &&
-			sections.length <= 1 &&
-			!sections.some((section) => section.palette !== "light"))
-			? 0
-			: sections.length;
 	const readingTimeMinutes = publishedReadingTimes([{ blocks: sectionBlocks }]).pageMinutes[0];
 	const courseEstimatedMinutes = publishedReadingTimes(config.pages).courseMinutes;
 	const authoredLessonTime = pagesList
@@ -1658,8 +1602,7 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		pageNavToggles.navProgressStyle === "dots" &&
 		!bottomArrowNav;
 	const showNarrativeBar =
-		pageRole === "content" &&
-		(sectionCount > 1 || (!durationInCourseOutline && displayedReadingTimeMinutes > 0));
+		pageRole === "content" && !durationInCourseOutline && displayedReadingTimeMinutes > 0;
 
 	const glossaryEnabled =
 		config.glossaryTabEnabled !== false &&
@@ -1762,13 +1705,8 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 			visibility,
 		},
 		pageRole,
-		sectionCount,
 		readingTimeMinutes,
 		pageProgress,
-		sectionRhythm,
-		dividerStyle: "none",
-		texture: "none",
-		sectionPalettes: config.sectionPalettes,
 	});
 	const blockStatePolicy = compileBlockStatePolicy(
 		config.pages.flatMap((coursePage) => coursePage.blocks),
@@ -1986,10 +1924,15 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 	lines.push(
 		`<div id="praxity-live-region" lang="${lang}" aria-live="polite" aria-atomic="true" class="praxity-sr-only"></div>`,
 	);
+	const outlineChosen =
+		pageNavToggles.navOutline !== false || pageNavToggles.navHamburgerMenu === true;
+	const prevNextChosen = pageNavToggles.navPrevNext !== false;
 	const outlineEnabled = nativeNav
-		? pageNavToggles.navOutline !== false || pageNavToggles.navHamburgerMenu === true
-		: !nativeSlides;
-	const prevNextEnabled = nativeNav ? pageNavToggles.navPrevNext !== false : !nativeSlides;
+		? outlineChosen
+		: !nativeSlides && (outlineChosen || !prevNextChosen);
+	const prevNextEnabled = nativeNav
+		? prevNextChosen
+		: !nativeSlides && (prevNextChosen || !outlineChosen);
 	const regularPageNav = hasAdjacentPage && !suppressNav && prevNextEnabled;
 	const stepsOutlineToggle =
 		effectiveLayoutArchetype === "steps" &&
@@ -2144,7 +2087,7 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 				);
 			}
 			lines.push(
-				`<li><a href="${href}"${nativeNav ? ` data-page-id="${escapeHtml(entry.pageId)}" data-page-slug="${escapeHtml(entry.slug)}" data-page-number="${entryIndex + 1}" data-page-index="${entryIndex}"` : outlineMarks ? ` data-page-id="${escapeHtml(entry.pageId)}"` : ""}${isCurrent ? ' aria-current="page"' : ""}><span class="praxity-outline-label">${escapeHtml(fullyDecodeEntities(entry.title))}</span>${outlineMarks ? `${outlineStatus()}<span class="praxity-sr-only praxity-nav-progress-label" hidden></span>` : ""}</a></li>`,
+				`<li><a href="${href}"${outlineMarks ? ` data-page-id="${escapeHtml(entry.pageId)}"` : ""} data-page-slug="${escapeHtml(entry.slug)}"${nativeNav ? ` data-page-number="${entryIndex + 1}" data-page-index="${entryIndex}"` : ""}${isCurrent ? ' aria-current="page"' : ""}><span class="praxity-outline-label">${escapeHtml(fullyDecodeEntities(entry.title))}</span>${outlineMarks ? `${outlineStatus()}<span class="praxity-sr-only praxity-nav-progress-label" hidden></span>` : ""}</a></li>`,
 			);
 		}
 		lines.push("</ol>");
@@ -2550,16 +2493,8 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		lines.push("</div></nav>");
 	}
 	if (showNarrativeBar) {
-		const narrativeParts = [
-			sectionCount > 1
-				? interpolate(localeStrings.narrativeSectionPosition, { current: 1, total: sectionCount })
-				: "",
-			displayedReadingTimeMinutes > 0 && !durationInCourseOutline
-				? interpolate(localeStrings.narrativeReadTime, { minutes: displayedReadingTimeMinutes })
-				: "",
-		].filter(Boolean);
 		lines.push(
-			`<div id="praxity-narrative-bar" data-native-narrative-bar data-section-count="${sectionCount}" role="status" aria-live="polite" aria-atomic="true"><div class="praxity-narrative-bar"><p class="praxity-narrative-bar-text" data-native-narrative-text data-read-time="${displayedReadingTimeMinutes}">${escapeHtml(narrativeParts.join(" · "))}</p></div></div>`,
+			`<div id="praxity-narrative-bar" data-native-narrative-bar role="status" aria-live="polite" aria-atomic="true"><div class="praxity-narrative-bar"><p class="praxity-narrative-bar-text" data-native-narrative-text data-read-time="${displayedReadingTimeMinutes}">${escapeHtml(interpolate(localeStrings.narrativeReadTime, { minutes: displayedReadingTimeMinutes }))}</p></div></div>`,
 		);
 	}
 

@@ -381,13 +381,11 @@ describe("narration island", () => {
 			<div class="praxity-block" data-block-id="shown">
 				<div class="praxity-block" data-block-id="hidden-child" hidden></div>
 			</div>
-			<div class="praxity-section" hidden><div class="praxity-block" data-block-id="section-line"></div></div>
 		</main>`;
 		const root = document.getElementById("main-content") as HTMLElement;
 		for (const id of ["tab-line", "accordion-line", "back-line"])
 			expect(isNarrationEligible(root, id)).toBe(true);
-		for (const id of ["hidden-child", "section-line"])
-			expect(isNarrationEligible(root, id)).toBe(false);
+		expect(isNarrationEligible(root, "hidden-child")).toBe(false);
 	});
 
 	it("keeps a segment eligible when its block has no DOM wrapper", () => {
@@ -398,17 +396,14 @@ describe("narration island", () => {
 
 	it("checks serialized ancestors for a wrapperless stop", () => {
 		document.body.innerHTML = `<main id="main-content">
-			<section class="praxity-section"><div data-block-id="parent" hidden></div></section>
+			<div data-block-id="parent" hidden></div>
 		</main>`;
 		const root = document.getElementById("main-content") as HTMLElement;
 		const parent = root.querySelector<HTMLElement>("[data-block-id]") as HTMLElement;
-		const section = root.querySelector<HTMLElement>("section") as HTMLElement;
 		const stops = [{ after: 1, blockId: "wrapperless", ancestorBlockIds: ["parent"] }];
 		expect(activeStopPositions(root, stops)).toEqual(new Set());
 		parent.hidden = false;
 		expect(activeStopPositions(root, stops)).toEqual(new Set([1]));
-		section.hidden = true;
-		expect(activeStopPositions(root, stops)).toEqual(new Set());
 	});
 
 	it.each(["assessment", "aggregated assessment", "trailing video", "video before outro"])(
@@ -523,11 +518,10 @@ describe("narration island", () => {
 		document.body.innerHTML = `<script id="praxity-config" type="application/json">${JSON.stringify({ ...config, narrationPlaylist: playlist })}</script>
 			<div data-island="narration"></div><main id="main-content">
 			<div class="praxity-block" data-block-id="rating" data-rating-value="5"></div>
-			<section class="praxity-section"><div class="praxity-block" data-block-id="tabs"></div></section>
+			<div class="praxity-block" data-block-id="tabs"></div>
 			</main>`;
 		const root = document.getElementById("main-content") as HTMLElement;
 		const rating = root.querySelector<HTMLElement>('[data-block-id="rating"]') as HTMLElement;
-		const section = root.querySelector<HTMLElement>(".praxity-section") as HTMLElement;
 		const logic = initDomLogicRuntime(config);
 		const cleanup = initNarrationIsland();
 		expect(isNarrationEligible(root, "child", child?.ancestorBlockIds)).toBe(true);
@@ -542,7 +536,6 @@ describe("narration island", () => {
 		rating.dataset.ratingValue = "1";
 		await act(async () => logic?.evaluate());
 		expect(root.querySelector<HTMLElement>('[data-block-id="tabs"]')?.hidden).toBe(true);
-		expect(section.hidden).toBe(true);
 		expect(isNarrationEligible(root, "child", child?.ancestorBlockIds)).toBe(false);
 		expect(HTMLMediaElement.prototype.pause).toHaveBeenCalled();
 		vi.mocked(HTMLMediaElement.prototype.play).mockClear();
@@ -552,7 +545,6 @@ describe("narration island", () => {
 		expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
 		rating.dataset.ratingValue = "5";
 		await act(async () => logic?.evaluate());
-		expect(section.hidden).toBe(false);
 		expect(isNarrationEligible(root, "child", child?.ancestorBlockIds)).toBe(true);
 		expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
 		await act(async () =>
