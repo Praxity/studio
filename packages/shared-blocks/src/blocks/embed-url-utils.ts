@@ -64,11 +64,3 @@ export function isEmbeddableHost(src: string): boolean {
 		return false;
 	}
 }
-
-export function getEmbedHostLabel(src: string): string {
-	try {
-		return new URL(src).hostname;
-	} catch {
-		return src;
-	}
-}

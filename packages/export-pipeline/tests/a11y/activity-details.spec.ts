@@ -280,6 +280,43 @@ for (const locale of ["en", "fr"] as const) {
 					).toHaveCount(0);
 					const links = page.locator("[data-assessment-group-results] a");
 					await expect.soft(links).toHaveCount(4);
+					const reviewTitle = page.locator("[data-assessment-group-results]").getByRole("heading", {
+						name: locale === "en" ? "Review questions" : "Revoir les questions",
+					});
+					await expect(reviewTitle).toHaveCount(1);
+					await expect(reviewTitle).toHaveCSS(
+						"font-size",
+						await token(reviewTitle, "font-size", "--type-body"),
+					);
+					const marks = page.locator(
+						"[data-assessment-group-results] .praxity-choice-status > svg",
+					);
+					await expect(marks).toHaveCount(4);
+					for (const mark of await marks.all())
+						expect(
+							await mark.evaluate((icon) => {
+								const word = document.createRange();
+								word.selectNodeContents(icon.nextSibling as Node);
+								const [a, b] = [icon.getBoundingClientRect(), word.getBoundingClientRect()];
+								return Math.abs(a.top + a.height / 2 - b.top - b.height / 2);
+							}),
+							"mark is level with its word",
+						).toBeLessThanOrEqual(1);
+					if (width === 1280)
+						for (const link of await links.all())
+							expect(
+								await link.evaluate((element) => {
+									const text = (node: Node | null | undefined) => {
+										const range = document.createRange();
+										range.selectNodeContents(node as Node);
+										return range.getBoundingClientRect().bottom;
+									};
+									const word =
+										element.parentElement?.querySelector(".praxity-choice-status")?.lastChild;
+									return Math.abs(text(element) - text(word));
+								}),
+								"result sits on the same line as its question",
+							).toBeLessThanOrEqual(1);
 					const announcement = await summary.evaluate((element) => {
 						const liveSelector = '[aria-live], [role="status"]';
 						return {

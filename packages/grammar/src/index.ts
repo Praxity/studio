@@ -32,8 +32,6 @@ export {
 	findFontEntry,
 	fontFamilyListToCss,
 	getDesignSettingWarnings,
-	getFontEntry,
-	getFontSelectData,
 	getTypographyWarnings,
 	mergeTypography,
 	normalizeFontFamilyList,
@@ -120,12 +118,7 @@ export {
 } from "./read-lesson.ts";
 export { ruleTargetDiagnostics } from "./rule-target-diagnostics.ts";
 export type { SourceEdit } from "./source-edit.ts";
-export {
-	applyEdits,
-	SourceEditError,
-	setFrontmatterPath,
-	setYamlPath,
-} from "./source-edit.ts";
+export { applyEdits, SourceEditError } from "./source-edit.ts";
 export {
 	HIDDEN_BLOCK_TYPES,
 	isCoreBlockType,
