@@ -537,16 +537,11 @@
 		}
 	},
 	"op": {
-		"copyBlocks": "{count, plural, one {copied # block} other {copied # blocks}}",
-		"cutBlocks": "{count, plural, one {cut # block} other {cut # blocks}}",
-		"pasteBlocks": "{count, plural, one {pasted # block} other {pasted # blocks}}",
-		"discardCut": "discarded cut blocks",
 		"insertPage": "inserted a page",
 		"movePage": "moved a page",
 		"setPageTitle": "edited the page title",
 		"mergePage": "merged into the previous page",
 		"deletePage": "deleted a page",
-		"applyInverse": "reverted change",
 		"editSource": "edited source",
 		"setProperty": "changed a value",
 		"setText": "edited text",

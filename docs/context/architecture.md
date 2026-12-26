@@ -373,8 +373,8 @@ descendant UUIDs, and the host enables reader roles even in an empty lesson.
 Successful applies return `writeResult`; cleanup warnings still acknowledge
 committed bytes. The service keeps no undo history.
 
-This first service slice accepts lesson node and insertion targets. Clipboard
-operations refuse with `not-allowed`. Stale insertion boundaries and absolute inline
+This first service slice accepts lesson node and insertion targets. Retired
+cut, copy and paste operations refuse with `not-allowed`. Stale insertion boundaries and absolute inline
 token offsets refuse with `stale`; rebasing them needs additional base guards.
 Manifest and course targets also await their host adapters. A mutation to an
 indirectly selected lesson requires that lesson's client revision binding.

@@ -428,8 +428,6 @@ function publicResult({
 	identity: _identity,
 	evidence: _evidence,
 	history: _history,
-	clipboard: _clipboard,
-	clipboardText: _clipboardText,
 	...result
 }: AppliedOperation): OperationResult {
 	return structuredClone(result);

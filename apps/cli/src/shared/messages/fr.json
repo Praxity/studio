@@ -537,16 +537,11 @@
 		}
 	},
 	"op": {
-		"copyBlocks": "{count, plural, one {# bloc copié} other {# blocs copiés}}",
-		"cutBlocks": "{count, plural, one {# bloc coupé} other {# blocs coupés}}",
-		"pasteBlocks": "{count, plural, one {# bloc collé} other {# blocs collés}}",
-		"discardCut": "blocs coupés supprimés",
 		"insertPage": "page insérée",
 		"movePage": "page déplacée",
 		"setPageTitle": "titre de page modifié",
 		"mergePage": "page fusionnée avec la précédente",
 		"deletePage": "page supprimée",
-		"applyInverse": "modification annulée",
 		"editSource": "modifié le texte",
 		"setProperty": "modifié une valeur",
 		"setText": "modifié le texte",

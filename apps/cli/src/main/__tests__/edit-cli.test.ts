@@ -741,6 +741,21 @@ it.each(["resolve", "apply"] as const)(
 	},
 );
 
+it.each(["applyInverse", "cutBlocks", "copyBlocks", "pasteBlocks", "discardCut"])(
+	"refuses the retired operation %s as not allowed",
+	async (operation) => {
+		const root = await fixture();
+		const before = await hashes(root);
+		const result = await runPraxityCli(
+			["edit", root, operation, "--at", "lesson.prax#1.1", "--arg", "text=Words", "--json"],
+			runtime,
+		);
+		expect(result.exitCode).toBe(6);
+		expect(JSON.parse(result.stdout)).toMatchObject({ ok: false, code: "not-allowed" });
+		expect(await hashes(root)).toEqual(before);
+	},
+);
+
 it("O7 French copy and invalid arguments are structured without writes", async () => {
 	const root = await fixture();
 	const before = await hashes(root);

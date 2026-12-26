@@ -1,17 +1,13 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import {
-	type IdentityResolution,
-	resolveIdentity,
-	serializeIdentity,
-} from "@praxity/content-identity";
+import { type IdentityResolution, resolveIdentity } from "@praxity/content-identity";
 import type { OperationTarget } from "@praxity/grammar/src/operations/contract.ts";
 import { applyEdits } from "@praxity/grammar/src/source-edit.ts";
 import { tokenizeLesson } from "@praxity/grammar/src/v4/lex/index.ts";
 import { getDefinition } from "@praxity/grammar/src/v4/schema.ts";
 import { analyzeLessonTree } from "@praxity/grammar/src/v4/tree/index.ts";
 import { expect, it } from "vitest";
-import { type AppliedOperation, applyOperation, type OperationContext } from "../src";
+import { applyOperation } from "../src";
 
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 const parse = (path: string, source: string) => ({
@@ -35,7 +31,6 @@ function fixture(
 		{ parsedDocuments: files.map((f) => parse(f.path, f.source)), priorSnapshots: [] },
 		deps,
 	);
-	let clipboard: OperationContext["clipboard"];
 	const node = (id: string, state: IdentityResolution = identity) =>
 		state.snapshots.flatMap((s) => Object.entries(s.nodes)).find(([key]) => key === id)?.[1];
 	const target = (type: string, ordinal = 0, file = "a.prax"): OperationTarget => {
@@ -73,7 +68,7 @@ function fixture(
 					baseRevision: stale && i === 1 ? "0".repeat(64) : digest(f.source),
 				})),
 			},
-			{ ...deps, identity, clipboard },
+			{ ...deps, identity },
 		);
 	const commit = (r: ReturnType<typeof run>) => {
 		expect(r.ok, JSON.stringify(r)).toBe(true);
@@ -90,24 +85,9 @@ function fixture(
 			source: applyEdits(f.source, r.files.find((e) => e.path === f.path)?.edits ?? []),
 		}));
 		identity = r.identity;
-		clipboard = r.clipboard;
 		return r;
 	};
 	return {
-		reloadClipboard: () => {
-			clipboard = JSON.parse(JSON.stringify(clipboard));
-		},
-		attachState: (id: string) => {
-			const snapshot = identity.snapshots.find((s) => s.nodes[id])!;
-			snapshot.nodes[id].consumerRevisions = {
-				state: { signature: digest("saved-state"), epoch: 7 },
-			};
-			identity.heads = identity.heads.map((h) => {
-				const f = files.find((f) => f.path === h.path)!;
-				const snap = identity.snapshots.find((s) => s.sourceHash === digest(f.source))!;
-				return { ...h, head: digest(serializeIdentity(snap)) };
-			});
-		},
 		target,
 		id,
 		node,
@@ -119,9 +99,6 @@ function fixture(
 		},
 		get identity() {
 			return identity;
-		},
-		get clipboard() {
-			return clipboard;
 		},
 	};
 }
@@ -145,52 +122,6 @@ it("stale second file refuses without edits or allocation", () => {
 	expect(r).not.toHaveProperty("files");
 	expect(f.identity).toBe(before);
 });
-it("D20 cut, persisted record, cross-file move, second paste copy", () => {
-	const f = fixture();
-	const t = f.target("cards");
-	const card = f.id(t);
-	const prior = f.node(card);
-	const cut = f.commit(f.run("cutBlocks", [t]));
-	expect(cut.intent).toBe("delete");
-	expect(f.node(card)?.status).toBe("cut");
-	expect(f.identity.exportable).toBe(true);
-	expect(f.identity.exportIds).not.toContain(card);
-	f.reloadClipboard();
-	const text = f.clipboard!.text;
-	const move = f.commit(f.run("pasteBlocks", [f.boundary()], { text }));
-	expect(move.intent).toBe("move");
-	expect(f.clipboard).toBeNull();
-	expect(f.node(card)?.revision).toBe(prior?.revision);
-	expect(f.node(card)?.status).toBe("active");
-	const copy = f.commit(
-		f.run("pasteBlocks", [f.boundary("b.prax", f.id(f.target("page", 0, "b.prax")), card)], {
-			text,
-		}),
-	);
-	expect(copy.intent).toBe("copy");
-	expect(
-		copy.mapping.filter((m) => m.fate === "new" || m.fate === "copied").length,
-	).toBeGreaterThan(0);
-});
-it("different clipboard text allocates and retains the waiting cut", () => {
-	const f = fixture();
-	const t = f.target("cards");
-	f.commit(f.run("cutBlocks", [t]));
-	const r = f.commit(f.run("pasteBlocks", [f.boundary()], { text: "Fresh" }));
-	expect(r.intent).toBe("copy");
-	expect(f.node(f.id(t))?.status).toBe("cut");
-	expect(f.clipboard?.nodeIds).toContain(f.id(t));
-});
-it.each(["discardCut", "copyBlocks", "cutBlocks"])(
-	"%s ends a prior cut record with retired IDs",
-	(operation) => {
-		const f = fixture();
-		const t = f.target("cards");
-		f.commit(f.run("cutBlocks", [t]));
-		f.commit(f.run(operation, operation === "discardCut" ? [f.boundary()] : [f.target("body")]));
-		expect(f.node(f.id(t))?.status).toBe("retired");
-	},
-);
 it.each([
 	[
 		"insertPage",
@@ -224,6 +155,7 @@ it.each([
 ])("%s has complete fates", (operation, after) => {
 	const f = fixture();
 	const before = f.files;
+	const prior = f.identity;
 	const pages = f.identity.sourceMappings.filter((m) => f.node(m.id)?.type === "page");
 	const r = f.commit(
 		f.run(
@@ -254,7 +186,7 @@ it.each([
 					? "survivor"
 					: "kept";
 		expect(r.mapping.find((m) => m.oldId === p.id)?.fate).toBe(fate);
-		if (fate === "kept") expect(f.node(p.id)?.slug).toBe(f.node(p.id, r.history.identity)?.slug);
+		if (fate === "kept") expect(f.node(p.id)?.slug).toBe(f.node(p.id, prior)?.slug);
 	}
 	expect(f.files.map((file) => file.source)).toEqual(after);
 });
@@ -280,83 +212,59 @@ it("1,000 multi-file seeds preserve untouched UTF-8, valid parsing and fates", (
 		const eol = seed % 3 === 0 ? "\n" : "\r\n";
 		const a = `${seed % 2 ? "\uFEFF" : ""}# Caf\u00e9 \ud83d\ude00${eol}${eol}::: note${seed % 3 ? "\n" : eol}Words ${seed}\u202f?${eol}:::${eol}${eol}Tail${eol}\n# Next${eol}Next${eol}`;
 		const f = fixture(a, "# Destination\nKeep e\u0301\n");
-		const results: AppliedOperation[] = [];
 		const mode = seed % 8;
-		const t = f.target(mode === 0 ? "note" : "page");
-		if (mode < 2)
-			results.push(
-				f.commit(
-					f.run(mode === 1 ? "movePage" : "moveBlocks", [
-						t,
-						mode === 1
-							? f.boundary("b.prax", null, f.id(f.target("page", 0, "b.prax")))
-							: f.boundary(),
-					]),
-				),
-			);
-		else if (mode === 2) {
-			results.push(f.commit(f.run("cutBlocks", [f.target("note")])));
-			results.push(f.commit(f.run("pasteBlocks", [f.boundary()], { text: f.clipboard!.text })));
-		} else if (mode === 3)
-			results.push(
-				f.commit(
-					f.run("pasteBlocks", [f.boundary()], {
-						text: `Copied \ud83d\ude00 ${seed}\u202f?${eol}`,
-					}),
-				),
-			);
-		else if (mode === 4)
-			results.push(
-				f.commit(
-					f.run(
-						"insertPage",
-						[f.boundary("a.prax", null, f.id(f.target("page")), f.id(f.target("page", 1)))],
-						{ title: `Inserted ${seed}` },
-					),
-				),
-			);
-		else if (mode === 5)
-			results.push(f.commit(f.run("setPageTitle", [t], { title: `Renamed ${seed}` })));
-		else if (mode === 6) results.push(f.commit(f.run("mergePage", [f.target("page", 1)])));
-		else results.push(f.commit(f.run("deletePage", [t])));
-		for (const r of results) {
-			for (const file of r.files) {
-				const source = r.history.before.find((f) => f.path === file.path)!.source;
-				const after = r.history.after.find((f) => f.path === file.path)!.source;
-				let old = 0,
-					newOffset = 0;
-				for (const e of file.edits) {
-					if (e.end > e.start) {
-						const map = r.history.identity.sourceMappings.find(
-							(m) => m.id === r.history.focus.nodeId && m.file === file.path,
-						);
-						expect(map, `seed ${seed}, owned range`).toBeDefined();
-						if (!map) throw new Error("owned-range");
-						const parent = map.path
-							.slice(0, -1)
-							.reduce((node, i) => node.children[i], parse(file.path, source).tree.root);
-						const trivia = parent.trivia.filter(
-							(span) => span.start === map.span.end || span.end === map.span.start,
-						);
-						expect(e.start, `seed ${seed}`).toBeGreaterThanOrEqual(
-							Math.min(map.span.start, ...trivia.map((span) => span.start)),
-						);
-						expect(e.end, `seed ${seed}`).toBeLessThanOrEqual(
-							Math.max(map.span.end, ...trivia.map((span) => span.end)),
-						);
-					}
-					const count = e.start - old;
-					expect(Buffer.from(after.slice(newOffset, newOffset + count))).toEqual(
-						Buffer.from(source.slice(old, e.start)),
+		const t = f.target([0, 2].includes(mode) ? "note" : "page", mode === 6 ? 1 : 0);
+		const before = f.files;
+		const owner = f.identity.sourceMappings.find((m) => m.id === f.id(t));
+		const [operation, targets, args = {}] = (
+			[
+				["moveBlocks", [t, f.boundary()]],
+				["movePage", [t, f.boundary("b.prax", null, f.id(f.target("page", 0, "b.prax")))]],
+				["duplicateBlocks", [t]],
+				["insertBlock", [f.boundary()], { text: `Added \ud83d\ude00 ${seed}\u202f?${eol}` }],
+				[
+					"insertPage",
+					[f.boundary("a.prax", null, f.id(t), f.id(f.target("page", 1)))],
+					{ title: `Inserted ${seed}` },
+				],
+				["setPageTitle", [t], { title: `Renamed ${seed}` }],
+				["mergePage", [t]],
+				["deletePage", [t]],
+			] as [string, OperationTarget[], Record<string, unknown>?][]
+		)[mode];
+		const r = f.commit(f.run(operation, targets, args));
+		for (const file of r.files) {
+			const source = before.find((f) => f.path === file.path)!.source;
+			const after = f.files.find((f) => f.path === file.path)!.source;
+			let old = 0,
+				newOffset = 0;
+			for (const e of file.edits) {
+				if (e.end > e.start) {
+					if (owner?.file !== file.path) throw new Error(`seed ${seed}, owned range`);
+					const parent = owner.path
+						.slice(0, -1)
+						.reduce((node, i) => node.children[i], parse(file.path, source).tree.root);
+					const trivia = parent.trivia.filter(
+						(span) => span.start === owner.span.end || span.end === owner.span.start,
 					);
-					old = e.end;
-					newOffset += count + e.text.length;
+					expect(e.start, `seed ${seed}`).toBeGreaterThanOrEqual(
+						Math.min(owner.span.start, ...trivia.map((span) => span.start)),
+					);
+					expect(e.end, `seed ${seed}`).toBeLessThanOrEqual(
+						Math.max(owner.span.end, ...trivia.map((span) => span.end)),
+					);
 				}
-				expect(Buffer.from(after.slice(newOffset))).toEqual(Buffer.from(source.slice(old)));
-				expect(
-					parse(file.path, after).tree.diagnostics.filter((d) => d.severity === "error"),
-				).toEqual([]);
+				const count = e.start - old;
+				expect(Buffer.from(after.slice(newOffset, newOffset + count))).toEqual(
+					Buffer.from(source.slice(old, e.start)),
+				);
+				old = e.end;
+				newOffset += count + e.text.length;
 			}
+			expect(Buffer.from(after.slice(newOffset))).toEqual(Buffer.from(source.slice(old)));
+			expect(
+				parse(file.path, after).tree.diagnostics.filter((d) => d.severity === "error"),
+			).toEqual([]);
 		}
 	}
 }, 60000);
@@ -380,63 +288,6 @@ it("page merge separates adjacent paragraphs and preserves both IDs", () => {
 	f.commit(f.run("mergePage", [f.target("page", 1)]));
 	expect(f.files[0].source).toBe("# A\nOne\n\nTwo\n");
 	for (const id of ids) expect(f.node(id)?.status).toBe("active");
-});
-it("cut keeps narrated and learner-state consumer revisions through move", () => {
-	const f = fixture();
-	const target = f.target("cards");
-	f.attachState(f.id(target));
-	const state = f.node(f.id(target))?.consumerRevisions;
-	const children = f.identity.sourceMappings
-		.filter((m) => m.file === "a.prax" && m.path[0] === 0 && m.path[1] === 0)
-		.map((m) => m.id);
-	f.commit(f.run("cutBlocks", [target]));
-	const r = f.commit(f.run("pasteBlocks", [f.boundary()], { text: f.clipboard!.text }));
-	for (const id of children) {
-		expect(r.mapping).toContainEqual({ oldId: id, newId: id, fate: "kept" });
-		expect(f.node(id)?.status).toBe("active");
-	}
-	expect(f.node(f.id(target))?.consumerRevisions).toEqual(state);
-});
-it.each(["# Escaped\nWords", ":: Outside\nWords", "::: note\nUnclosed"])(
-	"paste refuses escaped content atomically: %s",
-	(text) => {
-		const f = fixture();
-		const before = f.files;
-		expect(f.run("pasteBlocks", [f.boundary()], { text })).toMatchObject({
-			ok: false,
-			code: "escapes-range",
-		});
-		expect(f.files).toEqual(before);
-	},
-);
-
-it("paste rejects a changed persisted cut payload without stealing identity", () => {
-	const f = fixture();
-	f.commit(f.run("cutBlocks", [f.target("cards")]));
-	f.clipboard!.text = f.clipboard!.text.replace("Front", "Different");
-	expect(f.run("pasteBlocks", [f.boundary()], { text: f.clipboard!.text })).toMatchObject({
-		ok: false,
-		code: "conflict",
-	});
-});
-it("paste refuses a schema-forbidden child", () => {
-	const f = fixture("# A\n::: choice Question\n(x) Yes\n( ) No\n:::\n");
-	const owner = f.id(f.target("choice"));
-	const last = f.id(f.target("option", 1));
-	expect(
-		f.run("pasteBlocks", [f.boundary("a.prax", owner, last)], {
-			text: "::: cards\n:: Card\nBody\n:::\n",
-		}),
-	).toMatchObject({ ok: false, code: "not-allowed" });
-});
-it("cut paste preserves mixed endings for nonadjacent blocks and every ID", () => {
-	const f = fixture("# A\r\nFirst\r\n\nBetween\n\nThird\n");
-	const targets = [f.target("body", 2), f.target("body", 0)];
-	f.commit(f.run("cutBlocks", targets));
-	expect(f.clipboard?.nodeIds).toEqual(targets.map(f.id).reverse());
-	f.commit(f.run("pasteBlocks", [f.boundary()], { text: f.clipboard!.text }));
-	for (const target of targets) expect(f.node(f.id(target))?.status).toBe("active");
-	expect(f.files[1].source).toContain("First\r\n\nThird\n");
 });
 it("empty-title pages, invalid targets and merging the first page refuse", () => {
 	const f = fixture();

@@ -432,7 +432,7 @@ async function argumentsMessage(operation: string): Promise<RefusalMessage | und
 	const { operationRegistry, setTextFields } = await import("@praxity/operations");
 	if (!Object.hasOwn(operationRegistry, operation))
 		return { key: "unknownOperation", params: { operation } };
-	if (["insertBlock", "insertPage", "pasteBlocks", "mergeBlocks"].includes(operation))
+	if (["insertBlock", "insertPage", "mergeBlocks"].includes(operation))
 		return { key: "needsLessonFile", params: { operation } };
 	if (operation === "setText")
 		return { key: "setTextArguments", params: { fields: setTextFields.join(", ") } };

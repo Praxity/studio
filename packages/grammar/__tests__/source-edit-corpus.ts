@@ -125,7 +125,6 @@ export interface CorpusOperation {
 	targets: OperationTarget[];
 	args: Record<string, unknown>;
 	range: { start: number; end: number };
-	readOnly?: boolean;
 }
 
 export function corpusOperation(f: Fixture, operation: string): CorpusOperation {
@@ -169,21 +168,6 @@ export function corpusOperation(f: Fixture, operation: string): CorpusOperation 
 			args: {},
 			range: { start: page.header?.end ?? note.span.start, end: body.span.start },
 		},
-		cutBlocks: {
-			targets: [f.target("note")],
-			args: {},
-			range: { start: page.header?.end ?? note.span.start, end: body.span.start },
-		},
-		copyBlocks: { targets: [f.target("note")], args: {}, range: span(note), readOnly: true },
-		pasteBlocks: {
-			targets: [f.boundary("page")],
-			args: { text: "Pasted." },
-			range: {
-				start: page.children.at(-1)?.span.end ?? page.span.end,
-				end: page.children.at(-1)?.span.end ?? page.span.end,
-			},
-		},
-		discardCut: { targets: [f.target("note")], args: {}, range: span(note), readOnly: true },
 		insertPage: {
 			targets: [f.boundary("lesson")],
 			args: { title: "Inserted" },
