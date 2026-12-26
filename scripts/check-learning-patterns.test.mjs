@@ -311,10 +311,6 @@ async function trustedFixture(t) {
 	const { root, put } = await fixture(t);
 	for (const name of ["check-learning-patterns.mjs", "learning-patterns-admission.mjs"])
 		await put(`scripts/${name}`, await readFile(path.join(repo, "scripts", name)));
-	await put(
-		"scripts/studio-app-layout.mjs",
-		await readFile(path.join(repo, "scripts/studio-app-layout.mjs")),
-	);
 	const runGit = (...args) =>
 		execFileSync(
 			"git",
@@ -342,7 +338,7 @@ for (const mode of ["local", "CI shell"]) {
 	test(`trusted helper ignores a broken candidate helper: ${mode}`, async (t) => {
 		const fx = await trustedFixture(t);
 		await fx.put(
-			"scripts/studio-app-layout.mjs",
+			"scripts/learning-patterns-admission.mjs",
 			'throw new Error("Candidate helper must not execute");',
 		);
 		if (mode === "local") {
