@@ -10,13 +10,9 @@ import {
 	isInlineProjectionMetadataKey,
 	prepareInlineBlocks,
 } from "@praxity/shared-blocks/inline-markdown";
-import { flattenLogicBlocks } from "@praxity/shared-blocks/logic/flatten-blocks";
 import type { PraxityBlock, PraxityPage } from "@praxity/shared-blocks/types";
 import { buildSlugMap } from "@praxity/shared-blocks/viewer/page-slug";
-import {
-	resolvePageSlideStyle,
-	type SlideStyleDef,
-} from "@praxity/shared-blocks/viewer/slide-styles";
+import { resolvePageSlideStyle } from "@praxity/shared-blocks/viewer/slide-styles";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
 import { isSafeRemoteUrl, normalizeRootLocalAssetUrl } from "../asset-resolver.ts";
 import type { CourseExportInput, DesktopExportInput } from "../build.ts";
@@ -72,45 +68,6 @@ export type SliceKey =
 	| "narration"
 	| "manifest";
 
-export type SliceConsumer =
-	| "fragments"
-	| "shell"
-	| "page-frame"
-	| "deck-outline"
-	| "glossary-document"
-	| "reading-script"
-	| "working-directory";
-
-type DependencyScope =
-	| "all"
-	| "page"
-	| "speaker"
-	| "images"
-	| "cards"
-	| "assets"
-	| "mentions"
-	| "narration";
-
-export const SLICE_CONSUMERS = {
-	"lesson:*": { fragments: "page", shell: "page", "reading-script": "page" },
-	"cast:*": { fragments: "speaker" },
-	"theme.css": { shell: "all" },
-	"design.images": { fragments: "images" },
-	"design.motion": { fragments: "cards", shell: "all" },
-	"design.sections": { "page-frame": "all", shell: "all" },
-	assets: { fragments: "assets", "working-directory": "all" },
-	nav: { shell: "all", "deck-outline": "all" },
-	"glossary.enabled": { shell: "all", "deck-outline": "all" },
-	"glossary.terms": { "glossary-document": "all" },
-	assessments: { shell: "all", "deck-outline": "all" },
-	variables: { fragments: "mentions", shell: "all" },
-	narration: { "reading-script": "narration", "deck-outline": "all" },
-	manifest: { shell: "all" },
-} as const satisfies Record<
-	Exclude<SliceKey, `lesson:${string}` | `cast:${string}`> | "lesson:*" | "cast:*",
-	Partial<Record<SliceConsumer, DependencyScope>>
->;
-
 export interface ContextSlice {
 	readonly value: unknown;
 	readonly digest: string;
@@ -119,7 +76,6 @@ export interface ContextSlice {
 export type AssetCache = ReadonlyMap<string, string>;
 
 export type CourseContextInput = (CourseExportInput | DesktopExportInput) & {
-	seq?: number;
 	htmlOutput?: HtmlOutputOptions;
 	unresolvedNodes?: ReadonlyMap<string, UnresolvedNode>;
 };
@@ -142,19 +98,12 @@ export interface DocumentEntry {
 export interface CourseContext extends Awaited<ReturnType<typeof prepareCourse>> {
 	readonly selfCheckRuntime: SelfCheckRuntime;
 	readonly writeDistractorsRuntime: WriteDistractorsRuntime;
-	readonly seq: number;
 	readonly htmlOutput?: HtmlOutputOptions;
 	readonly unresolvedNodes?: ReadonlyMap<string, UnresolvedNode>;
 	readonly htmlRendering: PreparedHtmlCourse;
 	readonly slices: Partial<Record<SliceKey, ContextSlice>>;
 	readonly pages: readonly PageEntry[];
 	readonly documents: readonly DocumentEntry[];
-}
-
-export interface CourseContextChanges {
-	lessons?: readonly string[];
-	manifest?: boolean;
-	assets?: readonly string[];
 }
 
 function structuralValue(value: unknown): unknown {
@@ -292,92 +241,13 @@ function dialogueCast(blocks: readonly PraxityBlock[]) {
 	);
 }
 
-function hasRecord(
-	value: unknown,
-	predicate: (record: Record<string, unknown>) => boolean,
-): boolean {
-	if (Array.isArray(value)) return value.some((child) => hasRecord(child, predicate));
-	if (!value || typeof value !== "object") return false;
-	const record = value as Record<string, unknown>;
-	return (
-		predicate(record) ||
-		Object.entries(record).some(
-			([key, child]) =>
-				!isInlineProjectionMetadataKey(key, { keepDisplay: true }) && hasRecord(child, predicate),
-		)
-	);
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
-function hasVariableMention(value: unknown): boolean {
-	if (typeof value === "string") return /\bdata-mention="variable:/.test(value);
-	if (Array.isArray(value)) return value.some(hasVariableMention);
-	if (!value || typeof value !== "object") return false;
-	const record = value as Record<string, unknown>;
-	return (
-		record.kind === "variable" ||
-		Object.entries(record).some(
-			([key, child]) =>
-				!isInlineProjectionMetadataKey(key, { keepDisplay: true }) && hasVariableMention(child),
-		)
-	);
-}
-
-export function getPageDependencies(
-	context: CourseContext,
-	pageId: string,
-	consumer: SliceConsumer,
-): Partial<Record<SliceKey, string>> {
-	const page = context.pages.find((candidate) => candidate.id === pageId);
-	if (!page) throw new Error(`Unknown course context page: ${pageId}`);
-	const deps: Partial<Record<SliceKey, string>> = {};
-	const cast = dialogueCast(page.blocks);
-	for (const key of (Object.keys(context.slices) as SliceKey[]).sort()) {
-		const declaration = key.startsWith("lesson:")
-			? "lesson:*"
-			: key.startsWith("cast:")
-				? "cast:*"
-				: (key as Exclude<SliceKey, `lesson:${string}` | `cast:${string}`>);
-		const scope = (SLICE_CONSUMERS[declaration] as Partial<Record<SliceConsumer, DependencyScope>>)[
-			consumer
-		];
-		const current = context.slices[key];
-		if (!scope || !current) continue;
-		if (scope === "page") {
-			if (key === page.lessonKey) deps[key] = page.sourceDigest;
-		} else if (scope === "speaker") {
-			const speaker = key.slice("cast:".length);
-			if (page.castKeys.includes(speaker)) deps[key] = digest(cast.get(speaker) ?? null);
-		} else if (scope === "assets") {
-			if (page.assetPaths.length === 0) continue;
-			if (!(current.value instanceof Map))
-				throw new Error("Course context has no captured asset digests.");
-			const captured = current.value;
-			deps[key] = digest(page.assetPaths.map((name) => [name, captured.get(name) ?? null]));
-		} else if (scope === "images") {
-			if (hasRecord(page.blocks, (record) => record.type === "image")) deps[key] = current.digest;
-		} else if (scope === "cards") {
-			if (hasRecord(page.blocks, (record) => record.type === "card")) deps[key] = current.digest;
-		} else if (scope === "mentions") {
-			if (hasVariableMention(page.blocks)) deps[key] = current.digest;
-		} else if (scope === "narration") {
-			if (!Array.isArray(current.value))
-				throw new Error("Course context has no captured narration.");
-			deps[key] = digest(current.value.find((entry) => entry.id === page.id) ?? null);
-		} else {
-			deps[key] = current.digest;
-		}
-	}
-	return deps;
 }
 
 async function makeContext(
 	course: CourseContextInput,
 	assets: AssetCache,
-	seq: number,
 	captured?: Awaited<ReturnType<typeof prepareCourse>>,
 	runtime = captureSelfCheckRuntime(course),
 	distractorsRuntime = captureWriteDistractorsRuntime(course),
@@ -609,7 +479,6 @@ async function makeContext(
 		...prepared,
 		selfCheckRuntime,
 		writeDistractorsRuntime,
-		seq,
 		slices,
 		pages,
 		documents: [...documents.values()],
@@ -647,16 +516,12 @@ export async function createCourseContext(
 	input: CourseContextInput,
 	assets: AssetCache = new Map(),
 ): Promise<CourseContext> {
-	const seq = input.seq ?? 0;
-	if (!Number.isSafeInteger(seq) || seq < 0) throw new Error("Invalid course context sequence.");
-
 	const distractorsRuntime = captureWriteDistractorsRuntime(input);
 	const unresolvedNodes = captureUnresolvedNodes(input.unresolvedNodes);
 	return {
 		...(await makeContext(
 			{ ...input, unresolvedNodes },
 			assets,
-			seq,
 			undefined,
 			undefined,
 			distractorsRuntime,
@@ -695,7 +560,6 @@ export async function createCourseContextFromHtml(
 	const context = await makeContext(
 		normalizedCourse,
 		new Map(),
-		0,
 		{
 			normalizedCourse,
 			desktopBrandLogo: config.brandLogo,
@@ -707,62 +571,6 @@ export async function createCourseContextFromHtml(
 		distractorsRuntime,
 	);
 	return context;
-}
-
-export async function refreshCourseContext(
-	previous: CourseContext,
-	input: CourseContextInput,
-	changed: CourseContextChanges,
-): Promise<CourseContext> {
-	const courseId = isDesktopExportInput(input) ? input.courseId : input.id;
-	if (courseId !== previous.normalizedCourse.id)
-		throw new Error("Cannot refresh a context with another course.");
-	const seq = input.seq ?? previous.seq + 1;
-	if (!Number.isSafeInteger(seq) || seq <= previous.seq)
-		throw new Error("Course context sequence must advance.");
-	const capturedAssets = previous.slices.assets?.value;
-	if (!(capturedAssets instanceof Map))
-		throw new Error("Course context has no captured asset digests.");
-	const assets = new Map<string, string>(capturedAssets);
-	for (const asset of [
-		...selfCheckAssetReferences(previous.selfCheckRuntime),
-		...writeDistractorsAssetReferences(previous.writeDistractorsRuntime),
-	])
-		assets.delete(asset.path);
-	for (const name of changed.assets ?? []) assets.delete(normalizeDesktopAssetPath(name));
-	if (isDesktopExportInput(input)) {
-		const present = new Set([...input.resolvedAssets.keys()].map(normalizeDesktopAssetPath));
-		for (const name of assets.keys()) if (!present.has(name)) assets.delete(name);
-	}
-	const distractorsRuntime = captureWriteDistractorsRuntime(input);
-	const next = await makeContext(
-		{
-			...input,
-			unresolvedNodes: captureUnresolvedNodes(input.unresolvedNodes),
-			htmlOutput: input.htmlOutput ?? previous.htmlOutput,
-		},
-		assets,
-		seq,
-		undefined,
-		undefined,
-		distractorsRuntime,
-	);
-	const previousPages = new Map(previous.pages.map((page) => [page.id, page]));
-	const pages = next.pages.map((page) => {
-		const cached = previousPages.get(page.id);
-		return cached?.renderDigest === page.renderDigest ? { ...page, blocks: cached.blocks } : page;
-	});
-	for (const key of Object.keys(next.slices) as SliceKey[]) {
-		if (next.slices[key]?.digest === previous.slices[key]?.digest)
-			next.slices[key] = previous.slices[key];
-	}
-	next.normalizedCourse.content = pages;
-	return {
-		...next,
-		pages,
-		htmlOutput: input.htmlOutput ?? previous.htmlOutput,
-		unresolvedNodes: captureUnresolvedNodes(input.unresolvedNodes),
-	};
 }
 
 export function isDesktopExportInput(

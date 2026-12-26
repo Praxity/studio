@@ -879,8 +879,7 @@ with content-free codes. `src/self-check.ts` privately captures authored content
 and emits one fingerprinted classic script per activity under `self-check/`.
 Only those manifest-listed files may contain model, label, hint or evidence bytes.
 Asset dependency revisions reuse `selfCheckContentRevision`; manifest hashes cover
-the emitted bytes. Page dependencies and asset closures include them, so hidden
-edits invalidate the owning page while retained contexts and sibling assets stay intact.
+the emitted bytes.
 The dormant loader uses packaged classic activity scripts on HTTP and file
 launches. The island loader selects the classic self-check core on file launches; HTTP
 imports its ESM bridge. Both request the build-bound canonical

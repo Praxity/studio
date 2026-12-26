@@ -7,7 +7,7 @@ import {
 } from "@praxity/shared-blocks/inline-markdown";
 import { expect, it } from "vitest";
 import { compileDocument } from "../src/preview/compile-page";
-import { createCourseContext, getPageDependencies } from "../src/preview/course-context";
+import { createCourseContext } from "../src/preview/course-context";
 import { pageHasTooltipMarkup } from "../src/runtime-plan";
 import { stripChoiceStateFacts } from "./fixtures/choice-facts";
 import { choiceGlossaryContext } from "./fixtures/choice-glossary";
@@ -67,7 +67,4 @@ it("keeps compiler metadata opaque to runtime, icon, asset and preview consumers
 	});
 	expect(decorated.pages[0].sourceDigest).toBe(pristine.pages[0].sourceDigest);
 	expect(decorated.pages[0].assetPaths).toEqual(pristine.pages[0].assetPaths);
-	expect(getPageDependencies(decorated, "p", "fragments")).toEqual(
-		getPageDependencies(pristine, "p", "fragments"),
-	);
 });
