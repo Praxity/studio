@@ -399,15 +399,8 @@ reading. Local paths refuse symlinks and case aliases. Asset and export readers 
 aliases into `.praxity/local/`, including a local directory moved into assets by an
 outside writer.
 
-The browser `manifestEdit` wrapper was removed on 2026-11-22. Historically it accepted a file, source SHA-256 `baseRevision`, YAML key path and
-JSON value. It refused stale revisions, edited `course.yaml` through `setYamlPath`
-or lesson design frontmatter through `setFrontmatterPath`, and installed lesson
-metadata with I4 identity in T1. YAML edits retain bytes outside the edited entry,
-including the BOM, comments, mixed line endings and flow formatting. Frontmatter
-edits retain every body byte. Invalid or unclosed frontmatter returns `invalid-args`;
-an edit that would leave the source unchanged returns `not-allowed`.
-Grammar's `frontmatter-range.ts` owns BOM-aware fence detection for the lexer,
-metadata readers and source edits, retaining raw offsets for every line ending.
+Grammar's `frontmatter-range.ts` owns BOM-aware fence detection for the lexer
+and metadata readers, retaining raw offsets for every line ending.
 `project-assets.ts` owns recursive asset listing and source/internal-file admission,
 shared by the cached export inventory and PDF asset reads. Both inventories retain
 symlink containment and cycle checks.
@@ -899,16 +892,14 @@ Image rules apply to both card faces and to images nested in tabs, accordions,
 sequences, columns, and assessment stems or feedback. They use the same alt text and
 decorative checks as top-level images. Only boolean `true` in `data.decorative` or
 `block.a11y.decorative` marks an image block decorative. Comparison image records and
-hotspot or labeled graphic backgrounds also accept an explicit decorative flag.
+hotspot backgrounds also accept an explicit decorative flag.
 Informative images still require alt text. Older projects with missing flags remain
 informative; string values such as `"true"` do not bypass the export gate.
 
 Comparison image records use the same alt reader in the checker, React renderer and
 published renderer. It reads `altText` first, then `alt` when `altText` is absent.
 Legacy hotspot assessments also honor decoration on the assessment data or block
-accessibility metadata. Decorative labeled graphic backgrounds render with `alt=""`
-and `role="presentation"` in both renderers. The labeled graphic group retains its
-authored image description or localized group name.
+accessibility metadata.
 
 `rule-metadata.ts` is the reviewed catalog for every emitted source rule. Checker
 occurrences emit only `failed` or `cantTell`; absence of an occurrence is not a pass.

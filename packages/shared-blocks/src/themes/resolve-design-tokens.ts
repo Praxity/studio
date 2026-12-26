@@ -22,32 +22,12 @@ const NON_TEXT_RATIO = 3;
 const SYNTAX_CHROMA_MIN = 0.1;
 const SYNTAX_CHROMA_MAX = 0.115;
 const SYNTAX_SIMILAR_HUE_DEGREES = 45;
-const HEX_PATTERN = /^#[0-9a-fA-F]{6}$/;
-export const DESIGN_TOKEN_DEFAULTS = {
-	colorBackgroundLight: READING_PALETTES.ink.light.colorBackground,
-	colorBackgroundDark: READING_PALETTES.ink.dark.colorBackground,
-	colorText: READING_PALETTES.ink.light.colorText,
-	colorAccent: READING_PALETTES.ink.light.colorAccent,
-	colorButtonBackground: READING_PALETTES.ink.light.colorButtonBackground,
-	colorButtonText: READING_PALETTES.ink.light.colorButtonText,
-	colorSuccess: READING_PALETTES.ink.light.colorSuccess,
-	colorError: READING_PALETTES.ink.light.colorError,
-	colorWarning: READING_PALETTES.ink.light.colorWarning,
-	highlightStyle: "none",
-} as const;
-
-const DEFAULTS = DESIGN_TOKEN_DEFAULTS;
-
 function asRecord(value: DesignVariants): Record<string, unknown> {
 	return value as unknown as Record<string, unknown>;
 }
 
 function asHexColor(value: unknown): string | undefined {
 	return typeof value === "string" ? (colorToHex(value) ?? undefined) : undefined;
-}
-
-function asHex(value: string | undefined): string | undefined {
-	return value && HEX_PATTERN.test(value) ? value : undefined;
 }
 
 function parseHexToRgb(hex: string): [number, number, number] | null {
@@ -76,139 +56,6 @@ function blendWithAlpha(fgHex: string, bgHex: string, alpha: number): string {
 		fg[1] * alpha + bg[1] * (1 - alpha),
 		fg[2] * alpha + bg[2] * (1 - alpha),
 	);
-}
-
-function correctRole(values: Record<string, string>, key: string, surfaces: string[]): void {
-	const color = asHex(values[key]);
-	if (color) values[key] = ensureContrastAll(color, NORMAL_TEXT_RATIO, ...surfaces);
-}
-
-function deriveTextRole(values: Record<string, string>, key: string, surfaces: string[]): void {
-	const color = asHex(values[key]);
-	if (color) values[`${key}-text`] = ensureContrastAll(color, NORMAL_TEXT_RATIO, ...surfaces);
-}
-
-export function enforceDesignTokenContrast(
-	cssVars: Record<string, string>,
-): Record<string, string> {
-	const corrected = { ...cssVars };
-	const background =
-		asHex(corrected["--praxity-color-background"]) ?? DEFAULTS.colorBackgroundLight;
-	const surfaces = [
-		background,
-		asHex(corrected["--praxity-color-surface"]),
-		asHex(corrected["--praxity-color-navigation-surface"]),
-		asHex(corrected["--praxity-color-background-alt"]),
-		...Object.entries(corrected)
-			.filter(([key]) => key.startsWith("--praxity-color-callout-") && /-(?:low|high)$/.test(key))
-			.map(([, value]) => asHex(value)),
-	].filter((surface): surface is string => Boolean(surface));
-	const accentLight = asHex(corrected["--praxity-color-accent-light"]);
-	const accent = asHex(corrected["--praxity-color-accent"]);
-	if (accent) {
-		corrected["--praxity-color-accent-foreground"] = pickReadableForeground(
-			accent,
-			"#ffffff",
-			"#000000",
-		);
-	}
-
-	for (const key of [
-		"--praxity-color-text",
-		"--praxity-color-text-light",
-		"--praxity-color-text-muted",
-	]) {
-		correctRole(corrected, key, surfaces);
-	}
-	for (const key of [
-		"--praxity-color-accent",
-		"--praxity-color-success",
-		"--praxity-color-error",
-		"--praxity-color-warning",
-		"--praxity-color-secondary",
-		"--praxity-color-tertiary",
-	]) {
-		deriveTextRole(
-			corrected,
-			key,
-			key === "--praxity-color-accent" && accentLight ? [...surfaces, accentLight] : surfaces,
-		);
-	}
-	for (const role of ["success", "error", "warning"]) {
-		const legacy = asHex(corrected[`--praxity-color-${role}`]);
-		for (const [mode, modeBackground] of [
-			["light", asHex(corrected["--praxity-color-background-light"]) ?? background],
-			["dark", asHex(corrected["--praxity-color-background-dark"]) ?? background],
-		] as const) {
-			const key = `--praxity-color-${role}-on-${mode}`;
-			const seed = asHex(corrected[key]) ?? legacy;
-			if (seed) corrected[key] = ensureContrast(seed, modeBackground, NORMAL_TEXT_RATIO);
-		}
-	}
-
-	const text = asHex(corrected["--praxity-color-text"]) ?? "#1f2900";
-	const activitySurface =
-		asHex(corrected["--praxity-color-activity-surface"]) ??
-		asHex(corrected["--praxity-color-surface"]) ??
-		background;
-	const activityBorder =
-		asHex(corrected["--praxity-color-activity-border"]) ??
-		asHex(corrected["--praxity-color-border"]) ??
-		text;
-	corrected["--praxity-color-activity-surface"] = activitySurface;
-	corrected["--praxity-color-activity-border"] = ensureContrastAll(
-		activityBorder,
-		NON_TEXT_RATIO,
-		background,
-		activitySurface,
-	);
-	const controlBorder = asHex(corrected["--praxity-color-control-border"]);
-	if (controlBorder) {
-		corrected["--praxity-color-control-border"] = ensureContrastAll(
-			controlBorder,
-			NON_TEXT_RATIO,
-			...surfaces,
-			activitySurface,
-		);
-	}
-
-	const focus = asHex(corrected["--praxity-color-focus"]);
-	if (focus) {
-		const correctedFocus = ensureContrastAll(
-			focus,
-			NON_TEXT_RATIO,
-			...surfaces,
-			activitySurface,
-			...["accent", "secondary", "tertiary", "success", "error", "warning"]
-				.map((role) => asHex(corrected[`--praxity-color-${role}-light`]))
-				.filter((surface): surface is string => Boolean(surface)),
-		);
-		corrected["--praxity-color-focus"] = correctedFocus;
-		corrected["--praxity-color-focus-text"] = pickReadableForeground(
-			correctedFocus,
-			"#ffffff",
-			"#000000",
-		);
-	}
-
-	const mutedText = asHex(corrected["--praxity-color-text-muted"]);
-	if (mutedText) corrected["--mantine-color-dimmed"] = mutedText;
-
-	const buttonBackground = asHex(corrected["--praxity-color-button-background"]);
-	const buttonText = asHex(corrected["--praxity-color-button-text"]);
-	if (buttonBackground && buttonText) {
-		corrected["--praxity-color-button-text"] =
-			contrastRatio(buttonText, buttonBackground) >= NORMAL_TEXT_RATIO
-				? buttonText
-				: pickReadableForeground(buttonBackground, "#ffffff", "#000000");
-		corrected["--praxity-color-button-outline"] = ensureContrastAll(
-			asHex(corrected["--praxity-color-button-outline"]) ?? buttonBackground,
-			NON_TEXT_RATIO,
-			...surfaces,
-		);
-	}
-
-	return corrected;
 }
 
 export function tintFromText({

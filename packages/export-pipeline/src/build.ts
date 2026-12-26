@@ -369,8 +369,6 @@ export interface CourseArtifactPage {
 	readonly runtime: {
 		readonly mode: RuntimeMode;
 		readonly islands: readonly IslandName[];
-		/** @deprecated Empty in artifact v1; retained for reader compatibility. */
-		readonly legacyReasons: readonly never[];
 	};
 	readonly statefulBlockIds: readonly string[];
 }
@@ -653,7 +651,6 @@ function createCourseArtifactManifestFromFiles(
 					runtime: Object.freeze({
 						...page.runtime,
 						islands: Object.freeze([...page.runtime.islands]),
-						legacyReasons: Object.freeze([...page.runtime.legacyReasons]),
 					}),
 					statefulBlockIds: Object.freeze([...page.statefulBlockIds]),
 					...(page.writeDistractorsAssets
@@ -1101,7 +1098,6 @@ async function compileCourseArtifact(
 					rating: islandManifest.islands["island-rating"],
 					signature: islandManifest.islands["island-signature"],
 					imageComparison: islandManifest.islands["island-image-comparison"],
-					labeledGraphic: islandManifest.islands["island-labeled-graphic"],
 					narration: islandManifest.islands["island-narration"],
 					deck: islandManifest.islands["island-deck"],
 					card: islandManifest.islands["island-card"],

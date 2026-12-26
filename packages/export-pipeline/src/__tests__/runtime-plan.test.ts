@@ -189,7 +189,6 @@ describe("planPageRuntime", () => {
 		expect(planPageRuntime(staticConfig, page(), true)).toEqual({
 			mode: "static",
 			islands: [],
-			legacyReasons: [],
 		});
 	});
 
@@ -199,7 +198,6 @@ describe("planPageRuntime", () => {
 		).toEqual({
 			mode: "static",
 			islands: [],
-			legacyReasons: [],
 		});
 	});
 	it("keeps dialogue static without an island", () => {
@@ -209,7 +207,7 @@ describe("planPageRuntime", () => {
 				page([{ id: "dialogue", type: "dialogue", data: { turns: [] } }]),
 				true,
 			),
-		).toEqual({ mode: "static", islands: [], legacyReasons: [] });
+		).toEqual({ mode: "static", islands: [] });
 	});
 
 	it("keeps non-scrolling sequence layouts on the native static renderer", () => {
@@ -232,7 +230,6 @@ describe("planPageRuntime", () => {
 		expect(planPageRuntime(staticConfig, page([sequence]), true)).toEqual({
 			mode: "static",
 			islands: [],
-			legacyReasons: [],
 		});
 	});
 
@@ -251,7 +248,6 @@ describe("planPageRuntime", () => {
 		expect(planPageRuntime(staticConfig, page([sequence]), true)).toEqual({
 			mode: "islands",
 			islands: ["sequence"],
-			legacyReasons: [],
 		});
 	});
 
@@ -269,7 +265,6 @@ describe("planPageRuntime", () => {
 		expect(planPageRuntime(config, page(blocks), true)).toEqual({
 			mode: "islands",
 			islands: ["nav"],
-			legacyReasons: [],
 		});
 	});
 
@@ -285,7 +280,6 @@ describe("planPageRuntime", () => {
 		expect(planPageRuntime(staticConfig, page(blocks), true)).toEqual({
 			mode: "islands",
 			islands: ["assessmentGroup"],
-			legacyReasons: [],
 		});
 	});
 
@@ -304,7 +298,6 @@ describe("planPageRuntime", () => {
 		expect(planPageRuntime(staticConfig, candidate, new Set(["tooltip"]))).toEqual({
 			mode: "islands",
 			islands: ["tooltip"],
-			legacyReasons: [],
 		});
 	});
 
@@ -340,7 +333,6 @@ describe("planPageRuntime", () => {
 		expect(planPageRuntime(staticConfig, page(blocks), true)).toEqual({
 			mode: "static",
 			islands: [],
-			legacyReasons: [],
 		});
 	});
 
@@ -370,7 +362,6 @@ describe("planPageRuntime", () => {
 		expect(planPageRuntime(staticConfig, candidate, true)).toEqual({
 			mode: "islands",
 			islands: ["card", "checklist"],
-			legacyReasons: [],
 		});
 	});
 
@@ -392,7 +383,6 @@ describe("planPageRuntime", () => {
 		expect(plan).toEqual({
 			mode: "islands",
 			islands: ["card", "rating"],
-			legacyReasons: [],
 		});
 	});
 
@@ -419,7 +409,6 @@ describe("planPageRuntime", () => {
 			expect(planPageRuntime(staticConfig, page([container]), true)).toEqual({
 				mode: "islands",
 				islands: [type, "logic", "nav", "rating"].sort(),
-				legacyReasons: [],
 			});
 		},
 	);
@@ -431,38 +420,26 @@ describe("planPageRuntime", () => {
 				type: "imageComparison",
 				data: { display: "slider", beforeImage: {}, afterImage: {} },
 			},
-			{
-				id: "graphic",
-				type: "labeledGraphic",
-				data: { imageSrc: "image.png", imageAlt: "", labels: [], reveal: "click" },
-			},
 		] as PraxityBlock[];
 
 		expect(planPageRuntime(staticConfig, page(blocks), true)).toEqual({
 			mode: "islands",
-			islands: ["imageComparison", "labeledGraphic"],
-			legacyReasons: [],
+			islands: ["imageComparison"],
 		});
 	});
 
-	it("keeps non-interactive comparison and labeled graphic variants static", () => {
+	it("keeps a non-interactive comparison static", () => {
 		const blocks = [
 			{
 				id: "comparison",
 				type: "imageComparison",
 				data: { display: "side-by-side", beforeImage: {}, afterImage: {} },
 			},
-			{
-				id: "graphic",
-				type: "labeledGraphic",
-				data: { imageSrc: "image.png", imageAlt: "", labels: [], reveal: "all" },
-			},
 		] as PraxityBlock[];
 
 		expect(planPageRuntime(staticConfig, page(blocks), true)).toEqual({
 			mode: "static",
 			islands: [],
-			legacyReasons: [],
 		});
 	});
 
@@ -493,7 +470,6 @@ describe("planPageRuntime", () => {
 		expect(planPageRuntime(staticConfig, page(blocks), true)).toEqual({
 			mode: "islands",
 			islands: ["media", "narration"],
-			legacyReasons: [],
 		});
 		expect(
 			planPageRuntime(
@@ -504,7 +480,7 @@ describe("planPageRuntime", () => {
 				] as PraxityBlock[]),
 				true,
 			),
-		).toEqual({ mode: "islands", islands: ["media"], legacyReasons: [] });
+		).toEqual({ mode: "islands", islands: ["media"] });
 	});
 
 	it("plans grouped assessments as cooperating islands", () => {
@@ -524,7 +500,6 @@ describe("planPageRuntime", () => {
 		expect(planPageRuntime(staticConfig, page(blocks), true)).toEqual({
 			mode: "islands",
 			islands: ["assessment", "assessmentGroup"],
-			legacyReasons: [],
 		});
 	});
 
@@ -551,7 +526,7 @@ describe("planPageRuntime", () => {
 				]),
 				true,
 			),
-		).toEqual({ mode: "islands", islands: ["nav"], legacyReasons: [] });
+		).toEqual({ mode: "islands", islands: ["nav"] });
 	});
 
 	it("plans interactive keyboard-only navigation with the gate-aware island", () => {
@@ -565,7 +540,7 @@ describe("planPageRuntime", () => {
 				page([{ id: "checklist", type: "checklist", data: { items: [], required: true } }]),
 				true,
 			),
-		).toEqual({ mode: "islands", islands: ["checklist", "nav"], legacyReasons: [] });
+		).toEqual({ mode: "islands", islands: ["checklist", "nav"] });
 	});
 
 	it("adds gate-aware navigation only for required interactions", () => {
@@ -575,14 +550,14 @@ describe("planPageRuntime", () => {
 				page([{ id: "checklist", type: "checklist", data: { items: [], required: true } }]),
 				true,
 			),
-		).toEqual({ mode: "islands", islands: ["checklist", "nav"], legacyReasons: [] });
+		).toEqual({ mode: "islands", islands: ["checklist", "nav"] });
 		expect(
 			planPageRuntime(
 				staticConfig,
 				page([{ id: "checklist", type: "checklist", data: { items: [] } }]),
 				true,
 			),
-		).toEqual({ mode: "islands", islands: ["checklist"], legacyReasons: [] });
+		).toEqual({ mode: "islands", islands: ["checklist"] });
 	});
 
 	it.each([
@@ -593,7 +568,6 @@ describe("planPageRuntime", () => {
 		expect(planPageRuntime(staticConfig, candidate, true)).toEqual({
 			mode: "islands",
 			islands: ["logic", "nav"],
-			legacyReasons: [],
 		});
 	});
 
@@ -628,7 +602,6 @@ describe("planPageRuntime", () => {
 			expect(planPageRuntime({ ...plainConfig, navigationStyle }, page(), true)).toEqual({
 				mode: "islands",
 				islands: ["nav"],
-				legacyReasons: [],
 			});
 		},
 	);
@@ -640,7 +613,7 @@ describe("planPageRuntime", () => {
 				page([], { data: { style: "hero" } }),
 				true,
 			),
-		).toEqual({ mode: "islands", islands: ["nav"], legacyReasons: [] });
+		).toEqual({ mode: "islands", islands: ["nav"] });
 	});
 
 	it("loads narration as a page-scoped island", () => {
@@ -653,7 +626,7 @@ describe("planPageRuntime", () => {
 				}),
 				true,
 			),
-		).toEqual({ mode: "islands", islands: ["narration", "nav"], legacyReasons: [] });
+		).toEqual({ mode: "islands", islands: ["narration", "nav"] });
 	});
 
 	it("keeps default sidebar navigation native for plain and narrated pages", () => {
@@ -667,11 +640,10 @@ describe("planPageRuntime", () => {
 			true,
 		);
 
-		expect(plain).toEqual({ mode: "islands", islands: ["nav"], legacyReasons: [] });
+		expect(plain).toEqual({ mode: "islands", islands: ["nav"] });
 		expect(narrated).toEqual({
 			mode: "islands",
 			islands: ["narration", "nav"],
-			legacyReasons: [],
 		});
 	});
 
@@ -691,7 +663,6 @@ describe("planPageRuntime", () => {
 		expect(planPageRuntime({ ...plainConfig, ...config }, page(), true)).toEqual({
 			mode: "islands",
 			islands: ["nav"],
-			legacyReasons: [],
 		});
 	});
 
@@ -704,7 +675,7 @@ describe("planPageRuntime", () => {
 	] as const)("plans %s with the native navigation island", (_feature, navToggles) => {
 		expect(
 			planPageRuntime({ ...plainConfig, navigationStyle: "sidebar", navToggles }, page(), true),
-		).toEqual({ mode: "islands", islands: ["nav"], legacyReasons: [] });
+		).toEqual({ mode: "islands", islands: ["nav"] });
 	});
 
 	it.each([
@@ -713,14 +684,13 @@ describe("planPageRuntime", () => {
 	] as const)("ignores stale %s legacy fields", (_field, navToggles) => {
 		expect(
 			planPageRuntime({ ...plainConfig, navigationStyle: "sidebar", navToggles }, page(), true),
-		).toEqual({ mode: "islands", islands: ["nav"], legacyReasons: [] });
+		).toEqual({ mode: "islands", islands: ["nav"] });
 	});
 
 	it("uses the native nav island for the implicit steps default", () => {
 		expect(planPageRuntime(plainConfig, page(), true)).toEqual({
 			mode: "islands",
 			islands: ["nav"],
-			legacyReasons: [],
 		});
 	});
 
@@ -734,7 +704,6 @@ describe("planPageRuntime", () => {
 		expect(planPageRuntime({ ...plainConfig, navToggles: quiet }, page(), true)).toEqual({
 			mode: "islands",
 			islands: ["nav"],
-			legacyReasons: [],
 		});
 	});
 
@@ -746,7 +715,6 @@ describe("planPageRuntime", () => {
 			expect(planPageRuntime(config, page(), true)).toEqual({
 				mode: "static",
 				islands: [],
-				legacyReasons: [],
 			});
 		},
 	);
@@ -767,7 +735,7 @@ describe("planPageRuntime", () => {
 				page(),
 				true,
 			),
-		).toMatchObject({ mode: "static", legacyReasons: [] });
+		).toMatchObject({ mode: "static" });
 	});
 });
 
@@ -780,7 +748,6 @@ it("plans module presentation with the content capabilities of every slide", () 
 		mode: "islands",
 		presentation: "module-deck",
 		islands: ["assessment", "deck"],
-		legacyReasons: [],
 	});
 	expect(() => planModuleRuntime(plainConfig, pages, new Set(["nav", "assessment"]))).toThrow(
 		"Missing module deck runtime asset",
@@ -838,7 +805,6 @@ describe("page progress planning", () => {
 		expect(planPageRuntime(sidebar, page(), true)).toEqual({
 			mode: "islands",
 			islands: ["pageProgress"],
-			legacyReasons: [],
 		});
 	});
 

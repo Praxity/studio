@@ -41,7 +41,6 @@ export const BLOCK_READING_TREATMENT = {
 	card: "nested",
 	accordion: "nested",
 	tabs: "nested",
-	labeledGraphic: "nested",
 	assessment: "byResponse",
 	assessmentGroup: "response",
 	checklist: "practice",

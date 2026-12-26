@@ -18,12 +18,6 @@ export function decodeEscapes(text: string, policy: EscapePolicy = "legacy"): st
 	return result;
 }
 
-export function escapeGrammarText(text: string, punctuation?: string): string {
-	return Array.from(text, (char) =>
-		(punctuation ? punctuation.includes(char) : LEGACY_RESERVED.has(char)) ? `\\${char}` : char,
-	).join("");
-}
-
 export function findUnescaped(text: string, delimiter: string, start = 0): number {
 	for (let index = start; index < text.length; index++) {
 		if (escapeLength(text, index)) {

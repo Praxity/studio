@@ -78,16 +78,8 @@ Second sequence item.
 				...readLesson("# Bounded motion\n\n## Graphic\n").blocks,
 				{
 					id: "motion-graphic",
-					type: "labeledGraphic",
-					data: {
-						imageSrc: "assets/motion.svg",
-						imageAlt: "Two labeled areas",
-						reveal: "sequential",
-						labels: [
-							{ id: "first", x: 25, y: 50, title: "First area", body: "First explanation." },
-							{ id: "second", x: 75, y: 50, title: "Second area", body: "Second explanation." },
-						],
-					},
+					type: "image",
+					data: { src: "assets/motion.svg", altText: "Two areas" },
 				},
 				...readLesson(
 					"# Rating {hideTitle}\n\n## Rating\n\n::: rating Confidence\n1. Low\n2. High\n:::\n",

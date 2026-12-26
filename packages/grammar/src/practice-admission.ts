@@ -78,10 +78,12 @@ export function practiceAdmissionDiagnostics(
 	const published = (publishedCourse ?? []).flatMap(
 		(path) => lessons.find((lesson) => lesson.path === path) ?? [],
 	);
-	const refusesItems = publishedCourse !== undefined && format === "runtime";
+	const refusesPart = (type: unknown) =>
+		publishedCourse !== undefined && (format === "runtime" || type === "float");
 	const diagnostics: PracticeSourceDiagnostic[] = [
 		...check(lessons).filter(
-			({ code }) => !gateCodes.includes(code) && (code !== "item-visibility" || refusesItems),
+			({ code, message }) =>
+				!gateCodes.includes(code) && (code !== "item-visibility" || refusesPart(message.args.type)),
 		),
 		...check(published).filter(
 			({ code, message }) => gateCodes.includes(code) && message.args.holdsNext,

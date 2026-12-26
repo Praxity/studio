@@ -22,7 +22,7 @@ Sources: the corresponding comments and implementations at commit `bed54f6109aa4
 
 ### CLI workspace name
 
-Decided 2026-11-22. The executable host lives in `apps/cli`, with private workspace package `@praxity/cli`, because Studio no longer contains an editor app. Distribution remains `@praxity/studio`, binary `praxity` and output `dist/studio-cli`. The Vitest project keeps the name `desktop` because the macOS nightly test job selects `--project=desktop`. Keep filenames such as `desktop-design.ts`, the `desktop` mode value and message keys such as `desktop.identity`; these are separate contracts.
+Decided 2026-11-22. The executable host lives in `apps/cli`, with private workspace package `@praxity/cli`, because Studio no longer contains an editor app. Distribution remains `@praxity/studio`, binary `praxity` and output `dist/studio-cli`. The Vitest project keeps the name `desktop` because `cli-proof.yml` selects `--project=desktop`. Keep filenames such as `desktop-design.ts`, the `desktop` mode value and message keys such as `desktop.identity`; these are separate contracts.
 
 ### Two-second test check: dropped
 

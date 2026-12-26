@@ -109,12 +109,21 @@ function rulesHideEveryActivity(container: HTMLElement): boolean {
 	return activities.length > 0 && activities.every((el) => hiddenByRule(el, container));
 }
 
+function rulesHideWhatIsUnfinished(group: HTMLElement): boolean {
+	const unfinished = group.dataset.unfinished?.split(" ").filter(Boolean) ?? [];
+	return (
+		unfinished.length > 0 &&
+		unfinished.every((id) => window.__praxityLogicEngine?.isHidden?.(id) === true)
+	);
+}
+
 function holdsNext(el: HTMLElement): boolean {
 	return (
 		el.dataset.required === "true" &&
 		!el.closest("[hidden]") &&
 		!isRequiredBlockComplete(el) &&
-		!rulesHideEveryActivity(el)
+		!rulesHideEveryActivity(el) &&
+		!rulesHideWhatIsUnfinished(el)
 	);
 }
 

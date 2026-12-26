@@ -21,11 +21,11 @@ The standalone CLI uses the following boundaries:
 
 ## Consequences
 
-The PDF renderer accepts a separate asset directory. Omitting it preserves existing direct callers' asset lookup beside the compiler. Canvas behaviour is unchanged. Installer behaviour changes: a Rubato pack using this CLI must set `PRAXITY_STUDIO_TYPST` from its own tools directory. Rubato release remains paused until its wrapper supplies that environment variable or legacy installer packaging is retired.
+The PDF renderer accepts a separate asset directory. Omitting it preserves existing direct callers' asset lookup beside the compiler. Canvas behaviour is unchanged. Installer behaviour changes: a Rubato pack using this CLI must set `PRAXITY_STUDIO_TYPST` from its own tools directory. Releasing Studio inside a Rubato pack was retired on 2026-12-25.
 
 Explicit PDF asset directories must contain `fonts/`; absence is an error. Programmatic export hosts can set `pdfAssetsDir` independently of viewer assets and the compiler.
 
-The npm payload is platform-independent and has no build-platform gate. Inventory `platform` and `arch` remain as legacy archive provenance because `scripts/install-internal-studio.mjs` checks them when admitting an archive. They do not restrict npm installation. Remove those fields when that legacy archive consumer is retired.
+The npm payload is platform-independent and has no build-platform gate. Its inventory names no platform or architecture; those fields left with the macOS archives on 2026-12-25.
 
 Acceptance remains: affected checks; lookup tests for precedence, missing and wrong versions, PATH and Windows shims; and a clean tarball install running `npx praxity --help`, HTML export and PDF export with a digest-verified official Typst 0.15.1 download. PDF evidence must also exercise math and theme fonts so the asset-directory separation is tested.
 

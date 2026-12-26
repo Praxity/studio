@@ -196,7 +196,7 @@ export async function downloadWithRetry(
 
 export async function prepareTypst({
 	platform = process.platform,
-	arch = process.env.TYPST_ARCH ?? process.arch,
+	arch = process.arch,
 	output = path.join(desktopDir, "resources/typst"),
 	archive,
 	mitexArchive,

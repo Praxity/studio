@@ -1,4 +1,4 @@
-export { lineColumn, toUtf8Offset, toUtf16Offset } from "./offsets.ts";
+export { lineColumn } from "./offsets.ts";
 export { tokenizeLesson } from "./tokenize.ts";
 export type {
 	DiagnosticCode,

@@ -450,7 +450,7 @@ export function projectText(
 			],
 		};
 		const mediaTypes = ["image", "video", "audio", "embed"];
-		const tableTypes = ["table", "chart", "stats", "checklist", "labeledGraphic"];
+		const tableTypes = ["table", "chart", "stats", "checklist"];
 		if (fields[block.type] || mediaTypes.includes(block.type) || tableTypes.includes(block.type))
 			coverage = "text";
 		for (const [role, field, format] of fields[block.type] ?? [])
@@ -484,11 +484,6 @@ export function projectText(
 		records(data.scale).forEach((item, index) => {
 			if (block.type === "rating") add("option", `scale/${index}/label`, item.label, "plain");
 		});
-		if (block.type === "labeledGraphic")
-			records(data.labels).forEach((item, index) => {
-				add("heading", `labels/${index}/title`, item.title, "plain");
-				add("body", `labels/${index}/body`, item.body, "html");
-			});
 	}
 	return { coverage, texts };
 }
@@ -517,7 +512,7 @@ async function projectMedia(
 		/[/.]/.test(data.background)
 	)
 		entries.push({ kind: "image", data: {}, source: data.background, alt: data.backgroundAlt });
-	if (block.type === "heroCover" || block.type === "labeledGraphic")
+	if (block.type === "heroCover")
 		entries.push({ kind: "image", data, source: data.imageSrc, alt: data.imageAlt });
 	if (block.type === "imageComparison")
 		for (const field of ["beforeImage", "afterImage"]) {

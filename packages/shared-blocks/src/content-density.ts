@@ -116,7 +116,6 @@ export function estimateBlockTime(block: PraxityBlock, config: ContentDensityCon
 		case "button":
 		case "variable":
 		case "logic":
-		case "labeledGraphic":
 		case "rating":
 		case "signature":
 		case "columns":

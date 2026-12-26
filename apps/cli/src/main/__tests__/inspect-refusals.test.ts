@@ -494,7 +494,6 @@ const accessibility: Record<string, { line: number; body: string } | string> = {
 	"gif-flash-threshold": { line: 6, body: "![Signal](/assets/my%20signal.gif)" },
 	"image-alt": refusedAsSource,
 	"hotspot-image-alt": refusedAsSource,
-	"labeled-graphic-alt": noBlock,
 	"hotgraphic-alt": noBlock,
 	"narrative-image-alt": noBlock,
 	"gmcq-image-alt": noBlock,
@@ -899,6 +898,18 @@ describe("other reasons export refuses a lesson", () => {
 				expect.objectContaining({ code: "item-visibility", file: "unlisted.prax", line: 9 }),
 			);
 		}
+	});
+
+	it("refuses a hidden float in PDF exports too", async () => {
+		const root = await course({
+			"lesson.prax": page("::: float {side=left hide}\n![Boat](/assets/boat.png)\n\nText\n:::"),
+		});
+		await persistFixtureIdentity(root);
+		const pdf = await run("export", root, "--format", "pdf", "--output", join(root, "course.pdf"));
+		expect(pdf.output.error).toMatchObject({
+			code: "item-visibility",
+			diagnostics: [{ file: "lesson.prax", line: 6 }],
+		});
 	});
 
 	it("inspect names each missing file and the file that asks for it", async () => {

@@ -239,18 +239,6 @@
 					"bullet5": "If the image is decorative only, mark it as decorative instead of writing alt text."
 				}
 			},
-			"labeled-graphic-alt": {
-				"title": "Labeled graphic missing alt text",
-				"description": "Describe the labeled graphic's overall purpose and the relationship between its labels.",
-				"guidance": {
-					"topic": "Show guidance: Writing good alt text",
-					"bullet1": "Describe what the image communicates in context, not just what it looks like.",
-					"bullet2": "Keep alt text under 125 characters whenever possible.",
-					"bullet3": "Start with the most important detail first so learners hear the key point immediately.",
-					"bullet4": "Skip phrases like \"image of\" because screen readers already announce images.",
-					"bullet5": "If the image is decorative only, mark it as decorative instead of writing alt text."
-				}
-			},
 			"hotspot-region-labels": {
 				"title": "Unlabeled hotspot regions",
 				"description": "Give every hotspot region a unique label that identifies what learners will open."
@@ -492,42 +480,6 @@
 			"sequence-too-many-items": {
 				"title": "Too many sequence steps",
 				"description": "Use no more than eight steps, or divide them across multiple sequences or pages."
-			},
-			"theme-text-on-background-contrast": {
-				"title": "Text and background contrast",
-				"description": "Change the text or background color until their contrast ratio reaches 4.5:1."
-			},
-			"theme-button-text-contrast": {
-				"title": "Button text contrast",
-				"description": "Change the button text or background color until their contrast ratio reaches 4.5:1."
-			},
-			"theme-accent-on-background-contrast": {
-				"title": "Accent and background contrast",
-				"description": "Change the accent or background color until their contrast ratio reaches 3:1."
-			},
-			"theme-success-on-background-contrast": {
-				"title": "Success color contrast",
-				"description": "Change the success or background color until their contrast ratio reaches 4.5:1."
-			},
-			"theme-warning-on-background-contrast": {
-				"title": "Warning color contrast",
-				"description": "Change the warning or background color until their contrast ratio reaches 4.5:1."
-			},
-			"theme-error-on-background-contrast": {
-				"title": "Error color contrast",
-				"description": "Change the error or background color until their contrast ratio reaches 4.5:1."
-			},
-			"line-height-minimum": {
-				"title": "Line height too tight",
-				"description": "Increase line height to at least 1.5 so body text is easier to read."
-			},
-			"font-size-minimum": {
-				"title": "Font size too small",
-				"description": "Increase base font size to at least 16px so text is readable across devices."
-			},
-			"max-content-width": {
-				"title": "Content too wide",
-				"description": "Reduce the maximum content width to 720px or less so lines are easier to track."
 			}
 		}
 	},
@@ -553,7 +505,6 @@
 			"assessmentResults": "Assessment results",
 			"assessment": "Assessment",
 			"hotgraphic": "Hotgraphic",
-			"labeledGraphic": "Labeled graphic",
 			"narrative": "Narrative",
 			"imageComparison": "Image comparison",
 			"interactiveVideo": "Interactive video",

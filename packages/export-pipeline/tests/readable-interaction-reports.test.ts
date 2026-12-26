@@ -5,6 +5,7 @@ import { JSDOM } from "jsdom";
 import { assert, beforeAll, describe, expect, it, vi } from "vitest";
 import { generateHtmlPage } from "../src/html-gen";
 import { parseScorm12SuspendData } from "../src/scorm/scorm12-suspend-data";
+import startedChoices from "./fixtures/choice-started-before-words.json" with { type: "json" };
 
 const packageRoot = fileURLToPath(new URL("..", import.meta.url));
 let runtimeScript: string;
@@ -66,6 +67,7 @@ async function launch(
 	failure?: { field: string; throws: boolean },
 	initialChoiceAnswers?: Record<string, string[]>,
 	savedBlockState?: Record<string, unknown>,
+	stored: Record<string, string> = {},
 ) {
 	const page = { id: "page", title: "Page &amp; title", blocks };
 	const html = generateHtmlPage({
@@ -92,7 +94,7 @@ async function launch(
 			},
 		},
 	});
-	const data = new Map<string, string>();
+	const data = new Map(Object.entries(stored));
 	if (savedBlockState)
 		data.set(
 			"cmi.suspend_data",
@@ -375,8 +377,12 @@ describe("readable interaction reports from a rendered course", () => {
 
 	it.each([
 		["different", ["x".repeat(260), "y".repeat(260)], `${"x".repeat(126)}[,]${"y".repeat(126)}`],
-		["collision", ["x".repeat(260), "x".repeat(260)], `${"x".repeat(126)}[,]${"x".repeat(124)}-2`],
-		["non-Latin", ["東京", "北京", "مرحبا"], "choice[,]choice-2[,]choice-3"],
+		[
+			"collision",
+			["x".repeat(260), "x".repeat(260)],
+			`${"x".repeat(116)}… (1) | ${"x".repeat(116)}… (2)`,
+		],
+		["non-Latin", ["東京", "北京", "مرحبا"], "東京 | 北京 | مرحبا"],
 		[
 			"minimal",
 			Array.from({ length: 70 }, (_, index) => `Option ${index + 1}`),
@@ -494,7 +500,7 @@ describe("readable interaction reports from a rendered course", () => {
 	});
 
 	it.each(["scorm2004", "scorm12"])(
-		"writes readable multiselect identifiers, collisions and a neutral survey to %s",
+		"writes the words of a multiselect whose identifiers collide, and a neutral survey, to %s",
 		async (format) => {
 			const { dom, data, answer } = await launch([choice("poll", "Vos objectifs")], format);
 			try {
@@ -503,14 +509,10 @@ describe("readable interaction reports from a rendered course", () => {
 					data.get(
 						`cmi.interactions.0.${format === "scorm12" ? "student_response" : "learner_response"}`,
 					),
-				).toBe(
-					format === "scorm2004"
-						? "ecole_astres[,]ecole_astres_2[,]ecole_astres_2_2"
-						: "ecole-astres[,]ecole-astres-2[,]ecole-astres-2-2",
-				);
+				).toBe("École & astres | Ecole & astres | Ecole astres 2");
 				expect(data.get("cmi.interactions.0.result")).toBe("neutral");
 				expect(data.get("cmi.interactions.0.type")).toBe(
-					format === "scorm12" ? "performance" : "choice",
+					format === "scorm12" ? "performance" : "other",
 				);
 				if (format === "scorm12") expect(data.has("cmi.interactions.0.description")).toBe(false);
 			} finally {
@@ -564,7 +566,7 @@ describe("readable interaction reports from a rendered course", () => {
 		}
 	});
 
-	it("uses group then page titles for an empty stem and keeps long choice identifiers unique", async () => {
+	it("uses group then page titles for an empty stem and keeps equal long options apart", async () => {
 		const { dom, data, answer } = await launch([
 			choice("page-question", ""),
 			{
@@ -580,7 +582,7 @@ describe("readable interaction reports from a rendered course", () => {
 			expect(data.get("cmi.interactions.0.description")).toBe("{lang=fr}Page & title");
 			expect(data.get("cmi.interactions.1.description")).toBe("{lang=fr}Groupe & télescope");
 			expect(data.get("cmi.interactions.1.learner_response")).toBe(
-				`${"x".repeat(250)}[,]${"x".repeat(248)}_2`,
+				`${"x".repeat(260)} (1) | ${"x".repeat(260)} (2)`,
 			);
 		} finally {
 			dom.window.close();
@@ -713,3 +715,81 @@ describe.each([
 		course.dom.window.close();
 	});
 });
+
+it.each([
+	["scorm12", "performance", "student_response"],
+	["scorm2004", "other", "learner_response"],
+] as const)(
+	"continues a choice question started with the previous package in %s",
+	async (format, type, response) => {
+		const question = choice("compare", "Which is true?");
+		Object.assign(question.data, { gradingMode: "exact", required: true, attempts: 2 });
+		question.data.response = {
+			type: "choice",
+			selectionMode: "single",
+			options: [
+				{ id: "more", label: "5 > 3", isCorrect: true },
+				{ id: "less", label: "5 < 3" },
+			],
+		};
+		const stored: Record<string, string> = startedChoices[format];
+		const { dom, data } = await launch(
+			[question],
+			format,
+			"en",
+			undefined,
+			undefined,
+			undefined,
+			stored,
+		);
+		const window = dom.window;
+		const settle = () => new Promise((resolve) => window.setTimeout(resolve, 0));
+		const root = window.document.querySelector<HTMLElement>('[data-block-id="compare"]');
+		assert(root);
+		const rows = (row: number) =>
+			Object.fromEntries([...data].filter(([key]) => key.startsWith(`cmi.interactions.${row}.`)));
+		const earlier = Object.fromEntries(
+			Object.entries(stored).filter(([key]) => key.startsWith("cmi.interactions.0.")),
+		);
+		const blockState = () => {
+			const saved = data.get("cmi.suspend_data") ?? "";
+			return format === "scorm12"
+				? JSON.parse(parseScorm12SuspendData(saved)?.custom ?? "{}").blockState
+				: JSON.parse(saved).blockState;
+		};
+		const before = blockState();
+		try {
+			expect(root.querySelector<HTMLInputElement>("input:checked")?.value).toBe("less");
+			expect(rows(0)).toEqual(earlier);
+			expect(rows(1)).toEqual({});
+			expect(blockState()).toEqual(before);
+			expect(before.compare.answer).toEqual(["less"]);
+
+			[...root.querySelectorAll("button")]
+				.find(({ textContent }) => textContent?.trim() === "Try again")
+				?.click();
+			await settle();
+			root.querySelector<HTMLInputElement>('input[value="more"]')?.click();
+			await settle();
+			root.querySelector<HTMLButtonElement>("[data-assessment-submit]")?.click();
+			await settle();
+
+			expect(rows(0)).toEqual(earlier);
+			expect(rows(1)).toMatchObject({
+				"cmi.interactions.1.id": "compare",
+				"cmi.interactions.1.type": type,
+				[`cmi.interactions.1.${response}`]: "5 > 3",
+				"cmi.interactions.1.result": "correct",
+				"cmi.interactions.1.weighting": "100",
+			});
+			expect(blockState().compare).toMatchObject({
+				answer: ["more"],
+				attemptCount: 2,
+				correct: true,
+				completed: true,
+			});
+		} finally {
+			window.close();
+		}
+	},
+);

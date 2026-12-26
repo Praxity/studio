@@ -31,7 +31,7 @@ import { resolveLocale } from "@praxity/shared-blocks/i18n/locale";
 import { getRetrievalSheetStrings } from "@praxity/shared-blocks/i18n/retrieval-sheet-strings";
 import { getSelfCheckCompletionStrings } from "@praxity/shared-blocks/i18n/self-check-completion-strings";
 import { getStrings, interpolate, type LearnerStrings } from "@praxity/shared-blocks/i18n/strings";
-import { isDecorativeImage, readAltText } from "@praxity/shared-blocks/image-a11y";
+import { readAltText } from "@praxity/shared-blocks/image-a11y";
 import { getImageFloatSide, imageFloatRegions } from "@praxity/shared-blocks/image-float";
 import { getInlineField, inlineMarkdown } from "@praxity/shared-blocks/inline-markdown";
 import { isJournal } from "@praxity/shared-blocks/journal";
@@ -54,7 +54,6 @@ import type {
 	HighlightData,
 	ImageComparisonBlockData,
 	ImageFloat,
-	LabeledGraphicBlockData,
 	PraxityBlock,
 	RatingBlockData,
 	ResourceEntryData,
@@ -173,10 +172,6 @@ export type RenderBlockHtmlStrings = Pick<
 	| "errorNoteType"
 	| "noteAriaLabel"
 	| "dataTable"
-	| "labeledGraphicLabel"
-	| "labeledGraphicClickToReveal"
-	| "labeledGraphicSequentialInstruction"
-	| "labeledGraphicProgress"
 	| "expandableContentSections"
 	| "tabbedContentSections"
 	| "previousCard"
@@ -282,11 +277,6 @@ const DEFAULT_RENDER_STRINGS: RenderBlockHtmlStrings = {
 	errorNoteType: "Error",
 	noteAriaLabel: "{type} note",
 	dataTable: "Data table",
-	labeledGraphicLabel: "Labeled graphic",
-	labeledGraphicClickToReveal: "Select the numbered pins to explore",
-	labeledGraphicSequentialInstruction:
-		"Explore the numbered pins in order. Later pins become available after the preceding pin.",
-	labeledGraphicProgress: "{revealed} of {total} revealed",
 	expandableContentSections: "Expandable content sections",
 	tabbedContentSections: "Tabbed content sections",
 	previousCard: "Previous card",
@@ -1407,7 +1397,7 @@ function renderSelfCheck(
 	]
 		.map(
 			([action, label]) =>
-				`<button type="button" id="${escapeHtml(prefix)}-${action}" class="${action === "start-over" ? "praxity-btn" : "praxity-ag-submit-btn"}" data-praxity-js-control data-self-check-action="${action}">${escapeHtml(label)}</button>`,
+				`<button type="button" id="${escapeHtml(prefix)}-${action}" ${action === "start-over" ? 'class="praxity-button" data-variant="outline"' : 'class="praxity-ag-submit-btn"'} data-praxity-js-control data-self-check-action="${action}">${escapeHtml(label)}</button>`,
 		)
 		.join("");
 	const parts = prompt.data.content.parts
@@ -1897,110 +1887,6 @@ function renderSignature(block: PraxityBlock, strings: RenderBlockHtmlStrings): 
 	return `<div class="praxity-signature" data-signed="false" data-completed="false" data-initial-method="${initialMethod}" data-draw-label="${escapeHtml(strings.drawYourSignature)}" data-signed-label="${escapeHtml(strings.signatureDrawn)}" data-signed-at-template="${escapeHtml(strings.signedAt)}"><p id="${escapeHtml(labelId)}" class="praxity-signature-label">${escapeHtml(label)}${required}</p><div role="tablist" aria-label="${escapeHtml(strings.signatureMethod)}" class="praxity-signature-tab-list"><button type="button" role="tab" id="${escapeHtml(drawTabId)}" aria-selected="${initialMethod === "draw"}" aria-controls="${escapeHtml(drawPanelId)}" tabindex="${initialMethod === "draw" ? "0" : "-1"}" class="praxity-signature-tab">${escapeHtml(strings.signatureDraw)}</button><button type="button" role="tab" id="${escapeHtml(typeTabId)}" aria-selected="${initialMethod === "type"}" aria-controls="${escapeHtml(typePanelId)}" tabindex="${initialMethod === "type" ? "0" : "-1"}" class="praxity-signature-tab">${escapeHtml(strings.signatureType)}</button></div><p id="${escapeHtml(lockReasonId)}" data-signature-lock-reason hidden>${escapeHtml(strings.signatureMethodLocked)}</p><div role="tabpanel" id="${escapeHtml(drawPanelId)}" aria-labelledby="${escapeHtml(drawTabId)}" data-signature-panel="draw"${initialMethod === "draw" ? "" : " hidden"}><div class="praxity-signature-canvas-box praxity-signature-canvas-box--draw"><canvas role="img" width="920" height="360" tabindex="0" aria-label="${escapeHtml(strings.drawYourSignature)}" aria-describedby="${escapeHtml(`${drawHintId} ${drawStatusId}`)}" class="praxity-signature-canvas"></canvas><span id="${escapeHtml(drawHintId)}" class="praxity-sr-only">${escapeHtml(strings.signatureKeyboardHint)}</span><div class="praxity-signature-line" aria-hidden="true"></div><div class="praxity-signature-footer">${status(drawStatusId)}${clearButton}</div></div></div><div role="tabpanel" id="${escapeHtml(typePanelId)}" aria-labelledby="${escapeHtml(typeTabId)}" data-signature-panel="type"${initialMethod === "type" ? "" : " hidden"}><div class="praxity-signature-canvas-box praxity-signature-canvas-box--type"><input type="text" aria-labelledby="${escapeHtml(labelId)}" aria-describedby="${escapeHtml(typeStatusId)}" class="praxity-signature-typed-input"${data.required ? " required" : ""} /><div class="praxity-signature-line" aria-hidden="true"></div><div class="praxity-signature-footer">${status(typeStatusId)}${clearButton}</div></div></div></div>`;
 }
 
-type PublishedLabeledGraphicData = LabeledGraphicBlockData & {
-	intrinsicWidth?: number;
-	intrinsicHeight?: number;
-	loading?: "eager" | "lazy";
-	fetchPriority?: "high";
-};
-
-function renderLabeledGraphic(
-	block: PraxityBlock,
-	strings: RenderBlockHtmlStrings,
-	reading = false,
-): string {
-	const data = block.data as unknown as PublishedLabeledGraphicData;
-	const src = sanitizeUrl(typeof data.imageSrc === "string" ? data.imageSrc : "");
-	if (!src || src === "#") return "";
-	const labels = Array.isArray(data.labels) ? data.labels : [];
-	const reveal = data.reveal === "click" || data.reveal === "sequential" ? data.reveal : "all";
-	const imageLabel =
-		typeof data.imageAlt === "string" && data.imageAlt.trim()
-			? data.imageAlt
-			: strings.labeledGraphicLabel;
-	const width =
-		typeof data.intrinsicWidth === "number" && data.intrinsicWidth > 0
-			? Math.round(data.intrinsicWidth)
-			: null;
-	const height =
-		typeof data.intrinsicHeight === "number" && data.intrinsicHeight > 0
-			? Math.round(data.intrinsicHeight)
-			: null;
-	const sizeAttrs = width && height ? ` width="${width}" height="${height}"` : "";
-	const loading = data.loading === "eager" ? "eager" : "lazy";
-	const decorative = isDecorativeImage(data, block.a11y);
-	const image = `<img src="${escapeHtml(src)}" alt="${escapeHtml(decorative ? "" : imageLabel)}"${decorative ? ' role="presentation"' : ""}${sizeAttrs} loading="${loading}"${data.fetchPriority === "high" ? ' fetchpriority="high"' : ""} />`;
-	const labelBody = (label: (typeof labels)[number] & { description?: unknown }) => {
-		const body =
-			typeof label.body === "string" && label.body.trim()
-				? label.body
-				: typeof label.description === "string"
-					? label.description
-					: "";
-		return sanitizeInline(body);
-	};
-	const position = (value: unknown) =>
-		typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 50;
-	const pinList = (className: string) =>
-		`<ol class="${className}">${labels
-			.map((label) => {
-				const body = labelBody(label);
-				return `<li><strong>${escapeHtml(String(label.title ?? ""))}</strong>${body ? `<div>${body}</div>` : ""}</li>`;
-			})
-			.join("")}</ol>`;
-	if (reading)
-		return `<div class="praxity-labeled-graphic-reading"><div role="group" aria-label="${escapeHtml(imageLabel)}" class="praxity-labeled-graphic" data-reveal="all">${image}${labels
-			.map(
-				(label, index) =>
-					`<div class="praxity-labeled-graphic-marker" style="left:${position(label.x)}%;top:${position(label.y)}%"><span class="praxity-labeled-graphic-dot" aria-hidden="true">${index + 1}</span></div>`,
-			)
-			.join("")}</div>${labels.length > 0 ? pinList("praxity-labeled-graphic-list") : ""}</div>`;
-	const staticLabels = labels
-		.map((label) => {
-			const body = labelBody(label);
-			const labelId =
-				typeof label.id === "string" && label.id.trim()
-					? ` data-label-id="${escapeHtml(label.id)}"`
-					: "";
-			return `<div class="praxity-labeled-graphic-marker"${labelId} style="left:${position(label.x)}%;top:${position(label.y)}%"><div class="praxity-labeled-graphic-pin" role="note"><strong>${escapeHtml(String(label.title ?? ""))}</strong>${body ? `<div class="praxity-labeled-graphic-body">${body}</div>` : ""}</div></div>`;
-		})
-		.join("");
-	if (reveal === "all") {
-		return `<div role="group" aria-label="${escapeHtml(imageLabel)}" class="praxity-labeled-graphic" data-reveal="all">${image}${staticLabels}</div>`;
-	}
-
-	const instructionId = `${block.id}-label-instructions`;
-	const description =
-		reveal === "sequential" && labels.length > 0
-			? ` aria-describedby="${escapeHtml(instructionId)}"`
-			: "";
-	const instruction =
-		reveal === "sequential"
-			? strings.labeledGraphicSequentialInstruction
-			: strings.labeledGraphicClickToReveal;
-	const interactiveLabels = labels
-		.map((label, index) => {
-			const controlId = `${block.id}-label-${index + 1}`;
-			const popoverId = `${controlId}-popover`;
-			const body = labelBody(label);
-			const labelId =
-				typeof label.id === "string" && label.id.trim()
-					? ` data-label-id="${escapeHtml(label.id)}"`
-					: "";
-			const disabled = reveal === "sequential" && index > 0 ? " disabled" : "";
-			const nextClass =
-				reveal === "sequential" && index === 0 ? " praxity-labeled-graphic-dot--next" : "";
-			return `<div class="praxity-labeled-graphic-marker" data-label-index="${index}"${labelId} style="left:${position(label.x)}%;top:${position(label.y)}%"><button type="button" id="${escapeHtml(controlId)}" class="praxity-labeled-graphic-dot${nextClass}" aria-expanded="false" aria-controls="${escapeHtml(popoverId)}" aria-label="${escapeHtml(`${index + 1}. ${String(label.title ?? "")}`)}"${description}${disabled}>${index + 1}</button><div id="${escapeHtml(popoverId)}" class="praxity-labeled-graphic-popover" role="note" aria-labelledby="${escapeHtml(controlId)}" hidden><strong>${escapeHtml(String(label.title ?? ""))}</strong>${body ? `<div class="praxity-labeled-graphic-body">${body}</div>` : ""}</div></div>`;
-		})
-		.join("");
-	const fallback = `<noscript>${pinList("praxity-labeled-graphic-fallback")}</noscript>`;
-	const progress = formatTemplate(strings.labeledGraphicProgress, {
-		revealed: 0,
-		total: labels.length,
-	});
-	return `<div class="praxity-labeled-graphic-island"><div role="group" aria-label="${escapeHtml(imageLabel)}"${description} class="praxity-labeled-graphic" data-reveal="${reveal}">${image}${interactiveLabels}</div>${labels.length > 0 ? `<p id="${escapeHtml(instructionId)}" class="praxity-labeled-graphic-hint praxity-block-caption">${escapeHtml(instruction)}</p><p class="praxity-block-caption" data-labeled-graphic-progress data-template="${escapeHtml(strings.labeledGraphicProgress)}" aria-live="polite" aria-atomic="true">${escapeHtml(progress)}</p>${fallback}` : ""}</div>`;
-}
-
 function chartText(value: unknown): string {
 	return htmlToPlainText(sanitizeInline(value));
 }
@@ -2239,8 +2125,6 @@ function renderSemanticContent(
 			return renderRating(block, strings);
 		case "signature":
 			return renderSignature(block, strings);
-		case "labeledGraphic":
-			return renderLabeledGraphic(block, strings, reading);
 		case "chart":
 			return renderChart(block, reading);
 		case "stats":

@@ -63,7 +63,7 @@ describe("PageSpeed sample fixture", () => {
 
 		expect(plan("visual-interactions").runtime).toMatchObject({
 			mode: "islands",
-			islands: expect.arrayContaining(["imageComparison", "labeledGraphic"]),
+			islands: expect.arrayContaining(["imageComparison"]),
 		});
 	});
 
@@ -81,7 +81,6 @@ describe("PageSpeed sample fixture", () => {
 		expect(plan("static-baseline").runtime).toEqual({
 			mode: "static",
 			islands: [],
-			legacyReasons: [],
 		});
 	});
 
@@ -89,7 +88,6 @@ describe("PageSpeed sample fixture", () => {
 		expect(plan("summary").runtime).toEqual({
 			mode: "islands",
 			islands: ["accordion", "nav"],
-			legacyReasons: [],
 		});
 	});
 });

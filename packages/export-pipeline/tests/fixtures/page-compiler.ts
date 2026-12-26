@@ -21,7 +21,6 @@ export const compilerIslandAssets = {
 			"signature",
 			"narration",
 			"imageComparison",
-			"labeledGraphic",
 			"card",
 			"doodle",
 			"code",

@@ -207,31 +207,6 @@ function toPipelineFormat(
 	return format;
 }
 
-export async function estimateProjectScorm12Storage(
-	options: Pick<
-		ExportProjectOptions,
-		| "projectDir"
-		| "exportAssetsDir"
-		| "scope"
-		| "lessonFilename"
-		| "workspacePath"
-		| "inheritWorkspaceSettings"
-	>,
-): Promise<Scorm12StorageEstimate> {
-	const input = await buildCourseExportInput({
-		projectDir: options.projectDir,
-		scope: options.scope,
-		lessonFilename: options.lessonFilename,
-		workspacePath: options.workspacePath,
-		inheritWorkspaceSettings: options.inheritWorkspaceSettings,
-		completionThreshold: 0,
-		viewerVersionPath: path.join(options.exportAssetsDir, "viewer.version.json"),
-		loadAssets: false,
-		manifestPolicy: "read-only",
-	});
-	return estimateScorm12Storage(input);
-}
-
 export function exportProject(
 	options: ExportProjectOptions & { format: "pdf" },
 ): Promise<PdfExportProjectResult>;

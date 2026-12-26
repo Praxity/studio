@@ -27,7 +27,6 @@ import {
 	HOST_CONFIG_ID,
 	resolveColorShades,
 	SHELL_CONFIG_ID,
-	themeVarsToCss,
 } from "../html-gen";
 import { generateHtmlPages } from "../html-pages";
 import { LocalStorageRuntime } from "../scorm/local-storage-runtime";
@@ -381,7 +380,6 @@ const testIslandAssets = {
 		signature: "island-signature.js",
 		narration: "island-narration.js",
 		imageComparison: "island-image-comparison.js",
-		labeledGraphic: "island-labeled-graphic.js",
 		card: "island-card.js",
 		table: "island-table.js",
 		code: "island-code.js",
@@ -3016,43 +3014,6 @@ describe("block JSON escaping", () => {
 		expect(html).not.toContain(
 			'class="praxity-block praxity-block-text praxity-block-x" onclick="alert(1)"',
 		);
-	});
-});
-
-describe("themeVarsToCss", () => {
-	it("returns empty string for no theme", () => {
-		expect(themeVarsToCss(undefined)).toBe("");
-		expect(themeVarsToCss({})).toBe("");
-	});
-
-	it("converts camelCase keys to kebab-case CSS vars", () => {
-		const result = themeVarsToCss({ colorAccent: "#ff0000" });
-		expect(result).toContain("--praxity-color-accent: #ff0000");
-	});
-
-	it("generates light variants for semantic colors", () => {
-		const result = themeVarsToCss({ colorAccent: "#4269d0" });
-		expect(result).toContain("--praxity-color-accent-light-10:");
-		expect(result).toContain("--praxity-color-accent-light-15:");
-	});
-
-	it("filters out customCss key", () => {
-		const result = themeVarsToCss({ colorAccent: "#ff0000", customCss: "body{}" });
-		expect(result).not.toContain("customCss");
-		expect(result).not.toContain("--praxity-custom-css");
-	});
-
-	it("emits legacy border radius and semantic radius tokens", () => {
-		const result = themeVarsToCss({
-			borderRadius: "4px",
-			radiusContent: "4px",
-			radiusContainer: "6px",
-			radiusAction: "40px",
-		});
-		expect(result).toContain("--praxity-border-radius: 4px");
-		expect(result).toContain("--praxity-radius-content: 4px");
-		expect(result).toContain("--praxity-radius-container: 6px");
-		expect(result).toContain("--praxity-radius-action: 40px");
 	});
 });
 

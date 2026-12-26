@@ -455,7 +455,7 @@ classic support. The support bundle owns S5 validation, content loading,
 criterion rendering and comparisons. A support load failure keeps the draft
 field usable, shows comparison-unavailable copy and reveals no authored content.
 Editing while restoration loads preserves even an emptied draft and retains
-the submitted comparison. Start over is a quiet secondary action, visible only
+the submitted comparison. Start over is an outlined secondary button, visible only
 after Check or a restored submitted comparison. Part counts name the selected
 state; feedback states use neutral text with decorative icons. The parts label
 uses the scene card's strong label pattern without adding heading levels.
@@ -900,14 +900,6 @@ with the same task and criterion IDs and its matching revision. The prompt
 projection carries no content revision, so admission cannot prove its freshness
 against that caller's source. The project input bridge captures both together.
 
-Sequential labeled graphics display a localized order instruction with a block-specific
-ID. The graphic group and pin buttons reference it with `aria-describedby`. Future
-unrevealed pins stay natively disabled until the preceding pin is revealed. Revealed
-pins remain enabled for rereading, including after restoring partial progress; selecting
-a pin keeps focus there. The retained React projection follows the same availability
-and rereading rules. Unrestricted reveal keeps its existing caption, and the no-JavaScript
-ordered list still exposes every title and description.
-
 Pages outline checkmarks report recorded visits, including entry to an unanswered
 required activity. Their hidden text suffix is "Visited", or "Consultée" for a
 French page and "Consulté" for a French module. A literal space separates the
@@ -1005,14 +997,16 @@ an NVDA recheck, including group action descriptions and terminal summary fallba
 Submitted responses remain readable and noneditable, including matrix and likert
 radios and checkboxes. Matching prompts retain their top alignment when per-pair
 results appear, and their disabled answer text keeps the course text color. Hotspot
-numbers and checks retain their review colors without opacity fading. Retry keeps
+numbers and checks retain their colors without opacity fading. When results are shown, a chosen
+spot's badge changes to a tick or a cross in the success or error text color on the page background,
+and a list under the picture gives each result in words. Retry keeps
 its button mounted until focus reaches the first enabled response, with the question
 text as the fallback. Attempt limits, scoring, required-status handling and saved
 answer formats remain unchanged.
 
 The design token owner derives `--praxity-color-accent-foreground` from the actual
-accent fill. Submitted radio and checkbox marks and selected hotspot badges use
-that foreground; their meaning must survive pale accents in dark themes. Submitted
+accent fill. Submitted radio and checkbox marks, and selected hotspot badges
+without a shown result, use that foreground; their meaning must survive pale accents in dark themes. Submitted
 controls retain a contrasting boundary. Forced-color review marks, badges and
 matching answer text use the Canvas/CanvasText system pair. Legacy section accent
 values outside the token owner's parser retain their existing button-text fallback
@@ -1231,11 +1225,9 @@ so choose-many retains one visible row ring instead of an additional inner input
 
 ## Motion and navigation updates
 
-Decorative labeled-graphic rings and lazy-block loading backgrounds run three
-1.5-second cycles, then stop. Rings animate opacity and transform; loading text
+Lazy-block loading backgrounds run three 1.5-second cycles, then stop. Loading text
 remains readable throughout and persists until the real block finishes loading.
-Each newly available sequential graphic label gets its own bounded cue. These
-decorations never determine loading completion or whether a label can be opened.
+The background never determines loading completion.
 
 Sidebar grid columns change immediately while the menu retains its transform
 transition. Scroll progress uses a full-width fill with `scaleX` and an origin at
