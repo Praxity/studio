@@ -55,6 +55,7 @@ import {
 	type UnresolvedNode,
 } from "./html-gen.ts";
 import { generateHtmlPages } from "./html-pages.ts";
+import { linkLearnerPage } from "./learner-page.ts";
 import type { ModuleDeckOptions } from "./module-deck";
 import { optimizeResolvedImages } from "./optimize-resolved-images.ts";
 import { hasAnswerKeys } from "./patterns/choice/answer-key.ts";
@@ -1286,6 +1287,7 @@ async function fillDeploymentHead(
 	minimumPages: number,
 	courseHomeUrl: string | null | undefined,
 	review: boolean,
+	learnerPage: boolean,
 ): Promise<void> {
 	let filled = 0;
 	for (const filePath of await enumerateFiles(distDir)) {
@@ -1293,8 +1295,9 @@ async function fillDeploymentHead(
 		const absolutePath = path.join(distDir, filePath);
 		const source = await fs.readFile(absolutePath, "utf-8");
 		const html = deployReviewOnly(source, review);
-		const deployed = withDeploymentHead(filePath, html, head, courseHomeUrl, hasAnswerKeys(source));
+		let deployed = withDeploymentHead(filePath, html, head, courseHomeUrl, hasAnswerKeys(source));
 		if (deployed !== null) filled += 1;
+		if (deployed !== null && learnerPage) deployed = linkLearnerPage(deployed, filePath);
 		if ((deployed ?? html) !== source) await fs.writeFile(absolutePath, deployed ?? html);
 	}
 	if (filled < minimumPages) {
@@ -1386,6 +1389,7 @@ async function applyDeploymentTarget(
 				? artifact.course.courseHomeUrl
 				: null,
 		reviewHead !== null,
+		target.format === "runtime",
 	);
 }
 

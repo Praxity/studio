@@ -38,7 +38,7 @@ async function open(
 		deck,
 	};
 	const { window } = new JSDOM(
-		`<head><meta name="praxity-learner" content="${learner}" data-signed-in-for="${signedInFor}"></head><body><main></main><a id="next" data-page-direction="next" data-page-slug="next">Next</a><a id="previous" data-page-direction="previous" data-page-slug="previous">Previous</a><a id="menu" data-page-slug="menu">Lesson</a><a id="author">Read more</a>${deck ? '<section id="deck-completion" hidden></section><button id="deck-next"></button>' : ""}<script id="praxity-host-config" type="application/json">${JSON.stringify(host)}</script><script id="praxity-deployment-config" type="application/json">${JSON.stringify({ format: "runtime", version: "version-1", lessons })}</script></body>`,
+		`<head><meta name="praxity-learner" content="${learner}" data-signed-in-for="${signedInFor}"></head><body><main></main><a id="next" data-page-direction="next" data-page-slug="next">Next</a><a id="previous" data-page-direction="previous" data-page-slug="previous">Previous</a><a id="menu" data-page-slug="menu">Lesson</a><a id="author">Read more</a>${deck ? '<a class="deck-glossary-link" href="/start?to=%2Fleave.html">Your answers and sign-out</a><section id="deck-completion" hidden></section><button id="deck-next"></button>' : ""}<script id="praxity-host-config" type="application/json">${JSON.stringify(host)}</script><script id="praxity-deployment-config" type="application/json">${JSON.stringify({ format: "runtime", version: "version-1", lessons })}</script></body>`,
 		{ url: `https://course.example.org/${pageId}.html${query}` },
 	);
 	Object.defineProperty(window, "localStorage", { value: local });
@@ -84,6 +84,18 @@ it("reports a lesson once when it opens, and when the learner selects Next on it
 	await select("next", "a2");
 	await open("b1");
 	expect(sent).toEqual(["opened arrive", "finished arrive", "opened leave"]);
+});
+
+it("brings the learner back to the slide they were on", async () => {
+	const window = await open("b1", { deck: true });
+	const link = window.document.querySelector(".deck-glossary-link");
+	const show = (pageId: string) =>
+		window.dispatchEvent(
+			new window.CustomEvent("praxity:active-page-change", { detail: { pageId } }),
+		);
+	show("b1");
+	show("b2");
+	expect(link?.getAttribute("href")).toBe("/start?to=%2Fleave.html%23b2");
 });
 
 it.each(["previous", "menu", "author"] as const)(

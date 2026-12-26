@@ -91,8 +91,7 @@ export function enhanceHighlight(root: HTMLElement): Instance {
 	const memory = doc.createElement("p");
 	memory.className = "praxity-assessment-choice-hint";
 	memory.setAttribute("data-highlight-memory-notice", "");
-	const sends = doc.querySelector('meta[name="praxity-learner"]') !== null;
-	memory.textContent = sends ? host.highlightSentNotice : host.highlightMemoryNotice;
+	memory.textContent = host.highlightMemoryNotice;
 	const current = () => !destroyed && root.isConnected && instances.get(root) === instance;
 	function listen(target: HTMLElement, type: string, handler: (event: Event) => void) {
 		const guarded = (event: Event) => {
@@ -235,7 +234,6 @@ export function enhanceHighlight(root: HTMLElement): Instance {
 			flow.hidden = true;
 			instructions.hidden = true;
 			memory.remove();
-			submit.removeAttribute("aria-describedby");
 			delete root.dataset.highlightEnhanced;
 			instances.delete(root);
 		},
@@ -292,11 +290,7 @@ export function enhanceHighlight(root: HTMLElement): Instance {
 		passage.setAttribute("aria-describedby", instructions.id);
 		instructions.hidden = false;
 		flow.hidden = false;
-		if (sends) {
-			memory.id = `${instructions.id}-sent`;
-			submit.setAttribute("aria-describedby", memory.id);
-			flow.before(memory);
-		} else root.append(memory);
+		root.append(memory);
 		root.dataset.highlightEnhanced = "";
 		instances.set(root, instance);
 		removals.push(preservePrintFocus(root, current));

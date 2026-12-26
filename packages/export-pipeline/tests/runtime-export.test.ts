@@ -1,5 +1,6 @@
 import { readLesson, readSelfCheckContent, readWriteDistractorsContent } from "@praxity/grammar";
 import AdmZip from "adm-zip";
+import { JSDOM } from "jsdom";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import {
 	type CourseArtifact,
@@ -124,7 +125,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(() => artifact?.dispose());
 
-it("puts the HTML export in site/, changing only the host settings and the host script", () => {
+it("puts the HTML export in site/, changing only the host settings, the host script and the menu link", () => {
 	const { version, lessons } = JSON.parse(runtime.get("course.json") as string);
 	const lessonPages = lessons.map(({ id, pageIds }: Record<string, unknown>) => ({ id, pageIds }));
 	expect(version).toMatch(/^[a-f0-9]{64}$/u);
@@ -148,7 +149,11 @@ it("puts the HTML export in site/, changing only the host settings and the host 
 						`type="application/json">{"format":"runtime","version":"${version}","lessons":${JSON.stringify(lessonPages)}}<`,
 						() => "FORMAT",
 					)
-					.replaceAll(runtimeHost, "HOST"),
+					.replaceAll(runtimeHost, "HOST")
+					.replace(
+						/<hr class="praxity-native-reference-divider" \/><div class="praxity-native-reference"><a class="deck-glossary-link" href="\/start\?to=[^"]*">[^<]*<\/a><\/div>/,
+						"",
+					),
 			]),
 	);
 	const expected = new Map(
@@ -164,6 +169,56 @@ it("puts the HTML export in site/, changing only the host settings and the host 
 	expect(site.get("practice.html")).toContain("FORMAT");
 	expect(Object.fromEntries(site)).toEqual(Object.fromEntries(expected));
 });
+const learnerPageLinks = (text = "") =>
+	[...new JSDOM(text).window.document.querySelectorAll<HTMLAnchorElement>('a[href^="/start"]')].map(
+		(link) => [
+			link.getAttribute("href"),
+			link.textContent,
+			link.closest("nav, main")?.id || link.closest("nav, main")?.className,
+		],
+	);
+it.each([
+	["a menu", {}, "course-nav-sidebar"],
+	[
+		"a menu behind a button",
+		{ navToggles: { navOutline: false, navHamburgerMenu: true } },
+		"course-nav-sidebar",
+	],
+	["no menu", { navToggles: { navOutline: false, navHamburgerMenu: false } }, "main-content"],
+	["slides", { navigationStyle: "slides" }, "course-nav-sidebar"],
+	["guided slides", { navigationStyle: "slides", moduleDeck: {} }, "deck-outline"],
+] as const)(
+	"links every page to the learner's own page in a course with %s",
+	async (_, design, place) => {
+		const lesson =
+			"# Practice\n\n::: self-check Expliquez. {required private=false}\nmodel: Oui.\n\n:: Exemple\nmissed: Ajoutez-en un.\n:::\n\n---\n\n# More\n\nAnd this.\n";
+		const compiled = await compileCourse({
+			...course({ fr: lesson }),
+			...design,
+		});
+		try {
+			const deployed = async (format: "runtime" | "html") =>
+				files((await deployCourse(compiled, { format })).zip);
+			const pages = [...(await deployed("runtime"))].filter(([, text]) =>
+				text.includes('id="praxity-deployment-config"'),
+			);
+			expect(pages.length).toBeGreaterThan(0);
+			for (const [name, text] of pages)
+				expect(learnerPageLinks(Buffer.from(text, "latin1").toString("utf8")), name).toEqual([
+					[
+						`/start?to=${encodeURIComponent(name.slice("site".length))}`,
+						"Vos réponses et déconnexion",
+						place,
+					],
+				]);
+			for (const text of (await deployed("html")).values())
+				expect(text).not.toContain("/start?to=");
+		} finally {
+			await compiled.dispose();
+		}
+	},
+);
+
 it("lists the lessons, questions and right answers in course.json", () => {
 	const text = Buffer.from(runtime.get("course.json") ?? "", "latin1").toString("utf8");
 	expect(JSON.parse(text)).toEqual({

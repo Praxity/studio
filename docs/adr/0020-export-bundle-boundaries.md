@@ -106,6 +106,8 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
 - A lesson finishes only when the learner selects Next on its last page, or Finish at the end of a module deck. A swipe and an arrow key press the same Next. The page records which lesson Next was selected in, and the page that opens reports it, because a rule or a required activity can stop Next after it is pressed. So the page the learner lands on doesn't matter, and a rule can send Next past the lesson that follows. A page opened by the browser's Back or Forward never reports a finish. Opening pages, the course menu, a link in the page, time and scrolling never count. A module deck reports its lesson as opened when it shows a slide, because it can first send the learner back to an earlier lesson. Each page carries the course's lessons and their pages for this. Governed code: `packages/export-pipeline/template/src/hosts/runtime-lessons.ts`, `followLessons`.
 
+- Every page of a `runtime` course links to the host's page for the learner's answers and sign-out. The link is added when the course is deployed, not when it is compiled, so the other formats' pages stay the same. In a module deck it sits with the glossary link, at the end of the slide outline. A deck whose author turned the outline off shows it again for this link, as it does for a glossary, because sign-out has no other place there. Deployment fails if a page has no place for the link. Governed code: `packages/export-pipeline/src/learner-page.ts`, `linkLearnerPage`; `packages/export-pipeline/template/src/hosts/runtime.ts`, `returnToSlide`.
+
 ## Consequences
 
 Preserve these constraints when changing the named owners. A replacement needs the same output, failure handling and platform coverage.
