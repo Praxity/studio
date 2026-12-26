@@ -2103,7 +2103,7 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 				);
 			}
 			lines.push(
-				`<li><a href="${href}"${nativeNav ? ` data-page-id="${escapeHtml(entry.pageId)}" data-page-slug="${escapeHtml(entry.slug)}" data-page-number="${entryIndex + 1}" data-page-index="${entryIndex}"` : outlineMarks ? ` data-page-id="${escapeHtml(entry.pageId)}"` : ""}${isCurrent ? ' aria-current="page"' : ""}><span class="praxity-outline-label">${escapeHtml(fullyDecodeEntities(entry.title))}</span>${outlineMarks ? `${outlineStatus()}<span class="praxity-sr-only praxity-nav-progress-label" hidden></span>` : ""}</a></li>`,
+				`<li><a href="${href}"${outlineMarks ? ` data-page-id="${escapeHtml(entry.pageId)}"` : ""} data-page-slug="${escapeHtml(entry.slug)}"${nativeNav ? ` data-page-number="${entryIndex + 1}" data-page-index="${entryIndex}"` : ""}${isCurrent ? ' aria-current="page"' : ""}><span class="praxity-outline-label">${escapeHtml(fullyDecodeEntities(entry.title))}</span>${outlineMarks ? `${outlineStatus()}<span class="praxity-sr-only praxity-nav-progress-label" hidden></span>` : ""}</a></li>`,
 			);
 		}
 		lines.push("</ol>");
