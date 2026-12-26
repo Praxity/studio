@@ -64,8 +64,7 @@ describe.each(sourceEditCorpus)("byte contract: $name", (entry) => {
 			expect(result.ok, JSON.stringify(result)).toBe(true);
 			if (!result.ok) throw new Error(result.code);
 			const edits = result.files.flatMap((file) => file.edits);
-			if (spec.readOnly) expect(edits).toEqual([]);
-			else expect(edits.length).toBeGreaterThan(0);
+			expect(edits.length).toBeGreaterThan(0);
 			for (const edit of edits) {
 				expect(edit.start).toBeGreaterThanOrEqual(spec.range.start);
 				expect(edit.end).toBeLessThanOrEqual(spec.range.end);

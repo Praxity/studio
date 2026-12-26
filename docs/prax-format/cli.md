@@ -617,8 +617,8 @@ Values that parse as JSON retain their JSON types. Other values are strings.
 To supply a literal string such as `true`, pass a JSON-quoted string. Duplicate
 argument names and selector combinations refuse. This slice supports one existing
 source node per invocation. Single-node eligibility is probed through the registry;
-operations requiring insertion points, inline guards, several nodes or persisted
-clipboard state are unavailable. `--batch` refuses the whole invocation before
+operations requiring insertion points, inline guards or several nodes are
+unavailable. `--batch` refuses the whole invocation before
 applying any member. Atomic batch support needs a service adapter.
 
 For annotations, `praxity inspect <course> --text-fields --json` returns only

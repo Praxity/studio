@@ -162,9 +162,7 @@ for (const [operation, argumentsAllowed] of Object.entries(operationRegistry)) {
 				code: expect.stringMatching(/^(invalid-args|not-allowed)$/),
 			});
 			if (output.ok) throw new Error("Hostile name was acknowledged");
-			const specific = ["insertBlock", "insertPage", "pasteBlocks", "mergeBlocks"].includes(
-				operation,
-			)
+			const specific = ["insertBlock", "insertPage", "mergeBlocks"].includes(operation)
 				? fr.edit.needsLessonFile
 				: operation === "setText"
 					? fr.edit.setTextArguments
