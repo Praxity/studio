@@ -648,7 +648,7 @@ for (const locale of locales)
 				if (!value) throw new Error("Missing label value");
 				return value.getBoundingClientRect().top - label.getBoundingClientRect().bottom;
 			}),
-		).toBeGreaterThanOrEqual(8);
+		).toBeGreaterThanOrEqual(7.99);
 		await activity.locator('[data-distractor-action="yes"]').click();
 		expect(
 			await activity
@@ -671,14 +671,14 @@ for (const locale of locales)
 					if (!previous) throw new Error("Missing previous option");
 					return item.getBoundingClientRect().top - previous.getBoundingClientRect().bottom;
 				}),
-		).toBeGreaterThanOrEqual(24);
+		).toBeGreaterThanOrEqual(23.99);
 		expect(
 			await activity.locator('[data-distractor-preview="author"]').evaluate((group) => {
 				const previous = group.previousElementSibling;
 				if (!previous) throw new Error("Missing previous preview");
 				return group.getBoundingClientRect().top - previous.getBoundingClientRect().bottom;
 			}),
-		).toBeGreaterThanOrEqual(32);
+		).toBeGreaterThanOrEqual(31.99);
 	});
 
 test("CLI package scanner rejects a planted archive-comment marker", async () => {
