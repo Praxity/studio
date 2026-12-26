@@ -13,7 +13,7 @@ export function resumeFocusTarget(content: HTMLElement, headings = "h1, h2"): HT
 		[...content.querySelectorAll<HTMLElement>(headings)].find((heading) => {
 			if (
 				heading.closest(
-					"[hidden],[inert],[aria-hidden='true'],.praxity-sr-only,details:not([open])",
+					"[hidden],[inert],[aria-hidden='true'],.praxity-sr-only,details:not([open]),[data-assessment-group-results]",
 				)
 			)
 				return false;

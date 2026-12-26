@@ -72,7 +72,6 @@ it("leaves names, hidden pages and misspelled blocks to their own checks", () =>
 		`# One\n${rule("nothere.wrong is true", "ready is true")}`,
 		`# One\n${question}# Draft {hide}\n${wrong}`,
 		`# One\n${question.replace("choice", "chioce")}${wrong}`,
-		`# One\n::: note Tip {name=quiz}\nText.\n:::\n${question}${rule('quiz.result is "correct"')}`,
 	])
 		expect(refusals("en", source)).toEqual([]);
 });

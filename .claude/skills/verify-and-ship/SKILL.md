@@ -17,7 +17,7 @@ Docs-only means no changed file matches the `changes` job's `code` filter in `.g
 **/*.ts, **/*.tsx, **/*.js, **/*.jsx, **/*.mjs, **/*.mts, **/*.css
 pnpm-lock.yaml, pnpm-workspace.yaml, patches/**
 package.json, **/package.json, tsconfig*.json, biome.json
-.github/workflows/ci.yml, .github/workflows/cli-candidate.yml, .github/workflows/cli-proof.yml
+.github/workflows/ci.yml, .github/workflows/cli-proof.yml
 apps/cli/scripts/build-cli-archives.sh
 **/*.prax, docs/test-fixtures/**, docs/prax-format/reference/blocks.json
 ```

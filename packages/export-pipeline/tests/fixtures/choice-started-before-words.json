@@ -1,0 +1,30 @@
+{
+	"scorm12": {
+		"cmi.core.lesson_status": "completed",
+		"cmi.suspend_data": "{\"visitedPages\":[\"page\"],\"interactions\":[{\"id\":\"compare\",\"response\":\"\",\"correct\":false,\"score\":0,\"attemptsUsed\":1,\"maxAttempts\":2,\"contentSignature\":\"s96:pLTYcD_xuLYEH3ED\",\"timestamp\":1798235474724}],\"custom\":\"{\\\"blockState\\\":{\\\"compare\\\":{\\\"version\\\":1,\\\"kind\\\":\\\"assessment\\\",\\\"assessmentType\\\":\\\"choice\\\",\\\"attemptCount\\\":1,\\\"checked\\\":true,\\\"correct\\\":false,\\\"completed\\\":false,\\\"interacted\\\":true,\\\"answer\\\":[\\\"less\\\"],\\\"reviewedChoiceIds\\\":[\\\"less\\\"],\\\"contentSignature\\\":\\\"s96:pLTYcD_xuLYEH3ED\\\",\\\"writtenAt\\\":1798235474724}}}\"}",
+		"cmi.core.lesson_location": "index.html?praxity-page=page",
+		"cmi.core.exit": "",
+		"cmi.core.session_time": "0000:00:00.07",
+		"cmi.interactions.0.id": "compare",
+		"cmi.interactions.0.type": "performance",
+		"cmi.interactions.0.result": "wrong",
+		"cmi.interactions.0.weighting": "0",
+		"cmi.interactions.0.student_response": "5-3-2",
+		"cmi.interactions._count": "1"
+	},
+	"scorm2004": {
+		"cmi.completion_status": "completed",
+		"cmi.suspend_data": "{\"visitedPages\":[\"page\"],\"blockState\":{\"compare\":{\"version\":1,\"kind\":\"assessment\",\"assessmentType\":\"choice\",\"attemptCount\":1,\"checked\":true,\"correct\":false,\"completed\":false,\"interacted\":true,\"answer\":[\"less\"],\"reviewedChoiceIds\":[\"less\"],\"contentSignature\":\"s96:pLTYcD_xuLYEH3ED\",\"writtenAt\":1798235474873}},\"interactions\":[{\"id\":\"compare\",\"response\":\"5-3-2\",\"correct\":false,\"score\":0,\"attemptsUsed\":1,\"maxAttempts\":2,\"contentSignature\":\"s96:pLTYcD_xuLYEH3ED\",\"timestamp\":1798235474873}]}",
+		"cmi.location": "index.html?praxity-page=page",
+		"cmi.exit": "suspend",
+		"cmi.session_time": "PT0.05S",
+		"cmi.interactions.0.id": "compare",
+		"cmi.interactions.0.type": "choice",
+		"cmi.interactions.0.learner_response": "5_3_2",
+		"cmi.interactions.0.result": "incorrect",
+		"cmi.interactions.0.description": "{lang=en}Which is true?",
+		"cmi.interactions.0.weighting": "0",
+		"cmi.interactions.0.timestamp": "2026-12-25T21:51:14.87Z",
+		"cmi.interactions._count": "1"
+	}
+}

@@ -996,11 +996,6 @@ export function checkSelfCheckOwners(path, source, program) {
 			expression === "import(moduleUrl)"
 		)
 			return;
-		if (
-			path === "scripts/install-internal-studio.mjs" &&
-			expression === "import(pathToFileURL(join(root, path)).href)"
-		)
-			return;
 		const binding = authorBinding(node);
 		const name = memberName(node);
 		const compilerName = ts.isElementAccessExpression(node)

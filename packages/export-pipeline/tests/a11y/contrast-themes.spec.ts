@@ -414,6 +414,114 @@ test.describe("theme variants", () => {
 			);
 		});
 
+	for (const mode of ["light", "dark", "custom"] as const)
+		test(`text fields share one clear border, and tick boxes and circles another ${mode}`, async ({
+			page,
+		}) => {
+			const baseUrl = readThemeVariantUrl(THEME_URLS[mode]);
+			expect(baseUrl, `Missing theme URL for '${mode}'`).toBeTruthy();
+			if (!baseUrl) return;
+			await page.goto(`${baseUrl}/page-3.html`, { waitUntil: "domcontentloaded" });
+			await waitForHydration(page);
+			await waitForAssessmentHydration(page);
+			const question = page
+				.locator('[data-island="assessment"]')
+				.filter({ has: page.locator("textarea") });
+			await question.locator("textarea").evaluate((field) => {
+				field.insertAdjacentHTML(
+					"afterend",
+					`<div data-probe="fields">
+						<textarea class="praxity-assessment-text-input"></textarea>
+						<select class="praxity-assessment-select-input"></select>
+						<input class="praxity-fill-blank-input">
+						<label class="praxity-rating-option praxity-rating-numeric">1</label>
+					</div>
+					<div data-probe="ticks">
+						<label class="praxity-assessment-choice-option"><input type="checkbox"></label>
+						<label class="praxity-assessment-table-control"><input type="checkbox" class="mantine-Checkbox-input"></label>
+						<div class="praxity-checklist-items"><div data-checklist-item><input type="checkbox"></div></div>
+						<div data-self-check-parts><label><input type="checkbox"></label></div>
+					</div>
+					<div data-probe="circles">
+						<label class="praxity-assessment-table-control"><input type="radio" class="mantine-Radio-radio"></label>
+						<div class="praxity-ag-radio-row"><input type="radio" class="praxity-ag-radio"></div>
+					</div>`,
+				);
+			});
+			const outlines: Record<string, string> = {};
+			for (const [probe, count] of [
+				["fields", 4],
+				["ticks", 4],
+				["circles", 2],
+			] as const) {
+				const controls = question.locator(
+					`[data-probe="${probe}"] :is(textarea, select, input, .praxity-rating-numeric)`,
+				);
+				await expect(controls).toHaveCount(count);
+				const borders = await controls.evaluateAll((elements) =>
+					elements.map((element) => {
+						const { borderTopColor, borderTopStyle, borderTopWidth, borderTopLeftRadius } =
+							getComputedStyle(element);
+						return { borderTopColor, borderTopStyle, borderTopWidth, borderTopLeftRadius };
+					}),
+				);
+				for (const border of borders) expect(border).toEqual(borders[0]);
+				const { borderTopColor, borderTopStyle, borderTopWidth } = borders[0];
+				outlines[probe] = `${borderTopWidth} ${borderTopStyle} ${borderTopColor}`;
+				for (const control of await controls.all())
+					for (const inside of [true, false])
+						expect(
+							await computedContrast(control, "borderTopColor", inside),
+						).toBeGreaterThanOrEqual(3);
+			}
+			expect(outlines.circles).toBe(outlines.ticks);
+		});
+
+	test("the four practice activities share a title size and a privacy line", async ({ page }) => {
+		const baseUrl = readThemeVariantUrl(THEME_URLS.light);
+		expect(baseUrl, "Missing light theme URL").toBeTruthy();
+		if (!baseUrl) return;
+		await page.goto(`${baseUrl}/page-3.html`, { waitUntil: "domcontentloaded" });
+		await waitForHydration(page);
+		const probe = page.locator("[data-probe]");
+		await page
+			.locator(".praxity-block")
+			.first()
+			.evaluate((block) => {
+				block.insertAdjacentHTML(
+					"beforebegin",
+					`<div data-probe>
+						<div class="praxity-self-check"><div class="praxity-scene"><div class="praxity-scene-title"><div class="praxity-assessment-question-header"><h2 class="praxity-assessment-stem">Task</h2></div></div></div><p data-self-check-mode>Notice</p></div>
+						<div class="praxity-highlight" data-highlight><h3>Task</h3><p class="praxity-assessment-choice-hint" data-highlight-memory-notice>Notice</p></div>
+						<div class="praxity-write-distractors praxity-self-check"><h3>Task</h3><p data-distractor-destination>Notice</p></div>
+						<div class="praxity-retrieval-sheet" data-retrieval-sheet><h2>Task</h2><p data-retrieval-memory-notice>Notice</p><div data-retrieval-side="front"><h4>Questions</h4></div></div>
+					</div>`,
+				);
+			});
+		const text = (selector: string) =>
+			probe.locator(selector).evaluateAll((elements) =>
+				elements.map((element) => {
+					const { color, fontSize, fontWeight, lineHeight } = getComputedStyle(element);
+					return { color, fontSize, fontWeight, lineHeight };
+				}),
+			);
+		const titles = (await text(":is(h2, h3)")).map(({ fontSize }) => fontSize);
+		expect(titles).toHaveLength(4);
+		const question = page.locator("p.praxity-assessment-stem").first();
+		for (const title of titles)
+			await expect(question, "one title size, the same as a question's").toHaveCSS(
+				"font-size",
+				title,
+			);
+		expect(
+			Number.parseFloat((await text("h4"))[0].fontSize),
+			"a side of the sheet is quieter than its title",
+		).toBeLessThan(Number.parseFloat(titles[0]));
+		const notices = await text("p");
+		expect(notices).toHaveLength(4);
+		for (const notice of notices) expect(notice).toEqual(notices[0]);
+	});
+
 	for (const mode of ["light", "dark"] as const) {
 		for (const forcedColors of ["none", "active"] as const) {
 			test(`assessment controls retain contrast with their owning tokens ${mode} ${forcedColors}`, async ({

@@ -1150,6 +1150,27 @@ textarea {
 	font-size: var(--type-small);
 }
 
+[data-praxity-root] #main-content .praxity-ag-review-links > :is(h2, h3, h4, h5, h6) {
+	margin: 0;
+	font-size: var(--type-body);
+}
+
+.praxity-ag-review-links svg {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+[data-praxity-root] .praxity-ag-review-links .praxity-choice-status {
+	align-items: baseline;
+}
+
+[data-praxity-root] .praxity-ag-review-links .praxity-choice-status > svg {
+	align-self: center;
+}
+
 .praxity-ag-review-links a {
 	display: inline-flex;
 	align-items: center;

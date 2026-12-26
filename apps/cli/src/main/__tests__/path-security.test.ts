@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, open, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,7 +6,6 @@ import {
 	createFileWithin,
 	readFileWithin,
 	resolveWritablePathWithin,
-	sha256FileWithin,
 	writeFileAtomicallyWithin,
 	writeFileWithin,
 } from "../path-security";
@@ -31,7 +29,6 @@ describe("project path security", () => {
 				);
 			}
 			await expect(readFileWithin(home, target, "utf8")).rejects.toThrow(/private lock cache/i);
-			await expect(sha256FileWithin(home, target)).rejects.toThrow(/private lock cache/i);
 			await expect(writeFileWithin(home, target, "bad")).rejects.toThrow(/private lock cache/i);
 			await expect(createFileWithin(home, join(cache, "new.sqlite"), "bad")).rejects.toThrow(
 				/private lock cache/i,
@@ -67,33 +64,10 @@ describe("project path security", () => {
 		await expect(
 			readFileWithin(project, join(project, "escape", "secret.txt"), "utf-8"),
 		).rejects.toThrow("Path traversal blocked");
-		await expect(sha256FileWithin(project, join(project, "escape", "secret.txt"))).rejects.toThrow(
-			"Path traversal blocked",
-		);
 		await expect(
 			writeFileWithin(project, join(project, "escape", "new.txt"), "bad"),
 		).rejects.toThrow("Path traversal blocked");
 		expect(await readFile(join(outside, "secret.txt"), "utf-8")).toBe("secret");
-	});
-
-	it("hashes every chunk and observes a replacement at the same path", async () => {
-		const project = await mkdtemp(join(tmpdir(), "praxity-hash-"));
-		try {
-			await expect(sha256FileWithin(project, project)).rejects.toThrow();
-			const target = join(project, "media.bin");
-			const bytes = Buffer.alloc(200_000, "a");
-			bytes[bytes.length - 1] = 98;
-			await writeFile(target, bytes);
-			expect(await sha256FileWithin(project, target)).toBe(
-				createHash("sha256").update(bytes).digest("hex"),
-			);
-			await writeFile(target, "");
-			expect(await sha256FileWithin(project, target)).toBe(
-				"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-			);
-		} finally {
-			await rm(project, { recursive: true, force: true });
-		}
 	});
 });
 

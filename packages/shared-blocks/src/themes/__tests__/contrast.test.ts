@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-	checkContrastPairs,
-	getContrastRatio,
-	parseHex,
-	relativeLuminanceFromHex,
-} from "../contrast";
+import { getContrastRatio, parseHex, relativeLuminanceFromHex } from "../contrast";
 
 describe("parseHex", () => {
 	it("parses 6-digit hex", () => {
@@ -62,65 +57,5 @@ describe("getContrastRatio", () => {
 		const a = getContrastRatio("#336699", "#ffffff");
 		const b = getContrastRatio("#ffffff", "#336699");
 		expect(a).toEqual(b);
-	});
-});
-
-describe("checkContrastPairs", () => {
-	it("returns no warnings for high-contrast theme", () => {
-		const warnings = checkContrastPairs({
-			background: "#ffffff",
-			text: "#000000",
-			accent: "#0050a0",
-			buttonBackground: "#000000",
-			buttonText: "#ffffff",
-			success: "#007000",
-			error: "#cc0000",
-			warning: "#805500",
-		});
-		expect(warnings).toHaveLength(0);
-	});
-	it("warns for low-contrast text on background", () => {
-		const warnings = checkContrastPairs({
-			background: "#ffffff",
-			text: "#cccccc",
-			accent: "#0050a0",
-			buttonBackground: "#000000",
-			buttonText: "#ffffff",
-			success: "#007000",
-			error: "#cc0000",
-			warning: "#805500",
-		});
-		expect(warnings.length).toBeGreaterThan(0);
-		expect(warnings[0].pair).toBe("text-on-background");
-	});
-	it("skips pairs with invalid colors", () => {
-		const warnings = checkContrastPairs({
-			background: "#ffffff",
-			text: "#ff",
-			accent: "#0050a0",
-			buttonBackground: "#000000",
-			buttonText: "#ffffff",
-			success: "#007000",
-			error: "#cc0000",
-			warning: "#805500",
-		});
-		expect(Array.isArray(warnings)).toBe(true);
-	});
-	it("uses the 4.5:1 body-text threshold for every status colour", () => {
-		const warnings = checkContrastPairs({
-			background: "#ffffff",
-			text: "#000000",
-			accent: "#0050a0",
-			buttonBackground: "#000000",
-			buttonText: "#ffffff",
-			success: "#777777",
-			error: "#777777",
-			warning: "#777777",
-		});
-		expect(warnings.map((warning) => warning.pair)).toEqual([
-			"success-on-background",
-			"warning-on-background",
-			"error-on-background",
-		]);
 	});
 });

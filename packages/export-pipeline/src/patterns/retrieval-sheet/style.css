@@ -144,7 +144,13 @@
 
 @media print {
 	.praxity-retrieval-sheet
-		:is([data-retrieval-controls], .praxity-tabs-list, button, [role="status"]),
+		:is(
+			[data-retrieval-controls],
+			[data-retrieval-memory-notice],
+			.praxity-tabs-list,
+			button,
+			[role="status"]
+		),
 	.praxity-retrieval-sheet[data-retrieval-enhanced] > .praxity-retrieval-sheet-secondary {
 		display: none !important;
 	}

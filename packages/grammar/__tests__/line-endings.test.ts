@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-	findFrontmatterEndOffset,
-	parseFrontmatter,
-	preserveLineEndings,
-	setFrontmatterPath,
-	setYamlPath,
-} from "../src/index.ts";
+import { findFrontmatterEndOffset, parseFrontmatter, preserveLineEndings } from "../src/index.ts";
 import {
 	readBlockFixture as readBlockSource,
 	readBlockFixture as readSource,
@@ -16,15 +10,6 @@ const LF =
 const CRLF = LF.replace(/\n/g, "\r\n");
 
 describe("line endings at the parser boundary", () => {
-	it.each([true, false])(
-		"metadata edit retains every mixed-ending body byte, frontmatter %s",
-		(exists) => {
-			const body = "# Welcome\r\n\nBody.\r\nOther.\n";
-			const prefix = exists ? "---\r\ntitle: Lesson\r\n---\r\n\n" : "";
-			const edited = setFrontmatterPath(prefix + body, ["design", "accent"], "#123456");
-			expect(edited.slice(edited.indexOf("# Welcome"))).toBe(body);
-		},
-	);
 	it.each(["\n", "\r\n", "\r"])(
 		"keeps fragment boundaries when adapting line endings, %j",
 		(eol) => {
@@ -72,21 +57,6 @@ describe("line endings at the parser boundary", () => {
 	it("locates the raw body after CRLF blank lines for byte-preserving source edits", () => {
 		expect(CRLF.slice(findFrontmatterEndOffset(CRLF))).toBe(
 			LF.slice(findFrontmatterEndOffset(LF)).replace(/\n/g, "\r\n"),
-		);
-	});
-
-	it("preserves CRLF in YAML and frontmatter writes", () => {
-		expect(setYamlPath("# Comment\r\n", ["title"], "Edited")).toBe(
-			"# Comment\r\ntitle: Edited\r\n",
-		);
-		expect(setYamlPath("# Comment\r\ntitle: Original\r\n", ["title"], "Edited")).toBe(
-			"# Comment\r\ntitle: Edited\r\n",
-		);
-		expect(setFrontmatterPath(CRLF, ["title"], "Edited")).toBe(
-			CRLF.replace("title: Lesson", "title: Edited"),
-		);
-		expect(setFrontmatterPath("# Welcome\r\n\r\nBody.\r\n", ["title"], "Added")).toBe(
-			"---\r\ntitle: Added\r\n---\r\n\r\n# Welcome\r\n\r\nBody.\r\n",
 		);
 	});
 });

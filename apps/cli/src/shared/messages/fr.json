@@ -492,42 +492,6 @@
 			"sequence-too-many-items": {
 				"title": "Trop d’étapes de séquence",
 				"description": "Utilisez au plus huit étapes, ou répartissez-les entre plusieurs séquences ou pages."
-			},
-			"theme-text-on-background-contrast": {
-				"title": "Contraste du texte et de l’arrière-plan",
-				"description": "Modifiez la couleur du texte ou l’arrière-plan pour atteindre un rapport de contraste de 4,5:1."
-			},
-			"theme-button-text-contrast": {
-				"title": "Contraste du texte du bouton",
-				"description": "Modifiez la couleur du texte ou du bouton pour atteindre un rapport de contraste de 4,5:1."
-			},
-			"theme-accent-on-background-contrast": {
-				"title": "Contraste d’accent et d’arrière-plan",
-				"description": "Modifiez la couleur d’accent ou l’arrière-plan pour atteindre un rapport de contraste de 3:1."
-			},
-			"theme-success-on-background-contrast": {
-				"title": "Contraste de la couleur de réussite",
-				"description": "Modifiez la couleur de réussite ou l’arrière-plan pour atteindre un rapport de contraste de 4,5:1."
-			},
-			"theme-warning-on-background-contrast": {
-				"title": "Contraste de la couleur d’avertissement",
-				"description": "Modifiez la couleur d’avertissement ou l’arrière-plan pour atteindre un rapport de contraste de 4,5:1."
-			},
-			"theme-error-on-background-contrast": {
-				"title": "Contraste de la couleur d’erreur",
-				"description": "Modifiez la couleur d’erreur ou l’arrière-plan pour atteindre un rapport de contraste de 4,5:1."
-			},
-			"line-height-minimum": {
-				"title": "Interligne insuffisant",
-				"description": "Augmentez l’interligne à au moins 1,5 pour faciliter la lecture du corps du texte."
-			},
-			"font-size-minimum": {
-				"title": "Taille de police trop petite",
-				"description": "Augmentez la taille de la police de base à au moins 16 px afin que le texte soit lisible sur tous les appareils."
-			},
-			"max-content-width": {
-				"title": "Contenu trop large",
-				"description": "Limitez la largeur du contenu à 720 px pour rendre les lignes plus faciles à suivre."
 			}
 		}
 	},

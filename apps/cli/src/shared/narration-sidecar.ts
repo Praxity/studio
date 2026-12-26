@@ -2,7 +2,6 @@ import { type GrammarFrontmatter, normalizeLineEndings } from "@praxity/grammar"
 import type { AssessmentDeckOptions } from "@praxity/shared-blocks/assessment-choice";
 import { adaptGrammarPreviewBlocks } from "@praxity/shared-blocks/grammar-adapter";
 import {
-	DEFAULT_NARRATION_VOICE,
 	isNarrationSpeed,
 	NARRATION_ROLES,
 	type NarrationEntryV2,
@@ -19,7 +18,6 @@ import { isDisplayNodeId, type PraxityBlock, type PraxityPage } from "@praxity/s
 import { pageSlug } from "@praxity/shared-blocks/viewer/page-slug";
 import { splitBlocksIntoPages } from "@praxity/shared-blocks/viewer/split-pages";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
-import type { NarrationVoice } from "./narration";
 import { OldFormatError } from "./old-format-error";
 import { NarrationTargetUnresolvedError } from "./project-write-errors";
 import {
@@ -30,14 +28,6 @@ import {
 export { DEFAULT_NARRATION_VOICE } from "@praxity/shared-blocks/narration";
 export type { SelfCheckNarrationWarning } from "./self-check-narration-advice";
 export type NarrationDisplayState = Exclude<NarrationStatus, "manualNoTimings">;
-export function defaultNarrationVoice(
-	voices: NarrationVoice[],
-	language: string,
-): string | undefined {
-	const available = voices.filter((voice) => voice.languages.includes(language));
-	return available.find((voice) => voice.id === DEFAULT_NARRATION_VOICE)?.id ?? available[0]?.id;
-}
-
 export const NARRATION_SIDECAR_PATH = "narration.yaml";
 export type { NarrationEntryV2, NarrationLessonV2, NarrationSidecarV2 };
 
@@ -332,35 +322,4 @@ export function updateNarrationPanelEntry(
 			Object.entries(patch).map(([key, value]) => [key, value === null ? undefined : value]),
 		),
 	});
-}
-export function updateNarrationPanelLesson(
-	sidecar: NarrationSidecarV2,
-	lessonId: string,
-	patch: Partial<NarrationLessonV2>,
-): NarrationSidecarV2 {
-	return {
-		...sidecar,
-		lessons: {
-			...sidecar.lessons,
-			[lessonId]: { ...(sidecar.lessons[lessonId] ?? { segments: [] }), ...patch },
-		},
-	};
-}
-export function removeNarrationV2Entry(
-	sidecar: NarrationSidecarV2,
-	ownerLessonId: string,
-	index: number,
-): NarrationSidecarV2 {
-	const lesson = sidecar.lessons[ownerLessonId];
-	if (!lesson?.segments[index]) throw new Error("Unknown narration entry");
-	return {
-		...sidecar,
-		lessons: {
-			...sidecar.lessons,
-			[ownerLessonId]: {
-				...lesson,
-				segments: lesson.segments.filter((_entry, entryIndex) => entryIndex !== index),
-			},
-		},
-	};
 }

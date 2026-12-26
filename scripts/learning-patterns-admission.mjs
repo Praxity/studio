@@ -331,7 +331,6 @@ const reviewedDynamicImports = Object.fromEntries(
 			"import(`${url}?consumer=a`)",
 			"import(`${url}?consumer=b`)",
 		],
-		"scripts/install-internal-studio.mjs": ["import(pathToFileURL(join(root,path)).href)"],
 	}).flatMap(([file, entries]) => {
 		const renamed = renamedStudioAppReferences(file);
 		return renamed === file
