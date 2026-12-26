@@ -1070,8 +1070,7 @@
 }
 
 .praxity-block-video video,
-.praxity-block-video iframe,
-.praxity-block-video mux-player {
+.praxity-block-video iframe {
 	border-radius: var(--radius-control);
 	overflow: hidden;
 }
