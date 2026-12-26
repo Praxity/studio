@@ -40,7 +40,9 @@ async function mount(page: Page, mode: "slides" | "sidebar" | "static", width: n
 	const shell =
 		mode === "static"
 			? `<main id="main-content" class="praxity-page-content">${blocks}</main>`
-			: `<div class="praxity-layout-${mode}" style="--praxity-viewer-shell-width:${width}px;--praxity-viewer-content-frame-width:${mode === "sidebar" ? width - 260 : width}px"><div class="praxity-layout-wrapper praxity-layout-${mode}">${mode === "sidebar" ? '<div id="praxity-course-menu"><div class="praxity-course-menu-root"></div></div>' : ""}<main id="main-content" class="praxity-page-content">${mode === "slides" ? `<div class="praxity-slide">${blocks}</div>` : blocks}</main></div></div>`;
+			: mode === "sidebar"
+				? `<div class="praxity-layout-wrapper"><nav class="praxity-outline-fallback praxity-course-menu praxity-native-outline">Outline</nav><main id="main-content" class="praxity-page-content">${blocks}</main></div>`
+				: `<div class="praxity-layout-slides" style="--praxity-viewer-shell-width:${width}px"><div class="praxity-layout-wrapper praxity-layout-slides"><main id="main-content" class="praxity-page-content"><div class="praxity-slide">${blocks}</div></main></div></div>`;
 	await page.setContent(
 		`<html data-praxity-root><body class="praxity-layout-${mode}" style="--praxity-max-width:720px;--praxity-space-boundary:16px">${shell}</body></html>`,
 	);
@@ -60,7 +62,7 @@ async function checkGutters(page: Page, minimum: number) {
 		const frame = document.querySelector(".praxity-deck #main-content")
 			? { left: rect("#main-content").left, right: rect("#main-content").right }
 			: document.querySelector(".praxity-layout-sidebar")
-				? { left: rect("#praxity-course-menu .praxity-course-menu-root").right, right: innerWidth }
+				? { left: rect(".praxity-native-outline").right, right: innerWidth }
 				: { left: 0, right: innerWidth };
 		return {
 			frame,
