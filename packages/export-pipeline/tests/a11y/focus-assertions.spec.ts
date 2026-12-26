@@ -64,3 +64,17 @@ test("inert emulation guard refuses empty targets", async ({ page }) => {
 	await expect(expectForcedEmulationInert(page, [])).rejects.toThrow();
 	await expect(expectForcedEmulationInert(page, [page.locator(".missing")])).rejects.toThrow();
 });
+
+test("inert emulation guard waits for a colour that is still changing", async ({ page }) => {
+	await page.setContent(`<style>
+		p { forced-color-adjust: none; color: black; background: white; transition: background-color 400ms; }
+		p.chosen { background: rgb(0, 0, 120); }
+	</style><p>Chosen</p>`);
+	const target = page.getByText("Chosen");
+	await target.evaluate((element) => {
+		getComputedStyle(element).backgroundColor;
+		element.classList.add("chosen");
+	});
+	await expectForcedEmulationInert(page, [target]);
+	await expect(target).toHaveCSS("background-color", "rgb(0, 0, 120)");
+});
