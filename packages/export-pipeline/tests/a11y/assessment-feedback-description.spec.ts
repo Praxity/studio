@@ -66,7 +66,7 @@ test.beforeAll(async () => {
 				gradingMode: "none",
 				feedbackEnabled: true,
 				stem: [{ id: "free-stem", type: "text", data: { content: "Your response" } }],
-				response: { type: "textResponse", inputType: "short" },
+				response: { type: "textResponse", inputType: "long" },
 				feedback: {
 					correct: [{ id: "free-feedback", type: "text", data: { content: explanation } }],
 				},

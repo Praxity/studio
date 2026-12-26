@@ -43,7 +43,7 @@ const open: AssessmentBlockData = {
 	attempts: 1,
 	feedback: {},
 	stem: [{ id: "open-stem", type: "text", data: { content: "Describe the hazard" } }],
-	response: { type: "textResponse", inputType: "short" },
+	response: { type: "textResponse", inputType: "long" },
 };
 const notices = {
 	en: "This answer could not be saved. Your previously saved progress is kept. To continue, close this course and open it again.",
@@ -187,6 +187,7 @@ function page(
 	Object.defineProperty(win, "parent", { value: "opener" in player ? win : player });
 	if ("opener" in player) Object.defineProperty(win, "opener", { value: player.opener });
 	Object.defineProperty(win.document, "readyState", { value: "complete" });
+	Object.defineProperty(win.document, "fonts", { value: new win.EventTarget() });
 	win.matchMedia = window.matchMedia;
 	win.scrollTo = vi.fn();
 	for (const name of [
@@ -482,13 +483,13 @@ for (const format of ["scorm12", "scorm2004"] as const) {
 						expect(submit).toBeDisabled();
 						expect(status).toHaveTextContent(notices[locale]);
 						if (!dependency)
-							fireEvent.change(view.container.querySelectorAll("input[type=text]")[1], {
+							fireEvent.change(view.container.querySelectorAll("textarea")[1], {
 								target: { value: "Unsaved answer" },
 							});
 						submit?.click();
 					} else {
 						if (scenario === "delayed" && !dependency)
-							fireEvent.change(view.container.querySelectorAll("input[type=text]")[1], {
+							fireEvent.change(view.container.querySelectorAll("textarea")[1], {
 								target: { value: "Submitted member B" },
 							});
 						act(() => submit?.click());

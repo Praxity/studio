@@ -1378,26 +1378,20 @@ it("retains the matrix question when older response data omits rows or scale poi
 	expect(html).toContain('<table class="praxity-matrix-table"');
 });
 
-it.each(["long", "short", "numeric"])(
-	"styles the inert %s text response with the shared native input class",
-	(inputType) => {
-		const html = renderBlockHtml({
-			id: "response",
-			type: "assessment",
-			data: {
-				assessmentType: "textResponse",
-				stem: [{ id: "stem", type: "text", data: { content: "Explain your answer" } }],
-				response: { type: "textResponse", inputType },
-			},
-		} as PraxityBlock);
-		expect(html).toContain('class="praxity-assessment-text-input"');
-		expect(html).toContain(
-			inputType === "long" ? "<textarea" : `type="${inputType === "numeric" ? "number" : "text"}"`,
-		);
-		expect(html).toContain('class="praxity-fieldset-reset"');
-		expect(html).toContain("disabled");
-	},
-);
+it("styles the inert text response with the shared native input class", () => {
+	const html = renderBlockHtml({
+		id: "response",
+		type: "assessment",
+		data: {
+			assessmentType: "textResponse",
+			stem: [{ id: "stem", type: "text", data: { content: "Explain your answer" } }],
+			response: { type: "textResponse", inputType: "long" },
+		},
+	} as PraxityBlock);
+	expect(html).toContain('<textarea class="praxity-assessment-text-input"');
+	expect(html).toContain('class="praxity-fieldset-reset"');
+	expect(html).toContain("disabled");
+});
 
 it("resets the fill-blank fieldset and places supporting prose after the question", () => {
 	const source = starterSnippet("fill-blank");

@@ -378,9 +378,7 @@ export function renderPdfAssessment(
 				break;
 			}
 			case "textResponse":
-				known(r, ["type", "inputType", "maxLength", "placeholder", "downloadAs"]);
-				if (!["short", "long"].includes(String(r.inputType)))
-					fail("Legacy numeric/graded text responses need a PDF answer mapping.");
+				known(r, ["type", "inputType", "placeholder", "downloadAs"]);
 				prompt.push(
 					ctx.answerLines
 						? "#stack(dir: ttb, spacing: 0.8cm, ..range(3).map(_ => line(length: 100%, stroke: 0.5pt + px-rule)))"

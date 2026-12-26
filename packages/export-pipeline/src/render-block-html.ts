@@ -1564,10 +1564,7 @@ function renderAssessment(
 		let controls = "";
 		if (response.type === "textResponse") {
 			const placeholder = escapeHtml(response.placeholder || strings.typeYourAnswer);
-			controls =
-				response.inputType === "long"
-					? `<textarea class="praxity-assessment-text-input" rows="3" aria-label="${escapeHtml(questionText)}" placeholder="${placeholder}"${description.describedBy} disabled></textarea>`
-					: `<input class="praxity-assessment-text-input" type="${response.inputType === "numeric" ? "number" : "text"}" aria-label="${escapeHtml(questionText)}" placeholder="${placeholder}"${description.describedBy} disabled />`;
+			controls = `<textarea class="praxity-assessment-text-input" rows="3" aria-label="${escapeHtml(questionText)}" placeholder="${placeholder}"${description.describedBy} disabled></textarea>`;
 		} else if (response.type === "hotspot") {
 			const image = sanitizeUrl(typeof response.image === "string" ? response.image : "");
 			const hotspots = Array.isArray(response.hotspots) ? response.hotspots : [];

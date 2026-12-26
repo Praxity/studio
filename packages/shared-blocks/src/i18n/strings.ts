@@ -228,7 +228,6 @@ export interface LearnerStrings {
 	selfCheckStartOver: string;
 	selfCheckNeedsScript: string;
 	typeYourAnswer: string;
-	enterANumber: string;
 	assessmentEnterResponse: string;
 	assessmentReviewReady: string;
 	assessmentQuestion: string;
@@ -552,7 +551,6 @@ const en: LearnerStrings = {
 	selfCheckStartOver: selfCheckActivationStrings.en.selfCheckStartOver,
 	selfCheckNeedsScript: "Comparing your answer with the model requires JavaScript.",
 	typeYourAnswer: "Type your answer...",
-	enterANumber: "Enter a number...",
 	assessmentEnterResponse: "Enter a response before submitting",
 	assessmentReviewReady: "Answer checked. Review the results above.",
 	assessmentQuestion: "Assessment question",
@@ -875,7 +873,6 @@ const fr: LearnerStrings = {
 	selfCheckStartOver: selfCheckActivationStrings.fr.selfCheckStartOver,
 	selfCheckNeedsScript: "La comparaison de votre réponse avec le modèle nécessite JavaScript.",
 	typeYourAnswer: "Saisissez votre réponse…",
-	enterANumber: "Entrez un nombre…",
 	assessmentEnterResponse: "Entrez une réponse avant de soumettre",
 	assessmentReviewReady: "Réponse vérifiée. Consultez les résultats ci-dessus.",
 	assessmentQuestion: "Question d'évaluation",
