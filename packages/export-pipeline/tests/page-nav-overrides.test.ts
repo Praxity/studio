@@ -101,7 +101,6 @@ describe("per-page nav overrides in export", () => {
 			pages,
 			totalPages: 1,
 			navigationStyle: "sidebar",
-			showLessonNameAsTitle: true,
 		};
 		const html = generateHtmlPage({
 			config,

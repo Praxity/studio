@@ -528,7 +528,6 @@ it("compiles deck preferences and honors module settings while retaining readabl
 		expect(html).toContain('id="deck-advance" role="switch" aria-checked="false"');
 		expect(html).toContain('"initialPanel":"transcript"');
 		expect(html).toContain('"navKeyboardArrows":false');
-		expect(html).toContain('"navFloatingToc":true');
 		expect(html).toContain('id="deck-outline-sidebar" class="deck-panels"');
 		expect(html).toContain("complete reading script");
 		expect(html).toContain('id="deck-script-toggle"');

@@ -175,9 +175,7 @@ export interface CourseExportInput {
 	navToggles?: {
 		navOutline?: boolean;
 		navHamburgerMenu?: boolean;
-		navOutlinePosition?: "left" | "right";
 		navPrevNext?: boolean;
-		navPrevNextPosition?: "bottom" | "top";
 		navProgressStyle?: "bar" | "dots" | "segments" | "none";
 		navBottomArrows?: boolean;
 		navTopBar?: boolean;
@@ -189,7 +187,6 @@ export interface CourseExportInput {
 		navBreadcrumbs?: boolean;
 		navCourseTitle?: boolean;
 		navLessonTitles?: boolean;
-		navLessonTitleAsHeading?: boolean;
 		navReadingTime?: boolean;
 		navSwipeGestures?: boolean;
 		navKeyboardArrows?: boolean;
@@ -199,7 +196,6 @@ export interface CourseExportInput {
 	};
 	showCourseNameInNav?: boolean;
 	showLessonNameInNav?: boolean;
-	showLessonNameAsTitle?: boolean;
 	completionMethod?: "allPages" | "percentage" | "quiz";
 	completionThreshold?: number;
 	requireKnowledgeChecks?: boolean;
@@ -1139,7 +1135,6 @@ async function compileCourseArtifact(
 			navToggles: normalizedCourse.navToggles,
 			showCourseNameInNav: normalizedCourse.showCourseNameInNav,
 			showLessonNameInNav: normalizedCourse.showLessonNameInNav,
-			showLessonNameAsTitle: normalizedCourse.showLessonNameAsTitle,
 			completionMethod: normalizedCourse.completionMethod,
 			completionThreshold: normalizedCourse.completionThreshold,
 			requireKnowledgeChecks: normalizedCourse.requireKnowledgeChecks,

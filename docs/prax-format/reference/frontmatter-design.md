@@ -227,15 +227,16 @@ See [Narrated module decks](#narrated-module-decks) for playback settings.
 - `navArchetypeBase`: same option set
 - `navLayout`: `sidebar | bottomBar | none` (legacy)
 - `navOutline` (boolean)
-- `navOutlinePosition`: `left | right`
 - `navPrevNext` (boolean)
-- `navPrevNextPosition`: `bottom | top`
 - `navProgressStyle`: `bar | dots | segments | none`
 - `navBottomArrows`, `navTopBar`, `navHamburgerMenu` (boolean)
 - `navReadingSupportPlacement`: `topBar | bottomBar | sidebar | none`
 - `navFloatingToc`, `navScrollProgress`, `navEdgeArrows`, `navSlideCounter` (boolean)
-- `navBreadcrumbs`, `navCourseTitle`, `navLessonTitles`, `navLessonTitleAsHeading` (boolean)
+- `navBreadcrumbs`, `navCourseTitle`, `navLessonTitles` (boolean)
 - `navReadingTime`, `navSwipeGestures`, `navKeyboardArrows` (boolean)
+
+`navOutlinePosition`, `navPrevNextPosition` and `navLessonTitleAsHeading` have no published effect.
+Inspection and export report `ignored-design-setting` for each. Delete them.
 
 A lesson's `design` is merged over the course's, and the layout of a Pages course comes from the
 first of these that applies:

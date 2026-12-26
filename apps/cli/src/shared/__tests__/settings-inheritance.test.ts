@@ -68,6 +68,9 @@ describe("design settings without effect", () => {
 			contentMaxWidth: 900,
 			density: "compact",
 			headingSize: 1.4,
+			navLessonTitleAsHeading: false,
+			navOutlinePosition: "right",
+			navPrevNextPosition: "top",
 			lineHeight: 1.2,
 		};
 		const result = resolveDesignSettings(

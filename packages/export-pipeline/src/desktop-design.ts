@@ -19,9 +19,7 @@ const DEFAULT_EXPORT_DESIGN = {
 	highlightStyle: "none",
 	navOutline: true,
 	navHamburgerMenu: false,
-	navOutlinePosition: "left",
 	navPrevNext: true,
-	navPrevNextPosition: "bottom",
 	navProgressStyle: "bar",
 	navBottomArrows: false,
 	navTopBar: true,
@@ -33,7 +31,6 @@ const DEFAULT_EXPORT_DESIGN = {
 	navBreadcrumbs: false,
 	navCourseTitle: true,
 	navLessonTitles: true,
-	navLessonTitleAsHeading: true,
 	navReadingTime: false,
 	navSwipeGestures: false,
 	navKeyboardArrows: true,
@@ -59,7 +56,6 @@ type DesktopDesignExtraction = Pick<
 	| "brandLogo"
 	| "showCourseNameInNav"
 	| "showLessonNameInNav"
-	| "showLessonNameAsTitle"
 	| "customCss"
 	| "colorMode"
 	| "dividerStyle"
@@ -170,11 +166,7 @@ export function extractDesktopDesignFromFrontmatter(
 	const navToggles: NonNullable<CourseExportInput["navToggles"]> = {
 		navOutline: asBoolean(design.navOutline, DEFAULT_EXPORT_DESIGN.navOutline),
 		navHamburgerMenu: asBoolean(design.navHamburgerMenu, DEFAULT_EXPORT_DESIGN.navHamburgerMenu),
-		navOutlinePosition:
-			design.navOutlinePosition === "right" ? "right" : DEFAULT_EXPORT_DESIGN.navOutlinePosition,
 		navPrevNext: asBoolean(design.navPrevNext, DEFAULT_EXPORT_DESIGN.navPrevNext),
-		navPrevNextPosition:
-			design.navPrevNextPosition === "top" ? "top" : DEFAULT_EXPORT_DESIGN.navPrevNextPosition,
 		navProgressStyle:
 			design.navProgressStyle === "dots" ||
 			design.navProgressStyle === "segments" ||
@@ -197,10 +189,6 @@ export function extractDesktopDesignFromFrontmatter(
 		navBreadcrumbs: asBoolean(design.navBreadcrumbs, DEFAULT_EXPORT_DESIGN.navBreadcrumbs),
 		navCourseTitle: asBoolean(design.navCourseTitle, DEFAULT_EXPORT_DESIGN.navCourseTitle),
 		navLessonTitles: asBoolean(design.navLessonTitles, DEFAULT_EXPORT_DESIGN.navLessonTitles),
-		navLessonTitleAsHeading: asBoolean(
-			design.navLessonTitleAsHeading,
-			DEFAULT_EXPORT_DESIGN.navLessonTitleAsHeading,
-		),
 		navReadingTime: asBoolean(design.navReadingTime, DEFAULT_EXPORT_DESIGN.navReadingTime),
 		navSwipeGestures: asBoolean(design.navSwipeGestures, DEFAULT_EXPORT_DESIGN.navSwipeGestures),
 		navKeyboardArrows: asBoolean(design.navKeyboardArrows, DEFAULT_EXPORT_DESIGN.navKeyboardArrows),
@@ -240,7 +228,6 @@ export function extractDesktopDesignFromFrontmatter(
 		brandLogo,
 		showCourseNameInNav: navToggles.navCourseTitle,
 		showLessonNameInNav: navToggles.navLessonTitles,
-		showLessonNameAsTitle: navToggles.navLessonTitleAsHeading,
 		customCss,
 		colorMode: colorMode === "auto" ? "auto" : colorMode,
 		dividerStyle: "none",

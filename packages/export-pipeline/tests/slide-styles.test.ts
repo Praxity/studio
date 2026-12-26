@@ -22,58 +22,7 @@ const ISLAND_FILENAMES = {
 	nav: "island-nav-TEST1234.js",
 } as const;
 
-function parseViewerConfig(html: string): Record<string, unknown> {
-	const match = html.match(
-		/<script id="praxity-config" type="application\/json">([\s\S]*?)<\/script>/,
-	);
-	expect(match).not.toBeNull();
-	return JSON.parse(match?.[1] ?? "{}") as Record<string, unknown>;
-}
-
-describe("slide-style export config", () => {
-	it("threads course slide styles into the hydrated viewer config", () => {
-		const slideStyles = {
-			"course-warning": {
-				background: "accent",
-				chrome: "minimal",
-				measure: "wide",
-			},
-		} as const;
-		const page: PraxityPage = {
-			id: "page-1",
-			title: "Warning",
-			data: { style: "course-warning" },
-			blocks: [{ id: "text-1", type: "text", data: { content: "<p>Take care.</p>" } }],
-		};
-		const config: CourseConfig = {
-			id: "course-1",
-			title: "Styled course",
-			sourceLocale: "en",
-			totalPages: 1,
-			pages: [page],
-			slideStyles,
-			navToggles: {
-				navEdgeArrows: true,
-				navOutline: false,
-			},
-		};
-
-		const html = generateHtmlPage({
-			config,
-			page,
-			index: 0,
-			currentSlug: "warning",
-			slugList: [{ pageId: page.id, slug: "warning", title: page.title }],
-			slugMap: new Map([[page.id, "warning"]]),
-			islandAssets: {
-				loaderFilename: ISLAND_FILENAMES.loader,
-				islandFilenames: { nav: ISLAND_FILENAMES.nav },
-			},
-		});
-
-		expect(parseViewerConfig(html).slideStyles).toEqual(slideStyles);
-	});
-
+describe("slide styles", () => {
 	it("threads desktop grammar frontmatter styles through a built HTML export", async () => {
 		const prebuiltAssetsDir = await mkdtemp(path.join(os.tmpdir(), "slide-styles-prebuilt-"));
 		const projectDir = await mkdtemp(path.join(os.tmpdir(), "slide-styles-project-"));
@@ -151,8 +100,7 @@ describe("slide-style export config", () => {
 					title: "Styled desktop course",
 					styles: slideStyles,
 					design: {
-						navEdgeArrows: true,
-						navOutline: false,
+						navArchetype: "slides",
 					} as unknown as NonNullable<DesktopExportInput["frontmatter"]["design"]>,
 				},
 				config: { completionThreshold: 0.8 },
@@ -178,8 +126,8 @@ describe("slide-style export config", () => {
 				);
 
 			expect(contentPage).toBeDefined();
-			expect(parseViewerConfig(contentPage?.getData().toString("utf-8") ?? "").slideStyles).toEqual(
-				slideStyles,
+			expect(contentPage?.getData().toString("utf-8")).toContain(
+				'data-slide-style="closing" data-slide-chrome="minimal"',
 			);
 		} finally {
 			await Promise.all([

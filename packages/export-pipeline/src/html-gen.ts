@@ -11,7 +11,6 @@ import {
 import {
 	navArchetypeSuppressesNav,
 	navArchetypeToLayoutClass,
-	toNavArchetype,
 } from "@praxity/grammar/src/nav-archetype-layout.ts";
 import { getPageFocusDefault } from "@praxity/grammar/src/page-nav-overrides.ts";
 import {
@@ -221,9 +220,7 @@ type MotionStagger = "none" | "sequential";
 type ImageHoverEffect = "none" | "lift" | "tilt" | "glow";
 type NavToggleConfig = {
 	navOutline?: boolean;
-	navOutlinePosition?: "left" | "right";
 	navPrevNext?: boolean;
-	navPrevNextPosition?: "bottom" | "top";
 	navProgressStyle?: "bar" | "dots" | "segments" | "none";
 	navBottomArrows?: boolean;
 	navTopBar?: boolean;
@@ -236,7 +233,6 @@ type NavToggleConfig = {
 	navBreadcrumbs?: boolean;
 	navCourseTitle?: boolean;
 	navLessonTitles?: boolean;
-	navLessonTitleAsHeading?: boolean;
 	navReadingTime?: boolean;
 	navSwipeGestures?: boolean;
 	navKeyboardArrows?: boolean;
@@ -280,7 +276,6 @@ export interface CourseConfig {
 	navToggles?: NavToggleConfig;
 	showCourseNameInNav?: boolean;
 	showLessonNameInNav?: boolean;
-	showLessonNameAsTitle?: boolean;
 	completionMethod?: "allPages" | "percentage" | "quiz";
 	completionThreshold?: number;
 	requireKnowledgeChecks?: boolean;
@@ -1719,7 +1714,6 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		currentSlug,
 		pages: pagesList,
 		pageIdMap,
-		navigationStyle: toNavArchetype(config.navigationStyle),
 		strings: {
 			...localeStrings,
 			assessmentStorageNotice: undefined,
@@ -1730,27 +1724,13 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 				config.passingScore === undefined ? undefined : localeStrings.courseScoreWithPassMark,
 		},
 		colorShades: colorShades ?? null,
-		defaultImageTreatment: config.defaultImageTreatment ?? "none",
-		imageEffects: config.imageEffects ?? null,
-		imageEffectsAuto: config.imageEffectsAuto ?? false,
-		slideTransition: config.slideTransition ?? "none",
-		imageHoverEffect: config.imageHoverEffect ?? "none",
 		basePath: basePath ?? "",
 		lessonTitle: decodedLessonTitle ?? "",
-		lessonKicker: decodedLessonKicker,
-		lessonTime:
-			typeof page.lessonTime === "string" ? fullyDecodeEntities(page.lessonTime) : page.lessonTime,
-		isFirstPageOfLesson: page.isFirstPageOfLesson ?? false,
-		showCourseNameInNav: config.showCourseNameInNav ?? true,
-		showLessonNameInNav: config.showLessonNameInNav ?? true,
-		showLessonNameAsTitle: config.showLessonNameAsTitle ?? true,
-		...pageNavToggles,
-		estimatedDuration,
+		navEdgeArrows: pageNavToggles.navEdgeArrows,
+		navSwipeGestures: pageNavToggles.navSwipeGestures,
+		navKeyboardArrows: pageNavToggles.navKeyboardArrows,
 		sourceLocale: config.sourceLocale,
 		glossaryEnabled,
-		resourcesEnabled,
-		narrationEnabled: page.narrationEnabled,
-		narrationDefaults: page.narrationDefaults,
 		narrationPlaylist: islandsNeeded.has("narration")
 			? narrationPlaylistFromConfig({
 					...(Array.isArray(page.data?._narrationSegments)
@@ -1768,7 +1748,6 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 					blocks: configBlocks,
 				})
 			: undefined,
-		slideStyles: config.slideStyles,
 		blocks: configBlocks,
 		logic: {
 			rules: logicBlocks,
@@ -1777,7 +1756,6 @@ export function generateHtmlPage(opts: PageGenOptions): string {
 		},
 		pageRole,
 		sectionCount,
-		readingTimeMinutes,
 		pageProgress,
 		pageFocusDefault,
 		sectionRhythm,

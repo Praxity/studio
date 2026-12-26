@@ -166,6 +166,9 @@ const NO_EFFECT_SETTINGS = [
 	"contentMaxWidth",
 	"density",
 	"headingSize",
+	"navLessonTitleAsHeading",
+	"navOutlinePosition",
+	"navPrevNextPosition",
 	"lineHeight",
 ] as const;
 
