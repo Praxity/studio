@@ -4314,9 +4314,7 @@ describe("archetype-driven navigation emission", () => {
 			});
 			expect(html).not.toContain('data-island="nav"');
 			expect(html.includes("praxity-outline-fallback")).toBe(outline);
-			expect(
-				html.includes('<li><a href="page-2.html" data-page-slug="page-2"'),
-			).toBe(outline);
+			expect(html.includes('<li><a href="page-2.html" data-page-slug="page-2"')).toBe(outline);
 			expect(html.includes("praxity-page-nav-fallback")).toBe(prevNext);
 		},
 	);
