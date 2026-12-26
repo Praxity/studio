@@ -455,7 +455,7 @@ classic support. The support bundle owns S5 validation, content loading,
 criterion rendering and comparisons. A support load failure keeps the draft
 field usable, shows comparison-unavailable copy and reveals no authored content.
 Editing while restoration loads preserves even an emptied draft and retains
-the submitted comparison. Start over is a quiet secondary action, visible only
+the submitted comparison. Start over is an outlined secondary button, visible only
 after Check or a restored submitted comparison. Part counts name the selected
 state; feedback states use neutral text with decorative icons. The parts label
 uses the scene card's strong label pattern without adding heading levels.
@@ -1005,14 +1005,16 @@ an NVDA recheck, including group action descriptions and terminal summary fallba
 Submitted responses remain readable and noneditable, including matrix and likert
 radios and checkboxes. Matching prompts retain their top alignment when per-pair
 results appear, and their disabled answer text keeps the course text color. Hotspot
-numbers and checks retain their review colors without opacity fading. Retry keeps
+numbers and checks retain their colors without opacity fading. When results are shown, a chosen
+spot's badge changes to a tick or a cross in the success or error text color on the page background,
+and a list under the picture gives each result in words. Retry keeps
 its button mounted until focus reaches the first enabled response, with the question
 text as the fallback. Attempt limits, scoring, required-status handling and saved
 answer formats remain unchanged.
 
 The design token owner derives `--praxity-color-accent-foreground` from the actual
-accent fill. Submitted radio and checkbox marks and selected hotspot badges use
-that foreground; their meaning must survive pale accents in dark themes. Submitted
+accent fill. Submitted radio and checkbox marks, and selected hotspot badges
+without a shown result, use that foreground; their meaning must survive pale accents in dark themes. Submitted
 controls retain a contrasting boundary. Forced-color review marks, badges and
 matching answer text use the Canvas/CanvasText system pair. Legacy section accent
 values outside the token owner's parser retain their existing button-text fallback

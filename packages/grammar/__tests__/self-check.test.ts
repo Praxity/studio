@@ -114,6 +114,7 @@ describe("self-check declaration through the public reader", () => {
 					field: "score",
 					type: "self-check",
 					fields: ["isAttempted", "isCompleted"],
+					lines: [],
 				},
 			]);
 			expect(JSON.stringify(diagnostics)).not.toMatch(

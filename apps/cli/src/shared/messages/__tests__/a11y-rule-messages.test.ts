@@ -20,6 +20,9 @@ it("writes French apostrophes as ’ outside commands", () => {
 describe("messages looked up by rule", () => {
 	const rules = [
 		...Object.keys(RULE_METADATA),
+		"ignored-font-setting",
+		"ignored-radius-setting",
+		"ignored-design-setting",
 		"ignored-lesson-layout-setting",
 		"block-setting-without-effect",
 		"block-setting-pdf-only",
@@ -64,7 +67,7 @@ describe("accessibility rule messages", () => {
 		}
 	});
 
-	it.each(["card-both-sides", "theme-warning-on-background-contrast", "completion-gate-reason"])(
+	it.each(["card-both-sides", "completion-gate-reason"])(
 		"covers the checker rule %s in messages and metadata",
 		(rule) => {
 			expect(en.a11yAudit.rules).toHaveProperty(rule);

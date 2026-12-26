@@ -177,6 +177,7 @@ export interface TrackInteractionOptions extends AssessmentAttemptMetadata {
 		choices: Array<{ id: string; description: Record<string, string> }>;
 	};
 	assessmentType?: string;
+	answerInWords?: boolean;
 	description?: string;
 	language?: string;
 }
@@ -193,6 +194,7 @@ export function assessmentReportingOptions(
 			typeof input.groupId === "string"
 				? "assessmentGroup"
 				: (input.assessmentType as string | undefined),
+		...(input.answerInWords === true ? { answerInWords: true } : {}),
 		description: String(input.questionText || input.groupName || fallbackTitle),
 		language: input.language as string | undefined,
 	};

@@ -75,17 +75,6 @@ Renderers share identity, spacing, contrast and text conventions across preview 
 - `renderMathSpeech`: Generate a human-readable speech string from LaTeX using KaTeX's a11y contrib.
   Returns null if generation fails (invalid LaTeX, etc.). The caller falls back to MathML only.
 
-### `packages/shared-blocks/src/section-gap.ts`
-
-- `sectionGapScale`: Resolve design.sectionGap through sectionGapScale as a reading-scale
-  multiplier. Normalize historical pixel values against the 48px default. Preview and export must
-  share this owner: independent calculations previously produced different spacing for the same
-  stored value.
-
-- `sectionGapCssValue`: Keep reading-rhythm.css in the shared-blocks.css import chain.
-  sectionGapCssValue depends on --praxity-space-section; without it the calc declaration is invalid
-  and the browser drops it.
-
 ### `packages/shared-blocks/src/table-sizing.ts`
 
 - `measure`: Layout widths ignore entrance/ancestor transforms. Allow for integer rounding.

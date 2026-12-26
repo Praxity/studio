@@ -20,16 +20,3 @@ export function studioRepositories(env = process.env) {
 	}
 	return repositories;
 }
-
-export function studioRepositoryFromRemote(remote) {
-	const value =
-		/^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([^/\s]+\/[^/\s]+?)(?:\.git)?$/.exec(
-			remote.trim(),
-		)?.[1];
-	if (!value) return undefined;
-	try {
-		return studioRepositories({ STUDIO_SOURCE_REPO: value, STUDIO_CANDIDATE_REPO: value }).source;
-	} catch {
-		return undefined;
-	}
-}

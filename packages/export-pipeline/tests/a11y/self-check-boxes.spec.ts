@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 import { readLesson, readSelfCheckContent } from "@praxity/grammar";
 import AdmZip from "adm-zip";
 import { compileCourse, deployCourse, selfCheckContentInput } from "../../src/build";
+import { expectForcedEmulationInert, forcedPalette } from "../focus-assertions";
 import { choiceCentres } from "./choice-centres";
 import { computedContrast } from "./contrast-helpers";
 
@@ -86,8 +87,12 @@ for (const mode of modes)
 		expect(room.start, "the focus ring isn't cut off").toBeGreaterThanOrEqual(room.ring);
 		await page.keyboard.press("Space");
 		await expect(box).toBeChecked();
+		await expect(box).toHaveCSS("print-color-adjust", "exact");
+		expect(await box.evaluate((node) => getComputedStyle(node, "::after").opacity)).toBe("1");
 		expect(await computedContrast(box, "backgroundColor", false)).toBeGreaterThanOrEqual(3);
-		expect(await computedContrast(box, "color", true, "::before")).toBeGreaterThanOrEqual(3);
+		expect(await computedContrast(box, "borderTopColor", true, "::after")).toBeGreaterThanOrEqual(
+			3,
+		);
 
 		const rows = activity.locator("[data-self-check-parts] label");
 		for (const width of [1280, 320]) {
@@ -102,3 +107,45 @@ for (const mode of modes)
 			}
 		}
 	});
+
+test("the self-check title has a question's size, and Start over waits for an answer", async ({
+	page,
+}) => {
+	await page.goto(pathToFileURL(pages.light).href);
+	const activity = page.locator("[data-self-check]");
+	const title = activity.locator(".praxity-assessment-stem");
+	const size = await title.evaluate((element) => {
+		const probe = document.createElement("span");
+		probe.style.fontSize = "var(--type-h3)";
+		element.parentElement?.append(probe);
+		const { fontSize } = getComputedStyle(probe);
+		probe.remove();
+		return fontSize;
+	});
+	await expect(title).toHaveCSS("font-size", size);
+	const startOver = activity.locator('[data-self-check-action="start-over"]');
+	await expect(activity.locator('[data-self-check-action="check"]')).toBeVisible();
+	await expect(startOver).toBeHidden();
+	await activity.locator("textarea").fill("I fold it.");
+	await activity.locator('[data-self-check-action="check"]').click();
+	await expect(startOver).toBeVisible();
+});
+
+test("every self-check button has a border with forced colours", async ({ page }) => {
+	await page.emulateMedia({ forcedColors: "active" });
+	await page.goto(pathToFileURL(pages.light).href);
+	const activity = page.locator("[data-self-check]");
+	await activity.locator("textarea").fill("I fold it.");
+	await activity.locator('[data-self-check-action="check"]').click();
+	if (!(await forcedPalette(page))) {
+		await expectForcedEmulationInert(page, [activity.locator("[data-self-check-action]")]);
+		return;
+	}
+	for (const action of ["check", "show-feedback", "start-over"]) {
+		const button = activity.locator(`[data-self-check-action="${action}"]`);
+		await expect(button).toBeVisible();
+		await expect(button).toHaveCSS("border-top-style", "solid");
+		await expect(button).not.toHaveCSS("border-top-width", "0px");
+		expect(await computedContrast(button, "borderTopColor", false), action).toBeGreaterThan(3);
+	}
+});
