@@ -313,7 +313,6 @@ export interface DesktopExportInput {
 		passingScore?: number;
 	};
 	resolvedAssets: Map<string, Uint8Array>;
-	resolvedAssetDigests?: ReadonlyMap<string, string>;
 	viewerVersion: string;
 	locale: string;
 	reviewMode?: boolean;
@@ -1859,14 +1858,5 @@ export type { HiddenPassMarkQuestion } from "./html-gen.ts";
 export { type MissingAsset, MissingAssetError } from "./preview/asset-references.ts";
 export type { CompiledPage, Fragment } from "./preview/compile-page.ts";
 export { compileDocument, compilePage } from "./preview/compile-page.ts";
-export type {
-	CourseContext,
-	CourseContextChanges,
-	CourseContextInput,
-	SliceKey,
-} from "./preview/course-context.ts";
-export {
-	createCourseContext,
-	getPageDependencies,
-	refreshCourseContext,
-} from "./preview/course-context.ts";
+export type { CourseContext, CourseContextInput } from "./preview/course-context.ts";
+export { createCourseContext } from "./preview/course-context.ts";

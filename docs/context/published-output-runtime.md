@@ -659,7 +659,7 @@ canonicalisation, including overridden aliases, and constructs the merged record
 with authored values winning. Captured contexts validate those defaults on the
 first self-check too. Courses without self-checks leave those defaults unused.
 Compiler admissions clone first and recursively replace self-checks before inline
-preparation, scans and glossary derivation. Fresh, captured and refresh
+preparation, scans and glossary derivation. Fresh and captured
 inputs share construction; adapted replacements pass through it again.
 Clone failures use content-free `ECOMPILERCLONE`. The internal HTML renderer
 translates the constructed task to its escaped fallback. The compiler derives
@@ -877,8 +877,7 @@ with content-free codes. `src/self-check.ts` privately captures authored content
 and emits one fingerprinted classic script per activity under `self-check/`.
 Only those manifest-listed files may contain model, label, hint or evidence bytes.
 Asset dependency revisions reuse `selfCheckContentRevision`; manifest hashes cover
-the emitted bytes. Page dependencies and asset closures include them, so hidden
-edits invalidate the owning page while retained contexts and sibling assets stay intact.
+the emitted bytes.
 The dormant loader uses packaged classic activity scripts on HTTP and file
 launches. The island loader selects the classic self-check core on file launches; HTTP
 imports its ESM bridge. Both request the build-bound canonical

@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import type { BigIntStats } from "node:fs";
 import { type FileHandle, mkdir, open, readdir, stat, unlink } from "node:fs/promises";
 import path from "node:path";
@@ -8,13 +8,11 @@ import { isProjectRecoveryPath } from "../project-file-transactions";
 
 export interface AdmittedAssets {
 	bytes: Map<string, Uint8Array>;
-	digests: Map<string, string>;
 }
 
 interface AdmittedAsset {
 	stamp: string;
 	bytes: Uint8Array;
-	digest: string;
 	reusable: boolean;
 }
 
@@ -142,7 +140,6 @@ export class ProjectAssetInventory {
 		const generation = this.generation;
 		const next = new Map<string, AdmittedAsset>();
 		const bytes = new Map<string, Uint8Array>();
-		const digests = new Map<string, string>();
 		const walk = async (directory: string, ancestors = new Set<string>()): Promise<void> => {
 			const safeDirectory = await admission.resolve(directory);
 			if (ancestors.has(safeDirectory)) throw new Error("Cyclic asset directory");
@@ -181,7 +178,6 @@ export class ProjectAssetInventory {
 								admitted = {
 									stamp: after,
 									bytes: value,
-									digest: createHash("sha256").update(value).digest("hex"),
 									reusable,
 								};
 								break;
@@ -210,7 +206,6 @@ export class ProjectAssetInventory {
 					else {
 						next.set(entry.relative, entry.admitted);
 						bytes.set(entry.relative, Uint8Array.from(entry.admitted.bytes));
-						digests.set(entry.relative, entry.admitted.digest);
 					}
 				}
 			}
@@ -220,7 +215,7 @@ export class ProjectAssetInventory {
 			await admission.resolve(assetsDir);
 		} catch (error) {
 			this.invalidate();
-			if ((error as NodeJS.ErrnoException).code === "ENOENT") return { bytes, digests };
+			if ((error as NodeJS.ErrnoException).code === "ENOENT") return { bytes };
 			throw error;
 		}
 		try {
@@ -231,6 +226,6 @@ export class ProjectAssetInventory {
 			this.invalidate();
 			throw error;
 		}
-		return { bytes, digests };
+		return { bytes };
 	}
 }

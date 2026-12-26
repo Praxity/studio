@@ -12,19 +12,9 @@ Exported courses run in browsers and LMS frames with different loading, focus an
 
 - The effective locale, frame navigation and module capability union also affect node HTML. Another page can introduce an island in this document. Governed code: `packages/export-pipeline/src/preview/compile-page.ts`, `compilePage`.
 
-- Prefix entries apply to every lesson/speaker. Fragment consumers use the page's sourceDigest and referenced cast/asset keys, rather than a whole lesson. Governed code: `packages/export-pipeline/src/preview/course-context.ts`, `SLICE_CONSUMERS`.
-
-- Host-captured asset digests. No project filesystem reads happen in this slice. When omitted, bytes already admitted by the host supply the digest. Governed code: `packages/export-pipeline/src/preview/course-context.ts`, `AssetCache`.
-
-- JSON object insertion order and Map insertion order carry no authoring meaning. Arrays retain order, except where a slice explicitly owns an unordered set. Governed code: `packages/export-pipeline/src/preview/course-context.ts`, `structuralValue`.
-
-- DialogueTurnData marks these fields as resolver output, never authored bytes. Governed code: `packages/export-pipeline/src/preview/course-context.ts`, `RESOLVED_SPEAKER_FIELDS`.
-
-- Digests of the values a particular consumer reads. Revalidate against this function on the new context: lesson/asset/narration values are page-scoped, so comparing these records to the aggregate slice digest would over-invalidate. Governed code: `packages/export-pipeline/src/preview/course-context.ts`, `getPageDependencies`.
-
 - Studio stores fractions; older direct callers pass percentages. Convert only fractions so 80% cannot become an impossible 8000%. Governed code: `packages/export-pipeline/src/preview/course-context.ts`, `normalizeDesktopCourseInput`.
 
-- Authored HTML can embed asset paths outside typed asset fields. Preserve the export pipeline's existing literal-path detection for packaging and dependencies. Governed code: `packages/export-pipeline/src/preview/course-context.ts`, `AssetPathTrie`.
+- Authored HTML can embed asset paths outside typed asset fields. Preserve the export pipeline's existing literal-path detection for packaging. Governed code: `packages/export-pipeline/src/preview/course-context.ts`, `AssetPathTrie`.
 
 - Lookahead visits overlapping occurrences. The trie checks every terminal, including a shorter literal inside a longer one, against serialized JSON. Governed code: `packages/export-pipeline/src/preview/course-context.ts`, `embeddedAssetPaths`.
 

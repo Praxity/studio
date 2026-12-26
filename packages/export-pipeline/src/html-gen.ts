@@ -1044,7 +1044,7 @@ export function publishedReadingTimes(pages: readonly Pick<PraxityPage, "blocks"
 	};
 }
 
-export function courseVariables(config: CourseConfig) {
+function courseVariables(config: CourseConfig) {
 	const variableNames = new Set<string>();
 	return config.pages
 		.flatMap((candidate) => flattenLogicBlocks(candidate.blocks))

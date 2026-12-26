@@ -7,11 +7,9 @@ import {
 } from "@praxity/shared-blocks/inline-markdown";
 import { expect, it } from "vitest";
 import { compileDocument } from "../src/preview/compile-page";
-import { createCourseContext, getPageDependencies } from "../src/preview/course-context";
 import { pageHasTooltipMarkup } from "../src/runtime-plan";
 import { stripChoiceStateFacts } from "./fixtures/choice-facts";
 import { choiceGlossaryContext } from "./fixtures/choice-glossary";
-import { compilerIslandAssets } from "./fixtures/page-compiler";
 
 it("keeps the main glossary document bytes for escaped terms and terms inside notes", async () => {
 	const context = await choiceGlossaryContext();
@@ -21,7 +19,7 @@ it("keeps the main glossary document bytes for escaped terms and terms inside no
 	);
 });
 
-it("keeps compiler metadata opaque to runtime, icon, asset and preview consumers", async () => {
+it("keeps compiler metadata opaque to runtime, icon and asset consumers", async () => {
 	const metadata = {
 		content: [
 			{
@@ -53,21 +51,4 @@ it("keeps compiler metadata opaque to runtime, icon, asset and preview consumers
 	});
 	expect(assets).toEqual([]);
 	expect(rewritten).toEqual([page]);
-	const input = {
-		id: "c",
-		title: "C",
-		sourceLocale: "en",
-		content: [page],
-		htmlOutput: { islandAssets: compilerIslandAssets },
-	};
-	const decorated = await createCourseContext(input);
-	const pristine = await createCourseContext({
-		...input,
-		content: [{ ...page, blocks: [{ ...page.blocks[0], data: { content: "<p>Read</p>" } }] }],
-	});
-	expect(decorated.pages[0].sourceDigest).toBe(pristine.pages[0].sourceDigest);
-	expect(decorated.pages[0].assetPaths).toEqual(pristine.pages[0].assetPaths);
-	expect(getPageDependencies(decorated, "p", "fragments")).toEqual(
-		getPageDependencies(pristine, "p", "fragments"),
-	);
 });

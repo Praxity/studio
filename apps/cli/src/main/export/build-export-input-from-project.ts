@@ -257,7 +257,6 @@ async function readProjectAssets(options: BuildExportInputFromProjectOptions) {
 		const paths = options.preparePdf ? await listProjectAssets(options.projectDir) : [];
 		return {
 			bytes: new Map(paths.map((asset) => [asset, new Uint8Array()])),
-			digests: new Map<string, string>(),
 		};
 	}
 	const inventory = options.assetInventory ?? new ProjectAssetInventory(options.projectDir);
@@ -668,7 +667,6 @@ async function buildLessonInputFromProject(
 			...(options.passingScore !== undefined ? { passingScore: options.passingScore } : {}),
 		},
 		resolvedAssets: assets.bytes,
-		resolvedAssetDigests: assets.digests,
 		viewerVersion: options.preparePdf
 			? "desktop"
 			: await readViewerVersion(options.viewerVersionPath),
@@ -1017,7 +1015,6 @@ async function buildCourseInputSnapshot(
 			...(options.passingScore !== undefined ? { passingScore: options.passingScore } : {}),
 		},
 		resolvedAssets: assets.bytes,
-		resolvedAssetDigests: assets.digests,
 		viewerVersion: options.preparePdf
 			? "desktop"
 			: await readViewerVersion(options.viewerVersionPath),

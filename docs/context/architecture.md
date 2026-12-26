@@ -196,8 +196,8 @@ fingerprints select only the question. Published practice remains optional and d
 The compiler captures full distractor Content through typed `writeDistractorsContents`,
 separately from pages and generic configuration. Its opaque runtime owns validated
 copies and one ASCII-escaped, fingerprinted asset per activity. Page asset references
-and source dependencies include the exact ordered Content revision, so equal-length
-answer, label and option edits invalidate retained contexts without changing prompts.
+include the exact ordered Content revision, so an equal-length answer, label or
+option edit publishes a new asset without changing prompts.
 Self-check and distractors share only asset encoding and file writing; admission and
 revision rules remain pattern-owned. A context can capture valid distractor content,
 and published fragments bind only the matching activity asset reference. Explicit native
@@ -219,23 +219,10 @@ Hosts must also pass `established: true` for release evidence held elsewhere.
 
 `packages/export-pipeline/src/preview/course-context.ts` prepares admitted export
 inputs for `compileCourse()`. It owns adaptation, desktop asset references, page
-splitting, glossary collection, and structural SHA-256 slice digests. Refresh
-retains unchanged page block arrays and slices. Lesson slices are keyed by the
-host's lesson IDs, with `desktop-source` for a single unlabelled desktop lesson.
-Page order belongs to `nav`; `sourceDigest` excludes navigation metadata and the
-cast registry and resolved turn metadata. `castKeys` names speakers used on the
-page, and `assetPaths` records its asset references. `SLICE_CONSUMERS` declares
-consumer scopes. Revalidate `getPageDependencies()` against the refreshed context
-to compare page-scoped lesson, cast, asset and narration values; comparing them
-with aggregate slice digests would invalidate unrelated pages. Published reading
-times come from `html-gen.ts` for both navigation digests and rendered documents.
-Variable dependencies scan the normalized HTML strings, including nested `_inline`
-display fields, because parsed variable mentions are spans rather than tree records.
-The operation service can supply `seq`; callers without a
-session start at zero and refresh advances locally. Changed asset paths evict
-their captured byte digests. Hosts still own source reads, identity admissions,
+splitting and glossary collection. Published reading times come from `html-gen.ts`.
+Hosts still own source reads, identity admissions,
 cast resolution and narration v2. The preview service retains a project-scoped
-admitted asset inventory and its SHA-256 digests. Each build rechecks paths and
+admitted asset inventory. Each build rechecks paths and
 size, mtime, ctime, device and inode before reusing bytes. Fresh reads bind the
 bytes and before/after stamps to one admitted file handle, then check the resolved
 target still names that file. Unknown identity, stamps without observed
